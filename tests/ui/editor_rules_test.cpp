@@ -487,10 +487,13 @@ TEST_CASE("editor, goals and events: Delete on a word of the head takes no condi
     RulesDesk d({1280, 720});
     d.hit(kExtended);
     d.take(d.short_of(0));
-    const std::size_t rules = d.rules().size(), steps = d.desk->work->document().steps();
+    d.hit(kAddCondition);  // a second one: one of two can go without taking the goal along
+    d.take("Two empires are at war");
+    const std::string words = d.short_of(0);
+    const std::size_t steps = d.desk->work->document().steps();
     d.to(d.field("must"));
     d.fields.key(Key::del);
-    CHECK(d.rules().size() == rules);
+    CHECK(d.short_of(0) == words);
     CHECK(d.desk->work->document().steps() == steps);
 }
 
