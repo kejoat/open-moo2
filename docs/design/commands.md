@@ -69,6 +69,13 @@ because the computer players' routine makes the first designs of a game. A refit
 design slot. Only with Tactical Combat off and without `fix.design.largest_class_simple`; the slot's own bytes are taken unchecked, as the item without the words takes them. Programs from
 2026-12-26 up to this one refuse such an order (`bad_design`).
 
+**The clicks of Classic (#2128).** The original makes a new ship at the click, in the lowest free record, and frees it when the item is taken out; a listed ship keeps its record until OK. So in a Classic game the
+order tells the clicks that took or freed a record (`SetBuildQueue::clicks`), in their order, four words each behind the seven items: `ship-new CODE PLACE DESIGN` (place 0..6 in the list, 7 = not there any more; the
+design as in `ship-kept`, `-` = that of the slot), `ship-out N 0 0` (the N-th `ship-new` of the order, from 0, was taken out), `refit-out SHIP 0 0` (a refit was taken out, its ship is lost). The order names no numbers of
+new ships: the game makes them click by click and finds the numbers itself, so the order means the same in the table of another person. CANCEL sends such an order, too, with the list as it was. The Remake sends none of
+these words, and an order without them, from before, does what it always did: old games and recordings play on the same. A program from before 2026-12-29 cannot read them. `ship-kept` does not
+stand beside them. After hundreds of clicks on one visit the screen forgets the oldest ships that were taken out at once, so that the order stays below its longest text.
+
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the
 build screen (`ui::BuildScreen`, [`../re/build-screen.md`](../re/build-screen.md)); it edits a working copy and OK sends
 `SetBuildQueue` through `app::issue_command`. BUY on the colony screen (mouse field (590,123) 38 x 22), on every row of

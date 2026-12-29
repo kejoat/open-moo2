@@ -338,14 +338,17 @@ the ones beyond the ship count; dropped ships of the colony's committed queue gi
 ship entry that needs one; a command refused at OK keeps the screen open (the edits stay) and shows a notice (0x21A or the general
 0x1B0).
 The record is taken **at the click**: the lowest free one of the empire. A ship chosen on the same visit gives it back when its item is taken out,
-a ship that stood in the list when the screen opened only at OK (*verified* 2026-12-28, English 1.31, #2102: eight orders of clicks, the saves compared). The remake takes the records in queue order
-when OK sends the command, so the numbers differ after an item was moved or taken out: #2128. **With no free record left** (*verified* 2026-12-29, a prepared save) the original refuses a new ship
-with the notice E 0x21A also after a listed one was taken out on the same visit; the remake counts that one's record as free already and takes the new ship (#2128).
+a ship that stood in the list when the screen opened only at OK (*verified* 2026-12-28 and 29, English 1.31, #2102, #2128: orders of clicks, the saves compared). **With no free record left**
+(*verified* 2026-12-29, a prepared save) the original refuses a new ship with the notice E 0x21A also after a listed one was taken out on the same visit.
+Every ship made also raises the number in the names (Tactical Combat off) and, when its record lies behind them, the count of ships; taking it out or CANCEL takes neither back.
+**A ship behind a moved pair** (item and repeat marker, "Editing"): 1.31 loses the item and forgets its record, which stays "under construction" (mode 6) in no list, also after CANCEL.
+**Classic does all of this** (#2128): its order tells the clicks ([`../design/commands.md`](../design/commands.md) "The clicks of Classic"). The Remake keeps its own way: numbers in the order of the list at OK, and a
+listed ship that was taken out makes room for a new one at once, because the original's refusal helps no player.
 
 **Another design in the slot (*verified* 2026-12-26 in the running original, #1258):** the ship is made at the click, so what is done to the design slot
 afterwards (DESIGN, BUILD) does not reach it. A design queued, its slot given other weapons, and queued again: the panel shows the old
 equipment for the first and the new one for the second, and the saved ship records hold both. A refit ordered with a slot that then gets another
-hull class keeps design and price; OK takes it, and CANCEL asks E 0x1DC as ever. The remake makes the ships at OK, so its order brings
+hull class keeps design and price; OK takes it, and CANCEL asks E 0x1DC as ever. The program makes the ships at OK, so its order brings
 the design of the click along when the slot has another one by then ([`../design/commands.md`](../design/commands.md) "Order type 1").
 
 **Release:** deleting a ship item (queue slot click twice, or a repeat marker's item) sets mode 5 and destination
