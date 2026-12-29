@@ -183,7 +183,8 @@ the last window is open comes up as a scene. Clearing the byte 0x1A350D ("window
 Instead of a statement the message can be a **request** (0x1C..0x24, 0x53..0x56, 0x61..0x6A, 0x7D; list and effects in
 [`diplomacy-actions.md`](diplomacy-actions.md) "Requests of other empires"). The same scene then has three steps:
 
-1. the greeting of an ordinary audience (DIPLOMS entry 0x80, or 0x81 below attitude -12), no menu, until a click;
+1. the greeting of an ordinary audience (DIPLOMS entry 0x80, or 0x81 below attitude -12), no menu, until a click of the left button, which counts when it is let go and never answers the request
+   (*verified* 2026-12-29, [`input-fields.md`](input-fields.md) "How a click works", #2406);
 2. the request at the bottom and at the left the question JIMTEXT 0x4A with two lines: 0x4F (yes) at row 0 and 0x50 (no) at row 1. **No is
    highlighted first.** The exchange (0x65) shows the heading 0x51 and the technologies the player may choose, then the refusal line of
    the counter-offers. 0x7D shows only the text, a click ends it and counts as no;

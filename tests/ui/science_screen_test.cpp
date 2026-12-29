@@ -179,3 +179,21 @@ TEST_CASE("science scene: a draw never moves anything, the picture follows the s
           "[ui][reports][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::ScienceScreen>(art(2), true); });
 }
+
+// Seen in the original (2026-12-29, #2406): the scene goes on while the button is still held, left or right.
+TEST_CASE("science scene: Classic takes the right button, too, at the press", "[ui][reports][classic]") {
+    for (const bool remake : {false, true}) {
+        CAPTURE(remake);
+        ui::ScienceScreen screen(art(1), true);
+        screen.set_remake_input(remake);
+        REQUIRE(ticks_to_end(screen, 200) == -1);  // the scene stands
+        ui::InputEvent right = click();
+        right.button = ui::MouseButton::right;
+        (void)screen.handle(right);
+        CHECK((ticks_to_end(screen, 200) >= 0) == !remake);
+        if (remake) {
+            (void)screen.handle(click());
+            CHECK(ticks_to_end(screen, 200) >= 0);
+        }
+    }
+}
