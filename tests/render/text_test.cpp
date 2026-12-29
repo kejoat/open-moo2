@@ -263,6 +263,17 @@ TEST_CASE("text: our own signs keep their picture in fonts that show letters the
     }
     CHECK(fonts.faces[2].advance['<'] == 9);  // the letter of the data stays
     CHECK(render::font_text_to_utf8(own, DataLanguage::french) == "#$&<=>[]`{|} ä");
+    // The codes of these signs in games of before 2026-12-29 (#2149): still drawn and read.
+    const std::string_view older = "\xA3\xA4\xA6\xBC\xBD\xBE", signs = "#$&<=>";
+    CHECK(render::font_text_to_utf8(older, DataLanguage::french) == signs);
+    CHECK(render::turned_name(older, DataLanguage::french, DataLanguage::english) == signs);
+    CHECK(render::font_text_to_utf8(render::turned_name(older, DataLanguage::french, DataLanguage::italian),
+                                    DataLanguage::italian) == signs);
+    CHECK(render::name_for_original(older, DataLanguage::french) == signs);
+    for (const char code : older) {
+        CHECK(fonts.faces[2].advance[static_cast<std::uint8_t>(code)] == 4);
+        CHECK(fonts.faces[2].glyphs[static_cast<std::uint8_t>(code)].size() == 1);
+    }
 }
 
 TEST_CASE("text: a name goes to the fonts of every other language and back without a loss (#2149)", "[render][text]") {

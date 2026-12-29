@@ -895,6 +895,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
     sc.turn_calculation = session.game_is_remake() ? session.recount_owed.value_or(sim::kTurnCalculation) : 0;
     sc.names_language = names_written(session);
+    sc.names_unknown = session.names_unknown;  // only a save of the Remake holds it
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -1355,8 +1356,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     session.game_mode = save_read->mode();
     session.recount_owed = save::recount_owed(*save_read);
     // Only a save of the Remake says it, or its recording.
-    session.names_in =
-        save_read->remake && save_read->sidecar ? names_in_save(*save_read->sidecar) : std::optional<DataLanguage>{};
+    session.names_in = save_read->remake && save_read->sidecar
+                           ? names_in_save(*save_read->sidecar, save_read->remake->origin)
+                           : std::optional<DataLanguage>{};
+    session.names_unknown = !session.names_in;
     session.sidecar = std::move(save_read->sidecar);
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
     // A game from an original save, or a Remake save of before the log, starts with an empty log (#293).

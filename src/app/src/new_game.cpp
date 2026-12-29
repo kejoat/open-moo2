@@ -810,6 +810,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
     session.forget_game();
+    session.names_unknown = choices.names_unknown;
     session.campaign = std::move(campaign);
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
