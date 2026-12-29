@@ -153,14 +153,14 @@ void crew_training(TurnState& state, const TurnSmallRules& rules, const LeaderRu
 // Step 40: the controller byte of every star (the empire that holds it alone for settling) and the contested marks
 // (colony bases refunded), the reservation of the free colony slots for the empires by their free planets, in
 // turn order of `state.stardate` modulo the number of empires. `base_refund` = half the cost of building 11.
-// `settlers_together`: fix.fleets.settlers_together.
+// `settlers_together`: fix.fleets.settlers_together. `end_base_repeats`: opt.colony.repeat_settlement_base.
 void star_controller_pass(TurnState& state, int base_refund, bool settlers_together = false,
                           bool end_base_repeats = false);
 
 // The two halves of step 40 for a turn that looks for beaten empires in between (opt.turn.beaten_at_once): who holds
 // which star with the free colony slots, and the refund of the bases (building 11) without a place.
 void star_holders_pass(TurnState& state, bool settlers_together);
-void scrap_bases(TurnState& state, int base_refund);
+void scrap_bases(TurnState& state, int base_refund, bool end_base_repeats);
 
 // The empires (one bit each) with a colony ship at a star where a planet is free, whoever else is there: they may
 // settle once a rival is gone (#2219).
