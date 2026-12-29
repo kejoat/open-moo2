@@ -24,6 +24,7 @@
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -644,6 +645,8 @@ CommandResult run_convert(const CommandContext& ctx) {
             switches.emplace_back(sim::kOriginalWays);
             taken.options = std::move(switches);
             taken.mode = save::SidecarMode::modern;
+            // Taken over now, as by the program: a game of the original owes no recount of its invaders (#1766).
+            taken.turn_calculation = sim::kTurnCalculation;
             carried = std::move(taken);
         }
         auto remake =

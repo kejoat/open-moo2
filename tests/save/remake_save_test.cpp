@@ -243,6 +243,41 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     CHECK(after_load(8, true) == std::pair<int, int>{0, 3});
     CHECK(after_load(9, true) == std::pair<int, int>{0, 3});
 
+    // The same game exported to the original's format (#2316): its sidecar names no number, so it is counted, too. A
+    // save of the original and a game of Classic stay as they are, also when the program takes them over.
+    for (const std::string_view kind : {"export", "classic", "bare"}) {
+        INFO(kind);
+        const auto dir = test::unique_root("openmoo2-invaders-export");
+        std::filesystem::create_directories(dir);
+        const auto file = dir / "SAVE1.GAM";
+        Sidecar beside = settings();
+        if (kind == "classic") {
+            beside.mode = SidecarMode::classic;
+            beside.options.clear();
+        }
+        const std::string error = write_save_with_sidecar(file, game, beside);
+        INFO(error);
+        REQUIRE(error.empty());
+        if (kind == "bare") {
+            std::filesystem::remove(sidecar_path(file));
+        }
+        auto loaded = load_save_with_sidecar(file);
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->sidecar.has_value() == (kind != "bare"));
+        CHECK(loaded->exported == (kind == "export"));
+        CHECK_FALSE(recount_owed(*loaded).has_value());
+        if (kind != "export") {
+            if (!loaded->sidecar) {
+                loaded->sidecar = Sidecar{};
+            }
+            loaded->sidecar->mode = SidecarMode::modern;
+        }
+        CHECK(recount_invaders_home(*loaded) == (kind == "export" ? 2 : 0));
+        const auto now = to_turn_state(loaded->save);
+        REQUIRE(now.has_value());
+        CHECK(now->invaders.deployed[2] == (kind == "export" ? 1 : 3));
+    }
+
     // A program of before the key keeps the line as it was and plays on: the date beside the number gives it away. So
     // does a number without a date.
     Sidecar beside = settings();
