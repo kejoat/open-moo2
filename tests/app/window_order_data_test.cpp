@@ -124,6 +124,7 @@ TEST_CASE("window order: from Average on Classic's offer of a leader is over wit
             const fs::path file = folder / "offer.GAM";
             std::ofstream(file, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
             const auto g = open(file, data, mode, rules, folder);
+            g->stack.set_original_keys([classic] { return classic; });
             for (int n = 0; n < 400 && g->shown() == "galaxy-map"; ++n) {
                 g->run(1);
             }
@@ -135,7 +136,9 @@ TEST_CASE("window order: from Average on Classic's offer of a leader is over wit
             CHECK((g->shown() != "leader-offer") == over);
             CHECK((offer() == kNoOffer) == over);
             if (!over) {
-                g->key(ui::Key::enter);
+                g->run(60);  // time to read it
+                CHECK(g->shown() == "leader-offer");
+                g->click({320, 240});
                 CHECK(g->shown() != "leader-offer");
                 CHECK(offer() == kNoOffer);
             }
