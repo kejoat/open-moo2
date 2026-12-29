@@ -643,7 +643,8 @@ ui::Transition CampaignWindows::finish() {
         return stop_campaign_with(session_, error);
     }
     CampaignSeat seat{.banner = choices_.at(StartOption::banner) >= 0 ? choices_.at(StartOption::banner) : banner_,
-                      .race_name = stored_name_};
+                      // Who went back from his own race to one of the game's has none of its name (#2375).
+                      .race_name = choices_.own_race() ? stored_name_ : std::string{}};
     if (ruler_) {
         seat.ruler = *ruler_;
     } else {
