@@ -55,6 +55,7 @@ private:
         formats::Palette palette{};
         int pointer = 0;
         render::Point at{};
+        int pointer_percent = 100;
     };
     render::Framebuffer8 first_;
     render::Framebuffer8 old_first_;

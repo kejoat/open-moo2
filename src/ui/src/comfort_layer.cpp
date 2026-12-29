@@ -126,9 +126,18 @@ private:
 
 }  // namespace
 
+namespace {
+
+// How far below the tip a box starts, for a pointer of this size in percent.
+std::int32_t pointer_gap(int pointer) noexcept {
+    return std::max(kPointerGap, kPointerGap * pointer / 100);
+}
+
+}  // namespace
+
 // Where the hint box goes: below the pointer, above it near the bottom edge.
-render::Rect hint_rect(render::Size text, render::Point at, render::Size screen) noexcept {
-    render::Rect box{at.x + 4, at.y + kPointerGap, text.w + 2 * kPadX, text.h + 2 * kPadY};
+render::Rect hint_rect(render::Size text, render::Point at, render::Size screen, int pointer) noexcept {
+    render::Rect box{at.x + 4, at.y + pointer_gap(pointer), text.w + 2 * kPadX, text.h + 2 * kPadY};
     if (box.y + box.h > screen.h - 2) {
         box.y = at.y - box.h - 4;  // above the pointer instead
     }
@@ -144,7 +153,8 @@ std::int32_t larger_hint(render::Size screen) noexcept {
 }
 
 HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about, render::Size screen,
-                        std::int32_t factor) noexcept {
+                        std::int32_t factor, int pointer) noexcept {
+    const std::int32_t gap = pointer_gap(pointer);
     if (about.empty()) {
         about = {at.x, at.y, 1, 1};
     }
@@ -154,9 +164,9 @@ HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about,
         const std::int32_t x = std::clamp(at.x + 4, kEdge, std::max(kEdge, screen.w - kEdge - w));
         const std::int32_t y = std::clamp(at.y - h / 2, kEdge, std::max(kEdge, screen.h - kEdge - h));
         const std::array<render::Point, 4> places{
-            {{x, std::max(about.y + about.h + kEdge, at.y + kPointerGap)},  // below the thing
-             {x, std::min(about.y - kEdge, at.y - 4) - h},                  // above it
-             {std::max(about.x + about.w + kEdge, at.x + kPointerGap), y},  // beside it
+            {{x, std::max(about.y + about.h + kEdge, at.y + gap)},  // below the thing
+             {x, std::min(about.y - kEdge, at.y - 4) - h},          // above it
+             {std::max(about.x + about.w + kEdge, at.x + gap), y},  // beside it
              {std::min(about.x - kEdge, at.x - 4) - w, y}}};
         for (const render::Point p : places) {
             if (p.x >= kEdge && p.y >= kEdge && p.x + w <= screen.w - kEdge && p.y + h <= screen.h - kEdge) {
@@ -164,7 +174,7 @@ HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about,
             }
         }
     }
-    return {hint_rect(text, at, screen), 1};
+    return {hint_rect(text, at, screen, pointer), 1};
 }
 
 HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
@@ -199,13 +209,14 @@ HintPlace on_whole(const HintPlace& place, const BoxScale& boxes) {
 
 // The hint at the pointer, and the message at the top.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
-               render::Rect about, std::int32_t factor, const BoxScale& boxes) {
+               render::Rect about, std::int32_t factor, const BoxScale& boxes, int pointer) {
     const Hint hint(fonts, text);
     if (boxes.factor > 1) {
         at = boxes.to_box(at);
         about = about.empty() ? about : boxes.to_box(about);
     }
-    hint.draw(surface, on_whole(tooltip_place(hint.size(), at, about, boxes_picture(surface, boxes), factor), boxes));
+    hint.draw(surface,
+              on_whole(tooltip_place(hint.size(), at, about, boxes_picture(surface, boxes), factor, pointer), boxes));
 }
 
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
@@ -322,13 +333,13 @@ render::Rect ComfortLayer::thing_at(render::Point at) const {
 }
 
 // Draws both over the screen.
-void ComfortLayer::draw(Surface& surface, const BoxScale& boxes) const {
+void ComfortLayer::draw(Surface& surface, const BoxScale& boxes, int pointer) const {
     if (!fonts_) {
         return;
     }
     const std::int32_t factor = access_look().large_boxes ? larger_hint(boxes_picture(surface, boxes)) : 1;
     if (!tooltip_.empty()) {
-        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor, boxes);
+        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor, boxes, pointer);
     }
     if (!message_.empty()) {
         draw_message(surface, *fonts_, message_, message_about_, factor, boxes);
