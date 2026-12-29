@@ -267,7 +267,7 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
                    std::ranges::none_of(held, [i](const HeldTurns& h) { return h.slot == i && h.others; })) {
             // Only an officer who makes the flight faster or no longer does changes this without a new trip.
             held.push_back({.slot = static_cast<std::uint16_t>(i),
-                            .empire = command.player,
+                            .empire = static_cast<std::uint8_t>(command.player),
                             .turns = was.trip_turns_left,
                             .others = true});
         }
@@ -300,7 +300,7 @@ void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command
             std::erase_if(held,
                           [&](const HeldTurns& h) { return h.slot == i && !h.others && h.empire == command.player; });
             held.push_back({.slot = static_cast<std::uint16_t>(i),
-                            .empire = command.player,
+                            .empire = static_cast<std::uint8_t>(command.player),
                             .turns = ship.trip_turns_left,
                             .others = false});
             ship.trip_turns_left = before.ships[i].trip_turns_left;
