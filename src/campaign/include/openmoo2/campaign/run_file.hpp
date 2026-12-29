@@ -89,8 +89,12 @@ struct RunFileError {
 // Something is behind the player that a new start does not give back: a map or a choice.
 [[nodiscard]] bool has_history(const Run& run) noexcept;
 
+// The names of the map before `run`: those of any station on its way behind the same map. Who goes on from the file has
+// no map open that could tell them, so the first station behind the map knows them for all (#2361).
+[[nodiscard]] NamesBehind names_behind(const RunFile& file, const Run& run);
+
 // Takes an entrance into the file, each visit once: a later attempt takes the place of an earlier one. Nothing that is
-// there goes, so a state on another way costs none. Returns its place.
+// there goes, so a state on another way costs none. One without names gets those the file has. Returns its place.
 std::size_t take_entrance(RunFile& file, Entrance entrance);
 // A new run beside this one that begins at the entrance `at`, with the stations on the way to it. `again` = its number.
 [[nodiscard]] RunFile begin_again(const RunFile& file, std::size_t at, std::uint32_t again);

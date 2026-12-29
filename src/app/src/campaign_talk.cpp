@@ -127,7 +127,7 @@ std::string answer_campaign(Session& session, int scene, int answer) {
     }
     session.campaign = std::move(after);
     session.open_window.reset();
-    session.undo.end_chain(UndoEnd::answered);  // what was said is said
+    session.undo.end_chain(UndoEnd::said);  // what was said is said
     note_campaign(session, sim::answer_text(session.campaign->mission.human, scene, answer));
     for (const std::string& order : step.journal) {
         note_campaign(session, order);

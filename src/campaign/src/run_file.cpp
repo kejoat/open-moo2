@@ -322,7 +322,20 @@ bool has_history(const Run& run) noexcept {
     return !run.results.empty() || !run.decisions.empty();
 }
 
+NamesBehind names_behind(const RunFile& file, const Run& run) {
+    if (run.results.empty()) {
+        return {};  // no map is behind him
+    }
+    const auto knows = std::ranges::find_if(file.entrances, [&](const Entrance& e) {
+        return !e.behind.empty() && e.run.results == run.results && on_the_way(e.run, run);
+    });
+    return knows == file.entrances.end() ? NamesBehind{} : knows->behind;
+}
+
 std::size_t take_entrance(RunFile& file, Entrance entrance) {
+    if (entrance.behind.empty()) {
+        entrance.behind = names_behind(file, entrance.run);
+    }
     const auto found =
         std::ranges::find_if(file.entrances, [&](const Entrance& e) { return same_visit(e.run, entrance.run); });
     if (found != file.entrances.end()) {

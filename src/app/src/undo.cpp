@@ -156,6 +156,9 @@ std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
         case UndoEnd::answered:
             return german ? "Das geht nicht mehr: Du hast mit einem anderen Reich gesprochen."
                           : "This cannot be taken back: you have talked to another empire.";
+        case UndoEnd::said:
+            return german ? "Das geht nicht mehr: Du hast eine Antwort gegeben."
+                          : "This cannot be taken back: you have given an answer.";
         case UndoEnd::report:
             return german ? "Das geht nicht mehr: Eine Meldung wurde gelesen."
                           : "This cannot be taken back: a report was read.";

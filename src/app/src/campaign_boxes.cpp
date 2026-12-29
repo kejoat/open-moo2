@@ -143,6 +143,9 @@ struct Words {
                    .level = run.level,
                    .date_separator = ui::stardate_separator(unit_language(session)),
                    .money_unit = std::string{ui::money_unit(unit_language(session))}};
+        if (saved != nullptr && names.player_race.empty() && package.campaign.race >= 0) {
+            names.player_race = names.race(package.campaign.race);  // the file of a run only has the name of an own one
+        }
         if (saved != nullptr && context.map != nullptr) {
             context.now = std::int64_t{save::full_stardate(*saved)} + context.map->date - campaign::kUsualDate;
         }
@@ -339,7 +342,10 @@ std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& w
     std::vector<CampaignBox> out;
     const campaign::Map& map = game.station().map;
     // Behind a talk the pages may hang on what was answered there; else on the story as the map was entered with it.
-    const std::vector<std::int64_t>& known = map.first_scene.empty() ? game.run.variables : game.state.variables;
+    // What the map has changed since then makes no other pages of them (#2365).
+    const std::vector<std::int64_t>& known = map.first_scene.empty()      ? game.run.variables
+                                             : game.state.briefed.empty() ? game.state.variables
+                                                                          : game.state.briefed;
     for (const campaign::Page& page :
          campaign::shown_now(game.package->campaign, map.briefing, known, game.run.level)) {
         out.push_back({words.say(game.station().title), words.say(page.text)});
@@ -592,7 +598,7 @@ std::string station_words(const Session& session, const campaign::Package& packa
                           std::size_t at) {
     const campaign::Entrance& here = file.entrances.at(at);
     const campaign::Station& station = *package.campaign.station(here.run.station);
-    const auto saved = names_as_game(here.behind, file.ruler, date_behind(package, here.run));
+    const auto saved = names_as_game(package, file, here.run);
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const bool map = station.kind == campaign::StationKind::map;
     const std::string title =
@@ -608,7 +614,7 @@ std::string station_words(const Session& session, const campaign::Package& packa
 std::string history_words(const Session& session, const campaign::Package& package, const campaign::RunFile& file,
                           std::size_t at) {
     const campaign::Run& run = file.entrances.at(at).run;
-    const auto saved = names_as_game({}, file.ruler, date_behind(package, run));
+    const auto saved = names_as_game(package, file, run);
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     std::string out;
     for (const campaign::MapResult& r : run.results) {
@@ -627,10 +633,15 @@ std::string history_words(const Session& session, const campaign::Package& packa
                                 ? std::vector<campaign::ForkOption>::const_iterator{}
                                 : std::ranges::find(fork->fork.options, d.option, &campaign::ForkOption::id);
         if (fork != nullptr && option != fork->fork.options.end()) {
-            campaign::Run then = run;
+            // As he read it there: with the names of the map before that choice.
+            const auto there = std::ranges::find_if(file.entrances, [&](const campaign::Entrance& e) {
+                return e.run.station == d.station && campaign::on_the_way(e.run, run);
+            });
+            campaign::Run then = there == file.entrances.end() ? run : there->run;
             then.station = d.station;
+            const auto known = names_as_game(package, file, then);
             out += std::format("{}{}: {}", out.empty() ? "" : "\n", say("Your choice", "Deine Entscheidung"),
-                               Words{session, package, then, run.variables, saved.get()}.say(option->text));
+                               Words{session, package, then, then.variables, known.get()}.say(option->text));
         }
     }
     return out.empty() ? say("The beginning of the campaign.", "Der Anfang der Kampagne.") : out;
@@ -836,7 +847,7 @@ ui::Transition show_campaign_fork(Session& session, const campaign::Package& pac
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         *art, *fonts,
         ui::ChoiceBoxScreen::Words{
-            .title = render::utf8_to_font_text(words.say(station.title)),
+            .title = ui::fitting_box_title(**fonts, render::utf8_to_font_text(words.say(station.title))),
             .text = station.fork.text.empty() ? std::string{} : render::utf8_to_font_text(words.say(station.fork.text)),
             .back = field("Back", "Zurück"),
             .next = field("Next", "Weiter")},
@@ -847,6 +858,8 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
                                       const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
     const campaign::Map& map = game.station().map;
+    // Who may stay on the map he has won does not read its result, which names the goals (#2364).
+    const bool asked = game.map_ended() && game.state.play_on == sim::PlayOn::offered && !guide_speaks(game);
     std::vector<std::string> texts;
     for (const sim::MissionNews& n : news) {
         using Kind = sim::MissionNews::Kind;
@@ -858,9 +871,12 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
             texts.push_back(script_stopped_text(session, game.script));
             continue;
         }
-        if (game.map_ended() || n.index < 0 || static_cast<std::size_t>(n.index) >= map.goals.size() ||
+        if ((game.map_ended() && !asked) || n.index < 0 || static_cast<std::size_t>(n.index) >= map.goals.size() ||
             n.kind == Kind::failure || n.kind == Kind::eliminated) {
             continue;
+        }
+        if (asked && n.kind == Kind::goal_reached && map.goals[static_cast<std::size_t>(n.index)].required) {
+            continue;  // the question says that the map is won
         }
         const std::string head = n.kind == Kind::goal_reached ? campaign_words(session, "Goal reached", "Ziel erreicht")
                                  : n.kind == Kind::goal_failed ? campaign_words(session, "Goal missed", "Ziel verfehlt")

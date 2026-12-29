@@ -75,12 +75,15 @@ ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Pac
 // Behind the briefing and the talks of the start: what their answers did, one box after the other, then the name of the
 // home star. An answer can end the map, too.
 ui::Transition after_start(Session& session, ui::GalaxyMapScreen& map) {
+    session.open_window.reset();  // the one before is closed: read
     refresh_map_view(session, map);
     if (campaign_map_ended(session)) {
         arm_campaign_end(session, map);
     } else if (!session.pending_reports.empty()) {
         map.set_start_prompt([&session](ui::GalaxyMapScreen& self) {
+            OpenWindow before = before_window(session);  // a save made while it is open lets it come again (#2362)
             ui::Transition report = next_turn_report(session);
+            window_opened(session, std::move(before));
             self.set_start_prompt([&session](ui::GalaxyMapScreen& again) { return after_start(session, again); });
             return report;
         });
@@ -1218,8 +1221,9 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
         rows[i].stations = !begun.empty();
         if (const auto open = std::ranges::find_if(begun, can_go_on); open != begun.end()) {
             const auto package = campaign_of_run(open->file);
-            rows[i].stands =
-                package ? station_words(session, **package, open->file, open->file.current) : open->file.last().station;
+            rows[i].stands = ruler_before(session, begun, open->file) +
+                             (package ? station_words(session, **package, open->file, open->file.current)
+                                      : open->file.last().station);
         }
     }
     for (const UnreadRun& one : unread) {
@@ -1743,6 +1747,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
+    sim::note_briefed(out->mission, out->state);
     const auto step = campaign::parse_guide_step(sidecar.campaign_map, station->map.guide.steps.size());
     if (!step) {
         return damaged(step.error());

@@ -50,9 +50,11 @@ struct UnreadRun {
 [[nodiscard]] campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& run);
 // The stardate x 10 of the story at a station: the end of the map before it, as the rules count it.
 [[nodiscard]] std::uint32_t date_behind(const campaign::Package& package, const campaign::Run& run);
-// The names as a game that holds nothing else but the date, for the words of the story (Session::story_names).
-[[nodiscard]] std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names,
-                                                                  const std::string& ruler, std::uint32_t stardate_x10);
+// The names at the place of `run` as a game that holds nothing else but the date, for the words of the story
+// (Session::story_names): those of the map before it, else only the player's own.
+[[nodiscard]] std::shared_ptr<const save::SaveFile> names_as_game(const campaign::Package& package,
+                                                                  const campaign::RunFile& file,
+                                                                  const campaign::Run& run);
 
 struct StationNote {
     bool go = true;       // he stands there now; false = a mere look at an old save, which moves nothing
@@ -127,6 +129,10 @@ void yes_to_run(Session& session, const StoredRun& run, const ContinueStep& step
     const campaign::RunFile& run);
 // Whether the button "Go on" has something to do: the run is not at its end.
 [[nodiscard]] bool can_go_on(const StoredRun& run) noexcept;
+// The name before the place of a run ("Ruler, "), only when these runs of one campaign belong to several people
+// (#2367).
+[[nodiscard]] std::string ruler_before(const Session& session, const std::vector<StoredRun>& runs,
+                                       const campaign::RunFile& run);
 // The window with all stations of these runs.
 [[nodiscard]] ui::Transition open_stations(const Options& options, Session& session,
                                            const std::vector<StoredRun>& runs);
