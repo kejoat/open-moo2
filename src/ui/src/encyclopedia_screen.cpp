@@ -308,6 +308,16 @@ void EncyclopediaScreen::refilter() {
     // A heading wherever a group begins; what a search finds stands in the order of how well it fits.
     list_.clear();
     row_of_.clear();
+    const auto lacks = [this](std::size_t page) {
+        const BookState state = book_->pages[page].state;
+        return state == BookState::reachable || state == BookState::future;
+    };
+    if (query_.empty() && std::ranges::any_of(shown_, lacks)) {  // a search finds everything
+        list_.push_back({.mine = true});
+        if (mine_) {
+            std::erase_if(shown_, lacks);
+        }
+    }
     int group = -1;
     for (std::size_t i = 0; i < shown_.size(); ++i) {
         const int own = query_.empty() ? book_->pages[shown_[i]].group : -1;
@@ -321,6 +331,19 @@ void EncyclopediaScreen::refilter() {
     list_scroll_.set_total(list_.size());
     list_scroll_.scroll_to(0);
     focus_ = 0;
+}
+
+// The open page stays open, also when the list does not hold it any more.
+void EncyclopediaScreen::switch_mine() {
+    mine_ = !mine_;
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: only what the empire has: {}", mine_);
+    refilter();
+    mark_open_page();
+}
+
+std::optional<render::Rect> EncyclopediaScreen::mine_rect() const {
+    const bool there = !list_.empty() && list_.front().mine && list_scroll_.first() == 0;
+    return there ? std::optional{list_line(0)} : std::nullopt;
 }
 
 void EncyclopediaScreen::show_focus() {
@@ -515,10 +538,14 @@ Transition EncyclopediaScreen::back() {
 
 // The next part of the window that has something to press; the light begins at the chosen chapter, else at the first.
 void EncyclopediaScreen::next_part(bool back) {
-    constexpr int kParts = 4;
+    constexpr int kParts = 5;
     do {
         part_ = static_cast<BookPart>((static_cast<int>(part_) + (back ? kParts - 1 : 1)) % kParts);
-    } while (part_ == BookPart::links && link_count() == 0);
+    } while ((part_ == BookPart::links && link_count() == 0) ||
+             (part_ == BookPart::mine && (list_.empty() || !list_.front().mine)));
+    if (part_ == BookPart::mine) {
+        list_scroll_.show(0);
+    }
     part_at_ = part_ == BookPart::chapters ? static_cast<std::size_t>(area_) : 0;
     while (part_ == BookPart::buttons && !buttons_.enabled(part_at_)) {
         ++part_at_;  // CLOSE is always there
@@ -578,6 +605,11 @@ Transition EncyclopediaScreen::press_part() {
             break;
         case BookPart::chapters:
             choose_area(static_cast<BookArea>(part_at_));
+            break;
+        case BookPart::mine:
+            switch_mine();
+            part_ = BookPart::mine;
+            list_scroll_.show(0);
             break;
         case BookPart::buttons:
             return press_button(part_at_);
@@ -793,7 +825,9 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     if (e.button != MouseButton::left) {
         return Transition::stay();
     }
-    if (const auto area = area_at(e.pos)) {
+    if (const auto mine = mine_rect(); mine && mine->contains(e.pos)) {
+        switch_mine();
+    } else if (const auto area = area_at(e.pos)) {
         choose_area(*area);
     } else if (const auto row = list_row_at(e.pos)) {
         focus_ = *row;
@@ -809,7 +843,9 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
         return ClickSound::button;
     }
-    return area_at(at) || list_row_at(at) || link_at(at) ? ClickSound::field : ClickSound::none;
+    const auto mine = mine_rect();
+    return area_at(at) || list_row_at(at) || link_at(at) || (mine && mine->contains(at)) ? ClickSound::field
+                                                                                         : ClickSound::none;
 }
 
 // The picture on the page at its right edge, or in the third column in the middle and as large as the links leave room.
@@ -959,6 +995,10 @@ MarkFields EncyclopediaScreen::mark_fields() const {
         out.chosen = layout_.areas.at(part_at_);
         return out;
     }
+    if (part_ == BookPart::mine) {
+        out.chosen = mine_rect();
+        return out;
+    }
     if (part_ == BookPart::buttons) {
         out.chosen = buttons_.rect(part_at_);
         return out;
@@ -1067,6 +1107,25 @@ void EncyclopediaScreen::draw_arrow(NativePainter& painter, std::size_t entry, b
     }
 }
 
+// The switch: a small box, filled while it is on, and its words.
+void EncyclopediaScreen::draw_mine(NativePainter& painter, const render::Rect& line) const {
+    constexpr Bilingual kMine{"Only what you have", "Nur was du hast"};
+    constexpr std::int32_t kBox = 7;
+    const bool glowing = line.contains(pointed());
+    if (glowing) {
+        book_look::draw_glow(painter, line);
+    }
+    const TextLook& look = glowing ? book_look::kGlowing : mine_ ? book_look::kHave : book_look::kLabel;
+    render::Framebuffer8& s = painter.surface().pixels();
+    const render::Rect box{layout_.search.x, line.y + 4, kBox, kBox};
+    s.fill_rect(box, painter.colour(look.body));
+    s.fill_rect({box.x + 1, box.y + 1, kBox - 2, kBox - 2}, 0);
+    if (mine_) {
+        s.fill_rect({box.x + 2, box.y + 2, kBox - 4, kBox - 4}, painter.colour(look.body));
+    }
+    painter.text(look, {box.x + kBox + 5, line.y + 2}, kMine.in(language_));
+}
+
 // The headings and entries in sight, then the arrows to the entry under the pointer and to the open one.
 void EncyclopediaScreen::draw_list(NativePainter& painter) {
     const auto fitted = [&painter](const TextLook& look, std::string name, std::int32_t room) {
@@ -1083,6 +1142,10 @@ void EncyclopediaScreen::draw_list(NativePainter& painter) {
     for (std::size_t v = 0; v < layout_.list_rows && list_scroll_.first() + v < list_.size(); ++v) {
         const ListRow& row = list_[list_scroll_.first() + v];
         const std::int32_t y = layout_.list.y + static_cast<std::int32_t>(v) * kBookRow;
+        if (row.mine) {
+            draw_mine(painter, list_line(v));
+            continue;
+        }
         if (!row.entry) {
             const std::int32_t x = layout_.search.x;
             painter.line(book_look::kHeading, {x, y + 2},
@@ -1173,7 +1236,8 @@ void EncyclopediaScreen::draw(Surface& surface) {
     if (shown_.empty()) {
         constexpr Bilingual kNone{"Nothing found.", "Nichts gefunden."};
         constexpr Bilingual kNotYet{"Nothing yet.", "Noch nichts."};  // everything of the area is hidden
-        painter.text(book_look::kDim, {layout_.list.x, layout_.list.y + 2},
+        const std::int32_t below = list_.empty() ? 0 : kBookRow;      // the switch above it
+        painter.text(book_look::kDim, {layout_.list.x, layout_.list.y + below + 2},
                      (query_.empty() ? kNotYet : kNone).in(language_));
     }
     draw_scroll_bar(surface, art.scroll, list_scroll_);
