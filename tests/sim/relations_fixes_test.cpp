@@ -873,7 +873,7 @@ TEST_CASE("relations: a small technology is one below a quarter of the middle on
     CHECK_FALSE(dip.small_technology(1, best));
     CHECK_FALSE(without.small_technology(1, 0));  // without the option
     // With three to choose from the middle one is the measure, however far the best stands above it.
-    constexpr std::array<int, 3> kChoice{20, kApp, 101};
+    constexpr std::array<int, 3> kChoice{20, kApp, 50};
     std::vector<std::int64_t> worth;
     for (const int app : kChoice) {
         s->core.players.w8(1, dip::kAppState + app, 1);
