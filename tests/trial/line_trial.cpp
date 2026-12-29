@@ -328,3 +328,32 @@ TEST_CASE("another code word: the host sees the wrong try, and nothing passes") 
     CHECK_FALSE(got);
     CHECK_FALSE(called.proven());
 }
+
+// Started beside nonsense.py, which sends to the host's port all the time.
+TEST_CASE("a stranger sends nonsense: the host lives, and his guest notices nothing", "[.stranger]") {
+    const trial::Library library;
+    trial::LibraryConnector host(kHostPort);
+    trial::LibraryConnector guest;
+    trial::WordConnector host_word(host, "ABCDEFGH");
+    trial::WordConnector guest_word(guest, "ABCDEFGH");
+    const auto place = host_word.listen();
+    REQUIRE(place.has_value());
+    std::size_t said = 0;
+    for (int round = 0; round < 10; ++round) {
+        Pair two(host_word, guest_word, place.value());
+        Millis next = 0;
+        std::size_t sent = 0;
+        const auto step = [&] {
+            two.step();
+            if (now() >= next && sent < 20) {
+                next = now() + 100;
+                two.b->send(1, made_up(1000 * sent, static_cast<std::uint32_t>(sent)), now());
+                ++sent;
+            }
+        };
+        REQUIRE(until(10000, step, [&] { return two.at_host.size() == 20; }));
+        said += two.at_host.size();
+        CHECK(two.at_host.back() == made_up(19000, 19));
+    }
+    WARN(said << " messages arrived beside the nonsense");
+}
