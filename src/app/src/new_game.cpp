@@ -1002,6 +1002,7 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
     if (session.sidecar->options != *valid) {
         session.sidecar->options = *valid;
         session.replay.load(session, {});  // nothing was played yet: the recording starts with the chosen rules
+        ++session.revision;                // the map behind the window was built with the rules of before (#2276)
     }
     OPENMOO2_LOG_INFO("app", "imported save: {} rule option(s) chosen", valid->size());
     return true;

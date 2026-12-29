@@ -422,6 +422,17 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     CHECK(save::read_save_file(f.save_path).has_value());
 }
 
+TEST_CASE("app: rules chosen for an imported save make the map behind the window be built again (#2276)",
+          "[app][sidecar][import]") {
+    app::Session session;
+    const std::uint64_t before = session.revision;  // what the open map has seen
+    REQUIRE(app::store_import_rules(session, {"fix.ui.hidden_ship_counts"}));
+    CHECK(session.revision != before);
+    const std::uint64_t built_again = session.revision;
+    REQUIRE(app::store_import_rules(session, {"fix.ui.hidden_ship_counts"}));  // the same choice: nothing changes
+    CHECK(session.revision == built_again);
+}
+
 TEST_CASE("app: the rules of an imported save are not remembered for new games (#241)", "[app][sidecar][import]") {
     app::Session session;
     int remembered = 0;
