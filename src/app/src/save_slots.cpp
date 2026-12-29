@@ -780,8 +780,22 @@ static std::string not_saved_too_long(const fs::path& dir, const fs::path& file,
                        long_path_advice(language));
 }
 
+// Whether no copy of what stands in the way can be made because its name would be too long: a backup of a file that is
+// no save, else a kept game (the longest number counts).
+static bool copy_too_long(const InTheWay& w) {
+    fs::path copy = w.file;
+    if (w.stardate == 0) {
+        copy += ".backup.tmp";
+    } else {
+        copy.replace_filename("KEPT10.omsave.tmp");
+    }
+    return path_too_long(copy, kShortFilePath);
+}
+
 // The sentences for a game that did not get to the file `stem` of `dir` (#1084).
-static std::string not_saved_text(const Session& session, const fs::path& dir, std::string_view stem) {
+// `first_written`: the file that is written first, when it is another one than `stem`.
+static std::string not_saved_text(const Session& session, const fs::path& dir, std::string_view stem,
+                                  std::string_view first_written = {}) {
     const bool de = session.language == Language::german;
     const std::string_view what = de ? "Das Spiel konnte nicht gespeichert werden" : "The game could not be saved";
     if (campaign_forbids_saving(session)) {
@@ -796,9 +810,11 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                               : "the save folder belongs to the original game, and OpenMOO2 never writes there.");
     }
     // Classic keeps the sentences it had.
-    if (std::string long_path = session.program_is_classic()
-                                    ? std::string{}
-                                    : not_saved_too_long(dir, game_save_path(session, dir, stem), session.language);
+    if (std::string long_path =
+            session.program_is_classic()
+                ? std::string{}
+                : not_saved_too_long(dir, game_save_path(session, dir, first_written.empty() ? stem : first_written),
+                                     session.language);
         !long_path.empty()) {
         return long_path;
     }
@@ -820,6 +836,12 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                             "{}. {} cannot be read now, perhaps another program has the file open. OpenMOO2 does not "
                             "write over it.",
                             what, name);
+        }
+        if (!session.program_is_classic() && copy_too_long(w)) {
+            return std::format("{}: {}. {}", what,
+                               de ? "Der Pfad der Kopie dessen, was dort liegt, wäre zu lang"
+                                  : "the path of a copy of what stands there would be too long",
+                               long_path_advice(session.language));
         }
         const std::string date = stardate_text(session, w.stardate, w.date_shift);
         const std::string there =
@@ -862,7 +884,7 @@ std::string file_not_saved_text(const Session& session, const fs::path& file) {
 
 std::string turn_not_saved_text(const Session& session) {
     return std::format(
-        "{} {}", not_saved_text(session, session.turn_save_dir, "AUTOSAVE"),
+        "{} {}", not_saved_text(session, session.turn_save_dir, "AUTOSAVE", "AUTOSAVE0"),
         session.language == Language::german
             ? "Von den älteren automatischen Spielständen geht keiner verloren. OpenMOO2 versucht es in jedem Spielzug "
               "wieder."
@@ -876,19 +898,22 @@ std::string kept_question(const Session& session, int number) {
     }
     const bool de = session.language == Language::german;
     const std::string date = stardate_text(session, w.stardate, w.date_shift);
+    // A copy that can never be made is not one that cannot be made "now" (#2150).
+    const bool never = copy_too_long(w);
     const std::string there = w.same_game ? (de ? std::format("ein anderer Stand dieser Partie: Sternzeit {}", date)
                                                 : std::format("another state of this game: stardate {}", date))
                               : w.stardate == 0
                                   ? std::string{de ? "eine Datei, die kein Spielstand ist" : "a file that is no save"}
                                   : (de ? std::format("eine andere Partie: {}, Sternzeit {}", w.ruler, date)
                                         : std::format("another game: {}, stardate {}", w.ruler, date));
-    return de ? std::format(
-                    "Auf Platz {} liegt {}. Eine Kopie ist gerade nicht möglich. Speicherst du hier, ist {} verloren. "
-                    "Trotzdem hier speichern?",
-                    number, there, w.same_game ? "er" : "sie")
-              : std::format(
-                    "Slot {} holds {}. A copy cannot be made now. If you save here, it is lost. Save here anyway?",
-                    number, there);
+    const std::string why =
+        !never
+            ? std::string{de ? "Eine Kopie ist gerade nicht möglich." : "A copy cannot be made now."}
+            : std::format("{} {}", de ? "Der Pfad einer Kopie wäre zu lang." : "The path of a copy would be too long.",
+                          long_path_advice(session.language));
+    return de ? std::format("Auf Platz {} liegt {}. {} Speicherst du hier, ist {} verloren. Trotzdem hier speichern?",
+                            number, there, why, w.same_game ? "er" : "sie")
+              : std::format("Slot {} holds {}. {} If you save here, it is lost. Save here anyway?", number, there, why);
 }
 
 fs::path auto_save_folder(const Session& session) {

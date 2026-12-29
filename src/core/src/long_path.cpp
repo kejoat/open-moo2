@@ -46,7 +46,21 @@ bool long_paths_usable() noexcept {
 }
 
 bool path_too_long(const std::filesystem::path& path, std::size_t limit, const std::error_code& error) noexcept {
-    return error == std::errc::filename_too_long || (!long_paths_usable() && path.native().size() >= limit);
+    if (error == std::errc::filename_too_long) {
+        return true;
+    }
+    if (long_paths_usable()) {
+        return false;
+    }
+#if defined(_WIN32)
+    if (path.native().starts_with(L"\\\\?\\")) {  // written so, Windows takes any length without the switch
+        return false;
+    }
+#endif
+    // Windows counts the whole path, also of one that is written short.
+    std::error_code ec;
+    const std::filesystem::path whole = std::filesystem::absolute(path, ec).lexically_normal();
+    return (ec ? path : whole).native().size() >= limit;
 }
 
 LongPathsAssumedOff::LongPathsAssumedOff() noexcept {
