@@ -138,6 +138,7 @@
 {"theme": "comfort", "issues": [1872], "en": "A right click on a skill of a leader tells what it does", "de": "Ein Rechtsklick auf eine Fähigkeit eines Anführers erklärt, was sie tut"},
 {"theme": "comfort", "issues": [2411, 2412, 2413], "en": "Encyclopedia for wide windows: larger pictures, links beside the text, and a technology tree that turns whole pages", "de": "Enzyklopädie für breite Fenster: größere Bilder, Verweise neben dem Text und ein Forschungsbaum, der ganze Seiten blättert"},
 {"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
-{"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"}
+{"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"},
+{"theme": "comfort", "issues": [2468, 2469, 2470, 2471, 2415], "en": "Encyclopedia with categories, turning pictures, a list of your own technologies and what each one gives, in numbers", "de": "Enzyklopädie mit Kategorien, sich drehenden Bildern, einer Liste der eigenen Technologien und in Zahlen, was jede bringt"}
 ]
 }

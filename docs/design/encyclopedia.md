@@ -17,9 +17,20 @@ One arrangement for every size, made for wide windows:
 | Part | Place |
 |---|---|
 | Areas | a row over the whole width; the chosen one is lit and has a line below its word. Words that need more room go on in a second row |
-| Search and list | at the left over the whole height, the scroll bar at the outer edge. The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
+| Search and list | at the left over the whole height; the search begins at the edge and is as wide as the column, a line shows its room; the scroll bar stands at the right of the list, beside the page (#2468). The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
 | Page | name, numbers, text; lines of at most 560 pixels (about 90 letters) |
 | Third column | the picture, twice as large where it and the links have room, below it the links. At 640 columns there is no room for it: picture and links stand on the page |
+
+**Categories (#2469):** technologies and buildings stand below the 14 categories the original's own reference has (their names are the data's), ship parts below
+headings of ours by kind; what belongs to none stands below "Other". A search shows what it finds without headings. An arrow leads from the heading to the open page and to the
+entry under the pointer: it grows out of the dark, turns round a corner and ends in a full head; while the heading is out of sight it comes from the upper edge of the list.
+
+**Only what you have (#2415):** the first line of these lists switches off what the empire lacks. This is the list the original's technology review has. It is there
+where a list holds such things, and works with every choice of what is hidden; a search always finds everything.
+
+**The picture turns (#2471):** the open page shows the technology's picture of the scene after a finished research field
+([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)), 30 frames at the original's 18.2 passes a second (`ui/turning_picture`). With the animations off, or with the calm
+pictures, it stands still at the picture the original shows then. Only the open page has its frames in memory.
 
 Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
 scrolls with its third column; the picture moves along.
@@ -37,7 +48,7 @@ empire has is the brightest green and what it does not have the dark one; the si
 
 | Area | From the player's data | Numbers from the rule tables |
 |---|---|---|
-| Technologies | help records, names, pictures; the applications the original's help lists by category | research field, cost |
+| Technologies | help records, names, pictures; the applications the original's help lists by category; the short line of the design screen for weapons and systems | research field, cost; what it gives: the building with cost and upkeep, the ship part with its figures (#2470) |
 | Buildings | help records, names, the technology's picture | cost, upkeep, the technology |
 | Ship parts | names and records of the technologies, records of the weapon modifications | space, cost, damage, speed, range |
 | Planets | help records of climate, gravity, minerals, size | food, population share, industry, size base |
