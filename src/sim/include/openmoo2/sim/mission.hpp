@@ -241,6 +241,8 @@ struct MissionState {
     std::uint32_t asked = 0;                  // a bit for each empire the player has talked to in this turn
     PlayOn play_on = PlayOn::none;
     std::int64_t won_turn = 0;  // PlayOn::chosen: the turn of the victory
+    // Only on a map with a scene before its briefing: the variables as the briefing was told with them.
+    std::vector<std::int64_t> briefed{};
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
 
@@ -292,6 +294,9 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // The player has heard the scene that waits first, or left it: it does not come again. One that asks something stays
 // until it is answered; behind the reply to an answer with `again` it asks once more.
 void scene_heard(const Mission& mission, MissionState& state);
+// Keeps the variables for the pages of the briefing as soon as no scene waits before it any more (#2365). The state of
+// a save without them keeps what it has now.
+void note_briefed(const Mission& mission, MissionState& state);
 
 // ---- answers (#2101) ----
 
