@@ -192,7 +192,8 @@ void mark_open_goals(const SaveFile& save, std::string_view name, sim::GameState
         return;  // the reader of the turn says why
     }
     show_gone_ships(save, turn->ships);
-    std::size_t at = 0;  // game.ships are the used slots in their order
+    show_sold_bases(save, turn->stars);  // only the ships of others are asked for this mark
+    std::size_t at = 0;                  // game.ships are the used slots in their order
     for (std::size_t slot = 0; slot < save.ships.size() && at < game.ships.size(); ++slot) {
         if (!counts_on_map(save, slot)) {
             continue;
