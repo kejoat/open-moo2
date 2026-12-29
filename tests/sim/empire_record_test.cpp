@@ -172,7 +172,7 @@ TEST_CASE("empire record: a refit is no new ship, and the builder has built it, 
     // The economy reports every finished ship, refits, too, by the colony alone. Colony 1 falls to the other empire
     // later in the turn, colony 2 to this one.
     const auto done = static_cast<std::int64_t>(EffectKind::ship_completion);
-    for (const int colony : {0, 1, 1, 2}) {
+    for (const int colony : {0, 1, 1, 1, 2}) {
         s->effects.push_back({22, "economy", {done, colony, 0}});
     }
     s->colonies.w8(1, 0, kKnown);
@@ -180,9 +180,10 @@ TEST_CASE("empire record: a refit is no new ship, and the builder has built it, 
     finished(*s, kMe, -103, true);
     finished(*s, kMe, -104);
     finished(*s, kMe, -105);
+    finished(*s, kMe, -107);
     finished(*s, kKnown, -106);
     note_turn(r, *s, kMe, 0);
-    CHECK(r.ships_built == 2);
+    CHECK(r.ships_built == 3);
     // The colony that is held no more is lost, too, and nothing else is.
     CHECK(r.colonies_lost == 1);
 }
