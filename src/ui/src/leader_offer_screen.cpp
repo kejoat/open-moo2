@@ -291,10 +291,10 @@ Transition LeaderOfferScreen::close(bool hire) {
     return Transition::pop();
 }
 
-// After a turn the box stays to show the answer.
+// After a turn the box stays to show the answer, where it does so.
 Transition LeaderOfferScreen::decide(bool hire) {
     OPENMOO2_LOG_DEBUG("ui", "hire box: hire {} chosen", hire);
-    if (mode_ == LeaderOfferMode::leaders_screen) {
+    if (mode_ == LeaderOfferMode::leaders_screen || !shows_answer_) {
         return close(hire);
     }
     state_ = hire ? LeaderOfferState::hired : LeaderOfferState::rejected;
