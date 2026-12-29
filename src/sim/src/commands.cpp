@@ -1324,9 +1324,11 @@ std::string to_text(const Command& command) {
                 return std::format("found {} {} {}", command.player, order.ship, order.planet);
             } else if constexpr (std::is_same_v<T, NameStar>) {
                 // A journal holds printable ASCII only: a name with a letter above it goes as the name of a ship does.
-                const bool ascii =
-                    std::ranges::all_of(order.name, [](unsigned char c) { return c >= 0x20 && c <= 0x7E; });
-                return ascii ? std::format("name-star {} {} {}", command.player, order.star, order.name)
+                // So does one with a blank at an end, which the plain form would lose.
+                const bool plain =
+                    std::ranges::all_of(order.name, [](unsigned char c) { return c >= 0x20 && c <= 0x7E; }) &&
+                    !order.name.starts_with(' ') && !order.name.ends_with(' ');
+                return plain ? std::format("name-star {} {} {}", command.player, order.star, order.name)
                              : std::format("name-star-signs {} {} {}", command.player, order.star,
                                            name_to_text(order.name));
             } else if constexpr (std::is_same_v<T, SetTaxRate>) {
