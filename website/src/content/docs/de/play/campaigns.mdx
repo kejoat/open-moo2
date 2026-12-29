@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import PageNotes from '../../../../components/PageNotes.astro';
+import Screenshot from '../../../../components/Screenshot.astro';
 
 Eine Kampagne ist eine Geschichte aus einer Karte oder mehreren hintereinander, mit eigenen Zielen. **Nur im Remake:** Classic ist das
 Original und hat keine.
@@ -62,6 +63,7 @@ Was du hier wählst, gilt nur für diese Kampagne. Dein nächstes normales Spiel
   wieder, wenn es sich geändert hat. Macht es einen Fehler, sagt das Spiel das und geht ohne es weiter, und die Karte
   lässt sich dann auch wie ein normales Spiel gewinnen. Lege die Kampagne von jemand anderem in den Ordner `campaigns`: Ein Start mit
   `--campaign` auf der Befehlszeile gilt als dein Ja und fragt nicht.
+- **Die Sternzeit** am Anfang einer Karte kann eine andere sein als üblich, für eine Geschichte, die über Jahre geht. Nur das Datum, das du siehst, ist ein anderes.
 - **Nach einer Niederlage** kannst du die Karte von vorn versuchen, so oft du willst, mit derselben Auswahl.
 - **Ein anderer Weg durch eine Kampagne oder ein neuer Versuch** überschreibt deinen früheren nicht: Dieser Spielstand wird
   [aufgehoben](/open-moo2/de/play/saving/#aufgehobene-partien). Eine Medaille und Punkte für Schnelligkeit gibt es nur für eine
@@ -161,6 +163,8 @@ den Vermerk "von Hand".
 
 ### Ziele und Ereignisse
 
+<Screenshot shot="campaign-events" alt="Sternenkarte einer eigenen Kampagne mit Zeichen für Ziele und Ereignisse, darunter eine Zeitleiste, rechts ein Ereignis in Sätzen" caption="Ziele und Ereignisse einer eigenen Karte. Jedes Wort in einem Kasten lässt sich ändern." />
+
 **Ereignisse** auf der Seite mit den Zielen und auf der großen Seite und **Ziele** bei einer Karte der Geschichte öffnen alles, was auf einer Karte zu tun ist und geschieht.
 
 - **Die Liste** enthält alle Ziele und Ereignisse. Wähle eines, dann steht es darunter in Sätzen. Klicke ein helles Wort an, um es zu ändern: eine Zahl, ein Reich, eine Technologie, den Text, den der Spieler liest.
@@ -168,12 +172,13 @@ den Vermerk "von Hand".
 - **Für einen Stern** klickst du auf sein Wort im Satz, dann auf den Stern auf der Karte, und gibst ihm einen Namen, wenn du magst. Zeichen auf der Karte zeigen, was zu einem Stern gehört; ein Klick auf den
   Stern geht sie durch.
 - **Die Zeitleiste** unter der Karte hat ein Zeichen für jedes Ereignis, das auf einen Spielzug wartet. Zieh es zu einem anderen Spielzug.
-- **Erweitert** unten bietet alles, was eine Karte kann: jede Bedingung, Gruppen mit "und", "oder" und "nicht", verborgene Ziele, Punkte, Zahlen je Schwierigkeitsstufe, Niederlagen, was am Anfang da ist,
+- **Erweitert** unten bietet fast alles, was eine Karte kann: Bedingungen aller Art, Gruppen mit "und", "oder" und "nicht", verborgene Ziele, Punkte, Zahlen je Schwierigkeitsstufe, Niederlagen, was am Anfang da ist,
   und Dinge, die sich die Geschichte merkt. **Einfach** führt zurück. Beide zeigen dieselbe Karte.
 - **Ein eigenes Ende:** Ein Ereignis kann die Karte mit einem Sieg, einer Niederlage oder einem anderen Ende beenden. Dieses bekommt in der Geschichte eine eigene Linie.
 - **Mit den Tasten:** Pfeile in der Liste, Enter für die Sätze, Links und Rechts für einen anderen Wert, Entf; in einer Liste zur Wahl tippst du ein paar Buchstaben des Wortes.
 
-**Mit einem Texteditor geht schon heute mehr:** Wege zwischen den Stationen, die davon abhängen, was geschehen ist, und Figuren, die in den Räumen des Spiels sprechen. [Deine erste Kampagne in einer halben Stunde](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.de.md) führt vom leeren
+**Mit einem Texteditor geht schon heute mehr:** Wege zwischen den Stationen, die davon abhängen, was geschehen ist, Figuren, die in den Räumen des Spiels sprechen und den Spieler etwas fragen,
+eine eigene Sternzeit für eine Karte und zwei weitere Bedingungen: wie viele Spielzüge etwas her ist, und ob der Spieler mit einem Reich ein Gespräch begonnen hat. Was du so schreibst, bleibt erhalten, wenn du im Editor weitermachst. [Deine erste Kampagne in einer halben Stunde](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.de.md) führt vom leeren
 Ordner zu einer Geschichte mit zwei Karten, ganz ohne Programmieren. `openmoo2-tool campaign check` nennt jeden Fehler mit Datei und Zeile.
 
-<PageNotes checked="in OpenMOO2 (28.12.2026)." words="Kampagne, Geschichte, Ereignis, Ereignisse, Zeitleiste, Ziele einer Karte, mehrere Karten, Entscheidung, Ende, Szene, Mission, Karte, Ziele, Einleitung, Volk wählen, eigenes Volk, von der Kampagne festgelegt, Schwierigkeitsgrad, Start, Ordner, Editor, Kampagne bauen, Karte bauen, Test" />
+<PageNotes checked="in OpenMOO2 (29.12.2026)." words="Kampagne, Geschichte, Ereignis, Ereignisse, Zeitleiste, Ziele einer Karte, mehrere Karten, Entscheidung, Ende, Szene, Mission, Karte, Ziele, Einleitung, Volk wählen, eigenes Volk, von der Kampagne festgelegt, Schwierigkeitsgrad, Start, Ordner, Editor, Kampagne bauen, Karte bauen, Test" />
