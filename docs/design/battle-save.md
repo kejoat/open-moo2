@@ -26,6 +26,11 @@ notices) recolour their own pictures, as before. The menu opens over the map and
 **The other pauses of a turn** (whom to attack, what to do with a beaten colony, a bombing, the reports) are saved in
 the same way when the window is closed there or F5 is pressed (#1133): the game opens with the same question.
 
+**A bombing** opens halted (#2188), whether the bombs were falling or not when it was saved: the bombs that have fallen count, and the next one
+falls only after BOMBARD (or DROP ALL). So the save need not say whether the player had pressed HALT, saves of older programs open the same way, and
+older programs read ours. It is the only window of a turn in which something happens by the clock alone; the others wait for an answer or only show what
+is decided.
+
 **A ground battle** is a film of a fight that is decided already. F5 works there; the loaded game shows it from its
 beginning, with the same end. Nothing more is worth the effort for a scene of a few seconds.
 
