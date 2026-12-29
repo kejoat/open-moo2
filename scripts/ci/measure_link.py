@@ -3,7 +3,6 @@
 # Temporary (#2339): runs a link step and prints its peak memory; for the big test program it also links once more with
 # each other linker that is there and prints theirs, into a file of its own.
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -32,11 +31,7 @@ def main():
     say(f"LINKMEM default {output}: peak {peak} MB, {seconds:.0f} s, program {size} MB, exit {code}")
     if code == 0 and os.path.basename(output) == "openmoo2_tests":
         variants = [("bfd-lean", ["-Wl,--no-keep-memory", "-Wl,--reduce-memory-overheads", "-Wl,--no-map-whole-files"])]
-        for name, program in (("gold", "ld.gold"), ("lld", "ld.lld"), ("mold", "ld.mold")):
-            if shutil.which(program):
-                variants.append((name, [f"-fuse-ld={name}"]))
-            else:
-                say(f"LINKMEM {name}: {program} is not there")
+        variants.append(("lld", ["-fuse-ld=lld"]))  # clang also looks beside itself, not only in PATH
         for name, more in variants:
             other = list(command)
             other[other.index("-o") + 1] = output + "." + name
