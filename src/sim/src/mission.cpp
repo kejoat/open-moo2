@@ -1036,6 +1036,7 @@ MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionSta
         count_turn(game, state.counts);
     }
     tidy_ship_marks(game);
+    (void)tidy_ship_orders(game);
     if (first) {
         first(step);
     }

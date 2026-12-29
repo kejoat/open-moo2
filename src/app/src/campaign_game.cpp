@@ -36,6 +36,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
@@ -1682,6 +1683,28 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
+namespace {
+
+// A save from before the repair of #2264 can hold the order for a ship that its campaign has taken away: it goes before
+// anybody plays on.
+void drop_ghost_orders(save::SaveFile& game) {
+    auto state = save::to_turn_state(game);
+    if (!state) {
+        return;  // the load refuses such a file anyway
+    }
+    const int dropped = sim::tidy_ship_orders(*state);
+    if (dropped == 0) {
+        return;
+    }
+    if (const auto error = save::apply_turn_state(game, *state)) {
+        OPENMOO2_LOG_WARN("app", "campaign of the save: {} orders without a ship stay: {}", dropped, error->message);
+        return;
+    }
+    OPENMOO2_LOG_INFO("app", "campaign of the save: {} orders without a ship are gone", dropped);
+}
+
+}  // namespace
+
 Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(const Session& session,
                                                                               const save::Sidecar& sidecar,
                                                                               save::SaveFile& game) {
@@ -1742,6 +1765,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(marks.error());
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
+    drop_ghost_orders(game);
     out->state = std::move(*state);
     const auto step = campaign::parse_guide_step(sidecar.campaign_map, station->map.guide.steps.size());
     if (!step) {

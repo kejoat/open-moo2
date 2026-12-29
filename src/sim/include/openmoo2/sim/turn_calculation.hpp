@@ -81,6 +81,9 @@
 //  15 2026-12-29, only a mod's numbers can reach it, 1.31's tables give the same turns (#2258, #2260): a better climate
 //     counts the food of the planet's own climate also on a shielded radiated planet; a planet's food and a colony's
 //     morale stop at the ends of their byte. (13 and 14 are the numbers of batches 157 and 158.)
+//  15 2026-12-29, games of a campaign: a ship in refit that the campaign takes away leaves the build list of its yard,
+//     and an order that such a removal had left behind goes when the save is read (#2264). (13 and 14 are the numbers
+//     of batches 157 and 158.)
 #include <cstdint>
 
 namespace openmoo2::sim {
