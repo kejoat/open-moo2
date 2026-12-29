@@ -16,7 +16,8 @@ This document holds the rule, the way of measuring and what was looked at withou
 ## Add a row
 
 1. **Measure** (next section): the switch alone, and with all other recommended ones, against the original's rules. More than 1 to 2 percent: the owner is told before it lands.
-2. **Mark** the entry in the register: `"difficulty": "shifts"`. No effect found or possible: `same`. Not measured: `unknown`; the check then names it. Every switch built from 2026-12-31 on needs a mark.
+2. **Mark** the entry in the register: `"difficulty": "shifts"`. No effect found or possible: `same`. Not measured: `unknown`; the check then names it. Every switch built from 2026-12-29 on needs a mark. A rule change (`opt.*`) without an entry in the register
+   needs a row, or a place in the list `looked_at` of `balance.json` when it shifts nothing or the player chooses it to get another game.
 3. **Row** in `balance.json`; copy a similar one:
 
 | Field | Meaning |
@@ -29,7 +30,7 @@ This document holds the rule, the way of measuring and what was looked at withou
 | `from`, `levels` | from which turn on, and on which levels |
 | `basis` | how many games or battles, and which |
 | `issues` | the issues that hold the measurement |
-| `coming`, `title` | only for a decided switch that is not in the program yet; both go when it is there |
+| `coming`, `title` | only for a decided switch that is not in the program yet. The check is red as soon as the switch is there: take both out then and mark its entry |
 | `title`, `recommended` | stay for a choice (`opt.*`) that stands in the register's `no_repair` list and has no entry: its name and default |
 
 4. **Details of the switch** (`rule_options.cpp`, English and German): one sentence that says it, where the effect is felt by players. Six lines are the most; look at a picture.
@@ -37,7 +38,7 @@ This document holds the rule, the way of measuring and what was looked at withou
 6. Does it change the sum of all recommended rules, renew "All of them together" on both pages from the newest batch.
 
 **The check** (both server workflows, and the Python tests of `scripts/ci`) refuses a mark without a row, a row without a mark or switch, a text missing in one language, a new switch
-without a mark, and a switch with a row that Classic recommends. It cannot know whether a switch marked `same` really changes nothing: that is what the measurement of each batch is for.
+without a mark, a new rule change that nobody has looked at, a coming switch that has come, and a switch with a row that Classic recommends. It cannot know whether a switch marked `same` really changes nothing: that is what the measurement of each batch is for.
 
 ## How it is measured
 
@@ -52,13 +53,27 @@ without a mark, and a switch with a row that Classic recommends. It cannot know 
 **Where the numbers of the first three rows come from:** the 1200 games of the batches 154 to 156, compared step by step: original, then all recommended rules but the three (people at turn 300 +0.4 ±2.3 percent), then with
 `fix.invaders.counts_less` (-1.6 ±0.6), `fix.turn.economy_step_first` (-4.7 ±1.8) and `fix.research.ai_quirks` (-5.6 ±2.1). The values by level were worked out from the same games on 2026-12-29.
 
+**Where the other numbers come from:**
+
+| Numbers | Source |
+|---|---|
+| by level (all rules together, the first three rows) and by turn (the first two) | worked out on 2026-12-29 from the kept games of 154 to 156 with the functions of `original/tools/balance.py`; its `report --only-games level=4` prints them again. Not in an issue before |
+| the council, also without gifts (12 against 8 percent); the invaders that go on and when it begins | games for batch 161 (2026-12-29), comments of #2281 and #2116 |
+| the strong ships | `[.keep-target-battles]`, #2299. That test prints one standard error; the row shows twice as much |
+| warships ordered already | `[.rule-games]`, #1725. "Chance" in its table (`rule-options.md`) is one standard error; the row shows twice as much |
+| the council as early as usual | `[.rule-games]`, #1430, table in `rule-options.md`; its levels 1 and 3 are the second and the fourth |
+
+A ± on the page is always the range of 19 of 20 cases, about two standard errors. Look at the source before a number is taken over: older measurements often give one.
+
 ## Looked at, no row
 
 | Switch | Why |
 |---|---|
-| the other seven repairs of the computer players' plans (`fix.ai.better_shield`, `design_rival`, `strong_ships` and others, #1725) | together no difference beyond chance in 144 pairs. `better_shield` alone was at its edge (5 percent fewer people, chance 2) and that was gone beside the others. Table in [`rule-options.md`](rule-options.md) |
+| the other seven repairs of the computer players' plans (`fix.ai.better_shield`, `design_rival`, `strong_ships` and others, #1725) | together no difference beyond chance in 144 pairs. `better_shield` alone was at its edge (5 ±4 percent fewer people) and that was gone beside the others. Table in [`rule-options.md`](rule-options.md) |
 | `opt.colony.repeat_settlement_base` (#2282) | computer empires never repeat an order, so their strength does not change; read in the code, not measured |
-| `opt.council.as_early_as_usual`, `opt.combat.computer_destroys_planets` | choices, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
+| `fix.colony.garrison_limit` (#773) | marked `unknown`. 3.1 fewer colonies in 24 pairs, one standard error 1.7: no clear difference, and nearly all of it from one of three starts |
+| `opt.combat.computer_destroys_planets` | a choice, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
+| `opt.newgame.room_for_ships` | on at first, for games with many stars or empires; what it does to the difficulty was not measured |
 | `opt.galaxy.*`, the picks for an own race and the other choices that are off at first | the player sets them to get another game |
 
 ## Why the research choice makes the computer empires weaker

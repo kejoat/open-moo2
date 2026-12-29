@@ -69,7 +69,7 @@ class Balance(unittest.TestCase):
         self.assertIn("says nothing about the difficulty", self.look([], [new])[0])
         self.assertEqual(self.look([], [{**new, "difficulty": "same"}])[0], "")
         self.assertIn("nobody has measured", self.look([], [{**new, "difficulty": "unknown"}])[1])
-        self.assertEqual(self.look([], [{**new, "built": "2026-12-30"}])[0], "")
+        self.assertEqual(self.look([], [{**new, "built": "2026-12-28"}])[0], "")
 
     def test_no_such_switch(self):
         self.assertIn("is no switch", self.look([row()], [], {})[0])
@@ -88,10 +88,16 @@ class Balance(unittest.TestCase):
     def test_coming_switch_has_come(self):
         unmarked = entry()
         del unmarked["difficulty"]
-        bad, notes = self.look([row(coming=True, title=PAIR)], [unmarked])
-        self.assertEqual(bad, "")
-        self.assertIn("can go", notes)
-        self.assertIn("has a row, but", self.look([row(coming=True, title=PAIR)], [entry(difficulty="same")])[0])
+        bad = self.look([row(coming=True, title=PAIR)], [unmarked])[0]
+        self.assertIn("take 'coming' out", bad)
+        self.assertIn("has a row, but", bad)
+        self.assertIn("take 'coming' out", self.look([row(coming=True, title=PAIR)], [entry()])[0])
+
+    def test_rule_change_without_an_entry_and_a_row(self):
+        registry = {"fix.ai.one": switch(), "opt.ai.new": switch(recommended=True), "opt.galaxy.big": switch()}
+        bad = bal.check([row()], {"fixes": [entry()], "no_repair": ["opt.ai.new", "opt.galaxy.*"]}, registry, ["opt.galaxy.*"])[0]
+        self.assertEqual(len(bad), 1)
+        self.assertIn("opt.ai.new: has no entry", bad[0])
 
     def test_not_in_classic(self):
         self.assertIn("Classic", self.look([row()], [entry()], {"fix.ai.one": switch(recommended=True)})[0])
