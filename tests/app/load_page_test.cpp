@@ -753,13 +753,17 @@ TEST_CASE("load page: one save with too long a path is counted, the others stay 
     const LongPathsAssumedOff off;
     g.session.save_dir = dir;
     g.session.options.load_folder = content::to_utf8(dir);
-    for (const char* place : {"Last Folder", "Current Saves"}) {
+    // A chosen folder shows its backups too, so both count there; Current Saves leaves a backup to Backups.
+    const std::pair<const char*, const char*> places[] = {
+        {"Last Folder", "2 saves are not shown: their path is too long."},
+        {"Current Saves", "1 save is not shown: its path is too long."}};
+    for (const auto& [place, note] : places) {
         INFO(place);
         const auto host = app::make_load_host(g.options, g.session, false, true);
         (void)host->take_place(place_named(*host, place));
         const ui::LoadLines lines = host->saves();
         CHECK(lines.lines.size() == 1);
-        CHECK(lines.note == "1 save is not shown: its path is too long.");
+        CHECK(lines.note == note);
     }
     const auto host = app::make_load_host(g.options, g.session, false, true);
     (void)host->take_place(place_named(*host, "Backups"));
