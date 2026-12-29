@@ -360,6 +360,42 @@ TEST_CASE("audience scene: a refusal names the system it is about, an agreement 
     }
 }
 
+TEST_CASE("audience scene: a demand without an answer names the system of the last refusal again (#2399, #2401)",
+          "[ui][audience][diplomacy]") {
+    sim::AudienceView v = talking_view();
+    v.star_names = {"first", "second", "third"};
+    v.offers.demand = {false, false, false, false, false, true, false, false, false};
+    auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    texts->replies[0x92] = {"leave \x93 now"};
+    texts->demand_menu = {"actions", {"a", "b", "c", "d", "e", "stop spying", "g", "h", "i", "cancel"}};
+    ui::AudienceScreen screen(v, texts);
+    int demands = 0;
+    ui::AudienceHandlers h;
+    h.send = [&demands](const sim::Command& c, bool) {
+        sim::CommandResult r;
+        if (std::holds_alternative<sim::Demand>(c.order)) {
+            ++demands;  // its score was exactly 0: no new message, and no star comes with it
+        } else {
+            r.reply = 0x92;
+            r.offer_star = 2;
+        }
+        return r;
+    };
+    h.refresh = [&v] { return std::optional<sim::AudienceView>{v}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(0)));
+    REQUIRE(screen.state().message == "leave third now");
+    for (int n = 1; n <= 2; ++n) {
+        screen.handle(click_at(60, entry_y(2)));  // demand
+        REQUIRE(screen.state().level == ui::AudienceLevel::demand);
+        screen.handle(click_at(60, entry_y(5)));  // stop spying
+        REQUIRE(demands == n);
+        CHECK(screen.state().message == "leave third now");
+    }
+}
+
 TEST_CASE("audience scene: war and surrender end the audience after a click", "[ui][audience][diplomacy]") {
     ui::AudienceScreen screen(talking_view(), art_with_menus());
     std::vector<std::string> sent;

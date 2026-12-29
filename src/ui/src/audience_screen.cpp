@@ -148,6 +148,11 @@ std::string_view audience_words(int message) noexcept {
     }
 }
 
+// Whether an answer names a star. In the data of all five languages only these two do.
+constexpr bool names_star(int number) noexcept {
+    return number == kShipsNearUs || number == kColonyAttacked;
+}
+
 // The counter-offer of an answer.
 std::string_view counter_words(int kind) noexcept {
     switch (kind) {
@@ -555,9 +560,13 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             art->friendly[static_cast<int>(n)] = parsed->flag != 0;
         }
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
-            // In what an empire says 0x86 is a star, too; only in the header it is the race.
+            // In what an empire says 0x86 is a star, too; only in the header it is the race. An answer that has no star
+            // to name loses the code here (texts of a mod), so that no mark stays on the screen.
             std::string text = parsed->slots[k];
             std::ranges::replace(text, static_cast<char>(0x86), static_cast<char>(kStarMarker));
+            if (!names_star(static_cast<int>(n))) {
+                std::erase(text, static_cast<char>(kStarMarker));
+            }
             art->replies[static_cast<int>(n)].push_back(said(text, view));
         }
     }
@@ -1020,16 +1029,18 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
         return;
     }
     int number = result.reply;
+    int star = names_star(number) && result.offer_kind == 0 ? result.offer_star : -1;
     const bool direct =
         std::holds_alternative<sim::Demand>(last_order_) || std::holds_alternative<sim::OfferGift>(last_order_);
     if (direct) {
         if (number == 0) {
             number = shown_message_;  // the demand wrote no answer: the last message again, in a new wording
+            star = shown_star_;
         }
     } else if (number == 0 || number == shown_message_) {
         number = kReplyRefusal;  // no new message, or the one on screen again
     }
-    show_message(number, result.reply_wording, nullptr, result.offer_kind == 0 ? result.offer_star : -1);
+    show_message(number, result.reply_wording, nullptr, star);
 }
 
 // Shows a message of the empire in the wording the generator picks; `offer` fills the item of a counter-offer, `star`
@@ -1042,9 +1053,9 @@ void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::
     }
     sim::Rng rng(wording);
     const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
-    const bool about_star = number == kShipsNearUs || number == kColonyAttacked;
-    state_.message = offer != nullptr ? with_offer(text, *offer) : about_star ? with_star(text, star) : text;
+    state_.message = offer != nullptr ? with_offer(text, *offer) : names_star(number) ? with_star(text, star) : text;
     shown_message_ = number;
+    shown_star_ = star;
     note_mood(number);
     OPENMOO2_LOG_DEBUG("ui", "audience: the empire says message {} ({})", number, audience_words(number));
 }
