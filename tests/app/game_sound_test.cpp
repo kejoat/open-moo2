@@ -867,7 +867,7 @@ TEST_CASE("game sound: the library gets one channel and the place, also for a so
     const Heard::Placing& sink = *sinks.at(1);
     CHECK(sink.place == place);
     CHECK(sink.format == one);
-    CHECK(sink.samples.size() == std::size_t{kRate} * 10 * sizeof(float));
+    CHECK(sink.samples.size() == std::size_t{kRate} * 60 * sizeof(float));
     CHECK(sink.gain == 40);  // the volumes stay ours
     CHECK(out.effect_playing(1));
     out.fade_effect(1);
