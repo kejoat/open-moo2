@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -64,8 +65,10 @@ TEST_CASE("tool: the export has no letter in its names that the original does no
     game->stars[0].name = "M\xFCll";
     const fs::path dir = test::unique_root("openmoo2-export-letters");
     fs::create_directories(dir);
+    using Known = std::optional<DataLanguage>;
     for (const auto& [language, wanted] :
-         {std::pair{DataLanguage::english, "Mull"}, std::pair{DataLanguage::german, "M#ll"}}) {
+         {std::pair{Known{DataLanguage::english}, "Mull"}, std::pair{Known{DataLanguage::german}, "M#ll"},
+          std::pair{Known{}, "Mull"}}) {  // the last one: an older program has played on with it
         auto remake = save::from_original_save(*game, std::nullopt, save::kOriginNewGame, "", "letters");
         REQUIRE(remake.has_value());
         remake->names_language = language;
