@@ -104,6 +104,14 @@ TEST_CASE("build screen: the build time is the turns until the item is done with
     CHECK(ui::shown_build_time(v, 0) == 1);
     v.industry_upkeep = 50;
     CHECK(ui::shown_build_time(v, 1) == 10000);
+    // At a blackout nothing is built, also not what is bought (#2204).
+    v.industry_upkeep = 0;
+    v.bought = 100;
+    CHECK(ui::shown_turns_left(v, 100) == 1);
+    v.blackout = true;
+    CHECK(ui::shown_turns_left(v, 100) == 10000);
+    v.blackout = false;
+    v.bought = 0;
     // The same number as "turns left" while nothing is stored.
     v.industry_upkeep = 7;
     for (std::int32_t cost = 1; cost < 500; ++cost) {

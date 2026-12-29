@@ -84,7 +84,8 @@ between the letters, then the next smaller font is taken (`render::squeezed_styl
 added in front, no turns line). **Build time** = 1 when the colony's industry (+0xE9) covers the cost, 10000 without
 industry, else `cost / industry + 1` (integer division; a spy at 6 industry gives 17, *verified*); turns left follow the
 colonies list's turn count (net industry, 1 once bought). So the build time is one turn too long when the cost divides evenly, and too
-short with industry upkeep; `fix.ui.build_time` counts it as the turns left of an item with nothing stored (#1706).
+short with industry upkeep; `fix.ui.build_time` counts it as the turns left of an item with nothing stored (#1706). With that
+switch the turns left of a bought item at a production blackout read "never", too (#2204).
 
 **Description** (*verified* for the item with a description in the capture): the text of the item, left aligned in a
 248-pixel box with the **one-pixel glyph gap** (font 3's own gap is 2), a **space advances by its glyph only** (no gap

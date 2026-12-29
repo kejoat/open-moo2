@@ -167,6 +167,7 @@ void FleetsScreen::refresh() {
     state_.relocate_from = -1;
     const auto icons = static_cast<std::int32_t>(view_.icons.size());
     std::int32_t icon = -1;
+    bool gone = false;  // no ship of the fleet shown before is left
     if (after == After::move) {
         // The original keeps the place in its new list of fleets, whatever fleet is there now.
         const std::vector<std::int32_t> order = view_.table_order();
@@ -180,11 +181,16 @@ void FleetsScreen::refresh() {
             }
         }
         if (icon < 0) {
+            gone = true;
             icon = view_.first_own_icon();
             state_.hover_star = -1;
         }
     }
     show_icon(icon);
+    if (gone && icon >= 0 && !hooks_.original_fields && fleets_listed(view_, state_).empty()) {
+        next_fleet(1);  // Remake: one with ships that pass the filters, as at the opening (#2207)
+        icon = state_.icon;
+    }
     if (after == After::nothing && icon == old_icon && icon >= 0 &&
         only_names_differ(old_ships, view_.ships[static_cast<std::size_t>(icon)])) {
         state_.selected = old_marks;

@@ -271,6 +271,8 @@ TEST_CASE("tooltips: the colonies list follows its scroll position", "[ui][comfo
           "Money: 12 BC earned, 3 BC upkeep");
     state.selected = -1;
     CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english, 0).empty());
+    state.summary = true;  // the planet's box lies over the rows (#2206)
+    CHECK(ui::colonies_list_tooltip({150, 40}, state, list, Language::english, 0).empty());
 }
 
 TEST_CASE("tooltips: no morale under a government without it, as in the column", "[ui][comforts][wide]") {

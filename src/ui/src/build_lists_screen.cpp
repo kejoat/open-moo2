@@ -412,6 +412,8 @@ Transition BuildListsScreen::handle(const InputEvent& e) {
             select(row);
             if (!forget_row(*row) && build_lists_start_rect(*row - scroller_.first()).contains(e.pos)) {
                 next_start(*row);
+            } else if (e.clicks == 2 && !forget_row(*row)) {
+                return press(0);  // a double click on a list is USE (#2203)
             }
         }
     }
