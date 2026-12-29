@@ -140,6 +140,15 @@ constexpr std::array<SettingChoice, kMapAreaStyles.size()> kAreaChoices = [] {
     return out;
 }();
 
+// What the encyclopedia hides (#2418).
+constexpr std::array<SettingChoice, kBookHides.size()> kBookHideChoices = [] {
+    std::array<SettingChoice, kBookHides.size()> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = {static_cast<int>(kBookHides[i].hide), {kBookHides[i].english, kBookHides[i].german}};
+    }
+    return out;
+}();
+
 // The accessibility rows: the one choice for colour blindness, then the single switches.
 void add_access_rows(std::vector<SettingRow>& rows) {
     const ColourSightChoice& own = colour_sight_choice(ColourSight::own);
@@ -402,6 +411,13 @@ std::vector<SettingRow> make_rows() {
             v.overlays.areas = static_cast<MapAreaStyle>(std::clamp(style, 0, static_cast<int>(kMapAreaStyles.size()) - 1));
         },
         kAreaChoices});
+    rows.push_back({"encyclopedia_hides", SettingKind::choice, {kBookHideEnglish, kBookHideGerman},
+        {kBookHideHelpEnglish, kBookHideHelpGerman},
+        [](const ComfortSettings& v) { return static_cast<int>(v.comforts.book_hide); },
+        [](ComfortSettings& v, int hide) {
+            v.comforts.book_hide = static_cast<BookHide>(std::clamp(hide, 0, static_cast<int>(kBookHides.size()) - 1));
+        },
+        kBookHideChoices});
     for (const ComfortFlag& f : kComfortFlags) {
         rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
                                   &ComfortSettings::comforts, f.member));

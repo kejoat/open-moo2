@@ -31,10 +31,10 @@ bool book_area_sorted(BookArea area) noexcept {
 }
 
 // The pages of an area.
-std::vector<std::size_t> Book::in_area(BookArea area) const {
+std::vector<std::size_t> Book::in_area(BookArea area, BookHide hide) const {
     std::vector<std::size_t> out;
     for (std::size_t i = 0; i < pages.size(); ++i) {
-        if (pages[i].area == area) {
+        if (pages[i].area == area && !book_hidden(pages[i].state, hide)) {
             out.push_back(i);
         }
     }
@@ -45,10 +45,11 @@ std::vector<std::size_t> Book::in_area(BookArea area) const {
 }
 
 // Pages whose name matches the words, names that begin with them first.
-std::vector<std::size_t> Book::matches(std::string_view query) const {
+std::vector<std::size_t> Book::matches(std::string_view query, BookHide hide) const {
     std::vector<std::pair<std::tuple<int, std::string, int>, std::size_t>> found;
     for (std::size_t i = 0; i < pages.size(); ++i) {
-        if (!text_matches(pages[i].key, query) && !text_matches(pages[i].also, query)) {
+        if (book_hidden(pages[i].state, hide) ||
+            (!text_matches(pages[i].key, query) && !text_matches(pages[i].also, query))) {
             continue;
         }
         const bool first = text_starts_with(pages[i].key, query) || text_starts_with(pages[i].also, query);

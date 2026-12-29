@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <ranges>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/research_view.hpp"
@@ -53,6 +55,51 @@ TEST_CASE("tech tree: every chain ends in its repeatable field and no applicatio
         CHECK(std::ranges::adjacent_find(*list) == list->end());
     }
     CHECK(fields.size() > 70);
+}
+
+TEST_CASE("tech tree: how far an empire is from a technology (#2418)", "[sim][research]") {
+    using Reach = sim::TechReach;
+    const sim::ResearchRules rules = classic_rules();
+    const auto tree = sim::tech_tree(rules, nullptr, 0);
+    std::vector<sim::TreeStep> steps;  // ordinary fields of the first branch, one after the other
+    std::ranges::copy_if(tree[0], std::back_inserter(steps),
+                         [](const sim::TreeStep& s) { return !s.repeatable && !s.apps.empty(); });
+    REQUIRE(steps.size() >= 3);
+    sim::ResearchState state{};
+    state.num_players = 2;
+    const auto set = [&](int offset, int value) { state.players.w8(1, offset, value); };
+    set(0xC4 + steps[0].field, 3);  // finished
+    set(0xC4 + steps[1].field, 2);  // can be researched now
+    set(0xC4 + steps[2].field, 1);  // not yet
+    const auto reach = [&](const sim::TreeStep& s, int player = 1) {
+        return sim::tech_reach(rules, state, player, s.apps[0].app);
+    };
+    CHECK(reach(steps[0]) == Reach::reachable);  // passed over: it is no future technology
+    CHECK(reach(steps[1]) == Reach::reachable);
+    CHECK(reach(steps[2]) == Reach::future);
+    CHECK(reach(steps[1], 0) == Reach::future);  // the other empire's record says something else
+    set(0x117 + steps[2].apps[0].app, 3);        // from a trade, a spy or a captured colony
+    CHECK(reach(steps[2]) == Reach::have);
+    // A repeatable field: had after the first level.
+    const sim::TreeStep& last = tree[0].back();
+    REQUIRE(last.repeatable);
+    CHECK(reach(last) == Reach::future);
+    set(0x1D1 + last.field, 1);
+    CHECK(reach(last) == Reach::have);
+    // The forms of government are general knowledge, and nothing outside the table is a fault.
+    int governments = 0;
+    for (int app = 1; app < sim::kResearchApps; ++app) {
+        const int field = rules.app_field[static_cast<std::size_t>(app)];
+        if (field == 6) {
+            ++governments;
+            CHECK(sim::tech_reach(rules, state, 1, app) == Reach::reachable);
+        } else if (field == 0) {
+            CHECK(sim::tech_reach(rules, state, 1, app) == Reach::have);
+        }
+    }
+    CHECK(governments == 4);
+    CHECK(sim::tech_reach(rules, state, 1, -1) == Reach::future);
+    CHECK(sim::tech_reach(rules, state, 9, 1) == Reach::future);
 }
 
 TEST_CASE("tech tree: known, in research, passed over and open from the empire's own record", "[sim][research]") {
