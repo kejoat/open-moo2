@@ -34,6 +34,18 @@ inline bool windows_has_long_paths() noexcept {
 #endif
 }
 
+// The same path as Windows takes it at any length, also with long paths switched off: for a test that has to make,
+// move or remove what the program then cannot open.
+inline std::filesystem::path past_the_limit(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    std::filesystem::path whole = std::filesystem::absolute(path).lexically_normal();
+    whole.make_preferred();
+    return std::filesystem::path{L"\\\\?\\" + whole.native()};
+#else
+    return path;
+#endif
+}
+
 inline std::filesystem::path long_folder(const std::filesystem::path& base) {
     // Umlauts, Cyrillic, Greek and Japanese: 40 letters each.
     const char8_t* const names[] = {

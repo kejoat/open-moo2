@@ -66,3 +66,15 @@ TEST_CASE("long paths: a path that is refused for its length is told from one th
     CHECK_FALSE(path_too_long(longer, kShortFolderPath));
 #endif
 }
+
+TEST_CASE("long paths: the whole path counts, and one written with \\?\ takes any length (#2150)",
+          "[core][long-path]") {
+    const LongPathsAssumedOff off;
+    CHECK_FALSE(path_too_long("saves", kShortFolderPath));
+    // Short as written, too long with the folder the program runs in.
+    const fs::path relative{std::string(kShortFolderPath - 1, 'a')};
+    CHECK(path_too_long(relative, kShortFolderPath));
+#if defined(_WIN32)
+    CHECK_FALSE(path_too_long(fs::path{L"\\\\?\\C:\\" + std::wstring(300, L'a')}, kShortFolderPath));
+#endif
+}

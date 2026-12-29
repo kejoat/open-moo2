@@ -66,7 +66,9 @@ private:
 [[nodiscard]] std::string settings_refused_import_text(const std::filesystem::path& file, Language language);
 // Why the game that was imported before is not found: the folder cannot be read, or the settings name one that is not
 // there (`named`). Empty = it is simply not there.
-[[nodiscard]] std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language);
+// `tells_length`: a path that is only too long is called so (#2150); not in Classic, which keeps its sentences.
+[[nodiscard]] std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language,
+                                                  bool tells_length = true);
 
 // The language of a sentence that comes before any game data are open: the chosen one, else that of the computer, as
 // on the import screen (#2162).
