@@ -223,7 +223,7 @@ TEST_CASE("spatial mixer: a battle with headphones is as loud as with two speake
                      louder[0], louder[1], louder[2], louder[3], louder[4]));
     CHECK(std::abs(louder[0]) < 1.5);
     CHECK(std::abs(louder[1]) < 1.5);
-    CHECK(std::abs(louder[2]) < 2.0);
+    CHECK(std::abs(louder[2]) < 1.5);
     CHECK(std::abs(louder[3]) < 3.0);  // the colour that a head gives to a sound
     CHECK(std::abs(louder[4]) < 3.0);
 }
