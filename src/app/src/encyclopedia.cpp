@@ -830,7 +830,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
             return ui::Transition::push(std::move(window));
         };
         auto screen = std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *now()), session.language,
-                                                           std::move(page), std::move(close_all));
+                                                           std::move(page), std::move(close_all),
+                                                           [&session] { return session.comforts.tree_round; });
         screen->set_branch_source([&session, now] { return tree_branches(session, *now()); });
         return ui::Transition::push(std::move(screen));
     };

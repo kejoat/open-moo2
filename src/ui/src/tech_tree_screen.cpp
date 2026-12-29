@@ -88,26 +88,27 @@ TreeLayout tree_layout(render::Size canvas, std::size_t branches) noexcept {
 
 // Opens at the branch in research and its first step still to do.
 TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
-                               std::function<Transition(std::size_t)> open_page, std::shared_ptr<bool> close_all)
+                               std::function<Transition(std::size_t)> open_page, std::shared_ptr<bool> close_all,
+                               std::function<bool()> goes_round)
     : art_(std::move(art)),
       branches_(std::move(branches)),
       language_(language),
       shown_language_(language),
       open_page_(std::move(open_page)),
       closing_(std::move(close_all)),
+      goes_round_(std::move(goes_round)),
       layout_(tree_layout(kScreenSize, branches_.size())),
       buttons_(button_places(layout_)),
       scroll_(layout_.bar, layout_.rows) {
     OPENMOO2_LOG_DEBUG("ui", "technology tree: opened with {} branches", branches_.size());
     measure();
+    round_ = this->goes_round();
     // The branch of the running project is in sight, and the first step still to do.
-    for (std::size_t b = 0; b < branches_.size(); ++b) {
-        if (std::ranges::any_of(branches_[b].lines,
-                                [](const TreeLine& t) { return t.kind == TreeLineKind::researching; })) {
-            turn(static_cast<std::int32_t>(b) - static_cast<std::int32_t>(layout_.columns) / 2);
-            break;
-        }
-    }
+    const auto running = std::ranges::find_if(branches_, [](const TreeBranch& b) {
+        return std::ranges::any_of(b.lines, [](const TreeLine& t) { return t.kind == TreeLineKind::researching; });
+    });
+    const std::size_t branch = running == branches_.end() ? 0 : static_cast<std::size_t>(running - branches_.begin());
+    show_from(round_ ? branch - std::min(branch, layout_.columns / 2) : branch);
     std::optional<std::size_t> row;
     for (std::size_t c = 0; c < layout_.columns && first_ + c < branches_.size(); ++c) {
         const std::vector<TreeLine>& lines = branches_[first_ + c].lines;
@@ -147,13 +148,41 @@ Transition TechTreeScreen::tick() {
     return *closing_ ? Transition::pop() : Transition::stay();
 }
 
-// Moves the shown branches sideways.
-void TechTreeScreen::turn(std::int32_t step) {
-    const auto last = static_cast<std::int32_t>(branches_.size() - std::min(branches_.size(), layout_.columns));
-    first_ = static_cast<std::size_t>(std::clamp(static_cast<std::int32_t>(first_) + step, 0, last));
+// Whole pages: the last one begins where a page begins and may show fewer branches.
+std::size_t TechTreeScreen::last_first() const {
+    if (branches_.size() <= layout_.columns) {
+        return 0;
+    }
+    return round_ ? branches_.size() - layout_.columns : (branches_.size() - 1) / layout_.columns * layout_.columns;
+}
+
+void TechTreeScreen::show_from(std::size_t branch) {
+    kept_ = std::min(branch, branches_.empty() ? 0 : branches_.size() - 1);
+    first_ = std::min(round_ ? branch : branch / layout_.columns * layout_.columns, last_first());
     buttons_.enable(kLeft, first_ > 0);
-    buttons_.enable(kRight, static_cast<std::int32_t>(first_) < last);
+    buttons_.enable(kRight, first_ < last_first());
     OPENMOO2_LOG_DEBUG("ui", "technology tree: branches from {}", first_);
+}
+
+void TechTreeScreen::bring_in(std::size_t branch) {
+    if (branch < first_) {
+        show_from(branch);
+    } else if (branch >= first_ + layout_.columns) {
+        show_from(round_ ? branch + 1 - layout_.columns : branch);
+    }
+}
+
+void TechTreeScreen::turn(bool forward) {
+    const std::size_t step = round_ ? 1 : layout_.columns;
+    show_from(forward ? first_ + step : first_ - std::min(first_, step));
+}
+
+// The player has changed the option while the tree is open: the same branches, from the beginning of their page.
+void TechTreeScreen::look_at_option() {
+    if (round_ != goes_round()) {
+        round_ = !round_;
+        show_from(round_ ? first_ : kept_);
+    }
 }
 
 // A new canvas size lays the tree out again.
@@ -164,7 +193,7 @@ void TechTreeScreen::canvas_changed() {
     scroll_ = ListScroller{layout_.bar, layout_.rows};
     measure();
     scroll_.scroll_to(row);
-    turn(0);
+    show_from(round_ ? first_ : kept_);
 }
 
 // The line under a point.
@@ -185,6 +214,7 @@ const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
 // Keys, buttons, wheel and scroll bar, then a click on a line with a page.
 Transition TechTreeScreen::handle(const InputEvent& e) {
     look_at_language();
+    look_at_option();
     if (e.type == InputEvent::Type::key_down) {
         const auto page = static_cast<std::int32_t>(layout_.rows) - 1;
         switch (e.key) {
@@ -193,10 +223,10 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
             case Key::backspace:
                 return Transition::pop();
             case Key::left:
-                turn(-1);
+                turn(false);
                 break;
             case Key::right:
-                turn(1);
+                turn(true);
                 break;
             case Key::up:
                 scroll_.scroll_by(-1);
@@ -228,7 +258,7 @@ Transition TechTreeScreen::handle(const InputEvent& e) {
             *closing_ = *button == kClose;
             return Transition::pop();
         }
-        turn(*button == kLeft ? -1 : 1);
+        turn(*button == kRight);
         return Transition::stay();
     }
     if (held || buttons_.active()) {
@@ -302,7 +332,8 @@ MarkFields TechTreeScreen::mark_fields() const {
     return out;
 }
 
-// Up and down to the next line with a page, left and right to the nearest one of the next branch, round the ends.
+// Up and down to the next line with a page, left and right to the nearest one of the next branch: to the end of the
+// tree, or round it if the player likes that.
 bool TechTreeScreen::walk_mark(MarkStep step) {
     const MarkFields now = mark_fields();
     const std::int64_t name = marked_name().value_or(now.names.front());
@@ -323,6 +354,9 @@ bool TechTreeScreen::walk_mark(MarkStep step) {
         }
     } else {
         for (std::size_t n = 1; n < count && !to; ++n) {
+            if (!round_ && branch == (step == MarkStep::right ? count - 1 : 0)) {
+                break;
+            }
             branch = (branch + (step == MarkStep::right ? 1 : count - 1)) % count;
             const std::vector<TreeLine>& lines = branches_[branch].lines;
             const auto far = [row](std::size_t i) { return i > row ? i - row : row - i; };
@@ -334,11 +368,7 @@ bool TechTreeScreen::walk_mark(MarkStep step) {
     if (!to) {
         return true;  // nowhere to go
     }
-    if (branch < first_) {
-        turn(static_cast<std::int32_t>(branch) - static_cast<std::int32_t>(first_));
-    } else if (branch >= first_ + layout_.columns) {
-        turn(static_cast<std::int32_t>(branch - first_ - layout_.columns) + 1);
-    }
+    bring_in(branch);
     constexpr std::size_t kHeads = 2;  // the field and its cost above its first line
     scroll_.show(*to - std::min(*to, kHeads));
     scroll_.show(*to);
@@ -365,6 +395,7 @@ void TechTreeScreen::draw(Surface& surface) {
         return;
     }
     look_at_language();
+    look_at_option();
     const MetalArt& art = *art_;
     surface.clear_clip();
     surface.set_palette(art.palette);

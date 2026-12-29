@@ -10,6 +10,23 @@ technologies as a tree. It only shows: no command, no random draw, nothing in a 
 - A **button under a help box** (right click) opens the page of that subject; H does the same. The help box itself is
   unchanged and closes as before. Records without a page get no button.
 
+## The window (#2411)
+
+One arrangement for every size, made for wide windows:
+
+| Part | Place |
+|---|---|
+| Areas | a row over the whole width; the chosen one is lit and has a line below its word. Words that need more room go on in a second row |
+| Search and list | at the left over the whole height, the scroll bar at the outer edge. The list is as wide as the longest name of **all** areas, so nothing moves when another area is chosen; a longer one (mods) ends in dots |
+| Page | name, numbers, text; lines of at most 560 pixels (about 90 letters) |
+| Third column | the picture, twice as large where it and the links have room, below it the links. At 640 columns there is no room for it: picture and links stand on the page |
+
+Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
+scrolls with its third column; the picture moves along.
+
+**Buttons (#2413, `ui/book_buttons.hpp`):** Back, Tech tree, Close. The tree has the same row with Pages in the middle and two small buttons `<` and `>`
+in the room beside it. The middle button stands in the exact middle of both, Back and Close at the same places.
+
 ## Pages
 
 | Area | From the player's data | Numbers from the rule tables |
@@ -37,9 +54,19 @@ Backspace with nothing typed) goes back.
 
 The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
 and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
-is finished without it), `-` open, `/` never offered to this empire (#1237). Three branches fit at 640 columns, more on the wide canvas; Left / Right turn,
+is finished without it), `-` open, `/` never offered to this empire (#1237). Three branches fit at 640 columns, more on the wide canvas;
 Up / Down and the wheel scroll. A click on a technology opens its page, whose Back
-leads to the tree again. Pages returns to the encyclopedia, Close closes the whole window.
+leads to the tree again. Back and Pages return to the encyclopedia, Close closes the whole window.
+
+**Turning (#2412):** a switch of the page Interface, `tech_tree_round`, off at first, always off in Classic:
+
+| | Off | On |
+|---|---|---|
+| Arrows left / right at the end of the tree | stop | go round to the other end |
+| `<` and `>`, and the arrows while nothing is marked | a whole page: only branches that were not in sight. The last page shows what is left, the rest stays empty | one branch |
+
+Off, the tree opens on the page with the branch in research, an arrow that leaves the page turns a whole one, and a window of another size shows the
+page of the same branch. The choice counts at once in an open tree. Up and down inside a branch go round it in both cases.
 
 It shows **only the viewer's own research** and nothing the research screens do not tell. Without a game, and in a hot
 seat while nobody sits at the computer, every entry is open.
