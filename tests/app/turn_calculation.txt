@@ -18,6 +18,7 @@ recommended fix.ai.spy_targets
 recommended fix.ai.strong_ships
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
+recommended fix.colony.conquered_purchase
 recommended fix.colony.lost_refit_officer
 recommended fix.colony.refit_taken_back
 recommended fix.colony.repeat_cancel_after_purchase
@@ -98,6 +99,7 @@ recommended fix.events.no_research_field
 recommended fix.events.pirate_loot
 recommended fix.events.supernova_no_research
 recommended fix.events.waste_for_all
+recommended fix.fleets.captured_not_relocated
 recommended fix.fleets.chain_bounds
 recommended fix.fleets.consumed_ship_revive
 recommended fix.fleets.settlers_together
@@ -200,6 +202,7 @@ none -fix.ai.spy_targets
 none -fix.ai.strong_ships
 none -fix.colony.base_needs_place
 none -fix.colony.bought_item_locked
+none -fix.colony.conquered_purchase
 none -fix.colony.lost_refit_officer
 none -fix.colony.refit_taken_back
 none -fix.colony.repeat_cancel_after_purchase
@@ -280,6 +283,7 @@ none -fix.events.no_research_field
 none -fix.events.pirate_loot
 none -fix.events.supernova_no_research
 none -fix.events.waste_for_all
+none -fix.fleets.captured_not_relocated
 none -fix.fleets.chain_bounds
 none -fix.fleets.consumed_ship_revive
 none -fix.fleets.settlers_together

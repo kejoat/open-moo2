@@ -20,7 +20,7 @@ namespace {
 // colony record
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoOutpost = 6, kCoPopulation = 0xA, kCoPops = 0xC, kCoGrowth = 0xB4,
               kCoOfficerByte = 4, kCoQueue = 0x115, kCoQueueLast = 0x121, kCoBuildItem = 0x123, kCoProduction = 0x125,
-              kCoInfantry = 0x130, kCoTanks = 0x132, kCoBuildings = 0x136;
+              kCoBought = 0x12C, kCoInfantry = 0x130, kCoTanks = 0x132, kCoBuildings = 0x136;
 // planet, star, player, leader and ship records
 constexpr int kPlColony = 0, kPlStar = 2, kPlSize = 5, kPlType = 8;
 constexpr int kStMasks = 0x38, kStGovernor = 0x42, kStOrbit = 0x4A;
@@ -481,6 +481,9 @@ void ColonyLoss::population_owner(int c, int owner) {
     population_limits(c);
     clear_queue(c);
     col.w16(c, kCoProduction, 0);
+    if (r_.economy->fix_conquered_purchase) {
+        col.w16(c, kCoBought, 0);
+    }
     col.w16(c, kCoBuildItem, 0xFFD8);
     col.w8(c, 0x12E, 0);
     col.w8(c, 0x12F, 4);
