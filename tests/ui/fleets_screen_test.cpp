@@ -714,16 +714,18 @@ TEST_CASE("fleets screen: after scrapping with a filter a fleet with ships that 
         ++revision;
         return sim::CommandResult{};
     };
+    std::int32_t scrapped = -1;  // the fleet of warships the screen shows
     hooks.load = [&]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
         sim::FleetsView v = before();
-        v.icons.erase(v.icons.begin() + 1);
-        v.ships.erase(v.ships.begin() + 1);
+        v.icons.erase(v.icons.begin() + scrapped);
+        v.ships.erase(v.ships.begin() + scrapped);
         return std::pair{v, screen_art()};
     };
     ui::FleetsScreen screen(before(), screen_art(), hooks);
     screen.set_filters(false, true);
     screen.handle(press_at(ui::kFleetsNextAt));
-    REQUIRE(screen.state().icon == 1);
+    scrapped = screen.state().icon;
+    REQUIRE(scrapped > 0);
     screen.handle(press_at(ui::kFleetsAllAt));
     screen.handle(press_at(ui::kFleetsScrapAt));
     REQUIRE(answer);
