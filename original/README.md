@@ -1831,6 +1831,34 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
 
+### What batch 157 added (2026-12-28 and 29, English 1.31 unless named)
+
+*verified* = seen in the running original or run with its own routines; *read* = read in the program only; *model* = worked out with a model of its rules.
+
+- **What nobody had compared, third part** (#2102, *verified*): twelve journeys of colonists, refused or allowed ([`docs/re/colonies-list.md`](../docs/re/colonies-list.md)); the
+  records of ships chosen in the build list, and what lies under a resting pointer ([`docs/re/build-screen.md`](../docs/re/build-screen.md)); the messages 0x01 to 0x7C of the empires with the
+  replies to every request ([`docs/re/diplomacy-audience.md`](../docs/re/diplomacy-audience.md)); sounds and the front line of a ground combat
+  ([`docs/re/game-audio.md`](../docs/re/game-audio.md), [`docs/re/ground-combat-screen.md`](../docs/re/ground-combat-screen.md)); texts that are too long in French, Italian and Spanish.
+- **Hall of fame** (#2180, *verified*): the file is written when the message over the score page is closed, not before ([`docs/re/hall-of-fame.md`](../docs/re/hall-of-fame.md)).
+- **Guardian and monsters** (#2111, #2113, *verified* for computed battles, a battle by hand *read*): after 50 rounds the prize of the guardian comes although it is still there, and a wandering monster
+  counts as beaten ([`docs/re/original-bugs.md`](../docs/re/original-bugs.md) R210 and 148).
+- **Invaders** (#2116, *model*): in very long games no wave comes for some 2,700 to 3,800 turns (R211).
+- **Research** (#2088, #2089, *read*): stored designs keep their old price after some research (R198); the chance of a breakthrough is kept in 32 bits (R197).
+
+For a player:
+
+- A fleet that still has one ship after the 50 rounds has "beaten" the guardian and gets its ship, its officer and the technologies (computed battle *verified*, by hand *read*).
+- Your score is in the hall of fame only after you have closed the message on the score page. End the game before that and the line is missing; the automatic save from before the end is still
+  there, so end that turn again (*verified*).
+- After a level of a repeatable field your saved designs cost the old price until you learn another technology; saving the design again gives the new price (*read*).
+- Five freighters for each settler, at most 25 settlers on their way. When the freighters suffice for some of them only, those go. Nobody leaves a colony that is blockaded, closed by an event or has the plague;
+  people may travel to one (*verified*).
+- A star can send every new ship to another star by itself; a click on the same star twice ends it, F5 on the fleets screen gives all such stars one new goal. A goal out of range keeps the ship at
+  home (*verified*).
+- Your last colony at a star goes to another empire: the leader in service there dies for good, and nothing says so (*read*). A second colony or an outpost at the star keeps the leader; one still on the way lives.
+- A colony whose build list runs empty makes trade goods in the same turn (*verified* for one turn). Computer empires come to live on it: in our own games with the original's rules a third of their booked
+  money at turn 200, 62 percent at turn 300 (measured in OpenMOO2, not in the original).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.
