@@ -54,6 +54,11 @@
 
 namespace openmoo2::app {
 
+bool turn_battle_right_button(const Session& session) {
+    return session.right_button || session.program_is_remake() ||
+           rule_option_on(session, "fix.ui.right_button_after_load");
+}
+
 namespace {
 
 constexpr int kMaxRounds = 1000;  // as the turn's own AUTO battle (run_tactical_battle)
@@ -1140,8 +1145,7 @@ private:
         }
         run->scan = battle_scan(session_);
         // The original has no save from the middle of a battle, so the Remake's never waits for a map (#1030).
-        run->right_button = session_.right_button || session_.program_is_remake() ||
-                            rule_option_on(session_, "fix.ui.right_button_after_load");
+        run->right_button = turn_battle_right_button(session_);
         run->comforts = &session_.comforts;
         run->shorten_names = session_.program_is_remake();
         run->box_lights_weapons = !boarding_list_fixed(session_);

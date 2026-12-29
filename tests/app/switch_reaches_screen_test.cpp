@@ -74,7 +74,9 @@ const std::vector<std::string>& switches() {
                                                "fix.ui.refused_boarding_list",
                                                "fix.ui.captured_label",
                                                "fix.ui.system_question_side",
-                                               "fix.ui.trip_report"};
+                                               "fix.ui.trip_report",
+                                               "fix.leaders.discovery_first",
+                                               "opt.research.keep_surplus"};
     return kIds;
 }
 
@@ -193,16 +195,21 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"fix.ui.refused_boarding_list", [](app::Session& g) { return app::boarding_list_fixed(g); }},
          {"fix.ui.captured_label", [](app::Session& g) { return app::captured_label_fixed(g); }},
          {"fix.ui.system_question_side", [](app::Session& g) { return app::system_question_side_fixed(g); }},
-         {"fix.ui.trip_report", [](app::Session& g) { return app::trip_report_fixed(g); }}});
+         {"fix.ui.trip_report", [](app::Session& g) { return app::trip_report_fixed(g); }},
+         {"fix.leaders.discovery_first", [](app::Session& g) { return app::heroes_join_first(g); }},
+         {"opt.research.keep_surplus", [](app::Session& g) { return app::surplus_kept(g); }}});
 }
 
 TEST_CASE("switches of screens: a new game's choices, and the two that the build screen asks together",
           "[app][rules]") {
     app::Session s = made_up_game();
     // Chosen for a new game as the Rules window keeps it; each switch sets its own field and no other one.
-    const std::vector<std::string> ids{"opt.newgame.post_warp_start", "opt.newgame.room_for_ships",
-                                       "fix.research.repair_tech_offer", "fix.ui.last_race_text",
-                                       "fix.ui.no_last_race_button_multiplayer"};
+    const std::vector<std::string> ids{"opt.newgame.post_warp_start",
+                                       "opt.newgame.room_for_ships",
+                                       "fix.research.repair_tech_offer",
+                                       "fix.ui.last_race_text",
+                                       "fix.ui.no_last_race_button_multiplayer",
+                                       "fix.ui.race_selection_custom_button"};
     for (const std::string& on : ids) {
         CAPTURE(on);
         save::NewGameStateInput in;
@@ -213,6 +220,7 @@ TEST_CASE("switches of screens: a new game's choices, and the two that the build
         CHECK(in.no_repair_offer == (on == ids[2]));
         CHECK((app::last_race_halves(s) == sim::Halves::fixed) == (on == ids[3]));
         CHECK(app::last_race_hidden_for_several(s) == (on == ids[4]));
+        CHECK(app::custom_button_keeps_label(s) == (on == ids[5]));
     }
     // The build screen counts its colony again unless both repairs are on.
     for (const bool list : {false, true}) {
@@ -229,6 +237,31 @@ TEST_CASE("switches of screens: a new game's choices, and the two that the build
             CHECK(app::build_screen_counts_again(s) == !(list && memory));
         }
     }
+}
+
+TEST_CASE("switches of screens: the right button in a battle right after loading (#2343)", "[app][rules]") {
+    app::Session s = made_up_game();
+    // Classic before any map has opened: only the repair lets the button turn a ship.
+    s.program_mode = save::SidecarMode::classic;
+    s.game_mode = save::SidecarMode::classic;
+    s.right_button = false;
+    const auto choose_classic = [&s](std::vector<std::string> ids) {
+        choose(s, std::move(ids));
+        s.sidecar->mode = save::SidecarMode::classic;
+    };
+    choose_classic({});
+    CHECK_FALSE(app::turn_battle_right_button(s));
+    choose_classic({"fix.ui.captured_label"});
+    CHECK_FALSE(app::turn_battle_right_button(s));
+    choose_classic({"fix.ui.right_button_after_load"});
+    CHECK(app::turn_battle_right_button(s));
+    // After a map, and always in the Remake, it works without the repair.
+    choose_classic({});
+    s.right_button = true;
+    CHECK(app::turn_battle_right_button(s));
+    s.right_button = false;
+    s.program_mode = save::SidecarMode::modern;
+    CHECK(app::turn_battle_right_button(s));
 }
 
 TEST_CASE("build time: the build screen says the turns of the colonies list and the colony screen (#1706)",

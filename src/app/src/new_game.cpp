@@ -236,6 +236,10 @@ bool last_race_hidden_for_several(const Session& session) {
     return chosen_for_new_game(session, "fix.ui.no_last_race_button_multiplayer");
 }
 
+bool custom_button_keeps_label(const Session& session) {
+    return chosen_for_new_game(session, "fix.ui.race_selection_custom_button");
+}
+
 sim::Halves last_race_halves(const Session& session) {
     return chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
 }
@@ -463,7 +467,7 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
         return cannot_open(session, race_art.error());
     }
     session.right_button = true;
-    if (way == RaceWay::sheet && !chosen_for_new_game(session, "fix.ui.race_selection_custom_button")) {
+    if (way == RaceWay::sheet && !custom_button_keeps_label(session)) {
         // The original makes the custom button anew with the label of the last race (0x5CAF8).
         auto slip = ui::load_race_select_art(*session.assets, new_game_race_rules(session), {}, sim::Halves::original);
         if (slip) {
