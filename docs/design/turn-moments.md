@@ -44,6 +44,8 @@ in the look of the program's other messages, or at the lower edge where a messag
   The same holds (#2272) for CHANGE of the warning before the rules of a running game change, for the buttons of a beaten colony once they have closed
   up, for a line of an audience's list where turning the page has put another entry (the same page line may be clicked on and on), for the second DELETE of the build lists and for "once more" of the campaign editor when nothing
   can be saved. In a battle by hand only RETREAT is kept from it ([`play-without-mouse.md`](play-without-mouse.md) "The battle").
+  `tests/ui/binding_windows_test.cpp` tries every such window: each button with two and three clicks and with Enter and Space that go on (#2334). It reads
+  the sources, so a new window with such a question fails it until it has its own line there.
 - **TURN itself** rests as long on the map of a new turn (`ScreenStack::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
   turn per third of a second. Everything else on the map works at once.
 - Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then
