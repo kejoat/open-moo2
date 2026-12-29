@@ -205,7 +205,7 @@ std::string bar_button_tooltip(BarButton button, const std::string& key, Languag
     return text + (de ? "\nRechtsklick: Erklärung" : "\nRight click: what it is for");
 }
 
-BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language) {
+BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language, bool own_ships) {
     const bool de = language == Language::german;
     BarButtonHelp out;
     if (button == BarButton::design) {
@@ -215,6 +215,12 @@ BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language
                  "Waffen und Systeme."
                : "DESIGN opens the ship design. There you put your own ships together: hull, armour, weapons and "
                  "systems.";
+        if (!own_ships) {
+            out.text = de ? "DESIGN öffnet den Schiffsentwurf. In diesem Spiel ist TACTICAL COMBAT aus: Das Spiel "
+                            "entwirft die Schiffe selbst, du kannst sie hier nur ansehen."
+                          : "DESIGN opens the ship design. Tactical Combat is off in this game: the game designs the "
+                            "ships itself, and you can only look at them here.";
+        }
     } else {
         out.title = de ? "Enzyklopädie" : "Encyclopedia";
         out.text =

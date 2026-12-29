@@ -15,6 +15,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/build_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
 namespace openmoo2::app {
@@ -197,6 +198,17 @@ bool Comforts::press_fill_ship() {
 
 void Comforts::tell_game_designs() {
     message("the game designs the ships", "The game designs the ships itself", "Das Spiel entwirft die Schiffe selbst");
+}
+
+// Its BUILD is dark there, and without a word nobody knows why. A help box over the screen does not bring it again.
+void Comforts::look_at_design(const ui::Screen* top) {
+    const auto* screen = dynamic_cast<const ui::ShipDesignScreen*>(top);
+    if (screen == nullptr) {
+        design_told_ = design_told_ && dynamic_cast<const ui::GalaxyMapScreen*>(top) == nullptr;
+    } else if (!design_told_ && !screen->builds() && session_.program_is_remake()) {
+        design_told_ = true;
+        tell_game_designs();
+    }
 }
 
 // The free designs, from the build screen. The screen shows the new ones at once.

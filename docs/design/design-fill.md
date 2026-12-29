@@ -43,7 +43,8 @@ design they were chosen with (#1258).
 
 To keep a ship of the program, open its slot and press BUILD: from then on it is the player's.
 
-With Tactical Combat off the game designs all ships itself: DESIGN and FILL are not there, and F says so. Several players at one
+With Tactical Combat off the game designs all ships itself: DESIGN of the build screen and FILL are not there. DESIGN in the bar of the map and the key D
+open the designs only to look at them; the window says so when it opens, F says it again, and the right click on DESIGN explains it (#2460). Several players at one
 computer: only the slots of the one whose turn it is.
 
 ## Which ships
