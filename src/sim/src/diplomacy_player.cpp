@@ -229,7 +229,7 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
 }
 
 // The AI's thanks for a gift: its value by kind (money, star map, tech, system) warms the attitude.
-int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) {
+int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population, bool small) {
     set8(t, kV6E7, g, kind);
     int message = 0;
     I x = 0;
@@ -255,6 +255,7 @@ int Diplomacy::gift_thanks(int g, int t, int kind, I amount, I star_population) 
                 }
             }
             x = cdiv(tier_rank(res_.app_field[static_cast<std::size_t>(s16(amount))]) * 5, best);
+            x = small ? cdiv(x, kSmallTechnologyShare) : x;
             break;
         }
         case 4:
@@ -297,9 +298,26 @@ void Diplomacy::start_leave_timer(int ai, int human) {
     set8(ai, kV80E, human, t + rnd(50));
 }
 
+// Whether a technology counts less for a computer empire: measured by what it could begin to research now.
+bool Diplomacy::small_technology(int taker, I value) const {
+    if (!r_.small_technologies_less || human(taker)) {
+        return false;
+    }
+    const auto rival = tech_.rival_tiers(taker);
+    I best = 0;
+    for (const int app : tech_.selectable_apps(taker)) {
+        best = std::max<I>(best, tech_.tech_value(taker, app, rival));
+    }
+    const bool small = value * kSmallTechnologyShare < best;
+    OPENMOO2_LOG_DEBUG("sim", "diplomacy: a technology worth {} to empire {}, the best it could research {}: small={}",
+                       value, taker, best, small);
+    return small;
+}
+
 // Counts gifts up and refusals down, by personality.
-void Diplomacy::remember_gift(int a, int b, bool good) {
-    I v = i16(a, kV827, b);
+void Diplomacy::remember_gift(int a, int b, bool good, bool small) {
+    const I before = i16(a, kV827, b);
+    I v = before;
     if (good) {
         if (v < 0) {
             switch (u8(a, kPers)) {
@@ -343,6 +361,9 @@ void Diplomacy::remember_gift(int a, int b, bool good) {
             default:
                 break;
         }
+    }
+    if (good && small) {
+        v = std::max(before, std::min<I>(v, 1));
     }
     set16(a, kV827, b, v);
     set16(b, kV827, a, v);

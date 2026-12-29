@@ -13,6 +13,10 @@
 
 namespace openmoo2::sim {
 
+// opt.diplomacy.small_technologies_less: below this part (one fourth) of the best an empire could begin to research a
+// technology is a small one, and then it counts this part for the mood.
+inline constexpr int kSmallTechnologyShare = 4;
+
 inline constexpr int kPersonalityValues = 8;
 inline constexpr int kDipRaces = 14;
 
@@ -48,6 +52,8 @@ struct DiplomacyRules {
     bool fix_exchange_is_yes = false;    // fix.diplomacy.exchange_is_yes: every line of the list is a yes (#2278)
     bool fix_right_names = false;        // fix.diplomacy.right_names: messages name the right empire and star (#2398)
     bool fix_person_anywhere = false;    // fix.diplomacy.person_after_computer: people behind a computer empire (#2400)
+    bool small_technologies_less =
+        false;  // opt.diplomacy.small_technologies_less: see Diplomacy::small_technology (#2433)
 
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);
