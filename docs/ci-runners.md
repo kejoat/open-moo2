@@ -111,19 +111,24 @@ it, because another compiler makes vcpkg build everything anew. `package.yml` ke
 ## Building a branch on GitHub
 
 `.github/workflows/build-branch.yml` builds and tests one branch on GitHub's own machines, started by hand or by a script:
-`gh workflow run build-branch.yml -f branch=NAME -f presets=windows-checked,linux-gcc-debug`. Every preset gets a machine of its
+`gh workflow run build-branch.yml --ref NAME -f branch=NAME -f presets=windows-checked,linux-gcc-debug`. Every preset gets a machine of its
 own (4 cores, 16 GB), and many branches build side by side: the build machines above take one branch after the other. It is no part
 of CI, holds nothing up and does not replace the run of an integration batch.
 
+- **Start it on the branch itself** (`--ref NAME`), as above. A run can only write into the cache of the branch it was started on, and it
+  reads that of `main` all the same. Started on `main`, only a setting would keep the built code from `main`'s cache. **Never enter a pull
+  request** (`refs/pull/N/head` or its commit): strangers' code is not built here.
 - **What is built is what is pushed.** The programs of `windows-checked` are kept for one day. That preset is built in a folder with
   a long name, so that the path of the sources inside the programs can be replaced by that of a worktree.
 - **Compiler cache:** after a push to `main` that changes code the same workflow builds all presets of `main` without tests and
   fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository. A branch whose headers are those of `main`
   compiles about 50 of 1400 files, one that changes a header of the rules (`sim/economy_rules.hpp` stands in 790 of them) more than 1100.
 - **Branches that stand on a joined branch** (`join-*`, several branches put together before a batch) all have such changed headers (#2396).
-  Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME`); it keeps its results for `windows-checked` and
-  `linux-gcc-debug`. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them. GitHub shows them to no
-  other branch, so neither `main` nor a package can ever get them.
+  Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME -f presets=windows-checked,linux-gcc-debug`); it
+  keeps its results of these two presets. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them: the same
+  commit took 54 minutes to compile before and 6 after. GitHub shows them to no other branch, so neither `main` nor a package can get them.
+  One joined branch takes about 2 GB of the 10, so have one at a time, and remove its results when it is on `main` or dropped, or they
+  push out those of `main`: `gh cache delete --all --ref refs/heads/join-NAME`.
 - **Times and hits of `windows-checked`** (#1815, measured 2026-12-28): a branch build whose files were nearly all in the cache
   (1287 of 1327) took 16 minutes; two with 707 and 239 from the cache took 39 and 56 minutes. The caches of all presets do not fit
   together: 11.3 GB were in use on 2026-12-29, above the 10 GB that are kept, so GitHub removes entries.
