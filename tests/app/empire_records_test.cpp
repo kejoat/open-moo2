@@ -7,24 +7,47 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/empire_record.hpp"
-#include "running_game.hpp"
 #include "two_tables.hpp"
 
 using two_tables::TwoTables;
 
 namespace {
 
-bool holds(const std::vector<std::uint8_t>& bytes, const std::string& words) {
-    return !std::ranges::search(bytes, words).empty();
+// The section of the records in a file: its tag and its size stand in front of the lines.
+bool has_records(const std::vector<std::uint8_t>& bytes, const std::vector<std::string>& lines) {
+    std::size_t size = 0;
+    for (const std::string& line : lines) {
+        size += line.size() + 1;
+    }
+    std::string head{"stat"};
+    for (unsigned shift = 0; shift < 32; shift += 8) {
+        head += static_cast<char>(static_cast<unsigned char>(size >> shift));
+    }
+    return std::ranges::search(bytes, head, {}, [](std::uint8_t b) { return static_cast<char>(b); }).size() ==
+           head.size();
+}
+
+// A program with a new game of two people and three computer players, in either mode.
+std::unique_ptr<app::Session> game_in(save::SidecarMode mode, const std::string& name) {
+    auto s = two_tables::program(test::make_galaxy_data(name), two_tables::game_of(2));
+    s->game_mode = mode;
+    s->program_mode = mode;
+    s->sidecar->mode = mode;
+    if (mode == save::SidecarMode::classic) {
+        s->sidecar->options.clear();
+    }
+    s->viewer = 0;
+    return s;
 }
 
 }  // namespace
@@ -79,7 +102,7 @@ TEST_CASE("empire records: two people, one of them elsewhere, each with his own 
     const save::Sidecar beside = app::make_sidecar(*t.host);
     const auto bytes = app::copy_to_bytes(*t.host->save, beside);
     REQUIRE(bytes.has_value());
-    CHECK(holds(*bytes, "stat"));
+    CHECK(has_records(*bytes, beside.statistics));
     const auto read = app::copy_from_bytes(*bytes);
     REQUIRE(read.has_value());
     app::Session loaded;
@@ -96,56 +119,55 @@ TEST_CASE("empire records: a game of the Remake begins them with the first turn,
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
         const bool remake = mode == save::SidecarMode::modern;
         CAPTURE(remake);
-        auto g = test::saves::running_game(remake ? "openmoo2-record-remake" : "openmoo2-record-classic", mode);
+        const auto g = game_in(mode, remake ? "openmoo2-record-remake" : "openmoo2-record-classic");
         // Before the first turn the pages show this moment, and nothing is saved for it.
-        CHECK_FALSE(g.session.records);
-        const auto now = two_tables::state_of(*g.session.save);
-        const auto first = app::own_info_pages(g.session, now);
+        CHECK_FALSE(g->records);
+        const std::int32_t begin = static_cast<std::int32_t>(save::full_stardate(*g->save)) - 35000;
+        const auto first = app::own_info_pages(*g, two_tables::state_of(*g->save));
         CHECK((first != nullptr) == remake);
         if (first) {
             CHECK(first->turns.size() == 1);
-            CHECK(first->since == ui::shown_turn(1));
+            CHECK(first->since == ui::shown_turn(begin));
             CHECK(first->wars.empty());
-            CHECK_FALSE(first->game.empty());
+            CHECK(first->game.size() == 6);
         }
-        CHECK(app::make_sidecar(g.session).statistics.empty());
+        CHECK(app::make_sidecar(*g).statistics.empty());
         for (int turn = 0; turn < 3; ++turn) {
-            const std::string error = app::end_turn(g.session);
+            const std::string error = app::end_turn(*g);
             INFO(error);
             REQUIRE(error.empty());
         }
-        CHECK((g.session.records != nullptr) == remake);
-        CHECK(app::make_sidecar(g.session).statistics.empty() != remake);
+        CHECK((g->records != nullptr) == remake);
+        CHECK(app::make_sidecar(*g).statistics.empty() != remake);
         if (remake) {
-            const sim::EmpireRecord& r = g.session.records->at(g.session.viewer);
+            const sim::EmpireRecord& r = g->records->at(0);
             CHECK(r.turns.size() == 4);
-            CHECK(r.since == 1);
+            CHECK(r.since == begin);
         }
     }
 }
 
 TEST_CASE("empire records: scrapped ships are counted once and only when the order stands (#2416)",
           "[app][record][undo]") {
-    auto g = test::saves::running_game("openmoo2-record-scrap", save::SidecarMode::modern);
-    REQUIRE(app::end_turn(g.session).empty());
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-scrap");
+    REQUIRE(app::end_turn(*g).empty());
     const auto scrapped = [&g] {
-        const auto shown = app::own_info_pages(g.session, two_tables::state_of(*g.session.save));
+        const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
         REQUIRE(shown);
         return shown->counts.back().value;
     };
     CHECK(scrapped() == "0");
-    const auto date = std::to_string(save::full_stardate(*g.session.save));
-    const auto me = std::to_string(g.session.viewer);
-    const auto journal = g.session.journal.size();
-    g.session.journal.push_back(date + " scrap " + me + " 4 17");
-    g.session.journal.push_back(date + " + 18 19");              // the same order goes on
-    g.session.journal.push_back(date + " scrap 7" + me + " 5");  // of another empire
-    g.session.journal.push_back("35000 scrap " + me + " 6");     // of an older turn
+    const auto date = std::to_string(save::full_stardate(*g->save));
+    const auto journal = g->journal.size();
+    g->journal.push_back(date + " scrap 0 4 17");
+    g->journal.push_back(date + " + 18 19");     // the same order goes on
+    g->journal.push_back(date + " scrap 10 5");  // of another empire
+    g->journal.push_back("35000 scrap 0 6");     // of an older turn
     CHECK(scrapped() == "4");
-    g.session.journal.resize(journal);  // taken back
+    g->journal.resize(journal);  // taken back
     CHECK(scrapped() == "0");
-    g.session.journal.push_back(date + " scrap " + me + " 4 17");
-    REQUIRE(app::end_turn(g.session).empty());
-    CHECK(g.session.records->at(g.session.viewer).ships_scrapped == 2);
+    g->journal.push_back(date + " scrap 0 4 17");
+    REQUIRE(app::end_turn(*g).empty());
+    CHECK(g->records->at(0).ships_scrapped == 2);
     CHECK(scrapped() == "2");
 }
