@@ -49,7 +49,9 @@ of the code:
 
 | Decision | Setting | A file of before |
 |---|---|---|
+| #1588 | `data_language_told`: true instead of false | keeps `false`, so the player is told once that the game's texts have changed language |
 | S122 (#1055) | `widescreen`: `fill` instead of `crisp` | keeps `widescreen = crisp`, also when it has no such line |
+| #1677 | `music_volume` and `effects_volume`: auto instead of 100 | keeps 100 |
 | S146 (#1060) | `run_turns` and `battle_wait_all`: off instead of on (S132) | keeps `run_turns = true` and `battle_wait_all = true`, also when it has no such lines |
 
 They are the only ones in the decisions. S37 (`turn_warning`, `tooltips`) and #520 (`video_letterbox`) also changed a default from off to on. Their

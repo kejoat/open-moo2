@@ -64,7 +64,7 @@ Tests: `tests/formats/own_sound_test.cpp`, `tests/audio/own_sound_test.cpp`, `te
 
 **The library** is libFLAC 1.5.0 of the makers of the format (BSD licence), only its reader and unchanged. The recipe `cmake/vcpkg-ports/openmoo2-flac` puts ten of its source files in place and
 `src/formats` compiles them, so the memory check and the fuzzer see every line. Not in it: the writer and the part that changes notes (both had open security notices in December 2026), Ogg, the code for
-single processors, and every way to open a file: it gets bytes from us. We call six of its functions and none that jumps.
+single processors, and every way to open a file: it gets bytes from us. We call seven of its functions and none that jumps.
 
 **What reaches it:** our own code walks over the parts before the sound (`read_head`). The library gets the 34 bytes that say how the sound is packed, marked as the last part, and then the sound.
 Pictures, notes and marks for jumps never reach it.

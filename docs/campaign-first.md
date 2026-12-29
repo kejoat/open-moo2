@@ -281,13 +281,14 @@ The finished campaign: [`two-roads`](design/campaign-format/two-roads/campaign.j
 
 ## 7. Somebody speaks in a room
 
-In section 4 the neighbour speaks in a box. In a room of the game he can be seen, too. Write the talk at the top of the file, before `nodes`, and let the event `greeting` show it in place of its `message`:
+In section 4 the neighbour speaks in a box. In a room of the game he can be seen, too. Write the talk at the top of the file, before `nodes`, and let the event `greeting` show it in place of its `message`. First give the neighbour a race of its own on both maps, `{ "id": "neighbour", "control": "computer", "race": 9 }`:
+the `race` of the room is the same number, or somebody else's envoy speaks:
 
 ```json
   "scenes": [
     {
       "id": "visit",
-      "room": { "scene": "audience", "race": 5 },
+      "room": { "scene": "audience", "race": 9 },
       "talk": [
         { "by": "neighbour", "text": "visit.one" },
         { "by": { "name": "visit.clerk" }, "text": "visit.two" }
@@ -313,6 +314,17 @@ Three texts go with it: `visit.one`, `visit.two` and the name `visit.clerk`.
 
 `by` says who speaks: an empire of the map, `{ "leader": 12 }`, or `{ "name": "visit.clerk" }` for somebody of your own, whose name stands in the file of texts. Without it only the words are
 shown. Any key goes on, Escape leaves the talk. If a room is missing in the player's game data, the words come in the usual box, and the player reads once why; a missing clip is left out, its text stays. More, also for the time between two maps: [somebody speaks](campaign-start-guide.md#10-somebody-speaks). To copy from: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
+
+**Between two maps** the same is done in a sequence (`"kind": "sequence"`), with these steps:
+
+| Step | Shows |
+|---|---|
+| `{ "show": "game_scene", "scene": "news", "by": { "name": "..." }, "text": "..." }` | somebody speaks in a room; `race` and `leader` as above. Steps one after the other in the same room are one talk |
+| `{ "show": "game_video", "clip": "defeat", "text": "..." }` | a film of the game, then the text in a box (`text` may be left out) |
+| `{ "show": "scene", "scene": "visit" }` | a talk from `scenes`. No empire can speak in it: between two maps there is none |
+
+The films: `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat`, `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten`. Escape leaves the whole sequence; what
+stands in its `then` happens all the same.
 
 ## Which number is what
 

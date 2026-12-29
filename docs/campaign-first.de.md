@@ -282,13 +282,14 @@ Die fertige Kampagne, mit Englisch als Hauptsprache: [`two-roads`](design/campai
 
 ## 7. Jemand spricht in einem Raum
 
-Im Abschnitt 4 redet der Nachbar in einem Fenster. In einem Raum des Spiels ist er auch zu sehen. Schreib das Gespräch oben in die Datei, vor `nodes`, und lass das Ereignis `greeting` es zeigen, anstelle seiner `message`:
+Im Abschnitt 4 redet der Nachbar in einem Fenster. In einem Raum des Spiels ist er auch zu sehen. Schreib das Gespräch oben in die Datei, vor `nodes`, und lass das Ereignis `greeting` es zeigen, anstelle seiner `message`. Gib dem Nachbarn vorher auf beiden Karten ein eigenes Volk, `{ "id": "neighbour", "control": "computer", "race": 9 }`:
+`race` im Raum ist dieselbe Zahl, sonst spricht der Botschafter eines anderen Volks:
 
 ```json
   "scenes": [
     {
       "id": "visit",
-      "room": { "scene": "audience", "race": 5 },
+      "room": { "scene": "audience", "race": 9 },
       "talk": [
         { "by": "neighbour", "text": "visit.one" },
         { "by": { "name": "visit.clerk" }, "text": "visit.two" }

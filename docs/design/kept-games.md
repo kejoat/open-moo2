@@ -139,7 +139,7 @@ original file. The number says nothing, it is only a free place; one where a fol
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
 - **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. A game played straight on has one; who tries things out has four or five after a month.
 - **Ten games are kept and an eleventh comes:** first a game in its **first ten turns** makes room, else the game that was **not played for the longest time**, with all its
-  states. They become backups (`KEPT3.omsave.backup`), which the page lists last; of one name there are ten at most. When a game was played last is told by the
+  states. They become backups (`KEPT3.omsave.backup`), which stand on the page by the time of their file like all others; of one name there are ten at most. When a game was played last is told by the
   newest time of all its saves in the folder, not only of the kept ones; at equal times (a folder that was copied) the lowest date goes. Never the running game, never the one that comes in.
 - A kept file that another program holds just now counts for no game and never goes; a state that is there twice for a while does no harm. A kept file that is no save any more
   (damaged) stands on the page as damaged and is the first to make room.
@@ -177,7 +177,7 @@ there twice. The player's file itself is replaced as ever: the old or the new on
 
 ## When it cannot be kept
 
-Only a full disk or a folder without the right to write is left as a reason.
+Only a full disk, a folder without the right to write, or 99 kept files already are left as reasons.
 
 **A slot the player clicks (a game of the Remake).** This is the one box of the Remake that Classic can show, for else the state would be gone. A click on an occupied slot asks nothing today, as in the original. When the game there cannot be kept, it asks now, before it writes:
 
@@ -208,11 +208,11 @@ save today says why; closing the window goes to `CLOSED`, as today. Nothing else
 
 ## Where the player finds them
 
-- **Remake:** under FOLDER, "Backups" on the page LOAD ([`load-page.md`](load-page.md)). Each row: ruler and race, the name of the file, the date in the game, the day it was
+- **Remake:** under FOLDER, "Backups" on the page LOAD ([`load-page.md`](load-page.md)). Each row: ruler and race, the name of the file (of a `.backup` file only "Backup"), the date in the game, the day it was
   played. In a campaign the map stands there instead of the ruler, who is the same in all its states: "map 2, The second sun" (#1688); of a game of several people how many they are. Loading works as everywhere.
 - **Classic:** no page, no box, no other look; its load list leaves `KEPT` files out, as it left the backups out. A Classic player finds a kept game where he finds a
   backup today: in the folder of the saves (until now `SAVE10.GAM.backup`, from now on `KEPT1.GAM` and so on). The log of Classic names file, slot and date whenever it
-  keeps one; the page of the Remake shows them all with their file names, and only to look at it changes nothing. The way back is one: he closes the game and copies the two files `KEPT2.GAM`
+  keeps one; the page of the Remake shows them all (the kept ones with their file names), and only to look at it changes nothing. The way back is one: he closes the game and copies the two files `KEPT2.GAM`
   and `KEPT2.GAM.openmoo2` to the names of a free slot, for example `SAVE9.GAM` and `SAVE9.GAM.openmoo2`; then Classic's own list shows it. (Loading it in the Remake makes a Remake
   game of it, which does not come back.) The wiki says this in two sentences.
 - The program never removes a kept game but by the rules above.

@@ -63,7 +63,7 @@ key of the action it is bound to, before anything sees the press, and drops a ke
 A letter that was moved away does nothing with Shift either, unless Shift + letter is an action's own key (Shift + T). A letter, digit or sign
 with Ctrl or Alt held is no key (both modes, as in the original).
 Each key works on the screens its action belongs to (`KeyScope`): a letter for the galaxy map does nothing to a name
-being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); the tooltips name no keys. An action without a key
+being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); a tooltip names the player's key where its button has one. An action without a key
 has a dash there ("- / N", #884); a line whose keys belong to one screen alone names that in `KeyHelp::action` and keeps its letters (#883).
 
 **Texts that name a key** (#892) hold the action in braces, never a letter: `{quick_save} saves the game at once`. `with_keys()`

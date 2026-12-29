@@ -743,16 +743,16 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
                                                                                 const sim::NewGameSettings& settings,
                                                                                 std::span<const NewGameChoices> humans,
                                                                                 const PrepareCampaign& prepare = {});
-// The planets list of the loaded save for its current player (same inputs as the colonies list); read-only.
+// The planets list of the loaded save for its current player (same inputs as the colonies list).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session);
-// The diplomacy screen (race relations) of the loaded save for its current player; read-only.
+// The diplomacy screen (race relations) of the loaded save for its current player.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session& session);
 // The audience scene with the empire `empire` of the loaded save's current player (the AUDIENCE mode of the diplomacy
-// screen and a portrait click); read-only.
+// screen and a portrait click).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session,
                                                                                       std::size_t empire);
 // The race report of the empire `empire` of the loaded save (the REPORT mode of the diplomacy screen and a portrait
-// click); read-only, without the technology lists yet.
+// click).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& session,
                                                                                     std::size_t empire);
 // The information screen of the loaded save for its current player (the INFO button of the map); `page` 0..4 opens that
@@ -760,10 +760,10 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& session, int page = -1);
 // Whether the lists of leaders show a hero nobody has found yet: Classic does, as the original (#595).
 [[nodiscard]] save::WaitingHeroes waiting_heroes(const Session& session);
-// The leaders screen of the loaded save for its current player (colony leaders and ship officers); read-only.
+// The leaders screen of the loaded save for its current player (colony leaders and ship officers).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(
     Session& session, std::optional<std::int16_t> star = std::nullopt);
-// The fleets screen of the loaded save for its current player; read-only.
+// The fleets screen of the loaded save for its current player.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_fleets_screen(Session& session);
 // The tactical combat screen of the battle set-up file `options.tactical` (docs/re/tactical-combat-screen.md);
 // opens `session.files` / `session.assets` from the data folder when they are not open. Read-only.

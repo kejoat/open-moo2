@@ -32,7 +32,7 @@ In short:
 | `app/rules_of_game` | the tables per game instead of per program |
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |
 | `app/mod_choice`, `ui/mods_screen` | the folder, the choice, the window |
-| `openmoo2-tool mod` | `check`, `pack`, `rules` |
+| `openmoo2-tool mod` | `check`, `pack`, `rules`, `sounds` |
 
 The campaigns still have their own reader of the head and read folders only; they move to `src/package` with their file `.omcampaign` (#287).
 
@@ -40,7 +40,7 @@ The campaigns still have their own reader of the head and read folders only; the
 
 | Part | State |
 |---|---|
-| Rule tables: 341 names, 9768 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
+| Rule tables: 341 names, nearly 10,000 numbers, each read with a lowest and a highest value | built (`data/rules`, `sim/*_rules`) |
 | Overlays (a set that replaces tables of the base set) | the functions are built and tested; nothing in the program or its options uses one |
 | A save has keys for overlays, mods (`mod <id> <version> <sha256>`) and the number of the rules (`rules-hash`) | written and read; what the program does with them: 2.1 |
 | Strict JSON reader; zip reader for stored and deflated entries, tested with random data | built (`core/json`, `formats/zip`) |
@@ -103,7 +103,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 | switches on a mod of looks | the screens are built anew when the window closes, also in a running game |
 | switches on a mod that does both | its numbers wait for the next new game, its names, sounds and pictures count at once; the text below the list says so |
 | moves a mod up or down | the lower one wins; a line says which mods want the same number or picture |
-| looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables"), authors, version, licence, every note of the reader, the whole check number. COPY waits for a clipboard in the program |
+| looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables"), version, licence, at most three authors and three notes of the reader (the rest is counted), the whole check number. A COPY button is not built: it waits for a clipboard in the program |
 | starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason |
 | loads a game | the list of saves marks a game with numbers of mods with "Mods" behind its date |
 | deletes the file of a mod | nothing breaks (section 7). If it was switched on, the next new game says once that it is gone, and it is forgotten |
@@ -114,7 +114,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 
 **Classic** has no button Mods, never opens the folder and refuses the options `--mod` and `--mods-dir`.
 
-**Keys:** D in the main menu, M in the game menu; in the window arrows choose, Enter or Space switches, Shift with an arrow (or `-` and `+`) moves, Escape goes back.
+**Keys:** D in the main menu, M in the game menu; in the window arrows choose, Enter or Space switches, Shift with an arrow (or `-` and `+`) moves, D shows the details, R opens the whole text where it is cut, Escape goes back.
 
 ## 5. The file of a mod
 
@@ -184,7 +184,7 @@ for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool
 | 512 MiB, 10,000 entries | 64 MiB, 500 entries, 256 MiB unpacked | one limit for both; it can grow later |
 | a missing mod: "load anyway" with other rules | the rules stand in the save | nothing changes when a mod is gone |
 | a file of the original game inside: refused | the program does not look for that | decided (Q66); the project does not host mods of others |
-| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); nothing in the game calls it yet |
+| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); campaigns use it, a mod with scripts is refused |
 
 The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod of one's own (our examples have the project's, S158).
 
@@ -247,7 +247,7 @@ The attacks on archive, names, JSON, links and memory are answered in `campaign-
 
 - **Everything about safety:** only JSON, PNG, WAV, FLAC, plain text and a licence file, the first bytes must fit the ending; sizes, limits, paths and numbers as above. So an archive, a film, a save or a program of the game is
   refused as what it is, a file of a kind that no mod has.
-- **Everything about our own work:** the sample mods, the pages, the pictures in them and this repository hold nothing of the game. The guards of every server run look after that (`check_no_game_data.py`, `check_game_texts.py`).
+- **Everything about our own work:** the sample mods, the pages, the pictures in them and this repository hold nothing of the game. Every server run looks for game files (`check_no_game_data.py`); for game texts `check_game_texts.py` is run by hand, since it needs the player's data.
 - **No hosting and no list** of mods of others (S63), and no links from our pages to such files.
 
 The plan of the campaigns still refuses files of the original by a list of numbers (`campaign-next.md` 6.5). Q66 speaks of mods; the common layer therefore looks only at kind and form, and such a list would be the
@@ -285,7 +285,10 @@ window that holds exactly one `.ommod`, the program takes that one, one level de
 
 **Decided (Q67):** the project makes the extension and the example mod when the first good mods exist; the owner puts them up with his account, marked as made with the help of AI, as the site asks.
 
-## 11. The two sample mods (B6)
+## 11. The sample mods (B6)
+
+Three are built, under [`examples/mods`](../../examples/README.md): `busy-yards` (numbers), `fair-picks` (prices of the race picks) and `own-tones` (sounds and music of its
+own). The descriptions below are the plan of the first two; the sound planned for `busy-yards` is in `own-tones`, and `quarter-report` is not built.
 
 **`example.busy-yards`, a mod of data** ([`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md), built for step 2). Three buildings cost less, one hull is dearer and sturdier, small planets stand more pollution: nine
 numbers in four tables, one pair among them. With step 5 one building gets an own name in English and German, and one own short sound. Every number is explained in its page. As a test: the build list shows the new cost; save, delete the mod, load, the cost is still there; without the mod

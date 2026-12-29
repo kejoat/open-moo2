@@ -4,8 +4,8 @@
 // Player orders as commands of the simulation (ADR 0005, docs/design/commands.md, issue #184): the UI, tests, replays
 // and later AI controllers and network play never change the game state themselves; they send a Command, the sim
 // validates it against the state and the rule tables and applies it, or refuses it with a reason and changes nothing.
-// Pure and deterministic: no I/O, no clock, no random draws. The app logs every command and keeps its text form in
-// the save sidecar's journal.
+// Pure and deterministic: no I/O, no clock, random draws only where the original draws, from the state's generator. The
+// app logs every command and keeps its text form in the save sidecar's journal.
 //
 // Order types so far: the colony production orders of the 1.31 build screen and BUY (docs/re/build-queue.md), colony
 // jobs (docs/re/colony-jobs.md), the research choice (docs/re/research.md 4.1) and ship move orders

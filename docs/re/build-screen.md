@@ -324,7 +324,7 @@ The record creation (`ship_spawn` 0xaf7b4 called through `colbldg_create_ship` 0
 the design slot and the colony): takes the first slot of the **empire** (owner byte +0x63) that is free (mode 5) or beyond
 the ship count (raising the count), clears the 0x81 bytes, copies the 99-byte design, sets owner (+0x5D, +0x63), the star
 of the colony (+0x65), its coordinates (+0x67, +0x69), mode 0 and officer 0xFFFF (+0x74); with the ship-name option it also
-builds the name (a counter per hull class at player +0x578 + 2 hull) - the text part is not modelled. The caller then sets
+builds the name (a counter per hull class at player +0x578 + 2 hull); the remake builds it too. The caller then sets
 **mode 6** (under construction). The queue slot gets `-(slot + 100)`. No free slot: the notice E 0x21A and nothing is queued.
 The remake (#198) counts the empire's free ship records when the screen opens (`BuildScreenView::free_ship_records`, the free ones and
 the ones beyond the ship count; dropped ships of the colony's committed queue give theirs back) and shows E 0x21A at the click on a
@@ -349,7 +349,7 @@ destination 0xFFFF. A refit (mode 4) asks first ("Taking a refit back" above).
 record is a refit, a colony with building 38 (+0x15C) raises the ship's crew level (+0x71) by one and takes the new
 level's experience from the crew table (+0x72). Mode 6 becomes 0 (in orbit); with a repeat marker behind it a **new
 record** (slot 0 of the empire, then overwritten by a copy of the 99 design bytes, mode 6) takes the queue head, otherwise
-the head is emptied. A refit (mode 4) becomes 0 and its cost field is recomputed (not modelled). Then: the record's
+the head is emptied. A refit (mode 4) becomes 0 and its cost field is recomputed. Then: the record's
 "built" flag (+0x80) is set, the star's byte +0x36 is cleared, a colony or outpost ship (kind +0x11 of 1 or 4) sets the
 empire's bit in the star's byte +0x35, and the queue is closed up (leading repeat markers dropped). The turn messages
 the original adds (item finished) are not modelled.

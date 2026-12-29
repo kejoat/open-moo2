@@ -53,7 +53,7 @@ looked up again.
    folder or dropping them on the window.
 2. **Start.** Difficulty (easy, normal, hard, each in one sentence); then, if the author leaves it open, race, ruler
    name and banner with the original's screens. A campaign that fixes the race shows who the player is.
-   *Decided 2026-12-24 (S105), not built:* a campaign sets which races can be played, its way may depend on the race, and
+   *Decided 2026-12-24 (S105), built (#994):* a campaign sets which races can be played, its way may depend on the race, and
    it starts through the usual windows of a new game, each option fixed, a small choice or free (#994). A story told from
    several sides is one entry in the list and then a page with its peoples ([`campaign-next.md`](campaign-next.md), steps 1b and 13).
 3. **Sequence.** Picture, scene or video, always with text. A click or key shows the next step, Escape leaves the whole
@@ -139,7 +139,7 @@ reads it. "New" = something has to be recorded or built first.
 | `eliminated` | an empire is out of the game | today |
 | `explored` | the empire has seen the place | today |
 | `won_council`, `beat_guardian`, `beat_invaders` | the marks of the final score | today |
-| `flag`, `counter`, `goal`, `difficulty` | state of the campaign itself | new, trivial |
+| `flag`, `counter`, `goal`, `difficulty` | state of the campaign itself | built |
 | `battle_won`, `battle_lost`, `battle_fought`, `ships_lost`, `ships_destroyed`, `colonies_lost`, `thefts`, `spies_lost`, `spies_caught`, `hungry_turns` | counted from the start of the map | built (#1814, section 22) |
 | `technologies`, `ships`, `ships_moving`, `troops_at`, `self_fed`, `guard_gone` | what there is now | built (#1814) |
 | `group_alive`, `group_at` | at least N ships of a named group are left / in orbit of a place (convoys, the flagship) | built (#621) |
@@ -161,8 +161,8 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | Effect | What it does | State |
 |---|---|---|
 | `message`, `scene` | a text from the author or an empire; somebody speaks in a room of the game in the middle of a map | built (#620; #1937, section 23) |
-| `show_goal`, `end_goal`, `set_flag`, `add` | goals and variables | new, trivial |
-| `end_map` | ends the map with a result | new, trivial |
+| `show_goal`, `end_goal`, `set_flag`, `add` | goals and variables | built (#620) |
+| `end_map` | ends the map with a result | built (#620) |
 | `order` | gives an order **for a group of ships of a computer empire**: `stay` holds it in its place until `free`; later also `move`, `attack_star` | `stay`, `free` built (#621, section 19) |
 | `set_treaty`, `declare_war`, `change_relation` | relations between two empires | built (#621) |
 | `lock_treaty` | a treaty or war that nobody can end for N turns | built (#621) |
@@ -181,18 +181,18 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
    and the checks warn of `at_start` with such an effect (#1215).
 2. Never after a single order: a goal reached by a click counts at the end of the turn. The goals window may show it as
    "reached at the end of this turn".
-3. Update counters and the "held N turns" counts from the state.
+3. Update the map's counts from the game (section 22).
 4. Events in file order, one pass. Effects are visible to the events after it. An event happens at most once per
    evaluation.
-5. Goals in file order, then failures. If both a win and a defeat are due, **the win counts**.
+5. Goals in file order, then failures, each with its "held N turns" count. If both a win and a defeat are due, **the
+   win counts**.
 6. The original's own victories (last empire, council, the invaders' home) do not end a campaign map; with
    `usual_victory: wins_map` they win it, and the goals window says so (#1210). Council and invaders can be switched off per map.
 
-**Commands.** An effect becomes a command with the issuer *campaign* instead of an empire. It runs through
-`sim::apply_command`, is validated (a present to an eliminated empire is refused and logged, never a crash), changes
-nothing when refused and appears in the journal. Effects that an empire could order itself use that empire's normal
-commands. A replay computes the campaign commands again and compares them with the journal: a built-in test of
-determinism.
+**Orders.** An effect becomes an order of the campaign, not of an empire. All of them run through
+`sim::apply_campaign_order`, are validated (a present to an eliminated empire is refused and logged, never a crash), change
+nothing when refused and appear in the journal. A replay does not know the campaign: a turn in which it changed the game is
+recorded as it was.
 
 ## 6. What is taken along
 
@@ -221,7 +221,7 @@ A sequence is a list of steps; each has text, and may have voice, music, a durat
 | Step | Source | State |
 |---|---|---|
 | `picture` | an own PNG or a picture of the game by number; slow zoom or pan; text below | new, small |
-| `text` | text alone on the star field, for dates and epilogues | new, small |
+| `text` | text alone on the star field, for dates and epilogues | built (#620) |
 | `game_scene`, `scene` | the audience room of race N with its ambassador speaking the author's text; the invaders' room; the news; the council; a leader's portrait | built (#1937, section 23) |
 | `game_video` | a clip of the player's data by our own name; skipped with a note in the log when the data lacks it | built (#1937, section 23) |
 | `video` | a file of the campaign | section 8 |
@@ -328,7 +328,7 @@ without a campaign the turn loop makes one test and calls nothing. Same start + 
 hotseat or over a network later.
 
 **Difficulty.** Three levels; each names one of the game's five levels and picks the values "per difficulty". It may
-change between maps (default). Rule options are fixed by the author for the whole campaign, because goals are balanced
+change between maps (`change`, default `between_maps`; not built yet: a run keeps the level it was started with). Rule options are fixed by the author for the whole campaign, because goals are balanced
 for them; the start screen shows them.
 
 **Replay.** From the chart of a finished or running campaign every reached map can be played (a) **as an exercise**:
@@ -458,7 +458,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 without the original's end check, opponents chosen by the author, gifts and reinforcements, marks for ship groups, locks for treaties
 and held ships (sections 18, 19), and the counts of a map (section 22). Still missing: orders to move and attack; lists of
 forbidden technologies and buildings; a galaxy that does not come from the generator; a map with the human alone (the generator makes
-2 to 8 empires).
+2 to 13 empires).
 
 ## 15. Plan of work
 
@@ -496,7 +496,7 @@ after step 4.
   with an input script, from the list to the card, with save and load after each station; the same commands twice give
   the same file.
 - Without a campaign the turn loop gives the same bytes as before (the existing parity tests).
-- `check_game_texts.py` runs over the first campaign's files: ids and placeholders only.
+- `check_game_texts.py`, run by hand, goes over the first campaign's files: ids and placeholders only.
 - An independent test agent plays every step in the running program (project rule 12).
 
 ## 17. Open decisions
@@ -522,7 +522,7 @@ A campaign with a mistake stands in the list under the title of its files (`camp
 sentences for who writes the files stand behind DETAILS (#2035).
 
 **What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21 and 23); every condition marked "today" in section 4;
-the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
+the effects `message`, `scene`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
 cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, answers in a scene, `map_of`, `bring`, hand-made galaxies,
 pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
@@ -592,7 +592,7 @@ draw, no byte of a save and no pixel changes (`tests/app/campaign_game_test.cpp`
 
 ## 19. A given start, ships that come and ships that stay (steps 5 and 6, #621)
 
-The sample [`the-watch`](campaign-format/the-watch/campaign.json) uses everything of this section; [`the-ledger`](campaign-format/the-ledger/campaign.json) has a script (#159).
+The sample [`the-watch`](campaign-format/the-watch/campaign.json) uses most of this section; [`the-ledger`](campaign-format/the-ledger/campaign.json) has a script (#159).
 
 **Who takes part.** An empire with `"control": "computer"` may have `race`, `banner`, `personality` (0 to 5) and `ruler` (a text
 key). What is left out is drawn from the seed, around what is given. Two empires with one race or one banner are an error. The
@@ -618,7 +618,9 @@ player's own race, banner and ruler stand in `player`.
 
 **Designs** (`designs` of a map): `hull` 0 to 5, `picture` 0 to 7, `drive` 0 to 6 (0 = none), `armour` 1 to 6, `shield` and `computer`
 0 to 5, up to eight `weapons` (`number`, `count`, `arc`, `mods`, `ammo`) and eight `specials`. A part that is left out is the best one the
-empire knows. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
+empire knows. `arc` (beams): `front` (the default), `front_wide`, `back_wide`, `back`, `all`. `ammo` (missiles): 2, 5, 10,
+15 or 20 shots, 5 when left out or any other number. `mods` is a number made of bits: 2 heavy mount or 4 point defence (not
+both); the other bits have no table here yet. Nothing asks whether the empire knows a part or whether the hull has room for it: the ship is a present. The kinds
 `colony_ship`, `outpost_ship` and `transport` are designed by the game itself. `name` is a text key, at most 15 letters (a ruler's
 name at most 14); a longer one is cut, and the checks say so.
 

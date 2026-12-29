@@ -6,7 +6,7 @@ What a person without a command line sees: [`../installation.md`](../installatio
 
 | Where | What |
 |---|---|
-| `content/first_start.*` | `portable_root()` (portable mode), `data_state()` (usable / unfinished / incomplete / none), `needed_files_missing()`, `discover_drives()` (discs in drives; Linux: mounts below `/media`, `/run/media`; macOS `/Volumes`), `check_source()` (one source, read-only: a disc image goes through the importer's scratch folder, then `detect()`; never throws, the error ends up in the result), `missing_files()` |
+| `content/first_start.*` | `portable_root()` (portable mode), `data_state()` (usable / unfinished / incomplete / outdated / none), `needed_files_missing()`, `discover_drives()` (discs in drives; Linux: mounts below `/media`, `/run/media`; macOS `/Volumes`), `check_source()` (one source, read-only: a disc image goes through the importer's scratch folder, then `detect()`; never throws, the error ends up in the result), `missing_files()` |
 | `app/import_flow.*` | `ImportFlow`: the list of copies (found by itself or added), the selected main source, the import itself. One worker thread does everything slow (hashing, extracting an image, copying); the screen takes a `snapshot()` every tick. Cancel = an exception from the importer's progress callback (code `cancelled`). Other ready copies are passed as text sources |
 | `app/import_texts.*` | all words, English and German: labels, the plain sentences about a copy (`describe_entry`), notices, progress, result, failure. No game text; edition labels and file names come from the edition table |
 | `app/import_screen.*` | `ImportScreen` (a `ui::Screen`): drawing, mouse and keys; knows nothing about SDL; dialogs and "start" come in through `ImportScreenHost` |

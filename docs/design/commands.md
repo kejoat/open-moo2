@@ -20,7 +20,8 @@ hotseat and network play all use the same entry point. RE of the first order typ
 Rules of the layer:
 
 - **Deterministic and pure:** no I/O, no clock; no random draws except where the original draws (the diplomacy answers, a message
-  read with `ReadReport`, `ScrapShips`, `OpenBuildScreen`), from the state's generator as the original does (the
+  read with `ReadReport`, `ScrapShips`, `AnswerEmpire`, `TalkScene`, in Classic the step `ask` of `LeaderOrders`), from the state's generator as the original does;
+  `OpenBuildScreen` draws from a copy and puts the generator back (the
   unit tests check the generator state of every other command); the same
   state (generator included) and command always give the same result. The sim does not log (ADR 0005); the app logs every command (info
   when applied, warning with the refusal code and message when refused).
@@ -78,7 +79,7 @@ notice box for a refusal or the question box that sends `BuyProduction` on YES. 
 `Session::revision` changed, keeping sort and scroll position. The boxes and the build screen are compared pixel for
 pixel with captures of the original (build-screen.md "Verification").
 
-**Known gaps (follow-ups):** the animated item pictures of the build screen, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
+**Known gaps (follow-ups):** the animated item pictures of the build screen.
 
 ## Journal
 
@@ -107,9 +108,10 @@ blank: joined by blanks they are the order again. Programs before that version r
 
 | Command | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
-| `MoveColonists{colony, pop, job}` | two clicks on the colony screen: a population row (pick up) and a job row (drop); [`colony-jobs.md`](../re/colony-jobs.md) | own non-outpost colony; `bad_pop` (index, job above 2); `pop_locked` (kind 9 picked or sent anywhere but farming, kind 8 sent to another job); `no_food_here` (farming on a planet with +0xE0 = 0); `job_full` (42 in the row, no free field) | the colonist and the identical ones after it, plus every idle colonist, get the job and the working bit; the colony is recalculated. If only some can take it, the order is accepted and `CommandResult::rest` names the reason for the others, who go on as before |
-| `ChooseResearch{field, app}` | a line of the research box or of the choice dialog ([`research-screen.md`](../re/research-screen.md)) | the empire plays; `bad_field` (not the first researchable field of a column, the target field included), `bad_app` (not among the field's up to 4 selectable apps, the placeholder 0, or the repeatable field's one app) | target field (+0x321) and app (+0x322); the points collected stay |
-| `MoveShips{ships, star, colonise_planet}` | a ship icon of the fleet panel marked and a click on a star ([`fleet-movement.md`](../re/fleet-movement.md)); the planets list's SEND buttons | the empire plays; `no_ships`, `bad_star`, `bad_ship` (free slot, other empire, mode above 2, listed twice, not at one place, colonise order for several ships or a non-colony ship), `bad_planet` (not a planet of the star), `trip_refused` (the planner: range, black hole lane, no drive, hyperspace flux; its message names the reason and the range gap) | the planner's trip is stored in every ship (`set_destination`: mode 2, 1000 + star, speed, turns left); a colony ship's target-planet word becomes 0xFFFF, or the colonise order (+0x24 = 1, +0x1C = planet) is stored |
+| `MoveColonists{colony, pop, job}` (text form `jobs P COLONY POP JOB`) | two clicks on the colony screen: a population row (pick up) and a job row (drop); [`colony-jobs.md`](../re/colony-jobs.md) | own non-outpost colony; `bad_pop` (index, job above 2); `pop_locked` (kind 9 picked or sent anywhere but farming, kind 8 sent to another job); `no_food_here` (farming on a planet with +0xE0 = 0); `job_full` (42 in the row, no free field) | the colonist and the identical ones after it, plus every idle colonist, get the job and the working bit; the colony is recalculated. If only some can take it, the order is accepted and `CommandResult::rest` names the reason for the others, who go on as before |
+| `SendColonists{from, pop, to, job, count}` (text form `send P COLONY POP TARGET JOB COUNT`, job -1 = keep) | colonists in hand in the colonies list put down in another colony ([`colony-jobs.md`](../re/colony-jobs.md) "Sending colonists to another colony") | both colonies the empire's own (`unknown_colony`, `not_owner`); `bad_pop` (the same colony, index, job); `pop_locked` (a native); `cannot_settle` (the first one that cannot go: an outpost as target, a blockade, the last colonist, a conquered one, no room, too few freighters or too many under way) | the first `count` of the picked up leave: to a colony at the same star at once, else they travel and each uses five freighters |
+| `ChooseResearch{field, app}` (text form `research P FIELD APP`) | a line of the research box or of the choice dialog ([`research-screen.md`](../re/research-screen.md)) | the empire plays; `bad_field` (not the first researchable field of a column, the target field included), `bad_app` (not among the field's up to 4 selectable apps, the placeholder 0, or the repeatable field's one app) | target field (+0x321) and app (+0x322); the points collected stay |
+| `MoveShips{ships, star, colonise_planet}` (text form `move P STAR PLANET SHIP...`) | a ship icon of the fleet panel marked and a click on a star ([`fleet-movement.md`](../re/fleet-movement.md)); the planets list's SEND buttons | the empire plays; `no_ships`, `bad_star`, `bad_ship` (free slot, other empire, mode above 2, listed twice, not at one place, colonise order for several ships or a non-colony ship), `bad_planet` (not a planet of the star), `trip_refused` (the planner: range, black hole lane, no drive, hyperspace flux; its message names the reason and the range gap) | the planner's trip is stored in every ship (`set_destination`: mode 2, 1000 + star, speed, turns left); a colony ship's target-planet word becomes 0xFFFF, or the colonise order (+0x24 = 1, +0x1C = planet) is stored |
 
 | `ColoniseShip{ship, accept}` (text form `colonise P SHIP 1\|0`) | YES / NO of the question for a ship whose colonise order names a free planet ([`../re/colonise-question.md`](../re/colonise-question.md)) | the empire plays; `bad_ship` (not the ship that asks now), `bad_planet` (YES and the planet is taken), `no_free_colony` (YES and no colony slot reserved) | YES: colony (colony ship) or bare outpost record (outpost ship) on the planet, ship freed; NO: the star does not ask again before another such ship arrives, finished colony bases there are paid back |
 | `SettleStar{star, planet}` (text form `settle P STAR PLANET`, planet -1 = close the choice) | the planet choice after a turn: finished settlement base, colony or outpost ship without a (free) ordered planet | the empire plays; `bad_star` (not the star that asks now), `bad_planet`, `no_free_colony` as above | as above; the base's builder loses the finished base; -1 is the NO above, 100 BC for every base |
@@ -133,7 +135,7 @@ whose ACCEPT sends `NameStar` (#205).
 diplomacy screen's buttons, RE'd and compared byte for byte with the original in [`../re/diplomacy-actions.md`](../re/diplomacy-actions.md)
 (18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
 `offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
-`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `spies P FROM TO COUNT`, `demand P O KIND
+`propose P O KIND ACCEPT [PAY_KIND PAY_VALUE]` (what a human adds as a better offer: 1 money, 2 a system, 4 a technology), `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `spies P FROM TO COUNT`, `demand P O KIND
 TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O GIVE TAKE`. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
@@ -155,7 +157,8 @@ original's list leaves bytes on the stack that the computer empires' defence rea
 order in the journal beside the save. Recordings hold games of the Remake only ([`replay.md`](replay.md)), so none has it.
 
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
-sides (0). It only makes the draws the original's scene makes (three, one) and is refused outside game mode 1 and with a computer player.
+sides (0). It only makes the draws the original's scene makes: one when it changes sides, three or four when it opens (four where there are lists for an
+exchange). With a computer player only the opening is accepted; between two humans it is refused outside game mode 1.
 
 **Requests of other empires (#270, 2026-12-19):** `AnswerEmpire{empire, accept, take}` (text form `answer P EMPIRE 0|1 TECH`) answers the
 question an empire came with after a turn; `take` is the technology the player chooses in an exchange (0 otherwise). Refusals: `not_possible`
@@ -230,7 +233,7 @@ empire's own ships on the map, none twice, all at one place (`no_ships`, `bad_sh
 | Command, text form | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
 | `ScrapShips{ships}`, `scrap P SHIP...` | SCRAP of the fleets screen after its questions | the ships | gone; at a star with an own colony a quarter of the cost each and, for a ship another empire built, technologies (the only fleet order that draws random numbers); officers back to the pool |
-| `RelocateShips{from, to}`, `relocate P FROM TO` | RELOCATE and two star clicks; F5 and a star; Alt+F5 | `bad_star` (start without an own colony, unexplored, black hole, guardian; goal unexplored or a black hole), `trip_refused` (a black hole between them) | star `from` sends its new ships to `to`; `to` -1 or the same star ends it; `from` -1 = every relocation of the empire, unchecked as in the original |
+| `RelocateShips{from, to}`, `relocate P FROM TO` | RELOCATE and two star clicks; F5 and a star; Alt+F5 | `bad_star` (start without an own colony, unexplored, black hole, guardian; goal unexplored or a black hole), `trip_refused` (a black hole between them) | star `from` sends its new ships to `to`; `to` -1 or the same star ends it; `from` -1 = every relocation of the empire, unchecked as in the original (with `fix.ui.relocate_unexplored` an unexplored star or a black hole is refused as the goal) |
 | `EngageStar{star}`, `engage P STAR` | the panel's engage button | `not_possible` (no warship there or no hold mark) | the hold mark of the empire is cleared |
 | `UnloadTransports{colony, ships}`, `unload P COLONY SHIP...` | the transport button | `unknown_colony`, `bad_ship` (no transport in orbit at that star) | 4 infantry per ship until the barracks are full, unloaded ships gone |
 | `PortalAttack{ships}`, `portal-attack P SHIP...` | the attack button | `not_possible` (no portal), `trip_refused` | a move order to the extra star |

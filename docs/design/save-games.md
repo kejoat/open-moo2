@@ -31,11 +31,11 @@ the data was imported from.
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
 | `KEPT1`, `KEPT2` .. | the program itself, before it writes over another game or a further state of the running one ([`kept-games.md`](kept-games.md)) |
-| `CLOSED` | closing the window, and in the Remake every automatic save for slot 10, only when `SAVE10` cannot be written ("Closing the window" below) |
+| `CLOSED` | closing the window, and in the Remake every automatic save for slot 10, only when `SAVE10` cannot be written, or when slot 10 is itself being loaded ("Closing the window" below) |
 | `RESCUED` | the program itself when an error ends it during a game ("An error ends the program" below) |
 
-Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
-empires ([`more-empires.md`](more-empires.md)) and one of a campaign: Classic refuses them and says so. What a Remake game keeps in Classic and what
+Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except the games that
+Classic refuses, and says so ([`modes.md`](modes.md), "Which cases there are"). What a Remake game keeps in Classic and what
 is Classic's: [`modes.md`](modes.md). A file of a later program is named as such, not as damaged. Every file is written completely under
 a temporary name and then replaces the old one, so a full disk or a crash never costs the old save; the program waits until the disk has the new file before it takes the old one's place, so a power failure does not either (#992). Classic replaces its
 two files together or not at all ([`save-sidecar.md`](save-sidecar.md) "Writing"). `--auto-save-dir` moves slot 10, the quick
@@ -80,7 +80,7 @@ the file with the record, the number and the limit ("colony 3 has 99 colonists, 
 | planet | its star, its colony | a star of the game; a slot of the colony table, or none |
 | colony | owner, planet | an empire and a planet of the game |
 | colony | number of its colonists, the kind of each | 0 to 42; 10 kinds (15 in a game for 13 empires) |
-| colony | the seven entries of the build list | a building 0 to 48, a ship slot (-100 to -599), the original's own codes between them |
+| colony | the seven entries of the build list | a building 0 to 48, a ship slot (-100 - n, down to -2099 in a game with 2000 ship records), the original's own codes between them |
 | leader in service, on the way or offered | empire; the ship or the star of the post | an empire of the game, or none for an idle one; a ship slot or star, or none |
 | empire in the game | home planet, the star its computer player gathers at, the leader offered to it | a planet, star or leader, or none |
 | empire in the game | number of colonists on their way, the planet of each | 0 to 25; a planet of the game |

@@ -86,7 +86,7 @@ Limit: two monitors of the same kind that both change their place can be taken f
 | Leaving with Alt+Tab | the monitor goes black and switches to and fro | nothing happens |
 | Crash | the desktop can be left in the wrong resolution, its windows and icons pushed about | the desktop never changes |
 | Second monitor | can go black or be moved for a moment | not touched |
-| Speed | no gain: the picture has 480 to 540 rows and is only enlarged | no loss |
+| Speed | no gain: the picture has 480 to 600 rows and is only enlarged | no loss |
 | "Keep this?" with a countdown | needed, a wrong mode can leave a black screen | not needed, nothing can go wrong |
 
 So "Automatic", the monitor's own resolution, is the default and the sharpest. A smaller one is laid out as on a screen of that

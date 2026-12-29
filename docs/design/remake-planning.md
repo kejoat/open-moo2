@@ -2,7 +2,7 @@
 
 Status: **proposal, 2026-12-13, partly decided (see the next section).** The owner decides; every recommendation
 below that is not listed there is a suggestion with its reasons. The draft decisions are ADRs [0003](../decisions/0003-language-and-build.md) to
-[0013](../decisions/0013-scope-and-phases.md), all with status *proposed*. Binding inputs: ADR
+[0013](../decisions/0013-scope-and-phases.md). Most are accepted since; 0009 is still *proposed* (each ADR says its status). Binding inputs: ADR
 [0001](../decisions/0001-reference-edition-and-import-sources.md) (reference 1.31, import sources, community changes
 only as options) and ADR [0002](../decisions/0002-license-agpl-dual.md) (AGPL-3.0-only + commercial licences).
 

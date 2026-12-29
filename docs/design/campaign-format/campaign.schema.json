@@ -79,6 +79,7 @@
         "game_levels": {
           "oneOf": [
             { "const": "ask" },
+            { "$ref": "#/$defs/gameLevel" },
             {
               "type": "object",
               "additionalProperties": false,
@@ -91,7 +92,7 @@
             }
           ]
         },
-        "change": { "enum": ["never", "between_maps"] }
+        "change": { "enum": ["never", "between_maps"], "description": "between_maps (default) is accepted and changes nothing yet." }
       }
     },
     "rules": {

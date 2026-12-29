@@ -95,7 +95,7 @@ ends with a change entry for them, so it always ends with the game the file hold
 not end with the same game, a new record starts.
 
 `app/replay_player.hpp` plays it in a session of its own, without a save folder and without comforts, and compares
-after every step. It keeps the game every 25 turns for going back.
+after every step. It keeps the game every 25 turns for going back, at most 200 of these states.
 
 ## Long games (#1954)
 
