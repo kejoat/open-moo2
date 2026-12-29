@@ -653,8 +653,11 @@ private:
 
     // How often the scenes of the campaign name an id: an answer of a talk keeps what it speaks of, too.
     [[nodiscard]] std::size_t talked_of(std::initializer_list<std::string_view> members, std::string_view id) const {
-        const JsonValue* scenes = document_.find({std::string{"campaign.json"}, std::string{"scenes"}});
-        return scenes != nullptr ? uses_of(*scenes, members, id) : std::size_t{0};
+        std::size_t out = 0;
+        for (const JsonValue* s : scenes_holding(*parts_.file, parts_.map_at, *parts_.map)) {
+            out += uses_of(*s, members, id);
+        }
+        return out;
     }
 
     const Document& document_;
