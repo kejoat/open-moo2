@@ -9,6 +9,7 @@ from pathlib import Path
 
 HELLO, LIST, SEAT, REQUEST, OWN_LINES, ANSWER, QUESTION, REPLY, TURN = range(1, 10)
 HASH = "a" * 64
+FORM = 4  # kNetForm: the form of the messages below
 
 
 def u8(n):
@@ -113,8 +114,8 @@ def messages():
         "council": (12, council),
     }
     out = {
-        "hello": (HELLO, b"OpenMOO2" + u16(3) + text("1.0.0") + text("3f2a91c04d")),
-        "hello-later": (HELLO, b"OpenMOO2" + u16(4) + text("2.0.0") + text("ffff") + b"more"),
+        "hello": (HELLO, b"OpenMOO2" + u16(FORM) + text("1.0.0") + text("3f2a91c04d")),
+        "hello-later": (HELLO, b"OpenMOO2" + u16(FORM + 1) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
         "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u16(3) + bytes(range(16))),
