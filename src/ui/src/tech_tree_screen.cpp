@@ -299,7 +299,7 @@ constexpr std::int64_t kLinesPerBranch = 10'000;  // names of the lines: the bra
 
 MarkFields TechTreeScreen::mark_fields() const {
     MarkFields out;
-    out.light = MarkLight::orange;
+    out.light = MarkLight::green;
     out.begin_area();
     bool unfinished = false;
     for (std::size_t b = first_; b < std::min(first_ + layout_.columns, branches_.size()) && open_page_; ++b) {
