@@ -41,6 +41,7 @@ struct ComfortFeatures {
     bool replays = true;           // the game is recorded and can be watched again (#300)
     bool tips = true;              // a tip that comes once, for a key that is switched on (#1053)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
+    bool tree_round = false;       // the tree goes round its ends and turns by one branch instead of a page (#2412)
     // They show something the player did not ask for, but help everybody: on by default (#433).
     bool turn_warning = true;    // a question before ending a turn with idle colonies or without a research project
     bool tooltips = true;        // a short explanation when the pointer rests on a picture without a text
@@ -101,6 +102,7 @@ struct ComfortFeatures {
                 .replays = false,
                 .tips = false,
                 .encyclopedia = false,
+                .tree_round = false,
                 .turn_warning = false,
                 .tooltips = false,
                 .edge_scroll = false,
@@ -188,6 +190,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.",
      "{encyclopedia} oder ein Knopf unter einem Hilfefenster: Technologien, Gebäude, Schiffsteile, Völker, "
      "Forschungsbaum."},
+    {"tech_tree_round", &ComfortFeatures::tree_round, "Technology tree goes round", "Forschungsbaum läuft rundum",
+     "The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop at "
+     "the ends, < and > turn a whole page.",
+     "Die Pfeiltasten gehen vom letzten Zweig weiter zum ersten, < und > rücken um einen Zweig. Aus: Die Pfeile halten "
+     "an den Enden, < und > blättern eine ganze Seite."},
     {"map_notes", &ComfortFeatures::map_notes, "Notes on the map", "Notizen auf der Karte",
      "Your own sign and text at a star: {notes} in the star's box; {notes} on the map lists them.",
      "Eigenes Zeichen und Text an einem Stern: {notes} im Sternfenster; {notes} auf der Karte zeigt die Liste."},

@@ -305,6 +305,15 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     CHECK(bad.settings == silent_file_config().comfort);
 }
 
+TEST_CASE("comfort settings: the technology tree goes round only when the player says so, never in Classic (#2412)",
+          "[core][settings][comforts]") {
+    CHECK_FALSE(default_comfort_settings().comforts.tree_round);
+    const ComfortParse on = parse_comfort_settings("tech_tree_round = true\n");
+    CHECK(on.warnings.empty());
+    CHECK(effective_comfort_settings(on.settings, false).comforts.tree_round);
+    CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.tree_round);
+}
+
 TEST_CASE("comfort settings: every style of the areas is kept, an unknown one is off with a warning (#698)",
           "[core][settings][overlay]") {
     for (const MapAreaStyleChoice& choice : kMapAreaStyles) {
