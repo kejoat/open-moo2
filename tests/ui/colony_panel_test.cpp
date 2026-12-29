@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "click_parts.hpp"
 #include "colony_panel_fixture.hpp"
 #include "height_change.hpp"
 #include "held_walk.hpp"
@@ -1155,4 +1156,50 @@ TEST_CASE("colony with keys: a building under the portrait of the officer is mar
     }
     CHECK(did.contains("sell5 "));
     CHECK(did.contains("leave leaders "));
+}
+
+// Seen in the original on 2026-12-29 (#2437): from a colonist onto RETURN only RETURN counts.
+TEST_CASE("colony screen: Classic's clicks count when the button is let go", "[ui][colony][classic][clicks]") {
+    int folder = 0;
+    const auto open = [&folder](ui::ScreenStack& stack) {
+        const auto t = std::make_shared<Clicked>("openmoo2-colony-parts-" + std::to_string(++folder));
+        stack.push(std::move(t->screen));
+        return [t] { return t->log; };
+    };
+    const auto places = [] {
+        const Clicked t("openmoo2-colony-parts");
+        return t.screen->colonist_places();
+    }();
+    REQUIRE_FALSE(places.empty());
+    const render::Point man{places[0].x + 5, places[0].y + 5};
+    test::counts_at_release("colonist", open, man, {5, 300});
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    const auto log = open(stack);
+    constexpr render::Point kReturn{560, 464};
+    test::mouse_part(stack, test::MouseType::mouse_down, man);
+    test::mouse_part(stack, test::MouseType::mouse_move, kReturn);
+    test::mouse_part(stack, test::MouseType::mouse_up, kReturn);
+    CHECK(log() == "leave ");
+}
+
+TEST_CASE("colony send box: Classic sends when the button is let go", "[ui][colony][classic][clicks]") {
+    Clicked t("openmoo2-colony-send-parts");
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 4; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    test::counts_at_release("row",
+                            [&](ui::ScreenStack& stack) {
+                                const auto log = std::make_shared<std::string>();
+                                stack.push(std::make_unique<Box>());
+                                stack.push(std::make_unique<ui::ColonySendBox>(*art, rows, [log](std::uint16_t colony) {
+                                    *log += std::to_string(colony) + " ";
+                                    return ui::Transition::stay();
+                                }));
+                                return [log] { return *log; };
+                            },
+                            {200, 65}, {100, 300});
 }

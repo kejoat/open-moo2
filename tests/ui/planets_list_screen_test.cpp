@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -1173,5 +1174,35 @@ TEST_CASE("planets list: the click that closes the red box presses nothing below
         CHECK_FALSE(screen.state().warning_open);
         click({580, 210});  // the next click counts again
         CHECK(screen.state().sort != sort);
+    }
+}
+
+// Seen in the original on 2026-12-29 (#2437); the bar follows a button that went down elsewhere.
+TEST_CASE("planets list: Classic's stars and bar with the button held", "[ui][planets][classic][clicks]") {
+    sim::PlanetsListView view = crowd(20);
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 10; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    const auto art = std::make_shared<ui::PlanetsListArt>();
+    const auto open = [&](ui::ScreenStack& stack) {
+        auto made = std::make_unique<ui::PlanetsListScreen>(view, art);
+        const ui::PlanetsListScreen& s = *made;
+        stack.push(std::move(made));
+        return [&s] { return std::to_string(s.state().first); };
+    };
+    test::counts_at_release("star of the small map", open, ui::map_star_at(view, 3), {500, 420});
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        const auto first = open(stack);
+        const std::string before = first();
+        test::mouse_part(stack, test::MouseType::mouse_down, {500, 420});
+        test::mouse_part(stack, test::MouseType::mouse_move, {425, 340});
+        CHECK((first() != before) == classic);
     }
 }

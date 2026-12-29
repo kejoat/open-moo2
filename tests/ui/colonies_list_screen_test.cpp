@@ -12,6 +12,7 @@
 #include <tuple>
 #include <utility>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -1551,4 +1552,25 @@ TEST_CASE("colonies list with keys: a colonist goes to another job and to anothe
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
+}
+
+// Seen in the original on 2026-12-29 (#2437).
+TEST_CASE("colonies list screen: Classic takes colonists when the button is let go",
+          "[ui][colonies][classic][clicks]") {
+    const auto art = test_art();
+    test::counts_at_release(
+        "colonist",
+        [&](ui::ScreenStack& stack) {
+            const auto log = std::make_shared<std::string>();
+            auto made = std::make_unique<ui::ColoniesListScreen>(colonies_with_people(), art,
+                                                                 [](std::uint16_t) { return ui::Transition::stay(); });
+            made->set_colonist_handlers(
+                {.pick_up = [log, art](ui::CarriedColonists c) -> std::optional<ui::ColoniesListScreen::Update> {
+                    *log += std::to_string(c.colony) + ":" + std::to_string(c.pop) + " ";
+                    return ui::ColoniesListScreen::Update{.view = colonies_with_people(), .art = art};
+                }});
+            stack.push(std::move(made));
+            return [log] { return *log; };
+        },
+        {135, 110}, {60, 400});
 }
