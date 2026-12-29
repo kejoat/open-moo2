@@ -1909,20 +1909,31 @@ TEST_CASE("build screen: the panel tells about the largest hull class as about a
 
 // Seen in the original (2026-12-29, Spanish data): the name of the transport runs into the frame.
 TEST_CASE("build screen: Classic squeezes only the titles the original squeezes (#2423)", "[ui][build]") {
-    constexpr std::size_t kTransport = 0x21E, kOutpost = 0x195;
+    constexpr std::size_t kTransport = 0x21E, kOutpost = 0x195, kFreighters = 0x12D, kSpy = 0x1EC;
     const std::string wide(26, 'M');  // 182 pixels, squeezed 156
+    const auto art = panel_art({{kTransport, wide}, {kOutpost, wide}, {kFreighters, wide}, {kSpy, wide}});
+    art->texts.support.outpost = wide;
     sim::BuildScreenView v = view();
     v.queue.fill(sim::kQueueEmpty);
-    v.ships = {{sim::kQueueTransport, false}, {sim::kQueueOutpostShip, false}, {-50, false}};
+    v.queue[0] = 5;  // a short name
+    v.queue[1] = sim::kQueueOutpostShip;
+    v.new_ships = {{.code = sim::kQueueOutpostShip}};
+    v.ships = {{sim::kQueueTransport, false},
+               {sim::kQueueOutpostShip, false},
+               {-50, false},
+               {sim::kQueueFreighters, false},
+               {sim::kQueueSpy, false}};
     v.design_names[0] = wide;
     constexpr render::Rect kBeyond{ui::kBuildPanelX + ui::kBuildPanelTitleWidth + 4, ui::kBuildPanelTop, 14, 8};
     for (const bool classic : {true, false}) {
         v.ships_at_click = classic;
-        ui::BuildScreen screen(v, panel_art({{kTransport, wide}, {kOutpost, wide}}), nullptr);
+        ui::BuildScreen screen(v, art, nullptr);
         const auto nothing = drawn(screen, {400, 250});
-        for (std::size_t row = 0; row < 3; ++row) {
+        // The same ship as an item of the list is a ship like any other.
+        CHECK((differing(drawn(screen, {300, 365}), nothing, kBeyond) > 0) == classic);
+        for (std::size_t row = 0; row < v.ships.size(); ++row) {
             CAPTURE(classic, row);
-            const render::Point at = screen.layout().ships(3).at(row);
+            const render::Point at = screen.layout().ships(v.ships.size()).at(row);
             const bool runs_on = differing(drawn(screen, {at.x + 5, at.y + 5}), nothing, kBeyond) > 0;
             CHECK(runs_on == (classic && row != 1));  // the outpost ship's is squeezed there, too
         }
