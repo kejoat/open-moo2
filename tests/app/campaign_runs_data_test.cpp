@@ -407,6 +407,7 @@ TEST_CASE("campaign runs: a damaged file is named and stays, Continue takes the 
         p.start(test::sample_campaign());
         p.read();
         REQUIRE(app::write_auto_save(p.session).empty());
+        test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{5});
         p.end_map("won");
         p.read();
     }
@@ -425,8 +426,10 @@ TEST_CASE("campaign runs: a damaged file is named and stays, Continue takes the 
     }
     p.press(ui::Key::escape);
     p.go_on();
+    REQUIRE(p.top() == "confirm-box");  // it was written last: the older save is not opened without a word
+    p.press(ui::Key::character, 'y');
     p.read();
-    CHECK(p.top() == "galaxy-map");
+    REQUIRE(p.top() == "galaxy-map");
     CHECK(content_of(files.front()) == broken);
     // Played on, the run has a file again, and the damaged one lies beside it.
     p.end_map("won");
@@ -612,5 +615,48 @@ TEST_CASE("campaign runs: a save that is held for a moment goes on, its map does
     CHECK(p.top() != "confirm-box");
     REQUIRE(p.session.save);
     CHECK(p.session.save->header.stardate_x10 == saved_at);
+}
+#endif
+
+#if defined(_WIN32)
+TEST_CASE("campaign runs: Continue waits for the file of the run and says when it is held (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-unread");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        REQUIRE(app::write_auto_save(p.session).empty());
+        test::make_older(folder.saves() / "SAVE10.omsave", std::chrono::minutes{5});
+        p.end_map("won");
+        p.read();
+        REQUIRE(p.top() == "choice-box");
+    }
+    const auto files = run_files(folder.saves());
+    REQUIRE(files.size() == 1);
+    for (const bool lets_go : {true, false}) {  // a scanner lets go within the second, a program that stays does not
+        CAPTURE(lets_go);
+        StoryProgram p{dir, folder.saves()};
+        std::FILE* held = _wfsopen(files.front().c_str(), L"rb", _SH_DENYRW);
+        REQUIRE(held != nullptr);
+        {
+            const InsteadOfWaiting wait([&held, lets_go] {
+                if (lets_go && held != nullptr) {
+                    std::fclose(std::exchange(held, nullptr));
+                }
+                return lets_go;
+            });
+            p.go_on();
+        }
+        if (held != nullptr) {
+            std::fclose(held);
+        }
+        CHECK(p.top() == (lets_go ? "choice-box" : "notice-box"));
+        CHECK_FALSE(p.session.campaign);  // the map of before the victory is not opened
+    }
 }
 #endif

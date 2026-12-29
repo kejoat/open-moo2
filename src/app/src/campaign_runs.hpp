@@ -40,7 +40,9 @@ struct UnreadRun {
     enum class Why : std::uint8_t { damaged, newer, held } why = Why::damaged;
 };
 // All runs of the player, the one written last first; `unread` gets those that cannot be read. They stay as they are.
-[[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr);
+// `patient`: waits a moment for those that another program holds, one second for all of them.
+[[nodiscard]] std::vector<StoredRun> stored_runs(const Session& session, std::vector<UnreadRun>* unread = nullptr,
+                                                 bool patient = false);
 
 // ---- noting ----
 
@@ -91,6 +93,10 @@ struct RunToContinue {
     bool ask = false;
 };
 [[nodiscard]] std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step);
+// A file of a run that cannot be read although it was surely written after every save of the step and every other run:
+// Continue says so before it opens an older state. The text is the message; for a held one, else a question.
+[[nodiscard]] std::optional<UnreadRun> unread_run_after(const Session& session, const ContinueStep& step);
+[[nodiscard]] std::string unread_run_message(const Session& session, const UnreadRun& run);
 // The run that goes on behind the ended map of this save; nothing = the save is loaded as ever. `answers`: a run he has
 // said NO to is none.
 [[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save,

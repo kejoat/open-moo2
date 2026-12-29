@@ -1442,6 +1442,47 @@ TEST_CASE("campaign runs: a YES to one run settles the others, too (#2103)", "[a
     CHECK(again->ask);
 }
 
+TEST_CASE("campaign runs: Continue names a file that was written last and cannot be read (#2103)",
+          "[app][campaign][runs]") {
+    using Why = app::UnreadRun::Why;
+    Game g = with_slot("campaign-run-unread");
+    note(g, at_ending(g, 1));
+    const fs::path file = run_of_seed(g, 1).path;
+    CHECK_FALSE(app::unread_run_after(g.session, slot_step(g)).has_value());  // it can be read
+    move_time(g.session.save_dir / "SAVE10.omsave", std::chrono::hours{-2});
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << "no run";
+    const auto found = app::unread_run_after(g.session, slot_step(g));
+    REQUIRE(found.has_value());
+    CHECK(found->why == Why::damaged);
+    CHECK(found->path == file);
+    CHECK_FALSE(app::unread_run_after(g.session, {}).has_value());  // nothing older would be opened
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        std::set<std::string> texts;
+        for (const Why why : {Why::held, Why::newer, Why::damaged}) {
+            const std::string text = app::unread_run_message(g.session, {.path = file, .why = why});
+            CHECK(text.find(file.filename().string()) != std::string::npos);
+            texts.insert(text);
+        }
+        CHECK(texts.size() == 3);
+    }
+    // A run that was played later, a save that was written later, and a wrong clock: no word.
+    note(g, at_ending(g, 2));
+    move_time(file, std::chrono::hours{-1});
+    CHECK_FALSE(app::unread_run_after(g.session, slot_step(g)).has_value());
+    move_time(run_of_seed(g, 2).path, std::chrono::hours{-3});
+    CHECK(app::unread_run_after(g.session, slot_step(g)).has_value());
+    move_time(file, std::chrono::hours{-3});
+    CHECK_FALSE(app::unread_run_after(g.session, slot_step(g)).has_value());
+    move_time(file, kYear);
+    CHECK_FALSE(app::unread_run_after(g.session, slot_step(g)).has_value());
+    move_time(file, std::chrono::hours{4} - kYear);
+    CHECK(app::unread_run_after(g.session, slot_step(g)).has_value());
+    // Classic has no runs.
+    g.session.program_mode = save::SidecarMode::classic;
+    CHECK_FALSE(app::unread_run_after(g.session, slot_step(g)).has_value());
+}
+
 TEST_CASE("campaign runs: an earlier try at a map that is played on has the save that counts (#2103)",
           "[app][campaign][runs]") {
     Game g = with_slot("campaign-run-try");
