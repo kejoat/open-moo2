@@ -1208,6 +1208,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         // From here on the session holds it.
         save_read->sidecar->campaign_run.clear();
         save_read->sidecar->campaign_map.clear();
+        save_read->sidecar->campaign_briefing.clear();
         save_read->sidecar->campaign_files.clear();
     }
     for (const std::string& warning : save_read->warnings) {
