@@ -4,6 +4,7 @@
 #include "openmoo2/app/save_shelf.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <format>
 #include <optional>
@@ -237,6 +238,9 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
             out.files.emplace_back(one ? fs::file_time_type::min() : time, it->path());
         }
     }
+    if (ec) {  // not read to its end
+        out.trouble = trouble_of(dir, ec);
+    }
     std::ranges::sort(out.files, std::ranges::greater{});
     return out;
 }
@@ -244,7 +248,16 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
 // The files that belong to a place.
 std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, Errand<Shelf>::Room& room) {
     std::vector<Wanted> out;
-    const auto trouble = [&room](Shelf::Trouble t) { room.change([t](Shelf& s) { s.trouble = t; }); };
+    // The first folder that says too little is told.
+    const auto trouble = [&room](Shelf::Trouble t) {
+        room.change([t](Shelf& s) { s.trouble = s.trouble == Shelf::Trouble::none ? t : s.trouble; });
+    };
+    // A folder of the player's own that is missing waits for the first save, but not on a drive that is gone (#2238).
+    const auto own_trouble = [&trouble](const fs::path& dir, Shelf::Trouble t) {
+        if (t != Shelf::Trouble::missing || !folder_can_be_there(dir)) {
+            trouble(t);
+        }
+    };
     std::error_code ec;
     const auto missing_saves = [&room](std::size_t n) {
         if (n != 0) {
@@ -270,9 +283,18 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             if (dir.empty() || (!folders.own.empty() && fs::equivalent(dir, folders.own, ec))) {
                 continue;
             }
-            for (SlotFiles& slot : slot_files(dir, true)) {
+            const auto slots = slot_files(dir, true);
+            for (const SlotFiles& slot : slots) {
                 if (!slot.first.empty()) {
-                    out.push_back({std::move(slot.first), SaveListKind::original, slot.number, {}});
+                    out.push_back({slot.first, SaveListKind::original, slot.number, {}});
+                }
+            }
+            Listed listed = saves_in(dir, room);
+            trouble(listed.trouble);
+            for (auto& [time, file] : listed.files) {  // the same name in another letter case (#2237)
+                if (is_slot_file(file) && !stands_in_slot(slots, file) &&
+                    content::to_upper_ascii(content::to_utf8(file.extension())) == kOriginalSuffix) {
+                    out.push_back({std::move(file), SaveListKind::others, 0, {}});
                 }
             }
         }
@@ -286,10 +308,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     if (place == SavePlace::backups) {
         for (const fs::path& dir : dirs) {
             const Listed listed = saves_in(dir, room);
-            if (dir == folders.own && listed.trouble != Shelf::Trouble::missing &&
-                listed.trouble != Shelf::Trouble::none) {
-                trouble(listed.trouble);
-            }
+            own_trouble(dir, listed.trouble);
             missing_saves(static_cast<std::size_t>(std::ranges::count_if(
                 listed.too_long, [](const fs::path& file) { return is_backup(file) || is_kept_game(file); })));
             for (fs::path& file : kept_files(dir)) {
@@ -300,17 +319,18 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
         }
         return out;
     }
+    std::array<SlotFiles, kSaveSlots> slots;
     if (!folders.own.empty()) {
         std::vector<Wanted> older;
-        for (SlotFiles& slot : slot_files(folders.own, false)) {
-            const fs::path first = slot.first;
+        slots = slot_files(folders.own, false);
+        for (const SlotFiles& slot : slots) {
             if (!slot.first.empty()) {
-                out.push_back({std::move(slot.first), SaveListKind::own, slot.number, {}});
+                out.push_back({slot.first, SaveListKind::own, slot.number, {}});
             }
             if (!slot.second.empty()) {
                 // Called the older one only when it surely is; else its file name says which one it is (#1853).
-                const bool known = written_order(written_at(slot.second), written_at(first)) < 0;
-                older.push_back({std::move(slot.second),
+                const bool known = written_order(written_at(slot.second), written_at(slot.first)) < 0;
+                older.push_back({slot.second,
                                  known ? SaveListKind::own_second : SaveListKind::others,
                                  known ? slot.number : 0,
                                  {}});
@@ -321,14 +341,11 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     std::vector<std::pair<fs::file_time_type, fs::path>> rest;
     for (const fs::path& dir : dirs) {
         Listed listed = saves_in(dir, room);
-        if (dir == folders.own &&
-            (listed.trouble == Shelf::Trouble::unreadable || listed.trouble == Shelf::Trouble::too_long)) {
-            trouble(listed.trouble);  // a missing one waits for the first save
-        }
+        own_trouble(dir, listed.trouble);
         missing_saves(static_cast<std::size_t>(std::ranges::count_if(
             listed.too_long, [](const fs::path& file) { return !is_backup(file) && !is_kept_game(file); })));
         for (auto& [time, file] : listed.files) {
-            if (!is_backup(file) && !is_kept_game(file) && (dir != folders.own || !is_slot_file(file))) {
+            if (!is_backup(file) && !is_kept_game(file) && !stands_in_slot(slots, file)) {
                 rest.emplace_back(time, std::move(file));
             }
         }
@@ -412,7 +429,12 @@ Errand<FolderContent> read_folder(fs::path folder, bool nearest) {
         const content::NoDriveBoxes quiet;
         FolderContent found;
         std::error_code ec;
-        found.path = folder;
+        // Without "..", else the folder above it would be itself; the drive is asked, for a link may stand before it.
+        found.path =
+            std::ranges::find(folder, fs::path{".."}) != folder.end() ? fs::weakly_canonical(folder, ec) : folder;
+        if (ec) {
+            found.path = folder;
+        }
         if (nearest) {
             while (!fs::is_directory(found.path, ec) && found.path.has_relative_path()) {
                 found.path = found.path.parent_path();
@@ -443,6 +465,9 @@ Errand<FolderContent> read_folder(fs::path folder, bool nearest) {
             } else {
                 found.left_out = true;
             }
+        }
+        if (ec && found.trouble == Shelf::Trouble::none) {  // not read to its end
+            found.trouble = trouble_of(found.path, ec);
         }
         sort_by_name(found.folders);
         sort_by_name(found.saves);

@@ -125,6 +125,8 @@ struct SaveList {
 // (default_saves_dir). A run by a machine (run_by_machine) has no default: without an explicit folder the result is
 // empty and nothing is read or written.
 [[nodiscard]] std::filesystem::path save_folder(const Options& options, const ComfortSettings& settings);
+// Whether a folder is there or the first save can make it.
+[[nodiscard]] bool folder_can_be_there(const std::filesystem::path& folder);
 // The sentence for the start of the Remake when a folder the player has named himself (`folder`) is not there and
 // cannot be made either: a stick or a network drive that is not connected. Empty = there is nothing to say; a folder
 // that only waits for the first save is made then, with all steps to it. UTF-8, in the player's language.
@@ -149,7 +151,8 @@ struct SaveList {
 // "Try again in a moment" (held_save_text) is a click on the same row.
 [[nodiscard]] SaveSlot look_again(SaveSlot slot);
 // The files of the ten slots of a folder. Each may hold a save of both formats: `first` is the newer one, at the same
-// time that of the mode. `original_only`: the original's own folder.
+// time that of the mode. `original_only`: the original's own folder. On a case-sensitive disk a name can be there twice
+// (SAVE1.GAM, save1.gam): the one written last stands in the slot, and the lists show the other one too (#2237).
 struct SlotFiles {
     int number = 0;
     std::filesystem::path first{};
@@ -157,6 +160,7 @@ struct SlotFiles {
 };
 [[nodiscard]] std::array<SlotFiles, kSaveSlots> slot_files(const std::filesystem::path& dir, bool original_only,
                                                            bool classic = false);
+[[nodiscard]] bool stands_in_slot(const std::array<SlotFiles, kSaveSlots>& slots, const std::filesystem::path& file);
 // Whether a name is that of one of the ten slots, in either format.
 [[nodiscard]] bool is_slot_file(const std::filesystem::path& file);
 // The ten slots of the player's own folder, the first of list_saves().
@@ -257,8 +261,8 @@ bool shift_auto_saves(const Session& session, const std::filesystem::path& dir, 
 [[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
 // Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
 [[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
-// The running game as a kept one (kept_games.hpp), before its rules change (#1094): its file, or why there is none.
-// Nothing of the player is written over.
+// The running game as a kept one (kept_games.hpp), before its rules change (#1094): its file, or a sentence for the
+// player why there is none; the log has the technical reason (#2239). Nothing of the player is written over.
 [[nodiscard]] Expected<std::filesystem::path, std::string> keep_before_rules(const Session& session);
 // Loads `path` as the session's game and returns its galaxy map: nothing of the running game goes on (journal,
 // notices, council, end of game). `at_one_computer`: from the list for several people, so a network game goes on with
