@@ -938,6 +938,13 @@ std::shared_ptr<const campaign::Package> with_ring() {
     REQUIRE(package.has_value());
     return *package;
 }
+
+// The box on top without its line breaks, which stand where the letters of the data want them.
+std::string said(StoryProgram& p) {
+    std::string out = p.box();
+    std::ranges::replace(out, '\n', ' ');
+    return out;
+}
 }  // namespace
 
 TEST_CASE("campaign runs: a run beside the story is refused with a reason, not an empty window (needs MOO2_LBX_DIR)",
@@ -968,17 +975,17 @@ TEST_CASE("campaign runs: a run beside the story is refused with a reason, not a
         p.press(ui::Key::character, 's');
         INFO(p.box());
         REQUIRE(p.top() == "titled-box");
-        CHECK(p.box().find(reason) != std::string::npos);
+        CHECK(said(p).find(reason) != std::string::npos);
         p.press(ui::Key::enter);
         CHECK(p.top() == list);            // the list stays below
         p.press(ui::Key::character, 'w');  // Go on
-        CHECK(p.box().find(reason) != std::string::npos);
+        CHECK(said(p).find(reason) != std::string::npos);
 
         // Past the checks: the guard against a story that goes round.
         StoryProgram q{dir, folder.root / "other", language};
         q.stack.request(app::enter_campaign_station(q.options, q.session, package, run, {}));
         INFO(q.box());
         CHECK(q.top() == "titled-box");
-        CHECK(q.box().find(german ? "im Kreis" : "goes round in a circle") != std::string::npos);
+        CHECK(said(q).find(german ? "im Kreis" : "goes round in a circle") != std::string::npos);
     }
 }
