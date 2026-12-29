@@ -20,21 +20,6 @@
 			"why": "It is a plain slip of the original, and the computer players practically never build ships strong enough for it, so the difficulty stays. Not measured: a person's giant missile ships on AUTO with the repair against the computer's fleets."
 		},
 		{
-			"id": "Q135",
-			"when": "later",
-			"issue": 2281,
-			"title": "The council: should friendly answers win votes instead of costing them?",
-			"asked": "2026-12-29",
-			"about": "Every computer empire remembers how you answered its wishes: a yes or a gift raises its memory of you, a no lowers it. When technologies are exchanged, a good memory helps you. In the council the original counts the same memory the other way round: the more often you said yes, the less likely that empire votes for you. We think this is a slip in the original, but we cannot know it. Classic keeps it either way; the question is only about the Remake. What a repair would change: each step of the memory moves an empire's vote by up to 20 percentage points in your favour (12 to 13 on the two hardest levels), and one answer can move several steps. We played 400 games with a simple player run by the program: the others' votes for this player rose from 8.5 to 12.6 percent of all votes, and the player was never elected, with or without the repair. For somebody who courts votes on purpose the effect would be much stronger, and we could not measure that.",
-			"options": [
-				{ "key": "A", "name": "Leave it as in the original", "means": "The council stays as hard as it is. Nothing is built. The page on diplomacy on the website will say how the votes come about (with batch 159), so whoever reads it can use it." },
-				{ "key": "B", "name": "A switch, off at first", "means": "Whoever wants it switches on in the rules that friendly empires vote for you. New games stay as they are unless you choose it." },
-				{ "key": "C", "name": "A switch, on in new games of the Remake", "means": "Being kind pays off in the council. Winning by votes gets easier for a person, for a good diplomat clearly so." }
-			],
-			"recommend": "B",
-			"why": "It is what most players would expect, but it makes a victory by votes easier, and the difficulty should stay that of the original unless somebody chooses otherwise."
-		},
-		{
 			"id": "Q134",
 			"when": "later",
 			"issue": 2116,
@@ -69,6 +54,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S177", "issue": 2281, "date": "2026-12-29", "title": "In the council friendly answers win votes in the Remake", "decision": "A switch, on in new games of the Remake.", "effect": "Whoever says yes to the computer empires and gives them gifts is more likely to get their votes. A victory by votes gets easier for a good diplomat. Classic keeps the original's way; running games keep their rules." },
 		{ "id": "S176", "issue": 1682, "date": "2026-12-29", "title": "Our letters on the painted buttons get a little harder", "decision": "Step B for all buttons: two thirds of the way to soft.", "effect": "Race buttons, game menu and options screen get the same step: the same letters and distances, the edges a little clearer. The letter A, whose hole in the middle runs together, is looked at on its own." },
 		{ "id": "S175", "issue": 2069, "date": "2026-12-29", "title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant", "decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.", "effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned." },
 		{ "id": "S174", "issue": 2091, "date": "2026-12-28", "title": "OGG for mods comes now, with small repairs of our own", "decision": "a: OGG now, with small repairs of our own.", "effect": "The makers' newest state comes in with the few repairs proposed there, and a limit of our own refuses files that are made to do harm before anything is built from them. Tests with damaged files run over it, and the makers' list is looked at before every release." },
