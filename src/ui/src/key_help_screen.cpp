@@ -80,11 +80,11 @@ std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_
 
 KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                              const ComfortFeatures& on, Language language, const KeyBindings& keys, bool campaign)
-    : art_(std::move(art)),
-      fonts_(std::move(fonts)),
-      lines_(active_key_help(on, campaign)),
-      keys_(keys),
-      language_(language) {}
+    : KeyHelpScreen(std::move(art), std::move(fonts), active_key_help(on, campaign), language, keys) {}
+
+KeyHelpScreen::KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                             std::vector<KeyHelp> lines, Language language, const KeyBindings& keys)
+    : art_(std::move(art)), fonts_(std::move(fonts)), lines_(std::move(lines)), keys_(keys), language_(language) {}
 
 // Scrolls the list, stopping at both ends.
 void KeyHelpScreen::scroll(std::int32_t rows) noexcept {

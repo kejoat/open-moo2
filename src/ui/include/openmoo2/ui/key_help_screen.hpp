@@ -45,6 +45,9 @@ public:
     // `fonts` with composed umlauts (render::with_composed_umlauts).
     KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                   const ComfortFeatures& on, Language language, const KeyBindings& keys = {}, bool campaign = false);
+    // The same for a screen with keys of its own (editor_keys.hpp).
+    KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
+                  std::vector<KeyHelp> lines, Language language, const KeyBindings& keys = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "key-help"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -54,6 +57,7 @@ public:
 
     // The line shown at the top.
     [[nodiscard]] std::size_t first() const noexcept { return first_; }
+    [[nodiscard]] const std::vector<KeyHelp>& lines() const noexcept { return lines_; }
 
 private:
     std::shared_ptr<const NoticeBoxArt> art_;
