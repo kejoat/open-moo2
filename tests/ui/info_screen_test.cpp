@@ -52,7 +52,8 @@ std::shared_ptr<ui::InfoArt> hand_made_art() {
     art->arrow_buttons = art->arrows;
     art->summary.messages = {entry(0, 96), entry(0, 121, 7), entry(1, 96)};
     art->reference.records = {{"t", "x"}};
-    art->reference.categories = {{"a", {entry(0, 96), entry(0, 113), entry(1, 96)}}, {"b", {entry(0, 96)}}};
+    art->reference.categories = {{"a", {entry(0, 96), entry(0, 113), entry(1, 96)}},
+                                 {"b", {entry(0, 96), entry(0, 113)}}};
     art->reference.topics = {entry(0, 0), entry(0, 0)};
     return art;
 }
@@ -541,6 +542,18 @@ TEST_CASE("information screen with keys: the reference and back to the row it ca
     w.keys.press({Key::enter});
     CHECK(w.state().topic == -1);
     CHECK(w.state().hovered == ui::kInfoTopicHover + 1);
+}
+
+// Enter is sent as a click into the middle of the row, but no pointer rests there.
+TEST_CASE("information screen with keys: a category opens with its first entry (#2424)", "[ui][info][mark]") {
+    using ui::Key;
+    InfoWalk w(ui::InfoPage::reference);
+    w.keys.to_area(1);
+    w.keys.press({Key::down, Key::enter});
+    REQUIRE(w.state().category == 1);
+    CHECK(w.state().chosen_entry == 0);
+    w.keys.press({Key::down});
+    CHECK(w.state().chosen_entry == 1);
 }
 
 TEST_CASE("information screen with keys: the technologies, tab by tab (#1970)", "[ui][info][mark]") {
