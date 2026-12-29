@@ -996,6 +996,56 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
         s.colonies.w16(1, kQueue, kColonyBaseBuilding);
         CHECK(finish(s, *option, repeated) == Queue{kBehind});
     }
+    SECTION("a base further back in the same queue takes a planet, too: no base too many") {
+        TurnState s = system({3, 3, 3});
+        CHECK(finish(s, *option, {kColonyBaseBuilding, kQueueRepeat, kColonyBaseBuilding}) ==
+              Queue{kColonyBaseBuilding});
+    }
+    SECTION("settlers of another empire at the star: the base is scrapped and the repeat ends, one is lost") {
+        for (const TurnRules* rules : {none.get(), option.get()}) {
+            TurnState s = system({3, 3, 3, 3});
+            put_colony(s, 1, 3, kOther, false);  // without a colony the empire would leave the game
+            put_ship(s, 1, kColonyShip, kOther);
+            CHECK(finish(s, *rules, repeated) == Queue{kBehind});
+            CHECK(s.colonies.u8(0, kBaseReady) == 0);
+        }
+    }
+    const auto start_queue = [&](TurnState& s) {
+        s.colonies.w8(0, kBaseReady, 1);
+        for (int k = 0; k < 3; ++k) {
+            s.colonies.w16(0, kQueue + 2 * k,
+                           static_cast<std::uint32_t>(repeated[static_cast<std::size_t>(k)]) & 0xFFFF);
+        }
+    };
+    SECTION("an enemy warship at the star scraps the base: the repeat ends only with the option") {
+        constexpr int kTreaty = 0x627, kWar = 4;
+        for (const bool with_option : {false, true}) {
+            CAPTURE(with_option);
+            TurnState s = system({3, 3, 3});
+            start_queue(s);
+            put_ship(s, 1, 0, kOther);
+            s.players.w8(kPlayer, kTreaty + kOther, kWar);
+            star_controller_pass(s, kColonyBaseRefund, false, with_option);
+            CHECK(s.colonies.u8(0, kBaseReady) == 0);
+            CHECK(s.colonies.i16(0, kQueue) == (with_option ? kBehind : kColonyBaseBuilding));
+            CHECK(s.colonies.i16(0, kQueue + 2) == (with_option ? -1 : kQueueRepeat));
+        }
+    }
+    SECTION("a base given back by the player ends the repeat, with either way of giving back; a bought one stays") {
+        const auto single = rules_with({kSwitch, "fix.colony.base_needs_place"});
+        for (const TurnRules* rules : {none.get(), option.get(), single.get()}) {
+            for (const int paid : {0, 200}) {
+                CAPTURE(rules->economy.repeat_settlement_base, rules->small.fix_base_needs_place, paid);
+                TurnState s = system({3, 3, 3});
+                start_queue(s);
+                s.colonies.w16(0, 0x12C, static_cast<std::uint32_t>(paid));
+                REQUIRE(settle(s, *rules, -1).ok());
+                CHECK(s.colonies.u8(0, kBaseReady) == 0);
+                const bool ends = rules->economy.repeat_settlement_base && paid == 0;
+                CHECK(s.colonies.i16(0, kQueue) == (ends ? kBehind : kColonyBaseBuilding));
+            }
+        }
+    }
     SECTION("without the mark one base is one base") {
         TurnState s = system({3, 3, 3});
         CHECK(finish(s, *option, {kColonyBaseBuilding, kBehind}) == Queue{kBehind});
@@ -1032,7 +1082,9 @@ TEST_CASE("build screen: what a colony can never build again is named for the bu
         return v->never_ids;
     };
     using Ids = std::vector<std::int16_t>;
-    CHECK(never(2, 0).empty());  // barren: the soil waits for a better climate
+    CHECK(never(0, 0) == Ids{17, 37, 44});  // toxic: nothing makes it milder
+    CHECK(never(1, 0).empty());             // radiated: barren under a shield
+    CHECK(never(2, 0).empty());             // barren: the soil waits for a better climate
     CHECK(never(7, 0).empty());
     CHECK(never(7, 2) == Ids{37});
     CHECK(never(8, 2) == Ids{37, 44});  // 17 can be ordered now

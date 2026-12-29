@@ -233,6 +233,9 @@ int refund_bases(EconomyState& st, const EconomyRules& rules, int player, int st
     int bc = 0;
     for (int c = base_colony(st, player, star); c != kNone; c = base_colony(st, player, star)) {
         st.colonies.w8(c, kColonyBase, 0);
+        if (rules.repeat_settlement_base) {
+            end_base_repeat(st.colonies, c);
+        }
         bc += rules.base_refund();
     }
     if (bc != 0) {
@@ -246,6 +249,9 @@ int refund_bases(EconomyState& st, const EconomyRules& rules, int player, int st
 int refund_base(EconomyState& st, const EconomyRules& rules, int player, int colony) {
     const int bc = rules.base_refund();
     st.colonies.w8(colony, kColonyBase, 0);
+    if (rules.repeat_settlement_base) {
+        end_base_repeat(st.colonies, colony);
+    }
     st.players.w32(player, kTreasury,
                    static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, kTreasury))) + bc);
     return bc;

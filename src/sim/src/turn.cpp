@@ -3095,7 +3095,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             }
                         }
                     }
-                    scrap_bases(ts, c.r.economy.base_refund());
+                    scrap_bases(ts, c.r.economy.base_refund(), c.r.economy.repeat_settlement_base);
                     if (fell) {  // the steps 32, 34 and 35 still counted with them (#2213)
                         lift_blockades_of_beaten(ts);
                         with_economy(c, [&ts](Economy& e) {

@@ -191,7 +191,7 @@ void controller_pass(TurnState& ts, bool together) {
 }  // namespace
 
 // A building-11 colony at a star its empire no longer holds, or with nothing left to settle, is refunded half.
-void scrap_bases(TurnState& ts, int base_refund) {
+void scrap_bases(TurnState& ts, int base_refund, bool end_base_repeats) {
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         const int owner = ts.colonies.u8(c, kCoOwner);
         if (owner == 0xFF || ts.colonies.u8(c, kCoFlags + kColonyBaseId) == 0) {
@@ -207,6 +207,9 @@ void scrap_bases(TurnState& ts, int base_refund) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: colony {} of empire {}: building 11 scrapped, {} BC back",
                                turn_text(ts.stardate), c, owner, base_refund);
             ts.colonies.w8(c, kCoFlags + kColonyBaseId, 0);
+            if (end_base_repeats) {
+                end_base_repeat(ts.colonies, c);
+            }
             ts.players.w32(
                 owner, kPlTreasury,
                 static_cast<std::int64_t>(static_cast<std::int32_t>(ts.players.u32(owner, kPlTreasury))) + base_refund);
@@ -628,9 +631,9 @@ void hand_out_ship_slots(TurnState& ts, const TurnSmallRules& rules, int viewer,
 }
 
 // The refund changes nothing the holders and the slots are worked out from, so it may come last.
-void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together) {
+void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together, bool end_base_repeats) {
     star_holders_pass(ts, settlers_together);
-    scrap_bases(ts, base_refund);
+    scrap_bases(ts, base_refund, end_base_repeats);
 }
 
 void star_holders_pass(TurnState& ts, bool settlers_together) {
