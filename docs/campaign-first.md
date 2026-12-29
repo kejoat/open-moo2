@@ -371,7 +371,7 @@ A mistake reads `campaign.json, line 31, station valley: ...`. Notepad shows the
 | `The way to "siege" is never taken` | a link before it fits first: put that one at the end |
 
 The campaign stands dimmed in the list of the game while it has a mistake, and the list says which. What the check only warns of can be played; the game writes it
-into its [log](logging.md).
+into its detailed [log](logging.md), which you get with `--log-file campaign.log` behind the command that starts it.
 
 ## Next
 
