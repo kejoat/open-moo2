@@ -276,16 +276,21 @@ bool is_behind(const SavedRun& saved, const campaign::Run& run) {
            saved.run.results.size() < run.results.size();
 }
 
+// Why a run does not go on whose campaign cannot be opened, or that does not fit it.
+std::string cannot_play_text(const Session& session) {
+    return campaign_words(session,
+                          "This version of the game cannot play the campaign of this run any more. The file stays as "
+                          "it is.",
+                          "Diese Version des Spiels kann die Kampagne dieses Laufs nicht mehr spielen. Die Datei "
+                          "bleibt, wie sie ist.");
+}
+
 // The station is entered over the main menu, as at the start of a campaign.
 ui::Transition enter_stored(const Options& options, Session& session, campaign::RunFile file, bool on_disk) {
     auto package = campaign_of_run(file);
     if (!package) {
         OPENMOO2_LOG_WARN("app", "campaign: a run cannot go on: {}", package.error());
-        return stop_campaign_with(session, campaign_words(session,
-                                                          "This version of the game cannot play the campaign of this "
-                                                          "run any more. The file stays as it is.",
-                                                          "Diese Version des Spiels kann die Kampagne dieses Laufs "
-                                                          "nicht mehr spielen. Die Datei bleibt, wie sie ist."));
+        return stop_campaign_with(session, cannot_play_text(session));
     }
     if (!script_allowed(session, **package)) {
         auto question = ask_for_script(session, **package, [&options, &session, file, on_disk](bool yes) {
@@ -600,8 +605,9 @@ Expected<std::shared_ptr<const campaign::Package>, std::string> campaign_of_run(
     if (!package) {
         return Unexpected<std::string>{campaign::sentences_of(package.error())};
     }
+    const campaign::StationsOfStory story = campaign::stations_of_story((*package)->campaign);  // up to 1000 entrances
     for (const campaign::Entrance& e : run.entrances) {
-        if (std::string error = campaign::check_run(**package, e.run); !error.empty()) {
+        if (std::string error = campaign::check_run(**package, e.run, story); !error.empty()) {
             return Unexpected<std::string>{std::move(error)};
         }
     }
@@ -949,6 +955,10 @@ ui::Transition open_stations(const Options& options, Session& session, const std
         for (std::size_t at = file.entrances.size(); at-- > 0;) {
             add(at, false);
         }
+    }
+    if (rows.empty()) {  // no run of this campaign can be opened: a box over the list, not an empty window
+        return show_campaign_boxes(session,
+                                   {{campaign_words(session, "Campaign", "Kampagne"), cannot_play_text(session)}}, {});
     }
     return ui::Transition::push(std::make_unique<ui::CampaignStationsScreen>(
         std::move(*art), std::move(title), std::move(rows), session.language,

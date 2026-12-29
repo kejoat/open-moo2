@@ -636,15 +636,14 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
     return {};
 }
 
-namespace {
-// Whether a way from the start leads to the station. Only among those the check of the chart has looked for a circle:
-// a run that stands beside them could be told for ever.
-bool story_comes_to(const Campaign& c, std::string_view station) {
+// Only among these the check of the chart has looked for a circle: a run that stands beside them could be told for
+// ever.
+StationsOfStory stations_of_story(const Campaign& c) {
     std::vector<std::string_view> open{c.start};
     for (const Link& way : c.start_ways) {
         open.push_back(way.to);
     }
-    std::set<std::string_view> seen(open.begin(), open.end());
+    StationsOfStory seen(open.begin(), open.end());
     for (std::size_t i = 0; i < open.size(); ++i) {
         const Station* const here = c.station(open[i]);
         for (const Way& way : here != nullptr ? ways_of(*here) : std::vector<Way>{}) {
@@ -653,11 +652,14 @@ bool story_comes_to(const Campaign& c, std::string_view station) {
             }
         }
     }
-    return seen.contains(station);
+    return seen;
 }
-}  // namespace
 
 std::string check_run(const Package& package, const Run& run) {
+    return check_run(package, run, stations_of_story(package.campaign));
+}
+
+std::string check_run(const Package& package, const Run& run, const StationsOfStory& story) {
     if (run.sha256 != package.sha256 || run.variables.size() != package.campaign.variables.size()) {
         return "the run does not belong to the files";
     }
@@ -672,7 +674,7 @@ std::string check_run(const Package& package, const Run& run) {
     if (package.campaign.station(run.station) == nullptr) {
         return std::format("the campaign has no station {}", log::untrusted(run.station, 80));
     }
-    if (!story_comes_to(package.campaign, run.station)) {
+    if (!story.contains(run.station)) {
         return std::format("no way of the campaign leads to the station {}", log::untrusted(run.station, 80));
     }
     if (std::string error = check_choices(package.campaign, run.choices); !error.empty()) {
