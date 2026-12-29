@@ -415,6 +415,12 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
         std::string event = blocks[7];
         event.erase(0, event.find('"'));
         std::string rooms = with(blocks[4], "  \"nodes\": [", blocks[6] + "\n  \"nodes\": [");
+        // The line the page gives for the neighbour: a race of its own on both maps, the one of the room (#2328).
+        constexpr std::string_view kPlain = R"({ "id": "neighbour", "control": "computer" })";
+        constexpr std::string_view kRaced = R"({ "id": "neighbour", "control": "computer", "race": 9 })";
+        CHECK(page.find(kRaced) != std::string::npos);
+        CHECK(blocks[6].find(R"("scene": "audience", "race": 9)") != std::string::npos);
+        rooms = with(with(rooms, std::string{kPlain}, std::string{kRaced}), std::string{kPlain}, std::string{kRaced});
         rooms =
             with(rooms, "\"then\": [{ \"do\": \"message\", \"from\": \"neighbour\", \"text\": \"greeting\" }]", event);
         const auto talks = opened(rooms, with(more, "\n}",
