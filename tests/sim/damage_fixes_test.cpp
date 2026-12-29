@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -950,4 +951,86 @@ TEST_CASE("damage repairs: up to 32,767 damage nothing changes with full volleys
         return out;
     };
     CHECK(all(before) == all(after));
+}
+
+namespace {
+const std::string kKeepTarget = "fix.combat.keep_target";
+
+// kMe between two equal large ships of the other side; each of the three carries `units` missiles, 99 in a slot.
+void two_large_enemies(Arena& a, int units) {
+    large_ships(a);
+    const RecordTable& S = a.ships();
+    for (int field = 0; field < S.record_size(); ++field) {
+        a.ships().w8(kOther, field, S.u8(kFoe, field));
+    }
+    a.put(kMe, 40, 30);
+    a.put(kFoe, 46, 28);
+    a.put(kOther, 46, 32);
+    for (const int i : {kMe, kFoe, kOther}) {
+        carry(a, i, kHeavyMissile, units, kFourfold);
+    }
+    a.state().side_mode.fill(3);
+}
+}  // namespace
+
+TEST_CASE("damage repairs: a very strong ship stays with the target it has (#2299)", "[tactical]") {
+    both(kKeepTarget, [](const std::string& id, bool repaired) {
+        // Two enemies of nearly the same worth, first below the limit of 60,000, then above it.
+        for (const int units : {60, 90}) {
+            Arena a(id);
+            two_large_enemies(a, units);
+            carry(a, kOther, kHeavyMissile, units - 1, kFourfold);
+            const bool strong = units == 90;
+            CAPTURE(units);
+            for (const int target : {kFoe, kOther}) {
+                REQUIRE((a.battle().target_value(kMe, target, 1) > 60000) == strong);
+                CHECK((a.battle().fire_target(kMe, target) == target) == (!strong || repaired));
+            }
+            CHECK(a.battle().fire_target(kMe, -1) == kFoe);  // without a target before: the one that is worth more
+        }
+    });
+}
+
+TEST_CASE("damage repairs: a target worth less than 60,000 is kept against one worth more (#2299)", "[tactical]") {
+    both(kKeepTarget, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        two_large_enemies(a, 90);
+        carry(a, kOther, kHeavyMissile, 45, kFourfold);
+        const int less = a.battle().target_value(kMe, kOther, 1), more = a.battle().target_value(kMe, kFoe, 1);
+        CAPTURE(less, more);
+        REQUIRE((6000 < less && less < 60000 && more > 60000 && more < 10 * less));
+        CHECK(a.battle().fire_target(kMe, kOther) == (repaired ? kOther : kFoe));
+        // An enemy that is worth more than ten times as much wins all the same.
+        carry(a, kOther, kHeavyMissile, 1, kFourfold);
+        REQUIRE(more > 10 * a.battle().target_value(kMe, kOther, 1));
+        CHECK(a.battle().fire_target(kMe, kOther) == kFoe);
+    });
+}
+
+TEST_CASE("damage repairs: the target of a whole fleet counts five times in full (#2299)", "[tactical]") {
+    both(kKeepTarget, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        two_large_enemies(a, 90);
+        carry(a, kOther, kHeavyMissile, 89, kFourfold);
+        a.state().fleet_aim = kOther;
+        CHECK(a.battle().fire_target(kMe, -1) == (repaired ? kOther : kFoe));
+    });
+}
+
+TEST_CASE("damage repairs: in its turn a very strong ship fires every weapon at one enemy (#2299)", "[tactical]") {
+    both(kKeepTarget, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        two_large_enemies(a, 270);
+        a.ships().w16(kMe, sf::moves_left, 0);
+        a.state().current = kMe;
+        a.battle().ai_ship_turn();
+        REQUIRE(a.battle().unsupported().empty());
+        std::set<int> targets;  // of the stacks its three weapons have launched
+        for (int k = 0; k < kTacticalStacks; ++k) {
+            if (a.stacks().i16(k, mf::weapon) > 0 && a.stacks().i16(k, mf::ship) == kMe) {
+                targets.insert(a.stacks().i16(k, mf::target));
+            }
+        }
+        CHECK(targets == (repaired ? std::set<int>{kFoe} : std::set<int>{kFoe, kOther}));
+    });
 }

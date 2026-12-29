@@ -51,6 +51,16 @@ int TacticalBattle::volley(std::int64_t damage) const {
     return static_cast<int>(std::clamp<std::int64_t>(damage, -kVolleyLimit, kVolleyLimit));
 }
 
+// fix.combat.keep_target: the worth of a target the ship is to stay with, counted `times`. 1.31 cuts the result at
+// 60,000, so above that the favoured target loses against any other one that is worth more than 60,000.
+std::int64_t TacticalBattle::favoured(std::int64_t worth, int times) const {
+    constexpr std::int64_t kMostFavoured = 60000;
+    if (worth <= 0) {
+        return worth;
+    }
+    return r_.fixes.keep_target ? worth * times : std::min(worth * times, kMostFavoured);
+}
+
 // The two reasons against boarding that 1.31 forgets for a human player.
 TacticalRefusal TacticalBattle::check_board_out_of_battle(int t) const {
     if (out_of_reach(t)) {

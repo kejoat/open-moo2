@@ -2281,6 +2281,7 @@
   "OPENMOO2_RESEARCH_EACH": "the game of the hidden count of technologies with and without the rule that gives every technology of a field (tests/app/research_each_data_test.cpp)",
   "OPENMOO2_FULL_TABLES": "the game of the hidden count of how full the tables of colonies and ships get in the largest galaxies (tests/app/full_tables_count_test.cpp)",
   "OPENMOO2_DISTANCE_BATTLES": "how many battles a row the hidden measurement of the steps of the distance rule plays (tests/sim/distance_battles_test.cpp)",
+  "OPENMOO2_KEEP_TARGET_BATTLES": "how many battles a row the hidden measurement of the switch that keeps strong ships at their target plays, from which one on and which row (tests/sim/keep_target_battles_test.cpp)",
   "OPENMOO2_RULE_GAMES": "the game of the hidden count with and without one switch: council, destroyed planets, alliances (tests/app/rule_games_count_test.cpp)",
   "OPENMOO2_BALANCE": "the games and the output of the hidden measurement of the difficulty, set by original/tools/balance.py (tests/app/balance_games_test.cpp, docs/tools/balance.md)",
   "OPENMOO2_RULE_GAMES_WEAPON": "the turn from which on every ship of that count has the weapon that destroys planets",

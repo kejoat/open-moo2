@@ -1051,18 +1051,18 @@ std::pair<int, int> TacticalBattle::ship_fire_target(int a, int prev) {
             continue;
         }
         std::int64_t v = target_value(a, c, 1);
-        if (c == prev && v > 0) {
-            v = v > 6000 ? 60000 : v * 10;
+        if (c == prev) {
+            v = favoured(v, 10);
         }
-        if (c == s_.fleet_aim && v > 0) {
-            v = v > 12000 ? 60000 : v * 5;
+        if (c == s_.fleet_aim) {  // 1.31 never sets a target of the fleet
+            v = favoured(v, 5);
         }
         if (v > best_v) {
             best = c;
             best_v = v;
         }
     }
-    return {best, best == -1 ? -20000 : s32(best_v)};
+    return {best, best == -1 ? -20000 : s32(std::min<std::int64_t>(best_v, 0x7FFFFFFF))};
 }
 
 // The damage of one unit of a stack weapon (fighters: of what they carry).

@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Hidden measurement of fix.combat.keep_target (#2299): battles between two equal fleets that the design routine of the
+// computer players makes, the computer plays both sides. Each battle is fought three times from the same beginning:
+// with the switch for nobody, for the first side only and for the second side only. No game data.
+//   openmoo2_tests "[.keep-target-battles]"     OPENMOO2_KEEP_TARGET_BATTLES="BATTLES [FROM [ROW]]", else "20"
+// A row of the output is a stage of technology, a hull and a number of ships: how many battles went another way, and
+// how much more often the side with the switch won, lost fewer ships and destroyed more, each with one standard error.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "tactical_test_access.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr int kStar = 0, kMostRounds = 200, kNobody = -1, kDesigns = 3, kThemes = 7;
+
+// The rules of a game with these switches.
+struct Rules {
+    TurnRules turn;
+    TacticalOptions battle;
+};
+Rules rules_with(bool recommended) {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto t = TurnRules::from_rule_file(*file);
+    REQUIRE(t.has_value());
+    Rules r{.turn = *t, .battle = {}};
+    if (recommended) {
+        const auto on = preset_options(rule_option_registry(), RuleMode::remake, RulePreset::recommended);
+        apply_rule_fixes(r.turn, on);
+        use_whole_numbers(r.turn);
+        r.battle = tactical_options_from(on);
+    }
+    return r;
+}
+
+// One line of the table: every technology up to a tier, `repeats` levels of each repeatable field, the hull class and
+// the ships of a side.
+struct Stage {
+    int tier, repeats, hull, ships;
+};
+constexpr std::array kStages{Stage{5, 0, 2, 6},   Stage{8, 0, 3, 6},   Stage{11, 0, 3, 6},  Stage{11, 0, 4, 6},
+                             Stage{14, 0, 4, 6},  Stage{14, 0, 4, 12}, Stage{18, 0, 4, 6},  Stage{18, 0, 4, 12},
+                             Stage{18, 0, 5, 3},  Stage{18, 0, 5, 6},  Stage{18, 0, 5, 12}, Stage{18, 5, 4, 12},
+                             Stage{18, 5, 5, 3},  Stage{18, 5, 5, 6},  Stage{18, 5, 5, 12}, Stage{18, 20, 5, 6},
+                             Stage{18, 20, 5, 12}};
+
+// Two equal computer empires at this stage.
+DesignState empires(const DesignRules& r, const Stage& stage) {
+    constexpr int kControl = 0x28, kFields = 0xC4, kApps = 0x117, kRepeats = 0x21C, kRepeatable = 8;
+    DesignState s;
+    s.num_players = 2;
+    s.players = RecordTable(kDesignPlayerRecord, 8);
+    s.ships = RecordTable(kDesignShipRecord, 1);
+    for (int p = 0; p < 2; ++p) {
+        s.players.w8(p, kControl, 1);
+        for (std::size_t app = 1; app < r.app_field.size(); ++app) {
+            const int field = r.app_field[app];
+            if (field >= 0 && field < 0x4B && r.field_tier[static_cast<std::size_t>(field)] <= stage.tier) {
+                s.players.w8(p, kApps + static_cast<int>(app), 3);
+                s.players.w8(p, kFields + field, 3);
+            }
+        }
+        for (int k = 0; k < kRepeatable; ++k) {
+            s.players.w8(p, kRepeats + k, stage.repeats);
+        }
+    }
+    return s;
+}
+
+// The tables of a battle: both sides have the same ships, of a few designs of one empire's taste.
+EconomyState tables(const DesignRules& r, const Stage& stage, std::uint32_t seed) {
+    constexpr int kTheme = 0x205, kOwner = 0x63, kWhere = 0x64, kAtStar = 0x65, kCrew = 0x71, kLeader = 0x74;
+    DesignState known = empires(r, stage);
+    known.rng = Rng{seed};
+    known.players.w8(0, kTheme, static_cast<int>(seed % kThemes));
+    std::array<RecordTable, kDesigns> designs{RecordTable(kDesignRecord, 1), RecordTable(kDesignRecord, 1),
+                                              RecordTable(kDesignRecord, 1)};
+    for (RecordTable& d : designs) {
+        ShipDesign(r, known).ai_design_ship(0, d, stage.hull, 0, 2, {});
+    }
+    EconomyState s;
+    s.num_players = 2;
+    s.difficulty = 2;
+    for (int p = 0; p < 2; ++p) {
+        for (int k = 0; k < kDesignPlayerRecord; ++k) {
+            s.players.w8(p, k, known.players.u8(p, k));
+        }
+    }
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        s.ships.w8(i, kWhere, 5);
+        s.ships.w16(i, kLeader, 0xFFFF);
+    }
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    for (int i = 0; i < 2 * stage.ships; ++i) {
+        for (int k = 0; k < kDesignRecord; ++k) {
+            s.ships.w8(i, k, designs.at(static_cast<std::size_t>(i % stage.ships % kDesigns)).u8(0, k));
+        }
+        s.ships.w8(i, kOwner, i < stage.ships ? 0 : 1);
+        s.ships.w8(i, kWhere, 0);
+        s.ships.w16(i, kAtStar, kStar);
+        s.ships.w8(i, kCrew, 2);
+    }
+    s.num_ships = 2 * stage.ships;
+    s.rng = Rng{seed * 7919 + 13};
+    return s;
+}
+
+// What came out of one battle; the arrays by side.
+struct End {
+    int result = 0;                                // the side that won, kNobody
+    std::array<int, 2> destroyed{};                // of its ships
+    std::uint64_t course = 14695981039346656037U;  // a number for everything that was fired
+    int volley = 0;                                // the strongest volley of a ship against an enemy at the beginning
+};
+
+// Fights the battle of `s` with the switch for side `with` (kNobody: for none).
+End fight(const EconomyState& s, const Rules& rules, bool first_attacks, int ships, int with) {
+    BattleFight f;
+    f.attacker = first_attacks ? 0 : 1;
+    f.defender = 1 - f.attacker;
+    f.star = kStar;
+    for (int i = 0; i < ships; ++i) {
+        f.fa.push_back(i + (first_attacks ? 0 : ships));
+        f.fd.push_back(i + (first_attacks ? ships : 0));
+    }
+    CombatRules combat = rules.turn.combat;
+    TacticalCampaign tc;
+    tc.combat = &combat;
+    tc.tactical = &rules.turn.tactical;
+    tc.design = &rules.turn.design;
+    tc.setup = &rules.turn.tactical_setup;
+    tc.num_stars = 1;
+    tc.num_players = 2;
+    tc.options = rules.battle;
+    TacticalSetup setup = tactical_setup(s, f, tc, TacticalCampaignEnv{});
+    INFO(setup.unsupported);
+    REQUIRE(setup.unsupported.empty());
+    TacticalBattle battle(setup.state, combat, rules.turn.tactical, tc.pictures, tc.options);
+    End end;
+    const RecordTable& S = setup.state.combat.ships;
+    const auto count = [&end](int number) {
+        end.course = (end.course ^ static_cast<std::uint32_t>(number)) * 1099511628211U;
+    };
+    for (int a = 1; a < setup.state.combat.count; ++a) {
+        const int foe = S.u8(a, sf::owner) == S.u8(1, sf::owner) ? setup.state.combat.count - 1 : 1;
+        int volley = 0;
+        for (int k = 0; k < 8 && S.u8(a, sf::owner) != S.u8(foe, sf::owner); ++k) {
+            volley += battle.expected_slot_damage(a, k, foe, 0, 0);
+        }
+        end.volley = std::max(end.volley, volley);
+    }
+    battle.on_event([&](const TacticalEvent& e, const TacticalState&) {
+        if (e.kind == TacticalEvent::Kind::volley || e.kind == TacticalEvent::Kind::launch) {
+            count(e.ship);
+            count(e.target);
+        }
+    });
+    const int won =
+        TacticalTestAccess::play(battle, kMostRounds, [&](int owner) { combat.fixes.keep_target = owner == with; });
+    INFO(battle.unsupported());
+    REQUIRE(battle.unsupported().empty());
+    end.result = won == 1 ? f.attacker : won == -1 ? f.defender : kNobody;
+    for (int i = 1; i < setup.state.combat.count; ++i) {
+        const bool gone = S.u8(i, sf::removed) != 0 && S.u8(i, sf::departed) == 0;
+        end.destroyed.at(S.u8(i, sf::owner) == 0 ? 0 : 1) += gone ? 1 : 0;
+        count(S.u8(i, sf::removed));
+        count(S.i16(i, sf::structure_damage));
+    }
+    count(static_cast<int>(setup.state.combat.rng.seed()));
+    return end;
+}
+
+// The mean of a number and its standard error.
+struct Mean {
+    double sum = 0, squares = 0;
+    int n = 0;
+    void add(double x) {
+        sum += x;
+        squares += x * x;
+        ++n;
+    }
+    [[nodiscard]] std::string text() const {
+        const double mean = n == 0 ? 0 : sum / n;
+        const double spread = n < 2 ? 0 : std::sqrt(std::max(0.0, squares / n - mean * mean) / (n - 1));
+        std::ostringstream out;
+        out.precision(3);
+        out << std::fixed << mean << " +- " << spread;
+        return out.str();
+    }
+};
+
+// What the side with the switch won more than the same side without it, 0 to 1.
+double score(const End& end, int side) {
+    return end.result == side ? 1.0 : end.result == kNobody ? 0.5 : 0.0;
+}
+
+void measure(const Rules& rules, std::string_view name, const Stage& stage, int from, int battles) {
+    int another_way = 0, undecided = 0;
+    Mean won, lost, beaten, volley, volley_there;
+    for (int n = from; n < from + battles; ++n) {
+        // Each fleet fights twice, with the sides of attacker and defender swapped.
+        const auto seed = static_cast<std::uint32_t>(100000 * stage.tier + 10000 * stage.hull + n / 2);
+        const EconomyState s = tables(rules.turn.design, stage, seed);
+        const auto run = [&](int with) { return fight(s, rules, n % 2 == 0, stage.ships, with); };
+        const End plain = run(kNobody);
+        double more = 0, own = 0, foes = 0;
+        bool other = false;
+        for (int side = 0; side < 2; ++side) {
+            const End now = run(side);
+            const auto at = static_cast<std::size_t>(side);
+            other = other || now.course != plain.course;
+            more += (score(now, side) - score(plain, side)) / 2;
+            own += (now.destroyed.at(at) - plain.destroyed.at(at)) / 2.0 / stage.ships;
+            foes += (now.destroyed.at(1 - at) - plain.destroyed.at(1 - at)) / 2.0 / stage.ships;
+        }
+        another_way += other ? 1 : 0;
+        undecided += plain.result == kNobody ? 1 : 0;
+        won.add(more);
+        lost.add(own);
+        beaten.add(foes);
+        volley.add(plain.volley);
+        if (other) {
+            volley_there.add(plain.volley);
+        }
+    }
+    std::cout << name << " | tier " << stage.tier << '+' << stage.repeats << ", hull " << stage.hull << ", "
+              << stage.ships << " ships | battles " << battles << " from " << from << " | another way " << another_way
+              << " | undecided " << undecided << " | won more " << won.text() << " | own ships lost more "
+              << lost.text() << " | enemy ships destroyed more " << beaten.text() << " | strongest volley "
+              << volley.text() << ", where it went another way " << volley_there.text() << std::endl;
+}
+
+}  // namespace
+
+TEST_CASE("keep target: battles of equal fleets with the switch for one side (#2299)", "[.keep-target-battles]") {
+    std::istringstream words(content::environment_variable("OPENMOO2_KEEP_TARGET_BATTLES"));
+    int battles = 20, from = 0, only = -1;
+    words >> battles >> from >> only;
+    for (const bool recommended : {true, false}) {
+        const Rules rules = rules_with(recommended);
+        for (std::size_t row = 0; row < kStages.size(); ++row) {
+            if (only < 0 || only == static_cast<int>(row)) {
+                measure(rules, recommended ? "recommended" : "original", kStages.at(row), from, battles);
+            }
+        }
+    }
+}
+
+TEST_CASE("keep target: a battle told ship by ship goes as the battle itself (#2299)", "[tactical]") {
+    // The measurement plays with a loop of its own; without the switch it must be the program's.
+    const Rules rules = rules_with(true);
+    const Stage stage{5, 0, 2, 4};
+    for (std::uint32_t seed = 1; seed <= 3; ++seed) {
+        const EconomyState s = tables(rules.turn.design, stage, seed);
+        std::array<std::uint32_t, 2> after{};
+        for (const bool own_loop : {false, true}) {
+            BattleFight f;
+            f.attacker = 0;
+            f.defender = 1;
+            f.star = kStar;
+            f.fa = {0, 1, 2, 3};
+            f.fd = {4, 5, 6, 7};
+            TacticalCampaign tc;
+            tc.combat = &rules.turn.combat;
+            tc.tactical = &rules.turn.tactical;
+            tc.design = &rules.turn.design;
+            tc.setup = &rules.turn.tactical_setup;
+            tc.num_stars = 1;
+            tc.num_players = 2;
+            tc.options = rules.battle;
+            TacticalSetup setup = tactical_setup(s, f, tc, TacticalCampaignEnv{});
+            REQUIRE(setup.unsupported.empty());
+            TacticalBattle battle(setup.state, rules.turn.combat, rules.turn.tactical, tc.pictures, tc.options);
+            const int result =
+                own_loop ? TacticalTestAccess::play(battle, kMostRounds, [](int) {}) : battle.play(kMostRounds).result;
+            CHECK(battle.unsupported().empty());
+            after.at(own_loop ? 1 : 0) = setup.state.combat.rng.seed() ^ static_cast<std::uint32_t>(result);
+        }
+        CHECK(after[0] == after[1]);
+    }
+}
