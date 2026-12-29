@@ -476,6 +476,11 @@ void RefitShipScreen::scroll(bool down) {
     OPENMOO2_LOG_DEBUG("ui", "refit: ship list from {}", state_.first);
 }
 
+PressUse RefitShipScreen::press_use(render::Point at, MouseButton button) const {
+    const bool on_bar = button == MouseButton::left && kRefitBarField.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 std::vector<HeldButton> RefitShipScreen::held_buttons() const {
     std::vector<HeldButton> out{held_button(art_->cancel[1], kRefitCancelAt),
                                 held_button(art_->up_pressed, {kRefitScrollUp.x, kRefitScrollUp.y}),
