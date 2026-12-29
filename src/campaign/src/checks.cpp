@@ -1367,24 +1367,36 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
     for (const std::string* key : {&campaign.title, &campaign.summary, &campaign.ruler}) {
         uses.add(*key, 0, {});
     }
+    // Each scene is read for the first station that shows it only: 200 maps may show the same 200 long ones.
+    std::vector<bool> read(campaign.scenes.size(), false);
     for (const Station& s : campaign.stations) {
-        for (const TextUse& use : station_texts(campaign, s)) {
-            uses.add(use.key, use.line, use.station);
+        const auto add = [&](const std::string& key, std::uint32_t line) { uses.add(key, line, s.id); };
+        each_text(s, add);
+        for (const std::size_t scene : scenes_of(campaign, s)) {
+            if (!read[scene]) {
+                read[scene] = true;
+                each_text(campaign.scenes[scene], add);
+            }
         }
     }
-    for (const Scene& s : campaign.scenes) {  // one that nothing shows
-        each_text(s, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, {}); });
+    for (std::size_t scene = 0; scene < campaign.scenes.size(); ++scene) {
+        if (!read[scene]) {  // nothing shows it
+            each_text(campaign.scenes[scene],
+                      [&](const std::string& key, std::uint32_t line) { uses.add(key, line, {}); });
+        }
     }
     return std::move(uses.out);
 }
 
-std::vector<TextUse> station_texts(const Campaign& campaign, const Station& station) {
+std::vector<TextUse> station_texts(const Station& station) {
     Uses uses;
-    const auto add = [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); };
-    each_text(station, add);
-    for (const std::size_t scene : scenes_of(campaign, station)) {
-        each_text(campaign.scenes[scene], add);
-    }
+    each_text(station, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); });
+    return std::move(uses.out);
+}
+
+std::vector<TextUse> scene_texts(const Scene& scene) {
+    Uses uses;
+    each_text(scene, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, {}); });
     return std::move(uses.out);
 }
 
@@ -1450,8 +1462,9 @@ std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& stat
     return std::move(out).all();
 }
 
-std::vector<std::size_t> fill_answer_effects(Campaign& campaign) {
-    std::vector<std::size_t> over;
+TooManyEffects fill_answer_effects(Campaign& campaign) {
+    TooManyEffects over;
+    std::size_t together = 0;
     for (std::size_t n = 0; n < campaign.stations.size(); ++n) {
         Map& map = campaign.stations[n].map;
         map.answer_effects.clear();
@@ -1466,7 +1479,12 @@ std::vector<std::size_t> fill_answer_effects(Campaign& campaign) {
             }
         }
         if (full) {
-            over.push_back(n);
+            over.maps.push_back(n);
+        }
+        together += map.answer_effects.size();
+        if (together > kMaxAllAnswerEffects) {
+            over.together = over.together.value_or(n);
+            map.answer_effects = {};
         }
     }
     return over;
