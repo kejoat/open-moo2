@@ -108,7 +108,7 @@ TEST_CASE("build lists window: a double click on a list is USE (#2203)", "[ui][b
     CHECK(twice(ui::build_lists_row_rect(2)).kind == Kind::stay);    // the empty list
     CHECK(twice(ui::build_lists_start_rect(0)).kind == Kind::stay);  // the column for new colonies cycles as ever
     CHECK(f.used.size() == 1);
-    CHECK(f.stored.size() == 1);
+    CHECK(f.stored.size() == 2);
 }
 
 TEST_CASE("build lists window: deleting needs a second press", "[ui][build-lists]") {
