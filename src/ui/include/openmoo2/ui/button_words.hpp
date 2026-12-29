@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 
+#include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
 
@@ -37,10 +38,13 @@ enum class ButtonWordKind : unsigned char {
 [[nodiscard]] ButtonWord button_word(ButtonWordKind kind) noexcept;
 
 // The button with another word. `over`: a picture drawn over it first (a pressed button may leave parts of the normal
-// one open); null = none. Null when the picture is not there or too small for the word.
+// one open); null = none. `palette`: the colours it is shown with; the metal under the old word then goes evenly from
+// the row above to the row below (#2431), without it both rows are repeated. Null when the picture is not there or too
+// small for the word.
 [[nodiscard]] std::shared_ptr<const render::Sprite> respelled(const std::shared_ptr<const render::Sprite>& button,
                                                               const std::shared_ptr<const render::Sprite>& over,
-                                                              const ButtonWord& word);
+                                                              const ButtonWord& word,
+                                                              const formats::Vga6Palette* palette = nullptr);
 // The same for a part of a larger picture, whose word stands at `word.letters` of the part.
 [[nodiscard]] std::shared_ptr<const render::Sprite> respelled_part(const render::Sprite& picture, render::Rect part,
                                                                    const ButtonWord& word);
