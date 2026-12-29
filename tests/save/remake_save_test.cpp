@@ -320,11 +320,13 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
 }
 
 TEST_CASE("remake save: the language of the names holds for the date beside it (#2149)", "[save][remake][names]") {
-    const auto game = parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    auto game = parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(game.has_value());
+    game->header.colony_slot_high_water = 10;
     Sidecar beside = settings();
     const auto of = [&] {
         const auto made = from_original_save(*game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        INFO((made ? std::string{} : made.error().message));
         REQUIRE(made.has_value());
         return *made;
     };

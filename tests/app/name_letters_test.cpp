@@ -104,6 +104,10 @@ fs::path saved_game(const fs::path& data, DataLanguage language, const std::stri
     auto parsed = save::parse_save(bytes, "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
+    parsed->header.colony_slot_high_water = 10;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = c.raw[0] = save::kColonyFreeOwner;
+    }
     for (save::Player& p : parsed->players) {
         p.leader = p.race = "X";
     }
