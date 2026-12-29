@@ -5,6 +5,7 @@
 // slots, 20 turns on it, the Remake save round trip, and the refusals of the original's format.
 #include <algorithm>
 #include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
@@ -1012,43 +1013,43 @@ TEST_CASE("wide galaxy: the form of its window, with as many more stars as room,
 }
 
 // What the player sees: the free space between the frame and the outermost stars, in pixels of the whole map.
-TEST_CASE("wide galaxy: the outermost stars are as far from the frame on all four sides (#1683)",
-          "[galaxy][large][wide]") {
+// A case for each shape and size (#2397): `Part` / 4 is the shape, `Part` % 4 the size.
+TEMPLATE_TEST_CASE_SIG("wide galaxy: the outermost stars are as far from the frame on all four sides (#1683)",
+                       "[galaxy][large][wide]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) {
     const auto inputs = synthetic_inputs();
-    for (const sim::GalaxyShape shape :
-         {sim::GalaxyShape::wide_16_9, sim::GalaxyShape::wide_21_9, sim::GalaxyShape::wide_32_9}) {
-        const int columns = sim::kShapeColumns[static_cast<std::size_t>(shape)];
-        for (std::uint8_t size = 0; size < 4; ++size) {
-            for (const int percent : sim::kStarPercents) {
-                for (std::uint32_t i = 0; i < 4; ++i) {
-                    auto gs = galaxy_settings(size, 2, (i + 1U) * 2654435761U, false);
-                    gs.options.shape = shape;
-                    gs.options.stars_percent = percent;
-                    gs.players = static_cast<std::uint8_t>(
-                        std::min(sim::most_empires(size, gs.options), static_cast<int>(2 + 2 * i)));
-                    gs.options.fix_neighbour_promise = i % 2 == 1;  // it moves stars, too
-                    const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
-                    INFO((g ? std::string{} : g.error()));
-                    REQUIRE(g.has_value());
-                    const int scale = std::max((g->width * 10 + columns - 1) / columns,
-                                               (g->height * 10 + sim::kShapeLines - 1) / sim::kShapeLines);
-                    const auto [left, right] = std::ranges::minmax(g->stars, {}, &sim::GeneratedStar::x);
-                    const auto [top, bottom] = std::ranges::minmax(g->stars, {}, &sim::GeneratedStar::y);
-                    const std::array<double, 4> free{
-                        ((columns * scale / 10.0 - g->width) / 2 + left.x) * 10 / scale,
-                        ((columns * scale / 10.0 + g->width) / 2 - right.x) * 10 / scale,
-                        ((sim::kShapeLines * scale / 10.0 - g->height) / 2 + top.y) * 10 / scale,
-                        ((sim::kShapeLines * scale / 10.0 + g->height) / 2 - bottom.y) * 10 / scale};
-                    INFO(sim::shape_name(shape)
-                         << ", size " << int{size} << ", stars " << percent << ", seed " << gs.seed << ": left "
-                         << free[0] << ", right " << free[1] << ", top " << free[2] << ", bottom " << free[3]);
-                    const auto [least, most] = std::ranges::minmax(free);
-                    // Equal but for rounding. Of few stars one at the edge moves closer to a home now and then.
-                    CHECK(most - least < (percent < 100 ? 40.0 : 6.0));
-                    CHECK(least > 18.0);
-                    CHECK(most < (percent < 100 ? 70.0 : 42.0));
-                }
-            }
+    constexpr std::array<sim::GalaxyShape, 3> kShapes{sim::GalaxyShape::wide_16_9, sim::GalaxyShape::wide_21_9,
+                                                      sim::GalaxyShape::wide_32_9};
+    const sim::GalaxyShape shape = kShapes[static_cast<std::size_t>(Part / 4)];
+    const int columns = sim::kShapeColumns[static_cast<std::size_t>(shape)];
+    const auto size = static_cast<std::uint8_t>(Part % 4);
+    for (const int percent : sim::kStarPercents) {
+        for (std::uint32_t i = 0; i < 4; ++i) {
+            auto gs = galaxy_settings(size, 2, (i + 1U) * 2654435761U, false);
+            gs.options.shape = shape;
+            gs.options.stars_percent = percent;
+            gs.players =
+                static_cast<std::uint8_t>(std::min(sim::most_empires(size, gs.options), static_cast<int>(2 + 2 * i)));
+            gs.options.fix_neighbour_promise = i % 2 == 1;  // it moves stars, too
+            const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
+            INFO((g ? std::string{} : g.error()));
+            REQUIRE(g.has_value());
+            const int scale = std::max((g->width * 10 + columns - 1) / columns,
+                                       (g->height * 10 + sim::kShapeLines - 1) / sim::kShapeLines);
+            const auto [left, right] = std::ranges::minmax(g->stars, {}, &sim::GeneratedStar::x);
+            const auto [top, bottom] = std::ranges::minmax(g->stars, {}, &sim::GeneratedStar::y);
+            const std::array<double, 4> free{
+                ((columns * scale / 10.0 - g->width) / 2 + left.x) * 10 / scale,
+                ((columns * scale / 10.0 + g->width) / 2 - right.x) * 10 / scale,
+                ((sim::kShapeLines * scale / 10.0 - g->height) / 2 + top.y) * 10 / scale,
+                ((sim::kShapeLines * scale / 10.0 + g->height) / 2 - bottom.y) * 10 / scale};
+            INFO(sim::shape_name(shape) << ", size " << int{size} << ", stars " << percent << ", seed " << gs.seed
+                                        << ": left " << free[0] << ", right " << free[1] << ", top " << free[2]
+                                        << ", bottom " << free[3]);
+            const auto [least, most] = std::ranges::minmax(free);
+            // Equal but for rounding. Of few stars one at the edge moves closer to a home now and then.
+            CHECK(most - least < (percent < 100 ? 40.0 : 6.0));
+            CHECK(least > 18.0);
+            CHECK(most < (percent < 100 ? 70.0 : 42.0));
         }
     }
 }
