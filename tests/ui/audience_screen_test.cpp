@@ -331,6 +331,35 @@ TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][au
     CHECK(screen.state().level == ui::AudienceLevel::main);
 }
 
+TEST_CASE("audience scene: a refusal names the system it is about, an agreement its year (#2401)",
+          "[ui][audience][diplomacy]") {
+    sim::AudienceView v = talking_view();
+    v.star_names = {"first", "second", "third"};
+    CHECK(ui::fill_audience_text("in \x93", v, "Mrr", "Psi") == "in \x93");  // filled when the empire answers
+    v.facts = {{0x8E, "3506.0"}};
+    CHECK(ui::fill_audience_text("the year \x8e", v, "Mrr", "Psi") == "the year 3506.0");
+    auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    texts->replies[0x92] = {"leave \x93 now"};
+    for (const auto& [star, said] : std::initializer_list<std::pair<int, std::string>>{
+             {2, "leave third now"}, {0, "leave first now"}, {-1, "leave  now"}, {3, "leave  now"}}) {
+        CAPTURE(star);
+        ui::AudienceScreen screen(v, texts);
+        ui::AudienceHandlers h;
+        h.send = [named = star](const sim::Command&, bool) {
+            sim::CommandResult r;
+            r.reply = 0x92;
+            r.reply_star = named;
+            return r;
+        };
+        h.refresh = [&v] { return std::optional<sim::AudienceView>{v}; };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(0)));
+        screen.handle(click_at(60, entry_y(0)));
+        CHECK(screen.state().message == said);
+    }
+}
+
 TEST_CASE("audience scene: war and surrender end the audience after a click", "[ui][audience][diplomacy]") {
     ui::AudienceScreen screen(talking_view(), art_with_menus());
     std::vector<std::string> sent;
