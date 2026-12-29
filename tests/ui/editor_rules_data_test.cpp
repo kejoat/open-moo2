@@ -191,6 +191,57 @@ TEST_CASE("editor, goals and events: every word has room (needs MOO2_LBX_DIR)", 
     CHECK(tight.empty());
 }
 
+TEST_CASE("editor, goals and events: a dimmed arrow is seen on its button (#2338, needs MOO2_LBX_DIR)",
+          "[ui][editor][rules][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    Assets assets(files);
+    auto art = load_editor_art(assets);
+    REQUIRE(art.has_value());
+    const auto desk = new_desk(false);
+    step(*desk->work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const editor::Path when{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
+    step(*desk->work, [&](const RuleEdit& e) { return e.add_condition(when, *editor::condition_form("war")); });
+    RulesPlace& place = desk->place.rules;
+    place.extended = true;
+    place.rule = editor::RuleRef{editor::RuleKind::event, 0};
+    constexpr render::Size kCanvas{1280, 720};
+    MapRulesScreen screen(*art, std::make_shared<EditorNames>(), desk, Language::english, {});
+    screen.set_canvas(kCanvas);
+    Surface surface;
+    surface.set_size(kCanvas);
+    int dimmed = 0, bright = 0;
+    // The line the turn stands in, which can only go down, and the second one, which can only go up.
+    for (const std::size_t number : {std::size_t{0}, std::size_t{1}}) {
+        place.line = when;
+        place.line.insert(place.line.end(), {std::string{"all"}, number});
+        screen.draw(surface);
+        for (const MapRulesScreen::Spot& spot : screen.spots()) {
+            if (spot.id != kUp && spot.id != kDown) {
+                continue;
+            }
+            (spot.enabled ? bright : dimmed) += 1;
+            const auto light = [&](std::int32_t x, std::int32_t y) {
+                const formats::Vga6 c = surface.palette()[surface.pixels().at({x, y})];
+                return static_cast<int>(c.r) + c.g + c.b;
+            };
+            for (std::int32_t row = 0; row < 5; ++row) {
+                const std::int32_t half = spot.id == kUp ? row : 4 - row;
+                const std::int32_t x = spot.rect.x + spot.rect.w / 2, y = spot.rect.y + 7 + row;
+                INFO("line " << number << ", button " << spot.id << (spot.enabled ? "" : " (dimmed)") << ", row " << row
+                             << ": arrow " << light(x, y) << ", face " << light(x - half - 2, y));
+                constexpr int kSeen = 24;  // of 189
+                CHECK(light(x - half - 2, y) - light(x, y) >= kSeen);
+            }
+        }
+    }
+    CHECK(dimmed == 2);
+    CHECK(bright == 2);
+}
+
 // How long a picture, a step and a typed letter take with very many events in a huge galaxy. Hidden: run it by its tag.
 TEST_CASE("editor, goals and events: time with many events (needs MOO2_LBX_DIR)", "[.editor-speed][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
