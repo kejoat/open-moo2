@@ -3,13 +3,13 @@
 // Every attack of attack_scripts.hpp against the real room, through the same engine that the game uses.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
-#include <chrono>
 #include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "../../work_time.hpp"
 #include "../attack_scripts.hpp"
 #include "../fake_campaign.hpp"
 #include "compile_attacks.hpp"
@@ -50,18 +50,17 @@ void check_attacks(std::span<const Attack> attacks) {
         if (script == "LONGNUMBER") {
             script = "local x = 0." + std::string(600, '3');
         }
-        const auto begin = std::chrono::steady_clock::now();
-        const EngineResult result = engine->load(script, Limits{});
-        const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - begin;
+        EngineResult result;
+        const double seconds = openmoo2::test::worked_seconds_of([&] { result = engine->load(script, Limits{}); });
         INFO(attack.name << ": " << to_string(result.fault) << ", " << result.message << ", " << result.instructions
-                         << " instructions, " << seconds.count() << " s");
+                         << " instructions, " << seconds << " s");
         CHECK(ended_as_expected(attack.end, result.fault));
         if (!attack.message.empty()) {
             CHECK_THAT(result.message, ContainsSubstring(std::string(attack.message)));
         }
         CHECK(result.message.size() < 700);
         CHECK(result.message.find('\n') == std::string::npos);
-        CHECK(seconds.count() < 20.0);  // debug builds with sanitizers; a program for players needs far below 1 s
+        CHECK(seconds < 20.0);  // debug builds with sanitizers; a program for players needs far below 1 s
     }
 }
 
@@ -94,11 +93,10 @@ TEST_CASE("script room: texts that are hard to compile end soon", "[scripting][r
     const auto engine = make_lua_engine();
     for (const auto& [name, script] : scripting::test::compile_attacks()) {
         REQUIRE(script.size() <= kMaxScriptBytes);
-        const auto begin = std::chrono::steady_clock::now();
-        const EngineResult result = engine->load(script, Limits{});
-        const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - begin;
-        INFO(name << ": " << to_string(result.fault) << ", " << result.message << ", " << seconds.count() << " s");
-        CHECK(seconds.count() < 20.0);
+        EngineResult result;
+        const double seconds = openmoo2::test::worked_seconds_of([&] { result = engine->load(script, Limits{}); });
+        INFO(name << ": " << to_string(result.fault) << ", " << result.message << ", " << seconds << " s");
+        CHECK(seconds < 20.0);
         CHECK(result.message.size() < 700);
     }
 }
