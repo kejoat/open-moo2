@@ -82,7 +82,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - The **map window** is (22, 22) to (527 + extra, 421); the right panel moves by `extra`.
 - The **frame** is continued with its own parts. A row band is cut at plain places and the gap is filled from columns next to
   the cut, so no ornament is stretched:
-  - top rail: cut left and right of the centre ornament, which stays in the middle;
+  - top rail: cut left and right of the centre ornament, which stays in the middle; its last two rows (22 and 23) hang into the map window and go with it (#2420);
   - button bar with the original's six buttons (the one with eight: "Two more buttons in the bar"): each becomes wider by a sixth of `extra`. The plate grows equally on both sides of the
     lettering, the ribbed lower part is tiled (a pressed button has sunk: only its own rows are cut lower, its lamps go on); ZOOM keeps its size;
   - the corners, the left border and the right panel are copied unchanged.
@@ -90,14 +90,16 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - **Two more buttons in the bar** (#1892, S170, `map_buttons`, on at first): from 16:9 on, on every wider window too, the bar has COLONIES, PLANETS, FLEETS, DESIGN,
   ZOOM, LEADERS, RACES, INFO, CODEX. 4:3, 16:10 and Classic keep the original's six (`ui::long_bar_fits`: at least 840 columns and nearly 16:9).
   - DESIGN does what D does, CODEX what H does; a right click explains them, the tooltip names the key. Both need the encyclopedia's switch, so that each side has as many.
-  - The picture (`ui::BarParts`, `ui/map_bar.*`) is put together at run time from the player's own bar: its painted joints, each with the metal beside it, stand at equal
-    distances; between them six ribs of the metal repeat. The third joint of a side is a painted one once more. A joint that moved leans a column more or less
+  - The picture (`ui::BarParts`, `ui/map_bar.*`) is put together at run time from the player's own bar: its painted joints stand at equal
+    distances. The third joint of a side is a painted one once more. A joint that moved leans a column more or less
     over its height, so they still lean more the farther they are from ZOOM. No part is stretched.
-  - The words are lifted off the metal (how much darker than the wiped plate a pixel is) and stand in the middle of their new plates. On wide buttons the space between the letters
-    grows by up to three columns, as the painter spaced a short word on his plate; the letters stay as they are.
-  - The two new words are English in every language, like the painted ones. Their letters are those of the painted words, leaned as their neighbours are; G and X, which no painted
-    word has, are our own drawing.
+  - The metal between two joints is laid anew, so no piece is seen twice (#2422): the ribs and the slots at the top are the mean of all of the painted button, at one distance that
+    fits a whole number of times between the painted ribs beside both joints; plain rows go evenly from joint to joint; the lamps of a button that is down stand at even distances.
+  - All eight words are written in one set of capitals, our own drawing after the painted ones, and stand in the middle of their plates (#2421): the painted letters stand too close to
+    be cut apart whole. Each word has one slant, the right side as the left one in a mirror. On wide buttons the space between the letters grows by up to four columns.
+    The words are English in every language, like the painted ones.
   - A button that is down takes its joints from the painted picture of a pressed button; its word stands seven rows lower.
+  - The Z of ZOOM is ours, too, in the Remake at every size, 4:3 included (`ui::with_whole_z`): in the original's picture its foot is only a grey line. Classic keeps the picture.
   - The help areas, the marks without a mouse, the tutorial, the campaign's guide and the boxes over the map ask `MapLayout`, which knows both bars. The replay's own bar covers either.
 - **Whole galaxy view**: at the whole-galaxy scale the galaxy fills the original's window, so a wider one shows it centred
   with more space around it. The extra width pays off when zoomed in. A **wide galaxy** (16:9, 21:9 or 32:9, #432, #1430) is shown as large as the
