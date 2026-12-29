@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -20,6 +21,7 @@
 #include <vector>
 
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 
 namespace openmoo2::campaign {
@@ -44,6 +46,8 @@ struct NamesBehind {
     };
     std::vector<Empire> empires{};  // by their number in the game
     std::vector<Star> stars{};      // only those that are places of that map
+    // The language of the data in whose signs they are (#2149); nothing = nobody knows, and they stay as they are.
+    std::optional<DataLanguage> letters{};
     [[nodiscard]] bool empty() const noexcept { return empires.empty() && stars.empty(); }
     friend bool operator==(const NamesBehind&, const NamesBehind&) = default;
 };
@@ -59,7 +63,11 @@ struct RunFile {
     // Who plays, in the characters of the game.
     std::string ruler{};
     int banner = 0;
-    std::string race_name{};            // of an own race
+    std::string race_name{};  // of an own race
+    // The language of the data in whose signs these two names are, as NamesBehind::letters. In the file one line of
+    // META says it for them and for every station; a program from before it leaves the line out when it writes the file
+    // again, and then nobody knows any more.
+    std::optional<DataLanguage> letters{};
     bool finished = false;              // the player has read the ending he stands at
     bool result_unread = false;         // the map before this station has ended and its result was not read to the end
     bool played = false;                // he has ended a turn of the map he stands at
