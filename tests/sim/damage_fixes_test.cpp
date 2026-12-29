@@ -897,6 +897,34 @@ TEST_CASE("damage repairs: missiles on their way, the wanted distance and shots 
     });
 }
 
+TEST_CASE("damage repairs: the strength of a side's missiles and its plan count in full (#2034)", "[tactical]") {
+    both(kStrongVolleys, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        large_ships(a);
+        carry(a, kFoe, 0, 0, 0);
+        const int side = a.ships().u8(kMe, sf::owner);
+        const auto strength = [&](int slots) {
+            for (int slot = 0; slot < 8; ++slot) {
+                a.weapon(kMe, slot, slot < slots ? kHeavyMissile : 0, slot < slots ? 255 : 0);
+            }
+            return Access::stack_strength(a.battle(), side).first;
+        };
+        const int one = strength(1);
+        CHECK(one > 0);
+        CHECK(strength(4) == 4 * one);
+        REQUIRE(8 * one > 32767);
+        CHECK((strength(8) == 8 * one) == repaired);
+        // The side fought from afar and has the stronger missiles by far: it stays with that.
+        a.state().side_mode.fill(2);
+        (void)strength(4);
+        const int plan = a.battle().side_mode(side);
+        CHECK(plan >= 2);
+        const int slots = 32767 / one + 1;  // the first sum that is below zero in 1.31
+        REQUIRE(strength(slots) != 0);
+        CHECK((a.battle().side_mode(side) == plan) == repaired);
+    });
+}
+
 TEST_CASE("damage repairs: up to 32,767 damage nothing changes with full volleys (#2034)", "[tactical]") {
     Arena before("");
     Arena after(kStrongVolleys);
