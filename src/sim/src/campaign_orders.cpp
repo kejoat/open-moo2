@@ -29,6 +29,7 @@ constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x
 constexpr int kModeRefit = 4, kModeFree = 5, kModeQueued = 6, kModeScrapped = 7, kModeLost = 8;
 constexpr int kPlanetStar = 2, kColonyPlanet = 2, kQueuePlaces = 7;
 constexpr int kFirstShipCode = -100;  // the build list's item of ship 0, the next ships below it
+constexpr int kNoItem = -1, kTradeGoods = 0xFFFE;
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarExplored = 0x33, kStarOrbits = 0x4A, kOrbits = 5;
 constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
 constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
@@ -41,6 +42,16 @@ bool plays(const TurnState& game, int empire) {
 }
 bool is_human(const TurnState& game, int empire) {
     return game.players.u8(empire, kControl) == kHuman;
+}
+
+// A person's build list that a removal has emptied makes trade goods, as after a founding: the reports of the turn are
+// through already, so nobody would ask for an order, and an empty list loses the production (#2264).
+void fill_emptied_list(TurnState& game, int colony) {
+    const int owner = game.colonies.i8(colony, kColonyOwner);
+    if (owner >= 0 && owner < game.num_players && is_human(game, owner) &&
+        game.colonies.i16(colony, kColonyQueue) == kNoItem) {
+        game.colonies.w16(colony, kColonyQueue, kTradeGoods);
+    }
 }
 
 // The planet at place `orbit` of the star, -1 none.
@@ -269,7 +280,11 @@ private:
         for (const int slot : ships) {
             owners.push_back(g_.ships.i8(slot, kShipOwner));
             for (int c = 0; c < g_.num_colonies; ++c) {
+                const int first = g_.colonies.i16(c, kColonyQueue);
                 queue_delete_item(g_.colonies, c, kFirstShipCode - slot);
+                if (first != g_.colonies.i16(c, kColonyQueue)) {
+                    fill_emptied_list(g_, c);
+                }
             }
         }
         const std::string error = run_movement_routine(g_, r_, [&](Movement& movement) {
@@ -556,6 +571,7 @@ int tidy_ship_orders(TurnState& state) {
         if (state.colonies.i8(c, kColonyOwner) < 0) {
             continue;
         }
+        const int before = dropped;
         for (int k = 0; k < kQueuePlaces;) {
             const int item = state.colonies.i16(c, kColonyQueue + 2 * k);
             if (item > kFirstShipCode ||
@@ -567,6 +583,9 @@ int tidy_ship_orders(TurnState& state) {
                               c, kFirstShipCode - item);
             queue_delete_item(state.colonies, c, item);  // the next item stands in this place now
             ++dropped;
+        }
+        if (dropped != before) {
+            fill_emptied_list(state, c);
         }
     }
     return dropped;

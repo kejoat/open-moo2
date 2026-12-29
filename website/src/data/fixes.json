@@ -1397,8 +1397,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Clears the bought production when a colony is conquered. A system handed over by treaty keeps it.",
-				"de": "Löscht die gekaufte Produktion, wenn eine Kolonie erobert wird. Ein per Vertrag übergebenes System behält sie."
+				"en": "Clears the bought production when a colony is conquered or its conquered people rise and win. A system handed over by treaty and the colonies of an empire that joins another keep it.",
+				"de": "Löscht die gekaufte Produktion, wenn eine Kolonie erobert wird oder ihre eroberten Leute sich erheben und gewinnen. Ein per Vertrag übergebenes System und die Kolonien eines Reichs, das sich einem anderen anschließt, behalten sie."
 			},
 			"play": "only_then",
 			"default": {

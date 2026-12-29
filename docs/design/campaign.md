@@ -601,7 +601,7 @@ player's own race, banner and ruler stand in `player`.
 | Effect | Fields | What happens |
 |---|---|---|
 | `create_ships` | `who`, `place`, `design`, `count` (1 to 20), `group`, `hold` | the ships are in orbit at once; the star is known to the empire |
-| `remove_group` | `group` | the ships that are left leave the game; officers stay employed. A ship in refit leaves the build list of its yard, too, and the next item gets the production (#2264) |
+| `remove_group` | `group` | the ships that are left leave the game; officers stay employed. A ship in refit leaves the build list of its yard, too, and the next item gets the production; a player's list that is empty then makes trade goods (#2264) |
 | `remove_ships` | `who` | the same for all ships of an empire that belong to no group: the ones a new game gives (#532) |
 | `order` | `group`, `order`: `stay` or `free` | see below |
 | `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |

@@ -49,7 +49,8 @@ void tidy_ship_marks(TurnState& state);
 [[nodiscard]] bool ship_in_yard(const RecordTable& ships, int num_ships, const RecordTable& colonies,
                                 const RecordTable& planets, int colony, int ship) noexcept;
 // Takes the items out of the build lists whose ship is not in the yard. A campaign's order to take a ship away left
-// such an item behind until #2264 and saves hold them; only for games of a campaign. Returns how many there were.
+// such an item behind until #2264 and saves hold them; only for games of a campaign. A person's
+// list that is empty then makes trade goods. Returns how many there were.
 int tidy_ship_orders(TurnState& state);
 
 }  // namespace openmoo2::sim
