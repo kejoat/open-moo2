@@ -7,6 +7,10 @@ pollution and buying prices, building upkeep surcharge, population limits, resea
 The pages "Classic and Remake" and "Bug fixes" take the repairs that "Recommended" leaves out from the register
 (website/src/components/HeldBack.astro); this check refuses a page that does not.
 A table or sentence that is not found is a fault too, so a changed page does not drop out of the check unseen.
+
+Not compared: the labels of the rows, except the distances in cells, the hull sizes and the ranks (a climate or a planet
+size in the wrong row stays unseen); a second number in a cell of a column; upkeep that stands in no rule table, the
+example prices of buying, growth, morale, skills, research sources, the worked examples and the other pages.
 Run: py -3 -I scripts/ci/check_website_numbers.py [--verbose]. Exit code 1 lists every fault.
 """
 import argparse
@@ -91,11 +95,12 @@ class Page:
             if r[0].startswith(starts):
                 return r
         self.faults.append(f"{self.name}: no row '{starts[0]}' / '{starts[-1]}'")
-        return ["", ""]
+        return [""] * 9  # as many cells as any check asks for
 
     def column(self, what: str, rows: list[list[str]], at: int, expected: list[int]) -> None:
         """The first number of one column, row by row."""
-        self.same(what, [(numbers_in(r[at]) or [None])[0] for r in rows], expected)
+        cells = [r[at] if at < len(r) else "" for r in rows]  # a row with too few cells is a fault, not a crash
+        self.same(what, [(numbers_in(c) or [None])[0] for c in cells], expected)
 
     def sentence(self, what: str, pattern: str, expected: list[int]) -> None:
         """The numbers of the first line that matches."""
@@ -107,6 +112,8 @@ def space_battle(page: Page, t: dict) -> None:
     """The hit table and the bonuses of attack and defence."""
     rows = page.table("Distance in cells", "Entfernung in Feldern")
     bands = range(1, 9)  # the first row is bands 0 and 1: up to 3 cells
+    cells = [[3], *([3 * b - 2, 3 * b] for b in range(2, 8)), [22]]
+    page.same("distance, cells", [numbers_in(r[0]) for r in rows], cells)
     page.column("distance, harder by", rows, 1, [min(-t["combat.range_to_hit"][0][b], MOST_NEEDED - NEAR_BY) for b in bands])
     page.column("distance, damage", rows, 2, [100 + t["combat.range_damage"][0][b] for b in bands])
     crew = t["combat.crew"]
@@ -122,6 +129,7 @@ def ships(page: Page, t: dict) -> None:
     """Hulls, what computers and shields cost, speed and range."""
     hulls = t["design.hull"][:6]
     rows = page.table("Size", "Größe")
+    page.column("hull sizes", rows, 0, list(range(1, 7)))
     for at, what, column in ((1, "hull cost", 0), (2, "hull space", 1), (3, "hull hit points", 2)):
         page.column(what, rows, at, [h[column] for h in hulls])
     parts = page.table("Part", "Teil")
@@ -178,7 +186,9 @@ def research(page: Page, t: dict) -> None:
 
 def leaders(page: Page, t: dict) -> None:
     """The points of each rank."""
-    page.column("points of a rank", page.table("Rank", "Rang"), 1, t["leaders.level_start"][0])
+    rows = page.table("Rank", "Rang")
+    page.column("ranks", rows, 0, list(range(1, 7)))
+    page.column("points of a rank", rows, 1, t["leaders.level_start"][0])
 
 
 def ground_battle(page: Page, t: dict) -> None:
@@ -201,7 +211,7 @@ def held_back_pages(root: Path) -> list[str]:
     for language in LANGUAGES:
         for name in ("remake/modes.mdx", "remake/bug-fixes.mdx"):
             text = (root / DOCS / language / name).read_text(encoding="utf-8")
-            if "import HeldBack " not in text or "<HeldBack " not in text:
+            if "import HeldBack " not in text or text.count("<HeldBack ") < 2:  # each page needs it twice
                 bad.append(f"{DOCS}/{language}{name}: the repairs that are left out must come from <HeldBack />")
     return bad
 
