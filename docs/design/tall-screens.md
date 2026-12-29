@@ -290,7 +290,7 @@ The layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `ext
 | Race relations | 1280x600 | a third each between the plates |
 | Race report, information | 1280x720 | longer pages of the technology lists, the turn summary and the reference; a higher graph (curves, axis and its marks); higher race cards, three rows of them from 183 new rows on |
 | Ship design | 1280x720 | half each for the weapons and the special systems, which have eight lines at most; the boxes over the screen stand in the middle |
-| Encyclopedia, tree | 1280x720 | more lines of the list, the page and the branches |
+| Encyclopedia, tree | 1280x720 | more lines of the list, the page and the branches; a larger picture on more pages (#2411) |
 
 - Pipes and plates have cuts of their own, where they are plain: a common cut would show a ring or a joint twice.
 - The two pages of the leaders screen share the rows in different ways, so `LeadersLayout` knows its page; bars and names on the map follow when it changes.
