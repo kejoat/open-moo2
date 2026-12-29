@@ -46,6 +46,10 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "invader-room"; }
     Transition handle(const InputEvent& event) override;
+    // Classic: the click counts when the button is let go, as in the original (#2406).
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return remake_input() ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
+    }
     // Enter or a click alone goes on (seen in the original 2026-12-27, #1560).
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return original_letters(key, "", false, KeyUse::nothing);
