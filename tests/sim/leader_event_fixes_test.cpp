@@ -98,6 +98,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.ui.artifact_technologies", [](const TurnRules& r) { return r.small.fix_artifact_technologies; }},
         {"fix.diplomacy.only_own_goods", [](const TurnRules& r) { return r.diplomacy.fix_only_own_goods; }},
         {"fix.diplomacy.growth_after_350", [](const TurnRules& r) { return r.diplomacy.fix_growth_after_350; }},
+        {"fix.diplomacy.council_memory", [](const TurnRules& r) { return r.council.fix_memory_counts_for; }},
         {"fix.diplomacy.counter_overflow", [](const TurnRules& r) { return r.diplomacy.fix_counter_overflow; }},
         {"fix.diplomacy.relation_overflow", [](const TurnRules& r) { return r.diplomacy.fix_relation_overflow; }},
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},

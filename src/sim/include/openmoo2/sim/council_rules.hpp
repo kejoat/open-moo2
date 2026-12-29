@@ -39,6 +39,9 @@ struct CouncilRules {
     bool no_orion = false;
     // opt.council.as_early_as_usual (set per game, #1430): a galaxy with more stars needs no more settled ones.
     bool as_early_as_usual = false;
+    // fix.diplomacy.council_memory (set per game, #2281): what a voter remembers of the candidate's answers and gifts
+    // counts for the candidate; 1.31 takes it off.
+    bool fix_memory_counts_for = false;
     // use_whole_numbers: the turn of the next meeting, the votes and what a voter thinks go on beyond 32,767.
     bool whole_numbers = false;
     std::int32_t charm_bonus = 0;

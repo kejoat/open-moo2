@@ -443,6 +443,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.design.refit_value: Value of a finished refit
 ##    fix.design.research_prices: New prices of your designs at once
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
+##    fix.diplomacy.council_memory: A yes wins votes in the council
 ##    fix.diplomacy.counter_overflow: Trust and protection stop at their limits
 ##    fix.diplomacy.demand_dear_tech: No valuable technology just for the asking
 ##    fix.diplomacy.exchange_demanded_tech: No exchange for what you already got
@@ -486,7 +487,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.invaders.counts_less: Invaders spare those who count less
 ##  - fix.invaders.home_fighters: Fighters at the invaders' home
 ##    fix.invaders.tables_in_save: Invaders stay as strong after loading
-##  - fix.invaders.waves_go_on: Invaders never stop attacking
+##    fix.invaders.waves_go_on: Invaders never stop attacking
 ##  * fix.leaders.captured_on_the_way: No leader for a captured ship
 ##  * fix.leaders.discovery_first: A hero found joins before an offer
 ##    fix.leaders.gone_stays_gone: A leader who has left can be hired again
