@@ -120,9 +120,9 @@ def space_battle(page: Page, t: dict) -> None:
     attack = page.table("Adds to attack", "Erhöht den Angriff")
     computer = t["combat.computer_attack"][0]
     page.same("computer bonus", numbers_in(page.row(attack, "Computer")[1]), [computer[1], computer[-1]])
-    page.same("crew, attack", numbers_in(page.row(attack, "Crew", "Mannschaft")[1]), [r[1] for r in crew])
+    page.same("crew, attack", numbers_in(page.row(attack, "Crew", "Besatzung")[1]), [r[1] for r in crew])
     defence = page.table("Adds to defence", "Erhöht die Abwehr")
-    page.same("crew, defence", numbers_in(page.row(defence, "Crew", "Mannschaft")[1]), [r[2] for r in crew])
+    page.same("crew, defence", numbers_in(page.row(defence, "Crew", "Besatzung")[1]), [r[2] for r in crew])
 
 
 def ships(page: Page, t: dict) -> None:
