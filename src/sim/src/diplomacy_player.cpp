@@ -316,7 +316,8 @@ bool Diplomacy::small_technology(int taker, I value) const {
     if (wanted.empty()) {
         return false;
     }
-    const auto middle = wanted.begin() + static_cast<std::ptrdiff_t>(wanted.size() / 2);
+    // Of two in the middle the lower one: with two to choose from the other one is the favourite.
+    const auto middle = wanted.begin() + static_cast<std::ptrdiff_t>((wanted.size() - 1) / 2);
     std::ranges::nth_element(wanted, middle);
     const bool small = value * kSmallTechnologyShare < *middle;
     OPENMOO2_LOG_DEBUG("sim",
