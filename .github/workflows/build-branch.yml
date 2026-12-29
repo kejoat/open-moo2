@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 # Builds one branch on GitHub's own machines, many branches side by side (docs/ci-runners.md, "Building a branch on GitHub").
-# - By hand or by a script (gh workflow run build-branch.yml -f branch=NAME): builds and tests that branch. It is no part of
-#   CI (ci.yml): it holds nothing up, and a green run here does not replace the run of an integration batch.
+# - By hand or by a script (gh workflow run build-branch.yml --ref NAME -f branch=NAME): builds and tests that branch. It is no part of
+#   CI (ci.yml): it holds nothing up, and a green run here does not replace the run of an integration batch. Started on the branch
+#   itself, the run reads main's cache but cannot write into it. Never enter a pull request here (refs/pull/N/head or its commit).
 # - After a push to main that changes code: builds main without tests, only to fill the caches that all others read: the results of
 #   the compiler and the finished libraries of vcpkg.
-# - Started ON a branch join-* for that same branch (--ref join-NAME -f branch=join-NAME): keeps what it compiles for all runs
+# - Started ON a branch join-* for that same branch (--ref join-NAME -f branch=join-NAME
+#   -f presets=windows-checked,linux-gcc-debug): keeps what it compiles for all runs
 #   started on that branch, and only for those (--ref join-NAME -f branch=OTHER). GitHub shows it neither to main nor to a release.
 # Costs: `ubuntu-24.04` and `windows-latest` are standard runners, free of charge in public repositories. Never take a larger
 # runner here (labels with more cores): those are billed for public repositories, too. The programs are kept for one day.
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: Branch, tag or commit of this repository
+        description: Branch, tag or commit of this repository; never a pull request
         required: true
         type: string
       presets:
@@ -43,7 +45,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ inputs.branch || 'cache' }}-${{ inputs.presets }}
+  # The place the run was started on is part of it: a plain build of a joined branch must not end the run that keeps its files.
+  group: build-${{ github.ref }}-${{ inputs.branch || 'cache' }}-${{ inputs.presets }}
   cancel-in-progress: true
 
 env:
