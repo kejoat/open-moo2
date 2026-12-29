@@ -21,7 +21,10 @@
 
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/data_names.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/campaign_stations_screen.hpp"
@@ -242,6 +245,55 @@ TEST_CASE("campaign runs: whoever leaves at a choice comes back to it, nothing i
         CHECK(next.top() == "galaxy-map");
         REQUIRE(next.session.campaign);
         CHECK(next.session.campaign->run == p.session.campaign->run);
+    }
+}
+
+TEST_CASE("campaign runs: the next map gets the names of the run with other data in their letters (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][names][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto languages = content::DataFiles(content::from_utf8(dir)).languages();
+    if (std::ranges::find(languages, DataLanguage::german) == languages.end() ||
+        std::ranges::find(languages, DataLanguage::english) == languages.end()) {
+        SKIP("the data have not both languages");
+    }
+    for (const bool known : {true, false}) {
+        CAPTURE(known);
+        const Folder folder("campaign-runs-letters");
+        {
+            StoryProgram p{dir, folder.saves(), Language::english, DataLanguage::german};
+            p.start(test::sample_campaign());
+            p.read();
+            p.end_map("won", true);
+            p.read();
+            REQUIRE(p.top() == "choice-box");
+        }
+        // The ruler is called so; an older version wrote no line about the letters.
+        const fs::path file = run_files(folder.saves()).at(0);
+        auto run = campaign::read_run_file(read_file_bytes(file, campaign::kMaxRunFile).value());
+        REQUIRE(run.has_value());
+        CHECK(run->letters == DataLanguage::german);
+        run->ruler = "M#ll";
+        if (!known) {
+            run->letters.reset();
+            for (campaign::Entrance& e : run->entrances) {
+                e.behind.letters.reset();
+            }
+        }
+        REQUIRE_FALSE(replace_file(file, campaign::write_run_file(*run)).has_value());
+        StoryProgram p{dir, folder.saves(), Language::english, DataLanguage::english};
+        p.go_on();
+        REQUIRE(p.top() == "choice-box");
+        p.choose(1);
+        p.read();
+        REQUIRE(p.session.campaign);
+        CHECK(p.session.campaign->run.station == "storm");
+        CHECK(app::data_name(p.session, p.session.save->players[0].leader) == (known ? "Müll" : "M#ll"));
+        const save::Sidecar beside = app::make_sidecar(p.session);
+        CHECK(beside.names_unknown == !known);
+        CHECK(beside.names_language == (known ? std::optional{DataLanguage::english} : std::nullopt));
     }
 }
 

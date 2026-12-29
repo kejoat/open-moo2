@@ -79,6 +79,34 @@ TEST_CASE("run file: what is written comes back, and writes the same bytes", "[c
     CHECK(*read_run_file(write_run_file(file)) == file);
 }
 
+TEST_CASE("run file: it says in which language's letters its names are, station by station (#2149)",
+          "[campaign][runs][names]") {
+    const auto text_of = [](const Bytes& b) { return std::string{b.begin(), b.end()}; };
+    // Nobody knows any: the file is as before.
+    CHECK(text_of(write_run_file(three())).find("letters") == std::string::npos);
+    RunFile file = three();
+    file.letters = DataLanguage::german;
+    file.entrances[1].behind.letters = DataLanguage::french;
+    const Bytes bytes = write_run_file(file);
+    const std::string line = "\nletters de,unknown,fr,unknown\n";
+    REQUIRE(text_of(bytes).find(line) != std::string::npos);
+    CHECK(read_run_file(bytes).value() == file);
+    CHECK(begin_again(file, 1, 2).letters == DataLanguage::german);
+    CHECK(begin_again(file, 1, 2).entrances.back().behind.letters == DataLanguage::french);
+    // The same length, so the size of the part stays: what does not fit or is not known says nothing.
+    for (const std::string& other :
+         {std::string{"\nletters xx,unknown,yy,unknown\n"}, std::string{"\nletters de,unknown,fr.unknown\n"},
+          std::string{"\nletterz de,unknown,fr,unknown\n"}}) {  // for an older program
+        INFO(other);
+        const auto read = read_run_file(changed(bytes, [&](Bytes& b) {
+            const std::size_t at = text_of(b).find(line);
+            std::ranges::copy(other, b.begin() + static_cast<std::ptrdiff_t>(at));
+        }));
+        REQUIRE(read.has_value());
+        CHECK(*read == three());
+    }
+}
+
 TEST_CASE("run file: no damaged byte and no cut gets through", "[campaign][runs]") {
     const Bytes bytes = write_run_file(three());
     for (std::size_t at = 0; at < bytes.size(); ++at) {

@@ -63,7 +63,9 @@ struct StoryProgram {
     ui::ScreenStack stack{};
     std::string read_all{};  // every word that was shown, a line for each box
 
-    StoryProgram(const std::string& data, const std::filesystem::path& saves, Language language = Language::english) {
+    StoryProgram(const std::string& data, const std::filesystem::path& saves, Language language = Language::english,
+                 DataLanguage texts = DataLanguage::automatic) {
+        session.data_language = texts;
         options.headless = true;
         options.data_dir = data;
         options.seed = 1207;
