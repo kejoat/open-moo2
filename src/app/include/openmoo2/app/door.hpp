@@ -172,6 +172,10 @@ public:
     // The number of the last request that was answered.
     [[nodiscard]] std::uint32_t number() const noexcept { return number_; }
     [[nodiscard]] sim::PlayerId person() const noexcept { return person_; }
+    // A request got no answer: nothing goes through before he has sat down anew.
+    [[nodiscard]] bool lost() const noexcept { return lost_; }
+    // The computer that decides has said that he does not sit at the game now.
+    [[nodiscard]] bool away() const noexcept { return away_; }
 
 private:
     [[nodiscard]] std::optional<Answer> ask(decltype(Request::what) what);
@@ -179,6 +183,7 @@ private:
     sim::PlayerId person_;
     std::uint32_t number_ = 0;
     bool lost_ = false;  // a request got no answer: nobody knows whether it was carried out, so he sits down anew
+    bool away_ = false;  // the last answer to `sit`
 };
 
 // The person of `session.door` sits down: his copy, his news and what his program orders by itself at the start of a
