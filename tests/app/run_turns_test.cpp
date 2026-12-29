@@ -162,6 +162,37 @@ TEST_CASE("run turns: a run goes on while nobody sees the window (#1852)", "[app
     CHECK(steps == 1);
 }
 
+// Without a picture between the two, the box stays on the screen from the first turn to the last.
+TEST_CASE("run turns: between two turns the box is on top or no picture is shown (#2449)", "[app][run]") {
+    Game g;
+    setup(g, "openmoo2-run-box");
+    ComfortFeatures& on = g.session.comforts;
+    on.run_limit = 5;
+    on.stop_arrivals = on.stop_fleets = on.stop_events = on.stop_battles = false;
+    on.stop_diplomacy = on.stop_spies = on.stop_leaders = on.stop_summary = false;
+    g.settings.comforts = on;
+    CHECK_FALSE(app::between_run_turns(g.session, g.stack->top()));
+    REQUIRE(g.comforts->key(shift_t()));
+    int boxes = 0;
+    int between = 0;
+    for (int n = 0; n < 200 && g.session.run.active; ++n) {
+        g.stack->tick();
+        g.comforts->tick();
+        if (!g.session.run.active) {
+            break;
+        }
+        const bool box = g.stack->top()->name() == "run-turns";
+        const bool away = app::between_run_turns(g.session, g.stack->top());
+        INFO("tick " << n << ", on top " << g.stack->top()->name());
+        CHECK(box != away);
+        boxes += box ? 1 : 0;
+        between += away ? 1 : 0;
+    }
+    CHECK(between > 0);
+    CHECK_FALSE(app::between_run_turns(g.session, g.stack->top()));  // the end of the run is seen
+    CHECK_FALSE(app::between_run_turns(g.session, nullptr));
+}
+
 TEST_CASE("run turns: a run gives the game of the same number of single turns, byte for byte", "[app][run]") {
     Game run;
     Game single;
