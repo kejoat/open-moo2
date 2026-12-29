@@ -185,12 +185,11 @@ MarkFields TurnSummaryScreen::mark_fields() const {
     // As wide as the text, which is wider than the field of its row; the middle lies in the field.
     constexpr std::int32_t kLeft = kBulletX - 5;
     // The line in the dark field of the window, with half of the space to its neighbours; beside an arrow it ends
-    // there.
+    // there. Both arrows are painted on the window, also when there is only one page.
     constexpr std::int32_t kFieldLeft = 92, kFieldRight = 456, kRoom = 3;
     const auto line = [&](const SummaryRowPlace& row) {
         render::Rect r{kFieldLeft, row.y - kRoom, kFieldRight - kFieldLeft, row.height + 2 * kRoom};
-        const bool arrow = (page_ > 0 && !render::intersect(r, kUpField).empty()) ||
-                           (page_ + 1 < pages() && !render::intersect(r, kDownField).empty());
+        const bool arrow = !render::intersect(r, kUpField).empty() || !render::intersect(r, kDownField).empty();
         r.w = arrow ? kUpField.x - kFieldLeft : r.w;
         return r;
     };

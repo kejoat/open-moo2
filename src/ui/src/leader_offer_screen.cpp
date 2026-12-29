@@ -328,6 +328,12 @@ std::vector<render::Rect> LeaderOfferScreen::skill_rects() const {
 MarkFields LeaderOfferScreen::mark_fields() const {
     MarkFields out;
     if (state_ == LeaderOfferState::question) {
+        // The field of REJECT reaches over the rail behind it; the light has the button's own width (#2432).
+        constexpr std::int32_t kBefore = 1, kBehind = 6;
+        render::Rect reject = kLeaderOfferRejectField;
+        reject.x += kBefore;
+        reject.w -= kBefore + kBehind;
+        out.parts.push_back({.place = out.places.size(), .area = reject});
         out.add_button(kLeaderOfferRejectField);
         out.add_button(kLeaderOfferHireField);
         for (const render::Rect& line : skill_help_.open ? skill_rects() : std::vector<render::Rect>{}) {
