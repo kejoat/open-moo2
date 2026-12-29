@@ -257,6 +257,14 @@ TEST_CASE("run turns: a stopped run does not go on by itself with \"wait after e
     auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
     REQUIRE(map != nullptr);
     map->set_start_prompt(nullptr);
+    // The made-up bytes are random: nothing marked for the player, no colony a stranger could be at.
+    auto calm = std::make_shared<save::SaveFile>(*g.session.save);
+    calm->tail[save::kInterestingOffset - save::kTailOffset + static_cast<std::size_t>(g.session.viewer)] = 0;
+    for (auto& star : calm->stars) {
+        star.raw[0x38] = 0;
+    }
+    g.session.save = calm;
+    REQUIRE(app::quiet_turn(g.session, map->view()));
     g.session.run.active = true;
     g.session.run.limit = 1;
     g.session.run.done = 1;
