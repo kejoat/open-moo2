@@ -84,6 +84,7 @@ struct Player {
                 next->players[session.viewer].raw[kGovernment] = 2;
                 colony.raw[kFate] = 4;
                 colony.raw[kConqueredByte] |= 4;
+                colony.pop_job[0] |= 0x400;  // the same mark in the field the rules read
                 next->tail.at(kReports - save::kTailOffset) &= static_cast<std::uint8_t>(~(1U << session.viewer));
                 session.save = std::move(next);
                 return static_cast<std::uint16_t>(c);
