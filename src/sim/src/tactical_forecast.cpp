@@ -64,6 +64,20 @@ bool TacticalBattle::slot_reaches(int ship, int k, int target, bool is_stack) co
            target_legal(weapon, S.u16(ship, sf::weapon(k, sf::w_mods)), target, flag) != 0;
 }
 
+bool TacticalBattle::slot_has_shot(int k) const {
+    const int cur = s_.current;
+    if (k < 0 || k >= 8 || cur < 0 || cur >= count()) {
+        return false;
+    }
+    const RecordTable& S = ships();
+    const int weapon = S.i16(cur, sf::weapon(k, sf::w_id));
+    const int ammo = S.i16(cur, sf::weapon(k, sf::w_ammo));
+    const bool loaded = w_kind(weapon) == 2 ? ammo == 0 : ammo != 0;
+    return weapon != 0 && loaded &&
+           (S.u8(cur, sf::weapon(k, sf::w_shots)) != 0 ||
+            (S.u8(cur, sf::weapon(k, sf::w_fired)) == 1 && S.u8(cur, sf::weapon(k, sf::w_count)) != 0));
+}
+
 bool TacticalBattle::slot_would_fire(int k, int target, bool is_stack) const {
     const int cur = s_.current;
     if (k < 0 || k >= 8 || cur < 0 || cur >= count() || target < 0 ||
@@ -72,14 +86,7 @@ bool TacticalBattle::slot_would_fire(int k, int target, bool is_stack) const {
     }
     const RecordTable& S = ships();
     const int weapon = S.i16(cur, sf::weapon(k, sf::w_id));
-    if (weapon == 0 || S.i8(cur, sf::weapon(k, sf::w_state)) != 1) {
-        return false;
-    }
-    const int ammo = S.i16(cur, sf::weapon(k, sf::w_ammo));
-    const bool loaded = w_kind(weapon) == 2 ? ammo == 0 : ammo != 0;
-    const bool shots = S.u8(cur, sf::weapon(k, sf::w_shots)) != 0 ||
-                       (S.u8(cur, sf::weapon(k, sf::w_fired)) == 1 && S.u8(cur, sf::weapon(k, sf::w_count)) != 0);
-    if (!loaded || !shots) {
+    if (weapon == 0 || S.i8(cur, sf::weapon(k, sf::w_state)) != 1 || !slot_has_shot(k)) {
         return false;
     }
     const int flag = is_stack ? 1 : 0;

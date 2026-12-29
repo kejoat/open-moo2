@@ -110,7 +110,8 @@ ui::Transition question(Session& session, std::string text, const std::function<
     return box ? ui::Transition::push(std::move(box)) : yes();  // without the box the player gets what was asked for
 }
 
-// question() after a save that failed: YES loses what was played since the last one (#2341).
+// question() after a save that failed: YES loses what was played, or changed in the campaign editor, since the last one
+// (#2341).
 ui::Transition losing_question(Session& session, std::string text, const std::function<ui::Transition()>& yes,
                                const std::function<ui::Transition()>& no = {}) {
     auto box = question_box(session, std::move(text), yes, no, true, true);
@@ -435,7 +436,7 @@ ui::Transition quit_program(Session& session) {
     const std::string lost = save_open_editor(session);
     return lost.empty() || !session.assets
                ? ui::Transition::quit()
-               : question(session, render::utf8_to_font_text(lost), [] { return ui::Transition::quit(); });
+               : losing_question(session, render::utf8_to_font_text(lost), [] { return ui::Transition::quit(); });
 }
 
 // Quit: writes the auto-save first and asks when that fails.
@@ -491,10 +492,13 @@ std::unique_ptr<ui::Screen> close_program(const Options& options, Session& sessi
         OPENMOO2_LOG_ERROR(
             "app", "the campaign editor is not saved while the window is closed; the player is asked: {}", asks);
         if (asks) {
-            auto box = question_box(session, render::utf8_to_font_text(lost), [&options, &session, standing] {
-                auto next = close_running_game(options, session, true, standing);
-                return next ? ui::Transition::push(std::move(next)) : ui::Transition::quit();
-            });
+            auto box = question_box(
+                session, render::utf8_to_font_text(lost),
+                [&options, &session, standing] {
+                    auto next = close_running_game(options, session, true, standing);
+                    return next ? ui::Transition::push(std::move(next)) : ui::Transition::quit();
+                },
+                {}, true, true);
             if (box) {
                 return box;
             }
