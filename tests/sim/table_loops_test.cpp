@@ -6,13 +6,13 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <random>
 #include <string>
 #include <vector>
 
+#include "../work_time.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -152,14 +152,13 @@ TEST_CASE("galaxy generator: numbers that never come to an end give an error tha
         s.players = 2;
         s.races = picky(s.players);
         s.options.no_black_holes = c.no_black_holes;
-        const auto start = std::chrono::steady_clock::now();
-        const std::string error = outcome(c.change, s);
-        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+        std::string error;
+        const double took = test::worked_seconds_of([&] { error = outcome(c.change, s); });
         INFO(error);
         CHECK(error.find(c.table) != std::string::npos);
         CHECK(error.find("no end after") != std::string::npos);
-        INFO(took.count());
-        CHECK(took.count() < 60);  // seconds; a slow PC with a debug build
+        INFO(took);
+        CHECK(took < 60);  // seconds; a slow PC with a debug build
     }
 }
 

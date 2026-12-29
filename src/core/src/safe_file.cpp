@@ -40,7 +40,7 @@ std::atomic<std::uint64_t> room{kEnough};
 std::atomic<const std::filesystem::path*> room_only_for{nullptr};  // null = for every file
 
 // What InsteadOfWaiting puts in the place of the wait; null = nobody.
-std::atomic<const std::function<bool()>*> instead_of_waiting{nullptr};
+std::atomic<const std::function<bool(InsteadOfWaiting::Until)>*> instead_of_waiting{nullptr};
 // Who hears of every finished write (AfterEachWrite); null = nobody.
 std::atomic<const std::function<void(const std::filesystem::path&)>*> after_each_write{nullptr};
 void written(const std::filesystem::path& file) {
@@ -133,8 +133,8 @@ int sync_path(const std::filesystem::path& path, int flags) {
 }  // namespace
 
 bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
-    if (const std::function<bool()>* const next = instead_of_waiting.load(); next != nullptr) {
-        return (*next)();
+    if (const auto* const next = instead_of_waiting.load(); next != nullptr) {
+        return (*next)(until);
     }
     constexpr std::chrono::milliseconds kPause{50};
     if (std::chrono::steady_clock::now() >= until) {
@@ -374,7 +374,9 @@ DiskFullAfter::~DiskFullAfter() {
     room_only_for.store(nullptr);
 }
 
-InsteadOfWaiting::InsteadOfWaiting(std::function<bool()> next) : next_(std::move(next)) {
+InsteadOfWaiting::InsteadOfWaiting(std::function<bool()> next)
+    : InsteadOfWaiting([then = std::move(next)](Until) { return then(); }) {}
+InsteadOfWaiting::InsteadOfWaiting(std::function<bool(Until)> next) : next_(std::move(next)) {
     instead_of_waiting.store(&next_);
 }
 InsteadOfWaiting::~InsteadOfWaiting() {

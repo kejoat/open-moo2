@@ -9,7 +9,7 @@ include(Catch)
 file(GLOB_RECURSE OPENMOO2_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
 # quiet_crt_dialogs.cpp: no assertion or abort message boxes from Windows debug builds (tests run unattended).
 add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES} quiet_crt_dialogs.cpp stack_report.cpp stack_depth.cpp
-               log_reset.cpp missing_nebulae.cpp)
+               log_reset.cpp missing_nebulae.cpp work_time.cpp)
 # Link every module library that exists (modules register themselves in the global property).
 get_property(OPENMOO2_MODULES GLOBAL PROPERTY OPENMOO2_MODULE_TARGETS)
 target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2WithMain)
@@ -74,7 +74,7 @@ set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${CMAKE_CURRENT_BINAR
 add_test(NAME silent_environment
          COMMAND "${CMAKE_COMMAND}" "-DCTEST=${CMAKE_CTEST_COMMAND}" "-DBUILD=${CMAKE_CURRENT_BINARY_DIR}" "-DCONFIG=$<CONFIG>"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/silent_env.cmake")
-set_tests_properties(silent_environment PROPERTIES TIMEOUT 120)
+set_tests_properties(silent_environment PROPERTIES TIMEOUT 600)
 
 # A small program of its own with the tests of core and of the readers of files, the player's own pictures among them
 # (#1401). The server builds it with the preset windows-checked beside its complete debug build, because MSVC once
@@ -114,7 +114,7 @@ if(Python3_FOUND)
         add_test(NAME build_script_vcpkg COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
                  -s "${PROJECT_SOURCE_DIR}/scripts/ci" -p test_vcpkg_commit.py)
         set_tests_properties(build_script build_script_functions build_script_vcpkg PROPERTIES
-                             TIMEOUT 180 FAIL_REGULAR_EXPRESSION "skipped=;Ran 0 tests")
+                             TIMEOUT 900 FAIL_REGULAR_EXPRESSION "skipped=;Ran 0 tests")
     endif()
 else()
     message(WARNING "Python 3 not found: the layer_check test is not registered (CI runs the script itself)")
@@ -123,12 +123,14 @@ endif()
 # Every start of the program names the rule tables of these sources: from a build folder elsewhere it would find those of
 # another checkout, and a test would say something about that one.
 set(OPENMOO2_OWN_RULES "${PROJECT_SOURCE_DIR}/data/rules")
+# The time limits below only end a program that hangs: on a busy machine a debug build takes ten seconds to its first
+# picture and a minute for a crash report (#2435).
 # Starts the real programs headless for a few frames and checks they exit with 0 (Classic and Modern, no window on the
 # desktop, no sound).
 foreach(mode classic modern)
     add_test(NAME smoke_openmoo2_${mode}
              COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --frames 5 --${mode} --window 1280x960 --log warn --skip-intro --mute)
-    set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 60)
+    set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 600)
 endforeach()
 # Scripted input end to end through the real program: Escape at tick 2 ends the test picture after the tick-1 shot.
 # --frames is far beyond that: the run has to be ended by the key, not by the number of frames (#1549).
@@ -139,7 +141,7 @@ add_test(NAME smoke_openmoo2_input_script
                  -- $<TARGET_FILE:openmoo2> --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --log app=info
                  --frames 2000 --window 640x480 --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt"
                  --snap-at 1 "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
-set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 60)
+set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 600)
 # A configuration file in the old encoding of Windows, with an umlaut in a folder's name, does not keep the program from
 # starting (#1045).
 string(ASCII 252 OPENMOO2_OLD_UMLAUT)
@@ -148,12 +150,12 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/smoke-old-encoding.ini"
 add_test(NAME smoke_openmoo2_old_encoding
          COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --log warn --frames 3 --window 640x480
                  --settings "${CMAKE_CURRENT_BINARY_DIR}/smoke-old-encoding.ini")
-set_tests_properties(smoke_openmoo2_old_encoding PROPERTIES TIMEOUT 60)
+set_tests_properties(smoke_openmoo2_old_encoding PROPERTIES TIMEOUT 600)
 # First start (#292): a headless start without game data never opens the import screen (its log line would show);
 # --import-screen opens it on request, draws it and writes the picture, with a data folder that does not exist yet.
 add_test(NAME smoke_openmoo2_no_import_screen_headless
          COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --frames 3 --window 640x480 --log app=info)
-set_tests_properties(smoke_openmoo2_no_import_screen_headless PROPERTIES TIMEOUT 60
+set_tests_properties(smoke_openmoo2_no_import_screen_headless PROPERTIES TIMEOUT 600
                      FAIL_REGULAR_EXPRESSION "import screen: data folder")
 # The line waited for comes after the window, the drawing and the picture; the picture has to be there (#1549).
 add_test(NAME smoke_openmoo2_import_screen_on_request
@@ -162,26 +164,26 @@ add_test(NAME smoke_openmoo2_import_screen_on_request
                  -- $<TARGET_FILE:openmoo2> --rules "${OPENMOO2_OWN_RULES}" --headless --mute --import-screen
                  --import-source "${CMAKE_CURRENT_BINARY_DIR}/no-such-game" --data "${CMAKE_CURRENT_BINARY_DIR}/import-screen-data"
                  --language de --frames 3 --window 640x480 --snap "${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" --log app=info)
-set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 60)
+set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 600)
 # The documented way to a crash report (#451): report and small log are written, without folders.
 add_test(NAME smoke_openmoo2_test_crash
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DRULES=${OPENMOO2_OWN_RULES}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/test-crash"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/crash_option.cmake")
-set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 90)
+set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 3000)  # five programs, 600 s each
 # Test runs never touch the player's folders (#556): the program with a made-up user folder.
 add_test(NAME smoke_openmoo2_player_folders
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DRULES=${OPENMOO2_OWN_RULES}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/player-folders"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/player_folders.cmake")
 # The test takes about 5 s; the limit is for a computer that is very busy (player_folders.cmake).
-set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 240)
+set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 900)
 add_test(NAME smoke_openmoo2_viewer_help
          COMMAND "${CMAKE_COMMAND}" "-DEXPECT=--compose" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
                  -- $<TARGET_FILE:openmoo2-viewer> --help)
-set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES TIMEOUT 60)
+set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES TIMEOUT 600)
 add_test(NAME smoke_openmoo2_tool
          COMMAND "${CMAKE_COMMAND}" "-DEXPECT=\"ok\": true" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
                  -- $<TARGET_FILE:openmoo2-tool> --json version show)
-set_tests_properties(smoke_openmoo2_tool PROPERTIES TIMEOUT 60)
+set_tests_properties(smoke_openmoo2_tool PROPERTIES TIMEOUT 600)
 
 # The long tests among those added by name here get their COST too (those of Catch2 get it above, at test time).
 include("${CMAKE_CURRENT_SOURCE_DIR}/test_costs.cmake")

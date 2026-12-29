@@ -16,6 +16,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <thread>
@@ -759,12 +760,9 @@ TEST_CASE("own sounds: a file that is held for a moment is waited for, all toget
         if (!held.holds()) {
             SKIP("this user may read everything");
         }
-        std::thread other([&held] {
-            std::this_thread::sleep_for(200ms);
-            held.release();
-        });
+        const test::LetGoAtFirstWait lets_go(held);
         const app::FoundSounds found = app::find_own_sounds(p.options, p.session);
-        other.join();
+        CHECK(lets_go.waits() >= 1);
         CHECK(found.sounds);
         CHECK_FALSE(found.held);
     }
@@ -775,15 +773,22 @@ TEST_CASE("own sounds: a file that is held for a moment is waited for, all toget
         write(file, test::wav({}));
         all.push_back(std::make_unique<test::HeldFile>(file));
     }
-    auto start = std::chrono::steady_clock::now();
-    app::FoundSounds found = app::find_own_sounds(p.options, p.session);
-    CHECK(std::chrono::steady_clock::now() - start < 2500ms);
-    CHECK_FALSE(found.sounds);
-    CHECK(found.held);
-    start = std::chrono::steady_clock::now();
-    found = app::find_own_sounds(p.options, p.session, 0ms);  // while the game runs
-    CHECK(std::chrono::steady_clock::now() - start < 500ms);
-    CHECK(found.held);
+    app::FoundSounds found;
+    std::set<InsteadOfWaiting::Until> ends;  // of the waits the program begins: one for all files (#2435)
+    {
+        const InsteadOfWaiting at_once([&ends](InsteadOfWaiting::Until until) {
+            ends.insert(until);
+            return false;
+        });
+        found = app::find_own_sounds(p.options, p.session);
+        CHECK(ends.size() == 1);
+        CHECK_FALSE(found.sounds);
+        CHECK(found.held);
+        ends.clear();
+        found = app::find_own_sounds(p.options, p.session, 0ms);  // while the game runs
+        CHECK(ends.empty());
+        CHECK(found.held);
+    }
     CHECK_FALSE(app::take_refused_sound());  // nothing is wrong with them
     all.clear();
     found = app::find_own_sounds(p.options, p.session, 0ms);

@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -26,6 +25,7 @@
 #include "../new_game_input.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "../ui/lost_press.hpp"
+#include "../work_time.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -1447,9 +1447,9 @@ TEST_CASE("replay: a recording is held to the game it belongs to (#1116)", "[app
         return r;
     };
     CHECK_FALSE(app::parse_replay(app::encode_replay(many(20'001, {}), good->end)).has_value());
-    const auto begun = std::chrono::steady_clock::now();
+    const double begun = test::worked_seconds();
     const auto player = watch(p->s, many(19'000, {0, 0}));
-    CHECK(std::chrono::steady_clock::now() - begun < std::chrono::seconds(20));  // generous: also with sanitizers
+    CHECK(test::worked_seconds() - begun < 20.0);  // generous: also with sanitizers
     player->aim(1);
     CHECK_FALSE(player->play_on());  // the first of them holds no game: a stop with a sentence
     CHECK_FALSE(player->problem().empty());
