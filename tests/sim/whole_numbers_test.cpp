@@ -374,3 +374,30 @@ TEST_CASE("whole numbers: a computer empire counts 256 transports and colony shi
         }
     }
 }
+
+// What the monsters page of the website says about the levels (#2329), asked of the routine itself.
+TEST_CASE("rules pages: on the second hardest level a person counts one and a half times for the invaders",
+          "[sim][invaders]") {
+    const auto rules = rules_of(true);
+    // How many of 1000 draws hit the person: 100 people beside computer empires of 40 (spared) and 100.
+    const auto person = [&rules](int level) {
+        const std::array<int, 3> people{100, 40, 100};
+        int hits = 0;
+        for (int k = 0; k < 1000; ++k) {
+            auto t = std::make_unique<TurnState>();
+            t->num_players = 3;
+            t->difficulty = level;
+            t->rng.set_seed(static_cast<std::uint32_t>(k + 1) * 7919U);
+            t->players.w8(0, 0x28, 100);
+            for (int p = 0; p < 3; ++p) {
+                t->players.w16(p, kPeople, people[static_cast<std::size_t>(p)]);
+            }
+            hits += invader_victim(*t, rules->small.invaders) == 0 ? 1 : 0;
+        }
+        return hits;
+    };
+    CHECK(person(2) > 450);  // equal weights: the squares of 60 and 60
+    CHECK(person(2) < 550);
+    CHECK(person(3) > 720);  // 150 people count: the squares of 110 and 60, 77 of 100
+    CHECK(person(3) < 820);
+}
