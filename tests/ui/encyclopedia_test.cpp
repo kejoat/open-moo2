@@ -78,6 +78,7 @@ TEST_CASE("encyclopedia: a divided word has one hyphen, at the end of its line (
     }
     auto b = std::make_shared<ui::Book>();
     b->pages = {{.area = Area::rules, .name = "A", .key = "A", .text = marked}};
+    b->pages[0].name.assign(30, 'A');  // it makes the list so wide that a line of the page does not end with a word
     ui::EncyclopediaScreen s(art, b, Language::german, 0);
     for (const std::int32_t width : {640, 960, 1280}) {
         s.set_canvas_width(width);
@@ -230,12 +231,146 @@ TEST_CASE("encyclopedia: the parts stand inside the canvas, wider with it", "[ui
         CHECK(l.panel.rect().x >= 0);
         CHECK(l.panel.rect().x + l.panel.rect().w <= width);
         CHECK(l.list.x + l.list.w < l.page.x);
-        CHECK(l.page.x + l.page.w <= l.page_bar.x);
+        CHECK(std::max(l.page.x + l.page.w, l.side.x + l.side.w) <= l.page_bar.x);
         CHECK(l.page_bar.x + l.page_bar.w < width);
         CHECK(l.page.y + l.page.h <= l.back.y);
         CHECK(l.back.x + l.back.w < l.tree.x);
         CHECK(l.page.w >= 300);
     }
+}
+
+// The owner's window has 1280x540 (21:9), a 16:9 one 960x540, the original's 640x480.
+TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list stands at the outer edge (#2411)",
+          "[ui][book][wide]") {
+    const auto right = [](const render::Rect& r) { return r.x + r.w; };
+    const auto bottom = [](const render::Rect& r) { return r.y + r.h; };
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{960, 540},
+                                      render::Size{1138, 480}, render::Size{1280, 540}, render::Size{1280, 720}}) {
+        const ui::EncyclopediaLayout l = ui::encyclopedia_layout(canvas);
+        CAPTURE(canvas.w, canvas.h);
+        const render::Rect field = l.panel.list();
+        CHECK(l.entry_bar.x - field.x < 10);
+        CHECK(right(l.entry_bar) < l.list.x);
+        CHECK(l.search.x == l.list.x);
+        CHECK(bottom(l.search) < l.list.y);
+        // Nothing is left empty: list and page end at the bottom, the last column at the bar of the page.
+        CHECK(bottom(field) - bottom(l.list) < 4 + ui::kBookRow);
+        CHECK(bottom(field) - bottom(l.page) < 6 + ui::kBookLine);
+        const render::Rect& last = l.side.w > 0 ? l.side : l.page;
+        CHECK(l.page_bar.x - right(last) == 8);
+        CHECK(right(field) - right(l.page_bar) == 4);
+        // The areas stand in one row above everything, beside each other.
+        for (std::size_t a = 0; a < ui::kBookAreaCount; ++a) {
+            CHECK(l.areas[a].y == l.areas[0].y);
+            CHECK(bottom(l.areas[a]) < l.search.y);
+            CHECK(right(l.areas[a]) <= right(field));
+            CHECK((a == 0 || l.areas[a].x == right(l.areas[a - 1])));
+        }
+        // A third column where there is room for it, and lines that are not too long.
+        CHECK((l.side.w > 0) == (canvas.w > 640));
+        if (l.side.w > 0) {
+            CHECK(l.side.x > right(l.page));
+            CHECK(l.side.w >= 200);
+            CHECK(l.page.w <= 560);
+        }
+    }
+    // The list is as wide as the longest name, but never the greater part of the window.
+    ui::BookMeasures words;
+    words.name = 140;
+    CHECK(ui::encyclopedia_layout({1280, 540}, words).list.w == 142);
+    words.name = 5000;
+    CHECK(ui::encyclopedia_layout({1280, 540}, words).list.w < 320);
+    CHECK(ui::encyclopedia_layout({640, 480}, words).page.w >= 300);
+    // Words of a language that need more room go on in a second row, and everything below moves down.
+    words.areas.fill(120);
+    const ui::EncyclopediaLayout two = ui::encyclopedia_layout({640, 480}, words);
+    CHECK(two.areas.back().y > two.areas.front().y);
+    CHECK(right(two.areas[3]) <= right(two.panel.list()));
+    CHECK(two.search.y > bottom(two.areas.back()));
+    CHECK(bottom(two.list) <= bottom(two.panel.list()));
+}
+
+namespace {
+
+// Letters of 6 pixels and nothing else.
+std::shared_ptr<ui::MetalArt> plain_art() {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 7;
+        face.advance.fill(6);
+    }
+    auto art = std::make_shared<ui::MetalArt>();
+    art->fonts = std::move(fonts);
+    return art;
+}
+
+// A page with a picture of 100x100 in one colour and so many links, and a long name in another area.
+constexpr std::uint8_t kPictureColour = 77;
+std::shared_ptr<const ui::Book> pictured(std::size_t links) {
+    auto sprite = std::make_shared<render::Sprite>();
+    sprite->size = {100, 100};
+    sprite->coding = render::Sprite::Coding::raw;
+    sprite->bytes.assign(std::size_t{100} * 100, kPictureColour);
+    auto b = std::make_shared<ui::Book>();
+    b->pages.resize(2);
+    b->pages[0].name = "Alpha";
+    b->pages[0].text = "Text";
+    b->pages[0].picture = sprite;
+    b->pages[1].area = Area::races;
+    b->pages[1].name = std::string(25, 'A');
+    b->pages[0].links.assign(links, ui::BookLink{.label = "Link", .page = 1});
+    return b;
+}
+
+// How many pixels of the window show the picture.
+std::ptrdiff_t shown_pixels(ui::EncyclopediaScreen& s, render::Size canvas) {
+    s.set_canvas(canvas);
+    ui::Surface surface;
+    surface.set_size(canvas);
+    s.draw(surface);
+    return std::ranges::count(surface.pixels().pixels(), kPictureColour);
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia: the picture is larger where there is room, the links stand beside the text (#2411)",
+          "[ui][book][wide]") {
+    ui::EncyclopediaScreen few(plain_art(), pictured(2), Language::english, 0);
+    CHECK(few.layout().list.w >= 25 * 6);  // made for the longest name of all areas, whichever is open
+    CHECK(shown_pixels(few, {640, 480}) == 100 * 100);
+    REQUIRE(few.link_rect(0));
+    CHECK(few.link_rect(0)->x == few.layout().page.x);  // on the page
+    CHECK(shown_pixels(few, {1280, 540}) == 200 * 200);
+    CHECK(few.picture_factor() == 2);
+    REQUIRE(few.link_rect(1));
+    CHECK(few.link_rect(1)->x == few.layout().side.x);
+    CHECK(few.link_rect(1)->y > few.layout().side.y + 200);
+    const std::int32_t list = few.layout().list.w;
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {few.link_rect(1)->x + 20, few.link_rect(1)->y + 3};
+    few.handle(click);
+    CHECK(few.page() == 1);
+    CHECK(few.area() == Area::races);
+    CHECK(few.layout().list.w == list);
+    // Many links: the picture keeps its size, so that they are in sight without scrolling.
+    ui::EncyclopediaScreen many(plain_art(), pictured(20), Language::english, 0);
+    CHECK(shown_pixels(many, {1280, 540}) == 100 * 100);
+    CHECK(many.link_rect(19));
+}
+
+TEST_CASE("encyclopedia: the areas stand in a row, so left and right go through them, too (#2411)",
+          "[ui][book][mark]") {
+    using ui::Key;
+    auto made = std::make_unique<ui::EncyclopediaScreen>(nullptr, book(), Language::english);
+    const auto& s = *made;
+    test::KeyWalk walk(std::move(made));
+    walk.press({Key::tab});  // the first page has no links
+    REQUIRE(s.part() == ui::EncyclopediaScreen::BookPart::chapters);
+    walk.press({Key::right, Key::right, Key::left, Key::enter});
+    CHECK(s.area() == Area::buildings);
+    CHECK_FALSE(walk.stack.finished());
 }
 
 TEST_CASE("encyclopedia: H on the map and over a help box, not with the switch off", "[ui][book][keys]") {
