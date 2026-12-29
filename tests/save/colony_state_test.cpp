@@ -87,7 +87,7 @@ save::SaveFile parsed(const save::Bytes& bytes) {
 
 TEST_CASE("colony view: the fields the colony screen shows", "[save][colony]") {
     const save::SaveFile s = parsed(colony_save());
-    auto v = save::to_colony_view(s, kColony, 0, "test");
+    auto v = save::to_colony_view(s, kColony, 0, {}, "test");
     REQUIRE(v);
     CHECK(v->colony == kColony);
     CHECK(v->owner == 0);
@@ -119,7 +119,7 @@ TEST_CASE("colony view: the fields the colony screen shows", "[save][colony]") {
     CHECK(v->replicated == 5);
     CHECK(v->industry_taxed == 300);
     // another viewer sees the officer slot of its own player
-    auto other = save::to_colony_view(s, kColony, 1, "test");
+    auto other = save::to_colony_view(s, kColony, 1, {}, "test");
     REQUIRE(other);
     CHECK(other->officer_assigned);
 }
@@ -129,7 +129,7 @@ TEST_CASE("colony view: damaged records are errors with the offset and value", "
     {
         save::Bytes b = colony_save();
         b[c + save::kColonyPlanetTypeOffset] = 10;
-        auto v = save::to_colony_view(parsed(b), kColony, 0, "test");
+        auto v = save::to_colony_view(parsed(b), kColony, 0, {}, "test");
         REQUIRE_FALSE(v);
         CHECK(v.error().message.find("planet type value 10") != std::string::npos);
         CHECK(v.error().offset == c + save::kColonyPlanetTypeOffset);
@@ -137,25 +137,25 @@ TEST_CASE("colony view: damaged records are errors with the offset and value", "
     {
         save::Bytes b = colony_save();
         b[c + save::kColonyPopulationOffset] = 43;
-        auto v = save::to_colony_view(parsed(b), kColony, 0, "test");
+        auto v = save::to_colony_view(parsed(b), kColony, 0, {}, "test");
         REQUIRE_FALSE(v);
         CHECK(v.error().message.find("population value 43") != std::string::npos);
     }
     {
         save::Bytes b = colony_save();
         b[save::kPlayerOffset + save::kPlayerRaceOffset] = 13;
-        auto v = save::to_colony_view(parsed(b), kColony, 0, "test");
+        auto v = save::to_colony_view(parsed(b), kColony, 0, {}, "test");
         REQUIRE_FALSE(v);
         CHECK(v.error().message.find("race value 13") != std::string::npos);
     }
     {
         save::Bytes b = colony_save();
         b[c] = save::kColonyFreeOwner;
-        auto v = save::to_colony_view(parsed(b), kColony, 0, "test");
+        auto v = save::to_colony_view(parsed(b), kColony, 0, {}, "test");
         REQUIRE_FALSE(v);
         CHECK(v.error().message.find("colony slot 3 is free") != std::string::npos);
     }
-    CHECK_FALSE(save::to_colony_view(parsed(colony_save()), 999, 0, "test"));
+    CHECK_FALSE(save::to_colony_view(parsed(colony_save()), 999, 0, {}, "test"));
 }
 
 TEST_CASE("star system view: the orbit slots with their colonies", "[save][colony]") {
@@ -283,6 +283,16 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
 
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test", {}));
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test", {}));
+}
+
+TEST_CASE("colony view: the icon rows split by the whole net value as the options say (#2254)", "[save][colony]") {
+    for (const bool on : {false, true}) {
+        sim::ViewOptions options;
+        options.whole_net = on;
+        const auto v = save::to_colony_view(parsed(colony_save()), kColony, 0, options, "test");
+        REQUIRE(v);
+        CHECK(v->whole_net == on);
+    }
 }
 
 TEST_CASE("colony panel view: an outpost on a built planet keeps its old picture without the switch (#2256)",

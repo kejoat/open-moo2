@@ -50,7 +50,7 @@ constexpr std::uint32_t kPopConquered = 0x400;
 }  // namespace
 
 Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::uint16_t colony, sim::PlayerId viewer,
-                                                    std::string_view name) {
+                                                    const sim::ViewOptions& options, std::string_view name) {
     const std::size_t base = kColonyOffset + static_cast<std::size_t>(colony) * kColonySize;
     if (colony >= save.colonies.size() || !save.colonies[colony].used()) {
         return Unexpected{error(
@@ -83,6 +83,7 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     v.star = planet.star;
     v.orbit = planet.orbit;
     v.planet_type = raw[kColonyPlanetTypeOffset];
+    v.whole_net = options.whole_net;
     v.scenery = planet.scenery;
     if (v.planet_type > kMaxPlanetType) {
         return Unexpected{

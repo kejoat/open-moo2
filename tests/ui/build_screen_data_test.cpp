@@ -233,7 +233,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                                                    static_cast<std::uint16_t>(colony), save_path);
             REQUIRE(view);
             auto colony_view =
-                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, save_path);
+                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, {}, save_path);
             REQUIRE(colony_view);
             auto art = ui::load_build_screen_art(assets, *colony_view, *view);
             REQUIRE(art);
@@ -369,7 +369,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                                                    static_cast<std::uint16_t>(colony), save_path);
             REQUIRE(view);
             auto colony_view =
-                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, save_path);
+                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, {}, save_path);
             REQUIRE(colony_view);
             auto art = ui::load_build_screen_art(assets, *colony_view, *view, from_list);
             REQUIRE(art);
@@ -395,7 +395,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
                                                    static_cast<std::uint16_t>(colony), save_path);
             REQUIRE(view);
             auto colony_view =
-                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, save_path);
+                save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, {}, save_path);
             REQUIRE(colony_view);
             auto art = ui::load_build_screen_art(assets, *colony_view, *view);
             REQUIRE(art);

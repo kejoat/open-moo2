@@ -152,7 +152,7 @@ std::string morale_text(Lines out, const sim::MoraleBreakdown& m) {
     out.percent(m.tech, out.tech(kTechMorale));
     out.percent(m.building31, out.building(31));
     out.percent(m.leader, out.word(kRLeader));
-    out.total(std::format("{:+d}%", 5 * m.total()), kRMoraleTotal);
+    out.total(std::format("{:+d}%", 5 * m.counted()), kRMoraleTotal);
     return out.take();
 }
 

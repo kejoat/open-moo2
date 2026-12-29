@@ -79,9 +79,8 @@
 //     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
 //     Without a switch, only in campaigns with a locked treaty: the total war after a refused ruling waits (#2308).
 //  15 2026-12-29, only a mod's numbers can reach it, 1.31's tables give the same turns (#2258, #2260): a better climate
-//  counts
-//     the food of the planet's own climate also on a shielded radiated planet; a planet's food and a colony's morale stop
-//     at the ends of their byte.
+//     counts the food of the planet's own climate also on a shielded radiated planet; a planet's food and a colony's
+//     morale stop at the ends of their byte. (13 and 14 are the numbers of batches 157 and 158.)
 #include <cstdint>
 
 namespace openmoo2::sim {
