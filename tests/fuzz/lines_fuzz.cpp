@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target for the readers of lines and small files (#1045): what waits in a save (turn, windows, notes, log,
-// build items, exploring ships, what an order of this turn has changed), the sidecar, and the program's own small
-// files. The first byte chooses the reader. What a reader takes, its writer writes so that it reads the same again.
-// Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_lines <corpus dir>
-// Seeds: py -3 -I tests/fuzz/make_reader_seeds.py
+// build items, exploring ships, records of the empires, what an order of this turn has changed), the sidecar, and the
+// program's own small files. The first byte chooses the reader. What a reader takes, its writer writes so that it reads
+// the same again. Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_lines
+// <corpus dir> Seeds: py -3 -I tests/fuzz/make_reader_seeds.py
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +28,7 @@
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/last_race.hpp"
 
@@ -160,6 +161,19 @@ void before_orders(const Lines& lines) {
     }
 }
 
+// The records of the empires (#2416): the turns rise, and what is written reads the same.
+void empire_records(const Lines& lines) {
+    const sim::EmpireRecords read = sim::records_from_lines(lines);
+    for (const sim::EmpireRecord& r : read) {
+        must(r.turns.size() <= sim::kMostRecordTurns && (!r.empty() || r == sim::EmpireRecord{}));
+        for (std::size_t i = 0; i + 1 < r.turns.size(); ++i) {
+            must(r.turns[i].turn < r.turns[i + 1].turn);
+        }
+    }
+    std::size_t skipped = 0;
+    must(sim::records_from_lines(sim::record_lines(read), &skipped) == read && skipped == 0);
+}
+
 void sidecar(std::string_view text) {
     const auto read = save::parse_sidecar(text, "fuzz.openmoo2");
     if (!read) {
@@ -194,7 +208,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const std::span<const std::uint8_t> bytes(data + 1, size - 1);
     const std::string text(bytes.begin(), bytes.end());
-    switch (data[0] % 10) {
+    switch (data[0] % 11) {
         case 0:
             waiting_turn(lines_of(text));
             break;
@@ -222,8 +236,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         case 8:
             person_numbers(lines_of(text));
             break;
-        default:
+        case 9:
             before_orders(lines_of(text));
+            break;
+        default:
+            empire_records(lines_of(text));
             break;
     }
     return 0;
