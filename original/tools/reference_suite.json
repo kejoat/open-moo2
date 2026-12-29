@@ -19,7 +19,17 @@
    "id": "tutorial",
    "why": "the tutorial played by its guide to both endings, and every fault once found in the guide (#532). It takes the recommended preset, so every new repair of that preset can change its course: this run belongs to the local checks of such a batch, the CI has no game data",
    "tests": [
-    "[tutorial][data]"
+    "[tutorial][data]~\"tutorial places*\""
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game"
+   }
+  },
+  {
+   "id": "tutorial-places",
+   "why": "where the guide's boxes and marks stand, at every size of the picture: the other half of the tutorial's tests, apart so that no run comes near the time limit of the comparison (#2295)",
+   "tests": [
+    "tutorial places*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game"
