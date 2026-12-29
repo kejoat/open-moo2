@@ -23,6 +23,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/growing_box.hpp"
@@ -260,17 +261,23 @@ int star_of_leader_offer(const Session& session) {
     }
     const save::SaveFile& game = *session.save;
     int colony = -1;
-    // The capital, else one of the empire's colonies. The original draws that one (0xC5F5C); here the last one stands
-    // for it, for a window must not change the game's random numbers.
+    // The capital, else one of the empire's colonies by lot (0xC5F5C): the last one whose draw is a 1. A copy of the
+    // generator tells which, for the same draws are made in the game when the offer is answered (#1399).
+    sim::Rng rng(game.header.rng_seed);
+    std::uint32_t own = 0;
     for (std::size_t c = 0; c < game.colonies.size(); ++c) {
         if (game.colonies[c].owner != session.viewer) {
             continue;
         }
-        colony = static_cast<int>(c);
         if (game.colonies[c].raw[kCapital] != 0) {
+            colony = static_cast<int>(c);
             break;
         }
+        if (rng.rnd(++own) == 1) {
+            colony = static_cast<int>(c);
+        }
     }
+    // The number of the colony is taken for that of a planet, as in the original (seen there 2026-12-29, #2277).
     return colony < 0 || static_cast<std::size_t>(colony) >= game.planets.size()
                ? -1
                : game.planets[static_cast<std::size_t>(colony)].star;

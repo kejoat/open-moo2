@@ -7570,6 +7570,15 @@
 						"en": "Marked as without effect in the Remake, where the map never moved; the text says so.",
 						"de": "Als wirkungslos im Remake gekennzeichnet, wo sich die Karte nie bewegt hat; der Text sagt es."
 					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "changed",
+					"issue": 2277,
+					"note": {
+						"en": "Seen in the original: when a leader offers to join, the map really goes to a star that has nothing to do with them, because the number of a colony is taken for the number of a planet. Classic without this repair does the same, now also for an empire without a capitol.",
+						"de": "Im Original gesehen: Wenn ein Anführer sich anbietet, geht die Karte wirklich zu einem Stern, der nichts mit ihm zu tun hat, weil die Nummer einer Kolonie für die eines Planeten gehalten wird. Classic ohne diese Reparatur macht es genauso, jetzt auch bei einem Reich ohne Kapitol."
+					}
 				}
 			]
 		},

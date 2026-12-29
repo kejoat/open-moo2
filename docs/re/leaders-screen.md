@@ -368,7 +368,25 @@ edition, *verified*): 0x10E2F calls 0x7AB13 at the end of loading, which copies 
 then holds them. The remake does the same in both modes (`save::set_leader_titles`, #269), so every place that shows a leader has them. The skill texts and all messages are in the language of the data.
 
 **Draws of the offer** (*verified* 2026-12-26, generator read in the running original, #1399): every opening of the box that offers a leader draws `rnd(1)` to `rnd(n)` for the n colonies of an
-empire without a capitol, here as after a turn. The number of the colony is then taken for a planet's to find the star (*static*, 0xC7ADA); nothing of it is seen.
+empire without a capitol, here as after a turn. The number of the colony is then taken for a planet's to find the star (0xC7ADA).
+
+**The star of the offer after a turn** (*verified* 2026-12-29, 1.31 English, #2277): with a zoomed map this can be seen, for the map goes to the star of the window ([`game-menu.md`](game-menu.md) "Windows that move the map").
+Ten cases from recorded games, map zoomed in to scale 10, corner of the map (0x19198C, 0x191990) and star of the window (0x17B1AC) read while the box stood there:
+
+| Empire | Capital's colony, its star | Star of the planet with the colony's number | Map before | Map under the box |
+|---|---|---|---|---|
+| capitol, both stars in sight | 2, star 7 at 334,124 | star 2 at 77,109 | corner 19,49 | corner 0,0: star 2 (star 7 would give 81,0) |
+| the same, star 2 out of sight, growing boxes off | the same | the same | 99,1 | stays, although star 7 is in sight |
+| the same, growing boxes on | the same | the same | 99,1 | 0,0 |
+| capitol, a large galaxy | 1, star 7 at 950,105 | star 0 at 634,398 | 200,98 | 381,198: star 0 in the middle |
+| capitol, another game | 3, star 17 at 41,453 | star 3 at 499,198 | 198,1 | 246,0: star 3 |
+| no capitol, 4 colonies | the first by lot | star 0 at 441,365 | 1,1 | 188,165: star 0 |
+| no capitol, 7 colonies | the second by lot | star 2 at 480,68 | 1,1 | 227,0: star 2 |
+| no capitol, 5 colonies | the fourth by lot | star 7 at 266,208 | 99,1 | 13,8: star 7 |
+| no capitol, 2 colonies | the second by lot | star 7 at 266,208 | 1,1 and 99,1 | 13,8: star 7 |
+| no capitol, 5 colonies, map not zoomed | the second by lot | star 3 | the whole galaxy | the window has star 3 |
+
+The lot: of the draws `rnd(1)` to `rnd(n)` the last one that gives 1 names the colony (0xC5F5C). Counted back from the generator while the box stood there, the draws give the colony seen in all five.
 
 ## Open
 
