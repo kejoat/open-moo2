@@ -6,7 +6,9 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -339,6 +341,36 @@ TEST_CASE("council screen: an accepted ruling of the elected human starts the ce
     CHECK(f.calls == 1);
     CHECK(f.answer == 0);
     CHECK(with_voters.state().ceremony_step == 2);  // no figure after the last one while the picture fades out (#617)
+}
+
+// Another computer waits for his vote: it hears of it when it is settled, not after the last figure has spoken.
+TEST_CASE("council screen: the vote is told once, as soon as nothing changes it any more (#2388)", "[ui][council]") {
+    const auto run = [](int winner, const std::string& keys) {
+        Fixture f;
+        sim::CouncilOutcome outcome;
+        outcome.winner = winner;
+        outcome.ceremony = {4, 9, 0};
+        auto screen = f.make(outcome);
+        f.art->ceremony_text.assign(ui::kCeremonyMessages, "c");
+        screen.set_remake(true);
+        std::vector<std::string> told;  // when: the stage that stood there, and what
+        screen.set_settled([&](int vote, int answer) {
+            told.push_back(std::format("{} {} {}", static_cast<int>(screen.state().stage), vote, answer));
+        });
+        std::size_t next = 0;
+        for (int n = 0; n < 40 && f.calls == 0; ++n) {
+            screen.handle(screen.reads_on() ? click() : digit(keys.at(next++)));
+        }
+        CHECK(f.calls == 1);  // the end comes as always
+        return told;
+    };
+    const auto at = [](ui::CouncilStage stage) { return static_cast<int>(stage); };
+    using Told = std::vector<std::string>;
+    // He is elected and accepts: before the ceremony.
+    CHECK(run(0, "11") == Told{std::format("{} 0 0", at(ui::CouncilStage::answer_menu))});
+    CHECK(run(1, "22") == Told{std::format("{} 1 1", at(ui::CouncilStage::answer_menu))});
+    // Nobody is elected: with his vote.
+    CHECK(run(-1, "3") == Told{std::format("{} 2 0", at(ui::CouncilStage::vote_cast))});
 }
 
 TEST_CASE("council screen: without ceremony texts, or when another empire was elected, accepting ends the meeting",

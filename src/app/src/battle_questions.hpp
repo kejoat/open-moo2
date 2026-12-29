@@ -35,9 +35,10 @@ namespace openmoo2::app {
 // buildings there are, never which ones (#2386).
 struct ColonyTold {
     int buildings = 0;
-    int shield = -1;                                     // the building number of its best planetary shield, -1 = none
-    int job = 0;                                         // the work of the first colonist
-    bool better_tanks = false, better_infantry = false;  // of the defender
+    int shield = -1;  // the building number of its best planetary shield, -1 = none
+    int job = 0;      // the work of the first colonist, 0 without people
+    // Of the defender; false for troops that are not there.
+    bool better_tanks = false, better_infantry = false;
     friend bool operator==(const ColonyTold&, const ColonyTold&) = default;
 };
 [[nodiscard]] ColonyTold colony_told(const sim::EconomyState& tables, const sim::ColonyChoice& choice);
