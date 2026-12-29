@@ -440,6 +440,28 @@ std::string ChartEdit::without(const WayRef& way, const ChartStation& gone) cons
     return ways.empty() || fits(from, gone.id) ? std::string{} : ways.front()->to;
 }
 
+bool ChartEdit::stays_open(const WayRef& way, const ChartStation& gone) const {
+    const ChartStation* s = chart_.find(way.station);
+    const ChartWay* w = find_way(chart_, way);
+    if (s == nullptr || w == nullptr || w->at.empty() || (w->kind != WayKind::next && w->kind != WayKind::won)) {
+        return false;
+    }
+    Sides left;
+    for (std::size_t i = 0; i < s->ways.size(); ++i) {
+        const ChartWay& other = s->ways[i];
+        if (other.kind != w->kind || other.spare) {
+            continue;
+        }
+        const std::string to = other.to == gone.id ? without({s->id, i}, gone) : other.to;
+        if (!to.empty()) {
+            const Sides behind = goes_to(to);
+            left = {left.good || behind.good, left.bad || behind.bad, left.other || behind.other};
+        }
+    }
+    const Sides from = comes_from(way);
+    return (from.good && left.only_bad()) || (from.bad && left.only_good());
+}
+
 ChartResult ChartEdit::add_at(StationKind kind, const std::vector<WayRef>& ways, const std::string& target, Cell cell,
                               std::vector<Cell> cells, const Document* map) const {
     if (chart_.stations.size() >= campaign::kMaxStations) {
@@ -595,6 +617,13 @@ ChartResult ChartEdit::remove(std::string_view station) const {
         if (to.empty() && way.station.empty()) {
             const auto other = std::ranges::find_if(chart_.stations, [&](const ChartStation& o) { return &o != s; });
             to = other->id;
+        }
+        if (to.empty() && stays_open(way, *s)) {
+            Path open = find_way(chart_, way)->at;
+            open.emplace_back(std::string{"to"});
+            out.commands.push_back(
+                erase_value(std::move(open)));  // it keeps its condition, and the chart asks for more
+            continue;
         }
         turn(out.commands, way, to);
     }

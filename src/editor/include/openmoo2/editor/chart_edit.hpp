@@ -89,6 +89,9 @@ private:
     [[nodiscard]] bool fits(const Sides& from, std::string_view to) const;
     // Where a way that leads to `gone` leads without it; "" = nowhere, and the chart says so.
     [[nodiscard]] std::string without(const WayRef& way, const ChartStation& gone) const;
+    // Whether a way to `gone` that has no other target stays in the file without one: what is left beside it would lead
+    // a victory to defeats alone, or a defeat to victories alone, and nothing would say so (#2074).
+    [[nodiscard]] bool stays_open(const WayRef& way, const ChartStation& gone) const;
     void erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const;
     // The place of a new station inside the way; `cells` = the places of all others after that.
     [[nodiscard]] Cell room_for(const WayRef& way, std::string_view target, std::vector<Cell>& cells) const;
