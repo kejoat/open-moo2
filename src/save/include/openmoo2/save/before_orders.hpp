@@ -19,6 +19,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::save {
 
@@ -34,7 +35,10 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
 // changes the turns of the own ships under way (an officer dismissed or moved) counts at once, the others read the old
 // ones, also when the ship leaves the map afterwards. Of two such orders about one ship the owner's counts: somebody
 // who then sells that building reads the old turns until the turn runs, for the new ones would tell of the other order.
-void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
+// `state`: the game right after the order, with its nebulae; the ships that are gone for their owner are counted in a
+// copy of it, for the seller still sees them fly.
+void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command, const sim::TurnState& state,
+                      const sim::TurnRules& rules);
 
 // The turns left of the ship in `slot` as `viewer` reads them.
 [[nodiscard]] std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer);
