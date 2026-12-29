@@ -915,8 +915,8 @@ TEST_CASE(
     p.answers = {1};
     p.answered = 0;
     p.listen();
-    for (int n = 0; n < 8 && p.top() != "galaxy-map"; ++n) {  // the usual windows of the turn
-        p.input(ui::Key::escape);
+    for (int n = 0; n < 12 && p.top() != "galaxy-map"; ++n) {  // the usual windows of the turn
+        p.input(n % 2 == 0 ? ui::Key::escape : ui::Key::enter);
         p.wait();
     }
     REQUIRE(p.top() == "galaxy-map");
