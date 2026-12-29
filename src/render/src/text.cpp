@@ -192,12 +192,12 @@ constexpr std::array<FontLetter, 12> kOwnSigns{{{'#', 0xCA},
                                                 {'|', 0xD4},
                                                 {'}', 0xD5}}};
 // The two signs of the Spanish fonts below 0xC0 get such a code, too, in a name for other data. `sign` = what is drawn.
-struct FarSign {
+struct LowSign {
     char sign;
     std::uint8_t latin1;
     std::uint8_t code;
 };
-constexpr std::array<FarSign, 2> kFarSigns{{{'!', 0xA1, 0xD7}, {'?', 0xBF, 0xD8}}};
+constexpr std::array<LowSign, 2> kLowSigns{{{'!', 0xA1, 0xD7}, {'?', 0xBF, 0xD8}}};
 std::atomic<bool> own_signs{false};
 std::atomic<DataLanguage> data_letters{DataLanguage::english};
 
@@ -220,8 +220,8 @@ std::string_view other_sign(char32_t code) noexcept {
 
 // The Latin-1 letter that this code of a name means with every data: one that some language's fonts have; else 0.
 std::uint8_t letter_of_code(std::uint8_t code) noexcept {
-    if (const auto far = std::ranges::find(kFarSigns, code, &FarSign::code); far != kFarSigns.end()) {
-        return far->latin1;
+    if (const auto low = std::ranges::find(kLowSigns, code, &LowSign::code); low != kLowSigns.end()) {
+        return low->latin1;
     }
     constexpr std::array kAll{std::span<const FontLetter>{kGermanLetters}, std::span<const FontLetter>{kFrenchLetters},
                               std::span<const FontLetter>{kSpanishLetters},
@@ -234,8 +234,8 @@ std::uint8_t letter_of_code(std::uint8_t code) noexcept {
 
 // What the fonts draw for a letter they do not have: the one without its accent.
 char plain_letter(std::uint8_t latin1) noexcept {
-    const auto far = std::ranges::find(kFarSigns, latin1, &FarSign::latin1);
-    return far != kFarSigns.end() ? far->sign : latin1 >= 0xC0 ? kPlainLetters[latin1 - 0xC0U] : '?';
+    const auto low = std::ranges::find(kLowSigns, latin1, &LowSign::latin1);
+    return low != kLowSigns.end() ? low->sign : latin1 >= 0xC0 ? kPlainLetters[latin1 - 0xC0U] : '?';
 }
 
 // One Latin-1 character as UTF-8.
@@ -306,12 +306,12 @@ std::string turned_name(std::string_view codes, DataLanguage from, DataLanguage 
         }
         // The code that shows it now.
         const auto sign = std::ranges::find(has, meant, &FontLetter::latin1);
-        const auto far = std::ranges::find(kFarSigns, meant, &FarSign::latin1);
+        const auto low = std::ranges::find(kLowSigns, meant, &LowSign::latin1);
         const auto own = std::ranges::find(kOwnSigns, static_cast<char>(meant), &FontLetter::sign);
         const bool taken = std::ranges::find(has, static_cast<char>(meant), &FontLetter::sign) != has.end() ||
                            (to == DataLanguage::spanish && meant == '&');  // drawn as an i there
         c = sign != has.end()                 ? sign->sign
-            : far != kFarSigns.end()          ? static_cast<char>(far->code)
+            : low != kLowSigns.end()          ? static_cast<char>(low->code)
             : taken && own != kOwnSigns.end() ? static_cast<char>(own->latin1)
                                               : static_cast<char>(meant);
     }

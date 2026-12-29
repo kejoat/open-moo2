@@ -1890,6 +1890,7 @@ TEST_CASE("commands: naming the star of a new colony", "[commands]") {
         CHECK(parse_command(to_text(far)).value() == far);
         CHECK(apply_command(s, rules, far).ok());
         CHECK(star_name() == "No 1 M\xFCll");
+        CHECK(parse_command(to_text(name(" x"))).value() == name(" x"));
         CHECK_FALSE(parse_command("name-star-signs 0 0 M%F").has_value());
         CHECK_FALSE(parse_command("name-star-signs 0 0").has_value());
     }
