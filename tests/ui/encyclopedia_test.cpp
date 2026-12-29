@@ -361,6 +361,86 @@ TEST_CASE("encyclopedia: the picture is larger where there is room, the links st
     CHECK(many.link_rect(19));
 }
 
+namespace {
+
+// The place that shows the light of the pointer: around every pixel in the colour of the band; no width = none.
+constexpr std::uint8_t kBandColour = 5;
+render::Rect glowing_place(ui::Screen& s, render::Size canvas) {
+    s.set_canvas(canvas);
+    ui::Surface surface;
+    surface.set_size(canvas);
+    s.draw(surface);
+    render::Rect out{canvas.w, canvas.h, 0, 0};
+    render::Point last{-1, -1};
+    for (std::int32_t y = 0; y < canvas.h; ++y) {
+        for (std::int32_t x = 0; x < canvas.w; ++x) {
+            if (surface.pixels().at({x, y}) == kBandColour) {
+                out.x = std::min(out.x, x);
+                out.y = std::min(out.y, y);
+                last = {std::max(last.x, x), std::max(last.y, y)};
+            }
+        }
+    }
+    return last.x < 0 ? render::Rect{} : render::Rect{out.x, out.y, last.x - out.x + 1, last.y - out.y + 1};
+}
+
+// The pointer goes to a place of the screen.
+void point_at(ui::Screen& s, render::Point at) {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = at;
+    s.handle(e);
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only that one (#2417)", "[ui][book]") {
+    auto art = plain_art();
+    // Every grey as well: the colour search passes over the highest red a palette has.
+    for (std::uint8_t grey = 0; grey < 64; ++grey) {
+        art->palette[std::size_t{100} + grey] = {grey, grey, grey};
+    }
+    art->palette[kBandColour] = {1, 14, 1};
+    art->palette[kBandColour + 1] = {34, 50, 24};  // the bar beside the open page is no light
+    constexpr render::Size kCanvas{1280, 540};
+    ui::EncyclopediaScreen s(art, pictured(3), Language::english, 0);
+    CHECK(glowing_place(s, kCanvas).w == 0);
+    const auto holds = [&](render::Point at) {
+        point_at(s, at);
+        const render::Rect lit = glowing_place(s, kCanvas);
+        return lit.contains(at) && lit.h <= ui::kBookRow + 2;
+    };
+    CHECK(holds({s.layout().list.x + 5, s.layout().list.y + 4}));
+    CHECK(glowing_place(s, kCanvas).w >= s.layout().list.w);
+    REQUIRE(s.link_rect(1));
+    CHECK(holds({s.link_rect(1)->x + 5, s.link_rect(1)->y + 4}));
+    CHECK(holds({s.layout().areas[3].x + 20, s.layout().areas[3].y + 4}));
+    // Text, the empty part of the list and the title are nothing to click.
+    for (const render::Point at : {render::Point{s.layout().page.x + 5, s.layout().page.y + 30},
+                                   render::Point{s.layout().list.x + 5, s.layout().list.y + 40},
+                                   render::Point{s.layout().page.x + 5, s.layout().page.y + 4}}) {
+        point_at(s, at);
+        CHECK(glowing_place(s, kCanvas).w == 0);
+    }
+
+    std::vector<ui::TreeBranch> branches(8);
+    for (ui::TreeBranch& b : branches) {
+        b.lines.push_back({.kind = ui::TreeLineKind::field, .text = "Field"});
+        b.lines.push_back({.kind = ui::TreeLineKind::open, .text = "Line", .page = 1});
+    }
+    ui::TechTreeScreen tree(art, branches, Language::english, [](std::size_t) { return ui::Transition::stay(); });
+    CHECK(glowing_place(tree, kCanvas).w == 0);
+    const render::Rect body = tree.layout().body;
+    const render::Point second{body.x + tree.layout().column_width + 20, body.y + ui::kTreeLine + 4};
+    point_at(tree, second);
+    const render::Rect lit = glowing_place(tree, kCanvas);
+    CHECK(lit.contains(second));
+    CHECK(lit.h <= ui::kTreeLine);
+    CHECK(lit.w <= tree.layout().column_width);
+    point_at(tree, {second.x, body.y + 4});  // a field has no page
+    CHECK(glowing_place(tree, kCanvas).w == 0);
+}
+
 TEST_CASE("encyclopedia: the areas stand in a row, so left and right go through them, too (#2411)",
           "[ui][book][mark]") {
     using ui::Key;
