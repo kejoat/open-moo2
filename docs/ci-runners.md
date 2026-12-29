@@ -115,6 +115,9 @@ of CI, holds nothing up and does not replace the run of an integration batch.
   a long name, so that the path of the sources inside the programs can be replaced by that of a worktree.
 - **Compiler cache:** after a push to `main` that changes code the same workflow builds all presets of `main` without tests and
   fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository.
+- **Times and hits of `windows-checked`** (#1815, measured 2026-12-28): a branch build whose files were nearly all in the cache
+  (1287 of 1327) took 16 minutes; two with 707 and 239 from the cache took 39 and 56 minutes. The caches of all presets do not fit
+  together: 11.3 GB were in use on 2026-12-29, above the 10 GB that are kept, so GitHub removes entries.
 - **Costs:** standard runners are
   [free of charge in public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read
   2026-12-27); larger ones are billed, never use them. The jobs are skipped in forks and when the repository is private.
