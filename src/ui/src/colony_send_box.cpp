@@ -178,6 +178,11 @@ void ColonySendBox::scroll(std::int64_t rows) {
 }
 
 // Pictures shown while a button is held.
+PressUse ColonySendBox::press_use(render::Point at, MouseButton button) const {
+    const bool on_bar = button == MouseButton::left && rows_.size() > kSendRows && kSendBarField.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 std::vector<HeldButton> ColonySendBox::held_buttons() const {
     if (!art_) {
         return {};

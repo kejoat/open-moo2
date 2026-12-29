@@ -1298,6 +1298,14 @@ Transition ColoniesListScreen::click(render::Point at) {
     return row && at.x >= kListNameField.x && row_at(*row) != nullptr ? click_row(*row, at) : Transition::stay();
 }
 
+PressUse ColoniesListScreen::press_use(render::Point at, MouseButton button) const {
+    render::Rect bar = kListBarField;
+    bar.x += layout_.extra();
+    bar.h += layout_.boxes_down();
+    const bool on_bar = button == MouseButton::left && state_.order.size() >= layout_.rows() && bar.contains(at);
+    return on_bar ? PressUse::follows : PressUse::waits;
+}
+
 // Keys (Escape, scrolling, sort hot keys), the wheel, the scroll bar and clicks.
 Transition ColoniesListScreen::handle(const InputEvent& event) {
     const bool mouse = event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down;
