@@ -31,23 +31,6 @@
 			"why": "The difficulty should stay that of the original, and this makes long games harder. Hardly any game lasts that long, so little is lost by leaving it off."
 		},
 		{
-			"id": "Q133",
-			"when": "now",
-			"issue": 2069,
-			"title": "On the two easiest levels the invaders leave you alone more than in the original: keep it like that?",
-			"asked": "2026-12-28",
-			"about": "The measurement of the difficulty also looked at your own side. One repair makes a clear difference for a person, practically only on the two easiest levels: \"Invaders choose who counts less more seldom\" (new in batch 154, recommended). In the original a person counts little on these levels, so that the invaders spare them. But by our reading of the original (not yet watched in the running game) whoever counts very little is visited MORE often, not less. The repair turns that round: the invaders go to the computer empires, as it was probably meant. Your answer changes only NEW games with the preset Recommended. Classic is not concerned.",
-			"points": [
-				{ "title": "Measured on the two easiest levels, against the original (240 games of batch 154, played again on 2026-12-28; batch 155 plays the same)", "rows": [{"label": "Your empire", "text": "5 percent more people at turn 200 (give or take 2), 17 percent more at turn 250 (4), 31 percent more at turn 300 (8)."}, {"label": "The computer players", "text": "2.5 percent fewer people at turn 200 (give or take 0.9), 8 percent fewer at turn 250 (2), 14 percent fewer at turn 300 (4)."}, {"label": "On the other three levels", "text": "Nothing clear: your people +2 percent at turn 300 (give or take 3, 360 games). By the code an empire with the luck pick can feel it on every level."}] }
-			],
-			"options": [
-				{ "key": "A", "name": "Leave it out of the recommended rules", "means": "The easy levels come much nearer to the original, with its fault. Exactly equal cannot be promised: without this repair and the two of Q131 your people there still had +13 percent at turn 300 (give or take 10), +5 at turn 250 (7). The repair stays in the Rules window for whoever wants it." },
-				{ "key": "B", "name": "Keep it recommended", "means": "Late in long games the two easiest levels are kinder than in the original, as they were probably meant to be. Beginners notice it most. The page about the difficulty says so." }
-			],
-			"recommend": "A",
-			"why": "You want nobody to meet another difficulty than in the original, and 31 percent is far beyond 1 to 2. To be fair: this is the one repair that helps exactly the beginners, so B is a good choice, too, if you see the easy levels as a help for them."
-		},
-		{
 			"id": "Q131",
 			"when": "now",
 			"issue": 2069,
@@ -103,6 +86,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S175", "issue": 2069, "date": "2026-12-29", "title": "On the two easiest levels the invaders go for the computer empires, as it was probably meant", "decision": "The repair 'Invaders choose who counts less more seldom' stays in the recommended rules.", "effect": "Late in long games the two easiest levels are kinder to a person than in the original (measured: 31 percent more people at turn 300). The page about the difficulty and the details of the switch say so. Classic is not concerned." },
 		{ "id": "S174", "issue": 2091, "date": "2026-12-28", "title": "OGG for mods comes now, with small repairs of our own", "decision": "a: OGG now, with small repairs of our own.", "effect": "The makers' newest state comes in with the few repairs proposed there, and a limit of our own refuses files that are made to do harm before anything is built from them. Tests with damaged files run over it, and the makers' list is looked at before every release." },
 		{ "id": "S173", "issue": 1897, "date": "2026-12-28", "title": "The website counts its visitors with GoatCounter and Google Analytics", "decision": "Both, GoatCounter and Google Analytics, and the figures come into the owner's Grafana.", "effect": "A box asks first, in English and German; nothing of either service loads before a yes, and visitors who send 'Do Not Track' or 'Global Privacy Control' are neither asked nor counted. The choice can be changed at any time from the foot of every page. The privacy text names both services. The figures are read by a Grafana of the owner's own." },
 		{ "id": "S172", "issue": 1970, "date": "2026-12-28", "title": "A battle with the keyboard: a light on the field", "decision": "A: a light on the field.", "effect": "The arrows move a light from cell to cell, Page Down jumps to the next enemy, Home back to the own ship; Enter does there what a click does. Every key always means the same. The mouse works as before, Classic stays as it is." },
