@@ -92,6 +92,7 @@ std::string own_side(Game& g) {
     }
     auto trips = save::to_turn_state(game, "test");  // as the planner of the running program takes it
     REQUIRE(trips.has_value());
+    trips->movement_shell.nebulae_asked = true;  // these sessions have no pictures, before and after the order
     for (std::size_t ship = 0; ship < game.ships.size(); ++ship) {
         if (game.ships[ship].owner != 0 || game.ships[ship].mode > 2) {
             continue;
