@@ -48,7 +48,7 @@ constexpr std::uint8_t kAlliance = 2, kFirstWar = 4, kTechKnown = 3;
 // Fields that a function of its own decides, by their place in the records.
 constexpr std::size_t kIncome = 0xAE, kTributeGot = 0xE78, kTechs = 0x117, kTechCount = 212, kHeardOf = 0x58D;
 constexpr std::size_t kOfferedLeader = 0x5A1;
-constexpr std::size_t kMessage = 0x657, kFeelings = 0x68F, kFeelingStep = 0x10;
+constexpr std::size_t kMessage = 0x657, kWanted = 0x7AF, kFeelings = 0x68F, kFeelingStep = 0x10;
 constexpr std::size_t kStarSpecial = 0x28, kStarWormhole = 0x29, kStarController = 0x37, kStarColonies = 0x38;
 constexpr std::size_t kStarOwnerMark = 0x14, kStarOrbits = 0x4A, kStarArrived = 0x34;
 constexpr std::size_t kColonyReserved = 1, kColonyPeople = 0x0C, kPeoplePlaces = 42, kLargerHomes = 15;
@@ -129,7 +129,7 @@ std::optional<std::size_t> star_of_planet(const SaveFile& g, std::size_t planet)
 }
 
 // Which empires he has met, which are his allies, which have something to say to him.
-void look_at_empires(Knows& k, const SaveFile& g) {
+void look_at_empires(Knows& k, const SaveFile& g, const ToldNow& told) {
     const auto& mine = g.players[k.me].raw;
     k.sees_all = mine[kPlayerGalacticLoreOffset] != 0 || mine[kPlayerAllSeeingOffset] != 0;
     const std::size_t count = std::min<std::size_t>(g.player_count, g.players.size());
@@ -146,13 +146,13 @@ void look_at_empires(Knows& k, const SaveFile& g) {
         k.met |= sim::empire_u8(mine, kPlayerContactOffset, e) != 0 ? bit : 0U;
         k.allies |= sim::empire_u8(mine, kPlayerTreatyOffset, e) == kAlliance ? bit : 0U;
         heard |= sim::empire_u8(mine, kHeardOf, e) != 0 ? bit : 0U;
-        k.talkers |= sim::empire_u8(raw, kMessage, k.me) != 0 ? bit : 0U;
+        k.talkers |= sim::empire_u8(raw, kMessage, k.me) != 0 || told.speaker == e ? bit : 0U;
     }
     const unsigned me = 1U << k.me;
     k.contact = k.met & k.alive;
     k.graph = me | k.contact | (k.sees_all ? k.alive : 0U);
     k.statistics = me | k.met | heard | (all & ~k.alive) | (k.sees_all ? all : 0U);
-    k.identity = humans | k.talkers;
+    k.identity = humans | k.talkers | (told.empires & all);
     for (std::size_t e = 0; e < count; ++e) {  // the report names whom a met empire is allied or at war with
         for (std::size_t o = 0; has(k.contact, e) && o < count; ++o) {
             const std::uint8_t treaty = sim::empire_u8(g.players[e].raw, kPlayerTreatyOffset, o);
@@ -699,8 +699,10 @@ void copy_empire(const Knows& k, const SaveFile& g, std::size_t e, ConstBytes in
     // A message to him with what its text names.
     for (const std::size_t at :
          {kMessage, std::size_t{0x66F}, std::size_t{0x67F}, std::size_t{0x6DF}, std::size_t{0x75F}, std::size_t{0x767},
-          std::size_t{0x777}, std::size_t{0x787}, std::size_t{0x7AF}, std::size_t{0x7B7}, std::size_t{0x7F6}}) {
-        if (has(k.talkers, e)) {
+          std::size_t{0x777}, std::size_t{0x787}, kWanted, std::size_t{0x7B7}, std::size_t{0x7F6}}) {
+        // Who only speaks before an attack wants nothing: that technology is no part of the words.
+        const bool wants = at != kWanted || sim::empire_u8(in, kMessage, k.me) != 0;
+        if (has(k.talkers, e) && wants) {
             copy_entry(field_at(rules, at), in, out, k.me);
         }
     }
@@ -924,7 +926,8 @@ std::uint32_t luck_for_show(std::uint32_t stardate_x10, sim::PlayerId person) no
 }
 
 Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId person, const sim::ViewOptions& view,
-                                       std::span<const std::string> journal, std::string_view name) {
+                                       std::span<const std::string> journal, std::string_view name,
+                                       const ToldNow& told) {
     // Every part of a game by name: a new one does not compile here before it has a rule. The records and counts are
     // copied below; what a campaign notes is its author's, but for the treaties it keeps as they are.
     [[maybe_unused]] const auto& [header, colonies, planet_count, planets, star_count, stars, star_gap, player_count,
@@ -936,13 +939,13 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     // What another person's orders have changed in this turn he gets as it was before, and no word about it (#1617).
     if (view.orders_of_others_hidden && before_orders != BeforeOrders{}) {
         const SaveFile before = as_seen_by(game, person);
-        return copy_for(before, person, view, journal, name);
+        return copy_for(before, person, view, journal, name, told);
     }
     Knows k;
     k.me = person;
     k.journal = journal;
     k.empires = static_cast<std::size_t>(sim::layout_for_slots(players.size()).slots);
-    look_at_empires(k, game);
+    look_at_empires(k, game, told);
     look_at_stars(k, game);
     if (auto error = look_at_ships(k, game, view, name)) {
         return Unexpected{std::move(*error)};
