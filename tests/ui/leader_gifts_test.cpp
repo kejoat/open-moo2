@@ -112,6 +112,15 @@ TEST_CASE("leader gifts: the tooltip of the portrait names the click that hires 
             (void)screen.handle(press);
             REQUIRE(screen.state().mode == ui::LeadersMode::none);
         }
+        for (const bool full : {false, true}) {  // the click only refuses: too little money, no place
+            CAPTURE(full);
+            sim::LeadersView refused = view;
+            refused.rows[1][0].cost = full ? 0 : 100;  // the treasury holds 0
+            refused.rows[1][0].no_place = full;
+            ui::LeadersScreen poor(refused, art);
+            poor.set_host(host);
+            CHECK(poor.tooltip(at) == brings);
+        }
     }
 }
 
