@@ -54,6 +54,12 @@ inline constexpr std::int32_t kRankingStep = 125;
 void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, const render::TextStyle& style,
                   render::Point at, std::int32_t pitch, const RankedText& text, bool cut);
 
+// Where an animation held in memory goes on after its last picture (flag 0x20, docs/re/formats/lbx-images.md): a loop
+// number that names the last picture, or none at all, means from the beginning. The studio and the hall are such.
+[[nodiscard]] constexpr std::size_t round_start(std::size_t loop, std::size_t count) noexcept {
+    return loop + 1 < count ? loop : 0;
+}
+
 // Pictures and stories of one broadcast.
 struct NewsArt {
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours

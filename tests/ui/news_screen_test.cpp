@@ -148,6 +148,26 @@ TEST_CASE("news: the studio moves at 9.1 pictures a second, not with the animati
     }
 }
 
+// The original's studio names its last picture as the one to go on with: that means from the beginning (#2407).
+TEST_CASE("news: the studio goes on after its last picture, until the news are over", "[ui][news]") {
+    auto art = std::make_shared<ui::NewsArt>(*two_stories());
+    art->loop = art->frames.size() - 1;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        ui::NewsScreen screen(art, true);
+        screen.set_original_clicks(classic);
+        std::vector<std::size_t> seen{0};
+        for (int t = 0; t < 70; ++t) {
+            (void)screen.tick();
+            if (screen.state().frame != seen.back()) {
+                seen.push_back(screen.state().frame);
+            }
+        }
+        seen.resize(std::min<std::size_t>(seen.size(), 10));
+        CHECK(seen == std::vector<std::size_t>{0, 1, 2, 3, 1, 2, 3, 1, 2, 3});
+    }
+}
+
 TEST_CASE("news: a ranking is one text of a headline and lines of three names", "[ui][news]") {
     const std::vector<std::string> names{"Aa", "Bb", "Cc", "Dd"};
     const std::string text = ui::with_ranking("Best:", names);
