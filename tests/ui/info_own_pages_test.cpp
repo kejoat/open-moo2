@@ -249,7 +249,7 @@ TEST_CASE("own pages: their buttons are the painted ones with letters of the pai
             render::Framebuffer8 button({164, 27}, 1);
             for (std::int32_t y = 0; y < 27; ++y) {
                 for (std::int32_t x = 0; x < 164; ++x) {
-                    const bool word = y >= 7 && y < 18 && x >= 30 && x < (p == 4 ? 130 : 146);
+                    const bool word = y >= 7 && y < 18 && x >= (p == 1 || p == 4 ? 30 : 20) && x < (p == 4 ? 130 : 146);
                     button.put({x, y}, word ? (x % 3 == 0 ? std::uint8_t{3} : std::uint8_t{2})
                                             : (x >= 146 ? std::uint8_t{4} : std::uint8_t{1}));
                 }

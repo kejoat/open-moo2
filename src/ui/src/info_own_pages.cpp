@@ -33,7 +33,7 @@ constexpr std::int32_t kFootRows = 14;       // the turns below it
 constexpr std::int32_t kScaleColumns = 30;   // the numbers left of it
 constexpr std::int32_t kRightEdge = 8;       // free beside the last point
 constexpr std::int32_t kStripTop = 427;      // the line below the plates, at 480 rows
-constexpr std::int32_t kStripWidth = 306;    // left of RETURN at 640 columns
+constexpr std::int32_t kStripWidth = 292;    // left of RETURN at 640 columns
 constexpr std::int32_t kAgo = 10;            // the older value beside the one of now
 constexpr std::uint8_t kCurveInk = 190;      // brighter than all lines of the page
 constexpr std::uint8_t kMarkInk = 191;       // of the turn that is looked at
@@ -57,7 +57,7 @@ std::string own(bool german, std::string_view en, std::string_view de) {
 // "+46" where a value can be below 0 for a reason, else the plain number.
 std::string value_text(const sim::TurnNumbers& t, OwnCurve curve, bool german) {
     const std::int32_t v = curve_value(t, curve);
-    if (curve == OwnCurve::income || curve == OwnCurve::food) {
+    if ((curve == OwnCurve::income || curve == OwnCurve::food) && v != 0) {
         return std::format("{:+}", v);
     }
     if (curve == OwnCurve::command) {
@@ -191,9 +191,9 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
     const auto turn_word = [&](std::int32_t turn) {
         return own(art.german, std::format("turn {}", shown_turn(turn)), std::format("Spielzug {}", shown_turn(turn)));
     };
-    print_right(surface, fonts, small, field.x + field.w, field.y + field.h + 4, turn_word(now.turn));
+    info::print(surface, fonts, small, {field.x, field.y + field.h + 4}, turn_word(turns.front().turn));
     if (turns.size() > 1) {
-        info::print(surface, fonts, small, {field.x, field.y + field.h + 4}, turn_word(turns.front().turn));
+        print_right(surface, fonts, small, field.x + field.w, field.y + field.h + 4, turn_word(now.turn));
         // The curve; where turns are missing (an older program played them) it has a gap.
         for (std::size_t i = 0; i + 1 < turns.size(); ++i) {
             if (turns[i + 1].turn != turns[i].turn + 1) {
@@ -280,11 +280,17 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
     group(0, battles, own(art.german, "Battles", "Kämpfe"));
     group(battles, count, own(art.german, "Ships", "Schiffe"));
     const std::int32_t words_top = head + line_height + 1;
-    for (std::int32_t c = 0; c < count; ++c) {
+    // One font for all of them: the largest in which each fits.
+    const auto heading = [&](std::int32_t c) {
         const Bilingual& words = columns.at(static_cast<std::size_t>(c)).head;
-        const std::string text = own(art.german, words.en, words.de);
-        print_right(surface, fonts, info::style(fitting(fonts, text, step - 8, {normal, 2, 1}), info::kNormal), edge(c),
-                    words_top, text);
+        return own(art.german, words.en, words.de);
+    };
+    std::size_t words_font = normal;
+    for (std::int32_t c = 0; c < count; ++c) {
+        words_font = std::min(words_font, fitting(fonts, heading(c), step - 8, {normal, 2, 1}));
+    }
+    for (std::int32_t c = 0; c < count; ++c) {
+        print_right(surface, fonts, info::style(words_font, info::kNormal), edge(c), words_top, heading(c));
     }
     const std::int32_t first = words_top + line_height + 3;
     info::line(surface, {left, first - 4}, {edge(count - 1), first - 4}, info::kGreenLine);
