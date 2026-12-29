@@ -48,10 +48,15 @@ struct LoadedSave {
 
 // A game of the Remake written before invader ships that leave a star counted as home (#1766, turn number 9) gets
 // them back: no size counts more ships as sent out than are on the map. Once, at the load; a game of this version is
-// left as it is, and so is every save of the original. Also such a game that was exported to the original's format: its
-// sidecar names no turn number, so it is counted at every load, which changes nothing where the counts are right.
-// Returns by how many the counts fell.
+// left as it is, and so is a save of the original. Ships count by their builder, so a captured one stays counted as
+// sent out, as in the original. Also such a game that was exported to the original's format: its sidecar names no turn
+// number, so it is counted at every load. That gives back only an invader ship that was captured and then scrapped or
+// lost. Returns by how many the counts fell.
 int recount_invaders_home(LoadedSave& loaded);
+// The same for the export of a Remake game to the original's format (`exported`, as to_original_save gives it), for the
+// original cannot put the counts right. A game that was taken over from the original and not saved by the program since
+// is left byte for byte. Returns by how many the counts fell.
+int recount_invaders_for_export(const RemakeSave& game, SaveFile& exported);
 // Such a game that was saved in the middle of a turn is left alone, too: that turn must run as it was saved, or its
 // battles would be lost (#439). Then the number it was saved with: the next saves keep it, and the first load without a
 // waiting turn does the recount. Empty = nothing is owed.

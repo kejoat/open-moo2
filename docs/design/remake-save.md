@@ -95,8 +95,9 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 no size counts more ships as sent out than are on the map. Two rules keep that safe. A game saved in the middle of a turn is left as it is, because that turn has to run as it was saved (#439);
 its saves keep the old number until a load without a waiting turn has done the count. And the number holds only for the stardate beside it: an older program does not know the key, writes it back as it
 was and plays on by its own rules, so a date that does not fit means "not counted" (so does a number without a date, as programs from the middle of batch 153 wrote it).
-A game [exported](#export-to-the-original) to the original's format has no number in its sidecar and is counted at every load, which changes nothing where the counts are right. A save of the original is never
-counted, also not after the program or `save convert` has taken it over: `save convert` writes today's number then.
+Ships count by their builder, so a captured one stays counted as sent out, as in the original. The [export](#export-to-the-original) of a game with a lower number is put right in the file itself, for the original cannot do it; a game that was
+taken over from the original and not saved by the program since goes back byte for byte. The export's sidecar holds no number, so it is counted again at every load, which gives back only an invader ship that was captured and then scrapped or lost. A save
+of the original is not counted, also not after the program or `save convert` has taken it over: `save convert` writes today's number then.
 
 There is no `mode` key: the format is the Remake mode's (Classic keeps the original's files). A Remake game is a
 Remake game for good; [Export](#export-to-the-original) gives the original a copy.
