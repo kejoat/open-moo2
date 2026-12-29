@@ -660,10 +660,11 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 [[nodiscard]] GameEnd check_game_end(sim::TurnState& state, const sim::TurnRules& rules);
 
 // The council screen for the meeting the running turn waits at (TurnHooks::council_vote, turn_run.cpp): the votes it
-// shows are the ones the turn counts. `reply` gets the human's vote and answer once, then the screen closes.
+// shows are the ones the turn counts. `reply` gets the human's vote and answer once, then the screen closes. With
+// `at_once` it gets them as soon as they are settled, and the ceremony goes on after that: another computer waits.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(
     Session& session, const sim::CouncilState& meeting, const sim::CouncilRules& rules,
-    std::function<void(sim::CouncilPlan)> reply);
+    std::function<void(sim::CouncilPlan)> reply, bool at_once = false);
 
 // The screen sequence of the end of the game for `session.game_end` (for every empire in `session.end_scores`
 // the clips of the ending, its score screen and the hall of fame), entering each score into the hall file. `finish` is
