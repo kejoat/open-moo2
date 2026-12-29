@@ -3,8 +3,8 @@
 #pragma once
 // The bottom bar of the galaxy map with four buttons on each side of ZOOM instead of three (#1892, Remake): DESIGN and
 // CODEX on windows from 16:9 on (docs/design/widescreen.md "Two more buttons in the bar"). The bar is put together at
-// run time from the joints, plates and letters of the player's own picture; no picture of the game is in this
-// repository.
+// run time from the joints and the metal of the player's own picture, its words are our own letters; no picture of the
+// game is in this repository.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +12,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -59,7 +60,11 @@ struct LongBar {
     [[nodiscard]] std::int32_t right(std::size_t k) const noexcept;
 };
 
-// The painted bar taken apart: the plates without their words, and the words.
+// The map's frame picture with a whole Z in ZOOM (#2421, Remake at every size): in the original's its foot is only a
+// grey line. A picture of another size stays as it is.
+[[nodiscard]] render::Sprite with_whole_z(render::Sprite frame);
+
+// The painted bar, and the letters of the long one's words.
 class BarParts {
 public:
     // `frame`: the map's frame picture; `pressed`: the pictures of the six buttons held down, each drawn at `at`.
@@ -71,9 +76,9 @@ public:
     [[nodiscard]] PixelImage bar(std::int32_t width, std::optional<std::size_t> held = std::nullopt) const;
 
 private:
-    PixelImage plain_;                           // 640 columns
-    std::array<PixelImage, kPaintedBar> down_;   // the same with one button down
-    std::array<PixelImage, kPaintedBar> words_;  // how strong the ink of each painted word is, 0..256
+    PixelImage plain_;                                       // 640 columns
+    std::array<PixelImage, kPaintedBar> down_;               // the same with one button down
+    std::array<std::vector<PixelImage>, kLongBar> letters_;  // how strong the ink of each word's letters is, 0..256
 };
 
 }  // namespace openmoo2::ui
