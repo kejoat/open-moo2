@@ -104,6 +104,8 @@ public:
         int number = 0;
         render::Point at{};       // stage pixel
         std::int32_t factor = 1;  // stage pixels per pixel of the pointer: it has the dots of the boxes (#454)
+        int percent = 100;        // the size the player has chosen (#2425)
+        std::int32_t hot = 0;     // the point that clicks (ui::Screen::pointer_hot)
     };
     // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen; `framed`: the screen
     // is a painted scene and stands in a frame (ui::Screen::framed).
