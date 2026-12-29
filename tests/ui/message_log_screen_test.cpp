@@ -204,6 +204,14 @@ TEST_CASE("run box: it waits one tick, then takes the step; any key or click sto
     CHECK(stops == 2);
 }
 
+TEST_CASE("message log: the last switch of the first row ends with the dark field (#2432)", "[ui][log][mark]") {
+    const render::Rect list = ui::kLogPanel.list();
+    const render::Rect last = ui::log_chip_rect(3), before = ui::log_chip_rect(2);
+    REQUIRE(last.y == before.y);
+    CHECK(last.x == before.x + before.w);
+    CHECK(last.x + last.w == list.x + list.w);
+}
+
 TEST_CASE("message log: the buttons are wide enough for the German words", "[ui][log]") {
     for (std::size_t i = 0; i < 2; ++i) {
         CHECK(ui::log_button_rect(i).w >= 140);
