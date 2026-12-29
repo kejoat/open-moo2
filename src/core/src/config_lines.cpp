@@ -119,12 +119,13 @@ public:
             r_.config = silent_file_config();
             return;
         }
-        // A whole file of this form (it has the head) without any line of that setting, not even one behind a '#', is
-        // older than the setting. Who has it is no new player: the notice about the language is still to come (#1588).
-        const Key* const younger = &*std::ranges::find(table(), kYoungerThanTheForm, &Key::name);
-        if (std::ranges::any_of(lines_, [](const Line& l) { return trim(l.text).starts_with(kHeadOfToday); }) &&
-            std::ranges::find(lines_, younger, &Line::key) == lines_.end() &&
-            std::ranges::find(lines_, younger, &Line::shown) == lines_.end()) {
+        // A whole file of this form (it has the head) that names that setting nowhere, neither in a line nor in an
+        // explanation, is older than the setting. Who has it is no new player: the notice about the language is still
+        // to come (#1588). Who only deleted their line keeps the explanation and gets the default back.
+        const auto has_head = [](const Line& l) { return trim(l.text).starts_with(kHeadOfToday); };
+        const auto names_it = [](const Line& l) { return l.text.find(kYoungerThanTheForm) != std::string::npos; };
+        if (std::ranges::any_of(lines_, has_head) && std::ranges::none_of(lines_, names_it)) {
+            const auto younger = std::ranges::find(table(), kYoungerThanTheForm, &Key::name);
             younger->read(r_.config, *old_default(kForNewPlayersOnly, kYoungerThanTheForm));
         }
     }
