@@ -19,11 +19,17 @@
 #include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "settings_effects.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
-namespace {
 
-constexpr std::string_view kFreighterFix = "fix.popup.freighter_box";
+bool freighter_box_fixed(const Session& session) {
+    return session.sidecar &&
+           std::ranges::find(session.sidecar->options, std::string_view{"fix.popup.freighter_box"}) !=
+               session.sidecar->options.end();
+}
+
+namespace {
 
 // H strings of the notices and the freighter box.
 constexpr std::size_t kHNoFreighters = 223;
@@ -72,11 +78,6 @@ std::string r_text(Session& session, std::size_t number) {
 
 std::string freighter_word(Session& session, std::int32_t count) {
     return h_text(session, count == 1 ? kHFreighter : kHFreighters);
-}
-
-bool freighter_fix(const Session& session) {
-    return session.sidecar &&
-           std::ranges::find(session.sidecar->options, kFreighterFix) != session.sidecar->options.end();
 }
 
 // A box that cannot be shown: the log and the player are told why.
@@ -173,7 +174,7 @@ ui::Transition freighter_box(Session& session, const ui::GalaxyMapScreen& map, c
     const std::int32_t owned = state.players.i16(session.viewer, 0x36);
     const std::int32_t surplus = state.players.i16(session.viewer, 0x38);
     const std::int32_t most = sim::freighters_to_scrap(state, player);
-    const bool fixed = freighter_fix(session);
+    const bool fixed = freighter_box_fixed(session);
     if (owned < 1 || most < 1) {
         auto art = ui::load_warning_box_art(*session.assets, map.screen_palette());
         auto fonts = session.assets->fonts();
