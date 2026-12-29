@@ -151,6 +151,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
 
     {"interface", "Help and search", "tooltips"},
     {"interface", "Help and search", "encyclopedia"},
+    {"interface", "Help and search", "tech_tree_round"},
     {"interface", "Help and search", "find_by_name"},
     {"interface", "Help and search", "map_notes"},
 

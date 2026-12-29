@@ -1065,6 +1065,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #encyclopedia = true
 
+## The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop
+## at the ends, < and > turn a whole page.
+## Values: true or false. Default: false. Example: tech_tree_round = true
+## Only in the Remake.
+#tech_tree_round = false
+
 ## J on the galaxy map: type a name of a star, colony, fleet or leader and go there. Your own keys: key_find.
 ## Values: true or false. Default: true. Example: find_by_name = false
 ## Only in the Remake.

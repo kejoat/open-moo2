@@ -205,8 +205,8 @@ where the box was opened. The mouse and the mark ask the same list of fields (`S
 through all of it and turn the pages. The traits of the races are places although a click does nothing there: Shift + Enter explains them. BACK in
 the reference leads to the row that was opened. With more than 8 empires the names beside the curves are places, and Page Up and Page Down still go from curve to curve.
 **Encyclopedia:** letters search at any time, so it keeps its keys and has four parts of its own (`EncyclopediaScreen::BookPart`): list, links of the page,
-chapters, buttons. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
-**Technology tree:** the lines with a page and the buttons; the arrows go through the whole tree, which moves along (`TechTreeScreen::walk_mark`). Tab closed it
+chapters, buttons. Chapters and buttons stand in a row: left and right go through them, up and down do the same. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
+**Technology tree:** the lines with a page and the buttons; the arrows go through the whole tree, which turns its pages (`TechTreeScreen::walk_mark`) and ends at both sides, or goes round (`tech_tree_round`, #2412). Tab closed it
 before; Escape still does.
 
 Colonists are dragged with the mouse. Without one: press takes them up, a direction goes to the other jobs, press lets them go, back puts
