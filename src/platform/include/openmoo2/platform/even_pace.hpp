@@ -19,12 +19,16 @@ public:
     static constexpr double kFewest = 48;
     static constexpr int kWatched = 240;       // pictures between two judgements
     static constexpr int kLateOfHundred = 20;  // so many late ones make the pace slower
+    static constexpr int kUnheld = 30;         // so many far too early ones in a row: nothing makes them wait
 
     // The monitor shows `refresh` pictures a second at most; `waits` = showing one waits for the monitor. Begins anew
     // when something has changed.
     void set(double refresh, bool waits) noexcept;
     // The window has another size or another look: what was too much may fit now.
     void begin_anew() noexcept;
+
+    // The window is in front again: covered, it may not have been made to wait.
+    void look_again() noexcept;
 
     // Until then a new picture is waited for; after it the last one is shown again.
     [[nodiscard]] Clock::time_point due() const noexcept;
@@ -50,7 +54,7 @@ private:
     bool started_ = false;
     int seen_ = 0;
     int late_ = 0;
-    int early_ = 0;
+    int early_ = 0;  // in a row
 };
 
 }  // namespace openmoo2::platform
