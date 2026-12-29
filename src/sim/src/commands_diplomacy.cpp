@@ -1738,9 +1738,9 @@ CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, con
         out.reply_wording = draw_wording(ts.rng);
         // Two refusals name a star, that of the last quarrel (0x67F of the empire that speaks).
         constexpr int kShipsNearUs = 0x92, kColonyAttacked = 0x97, kQuarrelStar = 0x67F;
-        if (partner >= 0 && (out.reply == kShipsNearUs || out.reply == kColonyAttacked)) {
+        if (partner >= 0 && out.offer_kind == 0 && (out.reply == kShipsNearUs || out.reply == kColonyAttacked)) {
             const int star = ts.players.i16_of(partner, kQuarrelStar, command.player);
-            out.reply_star = star >= 0 && star < ts.num_stars ? star : -1;
+            out.offer_star = star >= 0 && star < ts.num_stars ? star : -1;
         }
     }
     OPENMOO2_LOG_DEBUG("sim", "diplomacy: {} (done {}, answer {}, reply {:#x})", out.message, out.ok(), out.answer,
