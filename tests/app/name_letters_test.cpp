@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -22,11 +23,11 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
-#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/scouts.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/ui/assets.hpp"
 
@@ -108,9 +109,8 @@ fs::path saved_game(const fs::path& data, DataLanguage language, const std::stri
     for (save::Colony& c : parsed->colonies) {
         c.owner = c.raw[0] = save::kColonyFreeOwner;
     }
-    for (save::Player& p : parsed->players) {
-        p.leader = p.race = "X";
-    }
+    // The other names are made of any bytes, which no field takes.
+    save::change_names(*parsed, [](std::string_view name) { return std::string(name.size(), 'x'); });
     const fs::path original = data / "SAVE1.GAM";
     REQUIRE(save::write_original_save_file(original, *parsed).has_value());
     const auto g = open(data, original, language);
@@ -161,7 +161,7 @@ TEST_CASE("name letters: a game keeps its names with data of another language, t
                                   {english, spanish, "A&B`", "A&B`"}};
     for (const Case& c : cases) {
         INFO(data_language_word(c.from).code << " to " << data_language_word(c.to).code << ": " << c.words);
-        const fs::path data = data_folder("openmoo2-name-letters");
+        const fs::path data = data_folder(std::format("openmoo2-name-letters-{}", &c - cases.data()));
         const fs::path file = saved_game(data, c.from, c.codes);
         const auto first = open(data, file, c.from);
         CHECK(names_of(*first->session.save) == std::vector<std::string>(7, c.codes));
@@ -252,7 +252,8 @@ TEST_CASE("name letters: the recording goes on in a part with the turned names (
     CHECK(game->stars[0].name == "M\xFCll");
 }
 
-TEST_CASE("name letters: a turn that waits in the middle goes on, with the turned names (#2149)",
+// That the battle goes on in every language: battle_save_data_test.cpp.
+TEST_CASE("name letters: a game saved in the middle of its turn gets the turned names, too (#2149)",
           "[app][saves][names][battle-save]") {
     using enum DataLanguage;
     const fs::path data = data_folder("openmoo2-name-letters-turn");
@@ -261,10 +262,6 @@ TEST_CASE("name letters: a turn that waits in the middle goes on, with the turne
     change_file(file, [&turn](save::RemakeSave& s) { s.turn = turn; });
     const auto g = open(data, file, english);
     CHECK(g->session.save->stars[0].name == "M\xFCll");
-    REQUIRE(g->session.turn);
-    CHECK(g->session.turn->again);
-    REQUIRE(g->session.turn->steps.size() == 1);
-    CHECK(g->session.turn->steps[0].answer == std::pair{1, -1});
 }
 
 TEST_CASE("name letters: Classic and the saves of the original keep every byte (#2149)",
