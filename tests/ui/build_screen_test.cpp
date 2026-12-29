@@ -342,7 +342,8 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     REQUIRE(opened.size() == 1);
     CHECK(opened[0] == 2);
     CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);  // it comes back as it opens (#2127)
-    CHECK(screen.state().redrawn);
+    CHECK(screen.state().after_design);
+    CHECK_FALSE(screen.state().redrawn);
     screen.look_back({490, 21});  // and shows what lies under the pointer that has not moved
     CHECK(screen.state().hover_code == sim::kQueueFreighters);
     CHECK(!screen.design_mode());

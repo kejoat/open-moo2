@@ -779,7 +779,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         draw_more_sorts_mark(surface, layout.down());
     }
     draw_sprite(surface, art.return_button, return_at(layout));
-    if (state.carried && state.box != ColoniesListState::Box::message) {
+    if (state.carried && state.box != ColoniesListState::Box::message && state.hanging == nullptr) {
         draw_carried(surface, art, view, state);
     }
 }
@@ -1441,6 +1441,8 @@ void ColoniesListScreen::draw(Surface& surface) {
             shown.hanging = &departing_->before;  // those put down on a name are gone already
             shown.under = &departing_->before;
         }
+    } else if (original_ && state_.carried && state_.box == ColoniesListState::Box::question) {
+        shown.hanging = &view_;  // the original draws the lines once more over what stood there (#2126)
     }
     draw_colonies_list(surface, *art_, view_, shown, overlays_, layout_, wide ? &wide_background_ : nullptr);
     // A figure with a column of its own is not shown twice.

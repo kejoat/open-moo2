@@ -928,8 +928,11 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     // palette ...
     draw_landscape(surface, colony);
     surface.set_pointer_images(colony.pointer_images);
-    if (const auto& blends = state.redrawn ? art.frame_palette : art.opener_palette; blends) {
-        surface.blend_with(*blends);
+    // After the design screen the original has made the tables of the colony's own palette (0xBF55A).
+    if (state.redrawn && art.frame_palette) {
+        surface.blend_with(*art.frame_palette);
+    } else if (!state.redrawn && !state.after_design && art.opener_palette) {
+        surface.blend_with(*art.opener_palette);
     }
     draw_colony_roads(surface, colony);
     draw_colony_buildings(surface, colony);
@@ -1575,7 +1578,8 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
             // The original comes back with the screen as it opens, only the list is kept (0xB4041, #2127).
             state_.hover_code = BuildScreenState::kNoHover;
             state_.queue_slot = -1;
-            state_.redrawn = true;
+            state_.redrawn = false;
+            state_.after_design = true;
             return open_design_(kDesignSlotFirst - code);
         }
         return Transition::stay();
