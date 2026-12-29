@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The two sides of a game with code words, each a net::Connector over another one (#2457, network-library.md section
+// 4). Every seat has a word of its own, so nobody who has one can stand between two others or take their seats. A word
+// is good for the first proof; after that both programs keep a random secret of the seat.
+//
+// WordHost keeps the lines that have proved nothing yet to itself and gives only proven ones on. It limits what a
+// stranger can do: the places and the time without a proof, the wrong words of an address and those for a word in all.
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "code_word.hpp"
+
+namespace trial {
+
+class WordHost final : public openmoo2::net::Connector {
+public:
+    static constexpr std::size_t kMostUnproven = 8;           // when one more comes, the oldest goes
+    static constexpr std::size_t kMostUnprovenOfAddress = 2;  // one more is refused
+    static constexpr int kWrongOfAddress = 5;                 // then nobody from there is let in ...
+    static constexpr Millis kWrongTime = 10 * 60 * 1000;      // ... for so long after the last one
+    static constexpr int kWrongOfWord = 20;                   // then the seat gets another word
+    static constexpr std::size_t kMostAddresses = 256;        // that are remembered
+    using Address = std::function<std::string(const openmoo2::net::Connection&)>;
+
+    // `address`: where a line comes from; for IPv6 the half that names the home, because the rest costs nothing.
+    WordHost(openmoo2::net::Connector& below, ProvenConnection::Clock clock, Address address,
+             ProvenConnection::Grow grow = {});
+    ~WordHost() override;
+
+    // The seat waits for a new person: a new word. An older word and the secret of the seat end. Empty when libsodium
+    // does not start.
+    std::string offer(int seat);
+    // The person of an earlier run may come back with the secret.
+    void keep(int seat, const Known& secret);
+    void take_back(int seat);
+    // The word to be read out now; nothing = it is used, or the seat is not offered. It can change (kWrongOfWord), so a
+    // page asks again and again.
+    [[nodiscard]] std::optional<std::string> word(int seat) const;
+    // The secret of the seat, once its person is in: to be kept for the next run of the program.
+    [[nodiscard]] std::optional<Known> secret(int seat) const;
+    // Whose seat a line of accept() has proved.
+    [[nodiscard]] static std::optional<int> seat_of(const openmoo2::net::Connection& line);
+
+    openmoo2::Expected<std::string, std::string> listen() override;
+    void stop_listening() override;
+    std::unique_ptr<openmoo2::net::Connection> accept() override;
+    std::unique_ptr<openmoo2::net::Connection> connect(const std::string& place) override;  // null: a host calls nobody
+
+private:
+    struct Seat {
+        std::optional<Known> word{}, secret{};
+        int wrong = 0;
+    };
+    struct Visitor;
+    struct Wrong {
+        int times = 0;
+        Millis last = 0;
+    };
+    [[nodiscard]] std::optional<Known> find(const Name& name) const;
+    [[nodiscard]] std::optional<int> seat_with(const Known& known) const;
+    void count_wrong(const std::string& address, const Known& used);
+    [[nodiscard]] bool shut_out(const std::string& address);
+    [[nodiscard]] std::optional<Known> new_word() const;
+    void let_visitors_in();
+    [[nodiscard]] std::unique_ptr<openmoo2::net::Connection> give_on(Visitor& visitor);
+
+    openmoo2::net::Connector& below_;
+    ProvenConnection::Clock clock_;
+    Address address_;
+    ProvenConnection::Grow grow_;
+    std::map<int, Seat> seats_{};
+    std::map<std::string, Wrong> wrong_{};
+    std::vector<std::unique_ptr<Visitor>> visitors_{};  // the oldest first
+};
+
+class WordGuest final : public openmoo2::net::Connector {
+public:
+    WordGuest(openmoo2::net::Connector& below, ProvenConnection::Clock clock, ProvenConnection::Grow grow = {});
+
+    // What the person has typed; false = that is no code word, and nothing is asked of the host.
+    [[nodiscard]] bool use(std::string_view typed);
+    // The secret of an earlier run.
+    void use(const Known& secret);
+    // Null after a wrong word or another version, until use() is called again: a program that tries again by itself
+    // must not go on guessing.
+    std::unique_ptr<openmoo2::net::Connection> connect(const std::string& place) override;
+    // Why the last line has ended, for the sentence on the page.
+    [[nodiscard]] End why() const noexcept { return told_->why; }
+    // Once he is in: what to keep for the next run.
+    [[nodiscard]] std::optional<Known> secret() const;
+
+    openmoo2::Expected<std::string, std::string> listen() override;  // an error: a guest does not listen
+    void stop_listening() override {}
+    std::unique_ptr<openmoo2::net::Connection> accept() override { return nullptr; }
+
+private:
+    struct Told {
+        std::optional<Known> known{};
+        End why = End::no;
+    };
+    class Watched;  // a connection that says how it went
+    openmoo2::net::Connector& below_;
+    ProvenConnection::Clock clock_;
+    ProvenConnection::Grow grow_;
+    std::shared_ptr<Told> told_ = std::make_shared<Told>();
+};
+
+}  // namespace trial

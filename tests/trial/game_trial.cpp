@@ -8,6 +8,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <random>
@@ -17,10 +19,10 @@
 #include <vector>
 
 #include "../app/two_tables.hpp"
-#include "code_word.hpp"
 #include "library_line.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "word_door.hpp"
 
 using namespace two_tables;
 using net::Ended;
@@ -29,7 +31,6 @@ using net::Millis;
 namespace {
 
 constexpr std::uint16_t kHere = 0, kFar = 1;  // the empires of the two people
-constexpr const char* kWord = "KLMN PQRS";
 
 double setting(const char* name, double otherwise) {
     const char* said = std::getenv(name);
@@ -62,6 +63,15 @@ int cut_after() {
 Millis now() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
+}
+// The host reads out the word of the seat, the guest hears it: here through a file (TRIAL_WORD).
+fs::path word_file() {
+    const char* said = std::getenv("TRIAL_WORD");
+    REQUIRE(said != nullptr);
+    return said;
+}
+trial::LibraryConnector::Way way(std::uint16_t listens) {
+    return {.port = listens, .cut_after = cut_after(), .first_packets = static_cast<int>(trial::kLargestProof)};
 }
 Millis tick() {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -135,9 +145,14 @@ TEST_CASE("the host", "[host]") {
     REQUIRE(turns > 0);
 
     const trial::Library library(weather());
-    trial::LibraryConnector below(port(), cut_after());
-    trial::WordConnector door(below, kWord);
+    trial::LibraryConnector below(way(port()));
+    trial::WordHost door(below, now, trial::address_of, trial::take_large);
     REQUIRE(door.listen().has_value());
+    {
+        const fs::path beside = word_file().string() + ".new";
+        std::ofstream(beside) << door.offer(kFar);
+        fs::rename(beside, word_file());
+    }
     TwoTables t(data_with_stories("openmoo2-trial-host"), 2, {});
     std::random_device luck;
     std::optional<app::TurnWord> stands;
@@ -148,6 +163,7 @@ TEST_CASE("the host", "[host]") {
         const Millis time = tick();
         while (auto line = door.accept()) {
             ++lines;
+            REQUIRE(trial::WordHost::seat_of(*line) == kFar);
             host->arrived(std::move(line), time);
         }
         host->pump(time);
@@ -233,6 +249,7 @@ TEST_CASE("the host", "[host]") {
     }
     CHECK(marks == expected);
     CHECK(lines >= 1);
+    CHECK_FALSE(door.word(kFar));  // used once
     if (cut_after() > 0) {
         CHECK(lines > 2);
     }
@@ -247,8 +264,15 @@ TEST_CASE("the host", "[host]") {
 
 TEST_CASE("the guest", "[guest]") {
     const trial::Library library(weather());
-    trial::LibraryConnector below(0, cut_after());
-    trial::WordConnector door(below, kWord);
+    trial::LibraryConnector below(way(0));
+    trial::WordGuest door(below, now, trial::take_large);
+    for (const Millis end = now() + 240'000; !fs::exists(word_file());) {  // the host plays his game alone first
+        REQUIRE(now() < end);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    std::string word;
+    std::ifstream(word_file()) >> word;
+    REQUIRE(door.use(word));
     auto session = program(data_with_stories("openmoo2-trial-guest"), std::nullopt);
     const std::string place = "127.0.0.1:" + std::to_string(port());
     int lines = 0;
@@ -258,7 +282,6 @@ TEST_CASE("the guest", "[guest]") {
     };
     app::NetGuest guest(
         connect, app::make_game_list(*session, {}, false), [] { return tick(); }, {}, patience_of_both());
-    // The host plays his game alone first.
     for (const Millis end = now() + 240'000; !guest.join() && now() < end;) {
         INFO(net::to_string(guest.ended()));
         REQUIRE_FALSE(guest.final());

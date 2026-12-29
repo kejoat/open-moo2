@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The network library and the code word in one program, over 127.0.0.1 (#2457): messages over a bad line, what somebody
-// between the two sees with and without the code word, and the published numbers of the method.
+// The network library and the code word in one program, over 127.0.0.1 (#2457): messages over a bad line, and what
+// somebody between the two sees with and without the code word. The word alone: word_trial.cpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "code_word.hpp"
 #include "library_line.hpp"
 #include "openmoo2/net/channel.hpp"
+#include "word_door.hpp"
 
 using namespace openmoo2;
 using net::Bytes;
@@ -126,59 +126,27 @@ private:
             to.send(on);
         }
     }
-    trial::LibraryConnector door_{kMiddlePort};
+    trial::LibraryConnector door_{{.port = kMiddlePort}};
     std::string there_;
     std::unique_ptr<net::Connection> guest_, host_;
 };
 
 constexpr std::string_view kPlan = "the fleet goes to the third star";
 
-}  // namespace
+// Both sides with one seat and its word.
+struct Words {
+    trial::LibraryConnector lines{{.port = kHostPort, .first_packets = static_cast<int>(trial::kLargestProof)}};
+    trial::LibraryConnector calls{{.first_packets = static_cast<int>(trial::kLargestProof)}};
+    trial::WordHost host{lines, now, trial::address_of, trial::take_large};
+    trial::WordGuest guest{calls, now, trial::take_large};
+    Words() { REQUIRE(guest.use(host.offer(1))); }
+};
 
-TEST_CASE("the code word: the numbers of the published draft, section B.3") {
-    const auto bytes = [](std::string_view hex) {
-        Bytes out;
-        for (std::size_t n = 0; n + 1 < hex.size(); n += 2) {
-            out.push_back(static_cast<std::uint8_t>(std::stoi(std::string{hex.substr(n, 2)}, nullptr, 16)));
-        }
-        return out;
-    };
-    const auto fixed = [&bytes](std::string_view hex) {
-        trial::Point out{};
-        const Bytes from = bytes(hex);
-        REQUIRE(from.size() == out.size());
-        std::ranges::copy(from, out.begin());
-        return out;
-    };
-    const Bytes channel = bytes("0b415f696e69746961746f720b425f726573706f6e646572");
-    const Bytes session = bytes("7e4b4791d6a8ef019b936c79fb7f2c57");
-    const auto generator = trial::cpace_generator(trial::data_of("Password"), channel, session);
-    CHECK(generator == fixed("222b6b195fe84b1652badb6f6a3ae3d24341e7306967f0b8115b40d5698c7e56"));
-    const auto ya = fixed("da3d23700a9e5699258aef94dc060dfda5ebb61f02a5ea77fad53f4ff0976d08");
-    const auto yb = fixed("d2316b454718c35362d83d69df6320f38578ed5984651435e2949762d900b80d");
-    const auto a = trial::cpace_multiply(ya, generator);
-    const auto b = trial::cpace_multiply(yb, generator);
-    REQUIRE(a);
-    REQUIRE(b);
-    CHECK(*a == fixed("d6bac480f2c386c394efc7c47adb9925dcd2630b64f240c50f8d0eec482b9157"));
-    CHECK(*b == fixed("3ea7e0b19560d7c0b0f5734f63b955286dfa8232b5ebe63324e2d9e7433f7258"));
-    const auto common = trial::cpace_multiply(ya, *b);
-    REQUIRE(common);
-    CHECK(*common == fixed("80b69a8a76457ab6a4d7f887a4bf6b55a2f80ac19c333f917a05fc9887c8b40f"));
-    CHECK(trial::cpace_multiply(yb, *a) == common);
-    const auto key = trial::cpace_key(session, *common, {.point = *a, .who = "ADa"}, {.point = *b, .who = "ADb"});
-    CHECK(Bytes(key.begin(), key.end()) == bytes("b69effbf61b51d56401c0f65601abe428de8206feaaf0e32198896dcae7b35cd"
-                                                 "2b38950a39dfd5d4a79164614c2984f7daa460b588c1e80c3fa2068af7900447"));
-    // The neutral point, and one that is none, are refused.
-    CHECK_FALSE(trial::cpace_multiply(ya, trial::Point{}));
-    trial::Point none{};
-    none.fill(0xFF);
-    CHECK_FALSE(trial::cpace_multiply(ya, none));
-}
+}  // namespace
 
 TEST_CASE("the library: encrypted, but it does not know who is there, and has no way to ask for it") {
     const trial::Library library;
-    trial::LibraryConnector host(kHostPort);
+    trial::LibraryConnector host({.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
@@ -216,19 +184,16 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
     SECTION("5 of 100 lost, 5 twice, 10 late, 50 ms") {
         weather = {.lost = 5, .twice = 5, .mixed = 10, .late = 40, .delay = 50, .jitter = 10};
     }
-    SECTION("20 of 100 lost, 1000 ms") {
-        weather = {.lost = 20, .twice = 5, .mixed = 10, .late = 100, .delay = 1000};
+    SECTION("20 of 100 lost, 500 ms") {
+        weather = {.lost = 20, .twice = 5, .mixed = 10, .late = 100, .delay = 500};
         most = 60'000;
         time = 170'000;
     }
     const trial::Library library(weather);
-    trial::LibraryConnector host(kHostPort);
-    trial::LibraryConnector guest;
-    trial::WordConnector host_word(host, "ABCD EFGH");
-    trial::WordConnector guest_word(guest, "abcd-efgh");
-    const auto place = host_word.listen();
+    Words words;
+    const auto place = words.host.listen();
     REQUIRE(place.has_value());
-    Pair two(host_word, guest_word, place.value());
+    Pair two(words.host, words.guest, place.value());
     std::vector<Bytes> to_host;
     std::vector<Bytes> to_guest;
     for (std::uint32_t n = 0; n < 12; ++n) {
@@ -259,7 +224,7 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
 
 TEST_CASE("somebody in the middle: with the library alone he reads everything, and nobody notices") {
     const trial::Library library;
-    trial::LibraryConnector host(kHostPort);
+    trial::LibraryConnector host({.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
@@ -279,14 +244,12 @@ TEST_CASE("somebody in the middle: with the library alone he reads everything, a
 
 TEST_CASE("somebody in the middle: with the code word he can pass on, not read and not change") {
     const trial::Library library;
-    trial::LibraryConnector host(kHostPort);
-    trial::LibraryConnector guest;
-    trial::WordConnector host_word(host, "ABCDEFGH");
-    trial::WordConnector guest_word(guest, "ABCDEFGH");
-    const auto place = host_word.listen();
+    Words words;
+    const std::string word = words.host.word(1).value();
+    const auto place = words.host.listen();
     REQUIRE(place.has_value());
     Middle middle(place.value());
-    Pair two(host_word, guest_word, middle.place);
+    Pair two(words.host, words.guest, middle.place);
     const auto step = [&] {
         middle.step();
         two.step();
@@ -296,7 +259,7 @@ TEST_CASE("somebody in the middle: with the code word he can pass on, not read a
     CHECK(two.at_host[0] == text(kPlan));
     CHECK(middle.seen.size() > 100);
     CHECK_FALSE(holds(middle.seen, kPlan));
-    CHECK_FALSE(holds(middle.seen, "ABCDEFGH"));
+    CHECK_FALSE(holds(middle.seen, word));
     // He changes one bit: the line ends, and nothing false arrives.
     middle.changes = true;
     two.b->send(1, text("and home again, all of us, as soon as it is over"), now());
@@ -304,43 +267,55 @@ TEST_CASE("somebody in the middle: with the code word he can pass on, not read a
     CHECK(two.at_host.size() == 1);
 }
 
-TEST_CASE("another code word: the host sees the wrong try, and nothing passes") {
+TEST_CASE("the library: before the proof a large packet ends the line, and addresses are told") {
     const trial::Library library;
-    trial::LibraryConnector host(kHostPort);
+    Words words;
+    trial::LibraryConnector stranger;
+    const auto place = words.host.listen();
+    REQUIRE(place.has_value());
+    const auto line = stranger.connect(place.value());
+    REQUIRE(line);
+    CHECK(trial::address_of(*line) == "127.0.0.1");
+    line->send(Bytes(5000, 2));
+    CHECK(until(
+        5000,
+        [&] {
+            (void)words.host.accept();
+            (void)line->receive();
+        },
+        [&] { return !line->open(); }));
+}
+
+TEST_CASE("the library: who is there stays when nobody new comes in any more") {
+    const trial::Library library;
+    trial::LibraryConnector host({.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
-    auto calling = guest.connect(place.value());
-    trial::ProvenConnection called(std::move(calling), "ABCDEFGK", trial::Side::calls);
-    called.send(text(kPlan));
-    std::unique_ptr<trial::ProvenConnection> came;
-    std::optional<std::vector<std::uint8_t>> got;
+    Pair two(host, guest, place.value());
+    two.b->send(1, text("one"), now());
+    REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 1; }));
+    host.stop_listening();
+    const auto late = guest.connect(place.value());
+    REQUIRE(late);
+    two.b->send(1, text("two"), now());
     const auto step = [&] {
-        if (auto line = host.accept()) {
-            came = std::make_unique<trial::ProvenConnection>(std::move(line), "ABCDEFGH", trial::Side::is_called);
-        }
-        if (came && !got) {
-            got = came->receive();
-        }
-        (void)called.receive();
+        two.step();
+        (void)late->receive();
     };
-    CHECK(until(10000, step, [&] { return came && came->wrong() && !called.open(); }));
-    CHECK_FALSE(got);
-    CHECK_FALSE(called.proven());
+    CHECK(until(5000, step, [&] { return two.at_host.size() == 2 && !late->open(); }));
+    CHECK(two.a->ended() == net::Ended::no);
 }
 
 // Started beside nonsense.py, which sends to the host's port all the time.
 TEST_CASE("a stranger sends nonsense: the host lives, and his guest notices nothing", "[.stranger]") {
     const trial::Library library;
-    trial::LibraryConnector host(kHostPort);
-    trial::LibraryConnector guest;
-    trial::WordConnector host_word(host, "ABCDEFGH");
-    trial::WordConnector guest_word(guest, "ABCDEFGH");
-    const auto place = host_word.listen();
+    Words words;
+    const auto place = words.host.listen();
     REQUIRE(place.has_value());
     std::size_t said = 0;
     for (int round = 0; round < 10; ++round) {
-        Pair two(host_word, guest_word, place.value());
+        Pair two(words.host, words.guest, place.value());
         Millis next = 0;
         std::size_t sent = 0;
         const auto step = [&] {

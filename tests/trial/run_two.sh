@@ -9,6 +9,8 @@ program="$1"
 name="$2"
 logs="${3:-.}"
 mkdir -p "$logs"
+export TRIAL_WORD="$logs/$name-word.txt"
+rm -f "$TRIAL_WORD"
 start() {  # which of the two
     if [[ -n "${TRIAL_TRACE:-}" ]]; then
         exec strace -f -qq -e trace=network -o "$logs/$name-$1.trace" "$program" "[$1]"
