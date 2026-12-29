@@ -344,6 +344,10 @@ private:
 // Removes every queue slot of colony `c` that holds `item` (0xB206F; building items): the slots behind move up, the
 // last becomes empty, again while the moved-up item is a repeat marker.
 void queue_delete_item(RecordTable& colonies, int c, int item);
+
+// opt.colony.repeat_settlement_base: the base that colony `c` has finished was scrapped or given back, so a base that
+// stands first in its queue with a repeat marker leaves it: the next one would be lost as well. A bought one stays.
+void end_base_repeat(RecordTable& colonies, int c);
 // The summary masks of a star rebuilt from the colonies in its orbits (0xE5296: +0x38 colonised, +0x39, +0x3B..+0x40).
 void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
                        const RecordTable& players, int star);
