@@ -486,14 +486,20 @@ TEST_CASE("editor, goals and events: what the simple view cannot change is close
 TEST_CASE("editor, goals and events: Delete on a word of the head takes no condition", "[ui][editor][rules]") {
     RulesDesk d({1280, 720});
     d.hit(kExtended);
-    d.take(d.short_of(0));
-    d.hit(kAddCondition);  // a second one: one of two can go without taking the goal along
+    // A goal with nothing behind its conditions (no turn until which), and with two of them, so that one could go.
+    REQUIRE(
+        d.desk->work
+            ->change_rules("s", "map",
+                           [](const editor::RuleEdit& e) { return e.add_goal(*editor::condition_form("treasury")); })
+            .fault.en.empty());
+    d.take(d.short_of(1));
+    d.hit(kAddCondition);
     d.take("Two empires are at war");
-    const std::string words = d.short_of(0);
+    const std::string words = d.short_of(1);
     const std::size_t steps = d.desk->work->document().steps();
     d.to(d.field("must"));
     d.fields.key(Key::del);
-    CHECK(d.short_of(0) == words);
+    CHECK(d.short_of(1) == words);
     CHECK(d.desk->work->document().steps() == steps);
 }
 
