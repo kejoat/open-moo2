@@ -1645,7 +1645,7 @@ TEST_CASE("campaign runs: his answers come back from the settings file, with tho
           "[app][campaign][runs]") {
     Game g = with_slot("campaign-run-settings");
     const fs::path settings = g.session.save_dir / "openmoo2.ini";
-    const std::string other = "0123456789abcdef:133795812000000000";  // a NO about an ordinary game
+    const std::string other = "0123456789abcdef:133795812000000000-35000";  // a NO about an ordinary game
     for (const std::uint32_t seed : {1U, 2U}) {
         note(g, at_ending(g, seed));
         move_time(run_of_seed(g, seed).path, kYear);

@@ -1290,7 +1290,9 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
 static std::vector<std::string> joined(std::string_view remembered, std::string_view answers, std::size_t most_times) {
     std::vector<std::string> marks;
     for (const std::string_view mark : parts_of(remembered, ' ')) {
-        marks.emplace_back(mark);
+        if (parts_of(mark, ':').size() > 1) {  // a damaged one without a time says nothing
+            marks.emplace_back(mark);
+        }
     }
     for (const std::string_view mark : parts_of(answers, ' ')) {
         std::vector<std::string_view> parts = parts_of(mark, ':');
@@ -1350,8 +1352,12 @@ std::string with_declined(std::string_view remembered, std::string_view answers)
     // The settings file takes only so much: the longest entry gives up its oldest time.
     std::string out = in_one_line(marks);
     while (out.size() > kMostDeclinedText) {
-        std::string& longest = *std::ranges::max_element(marks, {}, &std::string::size);
-        longest.erase(longest.rfind(':'));
+        const auto longest = std::ranges::max_element(marks, {}, &std::string::size);
+        if (const std::size_t last = longest->rfind(':'); last != longest->find(':')) {
+            longest->erase(last);
+        } else {
+            marks.erase(longest);  // only a damaged one is that long with a single time
+        }
         out = in_one_line(marks);
     }
     return out;
