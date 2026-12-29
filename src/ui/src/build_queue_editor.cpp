@@ -229,6 +229,9 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
         }
         return add(code);
     }
+    if (first_empty() < 0) {
+        return add(code);  // "queue full" goes before every other refusal (0xB1715, #2423)
+    }
     for (const sim::BuildListEntry& e : ships_) {
         if (e.code == code && e.dim) {
             repeat_mode_ = repeat_mode_ && at_click_;  // see BuildScreen::let_go_
