@@ -160,6 +160,8 @@ TEST_CASE("game list: a program makes its own list, without anything of the comp
     shelf.left_out.resize(3);
     shelf.left_out[2] = {"the version 1.0.0 of this mod is switched on, too", "auch eingeschaltet"};
     CHECK(app::listed_mods(shelf).size() == 1);
+    shelf.fault = {"these mods do not go together", "diese Mods passen nicht zusammen"};
+    CHECK(app::listed_mods(shelf).empty());
 }
 
 TEST_CASE("game list: the number of the data follows the values that count (#1971)", "[app][net]") {
