@@ -341,7 +341,9 @@ break and for the centring (*verified*, #235: seven offers pixel equal; a line a
 text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between
 them; record 0x2F adds E 0xCF with the next government's name (E 636 + number) when the empire has the first stage of one (even number in +0x89F). Every
 technology of the record is named, also one the empire knows. A text that is higher than its box gets narrower blanks, pixel by pixel, before anything else (0x102FD8; other boxes that use this printer were not looked at). The answer
-shows E 4 (hired) or E 6 (rejected), and the next click closes; with a treasury below the cost only E 5 is shown. HIRE is dull
+shows E 4 (hired) or E 6 (rejected), and the next click closes, but **only on Tutor and Easy: from Average on the box closes with the answer** (0xC7ADA compares the
+difficulty byte 0x191CB0 with 2; *verified* 2026-12-29, 1.31 English, #2349: one save with the difficulty written into memory while the box asks: 0 and 1 wait for a click, 2 and 4 go on to
+the next window by themselves). Classic does the same, the Remake shows the answer on every difficulty. With a treasury below the cost only E 5 is shown, until a click. HIRE is dull
 with E 5 and E 6: it is not drawn, the box picture holds the dull button. Rejected = on offer for
 30 turns. +0x5A1 becomes 0xFF (*verified*: hired for both kinds, rejected, too expensive; the gift sentence with one
 and three technologies and with the government, 2026-12-24).
