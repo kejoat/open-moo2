@@ -18,6 +18,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/campaign_note.hpp"
+#include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -338,7 +339,12 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             }
         }
         CHECK(note_lines <= 3);
-        for (const ui::KeyHelp& line : ui::key_help()) {
+        std::vector<ui::KeyHelp> all_keys(ui::key_help().begin(), ui::key_help().end());
+        for (std::size_t page = 0; page < ui::kEditorKeyLists; ++page) {  // and those of the campaign editor (#2446)
+            const auto own = ui::editor_key_help(static_cast<ui::EditorKeys>(page));
+            all_keys.insert(all_keys.end(), own.begin(), own.end());
+        }
+        for (const ui::KeyHelp& line : all_keys) {
             INFO("key: " << line.english);
             const bool german = lang == Language::german;
             CHECK(painter.width(ui::kHelpBoxText, german ? line.keys_german : line.keys_english) + 8 <=

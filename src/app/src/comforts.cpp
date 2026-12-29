@@ -42,6 +42,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -563,6 +564,12 @@ void Comforts::open_help() {
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
     if (!art || !fonts()) {
         OPENMOO2_LOG_INFO("app", "list of keys not opened: {}", art ? "no fonts" : art.error());
+        return;
+    }
+    if (const auto own = ui::editor_keys_of(*stack_.top()); !own.empty()) {  // the map's keys do nothing there (#2446)
+        stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(),
+                                                        std::vector<ui::KeyHelp>(own.begin(), own.end()),
+                                                        session_.language, settings_.keys));
         return;
     }
     // The keys and the mouse for a battle's tiles only where a battle has room for them (#891).
