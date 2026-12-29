@@ -154,7 +154,7 @@ void before_orders(const Lines& lines) {
         std::optional<save::SaveFile> copy;
         const save::SaveFile& seen = save::with_held_turns(game, viewer, copy);
         for (std::size_t k = 0; k < kShips; ++k) {
-            must(seen.ships[k].trip_turns_left == save::shown_turns(game, k, viewer));
+            must(save::shown_ship(seen, k).trip_turns_left == save::shown_turns(game, k, viewer));
         }
         (void)save::as_seen_by(game, viewer);
     }
