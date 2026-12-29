@@ -695,10 +695,11 @@ CommandResult run_convert(const CommandContext& ctx) {
     if (const std::string fault = release_held_sales(*state, *remake); !fault.empty()) {
         return failure("rules", fault);
     }
-    // The original's fonts have nothing above 0x7E: a letter of a game that went on with other data (#2149). Without a
-    // language nothing was ever turned over, and the original's own bytes go back.
-    if (const auto letters = remake->names_language) {
-        save::change_names(*state, [&](std::string_view name) { return render::name_for_original(name, *letters); });
+    // The original's fonts have nothing above 0x7E: a letter of a game that went on with other data (#2149). A game
+    // taken over from the original without a language was never turned over: its own bytes go back.
+    if (remake->names_language || remake->meta.origin == save::kOriginNewGame) {
+        const DataLanguage letters = remake->names_language.value_or(DataLanguage::english);
+        save::change_names(*state, [&](std::string_view name) { return render::name_for_original(name, letters); });
     }
     const bool with_sidecar = !remake->meta.rules_hash.empty();
     std::string warnings;
