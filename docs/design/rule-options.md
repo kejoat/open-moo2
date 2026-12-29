@@ -565,7 +565,7 @@ none may be open. Otherwise the window can only be read and says why. In a netwo
 change them, a guest cannot. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
 question is enough; votes over several turns would leave a game with rules nobody can see.
 
-**The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the line at the bottom says why. A preset changes the open ones and says how many locked ones are
+**The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, or with their value where a line has more than on and off (the galaxy, the picks: #2461), their box still tells whether they are on, and the line at the bottom says why. A preset changes the open ones and says how many locked ones are
 not as it has them. What was recommended after the game was begun is marked "new" and off; nothing changes by itself. For that a save names every recommended switch it leaves out with a minus
 (`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has opened this window once, whatever he does there (S150); the next save knows it. A window that can only be read does not count. A switch that only a newer program knows is neither shown nor changed and stays in the save as it is (`known_ones`). In a save from before #1094, a recommended switch that is off counts as
 new when the save's newest switch is older, unless the player had begun with "None"; so one he had left out by hand after 2026-12-24 may be called new once.

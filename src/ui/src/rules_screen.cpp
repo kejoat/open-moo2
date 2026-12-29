@@ -1573,12 +1573,12 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
         const sim::GalaxySettingStep& step = setting->steps[sim::galaxy_setting_shown(*setting, state_.enabled)];
         return language_ == Language::german ? step.name_de : step.name_en;
     }
-    if (locked(d)) {
-        return tx.locked;
-    }
-    if (const sim::RuleChoice* choice = sim::rule_choice_of(d.id)) {
+    if (const sim::RuleChoice* choice = sim::rule_choice_of(d.id)) {  // the same (#2461)
         const auto& way = choice->ways[sim::rule_choice_way(*choice, state_.enabled)];
         return language_ == Language::german ? way.name_de : way.name_en;
+    }
+    if (locked(d)) {
+        return tx.locked;
     }
     if (has(newer_, d.id)) {
         return tx.is_new;
