@@ -848,6 +848,23 @@ void apply_settings(Session& session, const ComfortSettings& effective);
     return headless || (!vsync && frame_limit == 0);
 }
 
+// Whether a round of the main loop needs no new picture.
+struct RoundLook {
+    bool beside = false;  // the window shows the last picture by itself
+    bool new_tick = false;
+    bool new_input = false;
+    bool same_screen = false;
+    bool same_place = false;
+    bool shows_nothing = false;   // ui::Screen::shows_nothing of the top screen, after another one was drawn
+    bool wanted_as_file = false;  // a test run writes this round's picture
+};
+// Between two ticks, without an input, every screen looks as it did; and a screen that has nothing to show leaves the
+// picture before it, also without a window.
+[[nodiscard]] constexpr bool picture_stays(const RoundLook& look) noexcept {
+    const bool as_before = look.beside && !look.new_tick && !look.new_input && look.same_screen && look.same_place;
+    return look.shows_nothing || (as_before && !look.wanted_as_file);
+}
+
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);
 // Whether a window of the program has shown a picture, and the error run() ended with before that (#1093).

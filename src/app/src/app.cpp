@@ -114,6 +114,7 @@
 #include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/render/true_colour.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -5969,7 +5970,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
 
     // Window, audio sink (silent with --mute or headless) and the screen stack.
     // --window-shot needs the real video driver (and its graphics card), with a window that is never shown.
-    const bool shots = !options.window_shot.empty() || options.real_time;
+    const bool shots = !options.window_shot.empty() || (options.real_time && !options.watch_window);
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless && !shots});
     const DisplayStart display_start = start_display(options);
     const auto waits_for_screen = [&options] { return options.vsync && (!options.headless || options.real_time); };
@@ -5983,9 +5984,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              .memory = display_start.memory,
                              .on_monitor = display_start.monitor,
                              .resolution = display_start.resolution,
-                             .vsync = waits_for_screen(),
+                             .vsync = waits_for_screen() && options.refresh <= 0,
                              .hidden = shots,
                              .unseen = options.headless || shots,
+                             .refresh = options.refresh,
                              .monitor = comfort.monitor.values()});
     DisplayKeeper keeper(window, display_start);
     const bool silent = stays_silent(options, platform::mute_requested_by_environment());
@@ -6423,8 +6425,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     WideStage wide_stage;
     FilmStage film_stage;
     SceneStage scene_stage;
-    SceneArea scene_place;  // of the scene in true colours that is shown now
-    ui::TrueScene scene;    // no picture = none
+    SceneArea scene_place;    // of the scene in true colours that is shown now
+    ui::TrueScene scene;      // no picture = none
+    bool scene_seen = false;  // the last picture of the window was one
     ui::Backdrop backdrop;
     const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
     // What the screen that fills the picture gets. Two screens may stand at different scales: the size the player has
@@ -6545,17 +6548,20 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
                                   stack.framed());
     };
-    // The window's picture of a scene in true colours.
-    const auto compose_scene = [&](bool with_pointer) {
+    // The window's picture of a scene in true colours, as light as `level` says.
+    const auto compose_scene = [&](bool with_pointer, std::int32_t level) {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
             pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
         }
-        return scene_stage.compose(scene, scene_place.frame, surface, stack.fade_level(), pointer, origin());
+        return scene_stage.compose(scene, scene_place.frame, surface, level, pointer, origin());
     };
     const auto snapshot = [&](const std::string& path) {
         if (scene.picture != nullptr) {
-            return write_snapshot(*compose_scene(options.snap_pointer).picture, path);
+            return write_snapshot(*compose_scene(options.snap_pointer, stack.fade_level()).picture, path);
+        }
+        if (scene_seen) {  // the last round drew nothing: what it left is still seen
+            return write_snapshot(scene_stage.last(), path);
         }
         if (whole_canvas) {
             return write_snapshot(compose(options.snap_pointer), path);
@@ -6648,7 +6654,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const render::Rgba32Image* picture = nullptr;  // null for `plain`: the canvas and the palette
         formats::Palette palette{};
         render::Presentation on{};
-        render::Rect place{};  // of a scene
+        render::Rect place{};                              // of a scene
+        std::int32_t light = ui::ScreenStack::kFadeSteps;  // of a scene that the window dims
         std::int32_t factor = 1;
         bool top_taken = false;
         bool has_sign = false;
@@ -6674,6 +6681,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 .palette = kind == Seen::Kind::plain ? surface.rgb_palette(stack.fade_level()) : formats::Palette{},
                 .on = p,
                 .place = scene_place.place,
+                .light = kind == Seen::Kind::in_scene && beside ? stack.fade_level() : ui::ScreenStack::kFadeSteps,
                 .factor = std::max(1, boxes.factor) * larger * dots,
                 .top_taken = !comforts.layer().shown_message().empty(),
                 .fonts = comforts.fonts(),
@@ -6688,6 +6696,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         render::Rgba32Image picture;
         if (seen.picture != nullptr) {
             picture = *seen.picture;
+            render::dim(picture, seen.light);  // as it is seen; the sign itself stays light
         } else {
             render::to_rgba32(canvas, seen.palette, picture);
         }
@@ -7084,12 +7093,36 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             frame += options.real_time ? ticks : 1;
             return std::nullopt;
         }
-        // Between two ticks, without an input, every screen looks as it did.
-        if (beside && ticks == 0 && !input && stack.top() == drawn_screen && p == drawn_for) {
-            window.await_picture();
+        const auto write_snapshots = [&] {
+            for (const auto& [tick, path] : options.snap_at) {
+                if (tick == frame && !snapshot(path)) {
+                    report_error(std::format("cannot write the screenshot '{}'", path));
+                    return false;
+                }
+            }
+            return true;
+        };
+        const bool window_as_file =
+            std::ranges::any_of(options.window_shot, [&](const auto& s) { return s.first == frame; });
+        // Nothing new to draw; the window goes on showing the last picture.
+        if (picture_stays({.beside = beside,
+                           .new_tick = ticks > 0,
+                           .new_input = input,
+                           .same_screen = stack.top() == drawn_screen,
+                           .same_place = p == drawn_for,
+                           .shows_nothing = drawn_screen != nullptr && !window_as_file && !stack.empty() &&
+                                            stack.top()->shows_nothing(),
+                           .wanted_as_file = wanted_as_file})) {
+            if (!write_snapshots()) {
+                return 1;
+            }
+            if (beside) {
+                window.await_picture();
+            }
             frame += options.real_time ? ticks : 1;
             return std::nullopt;
         }
+        scene_seen = false;
         drawn_screen = stack.top();
         drawn_for = p;
         window.set_screen_name(stack.top() == nullptr ? std::string_view{} : stack.top()->name());
@@ -7125,9 +7158,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
             film_stage.forget();
-            const SceneStage::Shown shown = compose_scene(original_pointer);
-            window.present_scene(*shown.picture, scene_place.place, shown.fresh, p);
+            // Beside the window a fade leaves the picture alone: the graphics card shows less of its light.
+            const std::int32_t level = stack.fade_level();
+            const SceneStage::Shown shown =
+                compose_scene(original_pointer, beside ? ui::ScreenStack::kFadeSteps : level);
+            window.present_scene(*shown.picture, scene_place.place, shown.fresh, p,
+                                 beside ? level : ui::ScreenStack::kFadeSteps);
             note_seen(Seen::Kind::in_scene, shown.picture);
+            scene_seen = true;
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
@@ -7151,11 +7189,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (window.has_shown()) {
             note_picture_shown();
         }
-        for (const auto& [tick, path] : options.snap_at) {
-            if (tick == frame && !snapshot(path)) {
-                report_error(std::format("cannot write the screenshot '{}'", path));
-                return 1;
-            }
+        if (!write_snapshots()) {
+            return 1;
         }
         frame += options.real_time ? ticks : 1;
         return std::nullopt;
@@ -7172,6 +7207,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
     };
+    if (options.watch_window) {
+        window.watch_unseen(options.watch_window);
+    }
     if (beside) {
         window.run_beside(rounds);
     } else {
