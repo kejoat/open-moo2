@@ -158,8 +158,11 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
    check (`tactical_ai_self_destruct` 0x28168) may blow the ship up (drive points 0, the ship removed through
    `combat_destroy_ship`).
 
-**Widths** (*verified*, oracle 2026-12-29, #2034): S and T below, and every other sum of expected damage in sections 3 to 6, are read as signed words. Above
-32767 damage a volley counts as below zero ([`original-bugs.md`](original-bugs.md) Q38); the product S x T x 3 is unsigned, so a negative one becomes a very large value.
+**Widths** (#2034): S and T below are read as signed words, and so are the sums of the overkill, the retreat, the role, the worth of a stack and the strength of a side's
+missiles with its mode (*verified*, oracle 2026-12-29, each above 32767). The damage of a single slot is one too (*static*: no design brings a slot there). From 32768 to 65535 a volley
+counts as below zero, above that it begins again at 0 ([`original-bugs.md`](original-bugs.md) Q38). The product S x T x 3 is unsigned, so a negative one becomes a very large value. That
+also happens without a strong volley: weapon 38 at a planet slot with shield building 23 has an expected damage of -2496 a unit (Q15), its worth is in the millions, and the ship
+fires at the colony (*verified*, oracle 2026-12-29).
 
 **Target value** (`tactical_ai_ship_target_value(ship, target, with_range)`): -20000 for a target in stasis; with range:
 range band r = range to the target (at least 1); per slot k the expected damage D_k of the ship's slot at the target

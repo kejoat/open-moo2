@@ -11037,8 +11037,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Choice of target, distance, retreat and defence against missiles take the whole number. Smaller volleys are judged as before.",
-				"de": "Zielwahl, Abstand, Rückzug und Abwehr von Raketen nehmen die ganze Zahl. Kleinere Salven werden beurteilt wie bisher."
+				"en": "Choice of target, distance, plan, retreat and defence against missiles take the whole number. Up to 32,767 damage everything is judged as before.",
+				"de": "Zielwahl, Abstand, Vorgehen, Rückzug und Abwehr von Raketen nehmen die ganze Zahl. Bis 32.767 Schaden wird alles beurteilt wie bisher."
 			},
 			"play": "only_then",
 			"default": {

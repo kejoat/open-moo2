@@ -42,8 +42,8 @@ int TacticalBattle::single_shots(int i) const {
     return left;
 }
 
-// fix.combat.strong_volleys: a sum of damage in the computer's plans. 1.31 keeps the low 16 bits with a sign, so above
-// 32,767 a volley counts as less than none; with the switch it counts in full.
+// fix.combat.strong_volleys: a sum of damage in the computer's plans. 1.31 keeps the low 16 bits with a sign, so from
+// 32,768 to 65,535 a volley counts as less than none and then begins again at 0; with the switch it counts in full.
 int TacticalBattle::volley(std::int64_t damage) const {
     if (!r_.fixes.strong_volleys) {
         return static_cast<std::int16_t>(damage & 0xFFFF);
