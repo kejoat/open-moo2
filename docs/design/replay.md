@@ -38,6 +38,7 @@ the build ([`../building.md`](../building.md)), and **the number of the way turn
 calculates turns differently, has other rule tables, or game data in another language, writes the whole game down once more there (about 100 KB in the
 save). Another build that calculates alike only leaves its name. So a recording consists of parts, and nothing recorded is ever thrown away. A
 program from before 2026-12-25 takes a recording with such an entry for damaged and starts a new one.
+With data of another language the names are turned over at that place ([`data-language.md`](data-language.md) "Names in a game", #2149): the replay does the same before it compares.
 
 **When the rules of a running game change** (#1094, [`rule-options.md`](rule-options.md)), the recorder writes the same kind of entry with the new rules in it (`ReplayPart::options`) and the whole
 game. A replay goes on over it and jumps back over it: every part is played with its own rules. A program from before #1094 takes such a recording for damaged.

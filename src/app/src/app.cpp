@@ -1357,7 +1357,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     session.recount_owed = save::recount_owed(*save_read);
     // Only a save of the Remake says it, or its recording.
     session.names_in = save_read->remake && save_read->sidecar
-                           ? names_in_save(*save_read->sidecar, save_read->remake->origin)
+                           ? names_in_save(*save_read->sidecar, save_read->remake->origin,
+                                           session.campaign ? &session.campaign->run : nullptr)
                            : std::optional<DataLanguage>{};
     session.names_unknown = !session.names_in;
     session.sidecar = std::move(save_read->sidecar);
