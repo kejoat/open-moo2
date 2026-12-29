@@ -148,7 +148,7 @@ slot, from which item -16 is built; `<` and `>` open the screen anew. Classic an
 (`fix.design.largest_class_simple`, and a Remake game begun before #1818, see [`rule-options.md`](rule-options.md) "Running games") the screen only gives it
 in the Remake when a support ship stands in the sixth slot: the simple design replaces it, without a draw. Refused (`unsupported`) else and with tactical
 battles. The screen's order takes back nothing and ends no undo ([`undo.md`](undo.md)), also at another computer (#2136). In the Remake it is not given when the slot holds that very design already, and it takes the place of the screen's order
-before it, in the journal and in the recording, when no other order stands between (#2137): the routine clears the whole slot first, so the design before leaves nothing behind. In the Remake an order for a support ship gives the sixth slot back
+before it, in the journal and in the recording, when no other order stands between (#2137): the routine clears the whole slot first, so the design before leaves nothing behind. Whoever goes back to the replaced design (a save after a program error) has a recording up to the place before both, and the design as a change. In the Remake an order for a support ship gives the sixth slot back
 afterwards, so the largest class is never a support ship; Classic keeps the original's way.
 
 `SeeColoniesList{}` (text form `colonies-list P`, #2049) is no order of the player and changes nothing in the save: the colonies list gives it when it opens in Classic, once a turn. The

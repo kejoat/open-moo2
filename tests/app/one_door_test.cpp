@@ -1019,17 +1019,20 @@ TEST_CASE("one door: an ambassador names the sum that will be paid (#2135)", "[a
     using Kind = sim::ReadReport::Kind;
     SECTION("a present larger than the treasury it comes from") {
         TwoTables t(data, 2, {1});
-        message_about_money(*t.host, kBringsMoney, 500, 80, 1000);
+        message_about_money(*t.host, kBringsMoney, 500, 1000, 1000);
         first_is_done(*t.host);
         app::Session& guest = t.player(1);
         REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(told(guest) == std::pair{kBringsMoney, 500});
+        // Sitting down has settled the terms, so they become old only now; an order brings him a new copy.
+        message_about_money(*t.host, kBringsMoney, 500, 80, 1000);
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = 30}}).ok());
         CHECK(told(guest) == std::pair{kBringsMoney, 80});
         const int before = treasury(*t.host, 1);
         REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::ReadReport{.kind = Kind::message, .number = 2}})
                     .ok());
         CHECK(treasury(*t.host, 1) == before + 80);
         CHECK(treasury(*t.host, 2) == 0);
-        (void)app::finish_seat(guest);
         plays_again(*t.host);
     }
     SECTION("a demand, after he has spent money in this turn") {
@@ -1061,12 +1064,23 @@ TEST_CASE("one door: an ambassador names the sum that will be paid (#2135)", "[a
         CHECK(treasury(*t.host, 2) == 1000 + left);
         plays_again(*t.host);
     }
-    SECTION("a demand of which nothing is left: nobody comes, and the message is read as at one computer") {
+    SECTION("a demand of which nothing is left when he sits down: nobody comes") {
         TwoTables t(data, 2, {1});
         message_about_money(*t.host, kDemandsMoney, 500, 1000, 0);
         first_is_done(*t.host);
         app::Session& guest = t.player(1);
         REQUIRE(app::sit_down_far(guest).empty());
+        CHECK(told(guest).first == 0);
+        CHECK(state_of(*t.host->save).players.u8_of(2, kMessageByte, 1) == 0);
+    }
+    SECTION("nothing is left of a demand while he sits there: the message is read as at one computer") {
+        TwoTables t(data, 2, {1});
+        first_is_done(*t.host);
+        app::Session& guest = t.player(1);
+        REQUIRE(app::sit_down_far(guest).empty());
+        // As if his last money had gone in this turn: sitting down has settled what waited before.
+        message_about_money(*t.host, kDemandsMoney, 500, 1000, 0);
+        REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::SetTaxRate{.percent = 30}}).ok());
         CHECK(told(guest).first == 0);
         CHECK(state_of(*t.host->save).players.u8_of(2, kMessageByte, 1) == 0);
         REQUIRE_FALSE(t.host->journal.empty());

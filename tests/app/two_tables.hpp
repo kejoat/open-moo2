@@ -582,7 +582,8 @@ inline fs::path data_with_stories(const std::string& name) {
     return dir;
 }
 
-// The recording of a game plays from its start to its end and gives that game.
+// The recording of a game plays from its start to its end and gives that game. To be asked after an order or a turn:
+// the mark that somebody has ended his turn is recorded only with the next of them.
 inline void plays_again(const app::Session& s) {
     REQUIRE(s.replay.record() != nullptr);
     const auto player = app::ReplayPlayer::open(s);
@@ -593,7 +594,7 @@ inline void plays_again(const app::Session& s) {
     INFO((*player)->problem());
     CHECK((*player)->problem().empty());
     CHECK((*player)->at_end());
-    CHECK(bytes_of(*(*player)->session().save) == bytes_of(*s.save));
+    CHECK(first_differences(bytes_of(*(*player)->session().save), bytes_of(*s.save)).empty());
 }
 
 // Whole turns at both tables with everything in them. `every_order`: the games are compared after each order as well,

@@ -15,9 +15,11 @@
 
 #include "../../src/app/src/build_screen_parts.hpp"
 #include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/undo.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -353,6 +355,7 @@ void look_through(app::Session& s, int times) {
 
 TEST_CASE("largest class: looking through many colonies gives one order, and an undo one design (#2137)",
           "[app][commands][undo][replay]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-largest-class-many");
     // With and without the switches that keep the screen from calculating the colony at each opening.
     for (const std::vector<std::string>& options :
          {std::vector<std::string>{kNew},
@@ -397,7 +400,42 @@ TEST_CASE("largest class: looking through many colonies gives one order, and an 
             CHECK(slot_of(s).slot == now.slot);
         }
         // The recording gives the same game.
+        s.files = std::make_unique<content::DataFiles>(data);
+        app::open_assets(s);
         const auto player = app::ReplayPlayer::open(s);
+        INFO((player ? std::string{} : player.error()));
+        REQUIRE(player.has_value());
+        while ((*player)->step()) {
+        }
+        INFO((*player)->problem());
+        CHECK((*player)->problem().empty());
+        CHECK(bytes_of_game((*player)->session()) == bytes_of_game(s));
+    }
+}
+
+// A round of the program that fails after one design has taken the place of another: the save made of the game before
+// it holds a recording that gives that game (LastSave, #2137).
+TEST_CASE("largest class: a mark behind a design that was replaced still gives its game (#2137)", "[app][replay]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-largest-class-mark");
+    app::Session s = game(save::SidecarMode::modern, {kNew, "fix.economy.job_memory"}, false);
+    s.comforts.replays = true;
+    REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    look_through(s, 1);
+    const auto first = s.save;
+    const app::ReplayRecorder::Mark mark = s.replay.mark();
+    look_through(s, 5);
+    REQUIRE(bytes_of_game(s) != save::serialize_save(*first, "s.gam").value());
+    const auto until_mark = app::parse_replay(s.replay.encode(s, *first, &mark));
+    REQUIRE(until_mark.has_value());
+    // The same by going back, as an undo does.
+    s.save = first;
+    s.replay.back_to(mark);
+    const auto gone_back = app::parse_replay(s.replay.encode(s, *first));
+    REQUIRE(gone_back.has_value());
+    s.files = std::make_unique<content::DataFiles>(data);
+    app::open_assets(s);
+    for (const app::ReplayRecord& record : {until_mark->record, gone_back->record}) {
+        const auto player = app::ReplayPlayer::open(s, record);
         INFO((player ? std::string{} : player.error()));
         REQUIRE(player.has_value());
         while ((*player)->step()) {

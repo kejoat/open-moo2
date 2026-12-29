@@ -152,6 +152,11 @@ public:
     struct Mark {
         std::size_t entries = 0;
         std::shared_ptr<const save::SaveFile> anchor{};
+        // The last entry is an order of a screen (screen_order): the place before it, which counts once another has
+        // taken its place.
+        std::size_t before = 0;
+        std::shared_ptr<const save::SaveFile> anchor_before{};
+        std::shared_ptr<const bool> replaced{};
     };
 
     void reset() noexcept;
@@ -227,9 +232,13 @@ private:
     struct ScreenOrder {
         sim::PlayerId player = 0;
         std::size_t before = 0, after = 0;
+        std::shared_ptr<const save::SaveFile> anchor_before{};
+        std::shared_ptr<bool> replaced{};  // shared with the marks behind it
         bool fresh = false;
         std::optional<sim::JobMemory> jobs{};
     };
+    // Where a mark goes back to by now.
+    [[nodiscard]] static Mark place_of(const Mark& mark);
     std::optional<ScreenOrder> screen_order_{};
 };
 
