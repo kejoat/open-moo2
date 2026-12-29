@@ -179,8 +179,8 @@ TEST_CASE("campaign talks: each mistake is a sentence with its line, in both lan
     says(R"("who": "player", "whom": "rival" }, { "is": "turn_reached")",
          R"("who": "third", "whom": "rival" }, { "is": "turn_reached")", "the player's own empire",
          "das Reich des Spielers");
-    says(R"(, { "is": "turn_reached", "turn": 9 }])", "]", "only if the player talks to that empire",
-         "nur, wenn der Spieler mit diesem Reich spricht", true, "\"id\": \"talked\"");
+    says(R"(, { "is": "turn_reached", "turn": 9 }])", "]", "Only a player who talks to that empire",
+         "Das sieht nur, wer mit diesem Reich spricht", true, "\"id\": \"talked\"");
     // The head of a map.
     says(R"("date": 41237)", R"("date": 4123)", "4123 does not fit here (date)", "4123 passt hier nicht (date)");
     says(R"("scene": "first_word" })", R"("scene": "last_word" })", "There is no scene \"last_word\"",
