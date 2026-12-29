@@ -259,7 +259,7 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 | You want | You write |
 |---|---|
 | a talk in the middle of a map | `{ "do": "scene", "scene": "offer" }` in `then` of an event or a goal, or in `at_start` |
-| one before the briefing of a map | `"briefing": { "scene": "offer", "pages": [...] }`; `pages` may then be left out. They can hang on what was answered |
+| one before the briefing of a map | `"briefing": { "scene": "offer", "pages": [...] }`; `pages` may then be left out. They can hang on what was answered; what the map changes later does not change them |
 | one between two maps | a step `{ "show": "scene", "scene": "offer" }` of a sequence |
 | one line in a room between two maps | a step `{ "show": "game_scene", "scene": "news", "by": { "name": "speaker.name" }, "text": "evening.news" }`, with `race` or `leader` as in `room`. Steps behind each other in the same room are one talk |
 | a clip of the game | a step `{ "show": "game_video", "clip": "defeat", "text": "after.it" }`; `text` comes in a box behind it and may be left out |
