@@ -5,6 +5,7 @@
 // #2100): one table with the conditions and the effects of the format, their members, their limits and their words in
 // both languages. Whoever adds a part to the format adds its line here; a test finds one that is missing.
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -31,6 +32,7 @@ enum class SlotKind : std::uint8_t {
     flag,   // something the story remembers
     counter,
     goal,
+    past,   // an event, a goal or a scene: a member of its own for each (rules.hpp, member_in)
     group,  // of ships
     design,
     scene,
@@ -42,6 +44,8 @@ struct SlotWord {
     std::string_view value{};
     Said said{};
 };
+// The two sides of a map: which empire a new part speaks of first, or which ones a field takes.
+enum class About : std::uint8_t { player, rival };
 // A field: the member of the part it stands in.
 struct Slot {
     std::string_view member{};
@@ -57,10 +61,9 @@ struct Slot {
     bool share = false;             // "of_start" may stand in its place: per cent of what there was at the start
     std::vector<SlotWord> words{};  // SlotKind::word, truth; the first counts where the file says nothing
     bool numbered = false;          // the values of `words` stand in the file as whole numbers
+    std::optional<About> only{};    // SlotKind::empire: the game takes no other side here
 };
 
-// Which empire a new part speaks of first.
-enum class About : std::uint8_t { player, rival };
 // The groups in which the parts are offered.
 enum class FormGroup : std::uint8_t { time, places, empires, ships, battles, science, story };
 

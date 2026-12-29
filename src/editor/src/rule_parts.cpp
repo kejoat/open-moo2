@@ -93,6 +93,14 @@ bool fits(const JsonValue& part, const Form& form, std::string_view name) {
                                        [&](const Slot& s) { return s.share && part.find(s.member) == nullptr; });
         }
         const Slot* slot = form.slot(called);
+        if (called == "event" || called == "goal" || called == "scene") {  // one of them, as "after" has it
+            const auto past = std::ranges::find(form.slots, SlotKind::past, &Slot::kind);
+            slot = past != form.slots.end() ? &*past : slot;
+            const auto count = std::ranges::count_if(part.members, [](const JsonMember& m) {
+                return m.key == "event" || m.key == "goal" || m.key == "scene";
+            });
+            return slot != nullptr && count == 1;
+        }
         return slot != nullptr && !(slot->kind == SlotKind::building && value.is_array());
     });
 }
