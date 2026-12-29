@@ -10,10 +10,12 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <system_error>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
@@ -199,7 +201,10 @@ bool read_ship(SaveFile& save, std::string_view rest) {
     save.before_orders.ships.push_back({.slot = static_cast<std::uint16_t>(*slot), .record = std::move(ship)});
     return true;
 }
-bool read_turns(SaveFile& save, std::string_view rest) {
+// The game writes one note for the others and one for each empire whose own order it was; `seen` has those that were
+// read, so another one of the same kind is refused.
+using TurnsSeen = std::set<std::pair<std::uint64_t, std::uint64_t>>;
+bool read_turns(SaveFile& save, std::string_view rest, TurnsSeen& seen) {
     const auto slot = take_number(rest, 0xFFFF);
     const auto empire = slot ? take_number(rest, 0xFF) : std::nullopt;
     const auto turns = empire ? take_number(rest, 0xFF) : std::nullopt;
@@ -207,10 +212,10 @@ bool read_turns(SaveFile& save, std::string_view rest) {
     if (!others || !rest.empty() || *slot >= save.ships.size() || *empire >= save.player_count) {
         return false;
     }
-    // Of two lines about one ship and one empire the first counts, as for ships and colonies.
-    if (std::ranges::any_of(save.before_orders.turns, [&](const HeldTurns& h) {
-            return h.slot == *slot && h.empire == *empire && h.others == (*others != 0);
-        })) {
+    // Of two lines about one ship and one empire, or about one ship and the others, the first counts, as for ships and
+    // colonies.
+    constexpr std::uint64_t kForOthers = 0x100;  // no number of an empire
+    if (!seen.emplace(*slot, *others != 0 ? kForOthers : *empire).second) {
         return false;
     }
     save.before_orders.turns.push_back({.slot = static_cast<std::uint16_t>(*slot),
@@ -420,27 +425,32 @@ std::uint8_t shown_turns(const SaveFile& save, std::size_t slot, int viewer) {
 }
 
 const SaveFile& with_held_turns(const SaveFile& save, int viewer, std::optional<SaveFile>& copy) {
+    // Every note is looked at once: a save of somebody else may have very many. Which one counts is as in
+    // shown_turns(): the first of his own order, else the last one that was kept from him.
+    std::vector<const HeldTurns*> counts(save.before_orders.turns.empty() ? 0 : save.ships.size(), nullptr);
     for (const HeldTurns& h : save.before_orders.turns) {
-        if (h.slot >= save.ships.size()) {
-            continue;
+        if (h.slot < counts.size() && h.others == (viewer != h.empire) &&
+            (counts[h.slot] == nullptr || counts[h.slot]->others)) {
+            counts[h.slot] = &h;
         }
-        const std::uint8_t turns = shown_turns(save, h.slot, viewer);
-        if (turns == shown_ship(save, h.slot).trip_turns_left) {
+    }
+    for (std::size_t slot = 0; slot < counts.size(); ++slot) {
+        if (counts[slot] == nullptr || counts[slot]->turns == shown_ship(save, slot).trip_turns_left) {
             continue;
         }
         if (!copy) {
             copy = save;
         }
-        const auto put = [turns](Ship& ship) {
+        const auto put = [turns = counts[slot]->turns](Ship& ship) {
             ship.trip_turns_left = turns;
             ship.raw[kShipTripTurnsLeft] = turns;
         };
-        if (gone_ship(save, h.slot) == nullptr) {
-            put(copy->ships[h.slot]);
+        if (gone_ship(save, slot) == nullptr) {
+            put(copy->ships[slot]);
             continue;
         }
         for (GoneShip& g : copy->before_orders.ships) {  // the slot is free or has a new ship in work
-            if (g.slot == h.slot) {
+            if (g.slot == slot) {
                 put(g.record);
             }
         }
@@ -497,6 +507,7 @@ std::vector<std::string> before_orders_lines(const SaveFile& save) {
 void read_before_orders(SaveFile& save, const std::vector<std::string>& lines, bool tell) {
     save.before_orders = {};
     const std::string today = std::format("{} ", full_stardate(save));
+    TurnsSeen turns_seen;
     for (const std::string& line : lines) {
         if (!line.starts_with(today)) {
             continue;  // of an earlier turn
@@ -506,7 +517,7 @@ void read_before_orders(SaveFile& save, const std::vector<std::string>& lines, b
         const bool fitted = rest.starts_with(kShip)     ? read_ship(save, rest.substr(kShip.size()))
                             : rest.starts_with(kPeople) ? read_people(save, rest.substr(kPeople.size()))
                             : rest.starts_with(kColony) ? read_colony(save, rest.substr(kColony.size()))
-                            : rest.starts_with(kTurns)  ? read_turns(save, rest.substr(kTurns.size()))
+                            : rest.starts_with(kTurns)  ? read_turns(save, rest.substr(kTurns.size()), turns_seen)
                                                         : false;
         if (!fitted && tell) {
             OPENMOO2_LOG_WARN("save", "a line about the orders of this turn does not fit the game and is left out: {}",
