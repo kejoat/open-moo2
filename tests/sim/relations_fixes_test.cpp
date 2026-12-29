@@ -772,7 +772,7 @@ TEST_CASE("relations: small technologies count less in diplomacy, a wanted one c
         for (int app = 1; app < kResearchApps; ++app) {
             const auto a = static_cast<std::size_t>(app);
             const int field = on->research.app_field[a];
-            if (field <= 0 || field >= kLastField || std::ranges::find(kGifts, app) != kGifts.end() ||
+            if (field <= 0 || field >= kLastField || std::ranges::count(kGifts, app) > 0 ||
                 on->research.kind_weight[static_cast<std::size_t>(on->research.app_kind[a])] < 20) {
                 continue;
             }
@@ -849,8 +849,9 @@ TEST_CASE("relations: small technologies count less in diplomacy, a wanted one c
     CHECK(exchange(*on, near) == exchange(*off, near));
     // What an empire asks for itself is a whole yes, however small.
     auto t = start(far, 2, 3);
-    ask_exchange(*t, 1, kGifts.front(), {71});
-    REQUIRE(answer(*t, *on, 1, true, 71).ok());
+    constexpr std::uint16_t kOffered = 101;
+    ask_exchange(*t, 1, kGifts.front(), {kOffered});
+    REQUIRE(answer(*t, *on, 1, true, kOffered).ok());
     CHECK(t->players.i16_of(1, kMemory, 0) == 4);
 }
 
