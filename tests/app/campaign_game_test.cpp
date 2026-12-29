@@ -24,6 +24,8 @@
 
 #include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/campaign_runs.hpp"
+#include "../../src/app/src/campaign_start.hpp"
+#include "../../src/app/src/campaign_talk.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -42,6 +44,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/run_on_stack.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -442,6 +445,7 @@ TEST_CASE("campaign game: damaged parts of a save are named and the running game
     damage([](save::Sidecar& s) { s.campaign_map.pop_back(); });
     damage([](save::Sidecar& s) { s.campaign_run[3] = "station good 1"; });
     damage([](save::Sidecar& s) { s.campaign_run[3] = "station nowhere 1"; });
+    damage([](save::Sidecar& s) { s.campaign_run[3] = "station " + std::string(5000, 'x') + " 1"; });
     damage([](save::Sidecar& s) { s.campaign_run.pop_back(); });
 
     // Through a file, on a running game.
@@ -2014,4 +2018,88 @@ TEST_CASE("campaign runs: no file is written that nobody could read (#2103)", "[
     note(g, at_ending(g, 1));  // a station more does not fit
     CHECK_FALSE(app::run_is_kept(g.session, at_ending(g, 1)));
     CHECK(run_of_seed(g, 1).file.last().station == "second");
+}
+
+namespace {
+
+// What a thread has on macOS when nobody says a size; the main thread of Windows has twice as much.
+constexpr std::size_t kSmallStack = std::size_t{512} * 1024;
+
+// Sequences "s0", "s1" ... of which nobody reads a word, each leading to the next one, the last one to `end`.
+std::string silent(std::size_t count, const std::string& end) {
+    std::string out;
+    for (std::size_t n = 0; n < count; ++n) {
+        out += R"({ "id": "s)" + std::to_string(n) + R"(", "kind": "sequence", "title": "first.title",
+"steps": [{ "show": "text", "when": { "is": "flag", "variable": "met" }, "text": "title" }], "links": [{ "to": ")" +
+               (n + 1 < count ? "s" + std::to_string(n + 1) : end) + "\" }] },\n";
+    }
+    return out;
+}
+
+std::shared_ptr<const campaign::Package> opened(const std::string& json) {
+    const auto package = campaign::open_package(test::small_files(json));
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    return *package;
+}
+
+}  // namespace
+
+TEST_CASE("campaign game: 196 stations without a word are passed on a small stack (#2354)", "[app][campaign]") {
+    Game g = running_game("campaign-silent", save::SidecarMode::modern);
+    std::string json = test::with(patient(), "\"start\": \"first\"", "\"start\": \"s0\"");
+    json = test::with(json, "{ \"id\": \"good\"", silent(196, "good") + "{ \"id\": \"good\"");
+    const auto package = opened(json);
+    const campaign::Run run = campaign::start_run(*package, campaign::Level::normal, 5);
+    CHECK(campaign::check_run(*package, run).empty());
+    const std::string why =
+        run_on_stack(kSmallStack, [&] { (void)app::enter_campaign_station(g.options, g.session, package, run, {}); });
+    CHECK(why.empty());
+    REQUIRE(g.session.campaign_way);
+    CHECK(g.session.campaign_way->file.last().station == "good");
+}
+
+TEST_CASE("campaign game: a story that goes round without a word ends, and no such run goes on (#2354)",
+          "[app][campaign]") {
+    Game g = running_game("campaign-ring", save::SidecarMode::modern);
+    const auto package = opened(test::with(patient(), "{ \"id\": \"good\"", silent(2, "s0") + "{ \"id\": \"good\""));
+    campaign::Run run = campaign::start_run(*package, campaign::Level::normal, 5);
+    campaign::RunFile file{.entrances = {{.run = run}}, .files = campaign::pack_files(package->files)};
+    CHECK(app::campaign_of_run(file).has_value());
+    file.entrances.push_back({.run = run});
+    file.entrances.back().run.station = "s1";
+    const auto refused = app::campaign_of_run(file);  // he stands elsewhere, but could begin again from there
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(contains(refused.error(), "no way of the campaign leads to the station s1"));
+    // A test of the editor may begin at any station.
+    run.station = "s0";
+    const std::string why =
+        run_on_stack(kSmallStack, [&] { (void)app::enter_campaign_station(g.options, g.session, package, run, {}); });
+    CHECK(why.empty());
+}
+
+TEST_CASE("campaign game: 200 scenes in which nobody says a word are passed on a small stack (#2354)",
+          "[app][campaign]") {
+    Game g = running_game("campaign-silent-scenes", save::SidecarMode::modern);
+    std::string scenes;
+    for (std::size_t n = 0; n < campaign::kMaxScenes; ++n) {
+        scenes += (n == 0 ? "" : ",\n") + std::string{R"({ "id": "s)"} + std::to_string(n) +
+                  R"(", "talk": [{ "when": { "is": "flag", "variable": "met" }, "text": "title" }] })";
+    }
+    put_campaign(g.session, test::with(patient(), "\"nodes\": [", "\"scenes\": [" + scenes + "],\n\"nodes\": ["));
+    auto waiting = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    for (std::size_t n = 0; n < campaign::kMaxScenes; ++n) {
+        waiting->state.scenes.push_back({.scene = static_cast<int>(n), .turn = 1});
+    }
+    g.session.campaign = std::move(waiting);
+    int went_on = 0;
+    const std::string why = run_on_stack(kSmallStack, [&] {
+        (void)app::show_waiting_scenes(g.session, [&went_on] {
+            ++went_on;
+            return ui::Transition::stay();
+        });
+    });
+    CHECK(why.empty());
+    CHECK(went_on == 1);
+    CHECK(g.session.campaign->state.scenes.empty());
 }

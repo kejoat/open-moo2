@@ -713,3 +713,31 @@ TEST_CASE("campaign story: a script text that only the other language has says t
     CHECK(contains(all, "A text is missing: \"help\""));
     CHECK_FALSE(contains(all, "The other language is shown"));
 }
+
+// Two sequences that lead to each other and that no way from the start reaches (#2354): the campaign opens with a
+// warning, for nobody comes there. A run of somebody else that stands there would be told for ever.
+TEST_CASE("campaign story: a run beside the ways of the story is refused, one on them is not", "[campaign][saves]") {
+    const std::string ring = R"({ "id": "one", "kind": "sequence", "title": "first.title",
+"steps": [{ "show": "text", "when": { "is": "flag", "variable": "met" }, "text": "title" }], "links": [{ "to": "two" }] },
+{ "id": "two", "kind": "sequence", "title": "first.title",
+"steps": [{ "show": "text", "when": { "is": "flag", "variable": "met" }, "text": "title" }], "links": [{ "to": "one" }] },
+)";
+    std::string json = with(with(small_campaign(), kGood, ring + std::string{kGood}), "[\"en\", \"de\"]", "[\"en\"]");
+    const auto package = open_package(test::small_files(json));
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    CHECK(std::ranges::count((*package)->warnings, Fault::never_reached, &Problem::fault) == 2);
+    Run run = start_run(**package, Level::normal, 7);
+    for (const char* on_the_way : {"first", "good", "bad"}) {
+        INFO(on_the_way);
+        run.station = on_the_way;
+        CHECK(check_run(**package, run).empty());
+    }
+    for (const char* beside : {"one", "two"}) {
+        run.station = beside;
+        CHECK(
+            contains(check_run(**package, run), std::string{"no way of the campaign leads to the station "} + beside));
+    }
+    run.station = "gone";
+    CHECK(contains(check_run(**package, run), "no station gone"));
+}

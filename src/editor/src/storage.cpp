@@ -59,8 +59,7 @@ Words why(std::string_view name, FileProblem problem, std::size_t bytes) {
 // another program has written in this very moment is not written over.
 std::optional<Words> as_known(const fs::path& folder, const std::string& name, const std::string* known) {
     const fs::path file = folder / path_from_text(name);
-    std::error_code ec;
-    if (fs::is_symlink(fs::symlink_status(file, ec))) {
+    if (campaign::is_link(file) || (file.parent_path() != folder && campaign::is_link(file.parent_path()))) {
         return Words{
             .en = std::format("{} is a link to another file; nothing is written there", name),
             .de = std::format("{} ist eine Verknüpfung zu einer anderen Datei; dort wird nichts geschrieben", name)};
