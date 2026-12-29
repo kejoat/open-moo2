@@ -3,13 +3,13 @@
 // Reading a campaign (#620): the model, every kind of mistake with its sentence, the texts and the packed files.
 #include <algorithm>
 #include <catch2/generators/catch_generators.hpp>
-#include <chrono>
 #include <filesystem>
 #include <format>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "../work_time.hpp"
 #include "campaign_support.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -781,16 +781,6 @@ TEST_CASE("campaign: at_start that ends the map is told, the campaign still open
     CHECK(told(reach, "").empty());
 }
 
-namespace {
-// Seconds the call takes.
-template <class F>
-double seconds_of(F&& f) {
-    const auto start = std::chrono::steady_clock::now();
-    f();
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-}
-}  // namespace
-
 TEST_CASE("campaign: goals that reach each other are looked at once (#1215)", "[campaign]") {
     constexpr int kGoals = 12, kEach = 6;
     std::string goals;
@@ -811,7 +801,7 @@ TEST_CASE("campaign: goals that reach each other are looked at once (#1215)", "[
         from, to - from,
         R"("at_start": [{ "do": "end_goal", "goal": "g0", "state": "reached" }], "goals": [)" + goals + "],\n");
     ReadResult read;
-    CHECK(seconds_of([&] { read = read_campaign(json); }) < 5.0);
+    CHECK(test::worked_seconds_of([&] { read = read_campaign(json); }) < 5.0);
     INFO(sentences_of(read.problems));
     CHECK(read.campaign);
     CHECK(read.problems.empty());  // none of them ends the map
@@ -849,7 +839,7 @@ TEST_CASE("campaign: a text is read once, however many stations show it", "[camp
              "{ \"id\": \"good\", \"kind\": \"ending\"", endings + "{ \"id\": \"good\", \"kind\": \"ending\"");
     std::string told;
     bool opened = false;
-    CHECK(seconds_of([&] {
+    CHECK(test::worked_seconds_of([&] {
               const auto package = open_package(std::move(files));
               opened = package.has_value();
               told = package ? std::string{} : sentences_of(package.error());

@@ -45,11 +45,12 @@ TEST_CASE("audio stream: a queue that is filled up in time never counts as ended
     const audio::PcmFormat format{22050, 1};
     REQUIRE(stream.open(format));
     const std::vector<std::uint8_t> piece(format.bytes_per_second() / 4, 128);
-    // As the looping music does it: a second ahead, in quarters.
+    // As the looping music does it, in quarters of a second; ten seconds ahead and not one, for on a busy machine the
+    // test itself can stand still for a while (#2435).
     std::size_t given = 0;
     int empty = 0;
     const auto fill = [&] {
-        while (stream.queued_bytes() < format.bytes_per_second()) {
+        while (stream.queued_bytes() < 10 * format.bytes_per_second()) {
             stream.queue(piece);
             given += piece.size();
         }

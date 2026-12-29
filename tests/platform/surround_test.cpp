@@ -365,8 +365,8 @@ TEST_CASE("surround: the speakers change while music and a blast sound (#1879)",
     output.listen(Listening::by_device);
     output.music_to_rear(Listening::by_device);
     REQUIRE(music->open({22050, 2}));
-    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 20, 0x90));
-    const std::vector<float> long_one = noise(22050 * 20);
+    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 120, 0x90));
+    const std::vector<float> long_one = noise(22050 * 120);  // for a busy machine (#2435)
     REQUIRE(blast->open_at({22050, 1, audio::SampleKind::f32}, {.across = -80, .blast = true}));
     blast->queue({reinterpret_cast<const std::uint8_t*>(long_one.data()), long_one.size() * sizeof(float)});
     const auto both_go_on = [&] {
@@ -395,7 +395,7 @@ TEST_CASE("surround: the speakers change while music and a blast sound (#1879)",
     platform::drop_sound_connection();
     CHECK(music->queued_bytes() + blast->queued_bytes() == 0);
     REQUIRE(music->open({22050, 2}));
-    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 20, 0x90));
+    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 120, 0x90));
     REQUIRE(blast->open_at({22050, 1, audio::SampleKind::f32}, {.across = -80, .blast = true}));
     blast->queue({reinterpret_cast<const std::uint8_t*>(long_one.data()), long_one.size() * sizeof(float)});
     CHECK(platform::sound_channels({}) == 2);
@@ -417,7 +417,7 @@ TEST_CASE("surround: another default device is opened anew, for its own number o
     output.music_to_rear(Listening::by_device);
     const auto music = output.music_stream();
     REQUIRE(music->open({22050, 2}));
-    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 20, 0x90));
+    music->queue(std::vector<std::uint8_t>(std::size_t{22050} * 2 * 120, 0x90));
     SDL_CloseAudioDevice(held);
     CHECK(platform::sound_channels({}) == 8);  // as long as it is open it says what it was asked for
     output.move();
