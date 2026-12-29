@@ -90,7 +90,7 @@ constexpr std::array<KeyHelp, 60> kHelp{{
     {"Shift + D", "Umschalt + D", "Build screen: fill free designs", "Bauliste: freie Entwürfe füllen",
      &ComfortFeatures::design_fill, "fill_designs"},
     {"O", "O", "Campaign: the goals again", "Kampagne: die Ziele noch einmal", nullptr, kCampaignKeyLine},
-    {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Entfernung, Volk",
+    {"M G D V", "M G D V", "List: morale, growth, distance, race", "Liste: Moral, Wachstum, Entfernung, Volk",
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
      &ComfortFeatures::screen_keys, "leaders_page"},  // keys of that screen alone, not the fleet's N and K

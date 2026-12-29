@@ -83,6 +83,14 @@ constexpr std::array kGerman{
              "{0}: {1} Datei(en) sind beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
              "hinzu, die diese Dateien unbeschädigt hat (zum Beispiel die Disc oder eine andere Installation); sie "
              "werden dann von dort genommen."},
+    Template{"damaged-files-one",
+             "{0}: Eine Datei ist beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
+             "hinzu, die diese Datei unbeschädigt hat (zum Beispiel die Disc oder eine andere Installation); sie "
+             "wird dann von dort genommen."},
+    Template{"needed-files-missing-one",
+             "{0}: Eine Datei fehlt, ohne die das Spiel nicht läuft ({2}), und keine andere Quelle hat sie. Füge "
+             "eine zweite Quelle hinzu, die sie hat (zum Beispiel die Disc oder eine andere Installation); sie wird "
+             "dann von dort genommen."},
     Template{
         "needed-files-missing",
         "{0}: {1} Datei(en) fehlen, ohne die das Spiel nicht läuft ({2}), und keine andere Quelle hat sie. Füge eine "
@@ -139,6 +147,9 @@ constexpr std::array kGerman{
         "note-files-missing",
         "In deiner Kopie fehlen {0} Datei(en) des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
         "im Spiel."},
+    Template{"note-files-missing-one",
+             "In deiner Kopie fehlt eine Datei des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
+             "im Spiel."},
     Template{"note-leftover-stays",
              "{0} stammt aus einer anderen Kopie des Spiels und konnte nicht gelöscht werden. Schließe die Programme, "
              "die die Datei benutzen, und importiere noch einmal."},
@@ -150,6 +161,9 @@ constexpr std::array kGerman{
     Template{"en-texts-ok-from",
              "Die englischen Texte sind die offiziellen von 1.31; {0} Datei(en) wurden aus {1} genommen, weil die "
              "Hauptquelle ältere hat."},
+    Template{"en-texts-ok-from-one",
+             "Die englischen Texte sind die offiziellen von 1.31; eine Datei wurde aus {1} genommen, weil die "
+             "Hauptquelle eine ältere hat."},
     Template{"en-texts-missing-patch",
              "Die englischen Texte sind die von {0}, nicht die offiziellen von 1.31; diese Dateien sind in keiner der "
              "angegebenen Quellen ({1}); füge eine englische Installation (oder GOG-/Steam-Daten) als weitere Quelle "
