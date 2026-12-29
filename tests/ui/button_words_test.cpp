@@ -66,6 +66,41 @@ TEST_CASE("button words: the old word goes, its letters stand at their new place
     CHECK(pixel(*part, 6, 1) == 9);
 }
 
+// Metal that gets lighter from row to row: the wiped place has no edge in its middle (#2431).
+TEST_CASE("button words: with its colours the metal goes evenly under the old word", "[ui][button_words]") {
+    constexpr std::int32_t kWide = 12, kHigh = 12;
+    formats::Vga6Palette palette{};
+    render::Sprite s;
+    s.size = {kWide, kHigh};
+    s.coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < kHigh; ++y) {
+        const auto v = static_cast<std::uint8_t>(10 + 4 * y);
+        palette[static_cast<std::size_t>(y) + 1] = {v, v, v};
+        for (std::int32_t x = 0; x < kWide; ++x) {
+            const bool word = x >= 2 && x < 6 && y >= 2 && y < 10;
+            s.bytes.push_back(word ? std::uint8_t{40} : static_cast<std::uint8_t>(y + 1));
+        }
+    }
+    palette[40] = {63, 30, 0};
+    const auto painted = std::make_shared<const render::Sprite>(std::move(s));
+    const ui::ButtonWord word{{2, 2, 8, 8}, {}, {}};
+    const auto at = [](const render::Sprite& made, std::int32_t y) {
+        render::Framebuffer8 fb({kWide, kHigh}, 0);
+        render::draw_sprite(fb, made, {0, 0}, nullptr);
+        return std::int32_t{fb.at({3, y})};
+    };
+    const auto even = ui::respelled(painted, nullptr, word, &palette);
+    const auto plain = ui::respelled(painted, nullptr, word);
+    REQUIRE(even);
+    REQUIRE(plain);
+    // Without the colours the rows above and below are repeated.
+    for (std::int32_t y = 2; y < 10; ++y) {
+        CAPTURE(y);
+        CHECK(at(*plain, y) == (y < 6 ? 2 : 11));
+        CHECK(at(*even, y) == y + 1);
+    }
+}
+
 TEST_CASE("button words: every word stays on its button", "[ui][button_words]") {
     using Kind = ui::ButtonWordKind;
     const std::array<std::pair<Kind, render::Size>, 6> all{{{Kind::map_run, {65, 26}},
