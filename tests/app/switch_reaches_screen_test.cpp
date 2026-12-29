@@ -17,6 +17,7 @@
 #include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/build_screen_parts.hpp"
 #include "../../src/app/src/fleet_handlers.hpp"
+#include "../../src/app/src/switch_asks.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/forecast.hpp"
@@ -42,12 +43,30 @@ constexpr std::size_t kSpySkill = 44, kFormat = 5;  // how the value of a skill 
 
 // The switches this file asks for. Each is turned on alone, so a screen that listens to the wrong one is found.
 const std::vector<std::string>& switches() {
-    static const std::vector<std::string> kIds{
-        "fix.ui.spy_points",          "fix.ui.serious_reports",     "fix.ui.scrap_message",
-        "fix.ui.fleet_scroll_bar",    "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
-        "fix.ui.message_to_colony",   "fix.ui.planets_both_ships",  "fix.ui.planet_numbers",
-        "fix.ui.hidden_ship_counts",  "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons",
-        "fix.ui.values_in_sentences", "fix.ui.build_time"};
+    static const std::vector<std::string> kIds{"fix.ui.spy_points",
+                                               "fix.ui.serious_reports",
+                                               "fix.ui.scrap_message",
+                                               "fix.ui.fleet_scroll_bar",
+                                               "fix.ui.relocate_unexplored",
+                                               "fix.ui.race_traits_all",
+                                               "fix.ui.message_to_colony",
+                                               "fix.ui.planets_both_ships",
+                                               "fix.ui.planet_numbers",
+                                               "fix.ui.hidden_ship_counts",
+                                               "fix.ui.unseen_guard",
+                                               "fix.ui.star_and_planet_icons",
+                                               "fix.ui.values_in_sentences",
+                                               "fix.ui.build_time",
+                                               "opt.ui.refit_price_shown",
+                                               "fix.popup.freighter_box",
+                                               "fix.popup.colony_numbers",
+                                               "fix.ui.troop_numbers",
+                                               "fix.ui.battle_report_names",
+                                               "fix.ui.no_transport_text",
+                                               "fix.ui.panel_after_order",
+                                               "fix.ui.list_put_back",
+                                               "fix.fleets.settlers_together",
+                                               "fix.events.monster_end_told"};
     return kIds;
 }
 
@@ -145,7 +164,51 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"fix.ui.unseen_guard", [](app::Session& g) { return app::session_view_options(g).name_unseen_guards; }},
          {"fix.ui.star_and_planet_icons",
           [](app::Session& g) { return app::session_view_options(g).owners_at_brown_stars; }},
-         {"fix.ui.build_time", [](app::Session& g) { return build_view(g).real_build_time; }}});
+         {"fix.ui.build_time", [](app::Session& g) { return build_view(g).real_build_time; }},
+         {"opt.ui.refit_price_shown", [](app::Session& g) { return !build_view(g).refit_price_words[0].empty(); }},
+         {"fix.popup.freighter_box", [](app::Session& g) { return app::freighter_box_fixed(g); }},
+         {"fix.popup.colony_numbers", [](app::Session& g) { return app::colony_numbers_fixed(g); }},
+         {"fix.ui.troop_numbers", [](app::Session& g) { return app::troop_numbers_whole(g); }},
+         {"fix.ui.battle_report_names", [](app::Session& g) { return app::battle_report_names_fixed(g); }},
+         {"fix.ui.no_transport_text", [](app::Session& g) { return app::no_transport_string(g) == 0xE3; }},
+         // The second ship of the grid stays behind: the repair shows it, the original the first of the table.
+         {"fix.ui.panel_after_order", [](app::Session& g) { return app::shown_after_order(g, {3, 5}, 1, 0) == 5; }},
+         {"fix.ui.list_put_back", [](app::Session& g) { return !app::list_leaves_hand_behind(g); }},
+         {"fix.fleets.settlers_together", [](app::Session& g) { return app::settlers_asked_together(g); }},
+         {"fix.events.monster_end_told", [](app::Session& g) { return app::every_monster_end_told(g); }}});
+}
+
+TEST_CASE("switches of screens: a new game's choices, and the two that the build screen asks together",
+          "[app][rules]") {
+    app::Session s = made_up_game();
+    // Chosen for a new game as the Rules window keeps it; each switch sets its own field and no other one.
+    const std::vector<std::string> ids{"opt.newgame.post_warp_start", "opt.newgame.room_for_ships",
+                                       "fix.research.repair_tech_offer", "fix.ui.last_race_text"};
+    for (const std::string& on : ids) {
+        CAPTURE(on);
+        save::NewGameStateInput in;
+        s.new_game_rule_options = {on};
+        app::set_new_game_switches(s.new_game_rule_options, in);
+        CHECK(in.post_warp_start == (on == ids[0]));
+        CHECK(in.room_for_ships == (on == ids[1]));
+        CHECK(in.no_repair_offer == (on == ids[2]));
+        CHECK((app::last_race_halves(s) == sim::Halves::fixed) == (on == ids[3]));
+    }
+    // The build screen counts its colony again unless both repairs are on.
+    for (const bool list : {false, true}) {
+        for (const bool memory : {false, true}) {
+            CAPTURE(list, memory);
+            std::vector<std::string> on;
+            if (list) {
+                on.emplace_back("fix.ui.list_put_back");
+            }
+            if (memory) {
+                on.emplace_back("fix.economy.job_memory");
+            }
+            choose(s, on);
+            CHECK(app::build_screen_counts_again(s) == !(list && memory));
+        }
+    }
 }
 
 TEST_CASE("build time: the build screen says the turns of the colonies list and the colony screen (#1706)",

@@ -13,6 +13,7 @@
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
 using namespace openmoo2;
@@ -74,12 +75,17 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"fix.ui.points_after_landing"})->small.fix_points_after_landing);
     CHECK_FALSE(none->economy.fix_food_from_production);
     CHECK(with({"fix.economy.food_from_production"})->economy.fix_food_from_production);
-    CHECK_FALSE(none->small.refit_price_shown);
-    CHECK(with({"opt.ui.refit_price_shown"})->small.refit_price_shown);
     CHECK_FALSE(none->economy.fix_spy_without_room);
     CHECK(with({"fix.colony.spy_without_room"})->economy.fix_spy_without_room);
     CHECK_FALSE(none->research.fix_first_turn_points);
     CHECK(with({"fix.research.first_turn_points"})->research.fix_first_turn_points);
+    // What a flag does is tested with the flag set by hand; that the id sets it is asked here (#2317).
+    CHECK_FALSE(none->combat.fix_ship_numbers);
+    CHECK(with({"fix.ui.ship_numbers"})->combat.fix_ship_numbers);
+    CHECK_FALSE(none->picks_again.fix_owned_price);
+    CHECK(with({"fix.newgame.mutation_choices"})->picks_again.fix_owned_price);
+    CHECK_FALSE(sim::tactical_options_from({}).immobile_ship_end);
+    CHECK(sim::tactical_options_from({"fix.combat.immobile_ship_end"}).immobile_ship_end);
     CHECK_FALSE(none->research.fix_repeat_cost_shown);
     CHECK(with({"fix.ui.repeat_cost_shown"})->research.fix_repeat_cost_shown);
     CHECK_FALSE(none->research.fix_turns_shown);

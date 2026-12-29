@@ -48,8 +48,13 @@
 #include "openmoo2/ui/units.hpp"
 #include "openmoo2/ui/video.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
+
+bool every_monster_end_told(const Session& session) {
+    return rule_option_on(session, "fix.events.monster_end_told");
+}
 
 namespace {
 
@@ -319,7 +324,7 @@ TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<con
     // The opening lines are drawn at random. In the original and in Classic only when the news are shown; that switch
     // is the player's own, so in the Remake it only shows or hides them and the game stays the same (#939).
     const bool drawn = session.options.event_news || (session.game_is_remake() && !session.news_drawn_as_shown);
-    const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
+    const bool every_end = every_monster_end_told(session);
     std::vector<sim::NewsItem> items =
         sim::collect_news(state.events, state.planets, state.rng, drawn, every_end, session.game_is_remake());
     if (session.program_is_remake()) {  // tells more, draws nothing

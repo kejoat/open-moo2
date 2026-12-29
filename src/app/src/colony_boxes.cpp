@@ -27,11 +27,21 @@
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
-namespace {
 
-constexpr std::string_view kNumbersFix = "fix.popup.colony_numbers";
+bool colony_numbers_fixed(const Session& session) {
+    return session.sidecar &&
+           std::ranges::find(session.sidecar->options, std::string_view{"fix.popup.colony_numbers"}) !=
+               session.sidecar->options.end();
+}
+
+bool troop_numbers_whole(const Session& session) {
+    return rule_option_on(session, "fix.ui.troop_numbers");
+}
+
+namespace {
 
 // R strings of the boxes.
 constexpr std::size_t kRStopped = 0;
@@ -81,8 +91,7 @@ std::string quotient(int value, int divisor, bool fixed) {
 class Lines {
 public:
     explicit Lines(const ColonyOnScreen& at) : at_(at) {
-        fixed_ = at.session.sidecar &&
-                 std::ranges::find(at.session.sidecar->options, kNumbersFix) != at.session.sidecar->options.end();
+        fixed_ = colony_numbers_fixed(at.session);
         if (auto loaded = at.session.assets->r_strings()) {
             words_ = *loaded;
         } else {
@@ -336,7 +345,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     if (!art) {
         return failed(session, "garrison", art.error());
     }
-    const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
+    const bool whole = troop_numbers_whole(session);
     ui::GroundFacts facts;
     facts.whole_strength = whole;
     facts.name_first = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);

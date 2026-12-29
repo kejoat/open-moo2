@@ -156,7 +156,6 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.economy.fix_only_serving = on("fix.leaders.only_serving");
     rules.small.fix_points_after_landing = on("fix.ui.points_after_landing");
     rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
-    rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
     rules.small.fix_refit_value = on("fix.design.refit_value");

@@ -197,6 +197,7 @@
 #include "send_here.hpp"
 #include "settings_effects.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
@@ -2170,19 +2171,6 @@ std::optional<sim::MovePlan> plan_ships(const Session& session, const std::vecto
     return sim::plan_move(*state, *play_rules(session), session.viewer, ships, static_cast<std::uint8_t>(star));
 }
 
-namespace {
-
-// The panel's view of the fleet that ship `slot` belongs to now.
-std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const std::string& name, std::uint16_t slot) {
-    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name, session_view_options(session));
-    if (!view || !*view) {
-        return std::nullopt;
-    }
-    fill_panel_facts(session, **view);
-    show_names(session, **view);
-    return std::move(**view);
-}
-
 // The ship whose fleet the panel shows after an order. The original takes the ship at a place of the fleet's old list,
 // but counts that place in the order of the ship table, not in that of the grid: often the fleet that just left. The
 // repair shows the ships that stay (docs/re/fleet-panel.md "After an order").
@@ -2194,6 +2182,36 @@ std::uint16_t shown_after_order(const Session& session, std::vector<std::uint16_
     }
     std::ranges::sort(fleet);
     return fleet[std::min(place, fleet.size() - 1)];
+}
+
+std::size_t no_transport_string(const Session& session) {
+    constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
+    return rule_option_on(session, "fix.ui.no_transport_text") ? kHNoTransport : kHMultiPlayer;
+}
+
+bool settlers_asked_together(const Session& session) {
+    return rule_option_on(session, "fix.fleets.settlers_together");
+}
+
+bool list_leaves_hand_behind(const Session& session) {
+    return !rule_option_on(session, "fix.ui.list_put_back");
+}
+
+bool build_screen_counts_again(const Session& session) {
+    return !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"));
+}
+
+namespace {
+
+// The panel's view of the fleet that ship `slot` belongs to now.
+std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const std::string& name, std::uint16_t slot) {
+    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name, session_view_options(session));
+    if (!view || !*view) {
+        return std::nullopt;
+    }
+    fill_panel_facts(session, **view);
+    show_names(session, **view);
+    return std::move(**view);
 }
 
 // A click on a fleet icon of the galaxy map opens the fleet panel (docs/re/fleet-panel.md).
@@ -2643,8 +2661,8 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         for (const int star : session.settlers_wait) {  // only in this copy: who controls nothing is not asked
             state->stars.w8(star, kStarController, 0xFF);
         }
-        if (const auto question = sim::next_colonise_question(
-                *state, session.viewer, rule_option_on(session, "fix.fleets.settlers_together"))) {
+        if (const auto question =
+                sim::next_colonise_question(*state, session.viewer, settlers_asked_together(session))) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
                                question->star, question->planet, question->outpost);
             ui::Transition window = colonise_question(session, map, *question);
@@ -3070,9 +3088,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
     }
     if (ships.empty()) {
         // The original prints the neighbouring text about multi-player games here, its own text is never used.
-        const bool fixed = rule_option_on(session, "fix.ui.no_transport_text");
-        constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
-        return note_box(session, h_text_of(session, fixed ? kHNoTransport : kHMultiPlayer), ui::kNoticeMapShift);
+        return note_box(session, h_text_of(session, no_transport_string(session)), ui::kNoticeMapShift);
     }
     OPENMOO2_LOG_DEBUG("app", "unload_from_panel: {} marked transports at star {}", ships.size(), panel.view().star);
     const std::uint16_t star = panel.view().star;
@@ -3404,9 +3420,8 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
     bool pending = waiting_windows(session) || session.pending_landing;
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        pending = pending || sim::next_colonise_question(*state, session.viewer,
-                                                         rule_option_on(session, "fix.fleets.settlers_together"))
-                                 .has_value();
+        pending = pending ||
+                  sim::next_colonise_question(*state, session.viewer, settlers_asked_together(session)).has_value();
     }
     if (pending || turn_windows_wait(session)) {
         galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
@@ -5070,8 +5085,7 @@ void make_largest_design(Session& session, std::uint16_t shown_before) {
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
     OPENMOO2_LOG_SCOPE("app::open_build_screen", "colony={}", colony);
-    if (session.save && session.rules &&
-        !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"))) {
+    if (session.save && session.rules && build_screen_counts_again(session)) {
         calculate_colony(session, colony);  // the original's screen does it with every pass
     }
     make_largest_design(session, session.shown_colony);

@@ -50,9 +50,18 @@
 #include "openmoo2/ui/rules_screen.hpp"
 #include "running_session.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 #include "translated_sentences.hpp"
 
 namespace openmoo2::app {
+
+void set_new_game_switches(const std::vector<std::string>& chosen, save::NewGameStateInput& in) {
+    const auto on = [&chosen](std::string_view id) { return std::ranges::find(chosen, id) != chosen.end(); };
+    in.post_warp_start = on("opt.newgame.post_warp_start");
+    in.room_for_ships = on("opt.newgame.room_for_ships");
+    in.no_repair_offer = on("fix.research.repair_tech_offer");
+}
+
 namespace {
 
 // The texts and records of the player's data that the state of a new game needs (docs/re/new-game-state.md): race names
@@ -120,11 +129,8 @@ Expected<save::NewGameStateInput, std::string> state_input(
         return Unexpected<std::string>{pool.error()};
     }
     in.leader_pool = std::move(*pool);
-    const auto& chosen = session.new_game_rule_options;
-    in.post_warp_start = std::find(chosen.begin(), chosen.end(), "opt.newgame.post_warp_start") != chosen.end();
-    in.room_for_ships = std::find(chosen.begin(), chosen.end(), "opt.newgame.room_for_ships") != chosen.end();
+    set_new_game_switches(session.new_game_rule_options, in);
     in.room_for_planets = session.program_is_remake();
-    in.no_repair_offer = std::find(chosen.begin(), chosen.end(), "fix.research.repair_tech_offer") != chosen.end();
     in.new_game = &rules.new_game;
     in.research = &rules.research;
     in.design = &rules.design;
@@ -221,6 +227,14 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
 bool chosen_for_new_game(const Session& session, std::string_view id) {
     return std::ranges::find(session.new_game_rule_options, id) != session.new_game_rule_options.end();
 }
+
+}  // namespace
+
+sim::Halves last_race_halves(const Session& session) {
+    return chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
+}
+
+namespace {
 
 // The custom race used last: from the session, else from its file; none = no game was started with one.
 std::optional<sim::LastRace> last_custom_race(Session& session) {
@@ -319,8 +333,7 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
 ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings,
                                      const Humans& humans) {
     const std::optional<sim::LastRace> last = offered_last_race(session, humans);
-    const sim::Halves halves =
-        chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
+    const sim::Halves halves = last_race_halves(session);
     auto race_art = last ? ui::load_race_select_art(*session.assets, new_game_race_rules(session),
                                                     shown_last_race(session, *last), halves)
                          : ui::load_race_select_art(*session.assets, new_game_race_rules(session));
