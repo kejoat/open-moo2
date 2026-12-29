@@ -36,6 +36,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.ai.ships_on_order", M::open},
     {"fix.ai.shortage_as_wealth", M::open},
     {"fix.ai.spy_groups", M::open},
+    {"fix.ai.spy_targets", M::open},
     {"fix.ai.strong_ships", M::open},
     {"fix.colony.base_needs_place", M::open},
     {"fix.colony.bought_item_locked", M::open},

@@ -289,8 +289,9 @@ lockstep of the no-contact run (nine turns with a computer empire in deficit).
    (1,1,4) (1,0,4) (1,1,2) (1,1,0) (0,1,4) (0,0,4) (0,1,2) (0,1,0). Then: sale of buildings with upkeep whose enabling
    technology is not of kind 1 or 3 (tech_flags +9) and not the capital (9); scrap (1,1,4) (1,0,4) (0,1,4) (0,0,4) (1,1,2)
    (1,1,0) (0,1,2) (0,1,0); sale of buildings with upkeep; scrap (1,0,2) (0,0,2) (1,1,1) (0,1,1) (1,0,1) (0,0,1); spies
-   come home (0xEDCBF: over the empires 0..n-1 that are alive, the empire's own pool included, the spy counts of
-   +0xE57 + k are lowered until their sum covers the deficit; then 0xE2D09); scrap (1,0,0) (0,0,0); leaders with upkeep
+   are dismissed (0xEDCBF: over the empires 0..n-1 that are alive, the empire's own pool included, the spy counts of
+   +0xE57 + k are lowered by one for each BC that is missing; then 0xE2D09. They do not go to the pool at home, and no message
+   tells it: *verified (oracle)* 2026-12-29, #2216; the Remake tells it in a box, `app::tell_left_spies`); scrap (1,0,0) (0,0,0); leaders with upkeep
    are dismissed (0xEDFE0: records 66..0 employed by the empire with officer upkeep above 0, one at a time, each back to
    the pool by 0x933F2, then 0xE2D72, message kind 0x16; dead and merely offered ones too, [`leaders.md`](leaders.md) 5); last a sale of every building but the capital.
 

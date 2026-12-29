@@ -24,6 +24,7 @@ one empire that is played (`Session::viewer`):
 | a colony builds nothing, conquered people wait | colonies | colony | a question |
 | a ship waits for the colonise answer | fleets | star | a question |
 | a fleet of another empire is new at a star with a colony, or on its way to it | fleets | fleet | other fleets |
+| a box of the Remake about something the original does not tell: a colony taken over by mind control, a planet destroyed by a computer player, spies who left in a debt (#2216) | events | none | always |
 | a notice of the program (a failed auto-save), the end of the game | events | none | always |
 
 - **Records of the summary** stop a run by what they are, also when the summary is switched off or shows serious messages only

@@ -52,11 +52,13 @@ void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNew
 // data.
 [[nodiscard]] TurnNews only_what_is_told(Session& session, TurnNews news);
 
-// A box about a lost planet for a person at another computer stands in `WaitingWindows::reports` as a line of numbers
-// and names; the sentence is made where he sits. Any other text comes back as it is.
+// A box about a lost planet or lost spies for a person at another computer stands in `WaitingWindows::reports` as a
+// line of numbers and names; the sentence is made where he sits. Any other text comes back as it is.
 [[nodiscard]] std::string lost_planet_words(Session& session, const std::string& report);
 // Such a line begins with this sign; and whether a text is one. No other box goes to another computer.
 inline constexpr char kLostPlanetMark = '\x01';
+// Behind the sign: 0 a destroyed planet, 1 one taken over, 2 spies who left.
+inline constexpr char kLeftSpies = '2';
 [[nodiscard]] bool is_lost_planet_box(std::string_view report) noexcept;
 // Several humans at one computer: keeps the empires that left the game in the turn just ended, and the colonies that
 // went with their star, for every human of `next` until he sits down. Nothing in Classic.
@@ -94,6 +96,8 @@ void tell_mind_control(Session& session, const sim::TurnState& state);
 // The same for a planet a computer player destroyed (opt.combat.computer_destroys_planets, #1499): the summary only
 // says that the colony is lost.
 void tell_destroyed_planets(Session& session, const sim::TurnState& state);
+// The same for spies who left because the money had run out (#2216); the original tells nobody.
+void tell_left_spies(Session& session, const sim::TurnState& state);
 
 // Text of a story with its placeholder codes filled (exposed for tests).
 // What the placeholder codes of a story are replaced by; a value that is empty is one the story's kind did not set,

@@ -456,11 +456,18 @@ TEST_CASE("network messages: a box of the turn is numbers and names, never a sen
     CHECK(
         writes("\x01"
                "1|2|Star|Race"));
+    CHECK(
+        writes("\x01"
+               "2|12"));  // spies who left (#2216)
     for (const std::string& box : {std::string{"Read this."}, std::string{"\x01Read this."},
                                    std::string{"\x01"
                                                "1|2|Star"},
                                    std::string{"\x01"
                                                "3|2|Star|Race"},
+                                   std::string{"\x01"
+                                               "2|"},
+                                   std::string{"\x01"
+                                               "2|1 Read this."},
                                    std::string{}}) {
         INFO(box);
         CHECK_FALSE(app::is_lost_planet_box(box));

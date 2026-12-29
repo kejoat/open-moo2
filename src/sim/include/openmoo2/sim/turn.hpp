@@ -322,6 +322,8 @@ void record_history(TurnState& state, const EconomyRules& economy);
 inline constexpr const char* kMindTaken = "mind-control";
 // The same for a planet a computer player destroyed: planet, owner of its colony, attacker (#1499).
 inline constexpr const char* kPlanetDestroyed = "planet-destroyed";
+// The same for spies who had to go because an empire had no money: empire, their number.
+inline constexpr const char* kSpiesLeft = "spies-left";
 // First value of the "battles" effect of an empire without a colony that leaves the game; the empire follows.
 inline constexpr int kBattleEffectBeaten = 9;
 // Source of the effects about colonies that went with their star: colony, planet (the news still name the place,
