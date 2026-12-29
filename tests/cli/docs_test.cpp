@@ -306,6 +306,7 @@ TEST_CASE("tool save: a Classic game converted has exactly its ticks and what th
 // that came from the original and was not played here goes back byte for byte.
 TEST_CASE("tool save: an export puts the invaders' counts of an older Remake game right (#2320)", "[cli][save]") {
     const fs::path dir = test::unique_root("save-tool-invaders");
+    fs::create_directories(dir);
     auto game = save::parse_save(importable_save(), "IN.GAM");
     REQUIRE(game);
     {
