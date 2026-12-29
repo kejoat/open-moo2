@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
+#include "../../src/app/src/campaign_story.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -1001,4 +1003,77 @@ TEST_CASE("campaign talks: Classic knows none of it", "[app][campaign][classic]"
     app::answer_by_itself(session);
     CHECK_FALSE(app::answer_campaign(session, 0, 0).empty());
     CHECK(app::open_campaign_goals(session).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("campaign rooms: a long title stays in every box of a story (#2363, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir, test::unique_root("campaign-rooms-title") / "saves", Language::english};
+    const auto fonts = p.session.assets->fonts();
+    REQUIRE(fonts.has_value());
+    const std::string title(60, 'W');
+    const std::string cut = ui::fitting_box_title(**fonts, title);
+    REQUIRE(cut != title);
+    const auto show = [&](campaign::Room room) {
+        app::StoryItem item{.title = title, .room = room};
+        item.lines = {{.text = "words"}};
+        p.stack.request(app::show_story(p.session, {std::move(item)}, {}));
+    };
+    show({});
+    const auto* plain = dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top());
+    REQUIRE(plain != nullptr);
+    CHECK(plain->title() == cut);
+    show({.kind = campaign::RoomKind::leader, .leader = 12});
+    const auto* leader = dynamic_cast<const ui::PortraitBoxScreen*>(p.stack.top());
+    REQUIRE(leader != nullptr);
+    CHECK(leader->title() == cut);
+
+    // The choice between two maps.
+    auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/three-endings");
+    REQUIRE(files.has_value());
+    std::string& words = std::ranges::find(files->files, "text/en.json", [](const auto& f) { return f.first; })->second;
+    constexpr std::string_view kKey = "\"crossing.title\": \"";
+    const std::size_t at = words.find(kKey);
+    REQUIRE(at != std::string::npos);
+    const std::size_t from = at + kKey.size();
+    words.replace(from, words.find('"', from) - from, title);
+    const auto package = campaign::open_package(std::move(*files));
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
+    run.station = "crossing";
+    p.stack.request(app::show_campaign_fork(p.session, **package, run, {}, {}));
+    const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+    REQUIRE(choice != nullptr);
+    CHECK(choice->words().title == cut);
+}
+
+TEST_CASE("campaign rooms: without its room no line before a wordless question is lost (#2366, needs MOO2_LBX_DIR)",
+          "[app][campaign][damage][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-rooms-wordless", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path data = data_without(dir, root, {"EVENTS.LBX"}, false);
+    for (const bool wordless : {true, false}) {
+        CAPTURE(wordless);
+        Program p{content::to_utf8(data), root / "saves", Language::english};
+        auto ask = std::make_shared<app::StoryQuestion>();
+        ask->text = wordless ? "" : "the last line";
+        ask->options = {{.text = "yes"}};
+        ask->choose = [](std::size_t) { return ui::Transition::pop(); };
+        app::StoryItem item{.title = "title", .room = {.kind = campaign::RoomKind::news}, .ask = ask};
+        item.lines = {{.text = "the first line"}, {.text = "the last line"}};
+        p.stack.request(app::show_story(p.session, {item}, {}));
+        p.listen("choice-box");
+        REQUIRE(p.top() == "choice-box");
+        CHECK(p.words.find("the first line") != std::string::npos);
+        CHECK((p.words.find("the last line") != std::string::npos) == wordless);  // else it stands with the question
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
 }
