@@ -38,7 +38,7 @@ constexpr formats::Vga6 kLetterRing{18, 18, 18};
 constexpr formats::Vga6 kLitBody{49, 52, 63};
 constexpr formats::Vga6 kLitRing{15, 14, 46};
 
-constexpr std::array<std::string_view, 4> kEnglish{"Morale", "Growth", "Distance", "People"};
+constexpr std::array<std::string_view, 4> kEnglish{"Morale", "Growth", "Distance", "Race"};
 constexpr std::array<std::string_view, 4> kGerman{"Moral", "Wachstum", "Entfernung", "Volk"};
 
 // One button picture on a background of colour `under`: the lit plate (if `lit`) and the word in our lettering.

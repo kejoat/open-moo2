@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 
+#include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
 
@@ -227,8 +229,17 @@ TEST_CASE("comfort keys: without the quick save the list promises F5 and F9 nowh
 TEST_CASE("comfort keys: the list names the sorts of the colonies list as their buttons do (#1373)", "[ui][comforts]") {
     const auto line = std::ranges::find(ui::key_help(), "M G D V", &ui::KeyHelp::keys_english);
     REQUIRE(line != ui::key_help().end());
-    CHECK(line->english == "List: morale, growth, distance, race");
-    CHECK(line->german == "Liste: Moral, Wachstum, Entfernung, Volk");
+    // The words are those on the four buttons themselves; English writes them small in the list.
+    std::string english = "List: ", german = "Liste: ";
+    for (std::size_t i = 0; i < ui::kExtraSortWidth.size(); ++i) {
+        const std::string_view joint = i == 0 ? "" : ", ";
+        std::string word{ui::further_sort_word(i, false)};
+        word.front() = static_cast<char>(word.front() - 'A' + 'a');
+        english += std::string{joint} + word;
+        german += std::string{joint} + std::string{ui::further_sort_word(i, true)};
+    }
+    CHECK(line->english == english);
+    CHECK(line->german == german);
 }
 
 TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][comforts]") {
