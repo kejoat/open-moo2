@@ -196,8 +196,8 @@ Nothing is published, no tag, no release: releases happen only on the owner's wo
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally with the
-commands above). Jobs: `changes`, `guard` (no game data, licence headers), `tests (python)` (incl. the checks of layers, modes, empire numbers, rules and the fix register), `format` (clang-format 21), `linux`
+`.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified with the
+commands above, or on GitHub's machines with `build-branch.yml`: [`ci-runners.md`](ci-runners.md#building-a-branch-on-github)). Jobs: `changes`, `guard` (no game data, licence headers), `tests (python)` (incl. the checks of layers, modes, empire numbers, rules and the fix register), `format` (clang-format 21), `linux`
 (`linux-clang-sanitize`, `linux-gcc-release`, `linux-gcc-debug`), `windows` (`windows-debug`, and the small program
 `openmoo2_reader_tests` from `windows-checked`), and the required `gate`. `macos.yml` tries once a week whether it
 compiles on macOS. Of the Linux jobs only `linux-clang-sanitize` runs on the
