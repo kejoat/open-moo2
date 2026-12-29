@@ -936,3 +936,77 @@ TEST_CASE("faults: the officer of a refit that is lost with its yard goes to the
         }
     }
 }
+
+TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real check (#2282)", "[sim][faults]") {
+    constexpr int kQueue = 0x115, kProgress = 0x125, kBehind = 7;
+    constexpr const char* kSwitch = "opt.colony.repeat_settlement_base";
+    const auto none = rules_with({});  // as the original (oracle, 2026-12-29: repeat_queue_ref.py)
+    const auto option = rules_with({kSwitch});
+    REQUIRE_FALSE(none->economy.repeat_settlement_base);
+    REQUIRE(option->economy.repeat_settlement_base);
+    // The turn in which the first item is finished; what stands in the queue then.
+    const auto finish = [](TurnState& s, const TurnRules& rules, std::vector<int> items) {
+        items.resize(kQueueSlots, -1);
+        for (int k = 0; k < kQueueSlots; ++k) {
+            s.colonies.w16(0, kQueue + 2 * k, static_cast<std::uint32_t>(items[static_cast<std::size_t>(k)]) & 0xFFFF);
+        }
+        s.colonies.w16(
+            0, kProgress,
+            static_cast<std::uint32_t>(rules.economy.building_cost[static_cast<std::size_t>(items.front())]));
+        end_turn(s, rules);
+        std::vector<int> left;
+        for (int k = 0; k < kQueueSlots && s.colonies.i16(0, kQueue + 2 * k) != -1; ++k) {
+            left.push_back(s.colonies.i16(0, kQueue + 2 * k));
+        }
+        return left;
+    };
+    const auto system = [&](const std::vector<int>& kinds) {
+        TurnState s = one_star(kinds);
+        put_colony(s, 0, 0, kPlayer, false);
+        for (const int id : {static_cast<int>(kColonyBaseBuilding), kBehind, 48}) {
+            s.players.w8(kPlayer, 0x117 + none->ai.building_tech[static_cast<std::size_t>(id)], 3);
+        }
+        return s;
+    };
+    using Queue = std::vector<int>;
+    const Queue repeated{kColonyBaseBuilding, kQueueRepeat, kBehind};
+    SECTION("two free planets: the original stops after one, the option goes on to the last place") {
+        TurnState classic = system({3, 3, 3});
+        CHECK(finish(classic, *none, repeated) == Queue{kBehind});
+        CHECK(classic.colonies.u8(0, kBaseReady) == 1);
+        TurnState s = system({3, 3, 3});
+        CHECK(finish(s, *option, repeated) == repeated);
+        CHECK(s.colonies.u8(0, kBaseReady) == 1);
+        reserve(s);
+        REQUIRE(settle(s, *option, 1).ok());
+        CHECK(finish(s, *option, repeated) == Queue{kBehind});  // this base takes the last planet
+        CHECK(s.colonies.u8(0, kBaseReady) == 1);
+    }
+    SECTION("one free planet: the base that is finished takes it, both stop") {
+        for (const TurnRules* rules : {none.get(), option.get()}) {
+            TurnState s = system({3, 3});
+            CHECK(finish(s, *rules, repeated) == Queue{kBehind});
+        }
+    }
+    SECTION("a base that another own colony of the star has ordered takes a planet, too") {
+        TurnState s = system({3, 3, 3, 3});
+        put_colony(s, 1, 1, kPlayer, false);
+        TurnState alone = s;
+        CHECK(finish(alone, *option, repeated) == repeated);
+        s.colonies.w16(1, kQueue, kColonyBaseBuilding);
+        CHECK(finish(s, *option, repeated) == Queue{kBehind});
+    }
+    SECTION("without the mark one base is one base") {
+        TurnState s = system({3, 3, 3});
+        CHECK(finish(s, *option, {kColonyBaseBuilding, kBehind}) == Queue{kBehind});
+    }
+    SECTION("the option touches no other building; 48 goes on while there are asteroids") {
+        for (const TurnRules* rules : {none.get(), option.get()}) {
+            TurnState s = system({3, 3, 3});
+            CHECK(finish(s, *rules, {kBehind, kQueueRepeat, -2}) == Queue{-2});
+            TurnState belts = system({3, 1, 1});
+            CHECK(finish(belts, *rules, {48, kQueueRepeat, kBehind}) == Queue{48, kQueueRepeat, kBehind});
+            CHECK(finish(belts, *rules, {48, kQueueRepeat, kBehind}) == Queue{kBehind});
+        }
+    }
+}
