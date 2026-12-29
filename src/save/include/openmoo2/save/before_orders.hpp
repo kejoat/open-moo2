@@ -32,7 +32,8 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
 // the star's mask stays, and the turns of the others' ships stay as before the order; sim::release_held_interdiction
 // lets it take effect. The seller still reads the new turns at once. And the other way round (#2114): an order that
 // changes the turns of the own ships under way (an officer dismissed or moved) counts at once, the others read the old
-// ones.
+// ones, also when the ship leaves the map afterwards. Of two such orders about one ship the owner's counts: somebody
+// who then sells that building reads the old turns until the turn runs, for the new ones would tell of the other order.
 void hold_back_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
 
 // The turns left of the ship in `slot` as `viewer` reads them.
@@ -63,6 +64,10 @@ void read_before_orders(SaveFile& save, const std::vector<std::string>& lines);
 
 // Puts the ships that are gone back into a table made of `save`, except those of `viewer`: he knows his own orders.
 void show_gone_ships(const SaveFile& save, sim::RecordTable& ships, int viewer = -1);
+
+// Puts the bases sold in this turn back into the masks of a table of stars made of `save`: without them ships under way
+// take no orders any more, and then the others would be shown their goal (sim::Ship::open_goal).
+void show_sold_bases(const SaveFile& save, sim::RecordTable& stars);
 
 // The note about a colony; null = there is none.
 [[nodiscard]] const ColonyBefore* colony_before(const SaveFile& save, std::size_t slot);

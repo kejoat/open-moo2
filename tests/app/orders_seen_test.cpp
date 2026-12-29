@@ -31,6 +31,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/sim/colony_orders.hpp"
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -803,6 +804,146 @@ TEST_CASE("orders seen: the others read the old turns of a ship whose officer wa
         CHECK(int{save::shown_turns(both, ship, 0)} == 2);
         CHECK(int{save::shown_turns(both, ship, 1)} == 5);
         CHECK(int{save::shown_turns(both, ship, 2)} == 3);
+    }
+}
+
+namespace {
+
+constexpr int kPilot = 5, kSpeed = 0x6C, kNavigator = 0x6B, kOfficer = 0x74;
+
+// Two ships of the second person fly to a star with a pilot on the second one, `away` units out, one step faster than
+// `speed` because of him; their turns are those the game counts.
+void piloted(Game& g, int star, int away, int speed) {
+    g.s.sidecar = save::Sidecar{.mode = save::SidecarMode::modern, .options = {"fix.leaders.navigator_at_once"}};
+    g.edit([&](sim::TurnState& t) {
+        t.leaders.w8(kPilot, 0x23, 0);  // an officer for ships
+        t.leaders.w8(kPilot, 0x2B, 2);  // a pilot
+        t.leaders.w16(kPilot, 0x35, g.ships[1]);
+        t.leaders.w8(kPilot, 0x37, 0);
+        t.leaders.w8(kPilot, 0x39, 1);
+        t.leaders.w8(kPilot, 0x3A, 1);
+        t.ships.w8(g.ships[2], kShipKind, 0);  // a warship at home, for the pilot who is moved
+        const int x = t.stars.u16(star, kStarX);
+        for (const std::uint16_t ship : {g.ships[0], g.ships[1]}) {
+            t.ships.w8(ship, kShipMode, 1);
+            t.ships.w16(ship, kShipStar, 500 + star);
+            t.ships.w16(ship, kShipX, x > away ? x - away : x + away);
+            t.ships.w16(ship, kShipY, t.stars.u16(star, kStarY));
+            t.ships.w8(ship, kSpeed, speed);
+            t.ships.w8(ship, kNavigator, 0);
+            t.ships.w8(ship, kShipTurns, 99);
+            t.ships.w16(ship, kOfficer, ship == g.ships[1] ? kPilot : 0xFFFF);
+        }
+    });
+    g.give(sim::SetTaxRate{10});  // any order lets the fleet follow its pilot
+    g.begin_turn();
+}
+
+// The ships in the copy that the first person gets at another computer.
+std::vector<save::Ship> copied_ships(const Game& g) {
+    const auto copy = save::copy_for(*g.s.save, 0, app::session_view_options(g.s), g.s.journal, "test");
+    REQUIRE(copy.has_value());
+    return copy->ships;
+}
+
+int real_turns(const Game& g, std::uint16_t ship) {
+    return int{g.s.save->ships[ship].trip_turns_left};
+}
+
+}  // namespace
+
+// The same with the officer himself: he leaves the fleet in every way there is, and then its ships leave the map. At
+// this computer and in the copy for another one the first person reads the turns from before (#2114).
+TEST_CASE("orders seen: a pilot who leaves his fleet in flight tells the others nothing", "[app][hotseat][commands]") {
+    for (const auto action : {sim::LeaderAction::dismiss, sim::LeaderAction::pool, sim::LeaderAction::assign}) {
+        INFO("action " << static_cast<int>(action));
+        Game g;
+        piloted(g, g.theirs, 300, 1);
+        const int with_him = real_turns(g, g.ships[0]);
+        REQUIRE(with_him < 99);
+        REQUIRE(on_the_map_of(g, 0, g.ships[0]) == with_him);
+        const std::string before = everything(g);
+        const auto copy = copied_ships(g);
+        const std::uint16_t post = action == sim::LeaderAction::assign ? g.ships[2] : std::uint16_t{0};
+        g.give(sim::LeaderOrders{.steps = {{.action = action, .leader = kPilot, .target = post}}});
+        const int without = real_turns(g, g.ships[0]);
+        REQUIRE(without > with_him);
+        CHECK(on_the_map_of(g, 1, g.ships[0]) == without);
+        const auto unchanged = [&](std::string_view when) {
+            INFO(when);
+            CHECK(first_difference(before, everything(g)) == "");
+            CHECK((copied_ships(g) == copy));
+        };
+        unchanged("he has left");
+        g.save_and_load();
+        unchanged("he has left, loaded");
+        g.give(sim::ScrapShips{.ships = {g.ships[0], g.ships[1]}});
+        unchanged("the fleet is scrapped");
+        g.save_and_load();
+        unchanged("the fleet is scrapped, loaded");
+    }
+}
+
+// The first person sells the building that slows the fleet after its pilot has left it: the new count would be higher
+// than the one before, which only the other order explains (#2114).
+TEST_CASE("orders seen: a sale of his own does not tell the seller that a fleet has lost its pilot",
+          "[app][hotseat][commands]") {
+    Game g;
+    const std::uint16_t home = [&g] {
+        std::uint16_t out = 0;
+        g.edit([&](sim::TurnState& t) {
+            out = home_of(t, 0).second;
+            t.colonies.w8(out, kBuildings + 45, 1);
+            t.stars.w8(g.theirs, 0x39, t.stars.u8(g.theirs, 0x39) | 1);
+        });
+        return out;
+    }();
+    piloted(g, g.theirs, 450, 2);
+    const int slowed = real_turns(g, g.ships[0]);
+    g.give(sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::dismiss, .leader = kPilot}}});
+    REQUIRE(real_turns(g, g.ships[0]) > slowed);
+    g.s.viewer = 0;
+    const auto sold =
+        app::issue_command(g.s, {.player = 0, .order = sim::SellBuilding{.colony = home, .building = 45}});
+    INFO(sold.message);
+    REQUIRE(sold.ok());
+    for (const std::uint16_t ship : {g.ships[0], g.ships[1]}) {
+        CHECK(on_the_map_of(g, 0, ship) == slowed);
+        CHECK(int{copied_ships(g)[ship].trip_turns_left} == slowed);
+    }
+}
+
+// Ships under way near a base with communication take orders, and then the others do not see their goal (#1265). The
+// base is sold: they would see it at once.
+TEST_CASE("orders seen: a sold base does not show the others the goal of the ships it reached",
+          "[app][hotseat][commands]") {
+    for (const int technology : {0xB0, 0xB4}) {
+        for (const int building : {8, 40, 41}) {
+            INFO("technology " << technology << ", building " << building);
+            Game g;
+            build(g, building);
+            const int ship = under_way(g, 1);
+            g.edit([&](sim::TurnState& t) {
+                const int x = t.stars.u16(g.own, kStarX);
+                t.players.w8(1, 0x117 + technology, 3);
+                t.stars.w8(g.own, technology == 0xB0 ? 0x3C : 0x3B, 2);
+                t.ships.w16(ship, kShipX, x > 100 ? x - 50 : x + 50);
+            });
+            const auto takes_orders = [&g, ship] {
+                const auto state = save::to_turn_state(*g.s.save, "test");
+                REQUIRE(state.has_value());
+                return sim::ship_takes_orders(*state, ship);
+            };
+            REQUIRE(takes_orders());
+            const std::string before = everything(g);
+            const auto copy = copied_ships(g);
+            g.give(sim::SellBuilding{.colony = g.colony, .building = static_cast<std::uint8_t>(building)});
+            REQUIRE_FALSE(takes_orders());  // for the seller it counts at once
+            CHECK(first_difference(before, everything(g)) == "");
+            CHECK((copied_ships(g) == copy));
+            g.save_and_load();
+            CHECK(first_difference(before, everything(g)) == "");
+        }
     }
 }
 
