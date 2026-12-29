@@ -211,7 +211,7 @@ colour, leader name, attitude, treaty, trade and research values, tribute, spies
 viewer's two spy values from the espionage port); loader `load_races_art` (RACES.LBX, the BILLTEXT messages and the E strings of the
 treaty words), the treaty line text `ui::races_treaty_text`, free draw function `draw_races` with the presentation state `RacesState`
 (hovered slider). Opening: the galaxy map's RACES button (`set_diplomacy_handler`) or `--diplomacy` (`--races`); RETURN and Escape
-leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE WAR, IGNORE and the spy mode buttons work through handlers of the app (#188 to #190); the audience itself is the next section. Data-gated test `tests/ui/races_screen_data_test.cpp` (`OPENMOO2_RACES_SCREEN_CASES`: lines `<save> <capture.png>
+leave. The pointer on a slider prints the mood word. AUDIENCE, REPORT, DECLARE WAR, IGNORE and the spy mode buttons work through handlers of the app (#188 to #190); DECLARE WAR on an empire that is at war with the viewer already brings a notice in the Remake only (#2383); the audience itself is the next section. Data-gated test `tests/ui/races_screen_data_test.cpp` (`OPENMOO2_RACES_SCREEN_CASES`: lines `<save> <capture.png>
 [key=x] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`).
 
 ## The audience scene and the race report (#188, #189)
