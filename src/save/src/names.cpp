@@ -4,6 +4,7 @@
 #include "openmoo2/save/names.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -24,6 +25,7 @@ struct Field {
 constexpr Field kTitle{0x04, 37}, kStarName{0x00, 15}, kRuler{0x01, 20}, kRace{0x15, 15}, kShipName{0x00, 16},
     kDesignName{0x00, 16}, kLeaderName{0x00, 15}, kLeaderTitle{0x0F, 20};
 constexpr std::size_t kDesigns = 6;  // of an empire, the sixth is the largest warship's
+constexpr std::size_t kDesignSize = std::tuple_size_v<sim::DesignRecordBytes>;
 
 // Changes the name in the bytes of a field, which ends at a zero or at the end of the field.
 void change_field(std::span<std::uint8_t> field, const NameChange& change) {
@@ -66,7 +68,7 @@ void change_names(SaveFile& save, const NameChange& change) {
         change_text(raw, kRuler, player.leader, change);
         change_text(raw, kRace, player.race, change);
         for (std::size_t n = 0; n < kDesigns; ++n) {
-            change_field(raw.subspan(kPlayerDesignNamesOffset + n * kDesignRecordSize, kDesignName.size), change);
+            change_field(raw.subspan(kPlayerDesignNamesOffset + n * kDesignSize, kDesignName.size), change);
         }
     }
     for (Ship& ship : save.ships) {
