@@ -326,8 +326,9 @@ TEST_CASE("ship window: with the signs a torpedo tube that still loads is an emp
 }
 
 // The columns that differ between the window of a ship with that name and of one without: where the name is drawn.
-static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred, bool battle = false) {
-    auto art = std::make_shared<ui::ShipWindowArt>(*art_with(5));
+static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred, bool battle = false,
+                                                          std::uint8_t advance = 5) {
+    auto art = std::make_shared<ui::ShipWindowArt>(*art_with(advance));
     auto fonts = std::make_shared<render::FontSet>(*art->fonts);
     for (auto& face : fonts->faces) {
         face.height = 6;
@@ -383,6 +384,10 @@ TEST_CASE("ship window: in the Remake the field behind the name stands in the wi
         const auto name = name_columns("Olde", true, battle);  // 20 columns, and a shadow in a battle
         CHECK(name.first == 312);
         CHECK(name.second == (battle ? 332 : 331));
+        // Three empty columns behind every letter: the last ones do not push the name to the left.
+        const auto wide = name_columns("Olde", true, battle, 8);
+        CHECK(wide.first == 307);
+        CHECK(wide.second == (battle ? 336 : 335));
     }
 }
 
