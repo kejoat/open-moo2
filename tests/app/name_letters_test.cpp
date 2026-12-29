@@ -130,6 +130,8 @@ fs::path saved_game(const fs::path& data, DataLanguage language, const std::stri
     ship.owner = 0;
     ship.mode = 0;
     ship.star_or_trip = 0;
+    constexpr std::size_t kKind = 0x11;
+    ship.raw[kKind] = 0;  // a warship: only such a one explores
     next->ship_count = std::max<std::uint16_t>(next->ship_count, kShip + 1);
     put(next->star_gap, kLeader, codes);
     g->session.save = std::move(next);
