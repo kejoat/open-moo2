@@ -322,3 +322,9 @@ TEST_CASE("invaders: with the repair their attacks never end, and nothing change
         }
     }
 }
+
+// What the monsters page of the website says (#2329).
+TEST_CASE("rules pages: how much a person counts for the invaders on each level", "[sim][invaders]") {
+    CHECK(ir().human_weight_pct == std::array<std::int32_t, 5>{10, 20, 100, 150, 300});
+    CHECK(ir().lucky_divisor == 3);
+}

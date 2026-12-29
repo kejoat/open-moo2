@@ -184,3 +184,31 @@ TEST_CASE("diplomacy: a changed rule value is noticed by the core cases (negativ
     d.dip.wish_start[4] += 1;
     CHECK(count_bad(d) > 0);
 }
+
+// What the diplomacy page of the website says about ending a treaty (#2329): the fleets are +0x5EC, both ways.
+TEST_CASE("rules pages: an empire as strong as you may answer the end of a tribute with war, not that of a pact",
+          "[diplomacy]") {
+    constexpr int kHuman = 0, kAi = 1, kPact = 1, kTribute = 9, kPower = 0x5EC, kSeeds = 2000;
+    const DipRules rules = classic_diplomacy_rules();
+    const auto wars = [&rules](int kind, int ai_fleet) {
+        int out = 0;
+        for (int seed = 1; seed <= kSeeds; ++seed) {
+            DiplomacyState s;
+            s.core.num_players = 2;
+            s.core.rng.set_seed(static_cast<std::uint32_t>(seed) * 7919U);
+            s.core.players.w8(kHuman, 0x28, 100);
+            s.core.players.w32_of(kAi, kPower, kHuman, ai_fleet);
+            s.core.players.w32_of(kHuman, kPower, kAi, 100);
+            Diplomacy d(s, rules.dip, rules.research);
+            d.break_reaction(kind, kHuman, kAi);
+            out += s.core.players.u8_of(kAi, 0x627, kHuman) >= 4 ? 1 : 0;
+        }
+        return out;
+    };
+    CHECK(wars(kPact, 100) == 0);
+    const int equal = wars(kTribute, 100);
+    CHECK(equal > kSeeds / 20);  // about 8 in 100 for this character
+    CHECK(equal < kSeeds / 9);
+    CHECK(wars(kTribute, 130) == 0);  // more than a quarter stronger than the player
+    CHECK(wars(kPact, 50) > kSeeds / 4);
+}
