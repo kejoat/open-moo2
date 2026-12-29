@@ -169,10 +169,11 @@ sure; the program itself was not touched.
 * **It is not asked again,** not in the next turn and not later. The save holds `session` and `next_turn` (0x32840, 0x32842); that a question was left open stands nowhere in it.
 * **Another empire elected:** in the next turn's diplomacy step **every pair of empires is at total war** (treaty 6, attitude -100), also allies, the elected empire
   and those who voted for it, and it stays so every turn. So the key saves the human nothing: all others fight each other as well, but nobody has been absorbed.
-* **The human elected:** nothing more happens. Treaties and alliances stay and allies still come with their questions; the title has no effect. That a call of the
+* **The human elected:** nothing more happens (13 turns seen). Treaties and alliances stay and allies still come with their questions; the title has no effect. That a call of the
   human's own is refused with this value is in [`council.md`](council.md) section 7; it was not tried again here.
 * **The next meeting** opens after 25 turns with a new vote and sets `session` to 1. The treaties of the total war stay as they are (seen three turns on), but no
   rule renews them any more. Seen in the first game: turn 62 after a meeting at turn 37; all at war with each other, so nobody voted for anybody else and there was no result.
+  In the second game that meeting was seen too, with its turn moved forward in the save of turn 129: a new vote, `session` 1, no result.
 
 **Classic does the same,** compared with the saves of the original: the whole turn with the meeting (first game: every byte; second game: all but marks of the
 screens) and 27 turns after it in the first game, each from the original's save, the later meeting among them (all but marks of the screens). The Remake has no such exit. Test without data: `turn_links_test.cpp` (#2310).
