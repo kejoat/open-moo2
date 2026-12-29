@@ -159,14 +159,14 @@ int least_turns(const Task& t, const GalaxyFacts& galaxy) {
     return way + t.hold - 1;
 }
 
-// The star of another galaxy that takes the place of this one: a home stays a home, any other goes to the nearest one
-// at the same place of the picture that nobody has yet.
-int star_like(const GalaxyFacts& before, const GalaxyFacts& now, int star, const std::vector<int>& taken) {
+// The star of another galaxy that takes the place of this one: a home stays the home of the same empire (`seat` is its
+// number there, -1 none), any other goes to the nearest one at the same place of the picture that nobody has yet.
+int star_like(const GalaxyFacts& before, const GalaxyFacts& now, int star, int seat, const std::vector<int>& taken) {
     if (star < 0 || static_cast<std::size_t>(star) >= before.stars.size()) {
         return fitting_star(now, taken);
     }
     const StarFact& was = before.stars[static_cast<std::size_t>(star)];
-    if (const int home = was.home >= 0 ? home_of(now, was.home) : -1; home >= 0) {
+    if (const int home = seat >= 0 ? home_of(now, seat) : -1; home >= 0) {
         return home;
     }
     int best = -1;
@@ -186,6 +186,23 @@ int star_like(const GalaxyFacts& before, const GalaxyFacts& now, int star, const
         }
     }
     return best;
+}
+
+// The number the empire that lives at a star has after a change of the opponents; -1 = nobody, or it is gone. An
+// opponent is known by its id: one that is taken away moves all behind it up by one.
+int seat_after(const Plan& from, const Plan& to, const GalaxyFacts& before, int star) {
+    if (star < 0 || static_cast<std::size_t>(star) >= before.stars.size()) {
+        return -1;
+    }
+    const int seat = before.stars[static_cast<std::size_t>(star)].home;
+    if (seat <= 0 || static_cast<std::size_t>(seat) > from.rivals.size()) {
+        return seat;
+    }
+    const auto r = std::ranges::find(to.rivals, from.rivals[static_cast<std::size_t>(seat) - 1].id, &Rival::id);
+    if (r != to.rivals.end()) {
+        return static_cast<int>(r - to.rivals.begin()) + 1;
+    }
+    return to.rivals.size() == from.rivals.size() ? seat : -1;  // another one in the same seat: its home takes over
 }
 
 // Whether a star is the same one in both galaxies, whoever lives there.
@@ -289,7 +306,7 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
         const auto at = static_cast<std::size_t>(s.star);
         const bool home = s.star >= 0 && at < before.stars.size() && before.stars[at].home >= 0;
         if (other && (home || !same_star(before, now, s.star) || std::ranges::find(taken, s.star) != taken.end())) {
-            s.star = std::max(star_like(before, now, s.star, taken), 0);
+            s.star = std::max(star_like(before, now, s.star, seat_after(from, to, before, s.star), taken), 0);
         }
         taken.push_back(s.star);
     }
@@ -305,7 +322,8 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
         if (t.card == Card::settle && other &&
             (at_home || !(same_star(before, now, t.star) && free_to_settle(now, t.star)))) {
             const std::vector<int> others = taken_stars(to, t.id);
-            t.star = std::max(at_home ? star_like(before, now, t.star, others) : fitting_star(now, others), 0);
+            const int seat = seat_after(from, to, before, t.star);
+            t.star = std::max(at_home ? star_like(before, now, t.star, seat, others) : fitting_star(now, others), 0);
         }
         if (count_is_ours) {
             t.count = fitting_count(t, to, now);

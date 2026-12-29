@@ -491,10 +491,13 @@ private:
                 const std::size_t end = part.find(field ? '}' : ']', next);
                 const std::string_view within = part.substr(next + 1, end - next - 1);
                 if (field) {
-                    add_field(r, line, v, *form.slot(within));
+                    // "{whom:d}" asks for the German dative, "{whom:a}" for the accusative.
+                    const std::size_t mark = within.find(':');
+                    const char as = mark == std::string_view::npos ? '\0' : within[mark + 1];
+                    add_field(r, line, v, *form.slot(within.substr(0, mark)), as);
                 } else {
                     const std::size_t from = within.find('{') + 1;
-                    if (v.find(within.substr(from, within.find('}') - from)) != nullptr) {
+                    if (v.find(within.substr(from, within.find_first_of(":}", from) - from)) != nullptr) {
                         self(self, within);
                     }
                 }
@@ -510,9 +513,13 @@ private:
         std::erase_if(line.pieces, [](const RulePiece& p) { return p.text.empty(); });
         r.simple = r.simple && (form.simple || line.kind == LineKind::extras);
     }
-    void add_field(Rule& r, RuleLine& line, const JsonValue& v, const Slot& slot) const {
+    void add_field(Rule& r, RuleLine& line, const JsonValue& v, const Slot& slot, char as) const {
         bool missing = false;
         std::string text = field_text(v, slot, missing);
+        // Only the player's word has an article, which follows the case of the sentence.
+        if (german_ && as != '\0' && slot.kind == SlotKind::empire && text == "der Spieler") {
+            text = as == 'd' ? "dem Spieler" : "den Spieler";
+        }
         line.pieces.push_back({std::move(text), &slot, missing});
         if (slot.kind == SlotKind::place) {
             const std::string id = text_in(v, slot.member);
