@@ -12,7 +12,7 @@ candidates, the texts and the menus. **The program contains and ships no such pi
 1. Folder `pictures/council` beside the folder of the save games (Windows `%APPDATA%\OpenMOO2\pictures\council`, Linux
    `~/.local/share/OpenMOO2/pictures/council`; with a save folder of your own beside that one).
 2. One picture for each shape of window you use, with any name: `16x9.jpg`, `21x9.png`, `32x9.webp`. "Kinds of files" below says which files work.
-3. Beside each a text file with the same name, `16x9.txt`: where its windows are. `openmoo2-tool picture windows 16x9.jpg --out 16x9.txt` makes
+3. Beside each a text file with the same name, `16x9.txt`: where its windows are. At least six windows are needed. `openmoo2-tool picture windows 16x9.jpg --out 16x9.txt` makes
    it ([`../tools/picture.md`](../tools/picture.md)).
 4. The setting `own_pictures` (options, page Graphics, on by default) switches them off without removing the files. The setting `widescreen` must
    be on, because the picture fills the window.
