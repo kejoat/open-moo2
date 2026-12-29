@@ -474,8 +474,10 @@ private:
             }
         }
         // The save does not say whether the player had halted the bombs. In a loaded game none falls by itself: he sees
-        // the popup and goes on, or leaves (#2188).
-        const bool halted = again_ && last > 0 && bombing.hits > 0;
+        // the popup and goes on, or leaves (#2188). Without people the popup has no button to halt or to go on with:
+        // the rest falls on the buildings by itself, as without a save.
+        constexpr int kPopulation = 0x0A;
+        const bool halted = again_ && last > 0 && bombing.hits > 0 && st.colonies.u8(choice.colony, kPopulation) > 0;
         bombing.drop = [this, last, drop = std::move(bombing.drop)]() mutable {
             if (last > 0) {  // the popup of a loaded game asks once more after the last bomb
                 record_->steps.push_back({.kind = TurnStep::Kind::drop});
