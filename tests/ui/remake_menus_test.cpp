@@ -18,6 +18,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -161,6 +162,48 @@ TEST_CASE("main menu: during the opening the letters of Options and Campaign do 
             CHECK(pressed == (remake ? std::vector{button} : std::vector<ui::MenuButton>{}));
         }
     }
+}
+
+// What a letter presses on the Remake's menu with every button there, finished or while it is still opening.
+std::vector<ui::MenuButton> pressed_by_letter(char letter, bool opening) {
+    std::vector<ui::MenuButton> pressed;
+    ui::MainMenuScreen menu(main_art(true), [&pressed](ui::MenuButton b) {
+        pressed.push_back(b);
+        return ui::Transition::stay();
+    });
+    for (std::size_t b = 0; b < ui::kAllMenuButtons; ++b) {
+        menu.set_enabled(static_cast<ui::MenuButton>(b), true);
+    }
+    if (opening) {
+        menu.start_opening(nullptr, true);
+    }
+    menu.handle(key(ui::Key::character, letter));
+    return pressed;
+}
+
+TEST_CASE("main menu of the Remake: each letter does the same while the menu opens (#2210)", "[ui][menus]") {
+    for (char c = 'a'; c <= 'z'; ++c) {
+        CAPTURE(c);
+        CHECK(pressed_by_letter(c, true) == pressed_by_letter(c, false));
+    }
+}
+
+TEST_CASE("keys: an own key on any letter of the main menu is told (#2209)", "[ui][menus][keys]") {
+    const auto row =
+        static_cast<std::size_t>(std::ranges::find(kKeyActions, "quick_load", &KeyAction::id) - kKeyActions.begin());
+    std::size_t letters = 0;
+    for (char c = 'a'; c <= 'z'; ++c) {
+        CAPTURE(c);
+        if (pressed_by_letter(c, false).empty()) {
+            continue;
+        }
+        ++letters;
+        KeyBindings keys;
+        keys.keys[row][0] = key_of(c);
+        const auto hidden = ui::hidden_letters(keys, row, 0, Language::english);
+        CHECK(std::ranges::find(hidden, "main menu") != hidden.end());
+    }
+    CHECK(letters == ui::kAllMenuButtons);
 }
 
 TEST_CASE("menu words: every word has letters and room, in both languages", "[ui][menus]") {
