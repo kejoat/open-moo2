@@ -406,7 +406,9 @@ SummaryBoxScreen::SummaryBoxScreen(std::shared_ptr<const NoticeBoxArt> art,
 
 // Any key or left click closes.
 Transition SummaryBoxScreen::handle(const InputEvent& event) {
-    return closes(event) && !is_right_click(event) ? Transition::pop() : Transition::stay();
+    // Classic: the right button closes it as well (seen in the original on the command summary, #2437).
+    const bool explains = remake_input() && is_right_click(event);
+    return closes(event) && !explains ? Transition::pop() : Transition::stay();
 }
 
 void SummaryBoxScreen::draw(Surface& surface) {

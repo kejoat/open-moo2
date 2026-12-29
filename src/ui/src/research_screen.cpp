@@ -454,7 +454,7 @@ void ResearchBoxScreen::press_lost() {
     } else {
         state_.header_pressed.reset();
     }
-    state_.cancel_pressed = pick_armed_ = list_outside_ = false;
+    state_.cancel_pressed = pick_armed_ = list_outside_ = left_down_ = false;
 }
 
 // Escape closes the list or the screen; hover, press, release, help.
@@ -476,7 +476,15 @@ Transition ResearchBoxScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     pointer_ = event.pos;
+    if (event.button == MouseButton::left && event.type != InputEvent::Type::mouse_move) {
+        left_down_ = event.type == InputEvent::Type::mouse_down;
+    }
     if (event.type == InputEvent::Type::mouse_move) {
+        if (left_down_ && !remake_input()) {  // Classic: what is held changes with the pointer (#2437)
+            let_go();
+            press(event.pos);
+            return Transition::stay();
+        }
         if (state_.list) {
             state_.list->hover =
                 research_list_entry_at(art_->lists[state_.list->slot], mode(), *state_.list, event.pos);
@@ -527,6 +535,16 @@ Transition ResearchBoxScreen::open_help(render::Point at) {
     OPENMOO2_LOG_DEBUG("ui", "research screen: help on application {}", app);
     return Transition::push(
         std::make_unique<ResearchHelpBox>(art_->help, app, cost, advisor() ? BoxPlace::map : BoxPlace::screen));
+}
+
+void ResearchBoxScreen::let_go() noexcept {
+    if (state_.list) {
+        state_.list->pressed = ResearchListState::Part::none;
+        list_outside_ = false;
+        return;
+    }
+    state_.header_pressed.reset();
+    state_.cancel_pressed = pick_armed_ = false;
 }
 
 // Arms a header, cancel or a pick; the release acts.

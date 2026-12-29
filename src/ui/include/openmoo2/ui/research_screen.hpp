@@ -148,6 +148,10 @@ public:
     // it; a left click on a slot picks its current line, one on a header opens the branch's field list;
     // a right click on a line of either opens the help of its technology.
     Transition handle(const InputEvent& event) override;
+    // Classic: what is held is drawn here and changes with the pointer; it acts at the release.
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {
+        return button == MouseButton::left ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override;
     // The advisor wants an answer and takes it at once; the box can be left and opened again.
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
@@ -181,6 +185,7 @@ private:
     [[nodiscard]] ResearchMode mode() const noexcept { return advisor() ? ResearchMode::advisor : ResearchMode::box; }
     [[nodiscard]] std::optional<std::size_t> header_at(render::Point at) const noexcept;
     void hover(render::Point at) noexcept;
+    void let_go() noexcept;  // nothing is held any more, the list or the box stays
     void press(render::Point at) noexcept;
     Transition release(render::Point at);
     void press_list(render::Point at) noexcept;
@@ -194,6 +199,7 @@ private:
     render::Point pointer_{-1, -1};
     std::int32_t pick_ticks_ = 0;  // > 0: the picked slot blinks
     std::size_t picked_ = 0;
+    bool left_down_ = false;
     bool pick_armed_ = false;  // the button went down on a line; letting it go picks
     bool half_tick_ = false;
     std::int32_t list_close_ticks_ = 0;       // > 0: the list shows RETURN pressed and closes
