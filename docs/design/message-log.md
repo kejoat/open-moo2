@@ -163,6 +163,8 @@ front again with no further window of the turn to come, so it never covers the c
   Tactical Combat on the notice of an attack stops it too, because the player's own battle may follow; the speech of a leader before his attack also stops it while `stop_diplomacy` is on.
 - **The limit**: `run_limit` turns at most (1 to 100, default 20; the settings offer 5 to 100). The turn that reaches it
   is shown as after a single turn.
+- **A turn that stops a run does not go on by itself** (#2249), also with "wait after every turn" off: the note says why, and the
+  next turn is the player's.
 
 When nothing stops a run, the windows of the turn are **read as a click on each of them would**: the same commands in the same
 order, so a run of N turns ends in exactly the game N single turns with every window clicked away would reach (tested
