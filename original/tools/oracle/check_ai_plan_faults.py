@@ -93,27 +93,31 @@ def spy_groups(exe: Path) -> None:
         expect(f"{total} spies", sorted(left), [want])
 
 
-def spy_defence(exe: Path) -> None:
-    """#2215: two empires with the same to steal and the same guard at home, one of them ever better protected."""
-    print("groups of 200 a computer empire sends to the better protected of two empires (the other one's defence is 50)")
+def spy_targets(exe: Path) -> None:
+    """#2215: two empires with the same to steal and the same guard at home."""
     c = CS.Check(exe, False)
     rec = CS.D.REC
-    got = {}
-    for defence in (50, 99, 100, 101, 102, 108):
+
+    def groups(defence: tuple, techs: int, guard: int, group: int, foreign: int) -> int:
+        """How many of 200 groups go to the second one; `foreign` spies of others are there."""
         chosen = 0
         for seed in range(1, 201):
             t = bytearray(CS.SIZE)
-            for tech in range(1, 100):
+            for tech in range(1, techs):
                 t[tech + 0x117] = 1
                 t[rec + 0x117 + tech] = t[2 * rec + 0x117 + tech] = 3
             for empire in (1, 2):
                 t[0x584 + empire] = t[empire * rec + 0x584] = 1
-                t[empire * rec + 0xE57 + empire] = 5
-            t[0xE57] = 5
+                t[empire * rec + 0xE57 + empire] = guard
+            left = foreign
+            for other in range(3, 8):
+                t[other * rec + 0xE57 + 2] = min(left, 63)
+                left -= min(left, 63)
+            t[0xE57] = group
             rng = random.Random(seed)
-            s = dict(t=t, n=3, ncol=0, leaders=CS.rand_leaders(rng), colonies=CS.rand_colonies(rng, 3, 0),
+            s = dict(t=t, n=8, ncol=0, leaders=CS.rand_leaders(rng), colonies=CS.rand_colonies(rng, 8, 0),
                      state=seed * 7919, diff=2, stardate=36000, restrict=0, flag34=0,
-                     skills=[0, 0, 0, 50, 0, defence] + [0] * 10, star=[1] * 8)
+                     skills=[0, 0, 0, defence[0], 0, defence[1]] + [0] * 10, star=[1] * 8)
             c.blk = set()
             w = c.model(s)
             CS.E.ai_spies(w, 0)
@@ -121,12 +125,16 @@ def spy_defence(exe: Path) -> None:
             c.o.call(CS.ADDR["ai"], eax=c.player)
             after = c.o.read(c.player, CS.SIZE)
             if after != bytes(w.d.t):
-                BAD.append(f"model, defence {defence}")
-            chosen += after[0xE57 + 2] & 0x3F == 5
-        got[defence] = chosen
-        print(f"  defence {defence}: {chosen}")
-    expect("few at 99 and 100, nearly all above 100",
-           (got[99] < 10, got[100] < 10, got[101] > 190, got[102] > 190, got[108] > 190), (True,) * 5)
+                BAD.append(f"model of the spies, defence {defence}")
+            chosen += after[0xE57 + 2] & 0x3F == group
+        return chosen
+
+    print("groups of 200 a computer empire sends to the better protected of two empires (the other one's defence is 50)")
+    for defence, want in ((50, 101), (99, 4), (100, 0), (101, 200), (102, 200), (108, 200)):
+        expect(f"defence {defence}", groups((50, defence), 100, 5, 5, 0), want)
+    print("groups of 200 to an empire with spies of others, the other one has none: more make it more tempting")
+    for foreign, want in ((20, 192), (210, 4)):
+        expect(f"{foreign} spies", groups((1, 1), 204, 2, 1, foreign), want)
 
 
 def heavy_mount(exe: Path) -> None:
@@ -218,7 +226,7 @@ def main(argv=None) -> int:
     save = a.save.read_bytes()
     strong_ships(a.exe, save)
     spy_groups(a.exe)
-    spy_defence(a.exe)
+    spy_targets(a.exe)
     heavy_mount(a.exe)
     shortage(a.exe, save)
     better_shield(a.exe, a.save)
