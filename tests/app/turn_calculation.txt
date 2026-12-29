@@ -67,6 +67,7 @@ recommended fix.design.miniaturization_loop
 recommended fix.design.own_prices
 recommended fix.design.refit_condition
 recommended fix.design.refit_value
+recommended fix.design.research_prices
 recommended fix.design.tech_of_player_zero
 recommended fix.diplomacy.counter_overflow
 recommended fix.diplomacy.demand_dear_tech
@@ -244,6 +245,7 @@ none -fix.design.miniaturization_loop
 none -fix.design.own_prices
 none -fix.design.refit_condition
 none -fix.design.refit_value
+none -fix.design.research_prices
 none -fix.design.tech_of_player_zero
 none -fix.diplomacy.counter_overflow
 none -fix.diplomacy.demand_dear_tech
