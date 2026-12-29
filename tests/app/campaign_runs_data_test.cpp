@@ -21,6 +21,7 @@
 
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
@@ -916,5 +917,157 @@ TEST_CASE("campaign runs: another answer in the story behind an old save leads t
         CHECK(lamp_stays(p) == (answer == 0));
         p.read();
         CHECK(app::stored_runs(p.session).front().file.finished);
+    }
+}
+
+TEST_CASE("campaign runs: the names of a map outlive a restart at every station behind it (#2361, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::string named = "<{player_race}|{empire:neighbour}|{place:pier}> ";
+    // The way: the map is lost, then come a story, a choice and an ending.
+    std::vector<test::Replaced> changes{
+        {"campaign.json", R"("briefing": { "pages": [{ "text": "lamps.briefing" }] },)",
+         R"("places": [{ "id": "pier", "star": 2 }], "briefing": { "pages": [{ "text": "lamps.briefing" }] },)"},
+        {"campaign.json", R"("to": "dawn")", R"("to": "harbour")"}};
+    for (const std::string file : {"text/en.json", "text/de.json"}) {
+        for (const std::string text : {"retreat.text", "crossing.text", "harbour.text"}) {
+            changes.push_back({file, "\"" + text + "\": \"", "\"" + text + "\": \"" + named});
+        }
+    }
+    const auto package = test::sample_campaign("three-endings", changes);
+    // The names in the box on top, after the boxes before it are read.
+    const auto names = [](StoryProgram& p) {
+        for (int n = 0; n < 20; ++n) {
+            const auto* choice = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+            std::string text = choice != nullptr ? choice->words().text : p.box();
+            if (const std::size_t from = text.find('<'); from != std::string::npos) {
+                std::ranges::replace(text, '\n', ' ');
+                return text.substr(from, text.find('>') - from);
+            }
+            p.read(1);
+        }
+        return std::string{"no names were told"};
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        std::vector<std::string> whole, parted;
+        for (const bool stops : {false, true}) {
+            const Folder folder("campaign-runs-names");
+            auto p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
+            std::vector<std::string>& told = stops ? parted : whole;
+            const auto tell = [&] {
+                told.push_back(names(*p));
+                if (stops) {  // ends hard here, and another one goes on
+                    p = std::make_unique<StoryProgram>(dir, folder.saves(), language);
+                    p->go_on();
+                    CHECK(names(*p) == told.back());
+                }
+            };
+            p->start(package);
+            p->read();
+            p->end_map("lost");
+            tell();
+            p->read();
+            REQUIRE(p->top() == "choice-box");
+            tell();
+            p->choose(0);
+            tell();
+        }
+        CHECK(whole == parted);
+        REQUIRE(whole.size() == 3);
+        INFO(whole[2]);
+        CHECK(whole[0] == whole[2]);
+        CHECK_FALSE(whole[2].ends_with("|2"));             // the star has its name
+        CHECK_FALSE(whole[2].starts_with("<|"));           // the player a people
+        CHECK(whole[2].find("|1|") == std::string::npos);  // and so has the other empire
+    }
+}
+
+TEST_CASE("campaign runs: a message open before the first turn comes again after a load (#2362, needs MOO2_LBX_DIR)",
+          "[app][campaign][saves][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-first-message");
+    // Reads up to the next box of the program over the map.
+    const auto next_notice = [](StoryProgram& p) {
+        for (int n = 0; n < 40 && p.top() != "notice-box"; ++n) {
+            if (p.top() == "galaxy-map") {
+                p.stack.tick();
+            } else {
+                p.read(1);
+            }
+        }
+        INFO(p.top());
+        const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(p.stack.top());
+        REQUIRE(box != nullptr);
+        return box->text();
+    };
+    const auto waiting = [](const StoryProgram& p) {
+        const auto windows = app::parse_waiting_windows(app::waiting_window_lines(p.session));
+        return windows.empty() ? std::vector<std::string>{} : windows.front().reports;
+    };
+    const std::vector<std::string> both{"the first message", "the second message"};
+    StoryProgram p{dir, folder.saves()};
+    p.start(test::sample_campaign("one-map"));
+    REQUIRE(p.session.campaign);
+    p.session.pending_reports = both;  // as an answer before the briefing leaves them
+    CHECK(next_notice(p) == both[0]);
+    CHECK(waiting(p) == both);
+    REQUIRE(app::save_to_slot(p.session, 3, "open").empty());
+
+    StoryProgram q{dir, folder.saves()};
+    auto map = app::load_into_session(q.options, q.session, app::game_save_path(q.session, folder.saves(), "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    q.stack.reset(std::move(*map));
+    CHECK(next_notice(q) == both[0]);
+    q.press(ui::Key::enter);  // read
+    CHECK(next_notice(q) == both[1]);
+    CHECK(waiting(q) == std::vector<std::string>{both[1]});
+    q.press(ui::Key::enter);
+    for (int n = 0; n < 5 && q.top() == "galaxy-map"; ++n) {
+        q.stack.tick();
+    }
+    CHECK(waiting(q).empty());
+}
+
+TEST_CASE("campaign runs: two players at one computer see whose run it is (#2367, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-two");
+    StoryProgram p{dir, folder.saves()};
+    p.start(test::sample_campaign());
+    p.read();
+    p.end_map("won", true);
+    p.read();
+    std::vector<app::StoredRun> runs = app::stored_runs(p.session);
+    REQUIRE(runs.size() == 1);
+    runs.push_back(runs.front());
+    const auto titles = [&] {
+        p.stack.request(app::open_stations(p.options, p.session, runs));
+        const auto* screen = dynamic_cast<const ui::CampaignStationsScreen*>(p.stack.top());
+        REQUIRE(screen != nullptr);
+        std::vector<std::string> out;
+        for (const ui::StationRow& row : screen->rows()) {
+            out.push_back(row.title);
+        }
+        p.press(ui::Key::escape);
+        return out;
+    };
+    const std::vector<std::string> alone = titles();
+    runs[0].file.ruler = "Ada";
+    runs[1].file.ruler = "Bo";
+    const std::vector<std::string> named = titles();
+    REQUIRE(named.size() == alone.size());
+    REQUIRE(named.size() % 2 == 0);
+    for (std::size_t i = 0; i < named.size(); ++i) {
+        CHECK(named[i] == (i < named.size() / 2 ? "Ada, " : "Bo, ") + alone[i]);
     }
 }

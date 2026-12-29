@@ -189,3 +189,24 @@ TEST_CASE("run file: a way of more stations than it may have stays readable", "[
     CHECK(file.last().results.front().points == 1199);
     CHECK(read_run_file(write_run_file(file)).has_value());
 }
+
+TEST_CASE("run file: every station behind a map knows its names, also in an older file (#2361)", "[campaign][runs]") {
+    RunFile file = three();
+    const NamesBehind names = file.entrances[1].behind;
+    REQUIRE_FALSE(names.empty());
+    CHECK(file.entrances[0].behind.empty());  // no map before it
+    CHECK(file.entrances[2].behind == names);
+    // Behind a choice, and at the entrance of the next map.
+    const Run next = run_at("next", {won("first")}, {{.station = "fork", .option = "a"}});
+    CHECK(file.entrances[take_entrance(file, {.run = next})].behind == names);
+    // Another way, and a station behind another map, get none of them.
+    const Run other = run_at("tale", {won("first", 40)});
+    CHECK(file.entrances[take_entrance(file, {.run = other})].behind.empty());
+    const Run later = run_at("end", {won("first"), won("next")}, {{.station = "fork", .option = "a"}});
+    CHECK(file.entrances[take_entrance(file, {.run = later})].behind.empty());
+    // A file from before: its later stations are without names, and get them when he comes there again.
+    file.entrances[2].behind = {};
+    CHECK(names_behind(file, file.entrances[2].run) == names);
+    CHECK(take_entrance(file, {.run = file.entrances[2].run}) == 2);
+    CHECK(file.entrances[2].behind == names);
+}

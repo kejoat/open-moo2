@@ -36,6 +36,7 @@
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/undo.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -1823,4 +1824,136 @@ TEST_CASE("campaign runs: no file is written that nobody could read (#2103)", "[
     note(g, at_ending(g, 1));  // a station more does not fit
     CHECK_FALSE(app::run_is_kept(g.session, at_ending(g, 1)));
     CHECK(run_of_seed(g, 1).file.last().station == "second");
+}
+
+namespace {
+
+// The small campaign with a scene before its briefing that asks, and a page only for who has met somebody.
+std::string asks_first() {
+    std::string json = test::with(patient(), "\"nodes\": [", R"("scenes": [
+{ "id": "first_word", "talk": [{ "text": "hello" }], "answers": [{ "id": "yes", "text": "title" }] }],
+"nodes": [)");
+    return test::with(json, "\"goals\": [", R"("briefing": { "scene": "first_word", "pages": [{ "text": "hello" },
+{ "when": { "is": "flag", "variable": "met" }, "text": "title" }] },
+"goals": [)");
+}
+
+}  // namespace
+
+TEST_CASE("campaign game: the goals window shows the pages that were read at the start (#2365)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-same-pages", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, asks_first());
+    const auto change = [&](const auto& what) {
+        auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        what(*game);
+        g.session.campaign = game;
+    };
+    REQUIRE(app::answer_campaign(g.session, 0, 0).empty());
+    change([](app::CampaignGame& now) { sim::scene_heard(now.mission, now.state); });
+    CHECK(app::briefing_boxes(g.session, *g.session.campaign).size() == 2);  // one page, the goals
+    change([](app::CampaignGame& now) { now.state.variables[0] = 1; });      // an event of the map
+    CHECK(app::goal_boxes(g.session, *g.session.campaign).size() == 2);
+    REQUIRE(app::save_to_slot(g.session, 3, "pages").empty());
+    const sim::MissionState saved = g.session.campaign->state;
+    const auto map =
+        app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(g.session.campaign);
+    CHECK(g.session.campaign->state == saved);
+    CHECK(app::goal_boxes(g.session, *g.session.campaign).size() == 2);
+}
+
+TEST_CASE("campaign game: UNDO after an answer does not speak of another empire (#2368)", "[app][campaign][undo]") {
+    Game g = running_game("campaign-undo-answer", save::SidecarMode::modern);
+    put_campaign(g.session, asks_first());
+    REQUIRE(app::answer_campaign(g.session, 0, 0).empty());
+    CHECK(app::undo_end_text(g.session.undo.end(), false).find("empire") == std::string_view::npos);
+    CHECK(app::undo_end_text(g.session.undo.end(), true).find("Reich") == std::string_view::npos);
+    CHECK(g.session.undo.end() == app::UndoEnd::said);
+}
+
+TEST_CASE("campaign game: who may stay on a won map reads what else the turn brought (#2364)", "[app][campaign]") {
+    Game g = running_game("campaign-other-goals", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    using Kind = sim::MissionNews::Kind;
+    const std::vector<sim::MissionNews> news{{.kind = Kind::goal_reached, .index = 0},
+                                             {.kind = Kind::goal_reached, .index = 1},
+                                             {.kind = Kind::goal_failed, .index = 1},
+                                             {.kind = Kind::failure, .index = 0}};
+    app::CampaignGame game = *g.session.campaign;
+    CHECK(app::news_reports(g.session, game, news).size() == 3);  // in the middle of the map
+    game.state.result = "won";
+    CHECK(app::news_reports(g.session, game, news).empty());  // the result names them
+    game.state.play_on = sim::PlayOn::offered;
+    const std::vector<std::string> told = app::news_reports(g.session, game, news);
+    REQUIRE(told.size() == 2);  // the victory itself is what the question says
+    CHECK(told[0].starts_with("Goal reached: "));
+    CHECK(contains(told[0], "500"));
+    CHECK(told[1].starts_with("Goal missed: "));
+}
+
+TEST_CASE("campaign runs: after a second restart the story still knows the names of the map (#2361)",
+          "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-names", save::SidecarMode::modern);
+    std::string json = test::with(patient(), "\"to\": \"good\"", "\"to\": \"tale\"");
+    json = test::with(json, "{ \"id\": \"good\"", R"({ "id": "tale", "kind": "sequence", "title": "hello",
+"steps": [{ "show": "text", "text": "hello" }], "links": [{ "to": "fork" }] },
+{ "id": "fork", "kind": "choice", "title": "hello", "options": [{ "id": "on", "text": "hello", "to": "second" },
+{ "id": "home", "text": "title", "to": "good" }] },
+{ "id": "second", "kind": "map", "title": "first.title", "galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+"places": [{ "id": "gate", "star": 1 }],
+"goals": [{ "id": "go", "need": "required", "points": 1, "when": { "is": "turn_reached", "turn": 5 } }],
+"links": [{ "on": "won", "to": "good" }] },
+{ "id": "good")");
+    put_campaign(g.session, json);
+    const std::shared_ptr<const campaign::Package> package = g.session.campaign->package;
+    const std::string gate = g.session.save->stars.at(3).name;
+    REQUIRE_FALSE(gate.empty());
+    const app::CampaignSeat seat{.ruler = "R"};
+    campaign::Run run = g.session.campaign->run;
+    run.results.push_back({.station = "first", .result = "won", .turns = 3});
+    run.station = "tale";
+    app::note_station(g.session, *package, run, seat, {.behind = app::names_of_map(g.session, run)});
+    // Another program goes on from the file: no map is open there.
+    const auto stored = [&] {
+        const auto runs = app::stored_runs(g.session);
+        REQUIRE(runs.size() == 1);
+        return runs.front().file;
+    };
+    g.session.campaign.reset();
+    g.session.campaign_way = std::make_shared<const app::CampaignWay>(app::CampaignWay{stored(), true});
+    run.station = "fork";
+    app::note_station(g.session, *package, run, seat, {.behind = app::names_of_map(g.session, run)});
+    campaign::RunFile file = stored();
+    REQUIRE(file.last().station == "fork");
+    CHECK_FALSE(file.entrances.at(file.current).behind.empty());
+    const std::string words = app::station_words(g.session, *package, file, file.current);
+    INFO(words);
+    CHECK(contains(words, " at " + gate + "."));
+    // The choice is told with the names of the map before it, also behind the next one.
+    run = campaign::after_fork(package->campaign, run, 0);
+    REQUIRE(run.station == "second");
+    file.current = campaign::take_entrance(file, {.run = run});
+    CHECK(contains(app::history_words(g.session, *package, file, file.current), " at " + gate + "."));
+    run.results.push_back({.station = "second", .result = "won", .turns = 5});
+    run.station = "good";
+    file.current = campaign::take_entrance(
+        file, {.run = run, .behind = {.empires = {{.ruler = "R"}}, .stars = {{.number = 1, .name = "Elsewhere"}}}});
+    const std::string history = app::history_words(g.session, *package, file, file.current);
+    INFO(history);
+    CHECK(contains(history, " at " + gate + "."));
+}
+
+TEST_CASE("campaign runs: the ruler stands before a run only when there are several (#2367)", "[app][campaign][runs]") {
+    app::Session session;
+    std::vector<app::StoredRun> runs(2);
+    runs[0].file.ruler = runs[1].file.ruler = "Ada";
+    CHECK(app::ruler_before(session, runs, runs[0].file).empty());
+    runs[1].file.ruler = "Bo";
+    CHECK(app::ruler_before(session, runs, runs[0].file) == "Ada, ");
+    CHECK(app::ruler_before(session, runs, runs[1].file) == "Bo, ");
 }

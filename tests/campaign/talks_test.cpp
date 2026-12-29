@@ -313,6 +313,35 @@ TEST_CASE("campaign talks: a talk on its way, the turns of things and playing on
     }
 }
 
+TEST_CASE("campaign talks: a save keeps what has changed since the briefing, and only that (#2365)", "[campaign]") {
+    const Campaign c = read(talks());
+    const sim::Mission mission = make_mission(c, c.station("first")->map, Level::normal);
+    sim::MissionState state = sim::start_mission(mission, {0, 5});
+    const std::vector<std::string> before = mission_lines(state);
+    state.briefed = {0, 5};
+    CHECK(mission_lines(state) == before);
+    state.variables = {1, 5};
+    const std::vector<std::string> lines = mission_lines(state);
+    CHECK(std::ranges::count(lines, "briefed 0 0") == 1);
+    CHECK(std::ranges::count_if(lines, [](const std::string& l) { return l.starts_with("briefed"); }) == 1);
+    const auto back = parse_mission(lines);
+    REQUIRE(back);
+    CHECK(*back == state);
+    CHECK(sim::fits_mission(mission, *back));
+    // A line cut off, a number no variable has, one that is there twice, one that is no number.
+    for (const char* const line : {"briefed 0", "briefed 2 1", "briefed -1 0", "briefed 0 0", "briefed x 0"}) {
+        INFO(line);
+        std::vector<std::string> wrong = lines;
+        wrong.emplace_back(line);
+        CHECK_FALSE(parse_mission(wrong));
+    }
+    std::vector<std::string> outside = lines;
+    outside.emplace_back("briefed 1 11");  // the counter ends at 10
+    const auto read_back = parse_mission(outside);
+    REQUIRE(read_back);
+    CHECK_FALSE(sim::fits_mission(mission, *read_back));
+}
+
 TEST_CASE("campaign talks: what the race decides about an answer is decided at the start", "[campaign]") {
     const std::string five = R"({ "is": "chosen", "option": "race", "one_of": [5] })";
     std::string json = with(talks(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");

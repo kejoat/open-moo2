@@ -69,6 +69,11 @@ TEST_CASE("undo: the queue of a colony is not called a build list, which is some
     CHECK(app::undo_what_text(app::UndoWhat::build_list, true) == "Bauliste");
 }
 
+TEST_CASE("undo: an answer in a campaign is not called a talk with another empire (#2368)", "[app][undo]") {
+    CHECK(app::undo_end_text(app::UndoEnd::said, false) == "This cannot be taken back: you have given an answer.");
+    CHECK(app::undo_end_text(app::UndoEnd::said, true) == "Das geht nicht mehr: Du hast eine Antwort gegeben.");
+}
+
 TEST_CASE("undo: every order is sorted in, those that tell or answer something end the chain", "[app][undo]") {
     using app::UndoEnd;
     const auto end_of = [](auto order) { return app::undo_end_of({.player = 0, .order = std::move(order)}); };
