@@ -360,7 +360,7 @@ TEST_CASE("mod numbers: a colony's upkeep stops at the end of its byte (#1764)",
 }
 
 TEST_CASE("mod numbers: a colony's morale stops at the ends of its byte (#2260)", "[economy][mods]") {
-    constexpr int kMorale = 0x07, kGovernment = 0x89E, kCapital = 0x41;
+    constexpr int kMorale = 0x07, kGovernment = 0x89F, kCapital = 0x29;
     for (const int value : {-50, 50}) {
         CAPTURE(value);
         EconomyRules rules = classic_economy_rules();
