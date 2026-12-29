@@ -222,7 +222,8 @@ constexpr std::array<OwnTexts, kGameOptionCount - 2> kGameOptionTexts{{
 constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format off
     {"battle_fast", {"Fast animations", "Schnelle Animationen"},
-        {"Tactical battles run faster.", "Taktische Kämpfe laufen schneller."}},
+        {"Tactical battles run faster. Half = only half as much faster.",
+         "Taktische Kämpfe laufen schneller. Halb = nur halb so viel schneller."}},
     {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
         {"Shows the places the ship whose turn it is can reach.",
          "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
@@ -237,6 +238,26 @@ constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format on
 }};
 
+// The pace of a battle's animations: the original's switch and a place between (#2427).
+constexpr int kPaceOff = 0, kPaceHalf = 1, kPaceFast = 2;
+constexpr std::array<SettingChoice, 3> kPaceChoices{
+    {{kPaceOff, {"Off", "Aus"}}, {kPaceHalf, {"Half", "Halb"}}, {kPaceFast, {"On", "An"}}}};
+SettingRow pace_row(const OwnTexts& t) {
+    return {t.key,
+            SettingKind::choice,
+            t.label,
+            t.help,
+            [](const ComfortSettings& v) {
+                return v.game.battle.fast ? kPaceFast : v.game.battle.half_fast ? kPaceHalf : kPaceOff;
+            },
+            [](ComfortSettings& v, int pace) {
+                v.game.battle.fast = pace == kPaceFast;
+                v.game.battle.half_fast = pace == kPaceHalf;
+            },
+            kPaceChoices,
+            "battle-switch"};
+}
+
 // The original's own switches: those of its settings page, then those of a battle.
 void add_original_rows(std::vector<SettingRow>& rows) {
     for (const OwnTexts& t : kGameOptionTexts) {
@@ -245,6 +266,10 @@ void add_original_rows(std::vector<SettingRow>& rows) {
     }
     for (const OwnTexts& t : kBattleSwitchTexts) {
         const auto field = std::ranges::find(kBattleSwitchFields, t.key, &BattleSwitchField::key);
+        if (field->field == &BattleSwitches::fast) {
+            rows.push_back(pace_row(t));
+            continue;
+        }
         rows.push_back({t.key,
                         SettingKind::on_off,
                         t.label,

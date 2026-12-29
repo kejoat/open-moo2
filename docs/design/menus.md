@@ -248,7 +248,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 2 | bug fixes: opens the list, 191 today, 190 in the Remake | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 40 lines today (ship initiative since #940, one line for each setting of the galaxy since #1693) | (opens a window) | R |
 |  | 4 | galaxy: opens the Galaxy window, which leads to the rules | (opens a window) | new (#1691) |
-| Battles | 5 | fast animations | `battle_fast` | B |
+| Battles | 5 | fast animations: off, half, on (#2427) | `battle_fast` | B |
 |  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
 |  | 7 | rough estimate before an attack | `battle_forecast` | F |
 |  | 8 | fully cloaked ships stay hidden | `battle_hide_cloaked` | F |

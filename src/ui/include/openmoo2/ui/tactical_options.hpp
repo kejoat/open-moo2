@@ -27,6 +27,7 @@ inline constexpr std::size_t kTacticalSwitchCount = 5;
 // battle starts from).
 struct TacticalSwitches {
     std::array<bool, kTacticalSwitchCount> on{};
+    bool half_speed = false;  // Remake: the speed stands between off and on, its lamp is lit on one side (#2427)
     [[nodiscard]] bool operator[](TacticalSwitch s) const noexcept { return on[static_cast<std::size_t>(s)]; }
     bool& operator[](TacticalSwitch s) noexcept { return on[static_cast<std::size_t>(s)]; }
     friend bool operator==(const TacticalSwitches&, const TacticalSwitches&) = default;
