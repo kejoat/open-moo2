@@ -52,6 +52,38 @@ std::set<std::string> groups_of(const JsonValue& map) {
     return out;
 }
 
+std::set<std::string> scenes_shown(const JsonValue& file, const JsonValue& map) {
+    std::set<std::string> out;
+    const auto effects = [&](const JsonValue& part, std::string_view list) {
+        for (const JsonValue& e : list_in(part, list)) {
+            if (text_in(e, "do") == "scene") {
+                out.insert(text_in(e, "scene"));
+            }
+        }
+    };
+    if (const JsonValue* briefing = map.find("briefing")) {
+        out.insert(text_in(*briefing, "scene"));
+    }
+    effects(map, "at_start");
+    for (const std::string_view list : {"goals", "triggers"}) {
+        for (const JsonValue& v : list_in(map, list)) {
+            effects(v, "then");
+        }
+    }
+    for (std::size_t seen = 0; seen != out.size();) {
+        seen = out.size();
+        for (const JsonValue& s : list_in(file, "scenes")) {
+            if (out.contains(text_in(s, "id"))) {
+                for (const JsonValue& answer : list_in(s, "answers")) {
+                    out.insert(text_in(answer, "to"));
+                    effects(answer, "then");
+                }
+            }
+        }
+    }
+    return out;
+}
+
 JsonValue value_of(const Slot& slot, std::string_view word) {
     if (slot.kind == SlotKind::truth) {
         return truth_value(word == "true");
