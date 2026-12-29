@@ -198,7 +198,8 @@ private:
 // other computers.
 class HostTable {
 public:
-    // The session has to outlive the table.
+    // The session has to outlive the table. When it loads or begins another game the same people stay, and each sits
+    // down as for the first time.
     explicit HostTable(Session& session) : session_(session) {}
 
     // From now on `empire` sits at another computer. `ask` gets the questions of the turn that are his; without it they
@@ -239,6 +240,8 @@ private:
     [[nodiscard]] bool keep(sim::PlayerId empire, const OwnLines& own);
     [[nodiscard]] Answer done(Chair& chair, sim::PlayerId empire, const OwnLines& own);
     [[nodiscard]] Answer dispatch(Chair& chair, sim::PlayerId empire, const Request& request);
+    // Empties the chairs when the session holds another game than before.
+    void look_for_other_game();
     // Makes his copy anew and puts it into the answer.
     void send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside = false);
     [[nodiscard]] std::pair<int, int> ask(int empire, BattleQuestion question);

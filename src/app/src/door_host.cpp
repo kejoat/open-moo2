@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -28,6 +29,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -121,6 +123,23 @@ save::ToldNow told_by(const BattleQuestion& q) {
     return told;
 }
 
+// The number that a button of the colony's window answers with; -1 = it leaves the colony, or refuses.
+int answer_of(sim::ColonyPopupButton button, const sim::ColonyChoice& choice) {
+    using Button = sim::ColonyPopupButton;
+    switch (button) {
+        case Button::destroy:
+            return 1;
+        case Button::bomb:
+            return 2;
+        case Button::invade:
+            return 3;
+        case Button::mind_control:
+            return choice.mind_control == sim::MindControlRefusal::none ? 4 : -1;
+        default:
+            return -1;
+    }
+}
+
 // Whether the answer is one that his window offers: the turn itself takes every number.
 BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
     using Kind = BattleQuestion::Kind;
@@ -135,6 +154,13 @@ BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
             return star_of(colony) == q.star && st.colonies.i8(colony, 0) != q.human ? BattleAnswer{-1, colony}
                                                                                      : kNoBattleAnswer;
         }
+        // A fleet at a colony of its owner: the window sends him to the colony, and the turn has no such
+        // target (#2379).
+        for (int c = 0; side >= 0 && c < st.num_colonies; ++c) {
+            if (st.colonies.i8(c, 0) == side && star_of(c) == q.star) {
+                return kNoBattleAnswer;
+            }
+        }
         constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65;
         for (int s = 0; side >= 0 && side != q.human && s < st.num_ships; ++s) {
             if (st.ships.u8(s, kOwner) == side && st.ships.u8(s, kMode) == 0 && st.ships.u16(s, kStar) == q.star) {
@@ -144,12 +170,17 @@ BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
         return kNoBattleAnswer;
     }
     if (q.kind == Kind::choice) {
-        const sim::ColonyChoice& c = q.choice;
-        const bool people = c.colony >= 0 && c.colony < st.colonies.count() && st.colonies.u8(c.colony, 0x0A) > 0;
-        const bool good = (answer.first == 1 && c.converter) || (answer.first == 2 && people && c.stage == 1) ||
-                          (answer.first == 3 && c.troops > 0) ||
-                          (answer.first == 4 && c.mind_control == sim::MindControlRefusal::none);
-        return {good ? answer.first : -1, -1};
+        if (star_of(q.choice.colony) < 0) {
+            return kNoBattleAnswer;
+        }
+        // The buttons come from the function that his window has them from.
+        const auto shown = sim::colony_popup_buttons(sim::colony_popup_view(st, q.choice), nullptr);
+        for (int k = 0; k < shown.count; ++k) {
+            if (answer_of(shown.list.at(static_cast<std::size_t>(k)), q.choice) == answer.first) {
+                return {answer.first, -1};
+            }
+        }
+        return kNoBattleAnswer;
     }
     if (q.kind == Kind::monster) {
         return {answer.first >= 0 && answer.first < q.turn->num_stars && answer.first != q.star ? answer.first : -1,
@@ -195,7 +226,19 @@ void restore_person_numbers(Session& session) {
     }
 }
 
+// The session forgets who sits elsewhere when another game is loaded or begun (Session::forget_game). What a chair
+// remembers is of the game before then: its person counts from 1 again and sits down as for the first time (#2380).
+void HostTable::look_for_other_game() {
+    for (auto& [empire, chair] : chairs_) {
+        if (session_.far_people.insert(empire).second) {
+            OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
+            chair = Chair{.ask = std::move(chair.ask)};
+        }
+    }
+}
+
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
+    look_for_other_game();
     chairs_[empire].ask = std::move(ask);
     session_.far_people.insert(empire);
     OPENMOO2_LOG_INFO("app", "empire {} sits at another computer", empire);
@@ -212,6 +255,7 @@ bool HostTable::far(int empire) const noexcept {
 }
 
 Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
+    look_for_other_game();
     const auto it = chairs_.find(empire);
     if (it == chairs_.end() || !session_.save || !session_.rules) {
         return {.number = request.number, .code = Code::not_now};
@@ -275,6 +319,11 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         }
         if (chair.news) {
             chair.news->first_look = false;  // his program has given the orders of the new turn: never twice (#1722)
+        }
+        // These lines join the state before them, as a mark of a screen does: whoever goes back to it keeps
+        // them (#2376).
+        if (!chair.points.empty()) {
+            std::prev(chair.points.end())->second = UndoHistory::point_of(session_);
         }
         return {};
     }
@@ -660,6 +709,9 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
     if (chair == chairs_.end() || !chair->second.ask) {
         return kNoBattleAnswer;
     }
+    if (q.kind == BattleQuestion::Kind::choice && q.choice.stage == 2) {
+        q.choice.bombs = -1;  // all have fallen; with 0 his window would have a button for more (#2379)
+    }
     const auto person = static_cast<sim::PlayerId>(empire);
     const auto game = battle_snapshot(session_, q, empire);
     if (!game) {
@@ -780,6 +832,7 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
 
 sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
     using Kind = BattleQuestion::Kind;
+    look_for_other_game();
     if (chairs_.empty()) {
         return here;
     }
@@ -829,8 +882,12 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
                : inner ? inner(ts, st, star, human)
                        : -1;
     };
-    out.battle_attacked = [tell, inner = here.battle_attacked](sim::TurnState& ts, sim::EconomyState& st, int attacker,
-                                                               int defender, int colony, int star) {
+    // The notice of the attack came before: the title of the report has another colour then (#272, #2381).
+    const auto noticed = std::make_shared<bool>(false);
+    out.battle_attacked = [tell, noticed, inner = here.battle_attacked](sim::TurnState& ts, sim::EconomyState& st,
+                                                                        int attacker, int defender, int colony,
+                                                                        int star) {
+        *noticed = true;
         tell({.kind = Kind::attacked,
               .turn = &ts,
               .tables = &st,
@@ -866,22 +923,25 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
             inner(ts, st, defender);
         }
     };
-    out.battle_summary = [tell, inner = here.battle_summary](sim::TurnState& ts, sim::EconomyState& st,
-                                                             const sim::CombatSummary& summary) {
+    out.battle_summary = [tell, noticed, inner = here.battle_summary](sim::TurnState& ts, sim::EconomyState& st,
+                                                                      const sim::CombatSummary& summary) {
         tell({.kind = Kind::report,
               .turn = &ts,
               .tables = &st,
               .star = summary.star,
               .colony = summary.colony,
-              .summary = summary});
+              .summary = summary,
+              .after_notice = std::exchange(*noticed, false)});
         if (inner) {
             inner(ts, st, summary);
         }
     };
-    out.battle_film = [tell, inner = here.battle_film](sim::TurnState& ts, sim::EconomyState& st,
-                                                       const sim::BattleFilm& film) {
+    out.battle_film = [this, tell, inner = here.battle_film](sim::TurnState& ts, sim::EconomyState& st,
+                                                             const sim::BattleFilm& film) {
         tell({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
-        if (inner) {
+        // The box after a film names what one empire has gained: that is for its person alone, as at one
+        // computer (#2378).
+        if (inner && (film.techs.empty() || !far(film.empire))) {
             inner(ts, st, film);
         }
     };

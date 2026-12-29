@@ -30,7 +30,7 @@ A `Line` is a function: one request there, its answer back, or nothing when the 
 | talk | what a talk with an empire offers: menu, technologies, systems, exchanges; also what he may choose when the empire itself has asked for an exchange (#2292) | the lists |
 | mark | what a screen notes without an order: a colony was opened, a notice read, a page of the information screen, the home star's name | his new copy |
 | back | the game as after request number n: he takes orders back | his new copy |
-| keep | his log, notes, waiting items and exploring ships, for the save of the game | |
+| keep | his log, notes, waiting items and exploring ships, for the save of the game; an order taken back later keeps them (#2376) | |
 | done | his turn is over; the same lines | whether he was the last one |
 
 In a turn the side that decides asks: kind and numbers of the question, and what he may know at that moment (`TurnQuestion`). Two numbers come back.
@@ -39,6 +39,7 @@ In a turn the side that decides asks: kind and numbers of the question, and what
 
 **A number out of the row** gets the answer `out_of_step`: the deciding computer was started anew, or his seat was taken back for a while. His program then counts from 1 again and sits down. The deciding computer tells him that it sees him for the first time (`first_time`); his log, notes, waiting items and
 exploring ships then come from its save, because the game may be an older one, in which his numbers mean something else.
+The same happens when the deciding computer loads or begins another game in the running program: the `HostTable` notices that the session has forgotten who sits elsewhere, keeps the people and empties their chairs (#2380).
 
 **Whoever comes back in the middle of his turn** does not begin it again: his program orders the waiting items and sends out the exploring ships once a turn (`keep` says that it has done so), and the reports come again only until he has read them all.
 
@@ -51,7 +52,8 @@ exploring ships then come from its save, because the game may be an older one, i
 - **Beforehand** he only hears the counter-offer to a treaty he would propose. Whether a plain proposal would be accepted he hears when he makes it, and what any other order would bring tells the luck.
 - **What an empire offers in a talk** he hears only of one he has met.
 - **An empire that asks for an exchange** has a price in mind, and the list weighs what the others know. Neither is in his copy, so the list comes from here (`techs_to_choose`), and nothing but the list. When no answer comes, the window is not shown and the request waits: with an empty list he could only refuse. TURN then sits him down anew and the windows come again; is it somebody else's turn by now, he gets the console.
-- **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
+- **The answers to questions of a turn:** only a target that is at that star, and no fleet that stands at a colony of its owner there; only a choice the window offers, taken from the function that gives the window its buttons (#2379). Anything else counts as "nothing".
+- **The box after a film** (what the guardian left behind) opens only where the winner sits (#2378). The other windows that are for everybody at one computer still open at the deciding computer, too; whether they should is to be decided with step 5.
 - **A question of a turn has only what its window shows.** It is put together field by field, so a new field stays at home until somebody adds it here. The defender does not hear which technologies the attacker has captured, and nobody how many hits a bombing fleet had.
 - **The names in such a window** come with its copy (`save::ToldNow`, #2292), also of an empire he has not met: name, race and colour of the sides it names, and what the words of a leader who speaks before an attack can name; the name of a star only with the eight messages that say it. Only what he reads; that they have met is not in it, nor what the empire wants.
 - **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.

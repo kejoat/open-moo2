@@ -286,14 +286,25 @@ inline std::optional<sim::Command> next_reading(app::Session& s, std::uint16_t m
     return order(sim::ReadReport{.kind = Kind::all});
 }
 
-// The enemy with warships at a star, the one with the lowest number: whom he attacks. From the game or from a copy.
-inline std::pair<int, int> first_enemy(const sim::RecordTable& ships, int count, int empires, int star, int human) {
+// Whom he attacks at a star: the enemy with warships there that has the lowest number. When it has a colony there, too,
+// that colony, the first one by its orbit: the window sends him there (#2379). `game`: the game, or a copy with its
+// numbers.
+template <class State>
+std::pair<int, int> first_enemy(const State& game, int empires, int star, int human) {
     int found = -1;
-    for (int i = 0; i < count; ++i) {
-        const int owner = ships.u8(i, kShipOwner);
-        if (owner != human && owner < empires && ships.u8(i, kShipMode) == 0 && ships.u16(i, kShipStar) == star &&
-            ships.u8(i, kShipKind) == 0) {
+    for (int i = 0; i < game.num_ships; ++i) {
+        const int owner = game.ships.u8(i, kShipOwner);
+        if (owner != human && owner < empires && game.ships.u8(i, kShipMode) == 0 &&
+            game.ships.u16(i, kShipStar) == star && game.ships.u8(i, kShipKind) == 0) {
             found = found < 0 ? owner : std::min(found, owner);
+        }
+    }
+    constexpr int kOrbits = 0x4A;
+    for (int k = 0; k < 5 && found >= 0; ++k) {
+        const int planet = game.stars.i16(star, kOrbits + 2 * k);
+        const int colony = planet >= 0 ? int{game.planets.i16(planet, 0)} : -1;
+        if (colony >= 0 && game.colonies.i8(colony, 0) == found) {
+            return {-1, colony};
         }
     }
     return {found, -1};
@@ -362,7 +373,7 @@ public:
             return std::pair{-1, -1};
         }
         const sim::TurnState seen = state_of(copy->game);
-        return first_enemy(seen.ships, seen.num_ships, seen.num_players, q.star, e);
+        return first_enemy(seen, seen.num_players, q.star, e);
     }
 
     void sit(std::uint16_t e) {
@@ -486,7 +497,7 @@ public:
         sim::TurnHooks hooks;
         hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
             ++targets;
-            return first_enemy(st.ships, st.num_ships, ts.num_players, star, human);
+            return first_enemy(st, ts.num_players, star, human);
         };
         const std::string error = app::end_turn(*one, hooks);
         INFO(error);

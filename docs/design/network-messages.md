@@ -118,6 +118,7 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.
+His program knows such a question by its number, fields and copy. So the numbers of the questions begin somewhere else at every start of the deciding program: after a crash and a load the same question is a new one, and he is asked (#2377).
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place.
 
