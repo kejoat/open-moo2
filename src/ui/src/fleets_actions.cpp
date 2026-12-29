@@ -317,6 +317,19 @@ void FleetsScreen::bar_moved(std::int32_t row) {
 }
 
 // Dragging the scroll bar; true when it took the event.
+PressUse FleetsScreen::press_use(render::Point at, MouseButton button) const {
+    if (button != MouseButton::left) {
+        return PressUse::waits;
+    }
+    render::Rect bar = kFleetsBarField;
+    bar.x += layout_.extra();
+    bar.h += layout_.grid_down();
+    if (layout_.rows_of(fleets_listed(view_, state_).size()) > layout_.grid_rows() && bar.contains(at)) {
+        return PressUse::follows;
+    }
+    return own_fleet() && state_.mode != FleetsMode::relocate && cell_at(at) >= 0 ? PressUse::own : PressUse::waits;
+}
+
 bool FleetsScreen::hold_bar(const InputEvent& event) {
     const std::int32_t count = layout_.rows_of(fleets_listed(view_, state_).size());
     render::Rect field = kFleetsBarField;
