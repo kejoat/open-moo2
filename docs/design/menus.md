@@ -111,6 +111,10 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
   strokes do not end on whole pixels. In the game menu the pixel left of a stroke is about 7/16 dark, and only the metal at the right of a letter and
   below it is lighter (light from the upper left; before, ours had light all round). On the options screen 3/16 lie before a stroke, its last pixel
   keeps 10/16, and there is no light. Colour and height of the letters were right and stay. Tests hold the share of hard steps.
+- **How soft** (S176, #2344): these measures are the soft end. `kLetterSoftness` in `ui/lettering.hpp` sets how far all our words on painted buttons (game
+  menu, options screen, race choice) go there from the hard letters of before, in thirds: 2.
+- **Open holes** (#2344). In the game menu and on the options screen the hole of the A is measured by itself: its right side is upright, it ends on whole
+  pixels, and the bar lies lower, so three or four rows of plain metal stay. The two holes of the B are two whole pixels wide. A test counts the free pixels.
 - In the game menu every word has the full size: the wider buttons have room for Accessibility (77 columns) and Barrierefrei (72).
 - A word of another language that is still too long gets narrower letters by itself.
 

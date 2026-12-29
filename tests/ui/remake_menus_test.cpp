@@ -10,9 +10,11 @@
 #include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "key_walk.hpp"
+#include "letter_holes.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -206,6 +208,33 @@ TEST_CASE("menu words: every letter has a drawing unlike all others", "[ui][menu
     }
 }
 
+TEST_CASE("menu words: the holes of A, B, P and R stay open on the metal buttons (#2344)", "[ui][menus]") {
+    struct Row {
+        std::string_view letter;
+        std::int32_t least;  // pixels of plain metal inside the letter
+    };
+    constexpr std::array<Row, 7> kRows{{{"A", 5}, {"Ä", 5}, {"B", 6}, {"P", 3}, {"R", 2}, {"D", 6}, {"Ö", 6}}};
+    for (const auto letters : {ui::MenuLetters::game_menu, ui::MenuLetters::console}) {
+        for (const std::int32_t half_top : {10, 11}) {  // both places a painted word has: on a row and between two
+            for (const Row& row : kRows) {
+                const ui::PlacedWord w = ui::place_menu_word(row.letter, letters, {40, 28}, half_top);
+                std::string drawn;
+                for (std::int32_t y = 0; y < w.size.h; ++y) {
+                    for (std::int32_t x = 0; x < w.size.w; ++x) {
+                        drawn += "0123456789abcdefX"[w.cover_at(x, y)];
+                    }
+                    drawn += '\n';
+                }
+                INFO(row.letter << ", kind " << static_cast<int>(letters) << ", half row " << half_top << "\n"
+                                << drawn);
+                CHECK(letter_holes::free_pixels(w.size.w, w.size.h, [&](std::int32_t x, std::int32_t y) {
+                          return w.cover_at(x, y);
+                      }) >= row.least);
+            }
+        }
+    }
+}
+
 TEST_CASE("menu words: on the monitor long words are as wide as the painted ones, short ones stay short",
           "[ui][menus]") {
     const auto width = [](std::string_view word) {
@@ -274,6 +303,7 @@ constexpr std::int32_t light_of(const formats::Vga6& c) {
 
 TEST_CASE("game menu of the Remake: our letters end softly, with light at their right and below (#1885)",
           "[ui][menus]") {
+    CHECK(ui::kLetterSoftness == 2);  // two thirds of the way to soft, for all painted buttons (S176, #2344)
     // Grey values as colours; every button is plain metal.
     formats::Vga6Palette palette{};
     for (std::size_t i = 0; i < 64; ++i) {
@@ -301,13 +331,14 @@ TEST_CASE("game menu of the Remake: our letters end softly, with light at their 
         std::int32_t lit = 0;
         for (std::int32_t y = 1; y < button.size.h; ++y) {
             for (std::int32_t x = 1; x + 1 < button.size.w; ++x) {
-                const bool lighter = button.at(x, y) > kMetal;
+                // The faint light on the other sides, a step or two, is what is left of the hard letters.
+                const bool lighter = button.at(x, y) > kMetal + 2;
                 lit += lighter ? 1 : 0;
                 wrong += lighter && button.at(x - 1, y) >= kMetal && button.at(x, y - 1) >= kMetal ? 1 : 0;
             }
         }
         CHECK(lit > 20);
-        CHECK(wrong == 0);  // light only where a letter is at the left or above
+        CHECK(wrong == 0);  // full light only where a letter is at the left or above
     }
 }
 
