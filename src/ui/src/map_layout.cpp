@@ -20,6 +20,8 @@ constexpr std::int32_t kPanelColumn = 527;  // the right panel starts here
 // The top rail is plain on both sides of its centre ornament.
 constexpr std::int32_t kRailCutLeft = 140;
 constexpr std::int32_t kRailCutRight = 460;
+// The ornament hangs two rows into the map window; they go with it (#2420).
+constexpr std::int32_t kOrnamentEnd = 24;
 
 // The six buttons of the bar. Rows with lettering are cut left and right of it, where the plate is plain in every row;
 // all other rows once, at a place of the ribbed part that continues well with the kRibTile columns before it. The
@@ -57,8 +59,9 @@ struct Insert {
 
 // Where the wide map screen takes new columns, by row; `pressed`: the button of the bar that is down in the picture.
 std::vector<Insert> inserts(std::int32_t extra, std::int32_t y, std::optional<std::size_t> pressed) {
-    if (y < kMapTopRow) {
-        return {{kRailCutLeft, extra / 2, 1}, {kRailCutRight, extra - extra / 2, 1}};
+    if (y < kOrnamentEnd) {
+        const std::int32_t tile = y < kMapTopRow ? 1 : 0;  // beside the ornament's last rows is the map
+        return {{kRailCutLeft, extra / 2, tile}, {kRailCutRight, extra - extra / 2, tile}};
     }
     if (y < kBarTopRow) {
         return {{kPanelColumn, extra, 0}};
