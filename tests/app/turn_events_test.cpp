@@ -431,6 +431,37 @@ TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269
     CHECK(s.loaded_windows.empty());
 }
 
+// With French, Spanish, Italian and German data a bar in a name is a letter: it must not end the name (#2217).
+TEST_CASE("lost planets: the box for another computer keeps a star's name with a bar", "[app][log][reports][net]") {
+    app::Session s = game();
+    s.game_mode = save::SidecarMode::modern;
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    for (auto& star : seats->stars) {
+        star.name = "Espa|a";
+    }
+    s.save = std::move(seats);
+    s.far_people.insert(std::uint16_t{0});
+    auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    state->effects.push_back({25, sim::kMindTaken, {9, 0, 1}});
+    app::tell_mind_control(s, *state);
+    REQUIRE(s.loaded_windows.size() == 1);
+    REQUIRE(s.loaded_windows[0].reports.size() == 1);
+    const std::string line = s.loaded_windows[0].reports[0];
+    CAPTURE(line);
+    CHECK(app::is_lost_planet_box(line));
+    const std::string words = app::lost_planet_words(s, line);
+    CHECK(words.find("Espa|a") != std::string::npos);
+    CHECK(words.find("mind control (Blues)") != std::string::npos);
+    // The line of a save from before, with a bar between the names.
+    const std::string before = app::lost_planet_words(s,
+                                                      "\x01"
+                                                      "1|2|Star|Race");
+    CHECK(before.find("Star") == 0);
+    CHECK(before.find("mind control (Race)") != std::string::npos);
+}
+
 // A save of a version before holds a long message as one cut line: the message is known by it and not told again
 // (#1843).
 TEST_CASE("turn events: the cut line of an older save stands for the long message", "[app][log]") {

@@ -533,8 +533,9 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         if (session.far_people.contains(static_cast<std::uint16_t>(before)) && planet >= 0 &&
             planet < state.planets.count()) {
             const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
-            // Numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>|<race>".
-            text = std::format("{}{}|{}|{}|{}", kLostPlanetMark, taken ? 1 : 0,
+            // Numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>_<race>".
+            // A bar in a name is a letter of the data's fonts; the underscore no field takes (#2217).
+            text = std::format("{}{}|{}|{}_{}", kLostPlanetMark, taken ? 1 : 0,
                                place_of_planet(session, star, static_cast<std::uint16_t>(planet)),
                                star_name(session, star), race);
         } else {
@@ -572,11 +573,11 @@ void tell_mind_control(Session& session, const sim::TurnState& state) {
 }
 
 bool is_lost_planet_box(std::string_view report) noexcept {
-    // "<mark><0|1>|<digit>|" and two names with a sign between them.
+    // "<mark><0|1>|<digit>|" and two names with a sign between them: `_`, a bar in older saves.
     constexpr std::size_t kNames = 5;
     return report.size() > kNames && report[0] == kLostPlanetMark && (report[1] == '0' || report[1] == '1') &&
            report[2] == '|' && report[3] >= '0' && report[3] <= '9' && report[4] == '|' &&
-           report.find('|', kNames) != std::string_view::npos;
+           report.find_first_of("_|", kNames) != std::string_view::npos;
 }
 
 std::string lost_planet_words(Session& session, const std::string& report) {
@@ -584,13 +585,19 @@ std::string lost_planet_words(Session& session, const std::string& report) {
         return report;
     }
     std::array<std::string, 4> part;  // taken, place, star, race
-    std::size_t n = 0;
-    for (const char c : std::string_view{report}.substr(1)) {
-        if (c == '|' && n + 1 < part.size()) {
-            ++n;
-        } else {
-            part[n] += c;
-        }
+    std::string_view rest = std::string_view{report}.substr(1);
+    for (std::size_t n = 0; n < 2; ++n) {
+        const std::size_t bar = rest.find('|');
+        part[n] = rest.substr(0, bar);
+        rest = bar == std::string_view::npos ? std::string_view{} : rest.substr(bar + 1);
+    }
+    std::size_t between = rest.rfind('_');
+    if (between == std::string_view::npos) {
+        between = rest.find('|');  // a save of a program from before
+    }
+    part[2] = rest.substr(0, between);
+    if (between != std::string_view::npos) {
+        part[3] = rest.substr(between + 1);
     }
     const int place = part[1].size() == 1 && part[1][0] >= '0' && part[1][0] <= '9' ? part[1][0] - '0' : 0;
     return loss_text(session, part[0] == "1", planet_label(session, part[2], place), part[3]);
