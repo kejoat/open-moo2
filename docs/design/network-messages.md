@@ -133,8 +133,8 @@ try again.
 
 | What | When |
 |---|---|
-| a real line, encryption, the proof of who is at the other end; the code word goes behind the hello, depending on what the library offers, and proves both ends to each other **before** the lists and the secret of a seat are sent | 4 |
-| the `Connector` names where a line comes from, so that the limits for lines without a seat count for each address | 4 |
+| a real line, encryption, the proof of who is at the other end; the code word goes under the hello and proves both ends to each other **before** anything of this page is sent. Tried out in step 4 ([`network-library.md`](network-library.md)) | 5 |
+| the `Connector` names where a line comes from, so that the limits for lines without a seat count for each address (the trial of step 4 does it beside the interface) | 5 |
 | pages to host and join, sentences for each reason, the secret kept for the next start of the program, a real source of random numbers for it | 5 |
 | the turn runs in a thread of its own, and the host has to look after the lines meanwhile: `NetHost::pump` runs only while a question waits, and after 15 s without a word a guest takes the line for dead | 5 |
 | windows of a turn that only tell something do not hold it up, and all questions of one person in a turn share one time | 5 |

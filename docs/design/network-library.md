@@ -52,10 +52,24 @@ Tried: a small program between two ends, an ordinary user of the library, read a
 
 So the code word cannot be proved "with means of the library", as [`network-steps.md`](network-steps.md) had hoped. Sending the word through the connection does not help: whoever is in the middle passes it on.
 
-**What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and encrypt every packet with that key once more. The method has a name and a public
+**What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and seal every packet with that key once more. The method has a name and a public
 description: a password-authenticated key exchange, here [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) (draft 21 of the research group of the internet's standards body, waiting to be published as an RFC; it comes with test numbers).
-Whoever is in the middle has one guess at each end for each connection, and nothing to try out at home later. A word of eight letters out of 24, **made at random by the program**, is one of 110 billion; a word that a person thinks up is far weaker. The number of tries has to be limited as well: section 11 says what of this is built.
-Only standard functions are put together: libsodium's ristretto255, SHA-512 and XChaCha20-Poly1305. It is still our own code in a delicate place: small, tested with the published numbers, and to be checked by somebody who has not written it.
+Only functions of libsodium are put together: ristretto255, SHA-512 and its secret stream (XChaCha20-Poly1305, which counts by itself). It is still our own code in a delicate place. A second reader has gone through the first version (2026-12-30): no fault in the
+method, eleven things around it, repaired since. **A security reader looks at it once more before the game uses it.**
+
+**The rules around it** (`tests/trial/word_door.hpp`):
+
+| Rule | Why |
+|---|---|
+| The program makes the word: eight letters out of 24, at random. Anything else is refused before connecting | a word that a person thinks up is far weaker |
+| **Every seat has a word of its own.** The first letter is sent openly and says which seat is meant, so it differs for each open word; the other seven are one of 4.6 billion | with one word for all, a guest who knows it can stand between another guest and the host and take that seat later |
+| It is good for the first proof only. From the common key both sides then make a random secret of the seat (32 bytes) and use that when they come back | whoever overhears the word comes too late |
+| The guest proves first. A wrong word has an end of its own, also when a proof stays unanswered, and the guest's program does not try again by itself | the host sees every wrong try; somebody in the middle gets one guess at each end and the person notices it |
+| Five wrong words from one address: ten minutes nobody from there. Twenty for one word in all: the seat gets another word | the second one, because addresses cost nothing. So a stranger's chance is one in 200 million for each word |
+| Without a proof: eight lines, two for each address, the oldest goes when a new one comes; 5 seconds for each step, 10 in all; packets of at most 1 KiB | strangers who say nothing keep nobody out for long |
+| Both sides give half of the session's name; the version stands in the first packet of each side and in the key | "another version" is said, not "line cut" |
+| Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
+| `can_take_part()` before the pages to open and to join | the sentence comes before the attempt, not after |
 
 ## 5. Which encryption library
 
@@ -126,7 +140,12 @@ It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connect
 
 | What | Line | Result |
 |---|---|---|
-| The code word's numbers | - | equal to those of the draft (section B.3); the neutral point and one that is none are refused |
+| The code word's numbers | - | equal to those of the draft (section B.3) |
+| A false host: a made-up proof, the guest's own packets back, silence, the draft's two bad points | without a network | he hears nothing sealed, the guest reads "wrong word" |
+| Sealed packets sent twice, swapped, left out, changed, shortened, sent back | without a network | nothing false arrives, the line ends |
+| The line breaks at each packet of the proof | without a network | the guest gets in at the next try |
+| Wrong words, silent strangers, another version, nonsense at every step (4300 lines) | without a network | as the rules of section 4 say; no finding by AddressSanitizer and UBSan |
+| Eleven checks taken out, one after the other | without a network | each time the tests turn red (`without_checks.py`) |
 | 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
 | the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 6 to 7 s |
 | 24 messages of up to 60 KB | 20 of 100 lost, 1000 ms | 67 to 69 s |
@@ -151,11 +170,16 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 
 ## 11. What step 5 gets from it, and what it has to know
 
-- `library_line.*` and `code_word.*` can become part of `net` after the owner's yes, with a review by somebody who has not written them, random data for the reader of the proof, and an entry in `THIRD_PARTY_NOTICES.md`.
-- The code word goes under the hello, not behind it: `ProvenConnection` is itself a `net::Connection`. **Not built yet** (a second reader, 2026-12-29): nothing counts wrong words, a wrong word looks like a cut line above it, and the word is used again at every new connection.
+- `library_line.*`, `code_word.*` and `word_door.*` can become part of `net` after the owner's yes and after the security reader, with an entry in `THIRD_PARTY_NOTICES.md`.
+- The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
+  `NetHost` has to use that seat, not the first free one.
+- The page shows a word for each free seat. It changes by itself after twenty wrong tries and is gone once it is used.
+- The host needs the secret of a seat itself, a check number is not enough. It belongs into a file beside the settings, never into the save: a save that goes on at another computer gives new words.
+- The layer needs a line that brings each packet once and in order. The library's reliable messages do.
+- Closing the library's port ends every line that came through it. `stop_listening()` therefore only sends new ones away; the port closes with the last line.
 - The rate has to be named. 1 MiB in a second was used here.
 - With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.
 - Whether Windows asks about the network when a guest connects (his socket is open on all addresses) was not seen: GitHub's machines show no windows. To be looked at in step 5 on a machine for tests.
 
-**Not checked:** a real network, routers and two computers; macOS; processors without AVX; the time a whole build takes longer on our own machines; the library's `ice`; the code word by an outside expert. The library's own code was read in the places named
+**Not checked:** a real network, routers and two computers; macOS; processors without AVX; the time a whole build takes longer on our own machines; the library's `ice`; the repaired code word by a second reader. The library's own code was read in the places named
 here, not as a whole (36,000 lines).
