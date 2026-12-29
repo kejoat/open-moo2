@@ -105,6 +105,9 @@ TEST_CASE("tutorial: YES at the question of the first start opens it, NO leaves 
             Play play(dir, root, 0, 0);
             play.options.campaign_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
             play.session.language = german ? Language::german : Language::english;
+            // The words follow, as when the program changes its language: else the menu loads its pictures anew at
+            // every drawing (#2295).
+            ui::set_access_look(ui::access_look(), play.session.language);
             play.session.campaign_start.reset();
             auto menu = app::open_main_menu(play.options, play.session);
             REQUIRE(menu.has_value());
