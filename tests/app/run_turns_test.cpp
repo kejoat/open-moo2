@@ -247,6 +247,40 @@ TEST_CASE("run turns: the limit ends a run and says so", "[app][run]") {
     CHECK(g.session.run.note_english == "Run ended after 3 turns.");
 }
 
+TEST_CASE("run turns: a stopped run does not go on by itself with \"wait after every turn\" off (#2249)",
+          "[app][run]") {
+    // Ticks only: a key or a click would stop what goes on by itself.
+    const auto idle = [](Game& g) {
+        for (int n = 0; n < 2000 && !g.stack->finished(); ++n) {
+            g.stack->tick();
+            g.comforts->tick();
+        }
+    };
+    Game g;
+    setup(g, "openmoo2-run-no-wait");
+    g.session.options.turn_wait = false;
+    g.session.comforts.run_limit = 2;
+    g.settings.comforts = g.session.comforts;
+    const std::uint32_t before = save::full_stardate(*g.session.save);
+    REQUIRE(g.comforts->key(shift_t()));
+    idle(g);
+    CHECK_FALSE(g.session.run.active);
+    CHECK(save::full_stardate(*g.session.save) == before + static_cast<std::uint32_t>(g.session.run.done));
+    CHECK(g.session.run.note_english.empty());  // told on the bare map
+    CHECK(g.stack->top()->name() == "galaxy-map");
+
+    // Without a run a quiet turn goes on as before.
+    Game alone;
+    setup(alone, "openmoo2-run-no-wait-alone");
+    alone.session.options.turn_wait = false;
+    const std::uint32_t first = save::full_stardate(*alone.session.save);
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(alone.stack->top());
+    REQUIRE(map != nullptr);
+    map->set_start_prompt([](ui::GalaxyMapScreen& self) { return self.press_turn(); });
+    idle(alone);
+    CHECK(save::full_stardate(*alone.session.save) > first + 1);
+}
+
 TEST_CASE("run turns: every reason the player wants stops it, a reason switched off does not", "[app][run]") {
     using app::StopCause;
     Game g;
