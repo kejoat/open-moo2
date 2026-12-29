@@ -162,6 +162,7 @@
 {"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"},
 {"theme": "comfort", "issues": [2416], "en": "Information screen: your empire over time as curves, and this game with your battles, ships and colonies", "de": "Informationen: dein Reich im Lauf der Zeit als Kurven, und dieses Spiel mit deinen Kämpfen, Schiffen und Kolonien"},
 {"theme": "comfort", "issues": [2427], "en": "Battles: a pace between normal and \"Fast animations\"", "de": "Kämpfe: ein Tempo zwischen normal und \"Schnelle Animationen\""},
-{"theme": "comfort", "issues": [2456], "en": "Help boxes of the new game screen: no picture of the button you just clicked, and the headline on one line", "de": "Hilfefenster beim neuen Spiel: ohne das Bild des Knopfs, den du gerade angeklickt hast, und mit der Überschrift in einer Zeile"}
+{"theme": "comfort", "issues": [2456], "en": "Help boxes of the new game screen: no picture of the button you just clicked, and the headline on one line", "de": "Hilfefenster beim neuen Spiel: ohne das Bild des Knopfs, den du gerade angeklickt hast, und mit der Überschrift in einer Zeile"},
+{"theme": "comfort", "issues": [2468, 2469, 2470, 2471, 2415], "en": "Encyclopedia with categories, turning pictures, a list of your own technologies and what each one gives, in numbers", "de": "Enzyklopädie mit Kategorien, sich drehenden Bildern, einer Liste der eigenen Technologien und in Zahlen, was jede bringt"}
 ]
 }

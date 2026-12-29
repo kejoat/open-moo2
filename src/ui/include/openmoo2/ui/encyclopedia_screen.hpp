@@ -97,7 +97,8 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;  // what its keys stand on
     // The parts of the window: Tab goes from one to the next, the arrows stay inside, Enter presses. Letters search in
     // each of them.
-    enum class BookPart : std::uint8_t { list, links, chapters, buttons };
+    // `mine` = the switch "only what you have" above a list.
+    enum class BookPart : std::uint8_t { list, links, chapters, mine, buttons };
     [[nodiscard]] BookPart part() const noexcept { return part_; }
     void draw(Surface& surface) override;
 
@@ -127,6 +128,10 @@ public:
     // Where an entry of the list or the heading of a group stands, when it is in sight.
     [[nodiscard]] std::optional<render::Rect> entry_rect(std::size_t entry) const;
     [[nodiscard]] std::optional<render::Rect> heading_rect(int group) const;
+    // The switch "only what you have" (#2415): the list the original's technology review has. It is there where a list
+    // holds things the empire lacks.
+    [[nodiscard]] bool only_mine() const noexcept { return mine_; }
+    [[nodiscard]] std::optional<render::Rect> mine_rect() const;
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
     [[nodiscard]] const EncyclopediaLayout& layout() const noexcept { return layout_; }
     // How many times as large as in the data the shown picture is (known after a draw).
@@ -163,6 +168,7 @@ private:
                                : render::Rect{};
     }
     void refilter();
+    void switch_mine();
     void show_focus();  // the marked entry, with its heading when that stands right above
     void mark_open_page();
     void look_at_language();
@@ -185,6 +191,7 @@ private:
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
     void draw_picture(Surface& surface) const;
     void draw_list(NativePainter& painter);
+    void draw_mine(NativePainter& painter, const render::Rect& line) const;
     void draw_arrow(NativePainter& painter, std::size_t entry, bool chosen) const;
     void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing) const;
     [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
@@ -219,8 +226,10 @@ private:
     struct ListRow {
         std::optional<std::size_t> entry{};
         int group = -1;
+        bool mine = false;  // the switch
     };
     std::vector<ListRow> list_{};
+    bool mine_ = false;
     std::vector<std::size_t> row_of_{};  // of every entry
     std::size_t focus_ = 0;
     BookPart part_ = BookPart::list;

@@ -811,6 +811,78 @@ TEST_CASE("encyclopedia: the list has groups with headings, the keys go through 
     CHECK(made->in_area(Area::technologies).back() == 0);
 }
 
+TEST_CASE("encyclopedia: only what you have, by mouse and by keys, whatever is hidden (#2415)", "[ui][book][mark]") {
+    using State = ui::BookState;
+    using Part = ui::EncyclopediaScreen::BookPart;
+    using Pages = std::vector<std::size_t>;
+    auto made = std::make_shared<ui::Book>();
+    const std::array states{State::reachable, State::have, State::future, State::have, State::general};
+    for (std::size_t i = 0; i < states.size(); ++i) {
+        ui::BookPage page;
+        page.name = "Tech " + std::to_string(i);
+        page.key = page.name;
+        page.state = states[i];
+        made->pages.push_back(page);
+    }
+    ui::BookPage planet;
+    planet.area = Area::planets;
+    planet.name = planet.key = "Planet";
+    made->pages.push_back(planet);
+    BookHide hide = BookHide::nothing;
+    ui::EncyclopediaScreen s(plain_art(), made, Language::english, 2);
+    s.set_hides([&hide] { return hide; });
+    const auto click = [&s](const render::Rect& at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.button = ui::MouseButton::left;
+        e.pos = {at.x + 20, at.y + 4};
+        CHECK(s.click_sound(e.pos) == ui::ClickSound::field);
+        s.handle(e);
+    };
+    REQUIRE(s.mine_rect());
+    CHECK(s.entry_rect(0)->y == s.mine_rect()->y + ui::kBookRow);
+    CHECK(s.shown() == Pages{0, 1, 2, 3, 4});
+    click(*s.mine_rect());
+    CHECK(s.only_mine());
+    CHECK(s.shown() == Pages{1, 3, 4});  // general things stay
+    CHECK(s.page() == 2);                // the open page as well
+    REQUIRE(s.mine_rect());
+    // A search still finds everything.
+    s.handle(key(ui::Key::character, 't'));
+    CHECK(s.shown().size() == made->pages.size());  // the planet has a t as well
+    CHECK_FALSE(s.mine_rect());
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.shown() == Pages{1, 3, 4});
+    hide = BookHide::future;
+    s.handle(key(ui::Key::up));
+    CHECK(s.shown() == Pages{1, 3, 4});
+    // Everything it would take away is hidden already: no switch, the same list.
+    hide = BookHide::unknown;
+    s.handle(key(ui::Key::up));
+    CHECK(s.shown() == Pages{1, 3, 4});
+    CHECK_FALSE(s.mine_rect());
+    hide = BookHide::nothing;
+    s.handle(key(ui::Key::up));
+    click(*s.mine_rect());
+    CHECK_FALSE(s.only_mine());
+    CHECK(s.shown().size() == 5);
+    // With the keys: Tab reaches it behind the areas, Enter switches and stays there.
+    while (s.part() != Part::mine) {
+        s.handle(key(ui::Key::tab));
+    }
+    CHECK(s.mark_fields().chosen == s.mine_rect());
+    s.handle(key(ui::Key::enter));
+    CHECK(s.only_mine());
+    CHECK(s.part() == Part::mine);
+    // An area without technologies has no such switch, and Tab passes over it.
+    s.open(5);
+    CHECK_FALSE(s.mine_rect());
+    for (int n = 0; n < 6; ++n) {
+        s.handle(key(ui::Key::tab));
+        CHECK(s.part() != Part::mine);
+    }
+}
+
 TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
     BookHide hide = BookHide::future;
     ui::TechTreeScreen tree(nullptr, eight_lines(3), Language::english, {});
