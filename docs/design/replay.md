@@ -18,10 +18,9 @@ covered: the rails, the right panel and the border go on around the bar at every
 While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
 game, the view button goes through the empires and the whole map. No windows of a turn open here, so the panel counts new
 ships at once, while the game itself waits until the windows are read (#1450). The pictures of the fleets are loaded for the view that is shown, not for whoever
-ended the turn (#1949). A recording can begin inside a turn; what that turn's orders still hide from the others (#1617) is then taken from the running game,
-for the image does not hold it (#1950). So this holds only while that turn still runs; watched later, the first picture shows those orders as done.
+ended the turn (#1949). A recording can begin inside a turn; what that turn's orders still hide from the others (#1617) stands in it (below, #1993).
 
-With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody
+With the switch off, always in Classic, and at a computer that has only a copy of the game ([`one-door.md`](one-door.md)), no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody
 could watch it again. It also gets the starting points of the next section, so it can be watched when the switch is on again.
 
 The recording starts with a new game or with the first load of a save that has none. A recording in another language of the data is
@@ -72,7 +71,7 @@ Each recorded turn also says whether its news were drawn as since #939; one from
 random state after it), a turn end (the switches of the original's settings, ship initiative as the game had it, the council's winner and the checksum of
 the game after it), a turn in which the player decided something (battles, bombing, a choice; the game after it is
 taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
-(marks of the screens), or the place where another program went on (above). Taking an order back (#302) also removes its entry.
+(marks of the screens), the place where another program went on (above), or what the orders of the turn hide (below). Taking an order back (#302) also removes its entry.
 While a campaign holds ships or treaties (its marks, [`campaign.md`](campaign.md)), an order is kept as such a change too: the marks
 count in it, and the image of the game has none.
 
@@ -88,6 +87,13 @@ values it began with in the same way.
 holds them. So the first turn after a load is kept as it was, with the tables after it (`taken`, about 3 KB). That holds also where the recording begins anew
 with a save from the middle of a turn, because the tables of that turn come later than the recording. A program from before this change plays
 such a recording as any other. A recording that an older program made has no such turn, and may still stop at a later wave.
+
+**What the orders of a turn hide (#1993).** With several people at one computer an order can change at once what the others must not see before the turn runs (#1617).
+The replay gives such an order itself and hides it. The image of a game does not hold it, though. So an entry `hidden` with the lines of the save's section `gone` ([`remake-save.md`](remake-save.md))
+stands behind the beginning and behind a part that come inside a turn, and behind a change that hides something else than before (an order that is kept as a change). It is written only where
+something is hidden; no lines = nothing is hidden any more. Any other change leaves hidden what was. A program from before 2026-12-29 takes a recording with such an entry for damaged, says so in its log
+and starts a new one; the game itself loads there. A recording that such a program began inside a turn does not say it: while that turn still runs, the replay takes it from the running game (#1950), and later its
+first picture shows those orders as done.
 
 The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
 the original's format. A save has a name and a slot of its own, which the running game does not have: the record in it
@@ -148,5 +154,5 @@ costs 1.4 KB on average there and 3 KB at most. The largest games need twenty ti
 games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.
 `same_game_test.cpp`: the same without data, with other views, other programs and other tables of the invaders. The hidden case `[.replay-games]`
 (`replay_games_test.cpp`, `MOO2_LBX_DIR`) plays whole games through the windows, by lot, with battles by hand, several people, campaigns, saves
-and loads, and watches them with every view and speed. `replay_pack_test.cpp`: long recordings, packed, taken back, damaged and too large. The hidden case `[.replay-perf]` (`replay_perf_test.cpp`) measures size, time and memory. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
+and loads, and watches them with every view and speed. `replay_hidden_test.cpp`: what the orders of a turn hide. `replay_pack_test.cpp`: long recordings, packed, taken back, damaged and too large. The hidden case `[.replay-perf]` (`replay_perf_test.cpp`) measures size, time and memory. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
 from `tests/fuzz/make_replay_seeds.py`).

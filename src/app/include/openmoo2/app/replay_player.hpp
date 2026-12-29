@@ -62,6 +62,7 @@ private:
         ReplayBytes image{};
         std::optional<sim::InvaderPrices> prices{};
         std::optional<sim::JobMemory> jobs{};  // the job values of then; nothing: those of a load
+        std::vector<std::string> hidden{};     // what the orders before it hide (ReplayEntry::Kind::hidden)
     };
     // Why this program cannot calculate what a part holds.
     enum class Foreign : std::uint8_t { no, rules, version, language };
@@ -80,7 +81,8 @@ private:
 
     ReplayPlayer() = default;
     // Puts an image into the shadow session; fail() notes a difference.
-    [[nodiscard]] bool load(const ReplayBytes& image, const ReplayTables& tables);
+    // `hidden`: what the orders of its turn hide by then.
+    [[nodiscard]] bool load(const ReplayBytes& image, const ReplayTables& tables, std::vector<std::string> hidden = {});
     [[nodiscard]] bool take(const Kept& kept);
     [[nodiscard]] bool play(const ReplayEntry& entry);
     bool fail(const ReplayEntry& entry, std::uint32_t got, const Sha256Digest& expected);
@@ -95,8 +97,8 @@ private:
 
     Session shadow_{};
     ReplayRecord record_{};
-    // What the orders of the running turn hide from the others (#1617): an image does not hold it, and a recording can
-    // begin in the middle of that turn (#1950).
+    // What the orders of the running game's turn hide from the others (#1617). Only for a recording that a program from
+    // before #1993 began in the middle of that turn: it does not say it itself (#1950).
     std::vector<std::string> before_orders_{};
     std::vector<std::size_t> turn_ends_{};  // the entries that end a turn
     std::vector<Part> parts_{};             // at least one

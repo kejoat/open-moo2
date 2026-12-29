@@ -227,7 +227,7 @@ void ReplayPlayer::find_parts() {
             turn_ends_.push_back(i);
             ordered = false;
         }
-        ordered = ordered || entry.kind == ReplayEntry::Kind::order;
+        ordered = ordered || entry.kind == ReplayEntry::Kind::order || entry.kind == ReplayEntry::Kind::hidden;
         if (entry.kind != ReplayEntry::Kind::program) {
             continue;
         }
@@ -269,6 +269,9 @@ std::optional<std::size_t> ReplayPlayer::goes_on_at() const {
 // The game a part begins with; nothing when its patch does not fit.
 std::optional<ReplayPlayer::Kept> ReplayPlayer::start_of(const Part& part) const {
     Kept out{.entry = part.entry, .image = ReplayBytes(part.tables.image_size, 0)};
+    if (part.entry < record_.entries.size()) {
+        out.hidden = hidden_lines(record_.entries[part.entry]);  // it begins inside a turn (#1993)
+    }
     if (part.entry == 0) {
         out.prices = parse_invader_prices(record_.invader_prices);
         return apply_replay_patch(out.image, record_.start) ? std::optional{std::move(out)} : std::nullopt;
@@ -285,7 +288,7 @@ std::optional<ReplayPlayer::Kept> ReplayPlayer::start_of(const Part& part) const
 // ----------------------------------------------------------------------------------------------
 
 // Puts a recorded image into the shadow session.
-bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
+bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables, std::vector<std::string> hidden) {
     auto parsed = save::parse_save(image, "replay", tables.layout());
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "replay: {}", parsed.error().message);
@@ -308,7 +311,9 @@ bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
         // Only the lines of this very turn are taken. In a picture from before an order its ship is still on the map,
         // so the line has nothing to do there: no warning about it.
         const log::Quiet quiet;
-        save::read_before_orders(*parsed, before_orders_);
+        hidden.insert(hidden.end(), before_orders_.begin(),
+                      before_orders_.end());  // of two about one thing the first counts
+        save::read_before_orders(*parsed, hidden);
     }
     shadow_.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     ++shadow_.revision;
@@ -317,7 +322,7 @@ bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
 
 // Goes on from a kept game.
 bool ReplayPlayer::take(const Kept& kept) {
-    if (!load(kept.image, part_of(kept.entry).tables)) {
+    if (!load(kept.image, part_of(kept.entry).tables, kept.hidden)) {
         return false;
     }
     shadow_.invader_prices = kept.prices;
@@ -515,17 +520,11 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
         case ReplayEntry::Kind::taken:
         case ReplayEntry::Kind::change: {
             ReplayBytes image = replay_image(*shadow_.save);
-            // A change between two seats leaves what the orders of the turn changed at once as it was (#2099).
-            const auto notes = entry.kind == ReplayEntry::Kind::change ? save::before_orders_lines(*shadow_.save)
-                                                                       : std::vector<std::string>{};
-            if (!apply_replay_patch(image, entry.data) || !load(image, part.tables)) {
+            // A change is made inside a turn: what the orders before it hide stays hidden (#1993, #2099).
+            auto hidden = entry.kind == ReplayEntry::Kind::change ? save::before_orders_lines(*shadow_.save)
+                                                                  : std::vector<std::string>{};
+            if (!apply_replay_patch(image, entry.data) || !load(image, part.tables, std::move(hidden))) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
-            }
-            // In the turn that is played last, load() has taken them already.
-            if (!notes.empty() && shadow_.save->before_orders == save::BeforeOrders{}) {
-                auto with = std::make_shared<save::SaveFile>(*shadow_.save);
-                save::read_before_orders(*with, notes);
-                shadow_.save = std::move(with);
             }
             if (entry.kind == ReplayEntry::Kind::taken) {
                 shadow_.invader_prices = parse_invader_prices(entry.invader_prices);
@@ -541,6 +540,18 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
             }
             remember_jobs(shadow_, shadow_.save, *memory);
+            break;
+        }
+        case ReplayEntry::Kind::hidden: {
+            const auto before = shadow_.save;
+            auto game = std::make_shared<save::SaveFile>(*before);
+            {
+                const log::Quiet quiet;  // as in load()
+                save::read_before_orders(*game, hidden_lines(entry));
+            }
+            shadow_.save = std::move(game);
+            keep_jobs(shadow_, before);
+            ++shadow_.revision;
             break;
         }
         case ReplayEntry::Kind::program: {
