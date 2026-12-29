@@ -197,7 +197,7 @@ Code: `sim/src/colony_orders.cpp`. The colony screen gives `MoveColonists`, `Sen
 
 | Command | Original | Validation (refusal code) | Effect |
 |---|---|---|---|
-| `StoreDesign{slot, design}` | BUILD of the ship design screen | empire in the game (`unknown_player`); everything else is `bad_design` with the reason in the message: Tactical Combat on, slot 0..4, a name of 1..15 characters, a picture of the hull class, known shield, computer, weapons and systems, arcs, shots and modifications the weapon box offers, the weapon that fits only once, no system twice or excluded by another, no shield with special 7, and the hull must hold it all | the 99 bytes of the slot, with the best drive, armour and fuel, cost, speed and stardate; no money |
+| `StoreDesign{slot, design}` | BUILD of the ship design screen | empire in the game (`unknown_player`); everything else is `bad_design` with the reason in the message: Tactical Combat on, slot 0..4, a name of 1..15 characters, not only blanks (blanks at its ends are dropped), a picture of the hull class, known shield, computer, weapons and systems, arcs, shots and modifications the weapon box offers, the weapon that fits only once, no system twice or excluded by another, no shield with special 7, and the hull must hold it all | the 99 bytes of the slot, with the best drive, armour and fuel, cost, speed and stardate; no money |
 | `RefitOrder::design` in `SetBuildQueue` | BUILD of the design screen for a refit | as above for the ship's own design (`bad_refit`), the hull class stays | the design goes through the empire's sixth record into the ship, like a chosen slot |
 
 `design-fill P SLOT SPEC` is the same order given by the key that fills the free slots (`StoreDesign::filled`, #700,
