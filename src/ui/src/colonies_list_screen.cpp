@@ -1408,6 +1408,7 @@ Transition ColoniesListScreen::tick() {
         state_.box = ColoniesListState::Box::none;
         carry(state_.carried);
     }
+    state_.box = ColoniesListState::Box::none;  // the clock runs for the top screen only: no box lies over the list
     ++ticks_;
     if (passes_.tick()) {
         ++pass_count_;

@@ -337,13 +337,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     OPENMOO2_LOG_DEBUG("app",
                        "ground combat at colony {}: generator {:08x} before the fight, {:08x} when the screen opens",
                        q.colony, q.replay.seed, q.replay.screen_seed);
+    const std::int32_t horizon = session.program_is_classic() ? session.ground_horizon : ui::kGroundHorizon;
+    OPENMOO2_LOG_DEBUG("app", "ground combat at colony {}: the troops stay below row {}", q.colony, horizon);
     // The turn goes on only after the screen: the screen below it asks for the next event when it gets its turn again.
     reply(kNoBattleAnswer);
     session.shown_colony = static_cast<std::uint16_t>(q.colony);
     auto screen = std::make_unique<ui::GroundScreen>(
         std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
-        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); },
-        session.program_is_classic() ? session.ground_horizon : ui::kGroundHorizon);
+        [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); }, horizon);
     session.ground_horizon = ui::kGroundHorizon;  // its own colony leaves the front cells empty
     screen->set_original_clicks(session.program_is_classic());
     return std::unique_ptr<ui::Screen>{std::move(screen)};
