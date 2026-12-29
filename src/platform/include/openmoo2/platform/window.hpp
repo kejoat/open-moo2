@@ -43,6 +43,7 @@ struct WindowOptions {
     bool key_repeat = false;  // true: held keys produce repeated key_down events (menus, the asset viewer)
     bool hidden = false;      // never shown (test pictures of the look of an old monitor)
     bool unseen = false;      // a test run: the window has the size asked for, also when its screen is smaller (#625)
+    double refresh = 0;       // test runs: as on a monitor with so many pictures a second; 0 = what the monitor says
     MonitorValues monitor{};  // the look of an old monitor (#307): asks for the graphics card's renderer
 };
 // NOLINTEND(readability-redundant-member-init)
@@ -225,9 +226,10 @@ public:
     // covers the whole window as one screen, with the lines and the curve the main menu has.
     void present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh);
     // A scene with the window's own pixels at `place`, for the screen that `on` lays into the window. The look of an
-    // old monitor covers that screen, as in present(), so window_to_logical(on, ...) finds what is seen there.
+    // old monitor covers that screen, as in present(), so window_to_logical(on, ...) finds what is seen there. `light`:
+    // tenths of the picture's light, for a fade that changes nothing else (render::dim).
     void present_scene(const render::Rgba32Image& picture, render::Rect place, bool fresh,
-                       const render::Presentation& on);
+                       const render::Presentation& on, std::int32_t light = 10);
 
     // Full screen, monitor, place and size, and what to remember of them.
     [[nodiscard]] DisplayControl& display() noexcept;
@@ -241,6 +243,11 @@ public:
     [[nodiscard]] MonitorState monitor_state() const noexcept;
     // Test pictures: the next present() hands the finished window picture, with the look, to `sink`.
     void grab_next_frame(std::function<void(const render::Rgba32Image&)> sink);
+    // The same for every picture from now on; an empty `sink` ends it.
+    void watch_unseen(std::function<void(const render::Rgba32Image&)> sink);
+    // For test runs: how many renderers were made so far, and whether the clock keeps the pace (even_pace.hpp).
+    [[nodiscard]] int renderers_unseen() const;
+    [[nodiscard]] bool paced_by_clock_unseen() const;
     // Windows signs out or shuts down (session_end.hpp): `ended` runs inside poll_events(), and the program may be gone
     // right after it.
     void on_session_end(std::function<void()> ended);
@@ -269,6 +276,7 @@ private:
     void note_state();
     bool show_next(bool full);
     bool take_next();
+    void probe_card();
     void draw_shown();
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
     SDL_Texture* enlarge(const render::Presentation& presentation);
@@ -305,7 +313,7 @@ private:
     void take_film(const render::Rgba32Image& picture, bool fresh);
     [[nodiscard]] bool send_film(const render::Rgba32Image& picture, const Bands& changed);
     [[nodiscard]] SDL_Texture* new_film_texture(render::Size size) const;
-    void draw_film(render::Rect place, render::Size out, const render::Presentation* on);
+    void draw_film(render::Rect place, render::Size out, const render::Presentation* on, std::int32_t light = 10);
     void draw_black();
 
     struct Impl;
