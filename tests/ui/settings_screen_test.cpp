@@ -11,8 +11,11 @@
 #include <set>
 #include <string_view>
 
+#include "click_parts.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/ui/options_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 
 using namespace openmoo2;
@@ -972,4 +975,55 @@ TEST_CASE("settings: the bars of clicks and films move with that of the effects 
     CHECK(row_of("films_volume").get(values) == 90);
     row_of("clicks_volume").reset.value()(values);
     CHECK(row_of("clicks_volume").get(values) == 90);
+}
+
+// The windows of the settings follow the held button themselves, in Classic as well (#2437).
+TEST_CASE("settings: a volume and a button of the menu follow the held button in Classic",
+          "[ui][settings][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<openmoo2::test::Ground>());
+    auto made =
+        std::make_unique<ui::SettingsScreen>(nullptr, ComfortSettings{}, nullptr, one_page(ui::SettingsPage::sound));
+    const ui::SettingsScreen& page = *made;
+    stack.push(std::move(made));
+    std::size_t line = 0;
+    while (line < page.layout().visible() && (page.line_at(line) == nullptr || page.line_at(line)->heading ||
+                                              page.rows()[page.line_at(line)->row].key != "music_volume")) {
+        ++line;
+    }
+    REQUIRE(line < page.layout().visible());
+    const render::Rect bar = page.layout().volume(line);
+    mouse_part(stack, kDown, {bar.x + bar.w / 2, bar.y + 3});
+    CHECK(page.values().music_volume == 50);
+    mouse_part(stack, kMove, {bar.x + bar.w / 4, bar.y + 3});
+    const int quarter = page.values().music_volume;
+    CHECK(quarter < 40);
+    mouse_part(stack, kUp, {bar.x + bar.w / 4, bar.y + 3});
+    CHECK(page.values().music_volume == quarter);
+
+    auto art = std::make_shared<ui::OptionsScreenArt>();
+    auto face = std::make_shared<render::Sprite>();
+    face->size = {60, 20};
+    for (auto& button : art->buttons) {
+        button.front() = face;
+    }
+    int opened = 0;
+    auto menu = std::make_unique<ui::OptionsScreen>(art, [&opened](ui::MenuWord) {
+        ++opened;
+        return ui::Transition::stay();
+    });
+    const ui::OptionsScreen& buttons = *menu;
+    stack.push(std::move(menu));
+    render::Point on{0, 0};
+    while (on.y < 480 && !buttons.word_at(on)) {
+        on = on.x < 639 ? render::Point{on.x + 1, on.y} : render::Point{0, on.y + 1};
+    }
+    REQUIRE(buttons.word_at(on));
+    mouse_part(stack, kDown, on);
+    CHECK(buttons.active());  // it looks pressed
+    CHECK(opened == 0);
+    mouse_part(stack, kUp, on);
+    CHECK(opened == 1);
 }
