@@ -257,6 +257,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
         }
     }
     screens_.push_back(std::move(screen));
+    screens_.back()->set_remake_input(!original());  // it may be asked for its fields before the first input
     fresh_ = screens_.back().get();
     window_changed();
     holding_ = false;

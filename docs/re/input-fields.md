@@ -62,10 +62,11 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - Enter is a click at the pointer, wherever it stands (*verified* on the colony screen, in a question, the GAME menu, the game
   settings, the load window, the research box and the new game page);
 - the right button works in the same way and opens the help of the field where the screen has no use for it;
-- **scenes with one field over everything** (*verified* 2026-12-29, 1.31 English, headless, #2406: fields, generator and picture read every 0.2 s while the button was held for 1 to 2.5 s): the
-  entrance of an audience, a statement, the greeting before a request, the reply to an answer and the room of the invaders do nothing until the **left button is let go**; the right one does nothing at a
-  statement, a greeting and in that room (its loops compare with the field itself, *read*; the entrance and the reply were not pressed with it). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself
-  ([`videos.md`](videos.md)). Not looked at: the report of a scrapping, the last words of an audience.
+- **scenes with one field over everything** (*verified* 2026-12-29, 1.31 English, headless, #2406: fields, generator and picture read every 0.2 s while the button was held for 0.6 to 2.5 s): the
+  entrance of an audience, a statement, a refusal to talk, the greeting before a request, the request 0x7D (a text alone), the reply to an answer and the room of the invaders do nothing until the **left button is let
+  go**; the right one goes on nowhere, and the entrance runs its whole length under it. At 0x7D it does something unseen: the left click after it is lost, only the second one closes (seen twice; Classic takes the
+  first). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself ([`videos.md`](videos.md)). Not looked at: the report of a scrapping; the last
+  words of an audience (Classic treats them like a reply, *hypothesis*); the middle button.
 - **Alt, Shift or Ctrl alone is no key**: pressed twice each during the opening film they do not end it, a letter does (*verified* 2026-12-27, English
   1.31, headless DOSBox, #1506). That they give no word of the BIOS is a *hypothesis*. In the remake the window reports no such key, nor the Windows key, the locks,
   Print Screen, the volume and the keys of a music player (`platform/window.cpp`).
