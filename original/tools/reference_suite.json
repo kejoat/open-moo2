@@ -1049,7 +1049,7 @@
   },
   {
    "id": "recorded-game-orders-2128",
-   "why": "43 prepared saves: which number a new ship of a build list gets, in every order of clicks, with a full table and without a yard (#2128)",
+   "why": "49 prepared saves: which number a new ship of a build list gets, in every order of clicks, with a full table and without a yard (#2128)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
