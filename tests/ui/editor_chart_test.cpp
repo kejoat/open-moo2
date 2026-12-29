@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -21,7 +22,9 @@
 #include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -672,4 +675,41 @@ TEST_CASE("editor, chart: the lamps for staying after the victory, by mouse and 
     CHECK(t.chart().station() == map);
     t.press(kPlayOn);
     CHECK(may() == std::pair{true, true});
+}
+
+TEST_CASE("editor: F1 lists the keys of the page that is open, and F5 is the editor's (#2446)",
+          "[ui][editor][comforts]") {
+    const ComfortFeatures on;
+    const auto function = [](std::uint8_t number) {
+        InputEvent e;
+        e.type = InputEvent::Type::key_down;
+        e.key = Key::function;
+        e.number = number;
+        return e;
+    };
+    const auto lists = [&](const Screen& screen, EditorKeys page) {
+        const auto own = editor_keys_of(screen);
+        CHECK(own.data() == editor_key_help(page).data());
+        CHECK(own.size() <= kKeyHelpRows);
+        CHECK(comfort_action(screen.name(), function(1), on) == ComfortAction::help);
+        CHECK_FALSE(comfort_action(screen.name(), function(5), on));  // no "There is no game to save"
+        for (const KeyHelp& line : own) {
+            CHECK(line.english != "Colonies");
+            CHECK_FALSE((line.keys_german.empty() || line.german.empty()));
+        }
+    };
+    for (const EditorPage page :
+         {EditorPage::name, EditorPage::who, EditorPage::galaxy, EditorPage::tasks, EditorPage::words}) {
+        Table t({1280, 720}, Language::english, page);
+        lists(*t.fields.stack.top(), EditorKeys::guide);
+    }
+    Table console({1280, 720}, Language::english, EditorPage::console);
+    lists(*console.fields.stack.top(), EditorKeys::console);
+    Table t({1280, 720});
+    lists(t.chart(), EditorKeys::chart);
+    t.fields.stack.handle(function(5));
+    CHECK(t.played == 1);  // as the list says
+    Table rules({1280, 720}, Language::english, EditorPage::rules);
+    lists(*rules.fields.stack.top(), EditorKeys::rules);
+    CHECK(editor_keys_of(KeyHelpScreen(nullptr, nullptr, on, Language::english)).empty());
 }

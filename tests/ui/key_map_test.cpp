@@ -153,10 +153,12 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
         }
     }
     // Every other text in the source of the screens and the program: words in quotation marks with a blank in them.
-    // Left out: the list of keys itself, which bound_help_keys() translates, what stands in the settings file or on
+    // Left out: the list of keys itself, which bound_help_keys() translates, that of the campaign editor, whose letters
+    // nobody can change, what stands in the settings file or on
     // the command line, and the goals of a campaign, whose key is asked for (goals_key_free).
-    constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
-                                                     "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
+    constexpr std::array<std::string_view, 7> kOther{"editor_keys.cpp",  "comfort_keys.cpp",   "options.cpp",
+                                                     "input_script.cpp", "campaign_boxes.cpp", "score_screen.cpp",
+                                                     "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
     constexpr std::array<std::string_view, 26> kOfOneScreen{
         "Texts of the game (T)",  // on the button of the import page

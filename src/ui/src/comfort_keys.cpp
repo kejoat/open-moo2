@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 
+#include "openmoo2/ui/key_map.hpp"
+
 namespace openmoo2::ui {
 namespace {
 
@@ -20,9 +22,9 @@ constexpr std::array<std::string_view, 9> kNoHelp{"video",        "event-clip", 
                                                   "turn-battles", "run-turns",  "message-log", "key-page"};
 
 // Screens where F5 stays an ordinary key: a film, which every key skips, turns that follow each other, which every key
-// stops, the page that asks for a key, and the menu without a game.
-constexpr std::array<std::string_view, 6> kNoSave{"video",     "event-clip", "run-turns",
-                                                  "turn-note", "key-page",   "main-menu"};
+// stops, the page that asks for a key, the menu without a game, and the campaign editor, where it plays (#2446).
+constexpr std::array<std::string_view, 7> kNoSave{"video",    "event-clip", "run-turns", "turn-note",
+                                                  "key-page", "main-menu",  kEditorName};
 
 // The original has no wheel: with the switch off, and so in Classic, it does nothing on any of its screens.
 // Not the fleet panel: beside it the wheel zooms the map, so it asks the switch itself (FleetPanelHooks, #1584).

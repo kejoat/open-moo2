@@ -257,7 +257,7 @@ to the page of the guide it was opened from as long as there is one map, else to
 - **Made by hand** is what this page cannot show: conditions, flags, counts, scripts, events, a part of a newer version. It stays word for word, also when its station is moved or its way gets another target. Conditions are told in plain words where
   that is possible. Ready-made stories are not offered then, because they would throw such parts away. Where the ways of a station have conditions, the chart does not judge whether one more is needed; the game's reader does. A new way without a condition stands behind them; where only that one is missing, the button "An ending" makes it.
 - **One truth:** a test changes eleven stories in thousands of ways, also as a slip in a text program would, and holds each time that the chart and the reader agree whether the campaign can be played, that the document takes every step the chart offers, that an offered repair removes its point, and that a map of another galaxy is told.
-- **Keys:** the arrows walk from card to card, Enter opens, M, S, C and E add, Delete removes, Page Up and Page Down change between picture, station and campaign, F5 plays, F1 explains. While the mouse holds something, Escape lets go of it and all other keys wait.
+- **Keys:** the arrows walk from card to card, Enter opens, M, S, C and E add, Delete removes, Page Up and Page Down change between picture, station and campaign, F5 plays, F1 lists the keys of the page (`ui/editor_keys`, #2446). While the mouse holds something, Escape lets go of it and all other keys wait.
 - **Measured** (2026-12-28, hidden tests `[.editor-speed]`): with 60 stations a picture takes 7 ms at 960 x 540 and 15 ms at 2560 x 720, a typed letter 4 ms; with 200 stations 9, 17 and 19 ms. The galaxy of a map takes 3 ms.
 - **Not in it:** conditions on ways and flags of one's own, free notes and colours (extended view), copying stations between campaigns, finding a station by its name, playing from a station (E9). A test always begins at the beginning.
 
@@ -289,7 +289,7 @@ on every map, also on one made by hand.
   and that undoing it gives the same bytes. What speaks of something that is gone is told at its place, with TAKE IT OUT.
 - **Changed for it in the guide:** effects at the start that are no strength of an opponent, events, defeats and more goals than five no longer make a map one by hand; a victory by an event counts; the home of an opponent may be a goal.
 - **Keys:** the arrows walk through the list, Enter goes on to the sentences, Left and Right take the next value, digits write a number, Delete takes out; on the time line Left and Right go from mark to mark, with Shift they move the event. Page Up and
-  Page Down change the tabs, F1 explains, F5 plays, F8 goes to the next point.
+  Page Down change the tabs, F1 lists the keys of this page, F5 plays, F8 goes to the next point.
 - **Not in it:** conditions on the ways between stations (they need the chart), the briefing with several pages, scenes (E8; one that is in the file can be shown by an event), designs of ships of one's own (nine ready-made kinds are offered), and a list of all
   mistakes (E7).
 
