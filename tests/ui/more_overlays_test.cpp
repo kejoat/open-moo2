@@ -12,6 +12,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "galaxy_fixture.hpp"
@@ -88,6 +89,7 @@ TEST_CASE("more overlays: the marks of a star stay beside it and nothing is draw
     view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
     view.stars.push_back({.x = 600, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
     view.stars[0].name_tone = sim::NameTone::owner;
+    view.stars[0].explored = true;
     view.stars[1].name_tone = sim::NameTone::hidden;
     const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
     const render::Point own = viewport.to_screen(300, 300);
@@ -129,6 +131,25 @@ TEST_CASE("more overlays: the marks of a star stay beside it and nothing is draw
     CHECK(question.w == 4);  // the 3 pixel block and its shadow
     CHECK(std::abs(question.x + 2 - far.x) <= 2);
     CHECK(question.y > far.y);
+
+    // #2221: a star known by its owner only shows its name and gets the mark under it.
+    view.stars[0].explored = false;
+    view.stars[1].explored = true;
+    ui::Surface named;
+    draw(named);
+    const render::Rect under = changed(plain, named);
+    CHECK(under.w == 4);
+    CHECK(std::abs(under.x + 2 - own.x) <= 2);
+    CHECK(under.y > question.y);
+    view.stars[0].foreign_unexplored = true;  // the name stands in brackets and says it already
+    ui::Surface bracket;
+    draw(bracket);
+    CHECK(changed(plain, bracket).w == 0);
+    view.stars[0].foreign_unexplored = false;
+    view.stars[0].spectral = sim::StarClass::black_hole;
+    ui::Surface hole;
+    draw(hole);
+    CHECK(changed(plain, hole).w == 0);
 }
 
 // #890: under the name of a star at the lower edge of the window there is no room for the figures.
@@ -140,7 +161,7 @@ TEST_CASE("more overlays: the figures at a star are whole up to every edge of th
         int pixels = 0;
         bool covers = false;
     };
-    const auto drawn = [&](render::Size canvas, std::uint16_t scale, render::Point at, bool explored) {
+    const auto drawn = [&](render::Size canvas, std::uint16_t scale, render::Point at, bool named, bool explored) {
         const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(scale, 1);
         const render::Point place = viewport.to_galaxy(at);
         sim::GalaxyView view;
@@ -149,7 +170,8 @@ TEST_CASE("more overlays: the figures at a star are whole up to every edge of th
                               .size = 0,
                               .spectral = sim::StarClass::yellow});
         view.stars[0].name = "ABCD";
-        view.stars[0].name_tone = explored ? sim::NameTone::owner : sim::NameTone::hidden;
+        view.stars[0].name_tone = named ? sim::NameTone::owner : sim::NameTone::hidden;
+        view.stars[0].explored = explored;
         ui::MapOverlays overlays;
         overlays.settings = {.unexplored = true, .colony_state = true, .production = true};
         overlays.data.colonies = {{.colonies = static_cast<std::uint8_t>(explored ? 1 : 0),
@@ -169,7 +191,7 @@ TEST_CASE("more overlays: the figures at a star are whole up to every edge of th
             for (std::int32_t x = 0; x < canvas.w; ++x) {
                 if (s.pixels().at({x, y}) != 200) {
                     ++out.pixels;
-                    const bool name = explored && x >= c.x - 4 && x <= c.x + 4 && y >= under && y < under + 5;
+                    const bool name = named && x >= c.x - 4 && x <= c.x + 4 && y >= under && y < under + 5;
                     out.covers = out.covers || name || (std::abs(x - c.x) <= 3 && std::abs(y - c.y) <= 3);
                 }
             }
@@ -180,18 +202,20 @@ TEST_CASE("more overlays: the figures at a star are whole up to every edge of th
         const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
         const render::Point middle{(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
         for (const int scale : {10, 15, 20, 30}) {
-            for (const bool explored : {true, false}) {
+            // Explored, unknown, and named by its owner but unexplored (#2221).
+            for (const auto [named, explored] :
+                 {std::pair{true, true}, std::pair{false, false}, std::pair{true, false}}) {
                 const auto of = static_cast<std::uint16_t>(scale);
-                const Drawn free = drawn(canvas, of, middle, explored);
+                const Drawn free = drawn(canvas, of, middle, named, explored);
                 REQUIRE(free.pixels > 0);
                 for (std::int32_t in = 6; in <= 40; in += 2) {
                     for (const render::Point at :
                          {render::Point{middle.x, area.y2 - in}, render::Point{middle.x, area.y1 + in},
                           render::Point{area.x1 + in, middle.y}, render::Point{area.x2 - in, middle.y},
                           render::Point{area.x2 - in, area.y2 - in}, render::Point{area.x1 + in, area.y2 - in}}) {
-                        const Drawn edge = drawn(canvas, of, at, explored);
+                        const Drawn edge = drawn(canvas, of, at, named, explored);
                         INFO("canvas " << canvas.w << "x" << canvas.h << " scale " << scale << " at " << at.x << ","
-                                       << at.y << " explored " << explored);
+                                       << at.y << " named " << named << " explored " << explored);
                         CHECK(edge.pixels == free.pixels);
                         CHECK_FALSE(edge.covers);
                     }
