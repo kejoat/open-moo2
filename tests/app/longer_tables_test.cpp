@@ -16,6 +16,7 @@
 
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
@@ -56,8 +57,10 @@ save::SaveFile crowded_game() {
 }
 
 // A program of one mode without a game. The folders are those of `at`.
-std::unique_ptr<app::Session> program(const test::saves::Game& at, save::SidecarMode mode) {
+std::unique_ptr<app::Session> program(const test::saves::Game& at, save::SidecarMode mode,
+                                      DataLanguage texts = DataLanguage::automatic) {
     auto s = std::make_unique<app::Session>();
+    s->data_language = texts;
     s->rules = std::make_shared<content::GameRules>(test::rules());
     s->game_mode = mode;
     s->program_mode = mode;
@@ -198,6 +201,38 @@ TEST_CASE("longer tables: a loaded game keeps its recording and is watched from 
             watch_all(*again, 5, 3);
         }
     }
+}
+
+// The same load turns the names over and gives longer tables: the second part has to begin with the turned names.
+TEST_CASE("longer tables: a game that goes on with other data is watched to its end (#2149, #1789)",
+          "[app][replay][limits][saves][names]") {
+    test::saves::Game g = folders("openmoo2-longer-letters");
+    begin(g.session, crowded_game());
+    {
+        auto next = std::make_shared<save::SaveFile>(*g.session.save);
+        next->stars[0].name = "M\xFCll #1";
+        g.session.save = std::move(next);
+    }
+    g.session.replay.reset();
+    g.session.replay.load(g.session, {});
+    g.session.names_unknown = false;  // a game begun here, with English data
+    end_turns(g.session, 2);
+    const fs::path first = g.root / "SAVE1.omsave", second = g.root / "SAVE2.omsave";
+    save_as(g.session, first);
+    fs::copy_file(g.data / "ESTRINGS.LBX", g.data / "ESTRGERM.LBX");
+    fs::copy_file(g.data / "HESTRNGS.LBX", g.data / "HGSTRNGS.LBX");
+    const auto german = program(g, kRemake, DataLanguage::german);
+    load(g, *german, first);
+    CHECK(german->save->planets.size() == kMore);
+    CHECK(app::data_name(*german, german->save->stars[0].name) == "Müll #1");
+    CHECK(german->save->stars[0].name != "M\xFCll #1");
+    save_as(*german, second);
+    const auto again = program(g, kRemake, DataLanguage::english);
+    load(g, *again, second);
+    CHECK(again->save->stars[0].name == "M\xFCll #1");
+    again->first_of_april = false;
+    end_turns(*again, 1);
+    watch_all(*again, 3, 1);
 }
 
 // The part with the longer tables comes inside a turn: what its orders hide stands behind it (#1993).

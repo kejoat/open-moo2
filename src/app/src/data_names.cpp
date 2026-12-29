@@ -12,6 +12,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/names.hpp"
@@ -38,10 +39,15 @@ std::optional<DataLanguage> names_written(const Session& session) {
     return session.names_in ? session.names_in : session.assets ? std::optional{names_language(session)} : std::nullopt;
 }
 
-std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::string_view origin) {
+std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::string_view origin,
+                                          const campaign::Run* run) {
     // The recording of a game that was taken over from the original says only who took it over.
     if (beside.names_language || beside.names_unknown || beside.replay.empty() || origin != save::kOriginNewGame) {
         return beside.names_unknown ? std::nullopt : beside.names_language;
+    }
+    // Ruler and race come from the map before, the try before or the run it was begun again from.
+    if (run != nullptr && (!run->results.empty() || run->attempts > 1 || run->again != 0)) {
+        return std::nullopt;
     }
     // A save from before the mark, or one an older program has played on with.
     const auto read = parse_replay(beside.replay);
