@@ -48,6 +48,7 @@ recommended fix.combat.immobile_ship_end
 recommended fix.combat.initiative_fraction
 recommended fix.combat.jump_breaks_beam
 recommended fix.combat.jump_reach
+recommended fix.combat.keep_target
 recommended fix.combat.last_ship_ends_turn
 recommended fix.combat.lost_colony_retreat
 recommended fix.combat.minefield_winner
@@ -236,6 +237,7 @@ none -fix.combat.immobile_ship_end
 none -fix.combat.initiative_fraction
 none -fix.combat.jump_breaks_beam
 none -fix.combat.jump_reach
+none -fix.combat.keep_target
 none -fix.combat.last_ship_ends_turn
 none -fix.combat.lost_colony_retreat
 none -fix.combat.minefield_winner

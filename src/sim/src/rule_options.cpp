@@ -404,11 +404,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: a computer ship, or yours on AUTO, prefers the target it already shoots at, but the strongest ships do "
      "not: "
      "they change it after every weapon, damage two enemies and destroy none. Fix: they stay with one. Large fleets "
-     "full of the best missiles get much stronger on AUTO. Not recommended for now.",
+     "full of the best missiles get much stronger on AUTO.",
      "1.31: Ein Computerschiff, oder deines auf AUTO, bleibt lieber bei dem Ziel, auf das es schon schießt, die "
      "stärksten Schiffe aber nicht: Sie wechseln nach jeder Waffe, beschädigen zwei Gegner und zerstören keinen. "
-     "Behoben: Sie bleiben bei einem. Große Flotten voller bester Raketen werden auf AUTO viel stärker. Vorerst nicht "
-     "empfohlen."},
+     "Behoben: Sie bleiben bei einem. Große Flotten voller bester Raketen werden auf AUTO viel stärker."},
     {"fix.combat.last_ship_ends_turn", F, false, true, "T ends the last ship's turn, too",
      "T beendet auch den Zug des letzten Schiffs",
      "1.31: with ship initiative, the key T for the last ship that can still act changes nothing, the same ship "
@@ -1908,7 +1907,6 @@ constexpr std::array<std::string_view, 7> kHeldBack{
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
     "fix.combat.bombing_loads",         // bombing gets twice as strong for everybody (#835)
-    "fix.combat.keep_target",           // missile fleets on AUTO win more: the owner's decision (#2299)
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
     "fix.invaders.home_fighters",       // the last battle gets harder: the owner's decision (#739)
 };
