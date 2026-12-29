@@ -69,9 +69,29 @@ struct KeptDesign {
     friend bool operator==(const KeptDesign&, const KeptDesign&) = default;
 };
 
+// One click of the visit that took or freed a ship record, in the order of the clicks (Classic, #2128): 1.31 makes a
+// new ship at the click, in the empire's lowest free record, and frees it when the item is taken out again; so which
+// number a ship has, the number in its name and whether one is left all follow the clicks.
+struct ShipClick {
+    enum class Kind : std::uint8_t {
+        made,      // the item `item` was put into the list
+        out,       // the ship of the `number`-th `made` click (from 0) was taken out again
+        refit_out  // ship `number`, refitted on this visit, was taken out and is lost
+    };
+    Kind kind = Kind::made;
+    std::int16_t item = 0;
+    std::uint8_t place = kQueueSlots;  // `made`: where it stands in SetBuildQueue::items; kQueueSlots = nowhere
+    std::uint16_t number = 0;
+    std::optional<DesignRecordBytes> design{};  // `made`: as KeptDesign
+    friend bool operator==(const ShipClick&, const ShipClick&) = default;
+};
+
 // The build screen's OK: the colony's whole queue (empty slots are closed up) and its automatic-build flag (+0x129).
 // `refits` lists the ships the player ordered to be refitted on the screen. The original changes the ship record at the
 // click, so a ship whose item is not in `items` (taken out again, or CANCEL) is refitted and then lost.
+// `clicks`: with them (Classic) the new ships are made in the order of the clicks, and `items` holds their items as
+// ever; without them (Remake, and every order of before #2128) in the order of the list. A `made` ship that is neither
+// in the list nor taken out stays under construction in no list, as in 1.31 behind a moved pair (fix.ui.queue_moves).
 struct SetBuildQueue {
     std::uint16_t colony = 0;
     std::array<std::int16_t, kQueueSlots> items{kQueueEmpty, kQueueEmpty, kQueueEmpty, kQueueEmpty,
@@ -79,6 +99,7 @@ struct SetBuildQueue {
     bool autobuild = false;
     std::vector<RefitOrder> refits{};
     std::vector<KeptDesign> kept{};
+    std::vector<ShipClick> clicks{};
     friend bool operator==(const SetBuildQueue&, const SetBuildQueue&) = default;
 };
 
@@ -564,6 +585,8 @@ struct MovePlan {
 
 // The text form of a command, one line, for logs, the sidecar journal and --order:
 //   build-queue <player> <colony> <autobuild 0|1> <code> x7     buy <player> <colony>
+//     behind it, four words each: refit ..., ship-kept ..., and in Classic the clicks: ship-new <code> <place 0..7>
+//     <design or ->, ship-out <which ship-new> 0 0, refit-out <ship> 0 0 (docs/design/commands.md)
 //   jobs <player> <colony> <pop> <job 0..2>     research <player> <field> <app>
 //   send <player> <colony> <pop> <target colony> <job -1..2> <count>
 //   sell <player> <colony> <building 1..48>
