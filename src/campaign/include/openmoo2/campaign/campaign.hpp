@@ -36,7 +36,8 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 13,
                              kMaxDesigns = 40, kMaxGroups = 64, kMaxSteps = 100, kFewestForkOptions = 2,
                              kMostForkOptions = 6, kMaxScenes = 200, kMaxTalk = 40, kMaxAnswers = 6;
-inline constexpr std::size_t kMaxAnswerEffects = 2000;  // of all answers that one map shows
+inline constexpr std::size_t kMaxAnswerEffects = 2000;       // of all answers that one map shows
+inline constexpr std::size_t kMaxAllAnswerEffects = 50'000;  // of all maps together, each counts what it shows
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
@@ -373,9 +374,12 @@ struct FormatVersion {
 [[nodiscard]] std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station);
 [[nodiscard]] std::vector<std::size_t> scenes_on(const Campaign& campaign, const Map& map);
 
-// Fills Map::answer_effects; the reader does it once everything is read. The stations (by index) whose answers have
-// more than kMaxAnswerEffects effects; their lists stop there.
-[[nodiscard]] std::vector<std::size_t> fill_answer_effects(Campaign& campaign);
+// Fills Map::answer_effects; the reader does it once everything is read. What is too much is left out.
+struct TooManyEffects {
+    std::vector<std::size_t> maps{};        // stations (by index) with more than kMaxAnswerEffects
+    std::optional<std::size_t> together{};  // the first station with which all have more than kMaxAllAnswerEffects
+};
+[[nodiscard]] TooManyEffects fill_answer_effects(Campaign& campaign);
 
 // All text keys the campaign uses, each once, with the line of the first use.
 struct TextUse {

@@ -188,7 +188,16 @@ bool same_room(const GoingOn& on, const campaign::Room& room) {
     return on.room == room && room.kind != campaign::RoomKind::box && room.kind != campaign::RoomKind::leader;
 }
 
-ui::Transition show_scenes(Session& session, const std::function<ui::Transition()>& then, const GoingOn& on) {
+ui::Transition show_scenes(Session& session, const std::function<ui::Transition()>& then, GoingOn on);
+
+// The scene in front, or `then` when none waits. What comes behind a scene that shows nothing goes into `at_once` as
+// long as that waits for it.
+struct NextScene {
+    bool showing = true;
+    std::optional<GoingOn> next{};
+};
+ui::Transition show_first_scene(Session& session, const std::function<ui::Transition()>& then, const GoingOn& on,
+                                const std::shared_ptr<NextScene>& at_once) {
     if (!scene_waits(session) || (on.before_briefing && !session.campaign->state.scenes.front().before)) {
         return then ? then() : ui::Transition::stay();
     }
@@ -238,13 +247,30 @@ ui::Transition show_scenes(Session& session, const std::function<ui::Transition(
         }
         items.push_back(std::move(item));
     }
-    return show_story(session, std::move(items), [&session, then, on, waits, room] {
+    return show_story(session, std::move(items), [&session, then, on, waits, room, at_once] {
         change_campaign(session, [](CampaignGame& now) { sim::scene_heard(now.mission, now.state); });
         keep_end_of_map(session);
-        return show_scenes(
-            session, then,
-            {.before_briefing = on.before_briefing, .room = room, .asked = waits.reply >= 0 ? waits.scene : -1});
+        const GoingOn next{
+            .before_briefing = on.before_briefing, .room = room, .asked = waits.reply >= 0 ? waits.scene : -1};
+        if (at_once->showing) {
+            at_once->next = next;
+            return ui::Transition::stay();
+        }
+        return show_scenes(session, then, next);
     });
+}
+
+// The scenes that wait. Those that show nothing are passed one after the other, not each inside the one before.
+ui::Transition show_scenes(Session& session, const std::function<ui::Transition()>& then, GoingOn on) {
+    while (true) {
+        const auto at_once = std::make_shared<NextScene>();
+        ui::Transition shown = show_first_scene(session, then, on, at_once);
+        at_once->showing = false;
+        if (!at_once->next) {
+            return shown;
+        }
+        on = *at_once->next;
+    }
 }
 
 }  // namespace
