@@ -74,6 +74,7 @@
 //     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
 //  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
 //     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
+//     Without a switch, only in campaigns with a locked treaty: the total war after a refused ruling waits (#2308).
 #include <cstdint>
 
 namespace openmoo2::sim {
