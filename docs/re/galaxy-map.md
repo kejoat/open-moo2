@@ -220,12 +220,12 @@ The icon of the fleet whose panel is open blinks (section "Marked names and icon
 ## Behind the windows of a turn (verified 2026-12-29, issue #1780)
 
 The windows after a turn (summary, leader's offer, reports, questions; [`turn-reports.md`](turn-reports.md) section 1) lie on a map that is not quite the map of the new turn.
-Method: six turns of played games ended again in the running 1.31 (English, headless); at every window and on the free map after the last one the star table, the empire's record, the
+Method: seven turns of played games ended again in the running 1.31 (English, headless); at every window and on the free map after the last one the star table, the empire's record, the
 list of fleet icons and the picture were read.
 
 | What | Behind the windows | How it was seen |
 |---|---|---|
-| owner of a star (+0x14: colour of its name, and whether an unexplored star has a name at all) | as noted near the end of the turn's calculation, **before the contacts are worked out** (step 41) | an empire met in this turn: its stars (3, 5 and 5 of them in three games) stay without its colour behind every window, also behind full screens between them, and all change at once on the free map |
+| owner of a star (+0x14: colour of its name, and whether an unexplored star has a name at all) | as noted near the end of the turn's calculation, **before the contacts are worked out** (step 41) | an empire met in this turn: its stars (2, 3, 5 and 5 of them in four games) stay without its colour behind every window, also behind full screens between them, and all change at once on the free map |
 | fleets | the icon list of the same moment, **before the turn's research** (step 31) | a better scanner learnt in this turn: 6 icons behind every window, 7 on the free map (the seventh a foreign fleet the new scanner reaches) |
 | a leader hired in a window who knows the whole galaxy | no star changes its colour until the free map | six stars; behind the summary that followed two of them could be seen, still grey. This was the report of #1780 |
 | lines and "eta" of fleets under way | none | 2026-12-27, #1763 and #1780, also in recorded games: behind the windows of the battles ("attacks", the report "Combat at") and behind the summary. The windows lie on the map as 0x84e9d draws it (background and the layers of the measuring map, 0x8440e: no lines; *static*) |
@@ -242,6 +242,8 @@ notes owners and fleets again (0x8A503, 0xA0305). In between they are noted anew
 **The name uses the old owner and the new contacts:** the owner's colour needs, besides the noted owner, a colony at the star of the viewer or of an empire he has contact with *now* (0x78F4B), whichever
 it is. So an empire met in the turn shows late, but the names of one whose contact was lost lose their colour at once (*static*; seen in memory only: the five stars still held the old owner, no window over the map came
 in that turn).
+
+After a **load** nothing old is left: the owners are written anew before a window that still waits (*verified*: the same offer of a leader once in the turn, 2026-12-29, without the name of a star of the empire just met, and once after loading the save made after it, 2026-12-19, with it).
 
 *Classic* does the same (`sim::HeldMap`, kept in `Session::NewShipsCount::map` from the turn to its last window), the Remake shows the new turn at once. Not followed: the sight lost with
 an own ship that is sold in the deficit of the same turn; a settlement base that founds its colony with the landing scene switched off (the original goes on with the old owners then).
