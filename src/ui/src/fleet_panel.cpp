@@ -47,6 +47,7 @@ constexpr std::size_t kHTransitEta = 0x6B;  // "ETA n turn" (0x6C: turns), a fle
 constexpr std::size_t kHFleet = 102, kHOrbiting = 103, kHToExtraStar = 104, kHTurnTo = 105, kHEta = 107,
                       kHBlackHole = 109, kHImmobile = 110, kHParsecTo = 111, kHBlockedRange = 113, kHFlux = 115,
                       kHParsecs = 235;
+constexpr std::size_t kHUnknownStar = 0x94;  // the lists' word for a star the player knows nothing about
 
 // Text: font and the 8 colour slots of the green and the red sets (docs/re/fleet-panel.md "Texts").
 constexpr std::size_t kTextFont = 3;
@@ -292,6 +293,12 @@ TripLineKind fleet_panel_line(const std::optional<sim::MovePlan>& plan) noexcept
     return TripLineKind::red;
 }
 
+// Remake (#2221): a fleet's box does not tell the name of a star the map leaves without one.
+PanelStar panel_star(const sim::StarSight& s, bool remake) {
+    return {s.name, s.explored, s.spectral == sim::StarClass::black_hole,
+            remake && !s.explored && s.name_tone == sim::NameTone::hidden};
+}
+
 // The status line: where the fleet is, or what the trip to the scanned star takes (red when it cannot go).
 PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelView& view,
                                const std::vector<PanelStar>& stars, bool any_marked,
@@ -299,10 +306,14 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
     PanelStatus out;
     const auto star_name = [&](std::size_t s) { return s < stars.size() ? std::string_view{stars[s].name} : ""; };
     const auto explored = [&](std::size_t s) { return s < stars.size() && stars[s].explored; };
+    const auto at_star = [&](std::size_t s) {
+        return s < stars.size() && stars[s].unknown ? h_text(art, kHUnknownStar)
+                                                    : format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(s)});
+    };
     if (!hover_star || !any_marked || !plan) {
         // No trip: where the fleet is.
         if (view.star != sim::kNoStar) {
-            out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(view.star)});
+            out.text = at_star(view.star);
         } else if (view.to_extra_star) {
             out.text = h_text(art, kHToExtraStar);
         } else if (view.first_mode != 0 && !view.goal_hidden) {
@@ -324,7 +335,7 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
     const auto number = [](unsigned v) { return static_cast<std::int32_t>(v); };
     if (p.ok) {
         if (p.eta == 0) {
-            out.text = format_h(art, kHOrbiting, std::array<FormatArg, 1>{star_name(star)});
+            out.text = at_star(star);
         } else if (explored(star)) {
             out.text = format_h(art, kHTurnTo + (p.eta == 1 ? 0 : 1),
                                 std::array<FormatArg, 2>{number(p.eta), star_name(star)});
