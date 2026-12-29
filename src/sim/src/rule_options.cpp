@@ -120,9 +120,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "a better defence keeps more spies away, above that it stays so. It only counts with a spy at home.",
      "1.31: Ein Computergegner schickt seine Spione dorthin, wo viel zu stehlen ist und wenig im Weg steht. Ab einer "
      "Spionageabwehr über 100 kehrt sich das um, und fast alle Spione der Computergegner gehen zum am besten "
-     "geschützten "
-     "Reich. Behoben: Bis 100 hält eine bessere Abwehr mehr Spione fern, darüber bleibt es dabei. Sie zählt nur mit "
-     "einem Spion zu Hause."},
+     "geschützten Reich. Behoben: Bis 100 hält eine bessere Abwehr mehr Spione fern, darüber bleibt es dabei. Sie "
+     "zählt nur mit einem Spion zu Hause."},
     {"fix.ai.strong_ships", F, false, true, "Very strong ships count in full", "Sehr starke Schiffe zählen voll",
      "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
      "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "
