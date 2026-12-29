@@ -436,6 +436,7 @@ std::vector<Row> rows() {
         {"saves and their companion files, with notes, recording and campaign progress", saves_row,
          "save_slots_test.cpp"},
         {"kept games", {}, "kept_games_test.cpp"},
+        {"runs through campaigns (`RUN-....omrun`, #2103)", {}, "campaign_runs_data_test.cpp"},
         {"mods", {}, "mod_choice_test.cpp"},
         {"campaigns", campaigns_row},
         {"own pictures", pictures_row, "own_pictures_test.cpp"},

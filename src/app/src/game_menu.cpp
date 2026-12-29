@@ -907,7 +907,16 @@ static ui::Transition go_on_from(const Options& options, Session& session, Conti
 
 // The main menu's "continue". In the Remake nothing that may be newer is passed over without a word (#1179, #1853).
 ui::Transition continue_game(const Options& options, Session& session) {
-    return go_on_from(options, session, first_step(session));
+    const ContinueStep first = first_step(session);
+    if (const auto run = unread_run_after(session, first)) {
+        OPENMOO2_LOG_WARN("app", "continue: {} was written last and cannot be read", log::path_str(run->path));
+        std::string text = render::utf8_to_font_text(unread_run_message(session, *run));
+        return run->why == UnreadRun::Why::held ? notice(session, std::move(text))
+                                                : question(session, std::move(text), [&options, &session, first] {
+                                                      return go_on_from(options, session, first);
+                                                  });
+    }
+    return go_on_from(options, session, first);
 }
 
 }  // namespace openmoo2::app
