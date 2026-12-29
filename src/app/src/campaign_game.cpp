@@ -1181,6 +1181,40 @@ std::string unread_run_text(const Session& session, UnreadRun::Why why) {
                           "letzten.");
 }
 
+// The title and the description of a campaign that is not in the list, from the runs through it: what the player can
+// still do with them (#2429).
+void tell_of_runs(const Session& session, ui::CampaignRow& row, const std::vector<StoredRun>& runs) {
+    bool opens = false, goes_on = false;
+    row.title = runs.front().file.last().campaign;
+    for (const StoredRun& run : runs) {
+        const auto package = campaign_of_run(run.file);
+        if (!package) {
+            continue;
+        }
+        if (!std::exchange(opens, true)) {
+            row.title = campaign_title(session, **package);
+        }
+        goes_on = goes_on || can_go_on(run);
+    }
+    row.summary =
+        goes_on ? campaign_words(session,
+                                 "This campaign cannot be started anew, but what you have begun can be played to its "
+                                 "end.",
+                                 "Diese Kampagne lässt sich nicht neu starten. Was du begonnen hast, kannst du aber zu "
+                                 "Ende spielen.")
+        : opens
+            ? campaign_words(session,
+                             "This campaign cannot be started anew. You have played it to its end and can begin "
+                             "again at one of its stations.",
+                             "Diese Kampagne lässt sich nicht neu starten. Du hast sie zu Ende gespielt und kannst "
+                             "bei einer ihrer Stationen neu beginnen.")
+            : campaign_words(session,
+                             "This version of the game cannot play the campaign of this run any more. The file "
+                             "stays as it is.",
+                             "Diese Version des Spiels kann die Kampagne dieses Laufs nicht mehr spielen. Die Datei "
+                             "bleibt, wie sie ist.");
+}
+
 // What the player has begun, for each row of the list (#2103). A campaign whose folder is gone gets a row, for it can
 // be played to its end, and so does a file that cannot be read.
 std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
@@ -1188,23 +1222,6 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
     std::vector<std::shared_ptr<const campaign::Package>>& packages) {
     auto runs = std::make_shared<std::vector<std::vector<StoredRun>>>(rows.size());
     std::vector<UnreadRun> unread;
-    // The line of a campaign that is not in the list: one of its runs that can go on is enough for the promise (#2429).
-    const auto tell = [&session](ui::CampaignRow& row, const campaign::Package* package, const std::string& id) {
-        row.title = package != nullptr ? campaign_title(session, *package) : id;
-        row.summary =
-            package != nullptr
-                ? campaign_words(session,
-                                 "This campaign cannot be started anew, but what you have begun can be played to its "
-                                 "end.",
-                                 "Diese Kampagne lässt sich nicht neu starten. Was du begonnen hast, kannst du aber zu "
-                                 "Ende spielen.")
-                : campaign_words(
-                      session,
-                      "This version of the game cannot play the campaign of this run any more. The file "
-                      "stays as it is.",
-                      "Diese Version des Spiels kann die Kampagne dieses Laufs nicht mehr spielen. Die Datei "
-                      "bleibt, wie sie ist.");
-    };
     for (StoredRun& run : stored_runs(session, &unread)) {
         const std::string& id = run.file.last().campaign;
         bool placed = false;
@@ -1212,9 +1229,6 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
             std::vector<StoredRun>& there = (*runs)[i];
             if (packages[i] ? packages[i]->campaign.id == id
                             : !there.empty() && there.front().file.last().campaign == id) {
-                if (const auto own = campaign_of_run(run.file); !packages[i] && own) {
-                    tell(rows[i], own->get(), id);
-                }
                 there.push_back(run);
                 placed = true;
             }
@@ -1222,18 +1236,19 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
         if (placed) {
             continue;
         }
-        const auto package = campaign_of_run(run.file);
         rows.push_back({.about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
                         .playable = false,
                         .check = run.file.last().sha256});
-        tell(rows.back(), package ? package->get() : nullptr, id);
         packages.emplace_back();
         runs->emplace_back().push_back(std::move(run));
     }
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const std::vector<StoredRun>& begun = (*runs)[i];
         rows[i].stations = !begun.empty();
-        if (const auto open = std::ranges::find_if(begun, can_go_on); open != begun.end()) {
+        if (!packages[i] && !begun.empty()) {
+            tell_of_runs(session, rows[i], begun);
+        }
+        if (const StoredRun* const open = run_to_go_on(begun); open != nullptr) {
             const auto package = campaign_of_run(open->file);
             rows[i].stands = ruler_before(session, begun, open->file) +
                              (package ? station_words(session, **package, open->file, open->file.current)
@@ -1315,8 +1330,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
     list->offer_runs({.go_on =
                           [&options, &session, runs](std::size_t index) {
                               const std::vector<StoredRun>& begun = (*runs)[index];
-                              const auto open = std::ranges::find_if(begun, can_go_on);
-                              return open == begun.end() ? ui::Transition::stay() : go_on_with(options, session, *open);
+                              const StoredRun* const open = run_to_go_on(begun);
+                              return open == nullptr ? ui::Transition::stay() : go_on_with(options, session, *open);
                           },
                       .stations = [&options, &session, runs](
                                       std::size_t index) { return open_stations(options, session, (*runs)[index]); }});
@@ -1697,6 +1712,7 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     if (const int shift = date_shift(session); shift != 0) {
         sidecar.campaign_map.push_back(campaign::date_line(campaign::kUsualDate + shift));
     }
+    sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state);
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
@@ -1761,6 +1777,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
+    // Without them, or when they do not fit, the pages of the briefing hang on the variables as they are now.
+    out->state.briefed = campaign::parse_briefing(sidecar.campaign_briefing, *run);
+    if (!sim::fits_mission(out->mission, out->state)) {
+        OPENMOO2_LOG_WARN("app", "campaign: what the briefing was told with does not fit the map, it is left out");
+        out->state.briefed.clear();
+    }
     sim::note_briefed(out->mission, out->state);
     const auto step = campaign::parse_guide_step(sidecar.campaign_map, station->map.guide.steps.size());
     if (!step) {

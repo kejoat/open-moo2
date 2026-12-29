@@ -129,6 +129,9 @@ void yes_to_run(Session& session, const StoredRun& run, const ContinueStep& step
     const campaign::RunFile& run);
 // Whether the button "Go on" has something to do: the run is not at its end.
 [[nodiscard]] bool can_go_on(const StoredRun& run) noexcept;
+// The run "Go on" takes of these, the last one played first: the first that this program can open, else the first that
+// is not at its end, whose answer says why it cannot go on; null = all are at their end.
+[[nodiscard]] const StoredRun* run_to_go_on(const std::vector<StoredRun>& runs);
 // The name before the place of a run ("Ruler, "), only when these runs of one campaign belong to several people
 // (#2367).
 [[nodiscard]] std::string ruler_before(const Session& session, const std::vector<StoredRun>& runs,

@@ -1115,8 +1115,24 @@ TEST_CASE("campaign runs: a run that is refused is not promised an end in the li
     CHECK(summary(Language::english).find("cannot play the campaign of this run") != std::string::npos);
     CHECK(summary(Language::german).find("nicht mehr spielen") != std::string::npos);
     // Beside another run of it that can go on the promise is right, whichever was played last.
-    std::ofstream(folder.saves() / "RUN-OTHER.omrun", std::ios::binary) << bytes;
+    const fs::path other = folder.saves() / "RUN-OTHER.omrun";
+    std::ofstream(other, std::ios::binary) << bytes;
     CHECK(summary(Language::english).find("to its end") != std::string::npos);
-    test::make_older(folder.saves() / "RUN-OTHER.omrun", std::chrono::minutes{5});
+    test::make_older(other, std::chrono::minutes{5});
     CHECK(summary(Language::english).find("to its end") != std::string::npos);
+    {  // and Go on keeps it
+        StoryProgram p{dir, folder.saves()};
+        CHECK(list_of(p).rows().front().stands.starts_with("Choice: "));
+        p.press(ui::Key::character, 'w');
+        CHECK(p.top() == "choice-box");
+    }
+    // Played to its end there is nothing to go on with.
+    fs::remove(files.front());
+    auto over = campaign::read_run_file(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+    REQUIRE(over.has_value());
+    over->finished = true;
+    const std::vector<std::uint8_t> ended = campaign::write_run_file(*over);
+    std::ofstream(other, std::ios::binary) << std::string(ended.begin(), ended.end());
+    CHECK(summary(Language::english).find("You have played it to its end") != std::string::npos);
+    CHECK(summary(Language::german).find("Du hast sie zu Ende gespielt") != std::string::npos);
 }

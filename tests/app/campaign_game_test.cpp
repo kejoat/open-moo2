@@ -1864,6 +1864,25 @@ TEST_CASE("campaign game: the goals window shows the pages that were read at the
     REQUIRE(g.session.campaign);
     CHECK(g.session.campaign->state == saved);
     CHECK(app::goal_boxes(g.session, *g.session.campaign).size() == 2);
+    // The map's own part has no line for it: an older program would refuse the whole save.
+    save::Sidecar parts = app::make_sidecar(g.session);
+    CHECK(parts.campaign_briefing.size() == 3);
+    CHECK(std::ranges::none_of(parts.campaign_map, [](const std::string& l) { return contains(l, "brief"); }));
+    // Values that do not fit, or are of another map, are left out, and the save is loaded.
+    for (const std::vector<std::string>& other :
+         std::vector<std::vector<std::string>>{{parts.campaign_briefing[0], "value 7", "value 5"},
+                                               {parts.campaign_briefing[0], "value 0"},
+                                               {"map elsewhere 1 0", "value 0", "value 5"},
+                                               {}}) {
+        parts.campaign_briefing = other;
+        const fs::path file = g.root / "other.omsave";
+        REQUIRE(save::write_remake_game(file, *g.session.save, parts, save::kOriginNewGame, "").empty());
+        const auto read = app::load_into_session(g.options, g.session, file);
+        INFO((read ? std::string{} : read.error()));
+        REQUIRE(read.has_value());
+        CHECK(g.session.campaign->state.briefed == g.session.campaign->state.variables);
+        parts = app::make_sidecar(g.session);
+    }
 }
 
 TEST_CASE("campaign game: UNDO after an answer does not speak of another empire (#2368)", "[app][campaign][undo]") {
@@ -1893,6 +1912,9 @@ TEST_CASE("campaign game: who may stay on a won map reads what else the turn bro
     CHECK(told[0].starts_with("Goal reached: "));
     CHECK(contains(told[0], "500"));
     CHECK(told[1].starts_with("Goal missed: "));
+    // An answer behind the victory closes the last goal: nobody is asked, and the result names it.
+    game.state.goals[1].state = sim::GoalState::reached;
+    CHECK(app::news_reports(g.session, game, news).empty());
 }
 
 TEST_CASE("campaign runs: after a second restart the story still knows the names of the map (#2361)",
@@ -1946,6 +1968,37 @@ TEST_CASE("campaign runs: after a second restart the story still knows the names
     const std::string history = app::history_words(g.session, *package, file, file.current);
     INFO(history);
     CHECK(contains(history, " at " + gate + "."));
+}
+
+TEST_CASE("campaign runs: the history tells the last maps, however many a file has (#2361)", "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-history", save::SidecarMode::modern);
+    put_campaign(g.session, two_maps());
+    campaign::Run run = g.session.campaign->run;
+    for (int n = 1; n <= 300; ++n) {
+        run.results.push_back({.station = "first", .result = "won", .turns = n});
+    }
+    const campaign::RunFile file{.ruler = "R", .entrances = {{.run = run}}};
+    const std::string history = app::history_words(g.session, *g.session.campaign->package, file, 0);
+    CHECK(std::ranges::count(history, '\n') == 19);
+    CHECK(contains(history, " 300 turns"));
+    CHECK_FALSE(contains(history, " 280 turns"));
+}
+
+TEST_CASE("campaign runs: Go on takes the newest run that can be opened (#2429)", "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-open", save::SidecarMode::modern);
+    put_campaign(g.session, two_maps());
+    app::StoredRun good;
+    good.file.entrances = {{.run = g.session.campaign->run}};
+    good.file.files = campaign::pack_files(g.session.campaign->package->files);
+    app::StoredRun refused = good, over = good;
+    refused.file.files = {1, 2, 3};
+    over.file.finished = true;
+    const std::vector<app::StoredRun> runs{over, refused, good, good};
+    CHECK(app::run_to_go_on(runs) == &runs[2]);
+    const std::vector<app::StoredRun> none{over, refused, refused};
+    CHECK(app::run_to_go_on(none) == &none[1]);  // Go on says why
+    CHECK(app::run_to_go_on({over}) == nullptr);
+    CHECK(app::run_to_go_on({}) == nullptr);
 }
 
 TEST_CASE("campaign runs: the ruler stands before a run only when there are several (#2367)", "[app][campaign][runs]") {
