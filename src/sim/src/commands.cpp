@@ -542,8 +542,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         if (order.items[k] != kQueueEmpty) {
             items.push_back(order.items[k]);
             const auto at = std::ranges::find_if(order.kept, [&](const KeptDesign& d) { return d.item == k; });
-            const auto click = std::ranges::find_if(
-                order.clicks, [&](const ShipClick& c) { return c.kind == ShipClick::Kind::made && c.place == k; });
+            const auto click = std::ranges::find_if(order.clicks, [&](const ShipClick& one) {
+                return one.kind == ShipClick::Kind::made && one.place == k;
+            });
             place[k] = items.size() - 1;
             const DesignRecordBytes* design = at == order.kept.end() ? nullptr : &at->design;
             if (click != order.clicks.end() && click->design) {
