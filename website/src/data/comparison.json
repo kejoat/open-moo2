@@ -2502,7 +2502,7 @@
 				},
 				{
 					"n": 147,
-					"see": "Monsters or comets appear during a hyperspace flux",
+					"see": "Monsters or comets appear during a disturbance of hyperspace",
 					"when": "During the flux event",
 					"want": "Not then",
 					"de": {
@@ -2514,7 +2514,7 @@
 					"kind": "original",
 					"source": "fan patch 1.50.6",
 					"state": "confirmed",
-					"note": "Comets come only during a hyperspace flux, early monsters too: the test is the wrong way round",
+					"note": "Comets come only during a disturbance of hyperspace, early monsters too: the test is the wrong way round",
 					"issue": 824,
 					"done": "menu"
 				},
@@ -2754,7 +2754,7 @@
 					"want": "Strategic values",
 					"de": {
 						"see": "Die größte Schiffsklasse hat ohne taktische Kämpfe falsche Waffen und einen falschen Preis",
-						"when": "Spiel ohne taktischen Kampf, sieh dir den Entwurf an",
+						"when": "Spiel ohne taktische Kämpfe, sieh dir den Entwurf an",
 						"want": "Die Werte für berechnete Kämpfe",
 						"note": "Ohne taktische Kämpfe bekommt die größte Klasse den Entwurf, der für taktische Kämpfe gedacht ist"
 					},
@@ -2994,10 +2994,10 @@
 					"when": "Damaged ship with better armour",
 					"want": "One sensible value",
 					"de": {
-						"see": "Schiffe aus Spielen ohne taktischen Kampf zeigen einen Rumpf unter null",
+						"see": "Schiffe aus Spielen ohne taktische Kämpfe zeigen einen Rumpf unter null",
 						"when": "Beschädigtes Schiff mit besserer Panzerung",
 						"want": "Ein sinnvoller Wert",
-						"note": "Ohne taktischen Kampf wird der Schaden an Rumpf und Panzerung als eine Zahl gespeichert, und das Fenster zieht alles vom Rumpf ab"
+						"note": "Ohne taktische Kämpfe wird der Schaden an Rumpf und Panzerung als eine Zahl gespeichert, und das Fenster zieht alles vom Rumpf ab"
 					},
 					"kind": "original",
 					"source": "orion2re",

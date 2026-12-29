@@ -232,7 +232,7 @@ player uses one. Classic has none of them (no buttons, keys or mark).
 
 - Equal values keep the order the list had before, as in the original's sorts; so sorting by name and then by distance
   orders the colonies of one star by name. A second click changes nothing, as in the original.
-- **People** (#466): a mixed colony counts for its largest group (equal groups: the own people, else the smaller race
+- **Race** (#466): a mixed colony counts for its largest group (equal groups: the own people, else the smaller race
   number). Natives and androids are peoples of their own (they come after the races in a tie). Races that bear the same
   name are one people. This order does not depend on the order before.
 - **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the four
