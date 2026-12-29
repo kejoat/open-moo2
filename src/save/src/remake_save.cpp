@@ -46,6 +46,7 @@ constexpr std::size_t kColonyCountOffset = 0x25B;
 constexpr std::size_t kDescriptionOffset = 0x04;
 constexpr std::size_t kDescriptionSize = 37;
 constexpr std::size_t kLeaderOffset = kStarGapOffset;
+constexpr std::string_view kNamesUnknown = "unknown";  // in GAME `names`, in the place of a language
 constexpr std::size_t kLeaderSize = 0x3B;
 constexpr std::size_t kLeaderSlots = 67;
 constexpr std::size_t kEventOffset = 0x31FDA;
@@ -792,13 +793,15 @@ private:
             } else if (key == "names") {
                 e = twice(s, key, names);
                 // The language and the stardate it was written at, as above. A language this program does not know
-                // says nothing.
+                // says nothing. That nobody knows it holds for every date: playing on makes nobody wiser.
                 const auto gap = value.find(' ');
                 if (!e && (gap == std::string::npos ||
                            !parse_number(std::string_view{value}.substr(gap + 1), names_at.emplace()))) {
                     e = bad_key(s, key, value, "not a language and a number 0..4294967295");
                 }
-                out_.names_language = data_language_of(std::string_view{value}.substr(0, gap));
+                const std::string_view word = std::string_view{value}.substr(0, gap);
+                out_.names_language = data_language_of(word);
+                out_.names_unknown = word == kNamesUnknown;
             } else {
                 out_.game_unknown.emplace_back(key, value);
             }
@@ -1632,7 +1635,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (save.turn_calculation != 0) {
         (void)w.text_line(game, "GAME", "turns", std::format("{} {}", save.turn_calculation, save.stardate_x10));
     }
-    if (save.names_language && *save.names_language != DataLanguage::automatic) {
+    if (save.names_unknown) {
+        (void)w.text_line(game, "GAME", "names", std::format("{} {}", kNamesUnknown, save.stardate_x10));
+    } else if (save.names_language && *save.names_language != DataLanguage::automatic) {
         (void)w.text_line(game, "GAME", "names",
                           std::format("{} {}", data_language_word(*save.names_language).code, save.stardate_x10));
     }
@@ -1939,6 +1944,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.invader_prices = settings->invader_prices;
         out.turn_calculation = settings->turn_calculation;
         out.names_language = settings->names_language;
+        out.names_unknown = settings->names_unknown;
         out.meta.own_rules = settings->own_rules;
         if (settings->kept) {  // of a newer program: back into the file as it came
             if (out.meta.mods.empty()) {
@@ -2226,6 +2232,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.invader_prices = save.invader_prices;
     sc.turn_calculation = save.turn_calculation;
     sc.names_language = save.names_language;
+    sc.names_unknown = save.names_unknown;
     sc.own_rules = save.meta.own_rules;
     KeptParts kept{.mods = numbers ? std::vector<RemakeMod>{} : save.meta.mods,
                    .meta = save.meta.unknown,
