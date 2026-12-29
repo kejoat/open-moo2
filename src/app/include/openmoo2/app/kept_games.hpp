@@ -175,7 +175,8 @@ struct NewerStates {
 [[nodiscard]] std::string seen_by_loading(const Session& session, const std::filesystem::path& file);
 // The answers of one Continue together, none of them left out.
 [[nodiscard]] std::string add_answers(std::string_view answers, std::string_view more);
-// The remembered answers with these: one entry for each game, the last kKeptGames, a hundred times each.
+// The remembered answers with these: one entry for each game, the last kKeptGames, a hundred times each. Entries about
+// runs have places of their own. Never longer than the settings file takes (kMostDeclinedText).
 [[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view answers);
 
 }  // namespace openmoo2::app
