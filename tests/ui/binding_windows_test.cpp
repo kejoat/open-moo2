@@ -177,7 +177,8 @@ Made audience(const Log& log, bool classic, Talk moment) {
     if (moment == Talk::second_page) {
         line(11);  // the next page
     }
-    return {.screen = std::move(made)};
+    return {.screen = std::move(made),
+            .touched = [&screen] { return std::format("level {}", static_cast<int>(screen.state().level)); }};
 }
 
 Made target(const Log& log, bool /*classic*/) {
@@ -422,7 +423,9 @@ Made advisor(const Log& log, bool /*classic*/, bool list) {
         ticks(*made, 60);
         REQUIRE(made->state().list.has_value());
     }
-    return {.screen = std::move(made)};
+    const ui::ResearchBoxScreen& screen = *made;
+    return {.screen = std::move(made),
+            .touched = [&screen] { return std::format("list {}", screen.state().list.has_value()); }};
 }
 
 Made yes_or_no(const Log& log, bool /*classic*/, bool weighs) {
@@ -498,7 +501,7 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
     ui::EditorHost host;
     host.play = [log] {
         log->push_back("played");
-        return ui::Transition::stay();
+        return ui::Transition::push(std::make_unique<Opener>());  // the test game comes over the editor
     };
     host.leave = [log] {
         log->push_back("left");
@@ -544,39 +547,39 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
 const std::vector<Window>& windows() {
     static const std::vector<Window> list{
         WINDOW(AudienceScreen, "the first menu", 0, audience(log, classic, Talk::menu)),
-        WINDOW(AudienceScreen, "the demands", 0, audience(log, classic, Talk::demand)),
-        WINDOW(AudienceScreen, "a list", 0, audience(log, classic, Talk::first_page)),
-        WINDOW(AudienceScreen, "the second page of a list", 0, audience(log, classic, Talk::second_page)),
-        WINDOW(AudienceScreen, "a request", 0, audience(log, classic, Talk::request)),
-        WINDOW(AudienceScreen, "a request for one of nine", 0, audience(log, classic, Talk::exchange)),
-        WINDOW(TargetDialog, "the target of an attack", 0, target(log, classic)),
-        WINDOW(PlanetChoiceScreen, "the planet to settle", 0, planet_choice(log, classic)),
-        WINDOW(ColonyPopup, "while the bombs fall", 0, colony(log, classic, 1000)),
-        WINDOW(ColonyPopup, "without bombs", 0, colony(log, classic, 0)),
-        WINDOW(TacticalBoardScreen, "raid or capture", 0, raid_or_capture(log, classic)),
-        WINDOW(TacticalScreen, "the options panel", 0, battle_options(log, classic)),
-        WINDOW(CouncilScreen, "the vote", 0, council(log, classic, false)),
-        WINDOW(CouncilScreen, "the ruling", 0, council(log, classic, true)),
-        WINDOW(HumanAnswerScreen, "an answer", 0, other_person(log, classic, false)),
-        WINDOW(HumanAnswerScreen, "a list to answer with", 0, other_person(log, classic, true)),
-        WINDOW(LeaderOfferScreen, "the offer", 0, leader_offer(log, classic)),
-        WINDOW(MonsterDemandScreen, "pay or not", 0, monster(log, classic, false)),
-        WINDOW(MonsterDemandScreen, "the star", 0, monster(log, classic, true)),
-        WINDOW(PicksAgainScreen, "the picks", 0, picks_again(log, classic)),
-        WINDOW(ResearchBoxScreen, "the advisor", 0, advisor(log, classic, false)),
+        WINDOW(AudienceScreen, "the demands", 4, audience(log, classic, Talk::demand)),
+        WINDOW(AudienceScreen, "a list", 11, audience(log, classic, Talk::first_page)),
+        WINDOW(AudienceScreen, "the second page of a list", 2, audience(log, classic, Talk::second_page)),
+        WINDOW(AudienceScreen, "a request", 2, audience(log, classic, Talk::request)),
+        WINDOW(AudienceScreen, "a request for one of nine", 9, audience(log, classic, Talk::exchange)),
+        WINDOW(TargetDialog, "the target of an attack", 4, target(log, classic)),
+        WINDOW(PlanetChoiceScreen, "the planet to settle", 3, planet_choice(log, classic)),
+        WINDOW(ColonyPopup, "while the bombs fall", 6, colony(log, classic, 1000)),
+        WINDOW(ColonyPopup, "without bombs", 4, colony(log, classic, 0)),
+        WINDOW(TacticalBoardScreen, "raid or capture", 2, raid_or_capture(log, classic)),
+        WINDOW(TacticalScreen, "the options panel", 3, battle_options(log, classic)),
+        WINDOW(CouncilScreen, "the vote", 3, council(log, classic, false)),
+        WINDOW(CouncilScreen, "the ruling", 2, council(log, classic, true)),
+        WINDOW(HumanAnswerScreen, "an answer", 3, other_person(log, classic, false)),
+        WINDOW(HumanAnswerScreen, "a list to answer with", 12, other_person(log, classic, true)),
+        WINDOW(LeaderOfferScreen, "the offer", 2, leader_offer(log, classic)),
+        WINDOW(MonsterDemandScreen, "pay or not", 2, monster(log, classic, false)),
+        WINDOW(MonsterDemandScreen, "the star", 3, monster(log, classic, true)),
+        WINDOW(PicksAgainScreen, "the picks", 1, picks_again(log, classic)),
+        WINDOW(ResearchBoxScreen, "the advisor", 1, advisor(log, classic, false)),
         WINDOW(ResearchBoxScreen, "the advisor's list", 0, advisor(log, classic, true)),
-        WINDOW(ConfirmBoxScreen, "a question", 0, yes_or_no(log, classic, false)),
-        WINDOW(ConfirmBoxScreen, "a question that weighs", 0, yes_or_no(log, classic, true)),
-        WINDOW(ChoiceBoxScreen, "a choice", 0, choice(log, classic)),
-        WINDOW(RulesChangeScreen, "the rules of a running game", 0, rules_change(log, classic)),
-        WINDOW(BuildListsScreen, "DELETE once more", 0, delete_list(log, classic)),
-        WINDOW(EditorScreen, "once more leaves", 0,
+        WINDOW(ConfirmBoxScreen, "a question", 2, yes_or_no(log, classic, false)),
+        WINDOW(ConfirmBoxScreen, "a question that weighs", 2, yes_or_no(log, classic, true)),
+        WINDOW(ChoiceBoxScreen, "a choice", 3, choice(log, classic)),
+        WINDOW(RulesChangeScreen, "the rules of a running game", 1, rules_change(log, classic)),
+        WINDOW(BuildListsScreen, "DELETE once more", 2, delete_list(log, classic)),
+        WINDOW(EditorScreen, "once more leaves", 1,
                unsaved_editor<ui::EditorScreen>(log, classic, ui::editor_spot::kBack)),
-        WINDOW(EditorScreen, "once more plays", 0,
+        WINDOW(EditorScreen, "once more plays", 1,
                unsaved_editor<ui::EditorScreen>(log, classic, ui::editor_spot::kPlay)),
-        WINDOW(ChartScreen, "once more leaves", 0,
+        WINDOW(ChartScreen, "once more leaves", 1,
                unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kBack)),
-        WINDOW(ChartScreen, "once more plays", 0,
+        WINDOW(ChartScreen, "once more plays", 1,
                unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kPlay)),
     };
     return list;
