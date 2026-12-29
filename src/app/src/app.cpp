@@ -5241,7 +5241,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
 Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session,
                                                                        const sim::CouncilState& meeting,
                                                                        const sim::CouncilRules& rules,
-                                                                       std::function<void(sim::CouncilPlan)> reply) {
+                                                                       std::function<void(sim::CouncilPlan)> reply,
+                                                                       bool at_once) {
     OPENMOO2_LOG_SCOPE("app::open_council_screen", "candidates={},{}", meeting.cand[0], meeting.cand[1]);
     if (!session.assets) {
         return Unexpected<std::string>{"council screen: no data folder is open"};
@@ -5254,16 +5255,24 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    const auto say = [reply = std::move(reply)](int vote, int answer) {
+        OPENMOO2_LOG_INFO("app", "council: the human votes {} and answers {}", vote, answer);
+        reply({.vote = vote, .answer = answer});
+    };
     auto screen = std::make_unique<ui::CouncilScreen>(
         std::move(view), std::move(*art),
         [snapshot = std::make_shared<const sim::CouncilState>(meeting), rules](int vote) {
             return sim::council_outcome(*snapshot, rules, vote);
         },
-        [reply = std::move(reply)](int vote, int answer) -> ui::Transition {
-            OPENMOO2_LOG_INFO("app", "council: the human votes {} and answers {}", vote, answer);
-            reply({.vote = vote, .answer = answer});
+        [say, at_once](int vote, int answer) -> ui::Transition {
+            if (!at_once) {
+                say(vote, answer);
+            }
             return ui::Transition::pop();
         });
+    if (at_once) {
+        screen->set_settled(say);
+    }
     screen->set_animations(session.options.animations);
     screen->set_remake(session.program_is_remake());
     screen->set_own_halls(std::move(halls));

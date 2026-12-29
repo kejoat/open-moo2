@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -593,6 +594,50 @@ TEST_CASE("network game: he may think as long as the turn waits for him (#1971)"
     CHECK(net.guests[1]->question() == nullptr);
 }
 
+TEST_CASE("network game: the council waits longer for him than a battle (#2388)", "[app][net][council]") {
+    Net net({.least = 1, .most = 10});
+    TwoTables t(test::make_galaxy_data("openmoo2-net-council"), 2, {});
+    t.host->save = std::make_shared<const save::SaveFile>(with_one_person(*t.host->save));
+    t.host->viewer = 1;
+    const sim::CouncilRules rules = app::play_rules(*t.host)->council;
+    const sim::CouncilState meeting = council_in(*t.host->save, rules, {0, 12, 40, 35, 9});
+    constexpr Millis thinks = 121'000;  // he reads all statements and votes
+    Millis since = -1;
+    const app::GameList own = app::make_game_list(*program(t.data, std::nullopt), {}, false);
+    const auto sits_down = [&](app::NetPatience patience) {
+        net.guests.clear();
+        net.open(t, patience);
+        net.host->give_away(1);
+        net.guests[1] = net.make_guest(1, own, [&](const app::TurnQuestion&) -> std::optional<std::pair<int, int>> {
+            since = since < 0 ? net.now : since;
+            return net.now - since < thinks ? std::nullopt : std::optional{std::pair{1, 0}};
+        });
+        REQUIRE(net.guests[1]->join());
+    };
+    SECTION("his vote counts after two minutes, too") {
+        sits_down({});
+        const sim::CouncilPlan plan = t.table.hooks({}).council_vote(meeting, rules);
+        CHECK(plan.vote == 1);
+        CHECK(plan.answer == 0);
+        CHECK(net.now - since >= 121'000);
+        // A question of a battle has the time it had.
+        since = -1;
+        Asked question(t);
+        const Millis begin = net.now;
+        CHECK(question() == app::kNoBattleAnswer);
+        CHECK(net.now - begin >= 120'000);
+        CHECK(net.now - begin < 121'000);
+    }
+    SECTION("but the turn does not wait for ever") {
+        sits_down({.council = 60'000});
+        const Millis begin = net.now;
+        const sim::CouncilPlan plan = t.table.hooks({}).council_vote(meeting, rules);
+        CHECK(plan.vote == sim::kCouncilNobody.vote);
+        CHECK(plan.answer == sim::kCouncilNobody.answer);
+        CHECK(net.now - begin < 61'000);
+    }
+}
+
 namespace {
 
 // A host that says what the test wants, after the usual beginning.
@@ -620,10 +665,10 @@ struct OtherHost {
         channel->send(static_cast<std::uint8_t>(kind), std::move(bytes), net.now);
     }
     void ask(std::uint32_t number, const std::vector<std::uint8_t>& copy, int star = 0) {
-        auto q = std::make_shared<app::BattleQuestion>();
-        q->kind = app::BattleQuestion::Kind::target;
-        q->star = star;
-        q->human = 1;
+        ask(number, copy, app::BattleQuestion{.kind = app::BattleQuestion::Kind::target, .star = star, .human = 1});
+    }
+    void ask(std::uint32_t number, const std::vector<std::uint8_t>& copy, app::BattleQuestion question) {
+        const auto q = std::make_shared<app::BattleQuestion>(std::move(question));
         app::CopyMemory none;
         say(app::NetKind::question,
             app::write_question({.number = number, .asked = {.question = q, .copy = copy}}, none).value());
@@ -691,6 +736,24 @@ TEST_CASE("network game: a guest takes only what he has asked for and what he ca
         steps();
         CHECK(guest->question() == nullptr);
         CHECK(guest->ended() == Ended::broken_message);
+    }
+    SECTION("a council of empires that its copy does not have") {
+        const auto council = [](int candidate, int voter) {
+            return app::BattleQuestion{
+                .kind = app::BattleQuestion::Kind::council,
+                .human = 1,
+                .council = {.candidate = {2, candidate}, .voters = {{.empire = 1}, {.empire = voter}}}};
+        };
+        host.ask(1, copy, council(3, 4));
+        steps();
+        REQUIRE(guest->question() != nullptr);
+        CHECK(guest->here());
+        const auto [candidate, voter] = GENERATE(std::pair{12, 4}, std::pair{3, 12});
+        CAPTURE(candidate, voter);
+        host.ask(2, copy, council(candidate, voter));
+        steps();
+        CHECK(guest->ended() == Ended::broken_message);
+        CHECK(guest->question()->number == 1);
     }
     SECTION("an answer nobody has asked for") {
         app::CopyMemory none;
