@@ -557,7 +557,8 @@ void tidy_up(Visit& v) {
     // The program's own order, not a step of its own. Taking back an order may empty the list again: once more then.
     v.session.undo.observe(v.session);
     fill_empty_slot(v.session, v.colony);
-    v.session.undo.absorb(v.session, [colony = v.colony](Session& s) { fill_empty_slot(s, colony); });
+    v.session.undo.absorb(v.session, [colony = v.colony](Session& s) { fill_empty_slot(s, colony); },
+                          {.own = UndoHistory::Own::empty_list, .number = v.colony});
 }
 
 // The autobuild switch of the screen.

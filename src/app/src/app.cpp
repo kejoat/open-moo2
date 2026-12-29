@@ -1679,6 +1679,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         session.right_button = true;  // the map is in front; one behind a box of the turn does not come here
         if (std::exchange(seen, session.revision) != session.revision) {
             refresh_map(session, self);
+            if (!self.has_start_prompt()) {
+                close_answered_reports(session);
+            }
         }
         if (!self.has_start_prompt()) {
             session.turn_box.reset();  // the player is back on the map without a turn end
@@ -1765,9 +1768,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             arm_turn_windows(session, *self);
             return ui::Transition::stay();
         }
-        if (session.undo.research_back() && research_choice_waits(session)) {
-            // The player took back the choice he made after the last turn: he is asked again, as he was then (#1229).
-            OPENMOO2_LOG_DEBUG("app", "TURN waits: the research choice was taken back");
+        if (answer_taken_back(session)) {
+            // The player took back an answer he gave after the last turn: he is asked again, as he was then (#1229).
+            OPENMOO2_LOG_DEBUG("app", "TURN waits: an answer after the last turn was taken back");
+            session.idle_colony_shown.reset();  // his colony has been shown once already
             arm_turn_windows(session, *self);
             return ui::Transition::stay();
         }
@@ -5010,14 +5014,13 @@ void make_largest_design(Session& session, std::uint16_t shown_before) {
     if (order_largest_design(session, shown_before)) {
         // The repeat after an undo only gives the order: looking for changes there would end the chain.
         // Of many screens opened one after the other only the last one counts (#2137).
-        session.undo.absorb(
-            session,
-            [shown_before](Session& s) {
-                if (screen_makes_design(s)) {
-                    (void)order_largest_design(s, shown_before);
-                }
-            },
-            UndoHistory::Own::largest_design);
+        session.undo.absorb(session,
+                            [shown_before](Session& s) {
+                                if (screen_makes_design(s)) {
+                                    (void)order_largest_design(s, shown_before);
+                                }
+                            },
+                            {.own = UndoHistory::Own::largest_design});
     }
 }
 

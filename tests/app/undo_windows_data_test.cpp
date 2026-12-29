@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Taking back the orders given in the windows after a turn (#1229), on real games (MOO2_LBX_DIR and
 // OPENMOO2_SCOUT_SAVES): the build list of a colony without a project and the choice after a finished research field
-// come back on the map, the marks of the windows stay, and the recording plays to the same game.
+// come back on the map, the marks of the windows stay, and the recording plays to the same game. The question about
+// conquered people is asked again (#2255).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -19,7 +20,9 @@
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -68,9 +71,28 @@ struct Player {
         next->players[session.viewer].research_accumulated = 1'000'000;
         session.save = std::move(next);
     }
+    // The people of the first own colony with a government that asks are conquered; its screen has not been open since.
+    std::optional<std::uint16_t> conquer() {
+        constexpr std::size_t kFate = 0x12F, kConqueredByte = 0x0C + 1, kReports = save::kReportsDoneOffset;
+        auto next = std::make_shared<save::SaveFile>(*session.save);
+        for (std::size_t c = 0; c < next->colonies.size(); ++c) {
+            save::Colony& colony = next->colonies[c];
+            if (colony.owner == session.viewer && colony.raw[save::kColonyOutpostOffset] == 0) {
+                colony.raw[kFate] = 4;
+                colony.raw[kConqueredByte] |= 4;
+                next->tail.at(kReports - save::kTailOffset) &= static_cast<std::uint8_t>(~(1U << session.viewer));
+                session.save = std::move(next);
+                return static_cast<std::uint16_t>(c);
+            }
+        }
+        return std::nullopt;
+    }
     // Ends the turn and opens the new map with what waits.
-    bool turn() {
+    bool turn(bool conquered = false) {
         if (!app::end_turn(session).empty() || session.game_end) {
+            return false;
+        }
+        if (conquered && !conquer()) {
             return false;
         }
         auto next = app::build_galaxy_map(session, "test");
@@ -79,6 +101,11 @@ struct Player {
         stack.push(std::move(*next));
         session.undo.observe(session);
         return true;
+    }
+    // How often the journal says what becomes of conquered people.
+    [[nodiscard]] std::ptrdiff_t fates() const {
+        return std::ranges::count_if(
+            session.journal, [](const std::string& line) { return line.find(" conquered ") != std::string::npos; });
     }
     [[nodiscard]] std::ptrdiff_t fields_chosen() const {
         return std::ranges::count_if(
@@ -218,4 +245,57 @@ TEST_CASE("undo: orders in the windows after a turn come back on the map (#1229,
     WARN("build lists taken back " << lists << ", research choices " << fields);
     CHECK(lists > 0);
     CHECK(fields > 0);
+}
+
+TEST_CASE("undo: the question about conquered people comes back with TURN (#2255, needs MOO2_LBX_DIR)",
+          "[app][undo][replay][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string folder = content::environment_variable("OPENMOO2_SCOUT_SAVES");
+    if (dir.empty() || folder.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_SCOUT_SAVES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded.has_value());
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    int games = 0;
+    for (const auto& entry : fs::directory_iterator(content::from_utf8(folder))) {
+        if (entry.path().extension() != ".GAM" || games >= 3) {
+            continue;
+        }
+        INFO(content::to_utf8(entry.path()));
+        Player p;
+        if (!p.open(dir, entry.path(), rules) || !p.turn(true)) {
+            continue;
+        }
+        const bool through = p.windows(false);
+        if (!through || p.fates() != 1 || p.session.undo.size() == 0) {
+            UNSCOPED_INFO("not asked: windows through " << through << ", on " << p.stack.top()->name() << ", fates "
+                                                        << p.fates() << ", steps " << p.session.undo.size());
+            continue;
+        }
+        app::Session& s = p.session;
+        while (s.undo.size() > 0 && p.fates() > 0) {
+            REQUIRE(s.undo.take_back(s).has_value());
+        }
+        if (p.fates() != 0) {
+            continue;  // a government that kills nobody is not asked
+        }
+        ++games;
+        const auto fixed = app::rules_fixed_now(s, true);
+        REQUIRE(fixed.has_value());
+        CHECK(fixed->en.find("conquered people again") != std::string_view::npos);
+        REQUIRE(p.map() != nullptr);
+        const auto date = s.save->header.stardate_x10;
+        CHECK(p.map()->press_turn().kind == ui::Transition::Kind::stay);
+        REQUIRE(p.map()->has_start_prompt());
+        REQUIRE(p.windows(false));
+        CHECK(p.fates() == 1);
+        CHECK(s.save->header.stardate_x10 == date);
+        CHECK_FALSE(app::rules_fixed_now(s, true).has_value());
+        check_recording(s);
+        REQUIRE(app::end_turn(s).empty());
+        check_recording(s);
+    }
+    WARN("answers taken back " << games);
+    CHECK(games > 0);
 }
