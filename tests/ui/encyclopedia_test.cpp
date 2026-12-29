@@ -10,11 +10,13 @@
 #include "field_stack.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
+#include "openmoo2/ui/turning_picture.hpp"
 #include "width_change.hpp"
 
 using namespace openmoo2;
@@ -624,6 +626,98 @@ TEST_CASE("encyclopedia: what the empire has is brighter than what it lacks, in 
             CHECK(shows(*s.link_rect(i - 1), colour) == (colour == wanted));
         }
     }
+}
+
+TEST_CASE("turning picture: cut to what is seen in any frame, its colours at their new place (#2471)", "[ui][book]") {
+    // Two frames of 640x480: a piece of three pixels in one row, and one pixel two rows below it.
+    const auto frame = [](std::int32_t column, std::int32_t row, std::vector<std::uint8_t> bytes) {
+        auto sprite = std::make_shared<render::Sprite>();
+        sprite->size = {640, 480};
+        render::SpriteRun run{};
+        run.column = static_cast<decltype(run.column)>(column);
+        run.row = static_cast<decltype(run.row)>(row);
+        run.count = static_cast<decltype(run.count)>(bytes.size());
+        sprite->runs = {run};
+        sprite->bytes = std::move(bytes);
+        return std::shared_ptr<const render::Sprite>{std::move(sprite)};
+    };
+    formats::PalettePart colours;
+    colours.start = 149;
+    colours.colours.assign(43, formats::Vga6{1, 2, 3});
+    const auto made = ui::make_turning_picture({frame(300, 100, {149, 150, 191}), frame(301, 102, {7})}, colours);
+    REQUIRE(made);
+    const ui::TurningPicture& p = **made;
+    REQUIRE(p.frames.size() == 2);
+    for (const ui::PixelImage& image : p.frames) {
+        CHECK(image.size == render::Size{3, 3});
+    }
+    CHECK(p.frames[0].at(0, 0) == 192);
+    CHECK(p.frames[0].at(2, 0) == 192 + 42);
+    CHECK(p.frames[0].at(1, 2) == ui::PixelImage::kClear);
+    CHECK(p.frames[1].at(1, 2) == 7);  // no colour of its own
+    CHECK(p.palette.start == 192);
+    CHECK(p.palette.colours.size() == 43);
+    CHECK_FALSE(ui::make_turning_picture({}, colours));
+    CHECK_FALSE(ui::make_turning_picture({frame(0, 0, {})}, colours));
+    colours.colours.assign(65, {});
+    CHECK_FALSE(ui::make_turning_picture({frame(300, 100, {149})}, colours));
+}
+
+TEST_CASE(
+    "encyclopedia: the open page's picture turns at the original's pace, still when animations are off or calm (#2471)",
+    "[ui][book]") {
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    const auto book_of_two = std::make_shared<ui::Book>(*pictured(1));
+    book_of_two->pages[0].turns = 12;
+    std::vector<int> asked;
+    bool moves = true;
+    ui::EncyclopediaScreen s(plain_art(), book_of_two, Language::english, 0);
+    CHECK_FALSE(s.turning_frame());  // nobody gives any: the still picture stays
+    CHECK(shown_pixels(s, {640, 480}) == 100 * 100);
+    s.set_turning(
+        [&asked](int app) {
+            asked.push_back(app);
+            auto turning = std::make_shared<ui::TurningPicture>();
+            for (std::size_t f = 0; f < 30; ++f) {  // frame f has f + 1 pixels of the colour
+                ui::PixelImage image({40, 20});
+                for (std::size_t i = 0; i <= f; ++i) {
+                    image.set(static_cast<std::int32_t>(i), 5, kPictureColour);
+                }
+                turning->frames.push_back(std::move(image));
+            }
+            return std::shared_ptr<const ui::TurningPicture>{std::move(turning)};
+        },
+        [&moves] { return moves; });
+    CHECK(asked == std::vector<int>{12});
+    CHECK(s.turning_frame() == 0);
+    CHECK(shown_pixels(s, {640, 480}) == 1);
+    CHECK(shown_pixels(s, {1280, 540}) == 4);  // twice as large
+    // One second of the screen clock is 18 passes of the original's.
+    for (int tick = 0; tick < 60; ++tick) {
+        CHECK(s.tick().kind == Kind::stay);
+    }
+    CHECK(s.turning_frame() == 18);
+    CHECK(shown_pixels(s, {640, 480}) == 19);
+    for (int tick = 0; tick < 60; ++tick) {
+        s.tick();
+    }
+    CHECK(s.turning_frame() == 36 % 30);
+    moves = false;
+    CHECK(s.turning_frame() == ui::kStillFrame);
+    moves = true;
+    CHECK(s.turning_frame() == 36 % 30);
+    ui::set_access_look({.calm = true}, Language::english);
+    CHECK(s.turning_frame() == ui::kStillFrame);
+    ui::set_access_look({}, Language::english);
+    // Another page without one: nothing turns there; back again it begins anew.
+    s.open(1);
+    CHECK_FALSE(s.turning_frame());
+    s.open(0);
+    CHECK(s.turning_frame() == 0);
+    CHECK(asked == std::vector<int>{12, 12});
 }
 
 TEST_CASE("encyclopedia: the list has groups with headings, the keys go through the entries only (#2469)",
