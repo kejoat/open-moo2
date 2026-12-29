@@ -73,6 +73,17 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.test_crash = true;
         } else if (a == "--test-error") {
             o.test_error = true;
+        } else if (a == "--test-slow-turn") {
+            const std::string_view v = value();
+            constexpr std::int64_t kLongest = 60'000;
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > kLongest)) {
+                result.error = std::format("--test-slow-turn needs 0 to {} milliseconds, got '{}'", kLongest, v);
+            } else if (result.error.empty()) {
+                o.test_slow_turn = static_cast<std::int32_t>(n);
+            }
+        } else if (a == "--busy-shot") {
+            o.busy_shot = std::string{value()};
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
@@ -455,6 +466,9 @@ std::string option_conflict(const Options& o) {
     }
     if (!o.window_shot.empty() && !o.headless) {
         return "--window-shot is a test feature and needs --headless";
+    }
+    if ((o.test_slow_turn > 0 || !o.busy_shot.empty()) && !o.headless) {
+        return "--test-slow-turn and --busy-shot are test features and need --headless";
     }
     return {};
 }
