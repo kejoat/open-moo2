@@ -866,8 +866,7 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
     const campaign::Map& map = game.station().map;
     // Who may stay on the map he has won does not read its result, which names the goals (#2364). An answer that closes
     // the last goal takes the question away, too.
-    const bool asked = game.map_ended() && game.state.play_on == sim::PlayOn::offered && !guide_speaks(game) &&
-                       sim::optional_goal_open(game.mission, game.state);
+    const bool asked = game.map_ended() && !guide_speaks(game) && sim::asks_to_play_on(game.mission, game.state);
     std::vector<std::string> texts;
     for (const sim::MissionNews& n : news) {
         using Kind = sim::MissionNews::Kind;

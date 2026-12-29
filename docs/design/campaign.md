@@ -930,6 +930,8 @@ when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `
 games, a replay. The stamp in a crash report is that of the rules.
 
 **Playing on.** `evaluate_mission()` notes at a victory by goals whether a goal that is shown and not required is still open (`PlayOn::offered`); the program asks. The other goals this turn brought, reached, missed or new, are told before the question (#2364); in every other case, also when an answer closes the last goal behind the victory, the box of the result names them. Who plays on has no result any more, and from then on every end of the map is a victory: a failure, the end of the empire, `end_map` with whatever name.
+The author can forbid it (#2444): `play_on` (true or false) at the top of the file, and in a map for that map alone; left out it is allowed. `make_mission()` puts it into `Mission::may_play_on`, and `asks_to_play_on()` is the one place that says whether the
+player is asked. A save has the files of its campaign, so one from before goes on as it was. A program from before this does not know the word and refuses a campaign that uses it.
 The turns after the victory cost neither silver nor points; gold still asks for the other goals within its turns. A victory of the game's own kind (council, all others destroyed) does not ask, for the game is over there.
 
 **Not built:** an answer in a script; portraits beside the answers; a talk in the campaign editor (E8).
