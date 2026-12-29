@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -439,6 +440,25 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
             CHECK(t.players.u8(p, kElim) == answer);
             CHECK(t.players.u8(p, kMaster) == kNone8);
         }
+    }
+}
+
+TEST_CASE("turn links: a treaty the campaign keeps survives the turns after a refused ruling (#2308)",
+          "[sim][turn][council][campaign]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = council_game(4);
+    for (const auto& [a, b] : {std::array{0, 1}, std::array{1, 0}}) {
+        t.players.w8(a, kTreaty + b, 2);  // an alliance
+    }
+    lock_treaty(t.players, 0, 1, 35030 + 20);
+    REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 2, .answer = 1})).ok);
+    REQUIRE(t.diplomacy.mode == council_other_elected);
+    CHECK(t.players.u8(0, kTreaty + 1) == 2);  // no war in the turn of the refusal
+    for (int turn = 0; turn < 2; ++turn) {
+        CAPTURE(turn);
+        REQUIRE(run_only(t, rules, kStepDiplomacyAttitudeDrift).ok);
+        CHECK(t.players.u8(0, kTreaty + 1) == 2);
+        CHECK(t.players.u8(1, kTreaty + 0) == 2);
     }
 }
 

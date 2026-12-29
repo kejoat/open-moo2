@@ -1152,10 +1152,10 @@ void Diplomacy::attitude_drift() {
             }
         }
     }
-    if (s16(s_.mode) == 3) {
+    if (s16(s_.mode) == 3) {  // total war after a refused ruling
         for (int i = 0; i < cnt; ++i) {
             for (int j = 0; j < cnt; ++j) {
-                if (i != j) {
+                if (i != j && !locked(i, j)) {  // what a campaign keeps waits for the end of its lock (#2308)
                     set8(i, kTreaty, j, 6);
                     set8(j, kTreaty, i, 6);
                     set8(i, kAtt, j, 0x9C);
