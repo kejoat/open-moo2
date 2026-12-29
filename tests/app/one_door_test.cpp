@@ -1221,7 +1221,7 @@ TEST_CASE("one door: what a person at another computer found is not shown at the
     CHECK(plays(1, {3, 4}) == Seen{0, 1});  // for him alone
     CHECK(a.asked.at(0).film.techs == std::vector{3, 4});
     CHECK(plays(0, {3, 4}) == Seen{1, 0});
-    CHECK(plays(1, {}) == Seen{1, 1});
+    CHECK(plays(1, {}) == Seen{0, 1});  // also without a box: the host sees only what its own people took part in
 }
 
 TEST_CASE("one door: his report of a battle knows whether the notice came before (#2381)", "[app][one-door]") {

@@ -541,12 +541,19 @@ public:
             ++targets;
             return first_enemy(st, ts.num_players, star, human);
         };
+        if (host_turn) {  // battles with people elsewhere are calculated there
+            hooks.tactical_play = [](sim::TurnState&, sim::TacticalSetup&) { return std::optional<int>{}; };
+        }
         const std::string error = app::end_turn(*one, hooks);
         INFO(error);
         REQUIRE(error.empty());
-        const std::string other = app::end_turn(*host, table.hooks(hooks));
-        INFO(other);
-        REQUIRE(other.empty());
+        if (host_turn) {
+            host_turn();
+        } else {
+            const std::string other = app::end_turn(*host, table.hooks(hooks));
+            INFO(other);
+            REQUIRE(other.empty());
+        }
         for (app::Session* s : {one.get(), host.get()}) {
             s->pending_effects.clear();
             s->data_notice.clear();
@@ -579,6 +586,7 @@ public:
     std::map<std::uint16_t, std::unique_ptr<app::Session>> guests{};
     Trouble trouble{};
     Wiring wiring{};
+    std::function<void()> host_turn{};  // runs the turn at `host` in another way
     bool every_order = true;
     std::uint32_t sent = 0;
     int done = 0, refused = 0, targets = 0, copies = 0, news = 0;

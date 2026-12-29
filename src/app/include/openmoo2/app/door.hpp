@@ -221,8 +221,34 @@ public:
     // request.
     [[nodiscard]] Answer answer(sim::PlayerId empire, const Request& request);
 
-    // The hooks of a turn: questions for a person at another computer go to him, all others to `here`.
+    // The hooks of a turn that runs without windows: questions for a person at another computer go to him, all others
+    // to `here`. A turn with windows asks TurnGuests (turn_run.cpp).
     [[nodiscard]] sim::TurnHooks hooks(const sim::TurnHooks& here);
+
+    // Who a question of the turn is for: the people at other computers, and whether its window opens here, too. What
+    // only the others took part in is not shown here.
+    struct Goes {
+        std::vector<sim::PlayerId> to{};  // one at most when the turn waits for the answer
+        bool here = true;
+    };
+    [[nodiscard]] Goes goes_to(const BattleQuestion& q) const;
+    // The question as he gets it: his numbers, his copy of this moment. Nothing = it cannot be made; nobody is asked.
+    [[nodiscard]] std::optional<TurnQuestion> question_for(sim::PlayerId empire, const BattleQuestion& q);
+    // What his answer means in the game: "nothing" when his window does not offer it.
+    [[nodiscard]] std::pair<int, int> answer_in_game(sim::PlayerId empire, const BattleQuestion& q,
+                                                     std::pair<int, int> answer) const;
+    // What the turn goes on with after a window that only tells something.
+    [[nodiscard]] std::pair<int, int> after_telling(const BattleQuestion& q) const;
+
+    // Where the game stands between two turns. Also notices that the session holds another game than before.
+    struct Stand {
+        std::uint32_t stardate = 0;             // x 10
+        std::vector<std::uint8_t> missing{};    // whose people have not ended their turn
+        std::optional<std::uint8_t> playing{};  // whose person sits at the game
+    };
+    [[nodiscard]] Stand stand();
+    // Counts the games that this table has seen: another number, and nothing of before belongs to the game any more.
+    [[nodiscard]] int games() const noexcept { return games_; }
 
 private:
     // What one person can ask for in a turn, far more than anybody plays: the plan has 2000 orders, and the screens
@@ -252,10 +278,37 @@ private:
     void look_for_other_game();
     // Makes his copy anew and puts it into the answer.
     void send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside = false);
-    [[nodiscard]] std::pair<int, int> ask(int empire, BattleQuestion question);
+    [[nodiscard]] std::pair<int, int> ask(int empire, const BattleQuestion& question);
 
     Session& session_;
     std::map<sim::PlayerId, Chair> chairs_{};
+    int games_ = 0;
+};
+
+// The bombs over a colony when its attacker sits at another computer: he cannot stop them one by one yet, so all fall,
+// and this is what he is asked then.
+[[nodiscard]] BattleQuestion all_bombs_fall(const BattleQuestion& q);
+
+// The people at other computers while a turn with windows runs (Session::guests, turn_run.cpp). The thread of the
+// window calls all of it, never the turn's: while that one works only look_after(), which touches nothing of the game,
+// and the rest while it stands at a question.
+class TurnGuests {
+public:
+    TurnGuests() = default;
+    TurnGuests(const TurnGuests&) = delete;
+    TurnGuests& operator=(const TurnGuests&) = delete;
+    virtual ~TurnGuests() = default;
+
+    virtual void turn_begins() = 0;
+    virtual void turn_over() = 0;  // also when it was dropped; harmless when none runs
+    // Again and again while the turn's thread works: the lines stay alive. No error may leave it.
+    virtual void look_after() noexcept = 0;
+    // Sends a question to whoever it is for. False: its window opens here (as well).
+    [[nodiscard]] virtual bool takes(const BattleQuestion& q) = 0;
+    // The answer to the question taken last, as the turn goes on with it; nothing = the turn still waits.
+    [[nodiscard]] virtual std::optional<std::pair<int, int>> said() = 0;
+    // False: nobody is asked any more, because his seat was taken back. The question is to be put anew.
+    [[nodiscard]] virtual bool waits() const = 0;
 };
 
 // A copy on its way: the game and, when he sits down, what stands beside it. `letters`: the language of its names

@@ -129,7 +129,7 @@ def messages():
         "huge-techs": (ANSWER, answer(3, talk=talk()[:-8] + u32(0xFFFF)) + u16(5)),
         "answer-change": (ANSWER, answer(4, game=copy(b"\7" * 200 + b"new" + b"\7" * 297, b"\7" * 500))),
         "reply": (REPLY, u32(1) + u32(-1) + u32(249)),
-        "turn": (TURN, u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u32(90))),
+        "turn": (TURN, u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u8(1)) + maybe(u8(2)) + maybe(u32(90))),
         "huge-list": (LIST, u32(0xFFFFFFFF)), "huge-copy": (ANSWER, answer(1, game=u8(1) + u32(4 << 20) + bytes(17))),
     }
     for name, (kind, fields) in questions.items():

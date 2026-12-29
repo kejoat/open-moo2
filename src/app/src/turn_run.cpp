@@ -29,6 +29,7 @@
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/run_turns.hpp"
@@ -109,6 +110,7 @@ public:
     explicit TurnWorker(Session& session) : session_(session) {
         if (session.program_is_remake()) {
             meanwhile_ = session.while_turn_runs;
+            guests_ = session.guests;
         }
         test_part_time_ = session.test_turn_time;
         if (session.turn && session.turn->again) {
@@ -138,6 +140,9 @@ public:
         if (thread_.joinable()) {
             thread_.join();
         }
+        if (guests_) {
+            guests_->turn_over();
+        }
         forget_record();
     }
 
@@ -152,6 +157,9 @@ public:
                 session_.clock.count();  // as the original at its automatic save
             }
             lay_clock();
+            if (guests_) {
+                guests_->turn_begins();
+            }
             thread_ = CoveredThread([this] { run(); });
         }
         std::unique_lock lock(m_);
@@ -168,6 +176,9 @@ public:
         session_.stood_still = session_.stood_still || state_ == State::running;
         wait_for_turn(lock);
         if (state_ == State::done) {
+            if (guests_) {
+                guests_->turn_over();
+            }
             forget_record();
         }
         return state_;
@@ -186,6 +197,8 @@ public:
     [[nodiscard]] const std::string& lost() const noexcept { return lost_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
+    // Counts the pauses of the turn: whoever looks at one again and again knows it by its number.
+    [[nodiscard]] int pauses() const noexcept { return pauses_; }
     // The attacks on treaty partners that got a YES in this turn (used while a question waits).
     [[nodiscard]] const std::shared_ptr<ConfirmedAttacks>& confirmed() const noexcept { return confirmed_; }
     // The waiting council and its rules (valid while wait() says `council`).
@@ -256,11 +269,11 @@ private:
         }
     }
 
-    // Blocks while the turn's thread works. In the Remake the window gets its moments in between: the lock is open
-    // then, and what runs there touches nothing of the session.
+    // Blocks while the turn's thread works. In the Remake the window gets its moments in between, and so do the lines
+    // to other computers: the lock is open then, and what runs there touches nothing of the session.
     void wait_for_turn(std::unique_lock<std::mutex>& lock) {
         const auto stands = [this] { return state_ != State::running; };
-        if (!meanwhile_) {
+        if (!meanwhile_ && !guests_) {
             cv_.wait(lock, stands);
             return;
         }
@@ -273,7 +286,12 @@ private:
         };
         for (std::chrono::milliseconds step = kBusySignAfter; !cv_.wait_for(lock, step, stands); step = kBusyStep) {
             lock.unlock();
-            meanwhile_(until_it_stands);
+            if (guests_) {
+                guests_->look_after();
+            }
+            if (meanwhile_) {
+                meanwhile_(until_it_stands);
+            }
             lock.lock();
         }
     }
@@ -407,6 +425,7 @@ private:
         state_ = state;
         record_->waits = true;
         paused_ = true;
+        ++pauses_;
         cv_.notify_all();
         cv_.wait(lock, [this] { return state_ == State::running; });
         record_->waits = false;
@@ -675,6 +694,7 @@ private:
     // A copy of Session::while_turn_runs: read while the turn works on the session.
     std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
     std::chrono::milliseconds test_part_time_{};  // Session::test_turn_time, for the same reason
+    std::shared_ptr<TurnGuests> guests_{};        // likewise, of Session::guests
     std::shared_ptr<const PlayRules> rules_{};    // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
@@ -699,6 +719,7 @@ private:
     std::string error_;
     std::string given_up_;                // why the turn cannot go on
     bool paused_ = false;                 // the player was asked something
+    int pauses_ = 0;                      // written while the lock is held, read while the turn stands
     std::shared_ptr<TurnRecord> kept_{};  // see kept()
     CoveredThread thread_;                // last: starts after every other member exists
 };
@@ -811,29 +832,6 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     return ui::Transition::replace(std::move(*next));
 }
 
-// Does this window of the battle step only tell something? The others wait for a decision of the player.
-bool only_tells(BattleQuestion::Kind kind) noexcept {
-    using Kind = BattleQuestion::Kind;
-    switch (kind) {
-        case Kind::attacked:
-        case Kind::report:
-        case Kind::noncombat:
-        case Kind::bombed:
-        case Kind::invasion:
-        case Kind::captured:
-        case Kind::film:
-        case Kind::speech:
-            return true;
-        case Kind::target:
-        case Kind::choice:
-        case Kind::bombing:
-        case Kind::monster:
-        case Kind::council:
-            return false;
-    }
-    return false;
-}
-
 // Is this window read away in a run of turns, because "Battles" is off (#1443)? The speech of a leader is diplomacy as
 // well. What comes right before a battle that the player fights by hand stays: he has to know whom he fights.
 bool run_reads(const Session& session, const BattleQuestion& q) {
@@ -852,7 +850,8 @@ bool run_reads(const Session& session, const BattleQuestion& q) {
 // and dropped, so its line comes into the message log and the turn gets the answer it would get with the window open.
 TurnWorker::State wait_and_read(Session& session, TurnWorker& worker) {
     TurnWorker::State state = worker.wait();
-    while (state == TurnWorker::State::question && run_reads(session, worker.question())) {
+    // With people at other computers each window goes to whoever it is for first.
+    while (state == TurnWorker::State::question && !session.guests && run_reads(session, worker.question())) {
         const BattleQuestion& q = worker.question();
         OPENMOO2_LOG_DEBUG("app", "run of turns: window {} of the battle step is read", static_cast<int>(q.kind));
         const auto reply = [&worker](BattleAnswer a) { worker.reply(a); };
@@ -904,6 +903,10 @@ public:
             return leave();
         }
         const TurnWorker::State state = wait_and_read(session_, *worker_);
+        if (state == TurnWorker::State::question &&
+            goes_elsewhere(worker_->question(), [this](BattleAnswer a) { worker_->reply(a); })) {
+            return ui::Transition::stay();
+        }
         if (state == TurnWorker::State::question) {
             const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
                                worker_->question().kind == BattleQuestion::Kind::speech ||
@@ -915,6 +918,10 @@ public:
             window_for(human_of(worker_->question()));
             stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             return question_screen();
+        }
+        if (state == TurnWorker::State::battle && fought_elsewhere(worker_->battle())) {
+            worker_->answer(std::nullopt, nullptr);
+            return ui::Transition::stay();
         }
         if (state == TurnWorker::State::battle) {
             stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
@@ -936,7 +943,9 @@ public:
             return ui::Transition::stay();
         }
         if (state == TurnWorker::State::council) {
-            backdrop_.reset();
+            if (!session_.guests || !session_.guests->waits()) {
+                backdrop_.reset();
+            }
             return council_screen();
         }
         std::string err = worker_->error();
@@ -1003,6 +1012,34 @@ private:
         }
         return next;
     }
+    // The question goes to whoever it is for at another computer (network play). True: the turn waits for that answer,
+    // or has it now. False: its window opens here.
+    bool goes_elsewhere(const BattleQuestion& q, const std::function<void(BattleAnswer)>& answers) {
+        TurnGuests* const guests = session_.guests.get();
+        if (guests == nullptr || worker_->pauses() == opens_here_) {
+            return false;
+        }
+        if (!guests->waits()) {  // it is new, or whoever was asked sits here now
+            if (!guests->takes(q)) {
+                opens_here_ = worker_->pauses();
+                return false;
+            }
+            window_for(-1);
+            backdrop_ = hand_over_screen(session_, -1);  // nobody's map while they decide
+        }
+        if (const auto said = guests->said()) {
+            answers(*said);
+        }
+        return true;
+    }
+    // Battles with somebody at another computer are calculated (the battle screen follows with step 9).
+    [[nodiscard]] bool fought_elsewhere(const sim::TacticalSetup& setup) const {
+        const auto elsewhere = [this](int side) {
+            return side >= 0 && session_.far_people.contains(static_cast<std::uint16_t>(side));
+        };
+        return elsewhere(setup.state.combat.attacker_player) || elsewhere(setup.state.combat.defender_player);
+    }
+
     // Remake with several humans at one computer: whose eyes the question is for; -1 = everybody may see it (a battle
     // of two humans, the notice that one attacks, the report). The list of all windows: docs/design/battle-save.md.
     [[nodiscard]] int human_of(const BattleQuestion& q) const {
@@ -1082,6 +1119,15 @@ private:
         constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
         if (meeting.players.u8(meeting.current, kEliminated) == 0 &&
             meeting.players.u8(meeting.current, kControl) == kHuman) {
+            const BattleQuestion asked{.kind = BattleQuestion::Kind::council,
+                                       .human = meeting.current,
+                                       .council = council_told(meeting, worker_->council_rules())};
+            if (goes_elsewhere(asked, [this](BattleAnswer a) {
+                    worker_->vote(a.first < 0 ? sim::kCouncilNobody
+                                              : sim::CouncilPlan{.vote = a.first, .answer = a.second});
+                })) {
+                return ui::Transition::stay();
+            }
             stop_run(session_, "the council", "Run stopped at the council.", "Durchlauf beim Rat angehalten.");
             auto screen = open_council_screen(session_, meeting, worker_->council_rules(),
                                               [w = worker_](sim::CouncilPlan plan) { w->vote(plan); });
@@ -1269,6 +1315,7 @@ private:
     std::shared_ptr<TurnWorker> worker_;
     int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
     bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
+    int opens_here_ = 0;      // the pause of the turn whose window opens at this computer (network play)
     ui::MapCamera camera_{};  // of the map in `backdrop_` when its human does not sit in the session
     std::unique_ptr<ui::Screen> backdrop_{};
 };
