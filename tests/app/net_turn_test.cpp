@@ -379,6 +379,9 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
             if (r.net.now - begin == 500) {
                 CHECK(host.takes(r.target()));
             }
+            if (r.net.now - begin == 60'000) {  // both wait for each other: the test ends and fails below
+                host.turn_over();
+            }
         };
         CHECK_FALSE(door.sit().has_value());
         CHECK(r.net.now - begin < 2000);  // he does not wait for the host, which waits for him
