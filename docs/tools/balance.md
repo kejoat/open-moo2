@@ -105,6 +105,10 @@ Every line is the same 1200 games (0 to 1199 of the list, 600 with a person), al
   With the original's rules all 1200 are the same.
 - **156 against 155** (played on 2026-12-29): 1198 of 1200 games the same to the last number with the recommended rules, and 1198 with the original's; people, production
   and research at turn 300 0.0 to -0.1 ±0.1. So the first line of the table holds for 156, too. What sends the four games another way was not looked for.
+- **`fix.diplomacy.council_memory` and `fix.invaders.waves_go_on`** (played on 2026-12-29 with the branch of #2281, with and without both, otherwise the recommended rules): over 300 turns all 600
+  games of computer empires and 583 of 600 with a person stay the same to the last number; people, production and research at turn 300 0.0 ±0.1. Over 1,000 turns (400 games) nothing changes up to
+  turn 600, then the invaders that go on take their toll of everybody: people of the computer empires -0.8 ±0.5 at turn 750, -2.2 ±0.8 at 900, -3.5 ±0.9 at 1,000, production there -3.4 ±1.0.
+  What the council's switch does for a person who gives gifts stands in [`rule-options.md`](../design/rule-options.md).
 - A game of the Remake without any switch went exactly like one of Classic without fixes in all 24 games compared (2 to 8 empires, 300 turns).
 
 **Not measured:** loading a game in the middle (so what `fix.invaders.tables_in_save` changes after a load), battles played by hand, a good player, talks a
