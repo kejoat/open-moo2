@@ -18,6 +18,7 @@
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -52,7 +53,8 @@ struct Game {
 };
 
 // Starts such a program on the synthetic galaxy save.
-void setup(Game& g, const std::string& name, bool classic = false) {
+// `real`: a data folder with the game's own pictures, for a test that opens a window.
+void setup(Game& g, const std::string& name, bool classic = false, const std::string& real = {}) {
     const auto data = test::make_galaxy_data(name + "-data", true);
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
@@ -77,7 +79,7 @@ void setup(Game& g, const std::string& name, bool classic = false) {
     const fs::path file = data / "SAVE1.GAM";
     REQUIRE(save::write_original_save_file(file, *parsed).has_value());
     g.options.load = file.string();
-    g.options.data_dir = data.string();
+    g.options.data_dir = real.empty() ? data.string() : real;
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
@@ -446,6 +448,26 @@ TEST_CASE("message log: a turn is recorded only where it is asked for; Classic k
     CHECK(game_bytes(on) == game_bytes(off));
     CHECK(game_bytes(on) == game_bytes(classic));
     CHECK(off.session.log.empty());
+}
+
+TEST_CASE("message log: the opened window lists no more than the number chosen (needs MOO2_LBX_DIR) (#2231)",
+          "[app][log][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Game g;
+    setup(g, "openmoo2-log-window", false, dir);
+    for (int i = 0; i < 120; ++i) {
+        g.session.log.add({EventKind::spy, i, EventPlace::none, 0, "news"});
+    }
+    g.session.comforts.log_keep = 100;
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+    REQUIRE(map != nullptr);
+    const ui::Transition opened = app::open_message_log(g.session, *map);
+    const auto* window = dynamic_cast<const ui::MessageLogScreen*>(opened.next.get());
+    REQUIRE(window != nullptr);
+    CHECK(window->shown().size() == 100);
 }
 
 TEST_CASE("message log: every human of a hot seat has a log of his own, saved per empire", "[app][log][hotseat]") {
