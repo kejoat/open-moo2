@@ -97,6 +97,7 @@ public:
     // A right click leaves here and explains nothing: Shift + Enter does nothing.
     [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     std::int32_t scroll_list(std::int32_t lines) override;
+    void shown_again() override { mouse_ = {-1, -1}; }  // a page over it has closed: the pointer is elsewhere
     void draw(Surface& surface) override;
 
     [[nodiscard]] std::size_t first_branch() const noexcept { return first_; }

@@ -95,6 +95,7 @@ public:
                const std::function<std::size_t(render::Point)>& place);
     // Another screen opens over the field and gets the release of the button (Screen::other_opens).
     void end_drag() noexcept { dragging_ = false; }
+    [[nodiscard]] bool dragging() const noexcept { return dragging_; }  // text is being marked with the mouse
     // The cursor goes to byte `at`; with `mark` the marking follows it.
     void put(const std::string& text, std::size_t at, bool mark);
 
