@@ -72,6 +72,11 @@ public:
     std::optional<std::int16_t> keep_design(int slot, const sim::DesignRecordBytes& before);
     // The same for the items of one code: the largest warship of simple battles (#2071).
     std::optional<std::int16_t> keep_item(std::int16_t item, const sim::DesignRecordBytes& before);
+    // An item with that code is in the queue, or a ship of it was made on this visit and taken out again (Classic).
+    [[nodiscard]] bool holds(std::int16_t code) const noexcept;
+    // Classic: the codes of the ships made on this visit before the new ship of `slot`, also those taken out again: its
+    // name counts them. Nothing for another item, and in the Remake, where the order of the list counts.
+    [[nodiscard]] std::optional<std::vector<std::int16_t>> made_before(int slot) const;
     // The designs changed while the queue is edited: what the ship list offers now.
     void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }
     // NO at the question of a special pop: the item is not added, but what the click would have ended ends: the picked
@@ -102,8 +107,9 @@ public:
     // BUY: the same, but the AUTO BUILD switch is kept for OK, and with the rule that gives ships back the refits
     // behind the first item, too: they wait for OK, so that CANCEL still leaves their ships alone.
     [[nodiscard]] sim::SetBuildQueue buy_command() const;
-    // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost.
-    // Nothing at all with the rule that gives them back.
+    // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost;
+    // no refits with the rule that gives them back. Classic also tells of the new ships that were made and are given
+    // up.
     [[nodiscard]] std::optional<sim::SetBuildQueue> cancel_command() const;
 
 private:
@@ -116,8 +122,13 @@ private:
     [[nodiscard]] bool bought_slot(int slot) const noexcept {
         return (bought_first() && slot == 0) || (repeat_locked_ && slot == 1);
     }
-    // The order with the items' real codes, and the designs that come along with them.
-    [[nodiscard]] sim::SetBuildQueue with_kept_designs(sim::SetBuildQueue order) const;
+    // The order with the items' real codes, and the designs that come along with them. `made`: beside the items, which
+    // click made them (made_). In Classic the clicks bring the designs.
+    using Made = std::array<int, sim::kQueueSlots>;
+    [[nodiscard]] sim::SetBuildQueue with_kept_designs(sim::SetBuildQueue order, const Made& made) const;
+    void note_made(int slot, std::int16_t code);  // the new ship of the slot took its record
+    void note_out(int slot);                      // the ship of the slot, chosen on this visit, gave it back
+    void drop_oldest_pair();
     void forget_refits();   // gives back the ships whose refit is not in the queue any more, if the rule says so
     void squish(int slot);  // removes the slot, later ones move up
     void defragment();
@@ -149,6 +160,17 @@ private:
         sim::DesignRecordBytes design{};
     };
     std::vector<KeptItem> kept_{};
+    // Classic: the clicks that took or freed a ship record, and which of them made the ship of a slot (counted among
+    // the `made` ones, -1 = none).
+    struct Click {
+        sim::ShipClick::Kind kind = sim::ShipClick::Kind::made;
+        std::int16_t code = 0;     // `made`: as in queue_
+        std::uint16_t number = 0;  // the others: ShipClick::number
+    };
+    static constexpr Made kNoneMade{-1, -1, -1, -1, -1, -1, -1};
+    bool at_click_ = false;
+    std::vector<Click> clicks_{};
+    Made made_ = kNoneMade;
     int picked_ = -1;
     bool repeat_mode_ = false;
 };

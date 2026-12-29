@@ -4999,6 +4999,8 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
     view->whole_moves = rule_option_on(session, "fix.ui.queue_moves");
     // In the Remake a support ship never stays in the slot of the largest class (#1813), so no click finds it there.
     view->largest_from_slot = view->largest_from_slot && largest_design_of(session) == sim::LargestDesign::original;
+    // A Classic game gives a new ship its number at the click, as 1.31 does; in the Remake the list decides (#2128).
+    view->ships_at_click = session.game_is_classic();
     view->real_build_time = rule_option_on(session, "fix.ui.build_time");
     view->blackout = view->blackout && view->real_build_time;
     if (rule_option_on(session, "opt.ui.refit_price_shown")) {
@@ -5051,7 +5053,7 @@ bool store_build_edits(Session& session, ui::BuildScreen& screen) {
     const sim::SetBuildQueue order = screen.editor().command();
     const save::Colony& colony = session.save->colonies[order.colony];
     constexpr std::size_t kAutobuildByte = 0x129;
-    if (order.refits.empty() && order.autobuild == (colony.raw[kAutobuildByte] != 0) &&
+    if (order.refits.empty() && order.clicks.empty() && order.autobuild == (colony.raw[kAutobuildByte] != 0) &&
         std::ranges::equal(order.items, std::span{colony.queue}.first(order.items.size()))) {
         return true;
     }

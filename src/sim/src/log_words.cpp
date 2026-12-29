@@ -3,6 +3,7 @@
 // Neutral words for the numbers in the log (log_words.hpp).
 #include "openmoo2/sim/log_words.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <type_traits>
@@ -79,7 +80,9 @@ std::string command_log_text(const Command& command) {
         return std::format("{} by {}, slot {}", design->filled ? "design-fill" : "design", player, design->slot);
     }
     if (const auto* queue = std::get_if<SetBuildQueue>(&command.order);
-        queue != nullptr && !(queue->refits.empty() && queue->kept.empty())) {
+        queue != nullptr &&
+        !(queue->refits.empty() && queue->kept.empty() &&
+          std::ranges::none_of(queue->clicks, [](const ShipClick& c) { return c.design.has_value(); }))) {
         return std::format("build-queue with refits or kept designs by {}, colony {}", player, queue->colony);
     }
     return to_text(command);
