@@ -49,6 +49,7 @@
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "switch_asks.hpp"
 #include "turn_box.hpp"
 
 namespace openmoo2::app {
@@ -1139,7 +1140,7 @@ private:
                             rule_option_on(session_, "fix.ui.right_button_after_load");
         run->comforts = &session_.comforts;
         run->shorten_names = session_.program_is_remake();
-        run->box_lights_weapons = !rule_option_on(session_, "fix.ui.refused_boarding_list");
+        run->box_lights_weapons = !boarding_list_fixed(session_);
         run->language = session_.language;
         run->in_turn = true;
         run->super_fast_rules = session_.game_is_classic();   // how the battle is calculated
