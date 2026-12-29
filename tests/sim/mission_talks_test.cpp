@@ -178,6 +178,33 @@ TEST_CASE("mission talks: a scene before the briefing waits first, and so does t
     CHECK(p.state.scenes[1] == WaitingScene{.scene = 1, .before = true});
 }
 
+TEST_CASE("mission talks: the variables of the briefing are those behind the last scene before it (#2365)", "[sim]") {
+    Mission mission = talks();
+    mission.variables = {{.max = 1}, {.max = 1}, {.max = 1}};
+    mission.triggers = {{.when = from_turn(1), .then = {flag(1)}}};
+    mission.first_scene = 0;
+    mission.at_start = {show(2)};
+    Play p{mission};
+    REQUIRE(p.answer(0, 0).empty());  // `again`
+    scene_heard(p.mission, p.state);
+    CHECK(p.state.briefed.empty());  // it still asks
+    REQUIRE(p.answer(0, 3).empty());
+    scene_heard(p.mission, p.state);
+    CHECK(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
+    scene_heard(p.mission, p.state);  // the one behind the briefing
+    (void)p.turn();
+    CHECK(p.state.variables == std::vector<std::int64_t>{1, 1, 1});
+    CHECK(p.state.briefed == std::vector<std::int64_t>{1, 0, 1});
+    CHECK(fits_mission(p.mission, p.state));
+    p.state.briefed.pop_back();
+    CHECK_FALSE(fits_mission(p.mission, p.state));
+    // Without a scene before the briefing nothing is kept.
+    mission.first_scene = -1;
+    Play plain{mission};
+    (void)plain.turn();
+    CHECK(plain.state.briefed.empty());
+}
+
 TEST_CASE("mission talks: a state that no play makes does not fit", "[sim]") {
     Play p{talks()};
     const auto fits = [&](WaitingScene scene) {
