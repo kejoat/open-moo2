@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/custom_race.hpp"
@@ -295,6 +297,14 @@ TEST_CASE("custom race: the budgets of the rule for the picks of an own race (#1
         c.clear();
         CHECK(c.picks_left(rules) == budget);
         CHECK(c.limits == race_limits_of(on));
+    }
+    // Every budget the window offers, each by its own id (#2317).
+    for (const auto& [id, picks] :
+         {std::pair{"opt.newgame.race_picks_0", 0}, std::pair{"opt.newgame.race_picks_5", 5},
+          std::pair{"opt.newgame.race_picks_15", 15}, std::pair{"opt.newgame.race_picks_20", 20},
+          std::pair{"opt.newgame.race_picks_25", 25}, std::pair{"opt.newgame.race_picks_30", 30}}) {
+        CAPTURE(id);
+        CHECK(chosen_race_picks(std::vector<std::string>{id}) == picks);
     }
     // More than 10 spent costs nothing; the score never falls below 100 %.
     // Two of them in a file changed by hand: the one the window shows, the first in the order of its clicks.

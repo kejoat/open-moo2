@@ -985,6 +985,15 @@ TEST_CASE("galaxy settings: the ids of the steps map to the generator options", 
     }
 }
 
+TEST_CASE("galaxy settings: the switches without steps reach their own option", "[galaxy][options]") {
+    const sim::GalaxyOptions holes = sim::galaxy_options_from({"opt.galaxy.no_black_holes"});
+    CHECK(holes.no_black_holes);
+    CHECK_FALSE(holes.no_splinter_worlds);
+    const sim::GalaxyOptions splinters = sim::galaxy_options_from({"opt.galaxy.no_splinter_worlds"});
+    CHECK(splinters.no_splinter_worlds);
+    CHECK_FALSE(splinters.no_black_holes);
+}
+
 TEST_CASE("galaxy settings: each step does what it says", "[galaxy][options]") {
     constexpr std::string_view kSize = "opt.galaxy.larger_planets", kMinerals = "opt.galaxy.richer_minerals",
                                kClimate = "opt.galaxy.friendlier_climates", kHomes = "opt.galaxy.five_planet_homes",
