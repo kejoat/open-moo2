@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The encyclopedia (#305, docs/design/encyclopedia.md) in the look of the original's dialogs: at the left a search
-// line, the areas and the pages of the chosen one, at the right the page with its picture, numbers, text and links.
-// It uses the whole canvas. It knows neither the game nor the player: the app hands in the book.
+// The encyclopedia (#305, docs/design/encyclopedia.md) in the look of the original's dialogs: the areas in a row at the
+// top, below it at the left a search line and the pages of the chosen area, then the page with its numbers and text. A
+// wide canvas has a third column with the picture and the links, a narrow one shows them on the page (#2411). It uses
+// the whole canvas. It knows neither the game nor the player: the app hands in the book.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -24,14 +26,22 @@ namespace openmoo2::ui {
 
 inline constexpr render::Size kBookLargest{1280, 720};
 
+// Pixels the words of the open book need. The numbers here stand for a book without letters.
+struct BookMeasures {
+    std::int32_t name = 170;  // the longest name of all areas, so the list is as wide in each of them
+    std::array<std::int32_t, kBookAreaCount> areas{70, 50, 60, 48, 36, 104, 64, 38};
+};
+
 // Where the parts stand on a canvas: more rows give longer lists and pages.
 struct EncyclopediaLayout {
     MetalPanel panel{};
+    std::array<render::Rect, kBookAreaCount> areas{};  // each word with half of the space beside it
+    std::int32_t rule_y = 0;                           // the line below them
     render::Rect search{};
-    render::Rect areas{};  // kBookAreaCount rows
-    render::Rect list{};   // the rows of the pages
-    render::Rect entry_bar{};
-    render::Rect page{};  // the page's rows
+    render::Rect entry_bar{};  // of the list, at its left
+    render::Rect list{};       // the rows of the pages
+    render::Rect page{};       // the page's rows
+    render::Rect side{};       // the picture and the links beside it, in the same rows; no width = on the page
     render::Rect page_bar{};
     render::Rect back{};
     render::Rect tree{};
@@ -39,7 +49,7 @@ struct EncyclopediaLayout {
     std::size_t list_rows = 0;
     std::size_t page_rows = 0;
 };
-[[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas) noexcept;
+[[nodiscard]] EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& words = {}) noexcept;
 inline constexpr std::int32_t kBookRow = 15;   // a row of the lists
 inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
@@ -104,7 +114,10 @@ public:
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
     [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
-    // The place of the link `n` of the shown page, when its row is in sight (known after a draw).
+    [[nodiscard]] const EncyclopediaLayout& layout() const noexcept { return layout_; }
+    // How many times as large as in the data the shown picture is (known after a draw).
+    [[nodiscard]] std::int32_t picture_factor() const noexcept { return picture_.factor; }
+    // The place of the link `n` of the shown page, when it is in sight (known after a draw).
     [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
     // The lines of the shown page's text as they are drawn (known after a draw).
     [[nodiscard]] std::vector<std::string> text_lines() const;
@@ -122,6 +135,12 @@ private:
         std::string first{};   // label of a fact, else the line
         std::string second{};  // value of a fact
         std::size_t link = 0;
+    };
+    // The page's picture as it is drawn: every pixel `factor` times as large.
+    struct Picture {
+        PixelImage image{};
+        std::int32_t factor = 1;
+        render::Point at{};  // with the page at its top
     };
     // The line of the search, empty before the first draw.
     [[nodiscard]] render::Rect search_field() const noexcept {
@@ -142,11 +161,19 @@ private:
     void next_part(bool back);
     bool step_part(int by);                                     // false = the arrow means something else here
     [[nodiscard]] std::optional<std::size_t> link_row() const;  // the row of the lit link, known after a draw
+    void measure();                                             // what the words of the book need
+    void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
+    std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
+    void draw_picture(Surface& surface) const;
+    static void draw_row(NativePainter& painter, const Row& row, render::Point at);
+    [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
+    // The links stand in the third column when there is one.
+    [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
+    [[nodiscard]] const render::Rect& link_column() const noexcept { return beside() ? layout_.side : layout_.page; }
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> link_at(render::Point at) const noexcept;
-    [[nodiscard]] render::Rect row_rect(std::size_t visible) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
     std::shared_ptr<const Book> book_;
@@ -156,6 +183,7 @@ private:
     std::function<Transition(std::shared_ptr<bool>)> tree_;
     std::shared_ptr<bool> closing_ = std::make_shared<bool>(false);
     bool over_tree_ = false;
+    BookMeasures measures_{};
     EncyclopediaLayout layout_;
     ButtonRow buttons_;
     ListScroller list_scroll_;
@@ -172,6 +200,8 @@ private:
     std::optional<std::size_t> page_{};
     std::vector<std::size_t> history_{};
     std::vector<Row> rows_{};
+    std::vector<Row> side_{};  // the third column
+    Picture picture_{};
     bool stale_ = true;  // the rows need laying out again
 };
 
