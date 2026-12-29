@@ -324,6 +324,7 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 
 - Every answer first moves the gift memory (+0x827, `remember_gift`): yes +1, no -1 (0x276E6). **Quirk of the exchange:** the routine looks at the
   number of the chosen line, so only the first technology of the list counts as a yes; every other line exchanges and is remembered as a no.
+  Repair in the Remake: `fix.diplomacy.exchange_is_yes` (#2278).
 - "Pleased" (0x1ABBE): a relation event of `rnd(13) + 11` and the counter of refusals (+0x71F) of both becomes 0.
 - 0x7C (war talk, `diplomacy.md`) is no request: one text and a click, no effect (*verified (oracle)* 2026-12-25).
 - **Statements with an effect when they are heard:** 0x30 to 0x33 end all treaties and the tribute, 0x39 and 0x3A start the war, 0x60 and 0x6B hand over what is queued. The routine names the **player** as the one who does it, so his standing takes the
