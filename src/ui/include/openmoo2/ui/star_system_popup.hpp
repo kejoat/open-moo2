@@ -309,6 +309,10 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // Classic: either button pulls the box aside by its title (#986).
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton /*button*/) const override {
+        return map_.movable && title().contains(at) ? PressUse::own : PressUse::waits;
+    }
     void press_lost() override {
         drag_.let_go();
         close_held_ = close_lit_ = false;
