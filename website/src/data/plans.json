@@ -58,6 +58,7 @@
 {"theme": "comfort", "issues": [308], "en": "Gamepad, Steam Deck and touch", "de": "Gamepad, Steam Deck und Touch"},
 {"theme": "comfort", "issues": [309], "en": "Achievements and challenges", "de": "Erfolge und Herausforderungen"},
 {"theme": "comfort", "issues": [439], "en": "Save and leave during a battle", "de": "Speichern und Beenden mitten im Kampf"},
+{"theme": "comfort", "issues": [2216], "en": "A box tells you how many spies left because your money ran out", "de": "Ein Fenster sagt dir, wie viele Spione gegangen sind, weil dein Geld ausging"},
 {"theme": "comfort", "issues": [437], "en": "Scroll the map at the edge of the window", "de": "Die Karte am Fensterrand verschieben"},
 {"theme": "comfort", "issues": [436, 466], "en": "More ways to sort the list of colonies", "de": "Mehr Möglichkeiten, die Kolonienliste zu sortieren"},
 {"theme": "comfort", "issues": [433], "en": "A question before you end a turn with something forgotten", "de": "Eine Nachfrage, bevor du einen Spielzug mit etwas Vergessenem beendest"},

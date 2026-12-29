@@ -62,6 +62,7 @@ Windows and in `~/.config/OpenMOO2` on Linux. In portable mode it is in the fold
 Press **Q** on a colony, its build screen or the colonies list. A build list is a named row of buildings that you can give
 to one or many colonies. Ships and spies cannot be in it.
 
+- Choose a list and press ASSIGN, or double-click it.
 - What a colony has or has ordered is left out.
 - What it cannot build yet waits and is ordered in the turn it becomes possible. What waits is forgotten when you lose
   the colony, also if you take it back.
@@ -130,7 +131,7 @@ Point at the lines below the attack window to read what was counted. A battle yo
 | More buttons below the map | on a window of 16:9 or wider the bar of the galaxy map also has DESIGN (ship design, like D) and CODEX (encyclopedia, like H); a right click explains them. Needs the encyclopedia | on | `map_buttons` |
 | Research: chance | the window of the research choice shows the chance of every project that can be finished with the next turn, beside its points | on | `research_chance` |
 | Message log | M: messages of the last turns, a click goes to the place | on | `message_log` |
-| Messages kept in the log | 100, 200, 500, 1000 or 2000; the oldest are dropped. In the file also any number from 50 to 2000 | 500 | `log_keep` |
+| Messages kept in the log | 100, 200, 500, 1000 or 2000; the oldest are dropped. In the file also any number from 50 to 2000. The window shows a smaller number at once, the log itself is cut with the next turn | 500 | `log_keep` |
 | Settlers in the summary | below the messages: your colonists on their way between two stars and the turn they arrive; also on the information screen (I). When settlers are lost on the way, the summary says so and why, in Classic too | on | `summary_settlers` |
 | Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
 | Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
@@ -152,7 +153,7 @@ These stand on the same page and are all **off** at first.
 | Map | turns a fleet will need that has not left yet | `overlay_order_turns` |
 | Map | how far your ships can go | `overlay_ship_range` |
 | Map | the area of every empire you know, in its colour; five styles: `soft` (soft areas), `hexagons`, `glow`, `corridors` (bands between neighbours, no routes), `dust` (no nebula, it slows no ship) | `overlay_areas` |
-| Map | a question mark at unexplored stars | `overlay_unexplored` |
+| Map | a question mark at unexplored stars, also at those whose name you know because an empire you have met lives there | `overlay_unexplored` |
 | Map | stars where a colony shrinks, is full or grows | `overlay_colony_state` |
 | Map | turns until the first colony of a star finishes what it builds; a red ! where one builds nothing | `overlay_production` |
 | Colonies list | population, limit and growth | `overlay_list_growth` |
