@@ -476,8 +476,12 @@ TEST_CASE("mods: the economy and the leaders go by the same numbers", "[mods][ru
     REQUIRE(tables != nullptr);
     CHECK(tables->economy.base_refund() == 15);
     CHECK(shipped()->economy.base_refund() == 100);
-    const auto state = save::to_turn_state(late_games().front().game, "game");
+    auto state = save::to_turn_state(late_games().front().game, "game");
     REQUIRE(state.has_value());
+    // The game's leaders have no hire value of their own, and a price of nothing would agree with every factor.
+    for (int leader = 0; leader < 4 * state->num_players; ++leader) {
+        state->leaders.w16(leader, 0x32, 100);
+    }
     sim::EconomyState economy;
     sim::LeaderState leaders;
     economy.players = leaders.players = state->players;
