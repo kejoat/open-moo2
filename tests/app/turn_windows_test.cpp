@@ -299,3 +299,116 @@ TEST_CASE("app: a new ship that goes on to another star stands in orbit until th
     CHECK(shown() == 1000 + to);
     CHECK(session.revision != revision);  // the map looks again
 }
+
+TEST_CASE("app: behind the windows of a turn Classic shows owners and foreign fleets as they were before (#1780)",
+          "[app][reports][classic]") {
+    app::Options options;
+    const auto data = test::make_galaxy_data("openmoo2-held-map");
+    const auto file = data / "SAVE1.GAM";
+    test::write_galaxy_file(file, test::loadable_galaxy_save_bytes());
+    options.load = file.string();
+    options.data_dir = data.string();
+    app::Session session;
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    session.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    REQUIRE(app::open_galaxy_map(options, session));
+    constexpr int kKind = 0x11, kOwner = 0x63, kMode = 0x64, kTrip = 0x65, kX = 0x67, kY = 0x69;
+    constexpr int kContact = 0x584, kBestScanner = 0x1B7, kKnown = 3;
+    session.viewer = 0;
+
+    // The first turn of a new game: a warship of empire 1 stands at star `at`. In the turn the viewer meets empire 1
+    // (step 41) and learns the best scanner (step 31), with `gain`.
+    int rival_home = -1;
+    int stars = 0;
+    const auto play = [&](int at, bool gain) {
+        auto game = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
+        REQUIRE(game.has_value());
+        auto state = save::to_turn_state(*game, "new");
+        REQUIRE(state.has_value());
+        stars = state->num_stars;
+        bool placed = false;
+        for (int s = 0; s < state->num_ships; ++s) {
+            const int owner = state->ships.u8(s, kOwner);
+            if (state->ships.u8(s, kKind) != 0) {  // no colony ship: no star asks whether to settle
+                state->ships.w8(s, kMode, 5);
+                state->ships.w16(s, kTrip, 0xFFFF);
+            } else if (owner == 1 && !placed) {
+                placed = true;
+                rival_home = state->ships.u16(s, kTrip);
+                state->ships.w16(s, kTrip, at);
+                state->ships.w16(s, kX, state->stars.u16(at, 0x0F));
+                state->ships.w16(s, kY, state->stars.u16(at, 0x11));
+            }
+        }
+        REQUIRE(placed);
+        REQUIRE_FALSE(save::apply_turn_state(*game, *state, "new"));
+        session.save = std::make_shared<const save::SaveFile>(std::move(*game));
+        sim::TurnHooks hooks;
+        // The computer empires keep their ships where they are.
+        hooks.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
+        hooks.replace[sim::kStepContactRecalc] = [gain](sim::TurnState& t) {
+            t.players.w8(0, kContact + 1, gain ? 1 : 0);
+        };
+        hooks.after_player_research = [gain](sim::TurnState& t, int player) {
+            if (gain && player == 0) {
+                t.players.w8(0, kBestScanner, kKnown);
+            }
+        };
+        const std::string error = app::end_turn(session, hooks);
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(app::turn_windows_wait(session));
+    };
+    // What the map screen of the program shows: the tone of the rival's home star, and whether his ship is in sight.
+    struct Seen {
+        sim::NameTone home = sim::NameTone::hidden;
+        bool ship = false;
+    };
+    const auto map_now = [&](int at) {
+        const auto map = app::build_galaxy_map(session, "map");
+        REQUIRE(map);
+        const auto& view = dynamic_cast<const ui::GalaxyMapScreen&>(**map).view();
+        return Seen{.home = view.stars.at(static_cast<std::size_t>(rival_home)).name_tone,
+                    .ship = std::ranges::any_of(view.fleets, [at](const sim::FleetSight& f) {
+                        return f.owner == 1 && static_cast<int>(f.star) == at;
+                    })};
+    };
+    // A star that only the best scanner reaches.
+    session.game_mode = save::SidecarMode::modern;
+    int far = -1;
+    play(0, false);
+    for (int star = 0; star < stars && far < 0; ++star) {
+        play(star, false);
+        const bool before = map_now(star).ship;
+        play(star, true);
+        if (!before && map_now(star).ship) {
+            far = star;
+        }
+    }
+    REQUIRE(far >= 0);
+
+    // The Remake shows both at once.
+    CHECK_FALSE(session.new_ships_unread.map);
+    CHECK(map_now(far).home == sim::NameTone::owner);
+
+    session.game_mode = save::SidecarMode::classic;
+    play(far, true);
+    REQUIRE(session.new_ships_unread.map);
+    Seen seen = map_now(far);
+    CHECK(seen.home != sim::NameTone::owner);
+    CHECK_FALSE(seen.ship);
+    app::finish_turn_windows(session);  // the last window is closed
+    CHECK_FALSE(session.new_ships_unread.map);
+    seen = map_now(far);
+    CHECK(seen.home == sim::NameTone::owner);
+    CHECK(seen.ship);
+
+    // Somebody has settled behind a window: the map looks at the game again at once.
+    play(far, true);
+    const auto revision = session.revision;
+    app::release_held_map(session);
+    CHECK(session.revision != revision);
+    CHECK(map_now(far).home == sim::NameTone::owner);
+    CHECK(map_now(far).ship);
+}

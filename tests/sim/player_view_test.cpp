@@ -5,6 +5,9 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 using namespace openmoo2;
 
@@ -54,6 +57,64 @@ TEST_CASE("player view: a star name needs an explored star or a colony of a know
     g.empires[0].known = 0b011;
     CHECK(sim::galaxy_view(g, 0, {}).stars[1].name_tone == sim::NameTone::owner);
     CHECK(sim::galaxy_view(g, 0, {}).stars[1].owner_colour == 6);
+}
+
+// #1780: Classic behind the windows of a turn.
+TEST_CASE("player view: a held map keeps the noted owners and foreign fleets", "[sim][view]") {
+    sim::GameState g;
+    g.empires = {{.colour = 4, .known = 0b0111}, {.colour = 6, .known = 0b0010}, {.colour = 2, .known = 0b0100}};
+    const auto star = [&](std::uint8_t explored, sim::PerEmpire<std::uint8_t> colonies) {
+        g.galaxy.stars.push_back({.name = "s",
+                                  .x = static_cast<std::uint16_t>(10 * g.galaxy.stars.size()),
+                                  .explored_by = explored,
+                                  .colonies = colonies});
+    };
+    star(0b001, {0, 1});     // 0: noted without an owner, explored: plain
+    star(0, {0, 1});         // 1: the same, not explored: no name
+    star(0, {0, 1, 1});      // 2: noted for empire 2, two empires there: his tone and both shares
+    star(0b001, {0, 1, 1});  // 3: noted without an owner, two empires there: plain, no shares
+    star(0b001, {0, 0, 0});  // 4: noted for empire 1, whose colony is gone: plain
+    star(0, {1});            // 5: noted for the viewer
+    auto held = std::make_shared<sim::HeldMap>();
+    held->owners = {sim::kNoOwner, sim::kNoOwner, 2, sim::kNoOwner, 1, 0};
+    sim::ViewOptions options;
+    options.held = held;
+    using sim::NameTone;
+    sim::GalaxyView v = sim::galaxy_view(g, 0, options);
+    CHECK(v.stars[0].name_tone == NameTone::plain);
+    CHECK(v.stars[1].name_tone == NameTone::hidden);
+    CHECK(v.stars[2].name_tone == NameTone::owner);
+    CHECK(v.stars[2].owner_colour == 2);
+    CHECK(v.stars[2].shares.size() == 2);
+    CHECK(v.stars[3].name_tone == NameTone::plain);
+    CHECK(v.stars[3].shares.empty());
+    CHECK(v.stars[4].name_tone == NameTone::plain);
+    CHECK(v.stars[5].name_tone == NameTone::owner);
+    CHECK(v.stars[5].owner_colour == 4);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[1].name_tone == NameTone::owner);  // without it: as it is
+    // A contact that was lost in the turn counts at once.
+    g.empires[0].known = 0b0001;
+    v = sim::galaxy_view(g, 0, options);
+    CHECK(v.stars[2].name_tone == NameTone::hidden);
+    // Who has come to know the whole galaxy sees the names he did not have in brackets, in the plain colour.
+    g.empires[0].galactic_lore = true;
+    v = sim::galaxy_view(g, 0, options);
+    CHECK(v.stars[1].name_tone == NameTone::plain);
+    CHECK(v.stars[1].foreign_unexplored);
+
+    // Ships of others: only those noted, by their slot; the viewer's own always.
+    const auto ship = [](std::uint8_t owner, std::uint16_t at, std::uint16_t slot) {
+        sim::Ship s{.owner = owner, .star_or_trip = at, .x = static_cast<std::uint16_t>(10 * at)};
+        s.slot = slot;
+        return s;
+    };
+    g.ships = {ship(0, 5, 3), ship(1, 5, 7), ship(2, 5, 9)};
+    CHECK(sim::galaxy_view(g, 0, options).fleets.size() == 3);  // nothing noted about ships
+    held->ships = std::vector<std::uint16_t>{9};
+    v = sim::galaxy_view(g, 0, options);
+    REQUIRE(v.fleets.size() == 2);
+    CHECK(v.fleets[0].owner == 0);
+    CHECK(v.fleets[1].owner == 2);
 }
 
 // #91: the original recomputes a star's owner for the viewer before drawing, so an unset owner byte (255) does not
