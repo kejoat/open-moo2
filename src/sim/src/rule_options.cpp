@@ -959,11 +959,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Forschungswahl der Computergegner",
      "1.31: when a computer player tries to catch up in research, it compares numbers that do not belong together and "
      "guesses the time with the first player's research. Fix: it compares technology levels and uses its own research. "
-     "This makes long games easier, above all on the hardest level: in our test games, after 300 turns the computer "
+     "This mostly makes long games easier, above all on the hardest level: in our test games, after 300 turns the "
+     "computer "
      "players had 6 % fewer people and 9 % less production.",
      "1.31: Will ein Computergegner in der Forschung aufholen, vergleicht er Zahlen, die nicht zusammengehören, und "
      "schätzt die Dauer mit der Forschung des ersten Spielers. Behoben: Er vergleicht Technologiestufen und nutzt die "
-     "eigene Forschung. Lange Partien werden dadurch leichter, vor allem auf der schwersten Stufe: In unseren "
+     "eigene Forschung. Lange Partien werden dadurch meist leichter, vor allem auf der schwersten Stufe: In unseren "
      "Testspielen hatten die Computergegner nach 300 Spielzügen 6 % weniger Einwohner und 9 % weniger Produktion."},
     {"fix.research.chain_self_loop", F, true, true, "No hang after a lucky research event",
      "Kein Hängen nach einem Glücksfall der Forschung",

@@ -10,12 +10,12 @@
 				2092
 			],
 			"does": {
-				"en": "Computer players choose their research by the right numbers. That makes them slower late in the game.",
-				"de": "Computergegner wählen ihre Forschung nach den richtigen Zahlen. Spät im Spiel macht sie das langsamer."
+				"en": "Computer players judge how long a technology takes by their own research, no longer by that of the first player, which is you in a game with one person. So they go for big technologies too early.",
+				"de": "Computergegner schätzen die Dauer einer Technologie nach ihrer eigenen Forschung, nicht mehr nach der des ersten Spielers, in einer Partie mit einem Spieler also nach deiner. Darum greifen sie zu früh nach großen Technologien."
 			},
 			"effect": {
-				"en": "Computer empires at turn 300: 6 % fewer people (±2), 9 % less production (±4), 9 % less research (±5). As the only repair: 9 % (±2), 16 % (±4) and 20 % (±5). No clear difference for your own empire.",
-				"de": "Computerreiche im Spielzug 300: 6 % weniger Einwohner (±2), 9 % weniger Produktion (±4), 9 % weniger Forschung (±5). Als einzige Korrektur: 9 % (±2), 16 % (±4) und 20 % (±5). Für dein eigenes Reich kein klarer Unterschied."
+				"en": "Computer empires at turn 300: 6 % fewer people (±2), 9 % less production (±4), 9 % less research (±5). As the only repair: 9 % (±2), 16 % (±4) and 20 % (±5). No clear difference for your own empire. This holds if you research about as much as a computer empire. If you research far more, the repair may even make the game harder; that is a conclusion, not measured.",
+				"de": "Computerreiche im Spielzug 300: 6 % weniger Einwohner (±2), 9 % weniger Produktion (±4), 9 % weniger Forschung (±5). Als einzige Korrektur: 9 % (±2), 16 % (±4) und 20 % (±5). Für dein eigenes Reich kein klarer Unterschied. Das gilt, wenn du etwa so viel forschst wie ein Computerreich. Forschst du weit mehr, macht die Korrektur das Spiel vielleicht sogar schwerer; das ist gefolgert, nicht gemessen."
 			},
 			"from": {
 				"en": "about turn 250",
@@ -38,12 +38,12 @@
 				2069
 			],
 			"does": {
-				"en": "A colony that has just finished an item no longer earns extra money in the same turn. Computer players lived on that money more than you.",
-				"de": "Eine Kolonie, die gerade etwas fertiggestellt hat, verdient im selben Spielzug kein zusätzliches Geld mehr. Computergegner lebten von diesem Geld mehr als du."
+				"en": "A colony whose build list has just run empty no longer earns extra money in the same turn. Computer players order one thing at a time, so they got it nearly every time.",
+				"de": "Eine Kolonie, deren Bauliste gerade leer geworden ist, verdient im selben Spielzug kein zusätzliches Geld mehr. Computergegner bestellen immer nur eines, sie bekamen es also fast jedes Mal."
 			},
 			"effect": {
-				"en": "Computer empires at turn 300: 5 % fewer people (±2), 11 % less production (±4), 11 % less research (±4). Their treasury holds 13 % less at turn 250 (±3). No clear difference for your own empire.",
-				"de": "Computerreiche im Spielzug 300: 5 % weniger Einwohner (±2), 11 % weniger Produktion (±4), 11 % weniger Forschung (±4). Ihre Kasse hat im Spielzug 250 13 % weniger (±3). Für dein eigenes Reich kein klarer Unterschied."
+				"en": "Computer empires at turn 300: 5 % fewer people (±2), 11 % less production (±4), 11 % less research (±4). Their treasury holds 13 % less at turn 250 (±3). If you build like them, you take in about 10 % less money (±5), without a clear difference in the size of your empire. With several items in your lists you lose nothing (read in the rules, not measured).",
+				"de": "Computerreiche im Spielzug 300: 5 % weniger Einwohner (±2), 11 % weniger Produktion (±4), 11 % weniger Forschung (±4). Ihre Kasse hat im Spielzug 250 13 % weniger (±3). Baust du wie sie, nimmst du etwa 10 % weniger Geld ein (±5), ohne klaren Unterschied in der Größe deines Reichs. Mit mehreren Aufträgen in deinen Listen verlierst du nichts (in den Regeln gelesen, nicht gemessen)."
 			},
 			"from": {
 				"en": "money from the start, production from about turn 100, people from about turn 150",
@@ -104,20 +104,20 @@
 				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
 			},
 			"effect": {
-				"en": "A person who gives every empire a small technology now and then was elected in 42 of 600 games instead of 4, and got 22 % of all votes in the council instead of 3 % (±3). A person who only said yes got 13 % instead of 9 % (±3) and was never elected. The size of all empires stays the same.",
-				"de": "Ein Spieler, der jedem Reich ab und zu eine kleine Technologie schenkt, wurde in 42 von 600 Partien gewählt statt in 4 und bekam im Rat 22 % aller Stimmen statt 3 % (±3). Ein Spieler, der nur Ja sagte, bekam 13 % statt 9 % (±3) und wurde nie gewählt. Die Größe aller Reiche bleibt gleich."
+				"en": "A person who gives every empire a small technology every ten turns was elected in 27 % of the councils in which they were a candidate (±7), instead of 1 %. Ten small ones right before the vote do the same. Without gifts: 12 % instead of 8 % (±6), which can be chance. The size of the computer empires stays the same.",
+				"de": "Ein Spieler, der jedem Reich alle zehn Spielzüge eine kleine Technologie schenkt, wurde in 27 % der Räte gewählt, in denen er Kandidat war (±7), statt in 1 %. Zehn kleine kurz vor der Wahl bewirken dasselbe. Ohne Geschenke: 12 % statt 8 % (±6), das kann Zufall sein. Die Größe der Computerreiche bleibt gleich."
 			},
 			"from": {
 				"en": "the first council",
 				"de": "der erste Rat"
 			},
 			"levels": {
-				"en": "All; weaker on the two hardest (elected in 12 of 240 games instead of 1, on the others in 30 of 360 instead of 3).",
-				"de": "Alle; schwächer auf den zwei schwersten (gewählt in 12 von 240 Partien statt in 1, auf den anderen in 30 von 360 statt in 3)."
+				"en": "All; weaker on the two hardest (about 15 %).",
+				"de": "Alle; schwächer auf den zwei schwersten (etwa 15 %)."
 			},
 			"basis": {
-				"en": "600 games of 300 turns with and without it, a gift about every ten turns; 400 games with a person who only says yes.",
-				"de": "600 Partien über 300 Spielzüge mit und ohne sie, etwa alle zehn Spielzüge ein Geschenk; 400 Partien mit einem Spieler, der nur Ja sagt."
+				"en": "600 games of 300 turns for each kind of person, with and without it.",
+				"de": "600 Partien über 300 Spielzüge für jede Art von Spieler, mit und ohne sie."
 			}
 		},
 		{
@@ -151,7 +151,7 @@
 		{
 			"id": "fix.invaders.waves_go_on",
 			"you": "harder",
-			"how": "model",
+			"how": "games",
 			"issues": [
 				2116
 			],
@@ -165,20 +165,20 @@
 				"de": "In sehr langen Partien greifen die Invasoren weiter an. Im Original bleiben sie einige tausend Spielzüge lang weg."
 			},
 			"effect": {
-				"en": "About every 30 to 50 turns another attack by up to four large ships, for everybody. Up to turn 300 nothing changes at all.",
-				"de": "Etwa alle 30 bis 50 Spielzüge ein weiterer Angriff mit bis zu vier großen Schiffen, für alle. Bis Spielzug 300 ändert sich gar nichts."
+				"en": "Computer empires: 2 % fewer people at turn 900 (±1), 3.5 % at turn 1,000 (±1). You lose about as much. Up to turn 600 nothing changes.",
+				"de": "Computerreiche: 2 % weniger Einwohner im Spielzug 900 (±1), 3,5 % im Spielzug 1.000 (±1). Du verlierst etwa gleich viel. Bis Spielzug 600 ändert sich nichts."
 			},
 			"from": {
-				"en": "turn 510 to 840 on the two hardest levels, 750 to 1,050 on the others",
-				"de": "Spielzug 510 bis 840 auf den zwei schwersten Stufen, 750 bis 1.050 auf den anderen"
+				"en": "turn 600 to 700 on the two hardest levels, after turn 800 on the others",
+				"de": "Spielzug 600 bis 700 auf den zwei schwersten Stufen, nach Spielzug 800 auf den anderen"
 			},
 			"levels": {
 				"en": "All.",
 				"de": "Alle."
 			},
 			"basis": {
-				"en": "Worked out with a model of the rules, not played to the end; 240 whole games of 300 turns were exactly alike.",
-				"de": "Mit einem Modell der Regeln berechnet, nicht zu Ende gespielt; 240 ganze Partien über 300 Spielzüge waren genau gleich."
+				"en": "400 games of 1,000 turns with and without it.",
+				"de": "400 Partien über 1.000 Spielzüge mit und ohne sie."
 			}
 		},
 		{
@@ -378,8 +378,8 @@
 				"de": "Alle."
 			},
 			"basis": {
-				"en": "Read in the rules, not measured.",
-				"de": "Aus den Regeln gelesen, nicht gemessen."
+				"en": "in the rules, not measured.",
+				"de": "in den Regeln, nicht gemessen."
 			}
 		},
 		{
@@ -406,8 +406,8 @@
 				"de": "Alle, mit taktischen Kämpfen."
 			},
 			"basis": {
-				"en": "Read in the rules, not measured.",
-				"de": "Aus den Regeln gelesen, nicht gemessen."
+				"en": "in the rules, not measured.",
+				"de": "in den Regeln, nicht gemessen."
 			}
 		}
 	]
