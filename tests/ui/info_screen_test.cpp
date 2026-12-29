@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "held_walk.hpp"
@@ -198,6 +199,29 @@ TEST_CASE("information screen: the reference opens categories and topics", "[ui]
     CHECK(screen.state().category == -1);
     screen.handle(click(100, 167));  // the page's button starts with the lists again
     CHECK(screen.state().topic == -1);
+}
+
+// Seen in the original (2026-12-29): the fields are 21 lines high and stand 20 apart, and the first one counts.
+TEST_CASE("information screen: the line two rows of the reference share is the upper one's (#2424)", "[ui][info]") {
+    ui::InfoScreen screen(view_on(ui::InfoPage::reference), hand_made_art());
+    for (const auto& [x, first] : {std::pair{300, 0}, std::pair{500, ui::kInfoTopicHover}}) {
+        CAPTURE(x);
+        for (const auto& [y, row] : {std::pair{98, 0}, std::pair{118, 0}, std::pair{119, 1}}) {
+            CAPTURE(y);
+            screen.handle(move(x, y));
+            CHECK(screen.state().hovered == first + row);
+        }
+    }
+    screen.handle(move(300, 97));
+    CHECK(screen.state().hovered == -1);
+    // An open category: 17 apart, 18 high.
+    screen.handle(click(300, 107));
+    REQUIRE(screen.state().category == 0);
+    for (const auto& [y, entry] : {std::pair{114, 1U}, std::pair{113, 0U}}) {
+        CAPTURE(y);
+        screen.handle(move(300, y));
+        CHECK(screen.state().chosen_entry == entry);
+    }
 }
 
 TEST_CASE("information screen: a too long entry of the reference stays in its column (#2140)", "[ui][info]") {

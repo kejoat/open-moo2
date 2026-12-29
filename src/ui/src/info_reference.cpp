@@ -339,7 +339,7 @@ void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
             const std::size_t page =
                 state.category_page * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
             const int hit = list_entry_at(category->entries, page, kListX + state.places.entries(columns) * column,
-                                          entry_width(state.places, columns), at);
+                                          entry_width(state.places, columns), at, 1);
             if (hit >= 0) {
                 state.chosen_entry = static_cast<std::size_t>(hit);
             }
@@ -351,7 +351,8 @@ void hover_reference(const InfoArt& art, InfoState& state, render::Point at) {
     if (row < 0) {
         return;
     }
-    const auto k = static_cast<std::size_t>(row / kRowPitch);
+    // Two rows share a line of pixels, which is the upper one's (#2424).
+    const auto k = static_cast<std::size_t>(std::max(row - 1, 0) / kRowPitch);
     const std::int32_t topics_x = kTopicX + state.places.half();
     if (at.x >= kCategoryX && at.x <= kCategoryX + kRowWidth + state.places.half() && k < reference.categories.size()) {
         state.hovered = static_cast<int>(k);

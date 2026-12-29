@@ -109,11 +109,12 @@ Moving the pointer over a row's name, pop icons, queue text or BUY button select
 | Click in row `r` | Field | What happens |
 |---|---|---|
 | name | x 12..101, y 35 + 31 r .. 65 + 31 r | opens the colony screen; with colonists in hand: sends them there, they keep their job |
-| pop icon | the three job columns, y from 34 + 31 r | picks colonists up; with colonists in hand: puts them down in this job |
-| queue text | x 512..597 | opens the build screen (screen 0x19); colonists in hand go back |
-| BUY | the button | buys ([`build-queue.md`](build-queue.md)) |
+| pop icon | the three job columns x 101..234, 236..376, 378..510, y 34 + 31 r .. 64 + 31 r | picks colonists up; with colonists in hand: puts them down in this job |
+| queue text | x 512..597, y as the name | opens the build screen (screen 0x19); colonists in hand go back |
+| BUY | the place of the row's button, whether it is drawn or not (from x 599, y 35, 65, 96, 128, 159, 190, 221, 251, 283, 314) | buys ([`build-queue.md`](build-queue.md)) |
 
-All ten rows react, also when the list is scrolled or sorted (*verified*).
+All ten rows react, also when the list is scrolled or sorted (*verified*). The fields are *verified* again 2026-12-29 from the table in the running game (#2424): in a job column the line of
+pixels between two rows belongs to the lower one, for pointing and for clicks, and between the columns (x 235, 377, 511, 598) nothing is pointed at. The Remake takes a whole row there.
 
 **Right click: help boxes** (*verified*). The screen sets a list of 22 help areas (records 513..533 and 500, the last area is the
 whole screen): [`help-areas.md`](help-areas.md), also for the look of the box.

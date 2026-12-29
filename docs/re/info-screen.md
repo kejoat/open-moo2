@@ -136,12 +136,13 @@ The Italian format of kind 15 names the spy before the empire, the others after 
 
 ## Reference
 
-Main page: two plates, categories at the left (heading message 10) and topics at the right (message 11), one every 20 pixels from y 100.
+Main page: two plates, categories at the left (heading message 10) and topics at the right (message 11), one every 20 pixels from y 100. Their click fields are x 221..411 and 421..611,
+y 98 + 20 k .. 118 + 20 k: neighbours share a line of pixels, and the upper one has it (*verified* 2026-12-29, the table of the fields read in the running game, #2424).
 
 - The categories are the E strings 660 .. 675 (one whose name starts with a digit or a lower character is skipped); category k lists the entries that entry k of the
   `HELP` archive names (records of 84 bytes). The topics are entry 15 of the archive.
 - **A topic** opens its text: title centred at y 67, text justified in 381 pixels from (224, 99).
-- **A category** opens a sorted list at the left (x 223, 17 pixels per line, 175 wide, with pages) and the chosen entry at the right: title (font 4, a centred
+- **A category** opens a sorted list at the left (x 223, 17 pixels per line, 175 wide, with pages; the fields y 96 + 17 k .. 113 + 17 k share their lines in the same way) and the chosen entry at the right: title (font 4, a centred
   block around y 128), text justified in 186 pixels from (422, 160).
 - The back button (386, 427) leads to the main page.
 
