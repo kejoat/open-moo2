@@ -13,6 +13,7 @@
 #include "book_look.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/book_buttons.hpp"
 #include "openmoo2/ui/text_input.hpp"
 #include "text_edit_draw.hpp"
@@ -384,6 +385,7 @@ void EncyclopediaScreen::look_at_hides() {
     } else {
         page_.reset();
         find_links();
+        find_turning();
         stale_ = true;
     }
 }
@@ -399,10 +401,33 @@ void EncyclopediaScreen::find_links() {
     }
 }
 
+void EncyclopediaScreen::set_turning(TurningSource source, std::function<bool()> moves) {
+    turning_source_ = std::move(source);
+    moves_ = std::move(moves);
+    find_turning();
+}
+
+// Only the open page has its frames in memory; it begins with the first one.
+void EncyclopediaScreen::find_turning() {
+    const int app = page_ ? book_->pages[*page_].turns : 0;
+    turning_ = app > 0 && turning_source_ ? turning_source_(app) : nullptr;
+    frame_ = 0;
+    stale_ = true;
+}
+
+std::optional<std::size_t> EncyclopediaScreen::turning_frame() const {
+    if (!turning_ || turning_->frames.empty()) {
+        return std::nullopt;
+    }
+    const bool still = access_look().calm || (moves_ && !moves_());
+    return still ? std::min(kStillFrame, turning_->frames.size() - 1) : frame_;
+}
+
 // Shows a page from its top and marks it in the list.
 void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
     find_links();
+    find_turning();
     if (part_ == BookPart::links) {  // those of the page before are gone
         part_ = BookPart::list;
     }
@@ -458,6 +483,9 @@ void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
 
 // Only the top screen ticks, so the flag reaches this window when the tree above has closed.
 Transition EncyclopediaScreen::tick() {
+    if (turning_ && !turning_->frames.empty() && clock_.tick()) {
+        frame_ = (frame_ + 1) % turning_->frames.size();
+    }
     if (over_tree_ || !*closing_) {
         return Transition::stay();
     }
@@ -787,15 +815,19 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
 // The picture on the page at its right edge, or in the third column in the middle and as large as the links leave room.
 std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_t below) {
     picture_ = {};
-    if (!page.picture) {
+    if (turning_) {
+        picture_.image = turning_->frames.front();  // for its size; the frame is chosen when it is drawn
+    } else if (page.picture) {
+        picture_.image = to_pixels(*page.picture);
+    } else {
         return 0;
     }
-    picture_.image = to_pixels(*page.picture);
     if (!beside()) {
         picture_.at = {layout_.page.x + layout_.page.w - picture_.image.size.w, layout_.page.y};
         return rows_of(picture_.image.size.h) + 1;
     }
-    const render::Rect seen = visible_part(picture_.image);
+    const render::Rect seen =
+        turning_ ? render::Rect{0, 0, picture_.image.size.w, picture_.image.size.h} : visible_part(picture_.image);
     if (seen.w == 0) {
         picture_ = {};
         return 0;
@@ -845,7 +877,9 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     // Beside the picture the lines are narrower.
     const std::int32_t room_beside =
-        p.picture && !beside() ? width - picture_.image.size.w + visible_part(picture_.image).x - kValueGap : width;
+        beside() || picture_.image.empty()
+            ? width
+            : width - picture_.image.size.w + (turning_ ? 0 : visible_part(picture_.image).x) - kValueGap;
     rows_.push_back({});
     for (const BookFact& fact : p.facts) {
         const std::int32_t room = room_beside - painter.line_width(book_look::kLabel, fact.label) - kValueGap;
@@ -971,17 +1005,26 @@ void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const 
 
 // The picture moves with the rows of the page; what leaves the page is cut off.
 void EncyclopediaScreen::draw_picture(Surface& surface) const {
-    const PixelImage& image = picture_.image;
+    const auto frame = turning_frame();
+    const PixelImage& image = frame ? turning_->frames[*frame] : picture_.image;
     const std::int32_t up = static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
-    const std::int32_t top = layout_.page.y;
-    const std::int32_t bottom = top + layout_.page.h;
-    for (std::int32_t y = 0; y < image.size.h; ++y) {
-        const std::int32_t from = std::max(picture_.at.y + y * picture_.factor - up, top);
-        const std::int32_t to = std::min(picture_.at.y + (y + 1) * picture_.factor - up, bottom);
-        for (std::int32_t x = 0; x < image.size.w && from < to; ++x) {
-            if (const std::int16_t colour = image.at(x, y); colour != PixelImage::kClear) {
-                surface.pixels().fill_rect({picture_.at.x + x * picture_.factor, from, picture_.factor, to - from},
-                                           static_cast<std::uint8_t>(colour));
+    const std::int32_t factor = picture_.factor;
+    render::Framebuffer8& s = surface.pixels();
+    const std::span<std::uint8_t> out = s.pixels();
+    const std::int32_t top = std::max(layout_.page.y, 0);
+    const std::int32_t bottom = std::min(layout_.page.y + layout_.page.h, s.height());
+    // Row by row into the frame buffer: a turning picture is drawn all the time.
+    for (std::int32_t y = std::max(picture_.at.y - up, top); y < bottom; ++y) {
+        const std::int32_t row = (y - picture_.at.y + up) / factor;
+        if (row >= image.size.h) {
+            break;
+        }
+        for (std::int32_t x = 0; x < image.size.w * factor; ++x) {
+            const std::int16_t colour = image.at(x / factor, row);
+            const std::int32_t column = picture_.at.x + x;
+            if (colour != PixelImage::kClear && column >= 0 && column < s.width()) {
+                out[static_cast<std::size_t>(y) * static_cast<std::size_t>(s.width()) +
+                    static_cast<std::size_t>(column)] = static_cast<std::uint8_t>(colour);
             }
         }
     }
@@ -1080,7 +1123,9 @@ void EncyclopediaScreen::draw(Surface& surface) {
     surface.clear_clip();
     surface.set_palette(art.palette);
     const BookPage* page = page_ ? &book_->pages[*page_] : nullptr;
-    if (page != nullptr && page->palette) {
+    if (turning_) {
+        surface.apply(turning_->palette);
+    } else if (page != nullptr && page->palette) {
         surface.apply(*page->palette);
     }
     surface.fill(0);

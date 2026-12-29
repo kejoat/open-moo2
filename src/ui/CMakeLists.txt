@@ -41,6 +41,7 @@ openmoo2_add_module(ui
         src/encyclopedia_book.cpp
         src/encyclopedia_screen.cpp
         src/tech_tree_screen.cpp
+        src/turning_picture.cpp
         src/note_screens.cpp
         src/text_edit.cpp
         src/text_edit_draw.cpp
