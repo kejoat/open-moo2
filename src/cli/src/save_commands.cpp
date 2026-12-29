@@ -570,6 +570,7 @@ std::string release_held_sales(save::SaveFile& game, const save::RemakeSave& s) 
     turn.movement = rules->movement;
     turn.leaders = rules->leaders;
     // Without the nebulae of the player's data: a trip through one is counted as if it were not there.
+    state->movement_shell.nebulae_asked = true;
     for (const save::ColonyBefore& c : game.before_orders.colonies) {
         sim::release_held_interdiction(*state, turn, c.slot);
     }
