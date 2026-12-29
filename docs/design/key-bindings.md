@@ -10,6 +10,7 @@ right click on a line gives the action the program's own keys back; Default does
 actions use on the same screen is marked with "!" and another colour, and the text below the list names the other
 action. The same for a key that hides a letter of a screen itself, such as S (SCRAP) on the fleets screen (#1298): the text names the
 screen. A key with Shift hides nothing, the letter alone still works there. The list never scrolls away from its mark (#1387). F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
+F1 on a settings page always explains the page, also when another action has the key: a quick save put on F1 does not save there (#2223).
 
 The arrows, Tab, Enter and Space also move and press the mark in a window, Shift + Enter explains it ([`play-without-mouse.md`](play-without-mouse.md)). An own key goes
 first: who has put an action on Tab or Space that works in such a window has the arrows and Enter left.
@@ -92,3 +93,4 @@ key_quick_save = none, none
 ```
 
 Names: a letter, a digit, `+ - , . /`, `F1` to `F9`, `Tab`, `Space`, each with `Shift+` if wanted, or `none`.
+A line with a third key is not understood: the start says so, and the line counts no more than any other wrong one.
