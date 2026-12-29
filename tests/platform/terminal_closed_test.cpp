@@ -78,5 +78,8 @@ TEST_CASE("closed console window: the game is asked to end, so that it is saved 
                   return e.type == platform::EventType::quit && e.by_system;
               }) == 1);
     }
+    // A second Ctrl+Break is left to Windows, which ends a program that hangs; the window's close still asks.
+    CHECK_FALSE(platform::console_asks_to_end(kBreak));
+    CHECK(platform::console_asks_to_end(kClose));
 }
 #endif

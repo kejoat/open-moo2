@@ -74,7 +74,8 @@ private:
 
 // Windows: what a signal of the console the program was started from does (the numbers of CTRL_CLOSE_EVENT and its
 // siblings). true = the closed window or Ctrl+Break asked the running program to end, as the system does, so the game
-// is saved (#2161). false = not ours: no program runs, another signal, or another system. Public for its test.
+// is saved (#2161). false = not ours: no program runs, another signal, another system, or a second Ctrl+Break (the
+// first one was not heard: Windows ends the program). Public for its test.
 [[nodiscard]] bool console_asks_to_end(std::uint32_t what);
 
 }  // namespace openmoo2::platform

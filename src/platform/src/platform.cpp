@@ -35,6 +35,11 @@ namespace {
 // Set while a Platform exists.
 std::atomic<bool> g_alive{false};
 
+#if defined(_WIN32)
+// Set by the first Ctrl+Break of this Platform (console_asks_to_end).
+std::atomic<bool> g_break_heard{false};
+#endif
+
 // SDL's packed version number as text.
 std::string version_text(int v) {
     return std::format("{}.{}.{}", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
@@ -135,6 +140,10 @@ bool console_asks_to_end(std::uint32_t what) {
     if ((what != CTRL_CLOSE_EVENT && what != CTRL_BREAK_EVENT) || !g_alive) {
         return false;
     }
+    // A second Ctrl+Break: the first one was not heard, so Windows ends the program that hangs.
+    if (what == CTRL_BREAK_EVENT && g_break_heard.exchange(true)) {
+        return false;
+    }
     SDL_Event quit{};
     quit.type = SDL_EVENT_QUIT;
     return SDL_PushEvent(&quit);
@@ -151,6 +160,9 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
         OPENMOO2_LOG_ERROR("platform", "a second Platform was created while one is alive (app={})", options.app_name);
         throw PlatformError("Platform", "", "only one openmoo2::platform::Platform may exist at a time");
     }
+#if defined(_WIN32)
+    g_break_heard = false;
+#endif
     // We use our own main(), not SDL_main.h.
     SDL_SetMainReady();
     SDL_SetLogOutputFunction(sdl_log_output, nullptr);

@@ -275,6 +275,10 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Running turns stops when your spies or those of others report something.",
     "# Running turns stops at a random event, a monster or a wave of invaders.",
     "# Running turns stops when the turn summary would open by itself.",
+    // Until #2163: they did not say to write the full path.
+    "# The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.",
+    "# The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir\n"
+    "# wins.",
 });
 
 }  // namespace
