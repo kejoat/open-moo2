@@ -1574,3 +1574,16 @@ TEST_CASE("colonies list screen: Classic takes colonists when the button is let 
         },
         {135, 110}, {60, 400});
 }
+
+// Seen in the original on 2026-12-29 (#2437): a bar follows a button that went down elsewhere.
+TEST_CASE("colonies list screen: Classic's bar takes a held button", "[ui][colonies][classic][clicks]") {
+    test::bar_takes_hold("bar",
+                         [](ui::ScreenStack& stack) {
+                             auto made =
+                                 std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr);
+                             const ui::ColoniesListScreen& s = *made;
+                             stack.push(std::move(made));
+                             return [&s] { return std::to_string(s.state().first); };
+                         },
+                         {60, 400}, {623, 100});
+}

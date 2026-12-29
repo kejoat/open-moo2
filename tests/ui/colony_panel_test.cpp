@@ -1203,3 +1203,24 @@ TEST_CASE("colony send box: Classic sends when the button is let go", "[ui][colo
                             },
                             {200, 65}, {100, 300});
 }
+
+// By the kind of its field; not looked at (#2437).
+TEST_CASE("colony send box: Classic's bar takes a held button", "[ui][colony][classic][clicks]") {
+    Clicked t("openmoo2-colony-send-bar");
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 12; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    test::bar_takes_hold("bar",
+                         [&](ui::ScreenStack& stack) {
+                             stack.push(std::make_unique<Box>());
+                             auto made = std::make_unique<ui::ColonySendBox>(
+                                 *art, rows, [](std::uint16_t) { return ui::Transition::stay(); });
+                             const ui::ColonySendBox& s = *made;
+                             stack.push(std::move(made));
+                             return [&s] { return std::to_string(s.first()); };
+                         },
+                         {100, 300}, {ui::kSendBarField.x + 5, ui::kSendBarField.y + 3});
+}

@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -785,4 +786,18 @@ TEST_CASE("leaders screen: a taller window puts the bar where its list is (#1920
         return screen.state().bar.position - screen.state().bar.track;
     };
     CHECK(scrolled({640, 480}, {640, 540}) == scrolled({640, 540}, {640, 540}));
+}
+
+// By the kind of its field; not looked at (#2437).
+TEST_CASE("leaders screen: Classic's bar takes a held button", "[ui][leaders][classic][clicks]") {
+    openmoo2::test::bar_takes_hold("bar",
+                                   [](ui::ScreenStack& stack) {
+                                       auto made = std::make_unique<ui::LeadersScreen>(view_of(100), art());
+                                       const ui::LeadersScreen& s = *made;
+                                       stack.push(std::move(made));
+                                       click(stack, press({ui::kLeaderShipTabAt.x + 5, 20}));
+                                       REQUIRE(s.state().page == 0);
+                                       return [&s] { return std::to_string(s.state().first_row); };
+                                   },
+                                   {5, 475}, {ui::kLeaderBarField.x + 5, 166});
 }

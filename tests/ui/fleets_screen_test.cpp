@@ -1080,3 +1080,18 @@ TEST_CASE("fleets screen: Classic's small map counts when the button is let go",
         CHECK(orders.size() == (classic ? 1U : 0U));
     }
 }
+
+// By the kind of its field; not looked at (#2437).
+TEST_CASE("fleets screen: Classic's bar takes a held button", "[ui][fleets][classic][clicks]") {
+    sim::FleetsView view = map_view();
+    view.icons = {icon(1, sim::FleetSpot::star_primary, 0)};
+    view.ships.assign(1, std::vector<sim::FleetsShip>(49, ship(0, 0, 1)));
+    test::bar_takes_hold("bar",
+                         [&view](ui::ScreenStack& stack) {
+                             auto made = std::make_unique<ui::FleetsScreen>(view, screen_art());
+                             const ui::FleetsScreen& s = *made;
+                             stack.push(std::move(made));
+                             return [&s] { return std::to_string(s.state().first_row); };
+                         },
+                         {5, 475}, {ui::kFleetsBarField.x + 5, ui::kFleetsBarField.y + 200});
+}

@@ -22,6 +22,7 @@
 #include <memory>
 #include <sstream>
 
+#include "click_parts.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -452,4 +453,25 @@ TEST_CASE("lost press: news (#1507)", "[ui][lost-press]") {
             return out;
         });
     }
+}
+
+// The studio sees the button while it is down and turns the page when it is let go (#2437).
+TEST_CASE("news: Classic turns the page when the button is let go", "[ui][news][classic][clicks]") {
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    auto made = std::make_unique<ui::NewsScreen>(two_stories(), true);
+    made->set_original_clicks(true);
+    const ui::NewsScreen& news = *made;
+    stack.push(std::move(made));
+    const auto wait = [&stack] {
+        for (int t = 0; t < 30; ++t) {
+            stack.tick();
+        }
+    };
+    wait();
+    test::mouse_part(stack, test::MouseType::mouse_down, {300, 200});
+    wait();
+    CHECK(news.state().page == 0);
+    test::mouse_part(stack, test::MouseType::mouse_up, {300, 200});
+    CHECK(news.state().page == 1);
 }

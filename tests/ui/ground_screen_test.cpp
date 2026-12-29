@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/ground.hpp"
@@ -314,4 +315,30 @@ TEST_CASE("ground screen: Italian data write the name of the troops before their
     CHECK(ui::troop_count_text(texts, 3, "Troops") == "3 Troops");
     texts.name_first = true;
     CHECK(ui::troop_count_text(texts, 3, "Troops") == "Troops: 3");
+}
+
+// Seen in the original on 2026-12-27: the press decides a running fight, the release of the next click leaves (#2437).
+TEST_CASE("ground screen: Classic's fight hears the press, its end the release", "[ui][ground][classic][clicks]") {
+    ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<openmoo2::test::Ground>());
+    auto art = std::make_shared<GroundArt>();
+    art->colony = std::make_shared<ColonyScreenArt>();
+    auto made = std::make_unique<GroundScreen>(
+        art, GroundTexts{}, std::array<std::vector<GroundLine>, 2>{}, make_fight(5, 12, 4),
+        [] { return Transition::pop(); }, [](const audio::EffectOrder&) {});
+    const GroundScreen& fight = *made;
+    stack.push(std::move(made));
+    const auto part = [&stack](InputEvent::Type type) { openmoo2::test::mouse_part(stack, type, {300, 200}); };
+    part(InputEvent::Type::mouse_down);
+    CHECK(fight.model().fast());
+    part(InputEvent::Type::mouse_up);
+    for (int t = 0; t < 120; ++t) {
+        stack.tick();
+    }
+    REQUIRE(fight.model().fight_over());
+    part(InputEvent::Type::mouse_down);
+    CHECK(stack.size() == 2);
+    part(InputEvent::Type::mouse_up);
+    CHECK(stack.size() == 1);
 }
