@@ -21,10 +21,9 @@ namespace {
 constexpr std::size_t kFont = 2;
 constexpr std::int32_t kPadX = 7;
 constexpr std::int32_t kPadY = 5;
-constexpr std::int32_t kPointerGap = 14;  // the box starts this far below the pointer's tip
-constexpr std::int32_t kEdge = 2;         // between a box and the picture's edge, or the thing it is about
-constexpr std::int32_t kMessageTop = 6;   // the message stands at the top edge: the buttons of windows are below
-constexpr std::int32_t kButtonBar = 58;   // the map's buttons and the frame below them stay free
+constexpr std::int32_t kEdge = 2;        // between a box and the picture's edge, or the thing it is about
+constexpr std::int32_t kMessageTop = 6;  // the message stands at the top edge: the buttons of windows are below
+constexpr std::int32_t kButtonBar = 58;  // the map's buttons and the frame below them stay free
 // The colours of the original's dark panels.
 constexpr formats::Vga6 kBack{4, 4, 7}, kDark{10, 11, 14}, kLight{34, 36, 42};
 constexpr formats::Vga6 kLetters{52, 54, 58}, kSoftEdge{26, 27, 31};
@@ -126,20 +125,14 @@ private:
 
 }  // namespace
 
-namespace {
-
-// How far below the tip a box starts, for a pointer of this size in percent: lower by what the 24 rows of the
-// original's picture grow. Our own arrow is never higher.
-std::int32_t pointer_gap(int pointer) noexcept {
+std::int32_t pointer_gap(int percent, std::int32_t arrow_rows) noexcept {
     constexpr std::int32_t kRows = 24;
-    return kPointerGap + std::max(0, kRows * (pointer - 100) / 100);
+    return std::max(kPointerGap + std::max(0, kRows * (percent - 100) / 100), arrow_rows);
 }
 
-}  // namespace
-
 // Where the hint box goes: below the pointer, above it near the bottom edge.
-render::Rect hint_rect(render::Size text, render::Point at, render::Size screen, int pointer) noexcept {
-    render::Rect box{at.x + 4, at.y + pointer_gap(pointer), text.w + 2 * kPadX, text.h + 2 * kPadY};
+render::Rect hint_rect(render::Size text, render::Point at, render::Size screen, std::int32_t gap) noexcept {
+    render::Rect box{at.x + 4, at.y + gap, text.w + 2 * kPadX, text.h + 2 * kPadY};
     if (box.y + box.h > screen.h - 2) {
         box.y = at.y - box.h - 4;  // above the pointer instead
     }
@@ -155,8 +148,7 @@ std::int32_t larger_hint(render::Size screen) noexcept {
 }
 
 HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about, render::Size screen,
-                        std::int32_t factor, int pointer) noexcept {
-    const std::int32_t gap = pointer_gap(pointer);
+                        std::int32_t factor, std::int32_t gap) noexcept {
     if (about.empty()) {
         about = {at.x, at.y, 1, 1};
     }
@@ -176,7 +168,7 @@ HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about,
             }
         }
     }
-    return {hint_rect(text, at, screen, pointer), 1};
+    return {hint_rect(text, at, screen, gap), 1};
 }
 
 HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
@@ -211,14 +203,14 @@ HintPlace on_whole(const HintPlace& place, const BoxScale& boxes) {
 
 // The hint at the pointer, and the message at the top.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
-               render::Rect about, std::int32_t factor, const BoxScale& boxes, int pointer) {
+               render::Rect about, std::int32_t factor, const BoxScale& boxes, std::int32_t gap) {
     const Hint hint(fonts, text);
     if (boxes.factor > 1) {
         at = boxes.to_box(at);
         about = about.empty() ? about : boxes.to_box(about);
     }
     hint.draw(surface,
-              on_whole(tooltip_place(hint.size(), at, about, boxes_picture(surface, boxes), factor, pointer), boxes));
+              on_whole(tooltip_place(hint.size(), at, about, boxes_picture(surface, boxes), factor, gap), boxes));
 }
 
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
@@ -335,13 +327,13 @@ render::Rect ComfortLayer::thing_at(render::Point at) const {
 }
 
 // Draws both over the screen.
-void ComfortLayer::draw(Surface& surface, const BoxScale& boxes, int pointer) const {
+void ComfortLayer::draw(Surface& surface, const BoxScale& boxes, std::int32_t gap) const {
     if (!fonts_) {
         return;
     }
     const std::int32_t factor = access_look().large_boxes ? larger_hint(boxes_picture(surface, boxes)) : 1;
     if (!tooltip_.empty()) {
-        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor, boxes, pointer);
+        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor, boxes, gap);
     }
     if (!message_.empty()) {
         draw_message(surface, *fonts_, message_, message_about_, factor, boxes);

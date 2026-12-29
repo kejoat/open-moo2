@@ -14,6 +14,7 @@
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/plain_arrow.hpp"
 
 using namespace openmoo2;
 
@@ -530,5 +531,15 @@ TEST_CASE("pointer size: the window gets an arrow of ours, and the system's agai
     CHECK(moved.news(32, 150) == 48);
     CHECK_FALSE(moved.news(32, 150));
     CHECK(moved.news(64, 150) == 96);
+    CHECK(moved.rows(540, 1080) == 32);  // 63 pixels, two for each dot
     CHECK(moved.news(64, 100) == 0);
+    CHECK(moved.rows(540, 1080) == 0);
+    CHECK(moved.news(96, 200) == 192);
+    CHECK(moved.rows(540, 1080) == 63);
+    // The arrow is not higher than that.
+    for (const std::int32_t side : {24, 48, 192, 256}) {
+        app::PointerSize one;
+        CHECK(one.news(side, 101).has_value());
+        CHECK(one.rows(1, 1) >= ui::plain_arrow(side).size.h);
+    }
 }
