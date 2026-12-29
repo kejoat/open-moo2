@@ -19,8 +19,13 @@
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
+
+bool system_question_side_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.system_question_side");
+}
 
 // See hotseat.hpp: the live colonies on purpose, not what is kept for the others (save/before_orders.hpp).
 int offered_colonists(const save::SaveFile& game, std::size_t owner, std::size_t star) {
@@ -387,7 +392,7 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
     };
     handlers.describe_system = [&session, other](std::int32_t number) {
         ui::AudienceSystem out = describe_system(session, session.viewer, static_cast<std::size_t>(number));
-        if (rule_option_on(session, "fix.ui.system_question_side")) {
+        if (system_question_side_fixed(session)) {
             auto scene = scene_of(session, other, session.viewer);
             if (scene) {
                 out.asks = std::move(scene->art);
