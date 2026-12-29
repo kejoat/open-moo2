@@ -117,9 +117,9 @@ Path part_to_take(Path at) {
     return at.size() < 2 || (at.size() == 2 && *list != "at_start") ? Path{} : at;
 }
 bool speaks_of_nothing(Fault fault) {
-    constexpr std::array kFaults{Fault::no_such_empire, Fault::no_such_place,    Fault::no_such_goal,
-                                 Fault::no_such_group,  Fault::no_such_design,   Fault::no_such_variable,
-                                 Fault::no_such_scene,  Fault::same_empire_twice};
+    constexpr std::array kFaults{Fault::no_such_empire, Fault::no_such_place,  Fault::no_such_goal,
+                                 Fault::no_such_group,  Fault::no_such_design, Fault::no_such_variable,
+                                 Fault::no_such_scene,  Fault::no_such_event,  Fault::same_empire_twice};
     return std::ranges::find(kFaults, fault) != kFaults.end();
 }
 

@@ -45,6 +45,11 @@ namespace openmoo2::editor::rule_parts {
 // An "all", "any" or "some" and nothing else that this program can change; "" = it is none.
 [[nodiscard]] std::string_view group_name(const JsonValue& v) noexcept;
 
+// Whether a path lies in number `i` of this list of the map: a goal or an event never waits for itself.
+[[nodiscard]] inline bool waits_in(const Path& part, std::string_view list, std::size_t i) {
+    return part.size() > 1 && part[0] == Step{std::string{list}} && part[1] == Step{i};
+}
+
 // Whether the part has nothing but what its form knows, with values a field can hold. `name` = "is" or "do".
 [[nodiscard]] bool fits(const JsonValue& part, const Form& form, std::string_view name);
 
