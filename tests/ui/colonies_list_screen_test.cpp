@@ -407,6 +407,32 @@ TEST_CASE("colonies list screen: hovering a row selects its colony, a click on i
     CHECK(opened == 102);
 }
 
+// Seen in the original (2026-12-29): in a job column the line of pixels between two rows belongs to the lower one.
+TEST_CASE("colonies list screen: the line between two rows is the lower one's in a job column (#2424)",
+          "[ui][colonies]") {
+    ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+    const ui::ColoniesListLayout& layout = screen.layout();
+    for (std::size_t row = 1; row < 10; ++row) {
+        const std::int32_t line = ui::kListFieldTop - 1 + ui::kListRowPitch * static_cast<std::int32_t>(row);
+        CAPTURE(row, line);
+        for (std::uint8_t job = 0; job < sim::kJobCount; ++job) {
+            const std::int32_t x = layout.pop_x[job] + 40;
+            CHECK(ui::list_row_at({x, line}, layout) == row);
+            CHECK(ui::list_row_at({x, line - 1}, layout) == row - 1);
+            CHECK(ui::list_job_field(row, job, layout).contains({x, line}));
+            screen.handle(mouse(ui::InputEvent::Type::mouse_move, x, line));
+            CHECK(screen.state().selected == static_cast<std::int32_t>(102 + row));
+        }
+        for (const std::int32_t x : {50, 550}) {  // the name and the build item
+            CHECK(ui::list_row_at({x, line}, layout) == row - 1);
+            CHECK(ui::list_row_at({x, line + 1}, layout) == row);
+            screen.handle(mouse(ui::InputEvent::Type::mouse_move, x, line));
+            CHECK(screen.state().selected == static_cast<std::int32_t>(101 + row));
+        }
+    }
+    CHECK_FALSE(ui::list_row_at({50, ui::kListFieldTop - 1}, layout).has_value());
+}
+
 TEST_CASE("colonies list screen: RETURN and Escape leave, the sort buttons and arrows are clickable",
           "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
