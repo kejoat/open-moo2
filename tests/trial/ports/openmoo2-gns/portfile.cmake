@@ -31,6 +31,7 @@ vcpkg_cmake_configure(
         -DBUILD_STATIC_LIB=ON
         -DBUILD_SHARED_LIB=OFF
         -DMSVC_CRT_STATIC=${static_crt}
+        -DProtobuf_USE_STATIC_LIBS=ON  # without it nothing links on Windows: it looks for protobuf in a DLL
         -DBUILD_TESTS=OFF
         -DBUILD_EXAMPLES=OFF
         -DBUILD_TOOLS=OFF
