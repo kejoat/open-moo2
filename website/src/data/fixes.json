@@ -1410,6 +1410,7 @@
 				"de": "Löscht die gekaufte Produktion, wenn eine Kolonie erobert wird oder ihre eroberten Leute sich erheben und gewinnen. Ein per Vertrag übergebenes System und die Kolonien eines Reichs, das sich einem anderen anschließt, behalten sie."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -2796,6 +2797,7 @@
 				"de": "Zählt die Spielzüge aller fremden Flotten im Flug neu, sobald die Kolonie zerstört ist. Der Flug selbst bleibt gleich."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -2852,6 +2854,7 @@
 				"de": "Schickt nur Schiffe los, die dein eigenes Reich gebaut hat."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -6211,6 +6214,7 @@
 				"de": "Zählt dieselbe Zahl gleich stark für dich: Ein Ja oder ein Geschenk macht die Stimme eines Reichs oft um 10 Prozentpunkte wahrscheinlicher, eine Ablehnung unwahrscheinlicher. Auf den zwei schwersten Stufen sind es 6 bis 7. Mehrere Geschenke hintereinander zählen zusammen."
 			},
 			"play": "yes",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -10242,6 +10246,7 @@
 				"de": "Die Basis bleibt mit ihrer Wiederholung in der Bauliste, bis jeder freie Planet und jeder eigene Außenposten beim Stern eine hat. Nur im Remake: Classic baut eine, wie das Original."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "none"
@@ -11511,6 +11516,7 @@
 				"de": "Zielwahl, Abstand, Vorgehen, Rückzug und Abwehr von Raketen nehmen die ganze Zahl. Bis 32.767 Schaden wird alles beurteilt wie bisher."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -11567,6 +11573,7 @@
 				"de": "Das Ziel, das ein Schiff schon hat, zählt zehnmal so viel, egal wie stark es ist. Schwächere Schiffe wählen wie bisher."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -12047,6 +12054,7 @@
 				"de": "Punkte, für die es nichts mehr zu kaufen gibt, zählen nicht. Vor diesem Spielzug ändert sich nichts."
 			},
 			"play": "only_then",
+			"difficulty": "shifts",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -14828,6 +14836,7 @@
 				"de": "Zählt jede Zeile der Liste als Ja. Tauschen mit diesem Reich wird für dich billiger. Es fragt seltener, und im Rat zählt es wie jedes andere Ja."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -15257,6 +15266,7 @@
 				"de": "Vermerkt für die Nachricht dein Reich und behält das System, bis es um ein anderes Streit gibt. Nur die Worte ändern sich."
 			},
 			"play": "no",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -15332,6 +15342,7 @@
 				"de": "Die Stimmung des Computerreichs ändert sich, wo immer es steht. Ein Bündnis mit dir endet nicht mehr wortlos. In den Krieg seines anderen Verbündeten gegen dich kann das Reich weiterhin eintreten, sagt es dann aber."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -15690,6 +15701,7 @@
 				"de": "Meldet die eine Technologie. Was du bekommst, bleibt gleich."
 			},
 			"play": "no",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -16167,6 +16179,7 @@
 				"de": "Eine Abwehr über 100 zählt wie 100, und die Zahlen beginnen nicht mehr bei 0. Wie bisher zählt die Abwehr nur mit mindestens einem Spion zu Hause. Sind alle anderen ebenso gut geschützt, werden die Spione trotzdem losgeschickt."
 			},
 			"play": "only_then",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
