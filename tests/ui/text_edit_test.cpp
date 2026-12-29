@@ -4,11 +4,13 @@
 // input.
 #include "openmoo2/ui/text_edit.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <random>
 
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/render/text.hpp"
 
 using namespace openmoo2;
 using ui::TextEdit;
