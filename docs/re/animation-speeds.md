@@ -38,7 +38,7 @@ the game's time). *static* = read in the code only.
 | box "choose the combat" (invade or bombard, planet turning) | 1 (3 runs, 1.00, 1.00, 1.07) | measured 2026-12-20 | 18.2 a second (as the popup over a beaten colony) |
 | audience (the hologram) | 2 (5 runs, every gap 2: 1.96, 2.00, 2.00, 2.00, 2.00) | measured 2026-12-20 | 9.1 a second (equal) |
 | council | 2 | measured before (#207, 28 snapshots) | 9.1 a second (equal) |
-| news studio | 2 | measured (#259: 9.1 pictures a second) | 9.1 a second (equal) |
+| news studio | 2 | measured (#259: 9.1 pictures a second); goes round without an end (*verified* 2026-12-29, #2407: 42 s without a click, a round of 30 pictures) | 9.1 a second, without an end (equal) |
 | invaders' room | 2 (109 gaps, every one 2) | measured 2026-12-24 | 9.1 a second (equal) |
 | command summary window (click on the ship panel) | 1 (3 x 145 in 145 ticks), nothing in it moves | measured | nothing moves |
 | ship design | 2 (3 x 91 in 182 ticks) | measured | pulse, cursor, lights and button repeat per pass (done, #277b) |

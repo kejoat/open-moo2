@@ -234,6 +234,24 @@ TEST_CASE("room: a window behind it takes its place, and leaving without a hook 
     CHECK(talk.stack.top()->name() == "room-news");
 }
 
+// The pictures of the studio and of the hall name their last one as the one to go on with (#2407).
+TEST_CASE("room: the studio and the hall go on after their last picture", "[ui]") {
+    for (const auto place : {ui::RoomPlace::news, ui::RoomPlace::council}) {
+        CAPTURE(static_cast<int>(place));
+        ui::RoomScreen screen(room(place, 4, 3), {{"", "A"}}, {});
+        std::vector<std::size_t> seen{screen.frame()};
+        for (int tick = 0; tick < 70; ++tick) {
+            (void)screen.tick();
+            if (screen.frame() != seen.back()) {
+                seen.push_back(screen.frame());
+            }
+        }
+        REQUIRE(seen.size() > 1);
+        seen.resize(std::min<std::size_t>(seen.size(), 10));
+        CHECK(seen == std::vector<std::size_t>{0, 1, 2, 3, 1, 2, 3, 1, 2, 3});
+    }
+}
+
 TEST_CASE("room: the animation goes round behind its entrance; without animations somebody is there", "[ui]") {
     // Two pictures of the entrance, then three of the speaker.
     ui::RoomScreen moving(room(ui::RoomPlace::invaders, 5, 2), {{"", "A"}}, {});
