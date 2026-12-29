@@ -8,7 +8,7 @@ In short:
 - One computer opens a game and calculates it. The others join it by its address and play one after the other, each with their own screens, language and settings.
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
 - Nobody can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait with a click.
-- **The library is still missing.** Step 4 (its trial, security check and report to the owner) has not been made. Lines between two computers have to be encrypted (S53), so until then a line only goes from one program to another **inside one computer**, for tests.
+- **The library is not in the game yet.** Step 4 has tried it out (#2457); whether it comes in is the owner's decision. Lines between two computers have to be encrypted (S53), so until then a line only goes from one program to another **inside one computer**, for tests.
   Pieces 1 to 5 need no library; piece 6 opens the home network.
 
 ## 1. What the player sees
@@ -20,11 +20,12 @@ English and German words and stands the larger letters. Words are examples.
 
 ```
  +------------------ GAME IN THE HOME NETWORK ------------------+
- |  Tell the others:   192.168.1.20 : 47624     code  KRTM      |
+ |  Tell the others:   192.168.1.20 : 47624                     |
  |                                                              |
- |  [banner] Anna       race A     here, at this computer       |
- |  [banner] Ben        race B     here              [REMOVE]   |
- |  [banner] free       race C     waits for somebody [MINE]    |
+ |  [banner] Anna   race A   here, at this computer             |
+ |  [banner] Ben    race B   here                    [REMOVE]   |
+ |  [banner] Cleo   race D   gone                    [NEW CODE] |
+ |  [banner] free   race C   code KRTM ABCD          [MINE]     |
  |           5 computer players                                 |
  |                                                              |
  |  Whoever joins sees this address, the names and races above  |
@@ -36,14 +37,15 @@ English and German words and stands the larger letters. Words are examples.
 ```
 
 - A seat is **free**, **here**, **gone** or **mine** (played at this computer, as in a hotseat game). BEGIN is dark while a seat is free.
-- Somebody new is only let in when the person at this computer says YES ("Ben wants to join"). Whoever had a seat before comes back without a question.
+- **Every free seat has a code of its own,** eight letters without I and O, made by the program. It leads to exactly that seat, so nobody chooses one, and nobody who knows one code can get at another seat. Reading it out is the consent; there is no further question.
+- The code disappears as soon as its person is in, and can change by itself after many wrong tries: the page asks for it in every frame. Whoever comes back needs none, their program has kept a secret. NEW CODE is for somebody who has lost it; it ends the old secret.
 - Until piece 5 the races are chosen at the deciding computer. From then on everybody chooses race, name and banner at their own one, with the pages the program has.
 
 **Join.** NETWORK, JOIN:
 
 ```
  +---------------------- JOIN A GAME ----------------------+
- |  Address  [192.168.1.20          ]   Code  [KRTM]       |
+ |  Address  [192.168.1.20          ]   Code [KRTM ABCD]   |
  |  Last ones:  192.168.1.20   Anna, turn 34               |
  |                                                         |
  |  The computer that opened the game calculates it and    |
@@ -52,14 +54,19 @@ English and German words and stands the larger letters. Words are examples.
  +---------------------------------------------------------+
 ```
 
+The field takes small letters, blanks and dashes; what cannot be a code is refused before anything is sent. For a game whose secret the program has kept, no code is asked for. After a wrong code the program does not try again by itself. When the processor lacks what the encryption needs, one sentence says so
+instead of both pages.
+
 Then the same room without the buttons of the other side. When it does not work, one sentence says why and what helps:
 
 | Reason | Sentence |
 |---|---|
 | nobody answers (15 s) | Nobody answers at this address. Is the game open there, and does the firewall let it through? |
-| wrong code | The code is not right. |
+| wrong code, also when the line broke just at the proof | The code is not right. |
+| too many wrong tries, or too many who knock | Too many tries. Please wait ten minutes. |
+| the line broke | The connection broke. |
 | another version, rules, mods | both versions, or each part that differs, named |
-| no seat is free, or the answer was NO | There is no seat for you in this game. |
+| the seat was taken back, or got a new code | There is no seat for you in this game. |
 | the same seat came from another computer | Your seat is now played at another computer. |
 
 **Playing.** Nothing new: the map, all screens, TURN. Talks with another person are dark and say so until step 8.
@@ -130,7 +137,7 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 | comes back while the old line still stands | the old line ends |
 | never comes back | the person at the deciding computer may play the seat (S186) or save and stop |
 
-**When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats. Of the secrets it keeps only a check number, so a save that is passed on gives nobody a seat. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a
+**When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats. The secrets of the seats are not in it: both ends need them for the proof, so each program keeps its own in a file beside its settings. A save that is passed on gives nobody a seat; when it goes on at another computer, the seats get new codes. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a
 question by itself.
 
 ## 3. Open points of the other pages
@@ -145,18 +152,19 @@ question by itself.
 | what each request costs | counted by what was measured: sitting down as ten, own lines as 25 | 1 |
 | which battle windows of others open at the deciding computer | only those in which a person who sits there takes part, as in the original's network game (read, not seen); S187 | 1 |
 | a place for whoever comes back when many strangers are at the door | the oldest without a right hello goes, not the new one | 1 |
-| a real source for the secrets | that of the operating system; a new secret at every sitting down, the old one counts until the new one has arrived | 2 |
-| the address of a line, for limits by address | `Connection` tells it: two without a seat for each address, five wrong codes end it for ten minutes | 2 |
+| a real source for the secrets | that of the operating system | 2 |
+| the interface of a line | why it ended, for the sentence on the page; `stop_listening()` says "nobody new comes in, whoever is there stays" | 2 |
+| limits by address | two lines without a proof for each address, five wrong codes end it for ten minutes, twenty for one code give the seat a new one. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
 | two programs side by side | hidden start options `--host PORT`, `--join ADDRESS`; 127.0.0.1 only | 2 |
 | windows of the questions at the guest, their numbers checked before they are shown; the console while waiting | troops, record and sides are compared with the copy; what does not fit is left out and logged | 3 |
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
 | the land behind it draws buildings of a colony that is not theirs | the kinds that window can draw, as yes or no, for this one colony | 3 |
 | the last person of a game sits elsewhere | the deciding computer goes on collecting their news as for several, until the game ends | 3 |
 | the deciding computer crashes while somebody sits at their turn | the news of the turn go into the save and come again | 4 |
-| the secrets in the save | their check numbers, a part of the Remake save | 4 |
+| the secrets for the next start | in a file beside the settings, at both ends, never in the save | 4 |
 | two values that live only in memory (row 8 of `network-steps.md`) | the switch for the first is on in every network game; the second goes into the save | 4 |
 | pages, a sentence for each reason, the secret kept for the next start | section 1; the last 16 games in a file beside the settings | 4, 5 |
-| the code proves both ends before lists and secrets go out | needs the library | 6 |
+| the code proves both ends before lists and secrets go out | tried out with step 4 (#2457): each line proves its seat, by the code the first time, by the secret later. `NetHost` puts the guest on that seat, not on the first free one; the 16 bytes it gives out today go | 6 |
 
 **Waits for later steps:** all at the same time (6); a time for the turn, the computer plays for somebody who is gone, the game moves to another computer (7); letters (8); battles by hand and bombs one by one (9); other homes, short codes for them, passing data on (10); a program that need not stay open (11);
 campaigns (13). Finding games in the home network without an address is not planned yet; it fits behind `Finder`.
@@ -174,7 +182,7 @@ Everything else on this page is a default of this plan, not a decision of the ow
 - **Only the home network.** It takes lines from private addresses only (those of home networks, and this computer). A switch in the room, off at every new game, opens it to others, with a sentence on what that means. The program asks no router to open a port.
 - **What others see** stands in the room before anybody can join: the address, names, races, settings. Nothing about the computer goes out ([`network-messages.md`](network-messages.md) section 4).
 - **Every message is checked as today,** and the new ones (room, choice of a race) get the same: a largest size, checked numbers, a place in the random tests.
-- **Limits:** eight lines without a seat, two for each address; as many seats as the game has people; sizes and requests as today; times as in section 2.
+- **Limits:** eight lines without a seat or a proof, two for each address; as many seats as the game has people; sizes and requests as today; times as in section 2.
 - **No new library without the owner's yes.** The code between two programs of one computer uses only what the operating system has, and refuses every address but 127.0.0.1. It is not made for more: it does not encrypt.
 - **Tests** listen on 127.0.0.1 with a port the system gives, so no window of the firewall opens.
 - Before players get it: a check by somebody who has not built it.
@@ -188,8 +196,8 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 | 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; every kind of question answered, late, never, over a cut; the same bytes as the hotseat game; a save while the turn waits for a guest; two threads under the sanitizer |
 | 2 | **A line between two programs of one computer,** the start options, the secrets | two real programs play a whole game | sockets on 127.0.0.1; two `--headless` programs, their game compared with the hotseat one; other addresses refused |
 | 3 | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit |
-| 4 | **The room, for a game that exists** (started or loaded): seats, YES to new ones, gone, play for them, close; seats in the save | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
+| 4 | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close; seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
 | 5 | **The page to join, reasons, own race** in the room | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
-| 6 | **The home network:** the library of step 4 behind `Connector`, the code proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; addresses from outside; a check by somebody else |
+| 6 | **The home network:** the library of step 4 behind `Connector`, a code for each seat that proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; addresses from outside; a check by somebody else |
 
-Piece 6 needs step 4 first, which can be made beside 1 to 5. Help, website and the notes for players come with 6, because nobody can use it before.
+Piece 6 needs the owner's yes to the library of step 4; 1 to 5 do not wait for it. Help, website and the notes for players come with 6, because nobody can use it before.
