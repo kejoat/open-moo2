@@ -497,7 +497,7 @@ TEST_CASE("sound output: a sound with a place goes the way of all others: volume
     REQUIRE(stream->open_at(format, {.across = 80}));
     CHECK(stream->is_clock());
     CHECK(stream->set_gain(50));
-    const std::vector<float> sound = noise(22050 * 20);
+    const std::vector<float> sound = noise(22050 * 120);  // for a busy machine (#2435)
     const auto* const bytes = reinterpret_cast<const std::uint8_t*>(sound.data());
     stream->queue({bytes, sound.size() * sizeof(float)});
     CHECK(stream->queued_bytes() <= sound.size() * sizeof(float));

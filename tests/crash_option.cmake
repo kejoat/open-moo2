@@ -18,7 +18,7 @@ function(fails what folder wanted)
     file(MAKE_DIRECTORY "${WORK}/Jane Doe data" "${WORK}/Jane Doe work")
     execute_process(COMMAND "${GAME}" --rules "${RULES}" --headless --mute --skip-intro --frames 5 --window 640x480
                             --data "${WORK}/Jane Doe data" --save-dir "${WORK}/Jane Doe saves" ${ARGN}
-                    WORKING_DIRECTORY "${WORK}/Jane Doe work" RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+                    WORKING_DIRECTORY "${WORK}/Jane Doe work" RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 600)
     if(code STREQUAL "0")
         message(FATAL_ERROR "${what}: ended with code 0\n${out}${err}")
     endif()

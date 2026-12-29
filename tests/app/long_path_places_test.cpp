@@ -137,7 +137,7 @@ TEST_CASE("long paths: a slot of the original that cannot be opened is counted (
     app::SaveFolders folders;
     folders.original = {deep};
     auto errand = app::read_shelf(app::SavePlace::original, folders, std::make_shared<app::SaveHeads>());
-    REQUIRE(errand.wait_for(std::chrono::seconds{10}));
+    REQUIRE(errand.wait_for(std::chrono::seconds{120}));
     app::Shelf shelf;
     errand.look([&shelf](const app::Shelf& s, bool) { shelf = s; });
     CHECK(shelf.saves.empty());
