@@ -93,7 +93,14 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
     for (std::size_t k = 0; k < kTacticalSwitchCount; ++k) {
         const auto& lamp = art.lamp[panel.switches.on[k] ? 1 : 0];
         if (lamp) {
-            surface.draw(*lamp, {kLampX + dx, y + kLampFirst + static_cast<std::int32_t>(k) * kLampRow});
+            const render::Point at{kLampX + dx, y + kLampFirst + static_cast<std::int32_t>(k) * kLampRow};
+            surface.draw(*lamp, at);
+            if (panel.switches.half_speed && static_cast<TacticalSwitch>(k) == TacticalSwitch::speed && art.lamp[1]) {
+                const render::Size size = art.lamp[1]->size;
+                surface.set_clip({at.x, at.y, at.x + size.w / 2 - 1, at.y + size.h - 1});
+                surface.draw(*art.lamp[1], at);
+                surface.clear_clip();
+            }
         }
     }
     if (panel.is_open()) {

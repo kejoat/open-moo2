@@ -681,8 +681,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Values: true or false. Default: false. Example: ship_initiative = true
 #ship_initiative = false
 
-## Fast animations in tactical battles, as the last battle left them.
-## Values: true or false. Default: false. Example: battle_fast = true
+## Fast animations in tactical battles, as the last battle left them. half = half as much faster, only in the
+## Remake (Classic then plays at the normal speed).
+## Values: true, half or false. Default: false. Example: battle_fast = true
 #battle_fast = false
 
 ## Your ships stop before a missile hits them. In Classic this also counts in battles fought with AUTO.

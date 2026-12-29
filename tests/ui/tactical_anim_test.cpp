@@ -433,7 +433,9 @@ struct Played {
 };
 
 // The computer fights an invented battle for both sides on the screen.
-Played play(std::string_view battle, bool animations, bool skip, std::int32_t canvas = 640) {
+enum class Pace : std::uint8_t { normal, half, fast };
+Played play(std::string_view battle, bool animations, bool skip, std::int32_t canvas = 640, Pace pace = Pace::normal,
+            bool independent = false) {
     const auto file = sim::parse_tactical_state(battle);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
@@ -444,6 +446,12 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     run->rules = &classic().tactical;
     run->wait_for_auto = true;
     run->animations = animations;
+    if (pace != Pace::normal || independent) {
+        run->options.screen_independent_rules = true;  // the fast animations change the battle without it
+        run->three_paces = true;
+        run->half_pace = pace == Pace::half;
+        run->state.super_fast = pace == Pace::fast ? 1 : 0;
+    }
     Played out;
     run->sound = [&out](const audio::EffectOrder& order) {
         ++out.sounds;
@@ -492,6 +500,22 @@ Played play(std::string_view battle, bool animations, bool skip, std::int32_t ca
     return out;
 }
 
+// The same battle at the three paces of the Remake (#2427): one end, and a length between the two of the original.
+void same_end_at_every_pace(std::string_view battle) {
+    const Played normal = play(battle, true, false, 640, Pace::normal, true);
+    const Played half = play(battle, true, false, 640, Pace::half);
+    const Played fast = play(battle, true, false, 640, Pace::fast);
+    const auto rules = [](std::string text) {  // but for the word of the switch itself
+        const std::size_t from = text.find("value super_fast ");
+        return from == std::string::npos ? text : text.erase(from, text.find('\n', from) - from + 1);
+    };
+    CHECK(half.state == normal.state);
+    CHECK(rules(half.state) == rules(fast.state));
+    CHECK(half.rounds == fast.rounds);
+    CHECK(half.ticks >= fast.ticks);
+    CHECK(half.ticks <= normal.ticks);
+}
+
 // Plays a battle three times; as it is with the animations on.
 Played same_end(std::string_view battle) {
     const Played off = play(battle, false, false);
@@ -520,6 +544,7 @@ Played same_end(std::string_view battle) {
 TEST_CASE("tactical screen: a battle ends the same way with its animations on, off and skipped", "[ui][tactical]") {
     for (const auto& battle : sim::tactical_cases::kBattles) {
         CHECK(same_end(battle.state).animated);
+        same_end_at_every_pace(battle.state);
     }
 }
 

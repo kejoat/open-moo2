@@ -423,3 +423,19 @@ pixels; `anim` lines in the file of `OPENMOO2_TACTICAL_CASES`). Result (2026-12-
 - Some shields begin with the picture that covers the whole ship for one frame when the beam is already over: the original reads the
   entry before the first one of its list (an undefined value). Not copied.
 - Network games, and the fast speed option outside the special devices: *static* only.
+
+## The pace between (#2427, Remake only)
+
+The Remake's switch of the fast animations has a third place, on the options panel (its lamp is lit on the left side, a tooltip names the place) and on the settings page. It shortens what the original's fast animations
+shorten, by half as many pictures, and leaves alone what they leave alone (beams, the towing beam, the web, waits):
+
+| | normal | between | fast |
+|---|---|---|---|
+| flight of a ship, steps of 2 pixels | every one | every second | every sixth |
+| launch of a stack | every one | 2 of 3 | every third |
+| explosions, a ship that breaks up, special devices, cloak, teleporter | every one | 3 of 4 | every second |
+| retreat | every one | 2 of 3 | every third |
+| bombs on their way, pixels a picture | 6 | 8 | 12 |
+
+Of a flight exactly half as much would be 7 of 12 steps; every second one lets the ship move evenly. The battle is always played as at the normal speed: the word of the original's switch stays 0, only
+the listener is told less (`TacticalBattle::show_half_pace`, `sim::shown_at_half_pace`, `TacticalPlayer::next_picture`). So this pace never changes a battle, also without `fix.combat.screen_independent_rules`.
