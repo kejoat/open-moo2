@@ -682,6 +682,39 @@ TEST_CASE("mod choice: a folder of the mods with too long a path is not called m
     CHECK(shelf.not_all.de.find("zu lang") != std::string::npos);
 }
 
+TEST_CASE("mod choice: a mod with too long a path stays on the player's list (#2150)", "[app][mods]") {
+    for (const bool folder : {true, false}) {
+        INFO(folder);
+        Player p;
+        const std::size_t have = p.root.native().size() + 1;
+        if (have >= 200) {
+            SKIP("the temporary folder is too deep for this case");
+        }
+        const std::string name = folder ? "one" : "one.ommod";
+        if (folder) {
+            write_folder(p.root / name, mod_files("test.one", R"("council.interval": 20)"));
+        } else {
+            p.add(name, mod_files("test.one", R"("council.interval": 20)"));
+        }
+        p.session.mods = {p.entry(name)};
+        const std::vector<std::string> wished = p.session.mods;
+        REQUIRE(app::take_mods(p.options, p.session).empty());
+        // The folder of the mods stays short; the mod file, or mod.json in the mod's folder, passes the limit.
+        const std::string deep = std::string(256 - have, 'a') + (folder ? "" : ".ommod");
+        fs::rename(p.root / name, test::past_the_limit(p.root / deep));
+        {
+            const LongPathsAssumedOff off;
+            for (int game = 0; game < 2; ++game) {
+                const std::string told = app::take_mods(p.options, p.session);
+                INFO(told);
+                CHECK(told.find("the path of a mod is too long") != std::string::npos);
+                CHECK(p.session.mods == wished);
+            }
+        }
+        fs::remove_all(test::past_the_limit(p.root / deep));
+    }
+}
+
 TEST_CASE("mod choice: a mod for a newer OpenMOO2 says so and stays switched on (#1728)", "[app][mods]") {
     Player p;
     p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)", {}, "1.0.0", R"("needs_game": "99.0.0")"));

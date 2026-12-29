@@ -152,7 +152,8 @@ std::string first_start_warning(const Options& options, const std::filesystem::p
         return settings_refused_import_text(content::from_utf8(options.settings_fault), language);
     }
     std::string warning = state == content::DataState::no_data
-                              ? data_folder_import_text(data_dir, options.data_dir_from_config, language)
+                              ? data_folder_import_text(data_dir, options.data_dir_from_config, language,
+                                                        options.presentation != Presentation::classic)
                               : std::string{};
     const auto add = [&warning](const std::string& text) { warning += (warning.empty() ? "" : "\n") + text; };
     std::error_code ec;

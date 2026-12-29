@@ -86,6 +86,14 @@ Said too_long_words() {
                                 "der Pfad des Ordners der Mods ist zu lang für dieses System"};
 }
 
+// One mod in the folder has too long a path (#2150).
+Said mod_too_long_words() {
+    return kNamesAreText ? Said{"the path of a mod is too long for this Windows",
+                                "der Pfad eines Mods ist zu lang für dieses Windows"}
+                         : Said{"the path of a mod is too long for this system",
+                                "der Pfad eines Mods ist zu lang für dieses System"};
+}
+
 // Files with the ending of a mod and folders with a mod.json, by name. Links are not followed. `named`: the player has
 // named the folder, so one that is not there is on a drive that is not connected.
 InFolder files_in(const std::filesystem::path& folder, bool named) {
@@ -109,6 +117,13 @@ InFolder files_in(const std::filesystem::path& folder, bool named) {
         // numbers, stand in the list with their mistake: else the player would look for them in vain.
         const bool file = kind == std::filesystem::file_type::regular && name &&
                           (has_ending(*name, format.ending) || has_ending(*name, kZippedEnding));
+        // Windows calls such a one, or what is in it, "not there", and it would be struck off the player's list.
+        if (name && ((file && path_too_long(it->path(), kShortFilePath)) ||
+                     (kind == std::filesystem::file_type::directory &&
+                      path_too_long(it->path() / std::string{format.main_file}, kShortFilePath)))) {
+            found.not_all = mod_too_long_words();
+            continue;
+        }
         const bool made_here = kind == std::filesystem::file_type::directory && name &&
                                (may_be_there(it->path() / std::string{format.main_file}) ||
                                 may_be_there(it->path() / (std::string{format.main_file} + ".txt")) ||
@@ -1035,6 +1050,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
             ? std::format("{}. {}",
                           is_german(session) ? "Der Pfad des Ordners der Mods ist zu lang"
                                              : "The path of the folder of the mods is too long",
+                          long_path_advice(session.language))
+        : shelf->not_all.en == mod_too_long_words().en
+            ? std::format("{}. {}",
+                          is_german(session) ? "Der Pfad eines Mods ist zu lang" : "The path of a mod is too long",
                           long_path_advice(session.language))
         : !shelf->not_all.en.empty()
             ? (is_german(session)
