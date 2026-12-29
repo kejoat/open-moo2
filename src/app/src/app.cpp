@@ -7182,7 +7182,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             tutorial.draw(surface);
             guide.draw(surface);
             test_bar.draw(surface);
-            comforts.draw(surface);
+            // Dots of the boxes over the window's height: a tooltip begins below our own arrow (#2425).
+            const std::int32_t dots = p.logical.h / std::max(stack.box_scale().factor, 1);
+            comforts.draw(surface, own_pointer() ? 0 : pointer_size.rows(dots, p.dest.h));
         };
         // A window nobody sees gets no picture at all (#1852): time, music, the sound of a film and the turns went on
         // above. Only a picture a test run asks for is still drawn.
