@@ -57,6 +57,7 @@ void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNew
 [[nodiscard]] std::string lost_planet_words(Session& session, const std::string& report);
 // Such a line begins with this sign; and whether a text is one. No other box goes to another computer.
 inline constexpr char kLostPlanetMark = '\x01';
+inline constexpr std::size_t kLostPlanetHead = 5;  // characters before the names: "<mark><0|1>|<digit>|"
 [[nodiscard]] bool is_lost_planet_box(std::string_view report) noexcept;
 // Several humans at one computer: keeps the empires that left the game in the turn just ended, and the colonies that
 // went with their star, for every human of `next` until he sits down. Nothing in Classic.

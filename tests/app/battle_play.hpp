@@ -127,8 +127,10 @@ struct Game {
 };
 
 inline std::unique_ptr<Game> open(const fs::path& save, const std::string& data, save::SidecarMode mode,
-                                  const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder) {
+                                  const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder,
+                                  DataLanguage language = DataLanguage::automatic) {
     auto g = std::make_unique<Game>();
+    g->session.data_language = language;
     g->options.load = content::to_utf8(save);
     g->options.data_dir = data;
     g->session.rules = rules;

@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -644,6 +646,9 @@ CommandResult run_convert(const CommandContext& ctx) {
     if (!state) {
         return failure("remake-" + std::string{save::to_string(state.error().code)}, state.error().message);
     }
+    // The original's fonts have nothing above 0x7E: a letter of a game that went on with other data (#2149).
+    const DataLanguage letters = remake->names_language.value_or(DataLanguage::english);
+    save::change_names(*state, [letters](std::string_view name) { return render::name_for_original(name, letters); });
     const bool with_sidecar = !remake->meta.rules_hash.empty();
     std::string warnings;
     if (with_sidecar && !overwrite && fs::exists(save::sidecar_path(out_path), ec)) {

@@ -2,8 +2,18 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/data_names.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -17,6 +27,93 @@ DataLanguage names_language(const Session& session) {
 // A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
     return render::font_text_to_utf8(codes, names_language(session));
+}
+
+std::optional<DataLanguage> names_written(const Session& session) {
+    if (session.game_is_classic()) {
+        return std::nullopt;
+    }
+    return session.names_in ? session.names_in : session.assets ? std::optional{names_language(session)} : std::nullopt;
+}
+
+std::optional<DataLanguage> names_in_save(const save::Sidecar& beside) {
+    if (beside.names_language || beside.replay.empty()) {
+        return beside.names_language;
+    }
+    // A save from before the mark, or one an older program has played on with.
+    const auto read = parse_replay(beside.replay);
+    if (!read) {
+        return std::nullopt;  // the recorder says why
+    }
+    const std::uint32_t language = read->record.language;
+    const bool one = std::ranges::all_of(read->record.entries, [language](const ReplayEntry& e) {
+        const auto part = e.kind == ReplayEntry::Kind::program ? parse_replay_part(e.data) : std::nullopt;
+        return !part || part->language == language;
+    });
+    return one && language < kDataLanguages ? std::optional{static_cast<DataLanguage>(language)} : std::nullopt;
+}
+
+void turn_names(save::SaveFile& game, DataLanguage from, DataLanguage to) {
+    if (from != to) {
+        save::change_names(game, [from, to](std::string_view name) { return render::turned_name(name, from, to); });
+    }
+}
+
+void turn_scouts(std::span<Scout> scouts, const save::SaveFile& game, DataLanguage from, DataLanguage to) {
+    for (Scout& scout : scouts) {
+        if (scout.ship < game.ships.size() && scout_name(game.ships[scout.ship].name) == scout.name) {
+            scout.name = scout_name(render::turned_name(game.ships[scout.ship].name, from, to));
+        }
+    }
+}
+
+std::string turned_report(const std::string& report, DataLanguage from, DataLanguage to) {
+    if (!is_lost_planet_box(report)) {
+        return render::turned_name(report, from, to);
+    }
+    // Its bars are none of a name; the last one is a bar only in a save from before #2217.
+    std::string names = report.substr(kLostPlanetHead);
+    if (names.find('_') == std::string::npos) {
+        names[names.find('|')] = '_';
+    }
+    return report.substr(0, kLostPlanetHead) + render::turned_name(names, from, to);
+}
+
+void turn_loaded_game(Session& session, save::SaveFile& game) {
+    const DataLanguage to = names_language(session);
+    if (!session.names_in || !session.assets || session.program_is_classic()) {
+        return;
+    }
+    const DataLanguage from = *session.names_in;
+    session.names_in.reset();
+    if (from == to) {
+        return;
+    }
+    turn_scouts(session.scouts, game, from, to);
+    turn_names(game, from, to);
+    for (WaitingWindows& w : session.loaded_windows) {
+        for (ui::NewsStory& story : w.news) {
+            story.intro = render::turned_name(story.intro, from, to);
+            story.text = render::turned_name(story.text, from, to);
+        }
+        for (std::vector<std::string>* boxes : {&w.reports, &w.notices}) {
+            for (std::string& box : *boxes) {
+                box = turned_report(box, from, to);
+            }
+        }
+    }
+    OPENMOO2_LOG_INFO("app", "the names of the game are in the letters of the data language {}, now in those of {}",
+                      data_language_word(from).code, data_language_word(to).code);
+}
+
+std::string shown_name(std::string name, const std::optional<save::Sidecar>& beside,
+                       std::optional<DataLanguage> shown) {
+    return shown && beside && beside->names_language ? render::turned_name(name, *beside->names_language, *shown)
+                                                     : std::move(name);
+}
+
+std::optional<DataLanguage> names_shown(const Session& session) {
+    return session.assets && session.program_is_remake() ? std::optional{names_language(session)} : std::nullopt;
 }
 
 // The data's language, else the one of the program.

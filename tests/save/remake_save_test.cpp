@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 
 #include "../test_tmp.hpp"
@@ -106,14 +107,15 @@ std::size_t find_section(const Bytes& b, std::string_view tag) {
     return 0;
 }
 
-// The file with another value in the line `turns` of its section GAME.
-Bytes with_turns_line(const Bytes& b, std::string_view value) {
+// The file with another value in the line `turns` (or another `key`) of its section GAME.
+Bytes with_turns_line(const Bytes& b, std::string_view value, const std::string& key = "turns") {
     const std::size_t at = find_section(b, "GAME") + 8;
     const std::size_t size = b[at - 4] | (static_cast<std::size_t>(b[at - 3]) << 8);  // a small section
     std::string text(b.begin() + static_cast<std::ptrdiff_t>(at), b.begin() + static_cast<std::ptrdiff_t>(at + size));
-    const std::size_t line = text.find("\nturns ");
+    const std::size_t line = text.find("\n" + key + " ");
     REQUIRE(line != std::string::npos);
-    text.replace(line + 7, text.find('\n', line + 1) - line - 7, value);
+    const std::size_t from = line + key.size() + 2;
+    text.replace(from, text.find('\n', from) - from, value);
     Bytes out(b.begin(), b.begin() + static_cast<std::ptrdiff_t>(at));
     out[at - 4] = static_cast<std::uint8_t>(text.size() & 0xFF);
     out[at - 3] = static_cast<std::uint8_t>(text.size() >> 8);
@@ -264,6 +266,43 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     for (const char* bad : {"", "x 1", "9 ", "9 x", "9 1 2", " 9"}) {
         INFO("turns [" << bad << "]");
         CHECK_FALSE(parse_remake_save(with_turns_line(bytes, bad), "s.omsave").has_value());
+    }
+}
+
+TEST_CASE("remake save: the language of the names holds for the date beside it (#2149)", "[save][remake][names]") {
+    const auto game = parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(game.has_value());
+    Sidecar beside = settings();
+    const auto of = [&] {
+        const auto made = from_original_save(*game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        REQUIRE(made.has_value());
+        return *made;
+    };
+    // A save without it is written as before.
+    const std::string key = "\nnames ";
+    CHECK(std::ranges::search(serialized(of()), key).empty());
+    beside.names_language = DataLanguage::french;
+    const RemakeSave saved = of();
+    const std::uint32_t date = saved.stardate_x10;
+    const Bytes bytes = serialized(saved);
+    CHECK(with_turns_line(bytes, std::format("fr {}", date), "names") == bytes);
+    // An older program keeps the line and plays on, perhaps with other data; a language of tomorrow says nothing.
+    for (const auto& [line, said] : std::vector<std::pair<std::string, std::optional<DataLanguage>>>{
+             {std::format("fr {}", date), DataLanguage::french},
+             {std::format("de {}", date), DataLanguage::german},
+             {std::format("de {}", date + 10), std::nullopt},
+             {std::format("auto {}", date), std::nullopt},
+             {std::format("pl {}", date), std::nullopt}}) {
+        INFO(line);
+        const auto read = parse_remake_save(with_turns_line(bytes, line, "names"), "s.omsave");
+        REQUIRE(read.has_value());
+        CHECK(read->names_language == said);
+        CHECK(remake_settings_sidecar(*read).names_language == said);
+        CHECK(to_game_save(*read).value() == to_game_save(saved).value());
+    }
+    for (const char* bad : {"", "fr", "fr x", "fr "}) {
+        INFO("names [" << bad << "]");
+        CHECK_FALSE(parse_remake_save(with_turns_line(bytes, bad, "names"), "s.omsave").has_value());
     }
 }
 

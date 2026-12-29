@@ -14,6 +14,7 @@
 
 #include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/pack.hpp"
 #include "openmoo2/core/version.hpp"
@@ -673,6 +674,9 @@ void ReplayRecorder::take_over(const Session& session) {
 void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
     save::SaveFile game = *session.save;
     (void)save::mend_links(game, false);  // the file as it was read may name what is not there; nobody plays that
+    if (session.names_in) {               // and has its names in the signs of other data (#2149)
+        turn_names(game, *session.names_in, names_language(session));
+    }
     const ReplayBytes image = replay_image(game);
     here.start = replay_patch(ReplayBytes(image.size(), 0), image);
     if (session.invader_prices) {

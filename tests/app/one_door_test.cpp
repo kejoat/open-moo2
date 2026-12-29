@@ -27,6 +27,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
@@ -277,7 +278,7 @@ TEST_CASE("one door: the marks of the screens reach the game (#1722)", "[app][on
     guest.door->mark(guest, {.kind = app::ScreenMark::Kind::home_star, .name = "Our star"});
     CHECK(guest.save->stars[home].name == "Our star");
     t.same("after the name of the home star");
-    for (const std::string& odd : {std::string{}, std::string{"\x01"}, std::string{"\xE4"}, std::string(15, 'a')}) {
+    for (const std::string& odd : {std::string{}, std::string{"\x01"}, std::string{"\x7F"}, std::string(15, 'a')}) {
         guest.door->mark(guest, {.kind = app::ScreenMark::Kind::home_star, .name = odd});
         CHECK(guest.save->stars[home].name == "Our star");  // the rule of an order that renames
     }
@@ -340,6 +341,54 @@ TEST_CASE("one door: exploring ships and waiting build items (#1722)", "[app][on
         t.end_seat(1);
     }
     CHECK(orders > 0);
+}
+
+// Each program has the names in the signs of its own data: the copy comes turned over, his orders go back turned.
+TEST_CASE("one door: a person with data of another language sees and gives the same names (#2149)",
+          "[app][one-door][names]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-letters");
+    fs::copy_file(data / "ESTRINGS.LBX", data / "ESTRGERM.LBX");
+    fs::copy_file(data / "HESTRNGS.LBX", data / "HGSTRNGS.LBX");
+    TwoTables t(data, 2, {1});
+    const auto speaks = [](app::Session& s, DataLanguage language) {
+        s.files->choose_language(language);
+        app::open_assets(s);
+        REQUIRE(app::names_language(s) == language);
+    };
+    speaks(*t.one, DataLanguage::english);
+    speaks(*t.host, DataLanguage::english);
+    speaks(t.player(1), DataLanguage::german);
+    t.sit(0);
+    t.end_seat(0);
+    {
+        auto next = std::make_shared<save::SaveFile>(*t.host->save);
+        next->players[1].leader = "No#1 M\xFCll";
+        t.host->save = std::move(next);
+    }
+    app::Session& guest = t.player(1);
+    REQUIRE(app::sit_down_far(guest).empty());
+    CHECK(app::data_name(guest, guest.save->players[1].leader) == "No#1 Müll");
+    const auto ship = std::ranges::find_if(
+        guest.save->ships, [](const save::Ship& s) { return s.owner == 1 && s.mode == 0 && s.raw[kShipKind] == 0; });
+    REQUIRE(ship != guest.save->ships.end());
+    const auto his = static_cast<std::uint16_t>(ship - guest.save->ships.begin());
+    const std::uint16_t of_game = save::ship_of_game(t.host->person_numbers.at(1), his).value();
+    REQUIRE(app::issue_command(guest, {.player = 1, .order = sim::RenameShip{.ship = his, .name = "B[r"}}).ok());
+    CHECK(guest.save->ships[his].name == "B[r");
+    CHECK(app::data_name(*t.host, t.host->save->ships[of_game].name) == "Bär");
+    // His star, and a ship that explores: its mark is made of the name.
+    const auto& mine = guest.save->players[1].raw;
+    const std::size_t home = guest.save->planets[static_cast<std::size_t>(mine[0x29] | (mine[0x2A] << 8))].star;
+    guest.door->mark(guest, {.kind = app::ScreenMark::Kind::home_star, .name = "{l"});
+    CHECK(guest.save->stars[home].name == "{l");
+    CHECK(app::data_name(*t.host, t.host->save->stars[home].name) == "Öl");
+    guest.scouts = {{.empire = 1, .ship = his, .name = scout_name("B[r")}};
+    guest.door->keep(guest);
+    REQUIRE(t.host->scouts.size() == 1);
+    CHECK(t.host->scouts[0].ship == of_game);
+    CHECK(t.host->scouts[0].name == scout_name(t.host->save->ships[of_game].name));
+    guest.door->keep(guest);  // the copy's lines come back in his signs
+    CHECK(guest.scouts[0].name == scout_name(guest.save->ships[his].name));
 }
 
 // The numbers go into the save of the game, and whoever comes back after loading finds the same ones.

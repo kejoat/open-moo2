@@ -67,6 +67,8 @@ struct ReadSave {
 // its companion file; one that another program holds, or that was written a moment ago, is never remembered.
 class SaveHeads {
 public:
+    // `names`: the language of the open data, for the names of saves of another one (names_shown).
+    explicit SaveHeads(std::optional<DataLanguage> names = std::nullopt) : names_(names) {}
     [[nodiscard]] ReadSave read(const std::filesystem::path& file);
     // For tests: called before a file is read, as if the drive took its time.
     void set_delay(std::function<void()> delay) { delay_ = std::move(delay); }
@@ -79,6 +81,7 @@ private:
         friend bool operator==(const Stamp&, const Stamp&) = default;
     };
     [[nodiscard]] static Stamp stamp_of(const std::filesystem::path& file);
+    std::optional<DataLanguage> names_{};
     mutable std::mutex mutex_{};
     std::map<std::filesystem::path, std::pair<Stamp, ReadSave>> known_{};
     std::size_t read_ = 0;

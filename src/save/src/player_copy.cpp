@@ -1050,7 +1050,7 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
                                   map_notes, build_waits, scouts, person_numbers, turn, windows, before_orders, replay,
                                   campaign_run, campaign_map, campaign_files, invader_prices, own_rules,
-                                  turn_calculation, kept, unknown, from_newer] = sidecar;
+                                  turn_calculation, names_language, kept, unknown, from_newer] = sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;
@@ -1065,6 +1065,7 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     out.mods = mods;
     out.own_rules = own_rules;
     out.turn_calculation = turn_calculation;
+    out.names_language = names_language;
     out.from_newer = from_newer;
     // Lines without a mark are the only person's; an empire that has fallen or is the computer's has none.
     const auto seats = living_seats(game);

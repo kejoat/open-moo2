@@ -584,7 +584,7 @@ private:
 
 std::unique_ptr<ui::LoadHost> make_load_host(const Options& options, Session& session, bool several, bool over_menu) {
     if (!session.save_heads) {
-        session.save_heads = std::make_shared<SaveHeads>();
+        session.save_heads = std::make_shared<SaveHeads>(names_shown(session));
     }
     return std::make_unique<ShelfHost>(options, session, several, over_menu);
 }

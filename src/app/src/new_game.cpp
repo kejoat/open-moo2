@@ -17,6 +17,7 @@
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -238,6 +239,11 @@ std::optional<sim::LastRace> last_custom_race(Session& session) {
         session.file_notices.add(FileNotice::Kind::race_damaged, session.last_race_file);
         return std::nullopt;
     }
+    // The name was typed with data of another language perhaps (#2149).
+    if (const auto here = names_shown(session); here && race->letters) {
+        race->name = render::turned_name(race->name, *race->letters, *here);
+    }
+    race->letters.reset();
     session.last_race = std::move(*race);
     return session.last_race;
 }
@@ -250,7 +256,9 @@ void keep_custom_race(Session& session, const sim::LastRace& race) {
     }
     std::error_code ec;
     std::filesystem::create_directories(session.last_race_file.parent_path(), ec);
-    const std::string text = sim::to_text(race);
+    sim::LastRace kept = race;
+    kept.letters = names_shown(session);
+    const std::string text = sim::to_text(kept);
     if (const auto problem = openmoo2::replace_file(session.last_race_file, openmoo2::bytes_of(text))) {
         OPENMOO2_LOG_WARN("app", "last custom race: '{}': {}", log::path_str(session.last_race_file),
                           file_problem_text(*problem, text.size()));

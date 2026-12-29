@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/save.hpp"
@@ -139,6 +140,7 @@ struct RemakeSave {
     std::string description{};           // UTF-8
     std::string invader_prices{};        // the invaders' tables (is_invader_prices), empty = the rule values (#223)
     std::uint32_t turn_calculation = 0;  // `turns`: Sidecar::turn_calculation
+    std::optional<DataLanguage> names_language{};  // `names`: Sidecar::names_language
     std::vector<std::pair<std::string, std::string>> game_unknown{};
     // RAND
     std::string generator{std::string{kRemakeGenerator}};
