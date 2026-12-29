@@ -874,20 +874,25 @@ Without it ten worthless ones, given right before a council, make a sure vote (`
 - **Where diplomacy counts a technology:** (1) a gift: one step of the memory of answers and gifts whatever it is worth, and a mood that rises by its tier against the giver's best tier; (2) the council, through both;
   (3) an exchange a person proposes: the mood always rises the same; its list is made by worth and through the memory; (4) a yes to a request: one step; (5) a demand: its worth is taken off already.
 - **The empire's own rating** is the one its research uses to choose (`Research::tech_value`: kind, tier, what it has of that kind, what its rivals have, its character).
-- **A small technology** is worth less than a quarter of the best one the empire could begin to research now, by that rating (`Diplomacy::small_technology`), so the measure grows with the empire. When nothing is
-  left to research there is none and everything counts whole.
+- **A small technology** is worth less than a quarter of the middle one of those the empire could begin to research now, by that rating (`Diplomacy::small_technology`), so the measure grows with the empire. When
+  nothing is left to research there is none and everything counts whole. The first version compared with the best one; that was wrong: an empire rates its favourite about ten times above the middle one, so three in four of
+  the most valuable gifts counted as small, too.
 - **What it does:** as a gift it makes up for refusals but lifts the memory to 1 at most, so any number of them is worth one gift, 20 points of 200 in the council. The mood gets a quarter of its worth (gift: whole
   numbers, so mostly nothing; exchange: 3 instead of 12). What an empire asks for itself is a whole yes, and demands stay as they are. No draw changes; between computer empires nothing changes.
-- **Measured** 2026-12-29 (600 pairs of games each, 300 turns, recommended rules without and with the option; share of the councils the person stands in that elect them):
+- **Which gifts are small,** measured 2026-12-29 (10,689 gifts of the most valuable technology a person could give, 10,643 of the least valuable one, one every ten turns to every empire):
 
-  | A program that gives every empire | without | with | on the two hardest levels |
-  |---|---|---|---|
-  | up to ten small technologies right before a council | 27 ±8 % | 18 ±7 % | 14 -> 4 % |
-  | its least valuable technology every ten turns | 27 ±7 % | 15 ±6 % | 15 -> 5 % |
-  | its most valuable one every ten turns | 24 ±7 % | 15 ±5 % | 16 -> 3 % |
+  | The person has so many to give | most valuable: small | least valuable: small |
+  |---|---|---|
+  | 1 | 25 % | 18 % |
+  | 2 to 5 | 22 % | 36 % |
+  | 6 to 10 | 8 % | 64 % |
+  | 11 to 20 | 3 % | 73 % |
+  | more | 6 % | 94 % |
 
-  Without gifts it is 12 ±6 %, and all 1,200 games are the same to the last number with and without the option. Five in six of the small gifts were worth less than a quarter (half of them less than 5 percent of the best), and of the most valuable ones three in four:
-  this person is seldom ahead. The voters who surely lean to the giver fall from 45 to 25 percent and from 42 to 19. The computer empires' people move within chance (turn 300: -0.2 ±1.6 and -1.7 ±2.5 percent).
+- **What it does to votes** (600 pairs of games each, 300 turns, recommended rules without and with the option; share of the councils the person stands in that elect them): most valuable gifts 24 ±7 and 31 ±8 percent, least
+  valuable ones 27 ±7 and 25 ±8, up to ten small ones right before a council 27 ±8 and 24 ±8, all within chance. That person seldom has many technologies to give, and two in three of its smallest are of ordinary worth, so
+  they count whole. Who gives truly worthless ones gets one gift's worth, however many (the tests). Without gifts all 1,200 games are the same to the last number. The computer empires' people move within chance
+  (turn 300: -1.2 ±2.0 and -0.2 ±1.0 percent).
 - Tests: `tests/sim/relations_fixes_test.cpp`, `tests/sim/rule_options_test.cpp`.
 
 **`opt.council.as_early_as_usual`** (#1430; decision S160 of 2026-12-27; Remake only, on in new games): the council needs as many settled stars as in the original's galaxy of the same size.
