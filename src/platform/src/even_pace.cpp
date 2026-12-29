@@ -30,6 +30,11 @@ void EvenPace::begin_anew() noexcept {
     seen_ = late_ = early_ = 0;
 }
 
+void EvenPace::look_again() noexcept {
+    unheld_ = false;
+    early_ = 0;
+}
+
 EvenPace::Clock::time_point EvenPace::due() const noexcept {
     if (by_clock()) {
         return slot_ + (turns_ * turn_);
@@ -57,17 +62,18 @@ void EvenPace::shown(Clock::time_point now) noexcept {
     }
     ++seen_;
     late_ += gap > (turns_ * turn_) + (turn_ / 2) ? 1 : 0;
-    early_ += gap < turns_ * turn_ * 7 / 10 ? 1 : 0;
+    early_ = gap < turns_ * turn_ * 7 / 10 ? early_ + 1 : 0;
+    if (!by_clock() && early_ >= kUnheld) {
+        unheld_ = true;
+        slot_ = now;
+    }
     if (seen_ < kWatched) {
         return;
     }
     if (late_ * 100 > kLateOfHundred * seen_ && refresh_ / (turns_ + 1) >= kFewest) {
         ++turns_;
-    } else if (!by_clock() && early_ * 2 > seen_) {
-        unheld_ = true;
-        slot_ = now;
     }
-    seen_ = late_ = early_ = 0;
+    seen_ = late_ = 0;
 }
 
 }  // namespace openmoo2::platform
