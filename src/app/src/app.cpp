@@ -6667,6 +6667,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return;
         }
         seen.has_sign = true;
+        window.fail_uploads_unseen(options.test_busy_fails);
         render::Rgba32Image picture;
         if (seen.picture != nullptr) {
             picture = *seen.picture;
@@ -6688,22 +6689,24 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             report_error(std::format("cannot write the screenshot '{}'", options.busy_shot));
         }
     };
-    const std::function<bool()>* turn_stands = nullptr;  // only while the system is answered during a turn
+    const std::function<TurnStands()>* turn_stands = nullptr;  // only while the system is answered during a turn
     session.test_turn_time = std::chrono::milliseconds{options.test_slow_turn};
     if (!classic_mode) {
-        session.while_turn_runs = [&](const std::function<bool()>& until_it_stands) {
-            show_busy_sign();
+        session.while_turn_runs = [&](const std::function<TurnStands()>& until_it_stands) {
             turn_stands = &until_it_stands;
+            try {
+                show_busy_sign();
+            } catch (const std::exception& e) {  // the turn is writing the session: no error may leave from here
+                OPENMOO2_LOG_WARN("app", "the sign of the turn is not shown: {}", e.what());
+            }
             window.answer_system();
             turn_stands = nullptr;
         };
     }
     window.on_session_end([&] {
         try {
-            // In the middle of a turn: its thread has to stand first. At a question the game is saved as with the
-            // window of the question open; a turn that is over, but not taken over yet, did not happen.
-            if (turn_stands != nullptr && (*turn_stands)()) {
-                last_save.take_whole();
+            if (turn_stands != nullptr) {  // in the middle of a turn: its thread has to stand first
+                last_save.take_for_closing((*turn_stands)());
             }
             close_window(saves_on_close, false);
             kept_settings.finish();          // Windows may end the program before the loop does (#2165)

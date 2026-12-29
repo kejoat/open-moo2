@@ -27,7 +27,7 @@ namespace openmoo2::app {
 
 // A turn that takes longer than this gets a sign (#2121, Remake); from then on the system hears of the program so
 // often.
-inline constexpr std::chrono::milliseconds kBusySignAfter{333};
+inline constexpr std::chrono::milliseconds kBusySignAfter{500};
 inline constexpr std::chrono::milliseconds kBusyStep{50};
 
 // The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses, a screen that shows the
