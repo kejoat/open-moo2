@@ -58,7 +58,7 @@ a function we use. Look at the notices of the lines that are `current` too: a fa
 
 A batch of its own, nothing else in it, one commit for each group (vcpkg, website, server, packaging):
 
-- vcpkg: a new `builtin-baseline`. If one library must stay behind, an entry in `overrides` with the reason in its issue.
+- vcpkg: a new `builtin-baseline`. The build scripts bring an older clone of vcpkg to that commit by themselves. If one library must stay behind, an entry in `overrides` with the reason in its issue.
 - Own recipes (`cmake/vcpkg-ports`): the version, and the hashes in `portfile.cmake`. For Wuffs download the file from both
   addresses in the recipe and compare them, read the project's list of changes and its open issues for the five readers,
   then run `fuzz_picture` for some minutes and the
