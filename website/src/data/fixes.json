@@ -11123,6 +11123,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.strong_volleys",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Very heavy volleys count in full",
+				"de": "Sehr starke Salven zählen voll"
+			},
+			"sees": {
+				"en": "A computer player does not flee from a ship that would destroy it with one volley. Ships on AUTO pick odd targets, and ships full of shuttles keep away instead of closing in.",
+				"de": "Ein Computergegner flieht nicht vor einem Schiff, das ihn mit einer Salve vernichten würde. Schiffe auf AUTO wählen seltsame Ziele, und Schiffe voller Fähren halten Abstand, statt näher zu kommen."
+			},
+			"when": {
+				"en": "Very late in the game, when one ship can do more than 32,767 damage in one volley, or several ships' missiles fly at one target.",
+				"de": "Sehr spät in der Partie, wenn ein Schiff mit einer Salve mehr als 32.767 Schaden anrichten kann oder die Raketen mehrerer Schiffe auf ein Ziel fliegen."
+			},
+			"right": {
+				"en": "More damage is more: up to 32,767 the same plans say so themselves.",
+				"de": "Mehr Schaden ist mehr: Bis 32.767 sagen das dieselben Pläne selbst."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Choice of target, distance, retreat and defence against missiles take the whole number. Smaller volleys are judged as before.",
+				"de": "Zielwahl, Abstand, Rückzug und Abwehr von Raketen nehmen die ganze Zahl. Kleinere Salven werden beurteilt wie bisher."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q39"
+			},
+			"issue": 2034,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-28",
+					"event": "found",
+					"issue": 2034
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2034,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.combat.raid_last_system",
 			"state": "switch",
 			"group": "combat",
