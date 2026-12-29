@@ -517,7 +517,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Die Galaxie ist breiter und niedriger, für ein 32:9-Fenster, mit der Sternenzahl des Originals."},
     {"opt.newgame.post_warp_start",
      "At an average start every empire knows nearly all technologies up to 250 research points.",
-     "Beim durchschnittlichen Start kennt jedes Reich fast alle Technologien bis 250 Forschungspunkte."},
+     "Beim durchschnittlichen Start kennt jedes Reich fast alles bis 250 Forschungspunkte."},
     {"opt.newgame.race_picks_0", "A race you put together has 0 picks instead of 10; click for the next.",
      "Ein eigenes Volk hat 0 statt 10 Picks; Klick: nächste Zahl."},
     {"opt.newgame.race_picks_15", "How many picks a race you put together has; click for the next number, 0 to 30.",
