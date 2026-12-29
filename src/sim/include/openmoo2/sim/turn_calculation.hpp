@@ -75,18 +75,15 @@
 //  14 2026-12-29, under a switch which older recordings may hold (opt.turn.beaten_at_once): an empire that falls after
 //     the battles takes its blockades, the income of its treaties and its ship slots with it (#2213), and no base
 //     (building 11) is scrapped (#2214) and no other beaten empire kept from settling (#2219) because of it
-//  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
-//     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
-//     Without a switch, only in campaigns with a locked treaty: the total war after a refused ruling waits (#2308).
-//  15 2026-12-29, only a mod's numbers can reach it, 1.31's tables give the same turns (#2258, #2260): a better climate
-//     counts the food of the planet's own climate also on a shielded radiated planet; a planet's food and a colony's
-//     morale stop at the ends of their byte. (13 and 14 are the numbers of batches 157 and 158.)
-//  15 2026-12-29, games of a campaign: a ship in refit that the campaign takes away leaves the build list of its yard,
-//     and an order that such a removal had left behind goes when the save is read (#2264). (13 and 14 are the numbers
-//     of batches 157 and 158.)
-//  15 2026-12-29, a campaign that gives a rival building 45 counts the turns of the fleets on their way there again
-//     (#2262); a colony destroyed with that building does, too (#2263: under the switch
-//     fix.fleets.turns_after_lost_colony, which no older recording holds). 13 and 14 belong to batches 157 and 158.
+//  15 2026-12-29, under a switch which older recordings may hold (fix.diplomacy.outdated_requests): an exchange that an
+//     empire asks for is dropped when nothing is left to choose for it (#2280).
+//     Without a switch, only in games of a campaign: the total war after a refused ruling waits for a treaty that the
+//     campaign keeps (#2308); a ship in refit that the campaign takes away leaves the build list of its yard, and an
+//     order that such a removal had left behind goes when the save is read (#2264); a rival who is given building 45
+//     has the turns of the fleets on their way there counted again (#2262).
+//     Without a switch, only with a mod's numbers, 1.31's tables give the same turns: a better climate counts the food
+//     of the planet's own climate also on a shielded radiated planet (#2258); a planet's food and a colony's morale
+//     stop at the ends of their byte (#2260).
 #include <cstdint>
 
 namespace openmoo2::sim {
