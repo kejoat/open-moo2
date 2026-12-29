@@ -890,7 +890,7 @@ said YES to the state of an ended map whose story went on, he comes to the story
 another game than the first run, so neither takes a place of the other. A program from before this says of such a save that a newer one wrote it.
 
 **The list** has two buttons for the chosen campaign, "Go on" and "Stations" (`ui/campaign_stations_screen`), with keys W and S. A run whose campaign is not in the folder gets a line of its own; so does a file that is damaged, held or of a newer program,
-with the reason. When the runs of a campaign belong to different rulers, the name of the ruler stands before the station, in the list and in the window (`ruler_before`, #2367). **Twenty** runs (`kMostRuns`): a finished one goes first, then one without a map or a choice behind it, then the one not played for the longest time. The one that makes room goes only when the new file stands. A file that cannot be read is never removed.
+with the reason. When the runs of a campaign belong to different rulers, the name of the ruler stands before the station, in the list and in the window (`ruler_before`, #2367). "Go on" takes the run played last that this program can open (`run_to_go_on`), and the line of a campaign that is not in the folder says what can still be done with its runs (#2429). **Twenty** runs (`kMostRuns`): a finished one goes first, then one without a map or a choice behind it, then the one not played for the longest time. The one that makes room goes only when the new file stands. A file that cannot be read is never removed.
 
 **A run of somebody else.** `check_run` refuses a run, also the one in a save, that stands at a station no way from the start leads to (#2354): only along those ways the reader has made sure that there is no circle, so only
 from there the story surely ends. Stations and scenes that show nothing are passed one after the other (`enter_station`, `show_scenes`), never one inside the other, for 200 of them would need too much of the stack.
@@ -919,15 +919,17 @@ ends the talk. Quick clicks answer nothing: the box rests, as at every choice.
 **Somebody who is gone:** a scene with a question in which every empire that speaks has been destroyed is dropped at the end of the turn, and logged.
 
 **A scene before the briefing** (`Map::first_scene`) waits from the start on with `before`, as does a scene its answers lead to. Behind the last one the variables are kept (`MissionState::briefed`): the pages of the briefing hang on
-them, so the key O shows the pages that were read, whatever the map changes later (#2365).
+them, so the key O shows the pages that were read, whatever the map changes later (#2365); a `{counter:...}` in them shows its number of now.
+A save has them in a section of its own, `brif`: `map <station> <attempt> <maps behind>`, then `value <n>` for each variable. A program from before this keeps that section and passes over it, so it reads the save; lines of another map, which such a
+program has kept, count for nothing.
 
 **In a save** (`MISN`): `talk <scene> <turn> <answers used, a bit each> <answer whose reply is told, or -1> <before the briefing 0/1>` in the place of `scene`, which stays for a scene that only waits; `reached <goal> <turn>` and `shown <scene> <turn>` when a condition `after` asks for them, `asked <a bit for each empire>`
-when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `briefed <variable> <value>` for each variable that has another value now than at the briefing, `date <stardate x 10>` for the list of the saved games. A map that uses none of it is written as before. A program from before this step takes a save with such a line for damaged.
+when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `date <stardate x 10>` for the list of the saved games. A map that uses none of it is written as before. A program from before this step takes a save with such a line for damaged.
 
 **The date.** The rules, the saves, the journal and the log go on counting from 3500.0. `date_shift()` says what is added, `stardate_text()` adds it for our own words, and the views carry it: the map, the information screen with its graph, the council, the audience, the summary, the note of a quiet turn, the lists of saved
 games, a replay. The stamp in a crash report is that of the rules.
 
-**Playing on.** `evaluate_mission()` notes at a victory by goals whether a goal that is shown and not required is still open (`PlayOn::offered`); the program asks. The other goals this turn brought, reached, missed or new, are told before the question (#2364); in every other case the box of the result names them. Who plays on has no result any more, and from then on every end of the map is a victory: a failure, the end of the empire, `end_map` with whatever name.
+**Playing on.** `evaluate_mission()` notes at a victory by goals whether a goal that is shown and not required is still open (`PlayOn::offered`); the program asks. The other goals this turn brought, reached, missed or new, are told before the question (#2364); in every other case, also when an answer closes the last goal behind the victory, the box of the result names them. Who plays on has no result any more, and from then on every end of the map is a victory: a failure, the end of the empire, `end_map` with whatever name.
 The turns after the victory cost neither silver nor points; gold still asks for the other goals within its turns. A victory of the game's own kind (council, all others destroyed) does not ask, for the game is over there.
 
 **Not built:** an answer in a script; portraits beside the answers; a talk in the campaign editor (E8).
