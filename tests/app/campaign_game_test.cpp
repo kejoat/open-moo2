@@ -361,6 +361,50 @@ TEST_CASE("campaign game: a game with a guide is saved and loaded at every step 
     CHECK(contains(read.error(), "guide 3"));
 }
 
+TEST_CASE("campaign game: a save with the order of a ship that its campaign took away loads without it (#2264)",
+          "[app][campaign][saves]") {
+    constexpr int kQueue = 0x115, kShipOwner = 0x63, kShipMode = 0x64, kFree = 5, kFreighters = -15;
+    for (const bool with_campaign : {true, false}) {
+        INFO("campaign " << with_campaign);
+        Game g = running_game("campaign-ghost-order", save::SidecarMode::modern);
+        if (with_campaign) {
+            put_campaign(g.session, patient());
+        }
+        auto state = save::to_turn_state(*g.session.save);
+        REQUIRE(state.has_value());
+        const int me = static_cast<int>(g.session.viewer);
+        int colony = -1, ship = -1;
+        for (int c = state->num_colonies - 1; c >= 0; --c) {
+            colony = state->colonies.i8(c, 0) == me ? c : colony;
+        }
+        for (int i = state->num_ships - 1; i >= 0; --i) {
+            ship = state->ships.i8(i, kShipOwner) == me && state->ships.u8(i, kShipMode) == 0 ? i : ship;
+        }
+        REQUIRE(colony >= 0);
+        REQUIRE(ship >= 0);
+        const int ghost = -(ship + 100);
+        state->ships.w8(ship, kShipMode, kFree);
+        state->colonies.w16(colony, kQueue, ghost);
+        state->colonies.w16(colony, kQueue + 2, kFreighters);
+        for (int k = 2; k < 7; ++k) {
+            state->colonies.w16(colony, kQueue + 2 * k, -1);
+        }
+        auto old = std::make_shared<save::SaveFile>(*g.session.save);
+        REQUIRE_FALSE(save::apply_turn_state(*old, *state).has_value());
+        g.session.save = old;
+        REQUIRE(app::save_to_slot(g.session, 3, "ghost").empty());
+        const auto loaded =
+            app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"));
+        INFO((loaded ? std::string{} : loaded.error()));
+        REQUIRE(loaded.has_value());
+        const auto after = save::to_turn_state(*g.session.save);
+        REQUIRE(after.has_value());
+        // A game without a campaign is read as it is.
+        CHECK(after->colonies.i16(colony, kQueue) == (with_campaign ? kFreighters : ghost));
+        CHECK(after->colonies.i16(colony, kQueue + 2) == (with_campaign ? -1 : kFreighters));
+    }
+}
+
 TEST_CASE("campaign game: damaged parts of a save are named and the running game stays", "[app][campaign][saves]") {
     Game g = running_game("campaign-damage", save::SidecarMode::modern);
     set_money(g.session, 200);

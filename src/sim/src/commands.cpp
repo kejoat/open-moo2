@@ -129,6 +129,17 @@ std::array<std::int16_t, kQueueSlots> current_queue(const EconomyState& st, int 
     return q;
 }
 
+// Whether another colony's build list holds the item, too.
+bool listed_elsewhere(const EconomyState& st, int colony, int item) {
+    for (int c = 0; c < st.num_colonies; ++c) {
+        const auto queue = current_queue(st, c);
+        if (c != colony && st.colonies.i8(c, cOwner) >= 0 && std::ranges::find(queue, item) != queue.end()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A design or automatic design the build screen could have offered for the colony (docs/re/build-screen.md "Ship
 // list"): a design slot needs the build check, the automatic designs their technology (the transport also the
 // colony's building), code -16 the largest-hull technology and the check of the sixth design slot.
@@ -456,8 +467,16 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     }
     std::vector<int> released;  // ships under construction that the new queue drops
     for (const std::int16_t q : old_queue) {
-        if (is_queued_ship(q) && std::ranges::find(items, q) == items.end()) {
-            released.push_back(-(q + 100));
+        if (!is_queued_ship(q) || std::ranges::find(items, q) != items.end()) {
+            continue;
+        }
+        // Only a ship that is in this yard goes with its item. In a save with an order that a campaign had left behind
+        // the record can belong to another ship by now, also to one in the list of another colony (#2264).
+        const int ship = -(q + 100);
+        if (ship_in_yard(st.ships, st.num_ships, st.colonies, st.planets, c, ship) && !listed_elsewhere(st, c, q)) {
+            released.push_back(ship);
+        } else {
+            OPENMOO2_LOG_WARN("sim", "colony {}: item {} goes, but ship {} is not in its yard and stays", c, q, ship);
         }
     }
     Ai ai(st, rules.economy, rules.ai);
