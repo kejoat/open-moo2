@@ -225,3 +225,82 @@ TEST_CASE("side loop: the end of the session is worked on by the loop", "[platfo
         CHECK(nested);
     }
 }
+
+TEST_CASE("side loop: the end of the session comes while a call is served that does not answer",
+          "[platform][side_loop]") {
+    MadeUp w;
+    const auto here = std::this_thread::get_id();
+    bool by_loop = false;
+    bool answered = false;
+    CHECK(w.side.run(
+        [&] {
+            // A text of another program is pasted, and the system uses the moment.
+            w.side.call(
+                [&] { answered = w.side.ask_loop([&] { by_loop = std::this_thread::get_id() != here; }, 20ms, 5s); });
+        },
+        w.window()));
+    CHECK(answered);
+    CHECK(by_loop);
+}
+
+TEST_CASE("side loop: a loop that is busy is not waited for without end, and saves when it comes by",
+          "[platform][side_loop]") {
+    for (const bool comes_by : {true, false}) {
+        CAPTURE(comes_by);
+        MadeUp w;
+        std::atomic<bool> busy = false;
+        std::atomic<bool> given_up = false;
+        bool asked = false;
+        bool answered = true;
+        int saved = 0;
+        w.look = [&] {
+            if (busy && !asked) {
+                asked = true;
+                answered = w.side.ask_loop([&] { ++saved; }, 5ms, 30ms);
+                given_up = true;
+            }
+        };
+        CHECK(w.side.run(
+            [&] {
+                busy = true;
+                while (!given_up) {
+                    std::this_thread::sleep_for(1ms);
+                }
+                if (comes_by) {
+                    w.give(1);
+                }
+            },
+            w.window()));
+        CHECK_FALSE(answered);
+        CHECK(saved == 1);
+    }
+}
+
+TEST_CASE("side loop: the last picture is read again only while nobody writes", "[platform][side_loop]") {
+    MadeUp w;
+    int read = 0;
+    int refused = 0;
+    int halves = 0;
+    w.look = [&] {
+        const bool ran = w.side.read_again([&] {
+            ++read;
+            halves += std::ranges::count(w.place, w.place.front()) != std::ssize(w.place) ? 1 : 0;
+        });
+        refused += ran ? 0 : 1;
+    };
+    CHECK(w.side.run(
+        [&] {
+            for (int i = 1; i <= 200; ++i) {
+                w.side.hand_over([&] {
+                    for (int& value : w.place) {
+                        value = i;
+                    }
+                    std::this_thread::sleep_for(200us);
+                });
+            }
+        },
+        w.window()));
+    CHECK(read > 0);
+    CHECK(halves == 0);
+    CHECK(w.halves == 0);
+}
