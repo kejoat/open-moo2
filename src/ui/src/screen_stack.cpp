@@ -184,6 +184,13 @@ void ScreenStack::set_system_pointer(bool on) {
     }
 }
 
+void ScreenStack::set_pointer_size(int percent) {
+    if (percent != pointer_size_) {
+        pointer_size_ = percent;
+        lay_out();
+    }
+}
+
 void ScreenStack::pointer_left() {
     mouse_at_.reset();
     for (const auto& screen : screens_) {  // also what lies under a box: the box may close by a key
@@ -242,6 +249,7 @@ void ScreenStack::lay_out() {
             s.set_canvas(picture, boxes, chosen);
         }
         s.set_system_pointer(system_pointer_);
+        s.set_pointer_size(pointer_size_);
     }
 }
 
