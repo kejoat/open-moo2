@@ -676,15 +676,11 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
     const auto words = [&](std::string_view en, std::string_view de) {
         return render::utf8_to_font_text(campaign_words(session, en, de));
     };
-    const std::string text =
-        campaign_words(session, "The map is won, nothing takes that away.",
-                       "Die Karte ist gewonnen, das nimmt dir niemand mehr.") +
-        " " + campaign_words(session, "This can still be reached:", "Das lässt sich noch erreichen:") +
-        open_goals_text(session, game) +
-        (again || !goals_key_free(session.keys)
-             ? std::string{}
-             : "\n\n" + campaign_words(session, "While you play on, the key O on the map asks again.",
-                                       "Während du weiterspielst, fragt die Taste O auf der Karte wieder."));
+    const std::string text = campaign_words(session, "The map is won, nothing takes that away.",
+                                            "Die Karte ist gewonnen, das nimmt dir niemand mehr.") +
+                             " " +
+                             campaign_words(session, "This can still be reached:", "Das lässt sich noch erreichen:") +
+                             open_goals_text(session, game) + (again ? std::string{} : play_on_key_note(session));
     const auto stay = [&session, map] {
         change_campaign(session, [&session](CampaignGame& now) {
             const std::int64_t turn = std::int64_t{save::full_stardate(*session.save)} - kStartStardate;

@@ -781,6 +781,7 @@ TEST_CASE("one door: no other place changes the game (#1722)", "[app][one-door]"
     const std::map<std::string, int> known{
         {"app.cpp", 5},              // loading (3), issue_command(), end_turn()
         {"campaign_editor.cpp", 1},  // a goal of a test of the editor: a campaign has no other computer
+        {"campaign_talk.cpp", 1},    // an answer in a talk: a copy at another computer has no campaign
         {"door_far.cpp", 2},         // the copy arrives
         {"home_star.cpp", 1},
         {"hotseat.cpp", 7},          // looking whether a map can be shown, sitting down, the end of a seat
