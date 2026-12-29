@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/galaxy.hpp"
@@ -66,7 +67,8 @@ void learn(PersonNumbers& numbers, const SaveFile& game, const SaveFile& copy, s
 [[nodiscard]] Expected<SaveFile, SaveError> numbered_copy_for(const SaveFile& game, sim::PlayerId person,
                                                               const sim::ViewOptions& view,
                                                               std::span<const std::string> journal,
-                                                              PersonNumbers& numbers, std::string_view name = "<copy>");
+                                                              PersonNumbers& numbers, std::string_view name = "<copy>",
+                                                              const ToldNow& told = {});
 
 // One number of his as the game's, and back; nullopt = he does not know such a record (now).
 [[nodiscard]] std::optional<std::uint16_t> planet_of_game(const PersonNumbers& numbers, std::uint16_t his) noexcept;
