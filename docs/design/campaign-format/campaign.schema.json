@@ -31,6 +31,10 @@
       "enum": ["any_time", "never"],
       "description": "never: no save, no points, back to the main menu at the end (default: any_time)."
     },
+    "play_on": {
+      "type": "boolean",
+      "description": "Whether the player may stay on a map he has won and play on, as long as a goal is open that need not be reached (default: true). A map can say otherwise."
+    },
     "player": {
       "type": "object",
       "additionalProperties": false,
@@ -814,6 +818,10 @@
           "minimum": 10000,
           "maximum": 90000,
           "description": "The stardate x 10 that the player sees at the start, 35000 when it is left out. Only shown: conditions count the turns of the map."
+        },
+        "play_on": {
+          "type": "boolean",
+          "description": "As \"play_on\" of the campaign, for this map alone (default: what the campaign says)."
         },
         "galaxy": { "$ref": "#/$defs/galaxy" },
         "game": {

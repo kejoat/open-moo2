@@ -1045,6 +1045,13 @@ Transition ChartScreen::press(int id) {
         after(desk.change_chart(say({"how it ends", "wie es endet"}),
                                 [&](const ChartEdit& edit) { return edit.set_victory(station, id == kResult); }),
               false);
+    } else if (id == kPlayOn || id == kMapPlayOn) {
+        const ChartStation* const map = id == kMapPlayOn ? chosen() : nullptr;
+        const bool now = map != nullptr ? map->play_on : chart().play_on;
+        after(desk.change_chart(
+                  say({"staying after the victory", "Bleiben nach dem Sieg"}),
+                  [&](const ChartEdit& edit) { return edit.set_play_on(map != nullptr ? station : "", !now); }),
+              false);
     } else if (id >= kMapPage && id < kMapPage + static_cast<int>(kMapPages)) {
         return open_map(static_cast<EditorPage>(static_cast<int>(EditorPage::who) + id - kMapPage));
     } else if (id >= kWay && id < kWay + 20) {
@@ -1703,6 +1710,21 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
              {"How does it end?", "Wie geht es aus?"},
              {"A good end counts as a victory of the campaign, the other one as a defeat.",
               "Ein gutes Ende zählt als Sieg der Kampagne, das andere als Niederlage."}},
+        Help{kPlayOn,
+             kPlayOn,
+             {"After the victory", "Nach dem Sieg"},
+             {"When a map is won and a goal is still open that need not be reached, the player may stay and play on. "
+              "Switch it off, and the story goes on at once. A single map can say otherwise.",
+              "Ist eine Karte gewonnen und noch ein Ziel offen, das nicht sein muss, darf der Spieler bleiben und "
+              "weiterspielen. Schalte es aus, dann geht die Geschichte gleich weiter. Eine einzelne Karte kann es "
+              "anders halten."}},
+        Help{kMapPlayOn,
+             kMapPlayOn,
+             {"After the victory", "Nach dem Sieg"},
+             {"Whether the player may stay on this map after the victory while a goal is open that need not be "
+              "reached. The map follows the campaign until you press here.",
+              "Ob der Spieler nach dem Sieg auf dieser Karte bleiben darf, solange ein Ziel offen ist, das nicht sein "
+              "muss. Die Karte hält es wie die Kampagne, bis du hier drückst."}},
         Help{kRemoveTask,
              kRemoveTask,
              {"Remove a station", "Eine Station entfernen"},
