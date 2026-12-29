@@ -126,7 +126,8 @@ private:
     bool press_fill_ship();
     void fill_designs();
     void tell_game_designs();
-    void show_tip();  // the tip after the third single WAIT of a battle
+    void look_at_design(const ui::Screen* top);  // says it once when a design screen opens that only shows (#2460)
+    void show_tip();                             // the tip after the third single WAIT of a battle
     // "Shift + W: all ships wait" with the player's own key; empty without one.
     [[nodiscard]] std::string key_line(std::string_view action, std::string_view english,
                                        std::string_view german) const;
@@ -152,7 +153,8 @@ private:
     render::Size picture_{640, 480};        // of the last drawn picture: the map's panel sits at its right border
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
     bool guided_ = false;
-    int since_input_ = 0;  // ticks without a key or a click: a tip waits for a pause
+    bool design_told_ = false;  // look_at_design() has said it since the map was last in front
+    int since_input_ = 0;       // ticks without a key or a click: a tip waits for a pause
     std::function<void()> next_track_{};
     std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};

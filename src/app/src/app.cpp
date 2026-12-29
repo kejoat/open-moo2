@@ -1544,9 +1544,10 @@ static void install_bar_buttons(Session& session, ui::GalaxyMapScreen& map) {
                              if (!metal) {
                                  return cannot_open(session, metal.error());
                              }
+                             const auto state = save::to_turn_state(*session.save, session.save_name);
                              ui::BarButtonHelp help = ui::bar_button_help(
                                  button, key_of_action(ui::bar_button_action(button), session.keys, session.language),
-                                 session.language);
+                                 session.language, !state || state->options.tactical_combat_off == 0);
                              return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
                                  (*metal)->help, std::move(help.title), std::move(help.text)));
                          }});
