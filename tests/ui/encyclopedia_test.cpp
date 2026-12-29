@@ -414,11 +414,8 @@ TEST_CASE("technology tree: as many branches as fit, the others by turning; a li
         opened = n;
         return ui::Transition::stay();
     });
-    CHECK(s.first_branch() == 4);  // the running project in the middle
+    CHECK(s.first_branch() == 3);  // the page of the running project
     CHECK(s.first_row() == 10);
-    s.handle(key(ui::Key::right));
-    s.handle(key(ui::Key::right));
-    CHECK(s.first_branch() == 5);
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
     click.button = ui::MouseButton::left;
@@ -482,6 +479,130 @@ TEST_CASE("technology tree: Close closes it and the window below, a page over it
     CHECK_FALSE(*flag);
     CHECK(click(tree.layout().close, tree).kind == Kind::pop);
     CHECK(*flag);
+}
+
+namespace {
+
+// A tree of eight branches with one line each; the branch in research is the sixth.
+std::vector<ui::TreeBranch> eight_branches() {
+    std::vector<ui::TreeBranch> branches(8);
+    for (std::size_t b = 0; b < branches.size(); ++b) {
+        branches[b].lines.push_back({.kind = ui::TreeLineKind::open, .text = "Line", .page = b});
+    }
+    branches[5].lines[0].kind = ui::TreeLineKind::researching;
+    return branches;
+}
+
+// A press and release on a button of the tree.
+void press(ui::TechTreeScreen& tree, const render::Rect& button) {
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.pos = {button.x + 3, button.y + 3};
+    e.type = ui::InputEvent::Type::mouse_down;
+    CHECK(tree.handle(e).kind == Kind::stay);
+    e.type = ui::InputEvent::Type::mouse_up;
+    CHECK(tree.handle(e).kind == Kind::stay);
+}
+
+}  // namespace
+
+TEST_CASE("technology tree: < and > turn whole pages, the last one keeps its rest empty (#2412)", "[ui][book]") {
+    std::size_t opened = 99;
+    ui::TechTreeScreen tree(nullptr, eight_branches(), Language::english, [&](std::size_t n) {
+        opened = n;
+        return ui::Transition::stay();
+    });
+    REQUIRE(tree.layout().columns == 3);
+    CHECK(tree.first_branch() == 3);  // opened on the page of the branch in research
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 6);  // two branches are left, nothing of the page before is seen again
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 6);
+    // The third column is empty: nothing opens there.
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {tree.layout().body.x + 2 * tree.layout().column_width + 4, tree.layout().body.y + 1};
+    tree.handle(click);
+    CHECK(opened == 99);
+    click.pos.x -= tree.layout().column_width;
+    tree.handle(click);
+    CHECK(opened == 7);
+    press(tree, tree.layout().left);
+    CHECK(tree.first_branch() == 3);
+    tree.handle(key(ui::Key::left));  // the keys do the same
+    CHECK(tree.first_branch() == 0);
+    press(tree, tree.layout().left);
+    CHECK(tree.first_branch() == 0);
+    tree.handle(key(ui::Key::right));
+    CHECK(tree.first_branch() == 3);
+    // Another size of the window: the branches seen before are on the page, which is a whole one again.
+    tree.set_canvas({1280, 540});
+    CHECK(tree.layout().columns == 6);
+    CHECK(tree.first_branch() == 0);
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 6);
+    tree.set_canvas({640, 480});
+    CHECK(tree.first_branch() == 6);
+    // The window gets its size after it was made: the branch in research is still in sight.
+    ui::TechTreeScreen wider(nullptr, eight_branches(), Language::english, {});
+    wider.set_canvas({854, 480});
+    CHECK(wider.layout().columns == 4);
+    CHECK(wider.first_branch() == 4);
+}
+
+TEST_CASE("technology tree: with the option < and > move by one branch, and it can change in the open window (#2412)",
+          "[ui][book]") {
+    bool round = true;
+    ui::TechTreeScreen tree(nullptr, eight_branches(), Language::english, {}, std::make_shared<bool>(false),
+                            [&round] { return round; });
+    CHECK(tree.first_branch() == 4);  // the branch in research in the middle
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 5);
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 5);  // the last three
+    press(tree, tree.layout().left);
+    CHECK(tree.first_branch() == 4);
+    round = false;
+    tree.handle(key(ui::Key::up));  // any event
+    CHECK(tree.first_branch() == 3);
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 6);
+    round = true;
+    tree.handle(key(ui::Key::up));
+    CHECK(tree.first_branch() == 5);
+}
+
+TEST_CASE("technology tree with keys: the arrows stop at the ends and turn whole pages (#2412)", "[ui][book][mark]") {
+    using ui::Key;
+    for (const bool round : {false, true}) {
+        CAPTURE(round);
+        auto made = std::make_unique<ui::TechTreeScreen>(
+            nullptr, eight_branches(), Language::english, [](std::size_t) { return ui::Transition::stay(); },
+            std::make_shared<bool>(false), [round] { return round; });
+        const auto& tree = *made;
+        const auto branch = [&tree] { return tree.marked_name().value_or(-1) / 10'000; };
+        test::KeyWalk walk(std::move(made));
+        walk.press({Key::tab});
+        REQUIRE(branch() == 5);
+        walk.press({Key::right});
+        CHECK(branch() == 6);
+        CHECK(tree.first_branch() == (round ? 4 : 6));
+        walk.press({Key::right});
+        CHECK(branch() == 7);
+        walk.press({Key::right});
+        CHECK(branch() == (round ? 0 : 7));
+        CHECK(tree.first_branch() == (round ? 0 : 6));
+        if (!round) {
+            walk.press({Key::left, Key::left});
+            CHECK(branch() == 5);
+            CHECK(tree.first_branch() == 3);
+            walk.press({Key::left, Key::left, Key::left, Key::left, Key::left});
+        }
+        CHECK(branch() == 0);
+        walk.press({Key::left});
+        CHECK(branch() == (round ? 7 : 0));
+    }
 }
 
 TEST_CASE(
@@ -679,10 +800,13 @@ TEST_CASE("technology tree with keys: every line with a page, the buttons (#1970
         }
     }
     std::size_t opened = 9999;
-    auto made = std::make_unique<ui::TechTreeScreen>(nullptr, branches, Language::english, [&](std::size_t n) {
-        opened = n;
-        return ui::Transition::stay();
-    });
+    auto made = std::make_unique<ui::TechTreeScreen>(
+        nullptr, branches, Language::english,
+        [&](std::size_t n) {
+            opened = n;
+            return ui::Transition::stay();
+        },
+        std::make_shared<bool>(false), [] { return true; });  // round the ends
     const auto& tree = *made;
     test::KeyWalk walk(std::move(made));
     walk.press({Key::tab, Key::enter});
