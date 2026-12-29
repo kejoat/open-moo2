@@ -633,6 +633,16 @@
    }
   },
   {
+   "id": "turn-steps-repeat",
+   "why": "whole turns in which a building with a repeat marker behind it is finished: 11 with free planets, 44, 48 and what ends after one (#2282)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/repeat-2271"
+   }
+  },
+  {
    "id": "turn-steps-refits",
    "why": "step 22 with finished ships and refits: byte 8 of the message (#933). 64 of the 147 recorded cases; the other 83 show the cost of a refit with several people at one computer (#999)",
    "tests": [
