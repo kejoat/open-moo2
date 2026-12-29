@@ -162,8 +162,48 @@ TEST_CASE("leader notice: Shift + Enter explains a skill, Enter alone goes on at
 
     test::FieldStack plain(false);
     plain.open<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text").set_skill_help(boxes.help(), 1);
+    plain.stack.tick();  // the rest begins with the first tick
     plain.key(ui::Key::enter);
     CHECK(plain.stack.finished());
+}
+
+TEST_CASE("leader notice: a quick Enter or Space does not close what has just come up (#2267)", "[ui][leaders][help]") {
+    for (const bool at_star : {false, true}) {
+        for (const ui::Key quick : {ui::Key::enter, ui::Key::space}) {
+            CAPTURE(at_star, static_cast<int>(quick));
+            Boxes boxes;
+            test::FieldStack f(false);
+            if (at_star) {
+                std::vector<render::Rect> lines;
+                f.stack.push(around_notice(false, false, boxes, lines));
+            } else {
+                f.open<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text").set_skill_help(boxes.help(), 1);
+            }
+            const ui::Screen* const below = f.stack.top();
+            // A window over it that a click closes, as news after a turn.
+            f.open<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text");
+            for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+                f.stack.tick();
+            }
+            f.click({5, 5});
+            REQUIRE(f.stack.size() == 1);
+            const auto press = [&] {
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::key_down;
+                e.key = quick;
+                f.stack.handle(e);
+            };
+            press();
+            REQUIRE(f.stack.size() == 1);
+            CHECK(f.stack.top() == below);
+            CHECK_FALSE(below->mark_fields().places.empty());  // the notice is still there
+            for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+                f.stack.tick();
+            }
+            press();
+            CHECK((at_star ? below->mark_fields().places.empty() : f.stack.finished()));
+        }
+    }
 }
 
 TEST_CASE("leaders screen: a right click on a skill line of a panel explains it (#1872)", "[ui][leaders][help]") {

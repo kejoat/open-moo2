@@ -380,7 +380,8 @@ void ScreenStack::press(const InputEvent& event) {
         return;
     }
     const bool shows_mark = !by_keys_ && mark_presses(event) && !holding_ && !slide_ &&
-                            !screens_.back()->takes_text() && !fields_now().places.empty();
+                            !screens_.back()->takes_text() && !fields_now().places.empty() &&
+                            !fields_now().anywhere;  // there the first key presses at once
     if (!shows_mark && !counts_ && steps_ != event.key && rest_.too_soon(ticks_)) {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': a key pressed too soon does nothing", screens_.back()->name());
         by_keys_ = true;
