@@ -68,8 +68,8 @@ std::string way_of(const campaign::Run* run) {
 // A name for the comparison of two saves: every sign that shows a letter with the data of some language is the same
 // one. So a game is the same in a save of each language, also in one that does not say its own (#2149).
 std::string compared_name(std::string name) {
-    constexpr std::string_view kLetterSigns = "#$&<=>[]`{|}";
-    constexpr unsigned char kLastSign = 0x7E;
+    static constexpr std::string_view kLetterSigns = "#$&<=>[]`{|}";
+    static constexpr unsigned char kLastSign = 0x7E;
     std::ranges::replace_if(
         name,
         [](char c) {
