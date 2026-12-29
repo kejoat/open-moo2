@@ -575,6 +575,54 @@ TEST_CASE("build list: an item taken out frees its ship only when that is in thi
     CHECK(s.ships.u8(ship, kMode) == kGone);
 }
 
+TEST_CASE("campaign ships: a building given to a rival that slows foreign ships changes the turns they show (#2262)",
+          "[save][campaign]") {
+    constexpr int kX = 0x67, kY = 0x69, kFree = 0x6B, kSpeed = 0x6C, kLeft = 0x6D, kStarX = 0x0F, kStarY = 0x11;
+    constexpr int kSlowsForeigners = 45, kParsec = 30, kPace = 3;
+    const sim::Mission m = map_with_ships();
+    auto game = new_game(9U, 3);
+    sim::TurnState& s = *game;
+    s.movement_shell.nebulae_asked = true;  // counted without them, before and after
+    const int from = home_star(s, 0), goal = home_star(s, 1);
+    int plain = 0;
+    while (kParsec * kPace * plain * kParsec * kPace * plain < distance2(s, from, goal)) {
+        ++plain;
+    }
+    // Ships on the way from home 0 to home 1: one of each empire, and one of empire 0 that jumps.
+    std::array<int, 3> fleet{-1, -1, -1};
+    for (int i = 0; i < s.num_ships; ++i) {
+        const int owner = s.ships.i8(i, kOwner);
+        if (s.ships.u8(i, kMode) == 0 && s.ships.u8(i, kKind) == 0 && (owner == 0 || owner == 1)) {
+            const std::size_t at = owner == 1 ? 1 : fleet[0] < 0 ? 0 : 2;
+            fleet[at] = i;
+        }
+    }
+    for (const int ship : fleet) {
+        REQUIRE(ship >= 0);
+        s.ships.w8(ship, kMode, 1);
+        s.ships.w16(ship, kStar, 500 + goal);
+        s.ships.w16(ship, kX, s.stars.u16(from, kStarX));
+        s.ships.w16(ship, kY, s.stars.u16(from, kStarY));
+        s.ships.w8(ship, kFree, 0);
+        s.ships.w8(ship, kSpeed, ship == fleet[2] ? 0xFF : kPace);
+        s.ships.w8(ship, kLeft, ship == fleet[2] ? 1 : plain);
+    }
+    sim::MissionState state = sim::start_mission(m, {});
+    must(sim::apply_campaign_order(s, m, state,
+                                   {.kind = Order::give_building, .who = 1, .star = goal, .number = kSlowsForeigners},
+                                   nullptr, &all_rules()));
+    const int shown = s.ships.u8(fleet[0], kLeft);
+    CHECK(shown > plain);
+    CHECK(s.ships.u8(fleet[1], kLeft) == plain);
+    CHECK(s.ships.u8(fleet[2], kLeft) == 1);
+    int turns = 0;
+    while (s.ships.u8(fleet[0], kMode) == 1 && s.ships.i16(fleet[0], kStar) == 500 + goal && turns < 40) {
+        REQUIRE(sim::run_turn(s, all_rules()).ok);
+        ++turns;
+    }
+    CHECK(turns == shown);
+}
+
 TEST_CASE("campaign ships: a locked treaty stays, whoever wants to change it (#621)", "[save][campaign]") {
     const sim::Mission m = map_with_ships();
     int free_changed = 0;
