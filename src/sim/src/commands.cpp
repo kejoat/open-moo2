@@ -709,7 +709,14 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                     items[place[click.place]] = code_of(made.back());
                 }
             } else {
-                release(click.kind == ShipClick::Kind::out ? made[click.number] : click.number);
+                // 1.31 forgets the officer of a refit that is taken out: he stays on a ship that is gone (0xB1E77).
+                const int ship = click.kind == ShipClick::Kind::out ? made[click.number] : click.number;
+                if (rules.economy.fix_lost_refit_officer) {
+                    release(ship);
+                } else {
+                    st.ships.w8(ship, kShipMode, kShipModeFree);
+                    st.ships.w16(ship, kShipDestination, 0xFFFF);
+                }
             }
         }
         if (!order.clicks.empty()) {

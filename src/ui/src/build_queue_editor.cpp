@@ -228,8 +228,8 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
         return add(code);
     }
     for (const sim::BuildListEntry& e : ships_) {
-        if (e.code == code && e.dim) {
-            repeat_mode_ = false;
+        if (e.code == code && (e.dim || e.refused)) {
+            repeat_mode_ = repeat_mode_ && at_click_;  // see BuildScreen::let_go_
             return BuildNotice::not_buildable;
         }
     }
@@ -485,7 +485,9 @@ std::optional<std::int16_t> BuildQueueEditor::keep_item(std::int16_t item, const
     }
     const auto code = static_cast<std::int16_t>(kKeptDesignCode - static_cast<int>(kept_.size()));
     std::ranges::replace(queue_, item, code);
-    std::ranges::replace(clicks_, item, code, &Click::code);
+    for (Click& c : clicks_) {
+        c.code = c.kind == sim::ShipClick::Kind::made && c.code == item ? code : c.code;
+    }
     kept_.push_back({.code = code, .item = item, .design = before});
     OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: {} items of code {} keep their design", colony_, count_of(code),
                        item);
