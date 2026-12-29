@@ -35,6 +35,8 @@ constexpr const char* kOwnGoods = "fix.diplomacy.only_own_goods";
 constexpr const char* kOutdated = "fix.diplomacy.outdated_requests";
 constexpr const char* kIsYes = "fix.diplomacy.exchange_is_yes";
 constexpr const char* kCouncilMemory = "fix.diplomacy.council_memory";
+constexpr const char* kRightNames = "fix.diplomacy.right_names";
+constexpr const char* kPersonAnywhere = "fix.diplomacy.person_after_computer";
 
 constexpr int kKnown = 3, kHumanControl = 100, kMessage = 0x657, kThird = 0x787;
 constexpr int kGoodsTech = 0x767, kGoodsMoney = 0x777;
@@ -754,6 +756,118 @@ TEST_CASE("relations: every gift moves a vote in the council, down in 1.31 and u
             CAPTURE(k);
             CHECK(original[k] == original[0] - 20 * static_cast<int>(k));
             CHECK(repaired[k] == original[0] + 20 * static_cast<int>(k));
+        }
+    }
+}
+
+TEST_CASE("relations: whoever joins its ally's war against a person names that person (#2398)", "[diplomacy][fixes]") {
+    constexpr int kJoins = 0x46, kPerson = 0, kStranger = 3;
+    std::array<std::uint32_t, 2> after{};
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto rules = with(repaired ? std::vector<std::string>{kRightNames} : std::vector<std::string>{});
+        auto s = talks(4, {kPerson});
+        RecordTable& p = s->core.players;
+        treaty(p, 1, 2, 2);
+        treaty(p, 2, kPerson, 5);
+        p.w8_of(1, kThird, kPerson, kStranger);  // whom it named to the person the last time
+        s->core.rng.set_seed(2398);
+        Diplomacy dip(*s, rules->diplomacy, rules->research);
+        dip.ally_attacked(1, 2);
+        CHECK(p.u8_of(1, dip::kTreaty, kPerson) >= 4);
+        dip.ai_messages();
+        CHECK(p.u8_of(1, kMessage, kPerson) == kJoins);
+        CHECK(p.u8_of(1, kThird, kPerson) == (repaired ? kPerson : kStranger));
+        after[repaired ? 1 : 0] = s->core.rng.seed();
+    }
+    CHECK(after[0] == after[1]);
+}
+
+TEST_CASE("relations: a refusal names the system of the last quarrel, whatever came after it (#2399, #2401)",
+          "[diplomacy][commands][fixes]") {
+    constexpr int kNearColony = 5, kTradeGoesWell = 12, kStar = 7, kReason = 0x6CF, kShipsNearUs = 0x92;
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto rules = with(repaired ? std::vector<std::string>{kRightNames} : std::vector<std::string>{});
+        int named = 0, others = 0;
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            auto t = game();
+            t->num_stars = 9;
+            {
+                auto s = talks(3, {0});
+                s->core.players = t->players;
+                Diplomacy dip(*s, rules->diplomacy, rules->research);
+                dip.relation_event(-20, 0, 1, kNearColony, kStar, 0);
+                dip.turn_begin();
+                dip.relation_event(3, 0, 1, kTradeGoesWell, 0, 0);
+                t->players = s->core.players;
+            }
+            t->players.w8_of(1, kReason, 0, kNearColony);
+            t->players.w8_of(1, dip::kAtt, 0, 0xC4);  // -60: it says no
+            t->players.w8_of(0, dip::kAtt, 1, 0xC4);
+            t->rng.set_seed(seed * 2654435761U);
+            const CommandResult r = apply_command(
+                *t, *rules, {.player = 0, .order = ProposeTreaty{.other = 1, .kind = 1, .accept_counter = false}});
+            REQUIRE(r.ok());
+            if (r.reply == kShipsNearUs) {
+                ++named;
+                CHECK(r.reply_star == (repaired ? kStar : 0));
+            } else {
+                ++others;
+                CHECK(r.reply_star == -1);
+            }
+        }
+        CHECK(named > 5);
+        CHECK(others > 5);
+    }
+}
+
+TEST_CASE("relations: agreements improve the mood of a computer empire of any number (#2400)", "[diplomacy][fixes]") {
+    // The person has number `person`; both computer empires have a pact with them.
+    const auto play = [](int person, bool repaired) {
+        const auto rules = with(repaired ? std::vector<std::string>{kPersonAnywhere} : std::vector<std::string>{});
+        auto s = talks(3, {person});
+        for (int e = 0; e < 3; ++e) {
+            if (e != person) {
+                treaty(s->core.players, person, e, 1);
+            }
+        }
+        s->core.rng.set_seed(2400);
+        Diplomacy dip(*s, rules->diplomacy, rules->research);
+        for (int turn = 0; turn < 50; ++turn) {
+            dip.attitude_drift();
+        }
+        return s;
+    };
+    const auto mood = [](const DiplomacyState& s, int empire, int person) {
+        return static_cast<int>(static_cast<std::int8_t>(s.core.players.u8_of(empire, dip::kAtt, person)));
+    };
+    const auto off = play(1, false), on = play(1, true);
+    CHECK(mood(*off, 0, 1) == 0);
+    CHECK(mood(*off, 2, 1) > 0);
+    CHECK(mood(*on, 0, 1) > 0);
+    CHECK(mood(*on, 2, 1) > 0);
+    // People first, as in every new game: the switch changes nothing.
+    const auto first_off = play(0, false), first_on = play(0, true);
+    CHECK(mood(*first_off, 1, 0) == mood(*first_on, 1, 0));
+    CHECK(mood(*first_off, 2, 0) == mood(*first_on, 2, 0));
+    CHECK(first_off->core.rng.seed() == first_on->core.rng.seed());
+}
+
+TEST_CASE("relations: no alliance with a person ends because of two others' war (#2400)", "[diplomacy][fixes]") {
+    for (const bool repaired : {false, true}) {
+        for (const bool person : {false, true}) {
+            CAPTURE(repaired, person);
+            const auto rules = with(repaired ? std::vector<std::string>{kPersonAnywhere} : std::vector<std::string>{});
+            auto s = talks(3, person ? std::vector<int>{1} : std::vector<int>{});
+            RecordTable& p = s->core.players;
+            treaty(p, 0, 1, 2);
+            treaty(p, 0, 2, 2);
+            treaty(p, 1, 2, 5);
+            Diplomacy(*s, rules->diplomacy, rules->research).ally_conflict();
+            const int left = repaired && person ? 2 : 0;  // among computer empires it stays the original's way
+            CHECK(p.u8_of(0, dip::kTreaty, 1) == left);
+            CHECK(p.u8_of(0, dip::kTreaty, 2) == left);
         }
     }
 }
