@@ -83,7 +83,7 @@ void learn(PersonNumbers& numbers, const SaveFile& game, const SaveFile& copy, s
 
 // What stands beside his copy (copy_sidecar_for) with his numbers: waiting items, exploring ships and the places in his
 // message log. `back`: from his numbers to the game's. A line about a record he does not know loses its place, or is
-// left out when it is nothing without it.
+// left out when it is nothing without it. A message about a colony or fleet that is gone leads to its star.
 [[nodiscard]] Sidecar with_other_numbers(Sidecar beside, const PersonNumbers& numbers, const SaveFile& game, bool back);
 
 // The lines of a Remake save (section `nums`), so that he finds the same numbers when he comes back; no lines for a
