@@ -28,6 +28,10 @@ struct Options {
     // Hidden test option --test-error: an exception leaves the main loop in the first frame, as an unexpected error
     // does.
     bool test_error = false;
+    // Hidden test options for the sign that a turn is being worked out (#2121): --test-slow-turn MS lets every turn
+    // take so much longer, --busy-shot PATH writes the picture with the sign as PNG. Both need --headless.
+    std::int32_t test_slow_turn = 0;
+    std::string busy_shot{};
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file
     std::optional<PointerStyle> pointer{};  // --pointer; empty = Classic: original, Modern: system

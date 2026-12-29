@@ -168,6 +168,23 @@ TEST_CASE("an error ends the program: the last whole game goes to a file of its 
     }
 }
 
+// The Windows session ends while a turn is being worked out (#2121): the turn is over, nobody has taken it over yet.
+TEST_CASE("the end of the session in the middle of a round: the last whole game is in the session again (#2121)",
+          "[app][saves]") {
+    Game g = running_game("openmoo2-session-end", save::SidecarMode::modern);
+    app::LastSave nothing(g.session, {});
+    nothing.take_whole();  // a run that saves nothing remembers nothing
+    REQUIRE(g.session.save);
+    app::LastSave net(g.session, app::write_error_save);
+    net.game_is_whole();
+    const auto whole = g.session.save;
+    change_game(g, 35003);
+    net.take_whole();
+    CHECK(g.session.save == whole);
+    CHECK(app::close_program(g.options, g.session, false) == nullptr);
+    CHECK_FALSE(fs::exists(g.root / "RESCUED.omsave"));  // it goes where the closed window saves
+}
+
 TEST_CASE("an error ends the program: a save that fails, too, is told and the first error goes on (#1179)",
           "[app][saves]") {
     Game g = running_game("openmoo2-error-again", save::SidecarMode::modern);

@@ -388,6 +388,7 @@ bool g_console_shows_errors = false;
 // Whether a window has shown a picture, and the last error before that.
 bool g_picture_shown = false;
 std::int64_t g_pictures = 0;
+std::int64_t g_busy_signs = 0;
 std::string g_start_failure;
 bool g_start_failed_by_options = false;
 
@@ -5438,6 +5439,7 @@ bool start_failed_by_options() noexcept {
 void begin_start() noexcept {
     g_picture_shown = false;
     g_pictures = 0;
+    g_busy_signs = 0;
     g_start_failure.clear();
     g_start_failed_by_options = false;
 }
@@ -5447,6 +5449,9 @@ void note_picture_shown(bool worked_out) noexcept {
 }
 std::int64_t pictures_worked_out() noexcept {
     return g_pictures;
+}
+std::int64_t busy_signs_shown() noexcept {
+    return g_busy_signs;
 }
 void note_start_failure(const std::string& text, bool by_options) {
     if (!g_picture_shown) {
@@ -6618,8 +6623,88 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // A test run does it only when it makes up the error and names a folder.
     const bool saves_on_error = saves_on_close || (options.test_error && !options.save_dir.empty());
     LastSave last_save(session, saves_on_error ? LastSave::Save{write_error_save} : LastSave::Save{});
+    // The picture that is seen, for the sign that a turn is being worked out (#2121, Remake). It is laid over the
+    // finished picture: no screen is asked meanwhile, for the turn may be writing what they read.
+    struct Seen {
+        enum class Kind : std::uint8_t { none, plain, whole, scene };  // none: no sign over it
+        Kind kind = Kind::none;
+        const render::Rgba32Image* picture = nullptr;  // null for `plain`: the canvas and the palette
+        formats::Palette palette{};
+        render::Presentation on{};
+        render::Rect place{};  // of a scene
+        std::int32_t factor = 1;
+        bool top_taken = false;
+        bool has_sign = false;
+        std::shared_ptr<const render::FontSet> fonts{};
+        bool german = false;
+    };
+    Seen seen;
+    const auto note_seen = [&](Seen::Kind kind, const render::Rgba32Image* picture) {
+        seen = {};
+        // The box of a run of turns and the note between two of them say it already.
+        if (classic_mode || stack.empty() || stack.top()->stops_at_any_press()) {
+            return;
+        }
+        const ui::BoxScale boxes = stack.box_scale();
+        const render::Size stands = stack.picture_size();
+        const std::int32_t larger =
+            ui::access_look().large_boxes ? ui::larger_hint(boxes.factor > 1 ? boxes.picture : stands) : 1;
+        // A scene has the window's own pixels.
+        const std::int32_t dots =
+            kind == Seen::Kind::scene ? std::max(1, scene_place.place.h / std::max(1, stands.h)) : 1;
+        seen = {.kind = kind,
+                .picture = picture,
+                .palette = kind == Seen::Kind::plain ? surface.rgb_palette(stack.fade_level()) : formats::Palette{},
+                .on = p,
+                .place = scene_place.place,
+                .factor = std::max(1, boxes.factor) * larger * dots,
+                .top_taken = !comforts.layer().shown_message().empty(),
+                .fonts = comforts.fonts(),
+                .german = session.language == Language::german};
+    };
+    const auto show_busy_sign = [&] {
+        if (seen.kind == Seen::Kind::none || seen.has_sign || !seen.fonts || window.unseen()) {
+            return;
+        }
+        seen.has_sign = true;
+        render::Rgba32Image picture;
+        if (seen.picture != nullptr) {
+            picture = *seen.picture;
+        } else {
+            render::to_rgba32(canvas, seen.palette, picture);
+        }
+        (void)ui::lay_message(picture, *seen.fonts,
+                              seen.german ? "Der Spielzug wird berechnet ..." : "Calculating the turn ...", seen.factor,
+                              seen.top_taken);
+        if (seen.kind == Seen::Kind::scene) {
+            window.present_scene(picture, seen.place, true, seen.on);
+            scene_stage.forget();  // its picture has to be handed over anew
+        } else {
+            window.present(picture, seen.on);
+        }
+        ++g_busy_signs;
+        OPENMOO2_LOG_DEBUG("app", "the turn takes longer: the sign is shown");
+        if (!options.busy_shot.empty() && !write_snapshot(picture, options.busy_shot)) {
+            report_error(std::format("cannot write the screenshot '{}'", options.busy_shot));
+        }
+    };
+    const std::function<bool()>* turn_stands = nullptr;  // only while the system is answered during a turn
+    session.test_turn_time = std::chrono::milliseconds{options.test_slow_turn};
+    if (!classic_mode) {
+        session.while_turn_runs = [&](const std::function<bool()>& until_it_stands) {
+            show_busy_sign();
+            turn_stands = &until_it_stands;
+            window.answer_system();
+            turn_stands = nullptr;
+        };
+    }
     window.on_session_end([&] {
         try {
+            // In the middle of a turn: its thread has to stand first. At a question the game is saved as with the
+            // window of the question open; a turn that is over, but not taken over yet, did not happen.
+            if (turn_stands != nullptr && (*turn_stands)()) {
+                last_save.take_whole();
+            }
             close_window(saves_on_close, false);
             kept_settings.finish();          // Windows may end the program before the loop does (#2165)
         } catch (const std::exception& e) {  // from here it could not go through the system to the main loop
@@ -6970,6 +7055,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             scene_stage.forget();
             window.rest();
             note_picture_shown(false);  // the program runs: what fails from now on did not fail at the start
+            seen = {};
             ++frame;
             continue;
         }
@@ -7002,19 +7088,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
             window.present_film(shown.picture, shown.place, shown.fresh);
             note_picture_shown();
+            seen = {};
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
             film_stage.forget();
             const SceneStage::Shown shown = compose_scene(original_pointer);
             window.present_scene(*shown.picture, scene_place.place, shown.fresh, p);
             note_picture_shown();
+            note_seen(Seen::Kind::scene, shown.picture);
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
                 backdrop.load(*session.assets);
             }
-            window.present(compose(original_pointer), p);
+            const render::Rgba32Image& whole = compose(original_pointer);
+            window.present(whole, p);
             note_picture_shown();
+            note_seen(Seen::Kind::whole, &whole);
         } else {
             if (canvas.size() != p.logical) {
                 canvas.resize(p.logical);
@@ -7026,6 +7116,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
             note_picture_shown();
+            note_seen(Seen::Kind::plain, nullptr);
         }
         for (const auto& [tick, path] : options.snap_at) {
             if (tick == frame && !snapshot(path)) {
@@ -7039,6 +7130,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     }
     window.on_session_end({});  // nothing is left to save
+    session.while_turn_runs = {};
     last_save.loop_ended();
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     kept_settings.finish();

@@ -24,6 +24,10 @@ constexpr std::int32_t kPadY = 5;
 constexpr std::int32_t kPointerGap = 14;  // the box starts this far below the pointer's tip
 constexpr std::int32_t kEdge = 2;         // between a box and the picture's edge, or the thing it is about
 constexpr std::int32_t kMessageTop = 6;   // the message stands at the top edge: the buttons of windows are below
+constexpr std::int32_t kButtonBar = 58;   // the map's buttons and the frame below them stay free
+// The colours of the original's dark panels.
+constexpr formats::Vga6 kBack{4, 4, 7}, kDark{10, 11, 14}, kLight{34, 36, 42};
+constexpr formats::Vga6 kLetters{52, 54, 58}, kSoftEdge{26, 27, 31};
 
 // Style, line breaking and size of a hint.
 render::TextStyle hint_style() {
@@ -66,11 +70,11 @@ render::Size text_size(const render::FontSet& fonts, const render::TextStyle& st
 // A dark box with a light edge and the lines.
 void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle style, render::Rect box,
               const std::vector<std::string>& lines, std::int32_t pitch) {
-    // The colours of the original's dark panels, as close as the screen's palette has them.
+    // The colours as close as the screen's palette has them.
     const ColourFinder finder(surface.palette());
-    const std::uint8_t back = finder.closest({4, 4, 7});
-    const std::uint8_t dark = finder.closest({10, 11, 14});
-    const std::uint8_t light = finder.closest({34, 36, 42});
+    const std::uint8_t back = finder.closest(kBack);
+    const std::uint8_t dark = finder.closest(kDark);
+    const std::uint8_t light = finder.closest(kLight);
     surface.clear_clip();
     render::Framebuffer8& fb = surface.pixels();
     fb.fill_rect(box, back);
@@ -78,8 +82,8 @@ void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle 
     fb.fill_rect({box.x, box.y, 1, box.h}, light);
     fb.fill_rect({box.x, box.y + box.h - 1, box.w, 1}, dark);
     fb.fill_rect({box.x + box.w - 1, box.y, 1, box.h}, dark);
-    style.colours.fill(finder.closest({52, 54, 58}));
-    style.colours[0] = finder.closest({26, 27, 31});  // slot 0 is the soft edge of the glyphs
+    style.colours.fill(finder.closest(kLetters));
+    style.colours[0] = finder.closest(kSoftEdge);  // slot 0 is the soft edge of the glyphs
     for (std::size_t i = 0; i < lines.size(); ++i) {
         render::draw_text(fb, fonts, style, {box.x + kPadX, box.y + kPadY + static_cast<std::int32_t>(i) * pitch},
                           lines[i], nullptr);
@@ -165,7 +169,6 @@ HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about,
 
 HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
                         std::int32_t factor) noexcept {
-    constexpr std::int32_t kButtonBar = 58;  // the map's buttons and the frame below them stay free
     for (std::int32_t n = factor; n > 1; --n) {
         const std::int32_t w = (text.w + 2 * kPadX) * n;
         const std::int32_t h = (text.h + 2 * kPadY) * n;
@@ -213,6 +216,40 @@ void draw_message(Surface& surface, const render::FontSet& fonts, std::string_vi
         std::ranges::transform(free, free.begin(), [&](const render::Rect& r) { return boxes.to_box(r); });
     }
     hint.draw(surface, on_whole(message_place(hint.size(), boxes_picture(surface, boxes), free, factor), boxes));
+}
+
+render::Rect lay_message(render::Rgba32Image& picture, const render::FontSet& fonts, std::string_view text,
+                         std::int32_t factor, bool top_taken) {
+    const Hint hint(fonts, text);
+    const render::Size words = hint.size();
+    const render::Size small{words.w + 2 * kPadX, words.h + 2 * kPadY};
+    const std::int32_t edge = top_taken ? kButtonBar : kMessageTop;
+    factor = std::max(1, std::min({factor, picture.size.w / small.w, picture.size.h / (small.h + edge)}));
+    const render::Rect box{(picture.size.w - small.w * factor) / 2,
+                           top_taken ? picture.size.h - (edge + small.h) * factor : edge * factor, small.w * factor,
+                           small.h * factor};
+    // Drawn beside the picture, with exactly its colours.
+    Surface beside;
+    formats::Vga6Palette palette{};
+    std::size_t next = 1;
+    for (const formats::Vga6& colour : {kBack, kDark, kLight, kLetters, kSoftEdge}) {
+        palette[next++] = colour;
+    }
+    beside.set_palette(palette);
+    hint.draw(beside, {{0, 0, small.w, small.h}, 1});
+    const formats::Palette colours = beside.rgb_palette();
+    const render::Rect seen = render::intersect(box, {0, 0, picture.size.w, picture.size.h});
+    for (std::int32_t y = seen.y; y < seen.y + seen.h; ++y) {
+        for (std::int32_t x = seen.x; x < seen.x + seen.w; ++x) {
+            const formats::Rgb& c = colours.colors[beside.pixels().at({(x - box.x) / factor, (y - box.y) / factor})];
+            const std::size_t at = static_cast<std::size_t>(y) * picture.pitch() + static_cast<std::size_t>(x) * 4;
+            picture.bytes[at] = c.r;
+            picture.bytes[at + 1] = c.g;
+            picture.bytes[at + 2] = c.b;
+            picture.bytes[at + 3] = 255;
+        }
+    }
+    return seen;
 }
 
 // Shows a message for a while.

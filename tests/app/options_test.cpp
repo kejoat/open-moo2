@@ -296,6 +296,17 @@ TEST_CASE("options: the old monitor look and its test pictures (#307)", "[app][m
     CHECK_FALSE(parse({"--window-shot", "1", "a.png"}).error.empty());
 }
 
+TEST_CASE("options: the slow turn and the picture of its sign are test features (#2121)", "[app][options]") {
+    const app::ParseResult ok = parse({"--headless", "--test-slow-turn", "600", "--busy-shot", "a.png"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.test_slow_turn == 600);
+    CHECK(ok.options.busy_shot == "a.png");
+    CHECK_FALSE(parse({"--test-slow-turn", "600"}).error.empty());
+    CHECK_FALSE(parse({"--busy-shot", "a.png"}).error.empty());
+    CHECK_FALSE(parse({"--headless", "--test-slow-turn", "-1"}).error.empty());
+    CHECK_FALSE(parse({"--headless", "--test-slow-turn", "60001"}).error.empty());
+}
+
 TEST_CASE("options: a new game with 9 to 13 empires is a test feature of the Remake (#585)", "[app][options]") {
     CHECK(parse({"--headless", "--empires", "13"}).options.empires == 13);
     CHECK(parse({"--headless", "--empires", "9"}).error.empty());

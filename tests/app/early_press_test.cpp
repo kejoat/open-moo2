@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
@@ -30,8 +31,22 @@ namespace {
 
 constexpr int kStart = 35000;
 
-// Turns the program ends with this script on a new game of one human, made of the synthetic data.
-int turns_of(const std::string& script, bool classic) {
+// A run of the program: `slow` = so many milliseconds longer takes every turn, `columns` = of a wide picture.
+struct Run {
+    std::string script{};
+    bool classic = false;
+    int slow = 0;
+    int columns = 0;
+};
+// The turns it ends, and the game after the last one.
+struct Played {
+    int turns = 0;
+    save::Bytes game{};
+};
+
+// Runs the program with this script on a new game of one human, made of the synthetic data.
+Played play(const Run& how) {
+    const auto& [script, classic, slow, columns] = how;
     const fs::path data = test::make_galaxy_data("openmoo2-early-press", true);
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
@@ -74,13 +89,24 @@ int turns_of(const std::string& script, bool classic) {
     o.input_script = content::to_utf8(data / "script.txt");
     o.save_dir = content::to_utf8(data / "saves");
     o.save_to = content::to_utf8(data / "AFTER.GAM");  // written at the end of every turn
+    o.test_slow_turn = slow;
+    o.canvas_width = columns;
+    o.busy_shot = content::to_utf8(data / "busy.png");
+    fs::remove(data / "busy.png");
     REQUIRE(app::run(o) == 0);
+    CHECK(fs::exists(data / "busy.png") == (app::busy_signs_shown() > 0));
     if (!fs::exists(data / "AFTER.GAM")) {
-        return 0;
+        return {};
     }
     const auto after = save::load_save_with_sidecar(data / "AFTER.GAM");
     REQUIRE(after.has_value());
-    return static_cast<int>(after->save.header.stardate_x10) - kStart;
+    auto bytes = save::serialize_save(after->save, "after");
+    REQUIRE(bytes.has_value());
+    return {static_cast<int>(after->save.header.stardate_x10) - kStart, std::move(*bytes)};
+}
+
+int turns_of(const std::string& script, bool classic) {
+    return play({.script = script, .classic = classic}).turns;
 }
 
 }  // namespace
@@ -106,6 +132,35 @@ TEST_CASE("Classic has no rest after a turn: every press on TURN ends one (#1504
           "[app][turn][input-script][classic]") {
     CHECK(turns_of("at 10 key t\nat 10 window_click 576 454\nat 10 window_click 576 454\nat 80 move 5 5\n", true) == 3);
     CHECK(turns_of("at 10 key t\nat 18 key t\nat 80 move 5 5\n", true) == 2);
+}
+
+// Slow and quick are far from the third of a second after which the sign comes, so a busy computer changes nothing.
+TEST_CASE("a turn that takes longer gets a sign, and what is pressed meanwhile is not done (#2121)",
+          "[app][turn][input-script]") {
+    const std::string once = "at 10 key t\nat 80 move 5 5\n";
+    // The clicks wait in the system's queue for the whole turn, which answers the system meanwhile.
+    const std::string pressed = "at 10 window_click 576 454\nat 10 window_click 576 454\nat 10 key t\nat 80 move 5 5\n";
+    for (const int columns : {0, 1000}) {
+        INFO("columns " << columns);
+        const Played quick = play({.script = once, .columns = columns});
+        CHECK(quick.turns == 1);
+        const Played slow = play({.script = pressed, .slow = 900, .columns = columns});
+        CHECK(app::busy_signs_shown() == 1);  // once, however long the turn takes
+        CHECK(slow.turns == 1);
+        CHECK((slow.game == quick.game));  // the same turn
+    }
+}
+
+TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the presses (#2121)",
+          "[app][turn][input-script][classic]") {
+    const Played quick = play({.script = "at 10 key t\nat 80 move 5 5\n", .classic = true});
+    const Played slow = play({.script = "at 10 key t\nat 80 move 5 5\n", .classic = true, .slow = 900});
+    CHECK(app::busy_signs_shown() == 0);
+    CHECK(slow.turns == 1);
+    CHECK((slow.game == quick.game));
+    CHECK(play({.script = "at 10 window_click 576 454\nat 10 key t\nat 80 move 5 5\n", .classic = true, .slow = 500})
+              .turns == 2);
+    CHECK(app::busy_signs_shown() == 0);
 }
 
 TEST_CASE("the main loop works out no picture while nobody sees the window, and the turns go on (#1852)",
