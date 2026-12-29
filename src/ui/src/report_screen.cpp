@@ -969,14 +969,11 @@ MarkFields ReportScreen::mark_fields() const {
     out.begin_area();
     add_technology_tabs(*art_, state_, out);
     out.areas.back().first = out.places.size();
-    // A click counts in the corner of the window, the light covers the plate with the ring round it (#2432). The plate
-    // is white already, so the ring lights up the more, as on the information screen.
-    constexpr render::Rect kReturnPlate{535, 434, 91, 30};
-    constexpr double kRing = 3;
+    // A click counts in the corner of the window, the light covers the plate with the ring round it (#2432).
+    constexpr render::Rect kReturnPlate{537, 435, 83, 30};
     out.parts.push_back({.place = out.places.size(),
                          .area = {kReturnPlate.x + state_.places.extra, kReturnPlate.y + state_.places.down,
-                                  kReturnPlate.w, kReturnPlate.h},
-                         .strong = kRing});
+                                  kReturnPlate.w, kReturnPlate.h}});
     out.add_button(
         {kReturnField.x + state_.places.extra, kReturnField.y + state_.places.down, kReturnField.w, kReturnField.h});
     out.first = out.areas.front().first;
