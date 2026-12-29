@@ -101,6 +101,7 @@ struct Way {
     std::size_t number = 0;  // the case of the list
     std::vector<Step> steps{};
     render::Size canvas{};  // {} = the original's size
+    bool book = true;       // with the encyclopedia
 };
 
 struct Files {
@@ -145,6 +146,7 @@ struct World {
         session.program_mode = save::SidecarMode::modern;
         session.language_chosen = true;
         session.comforts = ComfortFeatures{};
+        session.comforts.encyclopedia = way.book;
         static int made = 0;  // what one of them saves another one must not find
         folder = files.folder / std::to_string(++made);
         fs::create_directories(folder);
@@ -748,6 +750,7 @@ struct Listed {
     bool after_turn = false;   // it has lines only when a turn was played; the way begins behind it
     bool deep = false;         // behind a line of that window, looked for from the first one on
     bool open_ground = false;  // a list without rails round it: what lies beside it looks as its ground does
+    bool book = true;          // false = the encyclopedia is switched off
 };
 
 std::vector<Step> steps_of(std::string_view way) {
@@ -799,7 +802,8 @@ std::vector<Listed> windows_with_lists() {
         {.name = "tech-tree", .way = "h^=", .open_ground = true},
         {.name = "ship-design", .way = "d", .open_ground = true},
         {.name = "ship-design", .way = "d==", .open_ground = true},
-        {.name = "info", .way = "i", .open_ground = true},
+        // The reference is in its menu while there is no encyclopedia (#2415).
+        {.name = "info", .way = "i", .open_ground = true, .book = false},
         {.name = "report", .way = "rr==", .open_ground = true},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab}},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab, Key::down, Key::down}},
@@ -1019,7 +1023,8 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
                 World w(files, Way{.start = listed.start,
                                    .number = listed.deep ? 0 : n,
                                    .steps = steps_of(way),
-                                   .canvas = canvas});
+                                   .canvas = canvas,
+                                   .book = listed.book});
                 if (listed.after_turn) {
                     play_turn(w, listed);
                 }

@@ -48,7 +48,7 @@ Measured on 2026-12-29 in a real long game that the program played on: 300 turns
 
 ## On the screen
 
-- **Menu** (`ui::info_menu`, the only list of what it has): five places. The second and the fifth hold two pages each until the technologies and the reference are in the encyclopedia (#2415); a click on the lit place turns to its other page.
+- **Menu** (`ui::info_menu`, the only list of what it has): five places. The second and the fifth have the new pages: the technologies and the reference are in the encyclopedia ([`encyclopedia.md`](encyclopedia.md), #2415). While the encyclopedia is switched off, both places hold the old page as well, and a click on the lit place turns to its other page.
 - **A save keeps only the pages of the original** (`kept_page`), so every program finds a page it knows. A kept page that is not in the menu opens the page of the same place (`page_in_menu`), also with `--info N` (5 and 6 are the new ones).
 - **The two buttons**, Growth and This Game, are the painted ones of their places without the word. The new words are put together at run time from letters of the five painted ones (`own_menu_button`), so they look like them, and no picture of the game is in the repository. "Over Time" was not possible: no painted word has a large O.
 - **Curves:** one colour, one curve in each plate, so nothing hangs on telling colours apart. The scale begins at 0, or below when a value was. Three plates in a row where the window has room, else two.

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -93,13 +94,22 @@ TEST_CASE("information screen: a page that is not in the menu opens the one of i
     CHECK(ui::page_in_menu(classic, InfoPage::over_time) == InfoPage::technology);
     CHECK(ui::page_in_menu(classic, InfoPage::game_wars) == InfoPage::reference);
     CHECK(ui::page_in_menu(remake, InfoPage::game_wars) == InfoPage::game_wars);
-    // The menu once the two lists are in the encyclopedia (#2415): what a save keeps leads to the new pages.
-    ui::InfoMenu later = classic;
-    later[1] = {InfoPage::over_time, {}};
-    later[4] = {InfoPage::game_wars, {}};
-    CHECK(ui::page_in_menu(later, InfoPage::technology) == InfoPage::over_time);
-    CHECK(ui::page_in_menu(later, InfoPage::reference) == InfoPage::game_wars);
-    CHECK(ui::page_in_menu(later, InfoPage::races) == InfoPage::races);
+    // The two lists are in the encyclopedia (#2415): what a save keeps leads to the new pages.
+    CHECK_FALSE(remake[1].has(InfoPage::technology));
+    CHECK_FALSE(remake[4].has(InfoPage::reference));
+    CHECK(ui::page_in_menu(remake, InfoPage::technology) == InfoPage::over_time);
+    CHECK(ui::page_in_menu(remake, InfoPage::reference) == InfoPage::game_wars);
+    CHECK(ui::page_in_menu(remake, InfoPage::races) == InfoPage::races);
+    // With the encyclopedia switched off nothing is lost: both stay beside the new pages.
+    const ui::InfoMenu without = ui::info_menu(true, false);
+    CHECK(without[1].first == InfoPage::technology);
+    CHECK(without[1].has(InfoPage::over_time));
+    CHECK(without[4].first == InfoPage::reference);
+    CHECK(without[4].has(InfoPage::game_wars));
+    // Classic never asks for the encyclopedia.
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        CHECK(ui::info_menu(false, false).at(p).first == static_cast<InfoPage>(p));
+    }
     // A save only gets pages of the original.
     for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
         CHECK(static_cast<std::size_t>(ui::kept_page(static_cast<InfoPage>(p))) < sim::kInfoPages);
@@ -122,9 +132,13 @@ TEST_CASE("information screen: Classic has its five pages and nothing else (#241
 }
 
 TEST_CASE("information screen: the menu of the Remake leads to every page it has (#2416)", "[ui][info]") {
-    const auto screen = screen_on(0, pages(5));
+    const bool book = GENERATE(true, false);
+    CAPTURE(book);
+    const auto with = std::make_shared<ui::OwnPages>(*pages(5));
+    with->book = book;
+    const auto screen = screen_on(0, with);
     openmoo2::test::walk_held(*screen);
-    const ui::InfoMenu menu = ui::info_menu(true);
+    const ui::InfoMenu menu = ui::info_menu(true, book);
     for (std::size_t p = 0; p < kPlaceY.size(); ++p) {
         if (p == 0) {
             continue;  // open already
