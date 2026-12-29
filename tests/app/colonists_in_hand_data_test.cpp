@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Colonists taken in hand and put down in the real windows, with clicks: beside the sale of a building (#1473), when
 // only a part of them may leave (#1476), on a colony of another empire (#1479). And what the lists of colonies and
-// planets tell about unknown stars (#1475, #1483) and keep of their order (#1480). Data-gated: MOO2_LBX_DIR.
+// planets tell about unknown stars (#1475, #1483) and keep of their order (#1480). What a screen of a colony leaves to
+// the next ground combat (#2142, #2225). Data-gated: MOO2_LBX_DIR.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cctype>
@@ -23,10 +24,13 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/sim/ground.hpp"
 #include "openmoo2/sim/sees_all.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
@@ -245,6 +249,27 @@ render::Point job_row(int job) {
     return {312, 70 + 30 * job};
 }
 
+// A long ground fight of the empires 1 and 0, as the turn hands it to the ground combat screen.
+sim::InvasionResult long_fight() {
+    sim::InvasionResult fight;
+    fight.seed = 11;
+    fight.screen_seed = 0x5A5B;
+    const sim::ground::Troop troop{};
+    for (sim::ground::Block* side : {&fight.attacker, &fight.defender}) {
+        (*side)[0] = side == &fight.attacker ? 1 : 0;
+        (*side)[0xC] = 40;  // infantry
+        sim::ground::side_setup(*side, troop, &troop);
+    }
+    return fight;
+}
+
+// Whether the troops of two fights stand at the same places, a pass being drawn.
+bool same_places(const ui::GroundModel& a, const ui::GroundModel& b) {
+    return std::ranges::equal(a.picture(), b.picture(), [](const ui::GroundDraw& x, const ui::GroundDraw& y) {
+        return x.kind == y.kind && x.side == y.side && x.at.x == y.at.x && x.at.y == y.at.y;
+    });
+}
+
 // The folder with the game's data; the test is skipped without one.
 std::string data_folder() {
     std::string data = content::environment_variable("MOO2_LBX_DIR");
@@ -388,6 +413,112 @@ TEST_CASE("colonists in hand: a colony of another empire refuses with its own re
         windows.click({320, 240});
         windows.click(job_row(1));
         CHECK(game.jobs() == std::vector<int>{0, 4, 0});
+    }
+}
+
+TEST_CASE(
+    "colonists in hand: a refusal that follows a question tells the colonies list so (#2126, #2225, needs "
+    "MOO2_LBX_DIR)",
+    "[app][colony][data]") {
+    const std::string data = data_folder();
+    using Box = ui::ColoniesListState::Box;
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        INFO("Remake " << (mode == save::SidecarMode::modern));
+        Game game(data, mode);
+        game.live({kFarmer, kFarmer, kWorker, kWorker});
+        // A second own colony at another star, and freighters for one of the two farmers.
+        const auto before = save::parse_save(game.bytes, "test");
+        REQUIRE(before.has_value());
+        const std::uint16_t second = game.second_colony(free_planet(*before, game.home_star), 0);
+        game.put16(save::kPlayerOffset + 0x36, 5);
+        game.put16(save::kPlayerOffset + 0x40, 0);
+        game.start();
+        Windows windows(app::open_colonies_list(game.session));
+        const auto& list = windows.top<ui::ColoniesListScreen>();
+        // The middle of the place of a colony's farmers.
+        const auto farmers = [&list](std::uint16_t colony) {
+            const auto& order = list.state().order;
+            const auto at =
+                std::ranges::find_if(order, [&](std::size_t row) { return list.view().rows[row].colony == colony; });
+            REQUIRE(at != order.end());
+            return ui::list_job_field(static_cast<std::size_t>(at - order.begin()) - list.state().first, 0,
+                                      list.layout());
+        };
+        const render::Rect from = farmers(game.home);
+        windows.click({list.layout().pop_x[0] + 6, from.y + from.h / 2});
+        REQUIRE(list.state().carried);
+        const render::Rect to = farmers(second);
+        windows.click({to.x + to.w / 2, to.y + to.h / 2});
+        REQUIRE(windows.asks());
+        CHECK(list.state().box == Box::question);  // they hang where they were put down
+        for (int asked = 0; asked < 3 && windows.asks(); ++asked) {
+            windows.yes();
+        }
+        REQUIRE(windows.top<ui::TitledBoxScreen>().title() == game.e_text(0x1D6));
+        CHECK(list.state().box == Box::message);  // under the refusal nobody is drawn in hand
+    }
+}
+
+TEST_CASE(
+    "ground combat: the colony shown last holds the troops back, in Classic only (#2142, #2225, needs MOO2_LBX_DIR)",
+    "[app][colony][ground][data]") {
+    const std::string data = data_folder();
+    enum class Shown : std::uint8_t { nothing, colony, build };
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const Shown shown : {Shown::nothing, Shown::colony, Shown::build}) {
+            const bool classic = mode == save::SidecarMode::classic;
+            INFO("Remake " << !classic << ", shown before " << static_cast<int>(shown));
+            Game game(data, mode);
+            // So many buildings that some stand in the front cells.
+            for (std::size_t b = 1; b <= kBuildings; ++b) {
+                game.bytes[Game::colony_at(game.home) + save::kColonyBuildingOffset + b] = 1;
+            }
+            game.start();
+            REQUIRE(ui::ground_horizon(colony_art(game)->layout) == 430);
+            if (shown == Shown::colony) {
+                const Windows windows(app::open_colony_screen(game.session, game.home));
+            } else if (shown == Shown::build) {
+                const Windows windows(app::open_build_screen(game.session, game.home));
+            }
+            CHECK(game.session.ground_horizon == (shown == Shown::nothing ? ui::kGroundHorizon : 430));
+
+            auto tables = save::to_economy_state(*game.session.save, "test");
+            REQUIRE(tables);
+            sim::TurnState turn;
+            app::BattleQuestion question;
+            question.kind = app::BattleQuestion::Kind::invasion;
+            question.turn = &turn;
+            question.tables = &*tables;
+            question.human = 0;
+            question.colony = game.home;
+            question.attacker = 1;
+            question.defender = 0;
+            question.replay = long_fight();
+            Windows windows(app::battle_question_screen(game.session, question, game.session.save,
+                                                        std::make_shared<app::ConfirmedAttacks>(),
+                                                        [](app::BattleAnswer) {}));
+            const auto& fight = windows.top<ui::GroundScreen>().model();
+            // The same fight with either line, drawn pass for pass beside the one of the screen.
+            ui::GroundModel back(question.replay, {.horizon = ui::kGroundHorizon});
+            ui::GroundModel front(question.replay, {.horizon = 430});
+            bool like_back = true;
+            bool like_front = true;
+            for (int n = 0; n < 30; ++n) {
+                windows.wait();
+                for (ui::GroundModel* model : {&back, &front}) {
+                    while (model->counter() < fight.counter()) {
+                        model->pass();
+                    }
+                }
+                like_back = like_back && same_places(fight, back);
+                like_front = like_front && same_places(fight, front);
+            }
+            const bool held = classic && shown != Shown::nothing;
+            CHECK(like_front == held);
+            CHECK(like_back == !held);
+            // The colony of the combat itself leaves the front cells empty.
+            CHECK(game.session.ground_horizon == ui::kGroundHorizon);
+        }
     }
 }
 

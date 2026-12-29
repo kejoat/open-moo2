@@ -363,6 +363,52 @@ TEST_CASE("build screen: DESIGN then a design slot opens the design screen, noth
     CHECK(!plain.design_mode());
 }
 
+TEST_CASE("build screen: after the design screen the landscape is mixed with the colony's own colours (#2127, #2225)",
+          "[ui][build]") {
+    // A gray colour 1 on the ground and a glass road over it that mixes it half with black. Colour 2 is that darker
+    // gray in the colony's palette; the screen this one was opened from has a brighter one at another place.
+    const auto drawn = [](bool from_list, bool after_design) {
+        auto colony = std::make_shared<ui::ColonyScreenArt>();
+        colony->base_palette[1] = {40, 40, 40};
+        colony->base_palette[2] = {20, 20, 20};
+        colony->base_palette[3] = {60, 60, 60};
+        render::Sprite ground;
+        ground.size = {640, 480};
+        ground.coding = render::Sprite::Coding::raw;
+        ground.bytes.assign(std::size_t{640} * 480, 1);
+        colony->backdrop = std::make_shared<const render::Sprite>(ground);
+        ground.bytes.assign(std::size_t{640} * 480, 0xF0);
+        ground.translucent = true;
+        colony->roads = {std::make_shared<const render::Sprite>(ground)};
+        auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+        art->colony = colony;
+        art->fonts = std::make_shared<const render::FontSet>();
+        if (from_list) {  // its colours 2 and 3 are changed over
+            art->opener_palette = formats::PalettePart{.start = 2, .colours = {{60, 60, 60}, {20, 20, 20}}};
+        }
+        sim::BuildScreenView v = view();
+        v.design_buttons = true;
+        v.ships = {{-50, false}};
+        art->refit = block(62, 19);
+        art->design = block(62, 19);
+        ui::BuildScreen screen(v, art, nullptr, nullptr, nullptr, [](int) { return ui::Transition::stay(); });
+        if (after_design) {
+            press(screen, 570, 385);  // DESIGN and the slot
+            screen.handle(click(490, 21));
+            REQUIRE(screen.state().after_design);
+        }
+        CHECK_FALSE(screen.state().redrawn);
+        ui::Surface surface;
+        screen.draw(surface);
+        return surface.pixels().at({4, 240});
+    };
+    const std::uint8_t own = drawn(false, false);
+    const std::uint8_t others = drawn(true, false);
+    REQUIRE(own != others);
+    CHECK(drawn(true, true) == own);
+    CHECK(drawn(false, true) == own);
+}
+
 TEST_CASE("build screen: a deleted item gives way to what stands under the resting pointer now (#2127)",
           "[ui][build]") {
     sim::BuildScreenView v = view();
