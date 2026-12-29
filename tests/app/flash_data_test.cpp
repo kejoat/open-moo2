@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// No screen that moves may flash (#2408): people with photosensitive epilepsy play, too. The program runs each of them
+// for some seconds, and flash_check.hpp looks at every picture. The check itself is tested with made-up flashes first.
+// Data-gated part: MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save, OPENMOO2_TACTICAL_BATTLES the
+// folder of recorded battles.
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "../flash_check.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/invader_room_screen.hpp"
+#include "openmoo2/ui/news_screen.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kTicks = 60;  // a second
+constexpr double kHarmful = 0.25;
+constexpr double kBlink = 0.02;  // of the whole picture's light, by one picture alone
+
+// Two seconds of a dark picture in which the part `width` x `height` has the shade `shade(picture)`.
+test::FlashCheck made_up(int width, int height, const std::function<int(int)>& shade) {
+    test::FlashCheck check(kTicks);
+    std::vector<std::uint8_t> pixels(std::size_t{640} * 480 * 3);
+    for (int n = 0; n < 2 * kTicks; ++n) {
+        for (int y = 0; y < 480; ++y) {
+            for (int x = 0; x < 640; ++x) {
+                const auto value = static_cast<std::uint8_t>(x < width && y < height ? shade(n) : 40);
+                std::fill_n(pixels.begin() + (((y * 640) + x) * 3), 3, value);
+            }
+        }
+        check.add(pixels.data(), 640, 480, 3);
+    }
+    return check;
+}
+
+// The program without a window, a picture after every tick from `from` on.
+test::FlashCheck watch(app::Options o, const fs::path& folder, int from, int count) {
+    fs::create_directories(folder / "saves");
+    o.headless = o.mute = true;
+    o.window_size = {640, 480};
+    o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    o.save_dir = content::to_utf8(folder / "saves");
+    const auto file = [&](int n) { return folder / std::format("{}.png", n); };
+    for (int n = 0; n < count; ++n) {
+        o.snap_at.emplace_back(from + n, content::to_utf8(file(n)));
+    }
+    REQUIRE(app::run(o) == 0);
+    test::FlashCheck check(kTicks);
+    for (int n = 0; n < count && fs::exists(file(n)); ++n) {
+        std::ifstream in(file(n), std::ios::binary);
+        const std::vector<std::uint8_t> png{std::istreambuf_iterator<char>(in), {}};
+        const auto picture = formats::decode_png(png);
+        REQUIRE(picture);
+        check.add(picture->rgb.data(), static_cast<int>(picture->width), static_cast<int>(picture->height), 3);
+    }
+    return check;
+}
+
+// A screen alone, a picture after every tick.
+test::FlashCheck watch(ui::Screen& screen, int count) {
+    test::FlashCheck check(kTicks);
+    render::Rgba32Image picture;
+    for (int n = 0; n < count; ++n) {
+        (void)screen.tick();
+        ui::Surface surface;
+        screen.draw(surface);
+        render::to_rgba32(surface.pixels(), surface.rgb_palette(), picture);
+        check.add(picture.bytes.data(), picture.size.w, picture.size.h, 4);
+    }
+    return check;
+}
+
+void judge(const std::string& name, const test::FlashCheck& check, int count) {
+    CAPTURE(name, check.worst(), check.blink());
+    std::cout << std::format("flashes: {}: {} pictures, {:.3f} of a view, blink {:.4f}\n", name, check.pictures(),
+                             check.worst(), check.blink());
+    CHECK(check.pictures() == count);
+    CHECK(check.worst() < kHarmful);
+    CHECK(check.blink() < kBlink);
+}
+
+}  // namespace
+
+TEST_CASE("flashes: made-up ones are found, and what is none is not", "[app][flash]") {
+    // The whole picture lighter for one tick, four times a second.
+    const auto often = made_up(640, 480, [](int n) { return n % 15 == 7 ? 160 : 40; });
+    CHECK(often.worst() == 1);
+    CHECK(often.blink() > 0.2);
+    // Three times a second is allowed by the guideline, but the second look sees every one.
+    const auto seldom = made_up(640, 480, [](int n) { return n % 20 == 7 ? 160 : 40; });
+    CHECK(seldom.worst() == 0);
+    CHECK(seldom.blink() > 0.2);
+    CHECK(made_up(640, 480, [](int n) { return n == 60 ? 80 : 40; }).blink() > kBlink);  // faint, once
+    // Longer light and dark, ten times in the two seconds.
+    CHECK(made_up(640, 480, [](int n) { return n % 12 < 6 ? 160 : 40; }).worst() == 1);
+    // A small lamp may blink; a larger one in the corner of the eye not.
+    const auto lamp = made_up(60, 60, [](int n) { return n % 12 < 6 ? 160 : 40; });
+    CHECK(lamp.worst() > 0);
+    CHECK(lamp.worst() < kHarmful);
+    CHECK(made_up(200, 100, [](int n) { return n % 12 < 6 ? 160 : 40; }).worst() > kHarmful);
+    // A fade and a flicker below a tenth are no flashes.
+    const auto fade = made_up(640, 480, [](int n) { return 40 + n; });
+    CHECK(fade.worst() == 0);
+    CHECK(fade.blink() < kBlink);
+    CHECK(made_up(640, 480, [](int n) { return n % 2 == 0 ? 40 : 44; }).worst() == 0);
+}
+
+TEST_CASE("flashes: none on the screens that move (needs MOO2_LBX_DIR)", "[app][flash][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    const std::string battles = content::environment_variable("OPENMOO2_TACTICAL_BATTLES");
+    if (data.empty() || save.empty() || battles.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_SPEECH_SAVE or OPENMOO2_TACTICAL_BATTLES is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-flashes");
+    app::Options plain;
+    plain.data_dir = data;
+    plain.skip_intro = true;
+    app::Options game = plain;
+    game.load = save;
+    struct Way {
+        std::string name;
+        app::Options options;
+        int from = 30;
+        int count = 4 * kTicks;
+    };
+    std::vector<Way> ways{{"menu", plain}, {"map", game}, {"audience", game}, {"turn", game}, {"battle", plain}};
+    ways[2].options.audience = 1;
+    fs::create_directories(root);
+    {
+        std::ofstream turn(root / "turn.txt", std::ios::binary);
+        turn << "at 5 key t\n";
+        std::ofstream battle(root / "battle.txt", std::ios::binary);
+        battle << "at 5 key a\n";
+    }
+    ways[3].options.input_script = content::to_utf8(root / "turn.txt");
+    ways[4].options.input_script = content::to_utf8(root / "battle.txt");
+    ways[4].options.tactical = content::to_utf8(content::from_utf8(battles) / "cap-fig-v5000.case");
+    ways[4].count = 10 * kTicks;
+    for (const Way& way : ways) {
+        CAPTURE(way.name);
+        judge(way.name, watch(way.options, root / way.name, way.from, way.count), way.count);
+    }
+    content::DataFiles files{content::from_utf8(data)};
+    ui::Assets assets(files);
+    const auto stories = ui::load_news_art(assets, {{.kind = 1, .intro = "a", .text = "b"}});
+    REQUIRE(stories);
+    ui::NewsScreen news(*stories, true);
+    judge("news", watch(news, 10 * kTicks), 10 * kTicks);
+    const auto room = ui::load_invader_room_art(assets, 0);
+    REQUIRE(room);
+    ui::InvaderRoomScreen invaders(*room);
+    judge("invaders", watch(invaders, 20 * kTicks), 20 * kTicks);
+    fs::remove_all(root);
+}

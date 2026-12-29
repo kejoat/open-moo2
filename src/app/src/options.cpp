@@ -84,6 +84,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--busy-shot") {
             o.busy_shot = std::string{value()};
+        } else if (a == "--real-time") {
+            o.real_time = true;
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
@@ -470,6 +472,9 @@ std::string option_conflict(const Options& o) {
     if ((o.test_slow_turn > 0 || !o.busy_shot.empty()) && !o.headless) {
         return "--test-slow-turn and --busy-shot are test features and need --headless";
     }
+    if (o.real_time && (!o.headless || !o.snap_at.empty() || !o.window_shot.empty())) {
+        return "--real-time is a test feature, needs --headless and takes no pictures at a tick";
+    }
     return {};
 }
 
@@ -577,6 +582,9 @@ std::string_view usage_text() noexcept {
            "  --tutorial-offer headless tests: ask about the tutorial as at a player's first start\n"
            "  --window-shot N PATH  headless tests: the window itself as PNG after tick N, with the look of an old\n"
            "                   monitor (needs a graphics card and a desktop; the window is never shown)\n"
+           "  --real-time      headless tests: ticks and pictures come as in a real run, through the graphics card; "
+           "the\n"
+           "                   log (debug) tells how evenly the pictures came (the window is never shown)\n"
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "
            "aid)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"

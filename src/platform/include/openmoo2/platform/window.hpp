@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/monitor_settings.hpp"
@@ -200,7 +201,7 @@ public:
     // One round without a picture: a short pause, and the screen may sleep.
     void rest();
     // Whether the system is asked to leave the screen on: while a film or a scene is seen (#1850).
-    [[nodiscard]] bool keeps_screen_awake() const noexcept;
+    [[nodiscard]] bool keeps_screen_awake() const;
     // For test runs: as if nobody had touched the keyboard or the mouse for so long.
     void idle_unseen(std::chrono::seconds by);
 
@@ -248,7 +249,25 @@ public:
     // The SDL_Window for the file dialogs (opaque to everybody else).
     [[nodiscard]] void* native_handle() const noexcept;
 
+    // Runs `loop` on a thread of its own until it ends (side_loop.hpp, #2408). Meanwhile the calling thread, the
+    // window's, shows the last picture handed over by present() and its kin at an even pace. The loop may use this
+    // object as before; nobody else may. What the loop throws is thrown here. Without a thread for it the loop runs
+    // here and shows its pictures itself.
+    void run_beside(const std::function<void()>& loop);
+    // For that loop: nothing has changed, so it waits until the last picture has been shown again.
+    void await_picture();
+    // Whether a picture has gone to the screen (one that was handed over may still wait).
+    [[nodiscard]] bool has_shown() const noexcept;
+    // The name of the screen the next picture is of, for the log.
+    void set_screen_name(std::string_view name);
+    // Does something that only the window's thread may do, wherever it is called.
+    void on_window_thread(const std::function<void()>& work) const;
+
 private:
+    // The window's thread beside the loop: what it notes for the loop, and the next picture.
+    void note_state();
+    bool show_next(bool full);
+    void draw_shown();
     // The uploaded picture enlarged by the next whole number; null when the renderer cannot do it.
     SDL_Texture* enlarge(const render::Presentation& presentation);
     // Draws a texture at presentation.dest over the cleared window, with the look of an old monitor if it is on.
@@ -272,12 +291,16 @@ private:
     // Draws a frame, with what is made anew in between when it fails. `moving`: a film or a scene, so the screen stays
     // on.
     void show(const std::function<void()>& draw, bool moving);
-    void draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation);
+    // A picture to its texture, and the texture to the window.
+    void take_frame(const render::Rgba32Image& picture);
+    void draw_frame(const render::Presentation& presentation);
     // Hands a picture to its texture. Throws PlatformError.
     void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what);
-    // `on`: the screen a scene stands for; null = a film, for which the whole window is the monitor.
-    void draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh,
-                   const render::Presentation* on);
+    // The same for a film or a scene. `on`: the screen a scene stands for; null = a film, for which the whole window
+    // is the monitor.
+    void take_film(const render::Rgba32Image& picture, bool fresh);
+    void draw_film(render::Rect place, render::Size out, const render::Presentation* on);
+    void draw_black();
 
     struct Impl;
     std::unique_ptr<Impl> impl_;

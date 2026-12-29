@@ -4,7 +4,7 @@
 # that enforces the layer order of ADR 0005. Adapted from OpenA4 (cmake/OpenA4Options.cmake).
 
 option(OPENMOO2_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-set(OPENMOO2_SANITIZE "" CACHE STRING "Sanitizers to enable: empty, 'address', 'address,undefined'")
+set(OPENMOO2_SANITIZE "" CACHE STRING "Sanitizers to enable: empty, 'address', 'address,undefined', 'thread'")
 
 # The code uses no C++20 modules: skip CMake's per-source dependency scan (a second preprocessor run per file that
 # compiler caches cannot cache).

@@ -104,7 +104,7 @@ DisplayStart start_display(const Options& o) {
     DisplayStart start;
     start.size_given = o.window_size.w > 0;
     if (scripted_run(o)) {
-        start.fullscreen = o.fullscreen && o.window_shot.empty();
+        start.fullscreen = o.fullscreen && o.window_shot.empty() && !o.real_time;
         return start;
     }
     start.monitor = o.monitor;
