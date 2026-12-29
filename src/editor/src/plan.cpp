@@ -570,7 +570,7 @@ private:
             out_.push_back(
                 insert_value(in_map({std::string{"designs"}, designs.size()}),
                              object_of({{"id", text_value(kSettlers)}, {"kind", text_value("colony_ship")}})));
-        } else if (!strong(to_) && strong(from_) && design != kNoIndex &&
+        } else if (!strong(to_) && strong(from_) && design != kNoIndex && talked_of({"design"}, kSettlers) == 0 &&
                    uses_of(*parts_.map, {"design"}, kSettlers) ==
                        static_cast<std::size_t>(std::ranges::count(from_.rivals, Strength::strong, &Rival::strength))) {
             out_.push_back(erase_value(in_map({std::string{"designs"}, design})));
@@ -648,7 +648,13 @@ private:
         for (const Rival& r : from_.rivals) {
             known += r.strength == Strength::strong && home_place(r) == place ? std::size_t{1} : std::size_t{0};
         }
-        return uses_of(*parts_.map, {"place", "look_at"}, place) > known;
+        return uses_of(*parts_.map, {"place", "look_at"}, place) > known || talked_of({"place", "look_at"}, place) > 0;
+    }
+
+    // How often the scenes of the campaign name an id: an answer of a talk keeps what it speaks of, too.
+    [[nodiscard]] std::size_t talked_of(std::initializer_list<std::string_view> members, std::string_view id) const {
+        const JsonValue* scenes = document_.find({std::string{"campaign.json"}, std::string{"scenes"}});
+        return scenes != nullptr ? uses_of(*scenes, members, id) : std::size_t{0};
     }
 
     const Document& document_;

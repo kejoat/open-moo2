@@ -478,6 +478,12 @@ public:
         return number_value(0);
     }
 
+    // What the scenes of the campaign name: an answer of a talk keeps what it speaks of, too.
+    [[nodiscard]] std::set<std::string> talked_of(std::initializer_list<std::string_view> members) const {
+        const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
+        return scenes != nullptr ? named_by(*scenes, members) : std::set<std::string>{};
+    }
+
     // The step as commands. What nobody names any more goes, too.
     RuleResult done(Path chosen, std::string member = {}) {
         const JsonValue* before = document_.find({std::string{kMain}, std::string{kStations}, node_});
@@ -551,6 +557,9 @@ private:
         const auto gone_from = [&](std::initializer_list<std::string_view> members) {
             std::set<std::string> was = named_by(before, members);
             for (const std::string& id : named_by(map, members)) {
+                was.erase(id);
+            }
+            for (const std::string& id : talked_of(members)) {
                 was.erase(id);
             }
             return was;
@@ -1254,6 +1263,7 @@ RuleResult RuleEdit::set_star(const Path& part, const Slot& slot, int star) cons
     each_string(step.map, [&](std::string_view name, const std::string& value) {
         uses += (name == "place" || name == "look_at") && value == old ? std::size_t{1} : std::size_t{0};
     });
+    uses += step.talked_of({"place", "look_at"}).count(old);
     // A place with a name of the author's that nothing else speaks of moves there and keeps it.
     if (const std::size_t at = index_of(places, old);
         !taken && at != kNoIndex && uses == 1 && !text_in(places[at], "name").empty()) {
