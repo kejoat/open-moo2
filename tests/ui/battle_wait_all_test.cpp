@@ -40,6 +40,25 @@ TEST_CASE("battle: with one key all own ships let the enemy act first (#699)", "
     CHECK(p.state->current == p.other);  // the next one is the player's again
 }
 
+TEST_CASE("battle: the key of a second person at the computer leaves the first one's ships waiting (#2191)",
+          "[ui][tactical]") {
+    WaitBattle p(true);
+    p.state->turn_list[1] = static_cast<std::int16_t>(p.foe);  // the ship of the second person comes in between
+    p.state->turn_list[2] = static_cast<std::int16_t>(p.other);
+    REQUIRE(p.screen->let_all_wait() == WaitAll::started);
+    p.ticks();
+    REQUIRE(p.state->current == p.foe);
+    CHECK(p.screen->let_all_wait() == WaitAll::started);
+    p.ticks();
+    REQUIRE(p.screen->waiting());
+    CHECK(p.state->current == p.first);  // the other ship of the first person has waited without being asked
+    CHECK(p.to_act(p.other));            // and nobody has lost a turn
+    CHECK(p.to_act(p.foe));
+    p.screen->order({sim::TacticalOrder::Kind::done});
+    p.ticks();
+    CHECK(p.state->current == p.foe);  // each ship waits once
+}
+
 TEST_CASE("battle: WAIT for one ship stays as it was (#699)", "[ui][tactical]") {
     WaitBattle p;
     p.screen->order({sim::TacticalOrder::Kind::wait});

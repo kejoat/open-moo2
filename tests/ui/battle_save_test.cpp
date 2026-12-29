@@ -21,6 +21,7 @@
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -275,6 +276,63 @@ TEST_CASE("battle save: ships that are still to wait do so after loading (#1154)
         }
     }
     CHECK(kept > 0);
+}
+
+// Until a ship really asks: one that comes up while something moves passes its turn on in the tick after that.
+void to_asked(ui::TacticalScreen& screen) {
+    to_wait(screen);
+    for (int k = 0; k < 100 && screen.waiting(); ++k) {
+        const std::vector<int>& told = screen.run()->moves->to_wait;
+        if (std::ranges::find(told, screen.run()->state.current) == told.end()) {
+            return;
+        }
+        screen.tick();
+        to_wait(screen);
+    }
+}
+
+// Two people at one computer: a ship of the first one, one of the second, one of the first, with a load in between.
+TEST_CASE("battle save: after loading the key of a second person leaves the first one's ships waiting (#2191)",
+          "[ui][tactical][battle-save]") {
+    using WaitAll = ui::TacticalScreen::WaitAll;
+    int met = 0;
+    for (unsigned number = 9; number < 600; number += 12) {  // the battles with ship initiative and two people
+        INFO("battle " << number);
+        const auto screen = open_screen(battle(number), 640);
+        const auto side = [&screen] {
+            const sim::TacticalState& s = screen->run()->state;
+            return static_cast<int>(s.combat.ships.u8(s.current, sf::owner));
+        };
+        to_asked(*screen);
+        for (int turn = 0; turn < 12 && screen->waiting(); ++turn) {
+            INFO("turn " << turn);
+            const int one = side();
+            if (screen->let_all_wait() == WaitAll::started) {
+                to_asked(*screen);
+                const std::vector<int> left = screen->run()->moves->to_wait;
+                if (screen->waiting() && side() != one && !left.empty()) {
+                    const int two = side();
+                    const auto again = open_screen(loaded(number, *screen->run()->moves), 640);
+                    to_asked(*again);
+                    for (ui::TacticalScreen* const s : {screen.get(), again.get()}) {
+                        REQUIRE(s->let_all_wait() == WaitAll::started);
+                        to_asked(*s);
+                        const sim::TacticalState& now = s->run()->state;
+                        // A ship that was told to wait is asked only when nobody is left to wait for.
+                        if (s->waiting() && !ui::battle_ships_to_move(now, two).empty()) {
+                            CHECK(std::ranges::find(left, now.current) == left.end());
+                            ++met;
+                        }
+                    }
+                    CHECK(sim::format_tactical_state(again->run()->state) ==
+                          sim::format_tactical_state(screen->run()->state));
+                }
+            }
+            screen->order({Order::Kind::done});
+            to_asked(*screen);
+        }
+    }
+    CHECK(met > 0);
 }
 
 TEST_CASE("battle save: at any moment the moves give the battle as it stands (#439)", "[ui][tactical][battle-save]") {

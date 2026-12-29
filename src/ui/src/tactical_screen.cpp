@@ -1433,9 +1433,12 @@ TacticalScreen::WaitAll TacticalScreen::let_all_wait() {
         OPENMOO2_LOG_DEBUG("ui", "battle screen: nobody to wait for, ship initiative {}", s.initiative);
         return WaitAll::nobody;
     }
-    to_pass_ = battle_ships_to_move(s, side);
-    to_pass_.push_back(s.current);
-    OPENMOO2_LOG_DEBUG("ui", "battle screen: {} ships of side {} wait", to_pass_.size(), side);
+    std::vector<int> ships = battle_ships_to_move(s, side);
+    ships.push_back(s.current);
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: {} ships of side {} wait", ships.size(), side);
+    // Two people at one computer: what the other one has told their ships stays (#2191).
+    std::erase_if(to_pass_, [&ships](int ship) { return std::ranges::find(ships, ship) != ships.end(); });
+    to_pass_.insert(to_pass_.end(), ships.begin(), ships.end());
     pass_on();
     return WaitAll::started;
 }

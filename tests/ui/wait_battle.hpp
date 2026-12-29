@@ -37,6 +37,7 @@ inline const WaitBattleRules& wait_battle_rules() {
 }
 
 // A battle that waits for the person's first ship; the turn order is that ship, the person's other one, the computer's.
+// With `two_people` the last one belongs to a second person at the same computer.
 struct WaitBattle {
     std::unique_ptr<ui::TacticalScreen> screen;
     sim::TacticalState* state = nullptr;
@@ -44,7 +45,7 @@ struct WaitBattle {
     int foe = -1;
     int other = -1;
 
-    WaitBattle() {
+    explicit WaitBattle(bool two_people = false) {
         const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
         REQUIRE(file.has_value());
         auto run = std::make_unique<ui::TacticalRun>();
@@ -55,7 +56,7 @@ struct WaitBattle {
         state = &run->state;
         sim::CombatState& c = state->combat;
         c.players.w8(0, sim::pf::control, 0x64);
-        c.players.w8(1, sim::pf::control, 1);
+        c.players.w8(1, sim::pf::control, two_people ? 0x64 : 1);
         state->auto_attacker = state->auto_defender = 0;
         state->initiative = 1;
         for (int i = 1; i < c.count; ++i) {  // nobody can shoot
