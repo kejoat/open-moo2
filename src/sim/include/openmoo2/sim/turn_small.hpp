@@ -156,6 +156,10 @@ void star_controller_pass(TurnState& state, int base_refund, bool settlers_toget
 void star_holders_pass(TurnState& state, bool settlers_together);
 void scrap_bases(TurnState& state, int base_refund);
 
+// The empires (one bit each) with a colony ship at a star where a planet is free, whoever else is there: they may
+// settle once a rival is gone (#2219).
+[[nodiscard]] int empires_with_settlers(const TurnState& state);
+
 // Half the smaller of two empires' citizens (counter +0x5A2): what a trade treaty between them is worth before the
 // percentages (0x101B3C). Half of that again while pirates (event slot 14, state 2, 4 or 6) are at a star where one of
 // the two has a colony (0x2346E, #944). For the growth of the treaties and for a treaty that is signed.
