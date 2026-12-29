@@ -6,8 +6,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/data_files.hpp"
@@ -67,6 +70,49 @@ TEST_CASE("leader gifts: the sign counts what is new to the empire only", "[ui][
     CHECK(sign({{.tech = 6}}) == "+ Tech");
     CHECK(sign({{.tech = 6}, {.tech = 7, .known = true}}) == "+ Tech");
     CHECK(sign({{.tech = 6}, {.tech = 7}}) == "+ 2 Tech");
+}
+
+// In the modes DISMISS and POOL a click on the portrait does something else.
+TEST_CASE("leader gifts: the tooltip of the portrait names the click that hires (#2403)", "[ui][leaders][comforts]") {
+    content::DataFiles files{std::filesystem::path{"no-such-folder"}};  // only that there are some
+    ui::Assets assets(files);
+    auto art = std::make_shared<ui::LeadersArt>();
+    art->texts = own_texts();
+    sim::LeadersView view;
+    sim::LeaderRow row;
+    row.record = 5;
+    row.status = 4;  // on offer
+    row.gifts.techs = {{.tech = 6}};
+    view.rows[1].push_back(row);
+    const render::Rect portrait = ui::LeadersLayout{}.portrait_field(0);
+    const render::Point at{portrait.x + portrait.w / 2, portrait.y + portrait.h / 2};
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        const std::string brings = de ? "Bringt Alpha" : "Brings Alpha";
+        ui::LeadersHost host;
+        host.extras = [language] { return ui::LeadersExtras{.gifts = true, .language = language}; };
+        ui::LeadersScreen shown(view, art);
+        shown.set_host(host);
+        CHECK(shown.tooltip(at) == brings);  // without orders a click does nothing
+        host.assets = &assets;
+        host.preview = [&view](const std::vector<sim::LeaderStep>&) { return std::optional{view}; };
+        ui::LeadersScreen screen(view, art);
+        screen.set_host(host);
+        CHECK(screen.tooltip(at) == brings + (de ? "\nKlick: anheuern" : "\nClick: hire"));
+        for (const auto& [button, mode] : {std::pair{ui::kLeaderDismissAt, ui::LeadersMode::dismiss},
+                                           std::pair{ui::kLeaderPoolAt, ui::LeadersMode::pool}}) {
+            CAPTURE(static_cast<int>(mode));
+            ui::InputEvent press;
+            press.type = ui::InputEvent::Type::mouse_down;
+            press.button = ui::MouseButton::left;
+            press.pos = {button.x + 5, button.y + 5};
+            (void)screen.handle(press);
+            REQUIRE(screen.state().mode == mode);
+            CHECK(screen.tooltip(at) == brings);
+            (void)screen.handle(press);
+            REQUIRE(screen.state().mode == ui::LeadersMode::none);
+        }
+    }
 }
 
 TEST_CASE("leader gifts: the setting is on in the Remake and off in Classic", "[ui][leaders][classic]") {
