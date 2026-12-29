@@ -74,7 +74,7 @@
 //     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
 //  14 2026-12-29, under a switch which older recordings may hold (opt.turn.beaten_at_once): an empire that falls after
 //     the battles takes its blockades, the income of its treaties and its ship slots with it (#2213), and no base
-//     (building 11) is scrapped because of it (#2214)
+//     (building 11) is scrapped (#2214) and no other beaten empire kept from settling (#2219) because of it
 #include <cstdint>
 
 namespace openmoo2::sim {
