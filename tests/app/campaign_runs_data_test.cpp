@@ -1007,6 +1007,14 @@ TEST_CASE("campaign runs: a message open before the first turn comes again after
         REQUIRE(box != nullptr);
         return box->text();
     };
+    // A press that comes in the moment the box opens does nothing.
+    const auto close = [](StoryProgram& p) {
+        const ui::Screen* const box = p.stack.top();
+        for (int n = 0; n < 3 && p.stack.top() == box; ++n) {
+            p.press(ui::Key::enter);
+        }
+        CHECK(p.stack.top() != box);
+    };
     const auto waiting = [](const StoryProgram& p) {
         const auto windows = app::parse_waiting_windows(app::waiting_window_lines(p.session));
         return windows.empty() ? std::vector<std::string>{} : windows.front().reports;
@@ -1026,10 +1034,10 @@ TEST_CASE("campaign runs: a message open before the first turn comes again after
     REQUIRE(map.has_value());
     q.stack.reset(std::move(*map));
     CHECK(next_notice(q) == both[0]);
-    q.press(ui::Key::enter);  // read
+    close(q);
     CHECK(next_notice(q) == both[1]);
     CHECK(waiting(q) == std::vector<std::string>{both[1]});
-    q.press(ui::Key::enter);
+    close(q);
     for (int n = 0; n < 5 && q.top() == "galaxy-map"; ++n) {
         q.stack.tick();
     }
