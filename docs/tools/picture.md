@@ -28,6 +28,9 @@ window 80 180 112 180 150
 window 1519 180 112 180 -150
 ```
 
+Above, the first two `window` lines stand for the whole list. **The game needs at least six windows** that are seen in the player's window; with fewer it
+takes its usual hall. With fewer than six found, the tool says so (`warnings`) and still writes the file, so that you can add the lines.
+
 `candidates N`: how many columns of the 640x480 screen the two candidates stand further to their side than in the original's hall, 0 to 110. A larger number
 shows more of the middle of your picture between them.
 
@@ -43,5 +46,6 @@ Save the file as UTF-8 and let `--out` write it. In the old Windows PowerShell `
 | `picture`, `size` | the file and its size in pixels |
 | `windows` | how many were found |
 | `written` | the text file, with `--out` |
+| `warnings` | only with fewer than six windows |
 
 Error codes: `file-not-found`, `too-large` (256 MB), `io`, `bad-picture` (no picture of a [kind the game reads](../design/own-pictures.md#kinds-of-files), or a damaged one), `no-windows`, `output-exists`.
