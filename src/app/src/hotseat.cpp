@@ -799,7 +799,8 @@ void restore_seat_logs(Session& session) {
     // Who has looked at this turn knows the fleets at his colonies, so the next turn does not tell them as new (#1170).
     // Who has not keeps an empty list: one of them may have come in this very turn.
     for (const save::Seat& seat : save::living_seats(*session.save)) {
-        if (session.comforts.message_log && seat.empire < seats.views.size() &&
+        // The Remake takes them with the log off, too (#2234): switched on later, it must not tell them as new.
+        if (session.program_is_remake() && seat.empire < seats.views.size() &&
             (seat.done || !first_look_open(*session.save, seat.empire))) {
             seats.views[seat.empire].log.seen_fleets = known_fleets(session, seat.empire);
             seats.views[seat.empire].fleets_noted = true;
