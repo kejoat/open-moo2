@@ -301,8 +301,8 @@ std::vector<SettingRow> make_rows() {
          "Mit 5.1- oder 7.1-Lautsprechern kommt die Musik auch leise von hinten. Vorne bleibt sie, wie sie ist. Filme und Klicks bleiben vorne."},
         &ComfortSettings::music_rear));
     rows.push_back({"speakers", SettingKind::choice, {"Speakers", "Lautsprecher"},
-        {"What you listen with; 5.1 and 7.1 only stand here when the device has them. With headphones switch off the spatial sound of Windows. Needs \"Sound from its place\".",
-         "Womit du hörst; 5.1 und 7.1 stehen nur da, wenn das Gerät sie hat. Schalte bei Kopfhörern den Raumklang von Windows aus. Braucht \"Klang vom Ort des Geschehens\"."},
+        {"What you listen with; choose Headphones if you wear some. If a battle then sounds hollow, switch off the spatial sound of Windows. 5.1 and 7.1 only stand here when the device has them. Needs \"Sound from its place\".",
+         "Womit du hörst; mit Kopfhörern wähle \"Kopfhörer\". Klingt ein Kampf dann hohl, schalte den Raumklang von Windows aus. 5.1 und 7.1 stehen nur da, wenn das Gerät sie hat. Braucht \"Klang vom Ort des Geschehens\"."},
         [](const ComfortSettings& v) { return static_cast<int>(v.speakers); },
         [](ComfortSettings& v, int kind) {
             v.speakers = static_cast<Speakers>(std::clamp(kind, 0, static_cast<int>(Speakers::surround_71)));

@@ -318,9 +318,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #sound_device = auto
 
 ## What you listen with; the sounds of sound_places come from there. auto = as many speakers as the device has.
-## headphones = around your head; switch off the spatial sound of Windows then (Windows Sonic, Dolby Atmos),
-## both together sound wrong. 5.1 and 7.1 = around you, blasts also from the speaker for deep sounds; a device
-## with fewer speakers plays what it has.
+## headphones = around your head, the right choice for headphones. The spatial sound of Windows (Windows Sonic,
+## Dolby Atmos) may stay on for other games; if a battle sounds hollow or far away, switch it off for this one.
+## Switch surround effects of the sound card's own software off. 5.1 and 7.1 = around you, blasts also from the
+## speaker for deep sounds; a device with fewer speakers plays what it has. While the spatial sound is on,
+## Windows reports only two channels: then there is no 5.1 or 7.1.
 ## Values: auto, stereo, headphones, 5.1 or 7.1. Default: auto. Example: speakers = headphones
 ## Only in the Remake.
 #speakers = auto
