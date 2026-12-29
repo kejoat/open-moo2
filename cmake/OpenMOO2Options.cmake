@@ -16,6 +16,18 @@ if(MSVC AND ("$ENV{OPENMOO2_EMBED_DEBUG_INFO}" OR CMAKE_CXX_COMPILER_LAUNCHER))
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 endif()
 
+# The sanitizer build with clang links with lld where clang finds it: its big test program then needs much less memory
+# than with the default linker, which matters on a runner with 16 GB (#2339). Reports keep function, file and line.
+if(OPENMOO2_SANITIZE AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX -fuse-ld=lld OPENMOO2_HAS_LLD)
+    if(OPENMOO2_HAS_LLD)
+        add_link_options(-fuse-ld=lld)
+    else()
+        message(WARNING "lld not found: ${CMAKE_CXX_COMPILER} links with its default linker, which needs far more memory")
+    endif()
+endif()
+
 # Applied to every OpenMOO2 target via openmoo2_configure_target().
 function(openmoo2_configure_target target)
     if(MSVC)
