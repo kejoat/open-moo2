@@ -11,6 +11,7 @@
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/council_screen.hpp"
+#include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
 namespace openmoo2::ui {
@@ -369,7 +370,7 @@ void RoomScreen::next_frame() {
     const std::size_t count = art_->frames.size();
     ++frame_;
     if (frame_ >= count) {
-        frame_ = art_->loop < count ? art_->loop : 0;
+        frame_ = round_start(art_->loop, count);
         // The first picture of the hall and of the studio is the whole one, for the beginning.
         const bool once = art_->place == RoomPlace::council || art_->place == RoomPlace::news;
         frame_ = once && frame_ == 0 && count > 1 ? 1 : frame_;
