@@ -1005,12 +1005,16 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
         CHECK(finish(s, *option, {kColonyBaseBuilding, kQueueRepeat, kColonyBaseBuilding}) ==
               Queue{kColonyBaseBuilding});
     }
-    SECTION("settlers of another empire at the star: the base is scrapped and the repeat ends, one is lost") {
+    SECTION("another empire has finished a base there, too: both are scrapped and the repeat ends, one is lost") {
         for (const TurnRules* rules : {none.get(), option.get()}) {
             TurnState s = system({3, 3, 3, 3});
-            put_colony(s, 1, 3, kOther, false);  // without a colony the empire would leave the game
-            put_ship(s, 1, kColonyShip, kOther);
-            CHECK(finish(s, *rules, repeated) == Queue{kBehind});
+            put_colony(s, 1, 3, kOther, false);
+            s.players.w8(kOther, 0x28, 100);  // a person, so nobody uses the base in the turn
+            s.players.w32(kOther, kTreasury, 1000);
+            s.colonies.w8(1, kBaseReady, 1);
+            const auto left = finish(s, *rules, repeated);
+            CAPTURE(s.colonies.u8(1, 0), s.colonies.u8(1, kBaseReady), s.stars.u8(0, kController));
+            CHECK(left == Queue{kBehind});
             CHECK(s.colonies.u8(0, kBaseReady) == 0);
         }
     }
