@@ -88,11 +88,10 @@ public:
         scroller_.let_go();
         buttons_.let_go();
     }
-    Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
-    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line or the button its keys stand on
     void draw(Surface& surface) override;
 
     [[nodiscard]] std::optional<std::size_t> chosen() const noexcept { return chosen_; }
@@ -123,8 +122,7 @@ private:
     Details details_{};
     Read read_{};
     bool cut_ = false;
-    std::optional<std::size_t> tab_button_{};  // Tab is at this button; Enter presses it
-    std::uint32_t ticks_ = 0;
+    std::optional<std::size_t> tab_button_{};  // Tab is at this button: it has the light, and Enter presses it
     ListScroller scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> chosen_{};
