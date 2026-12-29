@@ -64,14 +64,18 @@ constexpr std::int64_t kNamesPerPage = 1'000'000;
 constexpr std::size_t kTraitNames = 1000;
 constexpr std::int32_t kManyTurns = 10;  // Page Up and Page Down in the curves
 
+// The menu of this window.
+InfoMenu menu_of(const InfoState& state) noexcept {
+    return info_menu(state.own != nullptr, state.own == nullptr || state.own->book);
+}
 // The page whose button stands at a place of the menu: the shown one, else the first there.
 InfoPage button_page(const InfoState& state, std::size_t place) noexcept {
-    const InfoMenu menu = info_menu(state.own != nullptr);
+    const InfoMenu menu = menu_of(state);
     return menu.at(place).has(state.page) ? state.page : menu.at(place).first;
 }
 // The page a click on the place turns to.
 InfoPage next_page(const InfoState& state, std::size_t place) noexcept {
-    const InfoMenuPlace here = info_menu(state.own != nullptr).at(place);
+    const InfoMenuPlace here = menu_of(state).at(place);
     return state.page == here.first && here.second ? *here.second : here.first;
 }
 
@@ -538,8 +542,7 @@ void InfoScreen::set_keep(Keep keep) {
 
 void InfoScreen::set_own_pages(std::shared_ptr<const OwnPages> own) {
     state_.own = std::move(own);
-    state_.page =
-        page_in_menu(info_menu(state_.own != nullptr), static_cast<InfoPage>(std::min(view_.page, kAllInfoPages - 1)));
+    state_.page = page_in_menu(menu_of(state_), static_cast<InfoPage>(std::min(view_.page, kAllInfoPages - 1)));
     state_.looked_turn.reset();
 }
 

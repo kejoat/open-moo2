@@ -235,6 +235,8 @@ TEST_CASE("clicks: the screens of a game sound as the original's fields do (#142
         for (const Shown& screen : recorded_fields()) {
             INFO("mode " << static_cast<int>(mode) << ", " << screen.name << ", clicks " << screen.way.size());
             auto g = recorded_game(mode, folder);
+            // The Remake has the original's five pages of the information screen while the encyclopedia is off (#2415).
+            g->session.comforts.encyclopedia = g->session.comforts.encyclopedia && screen.name != "info";
             for (const render::Point at : screen.way) {
                 g->click(at);
                 g->run(90);
