@@ -74,7 +74,7 @@ STARTED = {
     ("src/app.cpp", "run_once"): (4, "the start of the program: settings, log, hall of fame, mode of the session"),
     ("src/app.cpp", "video_fit"): (1, "how a film fills the window"),
     ("src/display_store.cpp", "picture_resolution"): (1, "the size of the window"),
-    ("src/first_start.cpp", "run_first_start"): (1, "Ctrl with a click in the import screen, before any session"),
+    ("src/first_start.cpp", "run_first_start"): (2, "Ctrl with a click in the import screen and the words about the data folder, before any session"),
     ("src/main_entry.cpp", "mode_name"): (1, "the log of the start"),
     ("src/options.cpp", "option_conflict"): (7, "options that do not go together"),
     ("src/options.cpp", "pointer_style"): (1, "the pointer of the window"),
