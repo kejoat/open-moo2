@@ -404,6 +404,7 @@ private:
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
     int shown_message_ = 0;       // the number of the message on screen (a repeat becomes the plain refusal)
+    int shown_star_ = -1;         // the star that message names, -1 = none
     bool hostile_words_ = false;  // the last message of the empire was a hostile one
     bool last_words_ = false;     // one more message (the empire ends the talks) follows the reply on screen
     bool leave_ = false;          // the audience ends without another message (surrender)
