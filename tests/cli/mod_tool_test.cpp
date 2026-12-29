@@ -127,7 +127,7 @@ TEST_CASE("mod tool: the commands of the first guide work one after the other", 
         INFO(page);
         const fs::path root = test::unique_root("openmoo2-mod-guide");
         fs::create_directories(root);
-        const std::string one = (root / "often-council.ommod").string();
+        const std::string one = (root / (std::string(page) + ".ommod")).string();  // a file for each guide
         std::istringstream lines(bytes(fs::path(OPENMOO2_SOURCE_DIR) / "docs" / "modding" / page));
         int packs = 0;
         for (std::string line; std::getline(lines, line);) {
