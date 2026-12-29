@@ -5,7 +5,8 @@
 // other way) of the relative luminance by a tenth or more, with the darker of the two below 0.8. More than three of
 // them within a second, over more than a quarter of what the eye sees sharply at once, can harm people with
 // photosensitive epilepsy. That view is a third of the picture's width and height each, as the guideline's 341 x 256 on
-// 1024 x 768. A second, stricter look: no single picture may be lighter or darker as a whole than both its neighbours.
+// 1024 x 768. A second, stricter look: the picture as a whole may not be lighter or darker for a tenth of a second or
+// less than it is before and after.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -47,21 +48,28 @@ public:
             flashing[i] = cells_[i].add(light[i], pictures_, second_) > kMostFlashes ? 1 : 0;
         }
         worst_ = std::max(worst_, most_seen_at_once(flashing));
-        if (pictures_ >= 2) {
-            const double up = std::min(before_ - older_, before_ - whole);
-            const double down = std::min(older_ - before_, whole - before_);
-            blink_ = std::max({blink_, up, down});
+        // From the last picture back: the darkest and the lightest of those between this one and an older one.
+        double darkest = 2;
+        double lightest = -1;
+        for (std::size_t back = 1; back < wholes_.size(); ++back) {
+            const double between = wholes_[wholes_.size() - back];
+            darkest = std::min(darkest, between);
+            lightest = std::max(lightest, between);
+            const double older = wholes_[wholes_.size() - back - 1];
+            blink_ = std::max({blink_, darkest - std::max(older, whole), std::min(older, whole) - lightest});
         }
         moved_ += other ? 1 : 0;
         last_ = std::move(light);
-        older_ = before_;
-        before_ = whole;
+        wholes_.push_back(whole);
+        if (wholes_.size() > static_cast<std::size_t>(second_ / 10) + 1) {
+            wholes_.pop_front();
+        }
         ++pictures_;
     }
 
     // The largest part of a view that has flashed more than three times within a second; above 0.25 is harmful.
     [[nodiscard]] double worst() const noexcept { return worst_; }
-    // How much lighter or darker (of 1) a single picture was than both its neighbours, as a whole.
+    // How much lighter or darker (of 1) the whole picture was for a tenth of a second or less than before and after.
     [[nodiscard]] double blink() const noexcept { return blink_; }
     [[nodiscard]] int pictures() const noexcept { return pictures_; }
     // How many pictures were another one than the one before.
@@ -137,8 +145,7 @@ private:
     int moved_ = 0;
     double worst_ = 0;
     double blink_ = 0;
-    double older_ = 0;
-    double before_ = 0;
+    std::deque<double> wholes_;  // the light of the last pictures
 };
 
 }  // namespace openmoo2::test
