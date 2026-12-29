@@ -71,6 +71,9 @@ std::string_view window_action(std::string_view screen) noexcept {
     if (screen == "notes") {
         return "notes";
     }
+    if (screen == "replay") {
+        return "replay";
+    }
     return screen == "build-lists" ? "build_lists" : "";
 }
 

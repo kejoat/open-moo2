@@ -325,7 +325,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | campaigns, mods | choose, buttons | its own arrows |
 | campaign editor | desk, map, fields | Tab, arrows, Enter |
 | guide of a campaign, tutorial box | NEXT, END GUIDE | mark while a step locks the rest; **else the gap below** |
-| replay | bar and buttons | Space, arrows, Page Up, Page Down, +, V, Escape |
+| replay | bar and buttons | Space, arrows, Page Up, Page Down, +, Escape; V leaves the replay of a running game and changes the view after its end |
 | import | choose, folder, image, start | arrows, Enter, letters, Escape |
 
 The gap that is left:
