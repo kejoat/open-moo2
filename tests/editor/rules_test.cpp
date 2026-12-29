@@ -553,6 +553,95 @@ TEST_CASE("rules: what a \"not\" turns round goes with its line, inside a group 
     playable(work->document());
 }
 
+namespace {
+
+// The campaign with a scene whose answer does what `effect` does: it names what that effect names.
+std::unique_ptr<Work> with_answer(const Work& work, const JsonValue& effect) {
+    const std::string scenes = R"([{"id": "talk", "room": {"scene": "council"}, "talk": [{"text": "talk.one"}],
+        "answers": [{"id": "yes", "text": "talk.one", "then": [)" +
+                               write_json(effect) + "]}]}]";
+    return by_hand(work, {insert_value({std::string{"campaign.json"}, std::string{"scenes"}}, json(scenes)),
+                          insert_value({std::string{"text/en.json"}, std::string{"talk.one"}}, text_value("Listen!"))});
+}
+std::size_t parts(const Work& work, const std::string& list) {
+    const JsonValue* v = work.document().find(in_file(work, {list}));
+    return v != nullptr ? v->items.size() : std::size_t{0};
+}
+JsonValue part_at(const Work& work, const Path& at) {
+    const JsonValue* v = work.document().find(in_file(work, at));
+    REQUIRE(v != nullptr);
+    return *v;
+}
+
+}  // namespace
+
+TEST_CASE("rules: a place that only an answer of a scene still names stays", "[editor][rules]") {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(*effect_form("reveal_star")); });
+    const Path sees{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+    const Slot& seen = *effect_form("reveal_star")->slot("place");
+    const auto work = with_answer(*base, part_at(*base, sees));
+    const std::size_t places = parts(*work, "places");
+    const std::string id = part_at(*work, sees).find("place")->string;
+    // Another star for the event: the answer keeps the old one, also when it has a name of its own.
+    REQUIRE(work->type_place("n", kMap, id, "Lantern").empty());
+    work->finish_typing();
+    const int old = work->plan().places.front().star;
+    step(*work, [&](const RuleEdit& e) { return e.set_star(sees, seen, old == 11 ? 12 : 11); });
+    CHECK(part_at(*work, sees).find("place")->string != id);
+    CHECK(work->plan().places.front().star == old);
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    CHECK(parts(*work, "places") == places);
+    playable(work->document());
+}
+
+TEST_CASE("rules: a kind of ships that only an answer of a scene still names stays", "[editor][rules]") {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(EventCard::attack); });
+    const Path ships{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{1}};
+    const auto work = with_answer(*base, part_at(*base, ships));
+    const std::size_t designs = parts(*work, "designs");
+    REQUIRE(designs > 0);
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    CHECK(parts(*work, "designs") == designs);
+    playable(work->document());
+}
+
+TEST_CASE("rules: the way of an ending that only an answer of a scene still gives stays", "[editor][rules]") {
+    const auto base = new_work();
+    step(*base, [](const RuleEdit& e) { return e.add_event(*effect_form("end_map")); });
+    const Path ends{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
+    const Slot& outcome = *effect_form("end_map")->slot("outcome");
+    const auto results = choices_for(base->document(), kMap, ends, outcome, {}, false);
+    step(*base, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
+    const auto work = with_answer(*base, part_at(*base, ends));
+    const std::size_t links = parts(*work, "links");
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    CHECK(parts(*work, "links") == links);
+    playable(work->document());
+}
+
+TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a scene names", "[editor][rules]") {
+    const auto base = new_work();
+    Plan to = base->plan();
+    to.rivals.front().strength = Strength::strong;
+    REQUIRE(base->change("strong", to).empty());
+    step(*base, [](const RuleEdit& e) { return e.add_goal(*condition_form("owns_star")); });
+    const std::string id =
+        part_at(*base, {std::string{"goals"}, std::size_t{1}, std::string{"when"}}).find("place")->string;
+    const auto work = with_answer(
+        *base, json(R"({"do": "create_ships", "who": "player", "design": "settlers", "place": ")" + id + R"("})"));
+    to = work->plan();
+    to.tasks.pop_back();  // the goal SETTLE
+    to.rivals.front().strength = Strength::weak;
+    REQUIRE(work->change("less", to).empty());
+    const JsonValue designs = part_at(*work, {std::string{"designs"}});
+    CHECK(std::ranges::any_of(designs.items, [](const JsonValue& d) { return d.find("id")->string == "settlers"; }));
+    const JsonValue places = part_at(*work, {std::string{"places"}});
+    CHECK(std::ranges::any_of(places.items, [&](const JsonValue& p) { return p.find("id")->string == id; }));
+    playable(work->document());
+}
+
 TEST_CASE("rules: an event that wins the map is enough for a victory, a goal there must be", "[editor][rules]") {
     const auto work = new_work();
     Plan to = work->plan();
