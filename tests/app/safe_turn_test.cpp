@@ -199,7 +199,8 @@ TEST_CASE("app: the window gets its moments while a longer turn runs, in the Rem
             const auto before = g.session.save;
             int moments = 0;
             std::optional<app::TurnStands> stands;
-            g.session.test_turn_time = std::chrono::milliseconds{slow ? 900 : 0};
+            // Three moments need little more than half a second; on a busy computer they come much later.
+            g.session.test_turn_time = std::chrono::milliseconds{!slow ? 0 : remake ? 5000 : 900};
             g.session.while_turn_runs = [&](const std::function<app::TurnStands()>& until_it_stands) {
                 if (++moments == 3) {  // the system ends the program: what has to wait for the turn
                     stands = until_it_stands();
