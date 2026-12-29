@@ -172,6 +172,10 @@ message in +0x7C9, then the popup that names the attacker, then the battle. Not 
 The remake: `TurnHooks::battle_speech` (step 25), `attack_speech_screen` (`app/src/turn_windows.cpp`). A turn that nobody watches (`--turns`)
 shows and draws nothing, like the other statements there.
 
+**Seen one by one** (*verified* 2026-12-29, English 1.31, #2102): the messages 0x01 to 0x7C, statements and requests, each request answered with yes and with no, the replies
+0x25, 0x26, 0x57 and 0x58 with them: 209 pictures and 29 saves equal those of the remake (`audience-play-5` of the reference suite). Written into the empires' records while the last
+window of a turn was open; the original shows them at once, one after the other. Not among them: the exchange 0x65 (seen before, below) and 0x7D.
+
 ## An empire asks (#270, *verified* 2026-12-19 unless marked)
 
 Instead of a statement the message can be a **request** (0x1C..0x24, 0x53..0x56, 0x61..0x6A, 0x7D; list and effects in

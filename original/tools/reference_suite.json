@@ -1032,6 +1032,23 @@
    "timeout": 7200
   },
   {
+   "id": "recorded-game-orders-2102",
+   "why": "28 prepared saves: refused journeys of colonists, relocations, the build list; the turns named wait for #2128 (#2102)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/orders-2102",
+    "args": [
+     "--known",
+     "42:orders,44:orders,50:orders,52:orders,54:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
    "id": "recorded-game-finds-1934",
    "why": "18 prepared saves: a ship reaches an unknown star with every kind of find, the turn after it (#1934)",
    "tests": [],
@@ -1246,6 +1263,17 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-4.txt"
+   }
+  },
+  {
+   "id": "audience-play-5",
+   "why": "every statement and request of an empire but the exchange, answered with yes and with no: pictures and the save after them (#2102)",
+   "tests": [
+    "audience play*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_AUDIENCE_PLAY_CASES": "refs:diplomacy-orders/play-5.txt"
    }
   },
   {
