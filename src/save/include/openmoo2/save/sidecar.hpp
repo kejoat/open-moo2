@@ -143,6 +143,8 @@ struct Sidecar {
     // above.
     std::vector<std::string> campaign_run{};
     std::vector<std::string> campaign_map{};
+    // What the briefing of the map was told with (#2365, campaign/run.hpp); section `brif`, as above.
+    std::vector<std::string> campaign_briefing{};
     std::vector<std::uint8_t> campaign_files{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
     // fix option, whose tables the original does not save).
