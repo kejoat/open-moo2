@@ -1188,6 +1188,23 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
     std::vector<std::shared_ptr<const campaign::Package>>& packages) {
     auto runs = std::make_shared<std::vector<std::vector<StoredRun>>>(rows.size());
     std::vector<UnreadRun> unread;
+    // The line of a campaign that is not in the list: one of its runs that can go on is enough for the promise (#2429).
+    const auto tell = [&session](ui::CampaignRow& row, const campaign::Package* package, const std::string& id) {
+        row.title = package != nullptr ? campaign_title(session, *package) : id;
+        row.summary =
+            package != nullptr
+                ? campaign_words(session,
+                                 "This campaign cannot be started anew, but what you have begun can be played to its "
+                                 "end.",
+                                 "Diese Kampagne lässt sich nicht neu starten. Was du begonnen hast, kannst du aber zu "
+                                 "Ende spielen.")
+                : campaign_words(
+                      session,
+                      "This version of the game cannot play the campaign of this run any more. The file "
+                      "stays as it is.",
+                      "Diese Version des Spiels kann die Kampagne dieses Laufs nicht mehr spielen. Die Datei "
+                      "bleibt, wie sie ist.");
+    };
     for (StoredRun& run : stored_runs(session, &unread)) {
         const std::string& id = run.file.last().campaign;
         bool placed = false;
@@ -1195,6 +1212,9 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
             std::vector<StoredRun>& there = (*runs)[i];
             if (packages[i] ? packages[i]->campaign.id == id
                             : !there.empty() && there.front().file.last().campaign == id) {
+                if (const auto own = campaign_of_run(run.file); !packages[i] && own) {
+                    tell(rows[i], own->get(), id);
+                }
                 there.push_back(run);
                 placed = true;
             }
@@ -1203,16 +1223,10 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
             continue;
         }
         const auto package = campaign_of_run(run.file);
-        rows.push_back(
-            {.title = package ? campaign_title(session, **package) : id,
-             .about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
-             .summary = campaign_words(session,
-                                       "This campaign cannot be started anew, but what you have begun can be played to "
-                                       "its end.",
-                                       "Diese Kampagne lässt sich nicht neu starten. Was du begonnen hast, kannst du "
-                                       "aber zu Ende spielen."),
-             .playable = false,
-             .check = run.file.last().sha256});
+        rows.push_back({.about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
+                        .playable = false,
+                        .check = run.file.last().sha256});
+        tell(rows.back(), package ? package->get() : nullptr, id);
         packages.emplace_back();
         runs->emplace_back().push_back(std::move(run));
     }
