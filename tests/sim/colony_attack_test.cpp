@@ -735,3 +735,53 @@ TEST_CASE("colony attack: a colony bombed away by a computer player or a monster
         }
     }
 }
+
+// What the rules pages of the website say about bombs and ground battle (#2329).
+TEST_CASE("rules pages: biological weapons can empty a colony that keeps its buildings", "[sim][colony]") {
+    constexpr int kBuilding = 0x136 + 3;
+    EconomyState s = world(1);
+    s.colonies.w8(kColony, kBuilding, 1);
+    ColonyAttackEnv env;
+    ColonyLoss loss(s, attack_rules(), env);
+    BombRecord rec{};
+    rec[0] = 0;
+    rec[1] = kColony;
+    loss.biological_hit(kColony, rec);
+    CHECK(s.colonies.u8(kColony, 0xA) == 0);
+    CHECK(s.colonies.i8(kColony, 0) == 1);  // the empty colony stays with its owner
+    CHECK(rec[0x42] == 0);
+
+    // The buildings fall one by one; with the last one the colony is given up.
+    Economy econ(s, rules().economy);
+    bool given_up = false;
+    for (int turn = 0; turn < 500 && !given_up; ++turn) {
+        s.effects.clear();
+        econ.apply_colony_changes(kColony, false);
+        for (const auto& e : s.effects) {
+            if (e.kind == EffectKind::remove_building) {
+                s.colonies.w8(e.colony, 0x136 + e.value, 0);
+            }
+            given_up = given_up || e.kind == EffectKind::destroy_colony;
+        }
+        CHECK((given_up || s.colonies.i8(kColony, 0) == 1));
+    }
+    CHECK(given_up);
+    CHECK(s.colonies.u8(kColony, kBuilding) == 0);
+}
+
+TEST_CASE("rules pages: a colony that changes hands loses both barracks and the building for new citizens",
+          "[sim][colony]") {
+    constexpr int kBuildings = 0x136;
+    EconomyState s = world(3);
+    for (const int b : {1, 2, 3, 22}) {
+        s.colonies.w8(kColony, kBuildings + b, 1);
+    }
+    ColonyAttackEnv env;
+    ColonyLoss loss(s, attack_rules(), env);
+    loss.change_owner(kColony, 0, nullptr);
+    CHECK(s.colonies.i8(kColony, 0) == 0);
+    CHECK(s.colonies.u8(kColony, kBuildings + 1) == 0);
+    CHECK(s.colonies.u8(kColony, kBuildings + 2) == 0);
+    CHECK(s.colonies.u8(kColony, kBuildings + 22) == 0);
+    CHECK(s.colonies.u8(kColony, kBuildings + 3) == 1);  // every other building stays
+}
