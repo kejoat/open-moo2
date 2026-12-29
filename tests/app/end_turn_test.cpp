@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../stack_depth.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -16,6 +17,7 @@
 #include "openmoo2/core/rule_changes.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -382,5 +384,35 @@ TEST_CASE("app: behind the windows after a turn Classic draws no line of a fleet
         // when the last window is closed is seen in the recorded games (the map after the turn).
         CHECK(shown->has_start_prompt());
         CHECK(shown->movement_shown() == !classic);
+    }
+}
+
+// A new game of three empires; its human has nine spies at home and a debt that takes everything.
+TEST_CASE("app: the Remake tells at the end of the turn that spies left in a debt, Classic does not (#2216)",
+          "[app][turn][reports][classic]") {
+    constexpr int kTreasury = 0x32, kSpies = 0xE57, kNine = 9;
+    for (const bool classic : {false, true}) {
+        INFO("Classic: " << classic);
+        Game g;
+        setup(g, classic ? "openmoo2-end-turn-spies-classic" : "openmoo2-end-turn-spies");
+        g.session.game_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        g.session.program_mode = g.session.game_mode;
+        REQUIRE(app::open_galaxy_map(g.options, g.session));
+        auto built = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
+        REQUIRE(built.has_value());
+        auto state = save::to_turn_state(*built, "new");
+        REQUIRE(state.has_value());
+        state->players.w32(0, kTreasury, -2000);
+        state->players.w8(0, kSpies, kNine);
+        REQUIRE_FALSE(save::apply_turn_state(*built, *state, "new").has_value());
+        g.session.save = std::make_shared<const save::SaveFile>(std::move(*built));
+        g.session.pending_reports.clear();
+        const std::string err = app::end_turn(g.session);
+        INFO(err);
+        REQUIRE(err.empty());
+        CHECK((g.session.save->players[0].raw[kSpies] & 0x3F) == 0);  // both modes lose them
+        const auto told =
+            std::ranges::count(g.session.pending_reports, "The money has run out: 9 of your spies have left you.");
+        CHECK(told == (classic ? 0 : 1));
     }
 }

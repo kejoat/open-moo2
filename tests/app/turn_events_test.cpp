@@ -437,6 +437,54 @@ TEST_CASE("destroyed planets: the owner is told what is left, and he alone (#149
     CHECK(s.pending_reports.empty());
 }
 
+TEST_CASE("spies: whoever loses them for want of money is told how many, and he alone (#2216)", "[app][log][reports]") {
+    app::Session s = game();
+    s.game_mode = save::SidecarMode::modern;
+    auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    const auto told = [&](std::int64_t empire, std::int64_t number) {
+        s.pending_reports.clear();
+        state->effects = {{31, sim::kSpiesLeft, {empire, number}}};
+        app::tell_left_spies(s, *state);
+        return s.pending_reports;
+    };
+    using Boxes = std::vector<std::string>;
+    CHECK(told(0, 5) == Boxes{"The money has run out: 5 of your spies have left you."});
+    CHECK(told(0, 1) == Boxes{"The money has run out: one of your spies has left you."});
+    CHECK(told(1, 5).empty());  // a computer empire
+    s.language = Language::german;
+    CHECK(told(0, 1) == Boxes{"Das Geld ist ausgegangen: Ein Spion hat dich verlassen."});
+    CHECK(told(0, 5) == Boxes{"Das Geld ist ausgegangen: 5 Spione haben dich verlassen."});
+    // It stands in the message log and stops a run of turns, as every box.
+    const app::CollectedTurn turn = app::collect_turn_events(s);
+    CHECK(std::ranges::any_of(turn.events, [](const app::CollectedEvent& e) {
+        return e.logged && e.cause == app::StopCause::notice && e.event.text.starts_with("Das Geld ist");
+    }));
+    // Classic is silent, as the original.
+    s.game_mode = save::SidecarMode::classic;
+    CHECK(told(0, 5).empty());
+    // Several people: it waits for him; for one at another computer as a number, in the words of the place he sits at.
+    s.game_mode = save::SidecarMode::modern;
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    s.save = std::move(seats);
+    for (const bool far : {false, true}) {
+        INFO("at another computer: " << far);
+        s.far_people.clear();
+        if (far) {
+            s.far_people.insert(std::uint16_t{0});
+        }
+        s.loaded_windows.clear();
+        CHECK(told(0, 12).empty());
+        REQUIRE(s.loaded_windows.size() == 1);
+        CHECK(s.loaded_windows[0].empire == 0);
+        REQUIRE(s.loaded_windows[0].reports.size() == 1);
+        CHECK(app::is_lost_planet_box(s.loaded_windows[0].reports[0]) == far);
+        app::restore_waiting_windows(s);
+        CHECK(s.pending_reports == Boxes{"Das Geld ist ausgegangen: 12 Spione haben dich verlassen."});
+    }
+}
+
 TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269)", "[app][log][reports]") {
     app::Session s = game();
     s.game_mode = save::SidecarMode::modern;

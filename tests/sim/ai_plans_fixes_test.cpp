@@ -630,6 +630,94 @@ TEST_CASE("computer plans: no group of spies is lost when they are divided (#173
     }
 }
 
+// ---- #2215 ---------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// What empire 0 sees of another one when it divides its spies.
+struct SpyTarget {
+    int defence = 0;
+    int at_home = 0;
+    int foreign = 0;  // spies of others there
+};
+
+// How many of 200 groups of `group` spies go to each of two empires with the same technologies.
+std::array<int, 2> groups_sent(bool fix, const std::array<SpyTarget, 2>& targets, int techs, int group) {
+    constexpr int kSpyMost = 63, kEmpires = 8;
+    const Rules rules(fix, "fix.ai.spy_targets");
+    const DipRules dip = classic_diplomacy_rules();
+    std::array<int, 2> sent{};
+    for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+        EspionageState s;
+        s.dip.core.num_players = kEmpires;
+        s.dip.core.options.difficulty = 2;
+        s.dip.core.rng.set_seed(seed * 7919);
+        auto& pl = s.dip.core.players;
+        for (int q = 1; q <= 2; ++q) {
+            const SpyTarget& to = targets[static_cast<std::size_t>(q - 1)];
+            pl.w8_of(0, kContact, q, 1);
+            for (int t = 1; t < techs; ++t) {
+                pl.w8(q, kTech + t, 3);
+                pl.w8(0, kTech + t, 1);
+            }
+            pl.w8_of(q, kSpies, q, to.at_home);
+            s.skills[static_cast<std::size_t>(2 * q + 1)] = to.defence;
+            int left = to.foreign;
+            for (int other = 3; other < kEmpires; ++other) {
+                const int part = std::min(left, kSpyMost);
+                pl.w8_of(other, kSpies, q, part);
+                left -= part;
+            }
+            REQUIRE(left == 0);
+        }
+        pl.w8_of(0, kSpies, 0, group);
+        Espionage e(s, rules.turn.espionage, dip.dip, dip.research, rules.economy);
+        e.ai_spies(0);
+        for (int q = 1; q <= 2; ++q) {
+            sent[static_cast<std::size_t>(q - 1)] += e.spies(0, q) == group ? 1 : 0;
+        }
+    }
+    REQUIRE(sent[0] + sent[1] == 200);
+    return sent;
+}
+
+}  // namespace
+
+TEST_CASE("computer plans: a spy defence above 100 does not draw the spies (#2215)", "[espionage][fixes]") {
+    const auto to_the_second = [](bool fix, int defence) {
+        return groups_sent(fix, {SpyTarget{50, 5, 0}, SpyTarget{defence, 5, 0}}, 100, 5)[1];
+    };
+    // Up to 100 nothing changes, not even the draw. The numbers of the original's own routine.
+    for (const auto& [defence, groups] : {std::pair{50, 101}, std::pair{99, 4}, std::pair{100, 0}}) {
+        INFO("defence " << defence);
+        CHECK(to_the_second(false, defence) == groups);
+        CHECK(to_the_second(true, defence) == groups);
+    }
+    for (const int defence : {101, 102, 108, 126, 200}) {
+        INFO("defence " << defence);
+        if (defence <= 108) {
+            CHECK(to_the_second(false, defence) == 200);
+        }
+        CHECK(to_the_second(true, defence) == 0);
+    }
+    // Everybody well protected: the spies still go out, to both alike.
+    const auto both = groups_sent(true, {SpyTarget{105, 5, 0}, SpyTarget{120, 5, 0}}, 100, 5);
+    CHECK(both[0] > 60);
+    CHECK(both[1] > 60);
+}
+
+// 250 spies of others make this empire about 250 times as tempting; the original's product begins again near 0.
+TEST_CASE("computer plans: the weight of an empire full of spies does not begin again at 0 (#2215)",
+          "[espionage][fixes]") {
+    const std::array<SpyTarget, 2> targets{SpyTarget{21, 2, 250}, SpyTarget{21, 2, 0}};
+    CHECK(groups_sent(false, targets, 204, 1)[0] < 20);
+    CHECK(groups_sent(true, targets, 204, 1)[0] > 180);
+    // Larger sums than the draw takes keep their share.
+    const auto even = groups_sent(true, {SpyTarget{0, 1, 250}, SpyTarget{0, 1, 250}}, 204, 63);
+    CHECK(even[0] > 60);
+    CHECK(even[1] > 60);
+}
+
 TEST_CASE("computer plans: the number of spies does not begin again at 0 (#1738)", "[ai][fixes]") {
     for (const bool fix : {false, true}) {
         World w(fix, "fix.ai.spy_groups", 6);

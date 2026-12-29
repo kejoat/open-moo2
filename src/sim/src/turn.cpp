@@ -1562,6 +1562,7 @@ void deficit_sale(Ctx& c, int p) {
                                                        : make_message(kind).w(2, m[1]);
             c.message(player, sent.w(4, m[2]).w(6, m[3]));
         };
+        h.spies_left = [&c](int player, int number) { c.effect(kSpiesLeft, {player, number}); };
         const AiFleetEnv env = fleet_env(c);
         t.movement_shell.restrict_mode = t.diplomacy.flux_state;
         AiFleets fl(ai, t.movement_shell, c.r.movement, c.r.leaders, t.ai_fleet_data, env);
