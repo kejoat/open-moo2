@@ -109,7 +109,10 @@ if(Python3_FOUND)
     if(WIN32)  # build.ps1 in Windows PowerShell: the Python job of CI runs on Linux and skips these two (#1549)
         add_test(NAME build_script COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
                  -s "${PROJECT_SOURCE_DIR}/scripts/ci" -p test_packaging.py -k BuildScriptTest)
-        set_tests_properties(build_script PROPERTIES TIMEOUT 180 FAIL_REGULAR_EXPRESSION "skipped=;Ran 0 tests")
+        add_test(NAME build_script_functions COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
+                 -s "${PROJECT_SOURCE_DIR}/scripts/ci" -p test_build_ps1.py)
+        set_tests_properties(build_script build_script_functions PROPERTIES
+                             TIMEOUT 180 FAIL_REGULAR_EXPRESSION "skipped=;Ran 0 tests")
     endif()
 else()
     message(WARNING "Python 3 not found: the layer_check test is not registered (CI runs the script itself)")

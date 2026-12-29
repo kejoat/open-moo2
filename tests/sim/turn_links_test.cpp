@@ -321,6 +321,7 @@ TEST_CASE("turn links: a technology captured with a colony draws the ship design
     const TurnRules rules = classic_rules();
     constexpr int kWar = 0x627, kRandomResearch = 0x8B4, kTransports = 6, kTechs = 80;
     int revealed = 0;
+    int looked = 0;
     for (std::uint32_t seed = 1; seed < 40; ++seed) {
         CAPTURE(seed);
         TurnState t = two_empires();
@@ -375,11 +376,13 @@ TEST_CASE("turn links: a technology captured with a colony draws the ship design
         // rnd(1000) allows a capture, rnd(weights) picks it, then the first design rolls rnd(20).
         for (std::size_t i = 0; i + 2 < t.draws.size(); ++i) {
             if (t.draws[i].n == 1000 && t.draws[i + 1].n > 20 && t.draws[i + 1].n < kTechs) {
+                ++looked;
                 CHECK(t.draws[i + 2].n == 20);
             }
         }
     }
-    CHECK(revealed > 0);  // else the order was not tested
+    CHECK(revealed > 0);
+    CHECK(looked > 0);  // else the order was not tested
 }
 
 namespace {

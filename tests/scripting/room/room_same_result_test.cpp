@@ -140,6 +140,7 @@ TEST_CASE("script room: another language of the system changes nothing", "[scrip
     };
     only_ascii();
     // Whatever of these the system has; order and classes of letters must stay the same.
+    int commas = 0;  // languages with a decimal comma that were there to try
     for (const char* name : {"de_DE.UTF-8", "German_Germany.1252", "tr_TR.UTF-8"}) {
         if (std::setlocale(LC_COLLATE, name) != nullptr && std::setlocale(LC_CTYPE, name) != nullptr) {
             CHECK(run_reference() == before);
@@ -148,8 +149,12 @@ TEST_CASE("script room: another language of the system changes nothing", "[scrip
         std::setlocale(LC_ALL, "C");
         // A comma as decimal point is noticed, not calculated with.
         if (std::setlocale(LC_NUMERIC, name) != nullptr) {
+            ++commas;
             CHECK_THROWS(Room(Limits{}));
         }
         std::setlocale(LC_ALL, "C");
+    }
+    if (commas == 0) {
+        WARN("no language with a decimal comma is installed: the refusal was not tried");
     }
 }

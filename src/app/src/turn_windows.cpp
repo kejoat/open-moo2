@@ -47,6 +47,12 @@
 
 namespace openmoo2::app {
 
+std::string open_field_sentence(std::string_view field, bool german) {
+    return render::utf8_to_font_text(german ? "Durchbruch: " : "Breakthrough: ") + std::string{field} +
+           render::utf8_to_font_text(german ? ". Das Gebiet hat noch mehr zu bieten."
+                                            : ". The field has more to offer.");
+}
+
 // Marks one report read; false when the game refused. The orders the player gave in the windows before can still be
 // taken back (#1229): the mark joins the last one and is made again after it. The mark of a finished research field
 // belongs to the choice of the next one and goes back with it.
@@ -352,10 +358,7 @@ ui::ScienceCaption breakthrough_caption(Session& session, const sim::Breakthroug
         player_byte(session, session.viewer, kFirstFieldStateByte + finished.field) != kFieldOpen) {
         return {};
     }
-    const bool german = session.language == Language::german;
-    return {.own = render::utf8_to_font_text(german ? "Durchbruch: " : "Breakthrough: ") + (**names)[finished.field] +
-                   render::utf8_to_font_text(german ? ". Das Gebiet hat noch mehr zu bieten."
-                                                    : ". The field has more to offer.")};
+    return {.own = open_field_sentence((**names)[finished.field], session.language == Language::german)};
 }
 
 }  // namespace
