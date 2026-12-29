@@ -4,17 +4,22 @@
 // pointer and keys. Pictures and texts made by hand.
 #include "openmoo2/ui/info_own_pages.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "../../src/ui/src/info_draw.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 using namespace openmoo2;
 using ui::InfoPage;
@@ -228,4 +233,52 @@ TEST_CASE("own pages: the pointer leaves the curves and they show now again (#24
     screen->handle(at(move, field.x, field.y + 3));
     screen->handle(click(100, 63));
     CHECK_FALSE(screen->state().looked_turn);
+}
+
+TEST_CASE("own pages: their buttons are the painted ones with letters of the painted words (#2416)", "[ui][info]") {
+    // Made-up buttons of the original's size: a blue ground (1) with a grey word (2) in a black ring (3) everywhere a
+    // letter is taken from, and a glow (4) at the right end.
+    formats::Vga6Palette palette{};
+    palette[1] = {0, 2, 18};
+    palette[2] = {58, 58, 58};
+    palette[3] = {2, 2, 2};
+    palette[4] = {20, 20, 63};
+    auto art = std::make_shared<ui::InfoArt>();
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        for (auto& picture_of : art->page_buttons.at(p)) {
+            render::Framebuffer8 button({164, 27}, 1);
+            for (std::int32_t y = 0; y < 27; ++y) {
+                for (std::int32_t x = 0; x < 164; ++x) {
+                    const bool word = y >= 7 && y < 18 && x >= 30 && x < (p == 4 ? 130 : 146);
+                    button.put({x, y}, word ? (x % 3 == 0 ? std::uint8_t{3} : std::uint8_t{2})
+                                            : (x >= 146 ? std::uint8_t{4} : std::uint8_t{1}));
+                }
+            }
+            picture_of = std::make_shared<const render::Sprite>(ui::make_holed_sprite(button, button));
+        }
+    }
+    for (const InfoPage page : {InfoPage::over_time, InfoPage::game_wars}) {
+        const auto made = ui::info::own_menu_button(*art, page, palette);
+        for (const ui::InfoSprite& button : made) {
+            REQUIRE(button);
+            CHECK(button->size == render::Size{164, 27});
+            const ui::PixelImage seen = ui::to_pixels(*button);
+            int first = 164;
+            int last = 0;
+            for (std::int32_t y = 0; y < 27; ++y) {
+                for (std::int32_t x = 0; x < 164; ++x) {
+                    if (const auto c = seen.at(x, y); c == 2 || c == 3) {
+                        first = std::min(first, x);
+                        last = std::max(last, x);
+                    }
+                }
+                CHECK(seen.at(150, y) == 4);
+            }
+            CHECK(first > 30);  // a shorter word than any painted one: nothing of the old one is left
+            CHECK(last < 135);
+            CHECK(std::abs((first + last) / 2 - 82) <= 3);  // in the middle
+        }
+    }
+    art->page_buttons[2][1] = nullptr;
+    CHECK_FALSE(ui::info::own_menu_button(*art, InfoPage::game_wars, palette)[1]);
 }
