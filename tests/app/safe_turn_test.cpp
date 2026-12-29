@@ -420,9 +420,11 @@ TEST_CASE("app: a replay that lacks a file says so in the player's language (#21
                 CHECK(told.find("archive '") == std::string::npos);
                 CHECK(told.find("end turn:") == std::string::npos);
             }
-            CHECK((*player)->go_to(0));
-            CHECK((*player)->next_turn());
-            CHECK((bytes_of_game(g.session) == running));
+            CHECK((bytes_of_game(g.session) == running));     // the running game is not touched
+            auto again = app::ReplayPlayer::open(g.session);  // as the box says: open it again
+            REQUIRE(again);
+            CHECK((*again)->next_turn());
+            CHECK((bytes_of_game((*again)->session()) == running));
         }
         // The whole folder is gone when the replay is opened.
         Game g;
