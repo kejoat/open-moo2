@@ -1415,7 +1415,7 @@
 				"ref": "R241"
 			},
 			"issue": 2266,
-			"commit": null,
+			"commit": "4bd59d9f6",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -2790,7 +2790,7 @@
 				"ref": "R220"
 			},
 			"issue": 2263,
-			"commit": null,
+			"commit": "3a22b14e1",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -2851,7 +2851,7 @@
 				}
 			},
 			"issue": 2265,
-			"commit": null,
+			"commit": "4bd59d9f6",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -10206,7 +10206,7 @@
 				}
 			},
 			"issue": 2282,
-			"commit": null,
+			"commit": "7930f688b",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -11526,7 +11526,7 @@
 				"ref": "Q40"
 			},
 			"issue": 2299,
-			"commit": null,
+			"commit": "d2a0773f5",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -14755,7 +14755,7 @@
 				"ref": "R230"
 			},
 			"issue": 2278,
-			"commit": null,
+			"commit": "d0d39e55d",
 			"built": "2026-12-29",
 			"history": [
 				{
@@ -15484,7 +15484,7 @@
 				"ref": "R231"
 			},
 			"issue": 2279,
-			"commit": null,
+			"commit": "d0d39e55d",
 			"built": "2026-12-29",
 			"history": [
 				{
