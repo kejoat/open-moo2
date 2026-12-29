@@ -324,7 +324,7 @@ nur die Worte da. Jede Taste blättert weiter, Escape verlässt das Gespräch.
 | `{ "show": "scene", "scene": "visit" }` | ein Gespräch aus `scenes`. Ein Reich kann darin nicht sprechen: Zwischen zwei Karten gibt es keines |
 
 Die Filme: `intro`, `victory`, `council_victory`, `invaders_beaten`, `defeat`, `invaders_attack`, `invaders_home`, `colony_devoured`, `planet_destroyed`, `guardian_beaten`. Escape verlässt die ganze Folge; was
-in ihrem `then` steht, geschieht trotzdem.
+in ihrem `then` steht, geschieht trotzdem. Kommt noch eine Frage, führt Escape zu ihr.
 
 **Und der Spieler antwortet.** Setz `answers` hinter das `talk` der Szene, mit einem Komma dazwischen:
 
