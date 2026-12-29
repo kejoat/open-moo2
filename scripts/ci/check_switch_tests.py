@@ -49,13 +49,8 @@ UNNAMED = {
     "opt.galaxy.rare_planets": BY_STEP,
     "opt.galaxy.rare_specials": BY_STEP,
 }
-ONLY_DATA = "only a test with game data turns it on (#2343)"
 # Switches the program asks at a screen or an order that no test of app, ui or campaign names (rule 2), with the reason.
 UNASKED = {
-    "fix.leaders.discovery_first": ONLY_DATA,
-    "fix.ui.race_selection_custom_button": ONLY_DATA,
-    "fix.ui.right_button_after_load": ONLY_DATA,
-    "opt.research.keep_surplus": ONLY_DATA,
     "fix.combat.explosion_draws": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
     "fix.combat.screen_independent_rules": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
     "fix.design.refit_value": "the list needed_switches() of game_list.cpp: several computers need it for the same game",
