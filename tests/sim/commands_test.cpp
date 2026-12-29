@@ -724,6 +724,7 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
     }
     SECTION("ships under construction: kept, reordered or dropped (then released); never invented") {
         TurnState s = small_state();
+        s.ships.w8(2, 0x63, kPlayer);  // in this yard: only then it goes with its item (#2264)
         s.ships.w8(2, 0x64, 6);
         s.ships.w16(2, 0x65, 0);
         s.colonies.w16(kColony, 0x117, static_cast<std::uint16_t>(-102));
@@ -821,6 +822,7 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         s.players.w8(kPlayer, 0x326 + 0x5C, 7);
         s.ships.w8(4, 0x63, kPlayer);  // an old ship of the empire in orbit at the colony's star (star 0)
         s.ships.w8(4, 0x5D, kPlayer);
+        s.num_ships = 5;
         s.ships.w8(4, 0x64, 0);
         s.ships.w16(4, 0x65, 0);
         s.ships.w8(4, 0x10, 1);
