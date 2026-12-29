@@ -10,6 +10,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "table_bytes.hpp"
 #include "tail_values.hpp"
 
 namespace openmoo2::save {
@@ -158,37 +159,22 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
     if (!before) {
         return before.error();
     }
-    // Work on a copy, and write only what differs from the save.
-    // The economy part: tables, counts and the generator.
-    sim::EconomyState eco;
-    eco.players = after.players;
-    eco.colonies = after.colonies;
-    eco.planets = after.planets;
-    eco.stars = after.stars;
-    eco.leaders = after.leaders;
-    eco.events = after.events;
-    eco.ships = after.ships;
-    eco.num_players = after.num_players;
-    eco.num_colonies = after.num_colonies;
-    eco.num_ships = after.num_ships;
-    eco.difficulty = after.difficulty;
-    eco.rng = after.rng;
-    SaveFile work = save;
-    if (auto err = apply_economy_state(work, eco, name)) {
+    // Only what differs is written: the tables, counts and the generator first. Nothing after them can fail.
+    if (auto err = detail::write_tables(save, *before, after, name)) {
         return err;
     }
     if (after.stardate != before->stardate) {
-        set_full_stardate(work, static_cast<std::uint32_t>(after.stardate));
+        set_full_stardate(save, static_cast<std::uint32_t>(after.stardate));
     }
     const auto put = [&](std::size_t offset, std::uint32_t value, int bytes) {
         const std::size_t i = offset - kTailOffset;
-        if (i + static_cast<std::size_t>(bytes) > work.tail.size()) {
+        if (i + static_cast<std::size_t>(bytes) > save.tail.size()) {
             OPENMOO2_LOG_WARN("save", "{}: the file ends before offset 0x{:X}: {} bytes of the turn are not saved",
                               log::untrusted(name), offset, bytes);
             return;
         }
         for (int b = 0; b < bytes; ++b) {
-            work.tail[i + static_cast<std::size_t>(b)] = static_cast<std::uint8_t>((value >> (8 * b)) & 0xFF);
+            save.tail[i + static_cast<std::size_t>(b)] = static_cast<std::uint8_t>((value >> (8 * b)) & 0xFF);
         }
     };
     if (after.event_world.last_event != before->event_world.last_event) {
@@ -237,19 +223,19 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
         put(kCurrentPlayerOffset, static_cast<std::uint16_t>(after.current_player), 2);
     }
     if (after.reports_done != before->reports_done) {
-        detail::put_tail_mask(work, kReportsDoneOffset, after.reports_done);
+        detail::put_tail_mask(save, kReportsDoneOffset, after.reports_done);
     }
     if (after.spy_reports != before->spy_reports) {
         put(kSpyReportCountOffset, static_cast<std::uint32_t>(after.spy_reports.size()), 2);
         for (std::size_t k = 0; k < after.spy_reports.size(); ++k) {
             for (std::size_t b = 0; b < sim::kSpyReportBytes; ++b) {
-                detail::put_list_byte(work, detail::kSpyReportList, k, b, after.spy_reports[k][b]);
+                detail::put_list_byte(save, detail::kSpyReportList, k, b, after.spy_reports[k][b]);
             }
         }
     }
     for (std::size_t k = 0; k < detail::tail_empires(save); ++k) {
         if (after.interesting[k] != before->interesting[k]) {
-            detail::put_tail_entry(work, kInterestingOffset, k, after.interesting[k]);
+            detail::put_tail_entry(save, kInterestingOffset, k, after.interesting[k]);
         }
     }
     for (std::size_t k = 0; k < detail::colonise_done_bytes(save); ++k) {
@@ -257,7 +243,6 @@ std::optional<SaveError> apply_turn_state(SaveFile& save, const sim::TurnState& 
             put(detail::colonise_done_place(k), after.colonise_done[k], 1);
         }
     }
-    save = std::move(work);
     OPENMOO2_LOG_TRACE("save", "{}: turn state written back, stardate {} -> {}", log::untrusted(name), before->stardate,
                        after.stardate);
     return std::nullopt;
