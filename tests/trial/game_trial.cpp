@@ -227,8 +227,9 @@ TEST_CASE("the host", "[host]") {
         (void)step();
     }
     host->close();
-    for (int n = 0; n < 500; ++n) {
-        (void)tick();  // the goodbye goes out
+    // The goodbye goes out, also over a slow line and when it is lost at first; the library ends with this program.
+    for (const Millis end = now() + 1000 + 6 * static_cast<Millis>(weather().delay); now() < end;) {
+        (void)tick();
     }
     CHECK(marks == expected);
     CHECK(lines >= 1);

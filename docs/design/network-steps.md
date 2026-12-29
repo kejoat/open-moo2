@@ -132,7 +132,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it. **Done** (#1567) | M | 0 |
 | 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes. **Done** (#1722) | M to L | 1 |
 | 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52. **Done** (#1971) | everything that can be tested without a line is tested | M | 2 |
-| 4 | **Trial of the library** (S66): fixed version, security check, report to the owner; two programs on one computer, with artificial loss and delay | the owner says yes or no; no line of the game depends on it yet | M | nothing, beside 0 to 3 |
+| 4 | **Trial of the library** (S66): fixed version, security check, report to the owner; two programs on one computer, with artificial loss and delay | the owner says yes or no; no line of the game depends on it yet. **Tried out** (#2457), the answer is open | M | nothing, beside 0 to 3 |
 | 5 | **First playable:** host and join by address and code word, one after the other, battles calculated, coming back | two people play a whole game | M | 3, 4 |
 | 6 | **All at the same time**, up to 8 people; orders on the own copy; taking back; two want the same | the game does not feel slow any more; the group chooses this or one after the other (S98) | M to L | 5 |
 | 7 | **Slow or gone** (S97): time for a turn or none, the computer plays for him, he comes back; the host leaves | nobody is stuck | M | 5 |
@@ -146,7 +146,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 **Order:** 0 to 3 are done. 4 is next. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
-**The next line of code** is a `net::Connector` of the library for the trial of step 4: `NetHost` and `NetGuest` (`app/net_play.hpp`) already play a whole game over any line that gives packets.
+**Step 4** has a `net::Connector` over the library, only in its trial (`tests/trial/`): `NetHost` and `NetGuest` (`app/net_play.hpp`) already play a whole game over any line that gives packets.
 
 ## 7. The first playable step (5)
 
@@ -190,7 +190,7 @@ row 9 names what still depends on who is first.
 **3. Messages.** Done: [`network-messages.md`](network-messages.md) has the form, the limits, the compared list, both ends and the tests. Corrected on the way:
 - The list may have 64 KiB, not 16: the names of all switches of a game alone need 8. An order may have 17 KiB, because a move of 2000 ships has up to 10,000 characters ([`commands.md`](commands.md)).
 - The copy needs no check number without names: it goes from one computer to one other, and both calculate the number over the bytes that were sent.
-- The hello cannot say yet how the code word is proved; that is the first question of step 4. The first message of both sides keeps its beginning for ever, so programs of all versions can name each other.
+- The code word is proved under the hello, by a layer of its own ([`network-library.md`](network-library.md) section 4). The first message of both sides keeps its beginning for ever, so programs of all versions can name each other.
 - A lost packet is asked for again by our own code, because the interface promises nothing about its line. With a library that repeats by itself it costs one small packet for each message.
 
 *What step 4 has:* one class to write, a `net::Connector` whose connections give packets of 512 bytes to 512 KiB. The tests of `tests/app/net_game_test.cpp` run over it when it takes the place of the bad line. The library cuts its own packets, so `largest_packet()` may be its largest message.
@@ -224,9 +224,8 @@ no direct way.
   ([port](https://raw.githubusercontent.com/microsoft/vcpkg/bfef7b7805d1437faf4c3acca14a4f096d573f67/ports/gamenetworkingsockets/vcpkg.json)). It brings OpenSSL and protobuf.
 - **Swapping the addresses is ours** ([P2P page](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/README_P2P.md)): the library wants a small service that hands over a few short messages, slow and lossy is enough. That is the
   code server of step 10. Finding games in the home network is not in it.
-- **A gap to close in step 4:** the connection is encrypted, but without certificates or a shared secret nobody can be sure **who** is at the other end; its own header says that somebody in the middle could then listen
-  ([header](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/include/steam/isteamnetworkingsockets.h)). S53 says that nobody can read along. So the code word has to prove both ends, with means of the library and no
-  invention of ours. How, is the first question of the trial.
+- **Tried out in step 4** (#2457, 2026-12-29): the check, the trial with two programs, the sizes and the choice of the encryption library stand in [`network-library.md`](network-library.md). The gap it found: the open version of the library
+  cannot prove **who** is at the other end. A layer of ours under the messages does it with the code word.
 - **Known holes:** four of 2020, rated up to 9.8, all closed in 1.2.0 ([example](https://nvd.nist.gov/vuln/detail/CVE-2020-6018)); 1.5.0 names "security fixes" without details. A short search found nothing newer.
 - **Limits:** one message at most 512 KiB, so we cut larger ones. For tests it has a pair of ends inside one program and can add loss and delay
   ([settings](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/include/steam/steamnetworkingtypes.h)).
