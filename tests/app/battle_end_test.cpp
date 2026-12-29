@@ -730,7 +730,7 @@ namespace {
 // A new game in which empire 0 has warships over a colony of empire 1 that nothing defends; the two are at war and
 // battles are calculated. The save is of a turn that has asked empire 0 whom to attack: the colony is beaten next.
 // `biological`: the ships carry such weapons, too, and the colony has one colonist and three buildings. Only the
-// bombing of tactical combat knows these weapons, so the record says that the battle itself was calculated.
+// bombing of tactical combat knows these weapons; the battle over a colony without defence is won before it begins.
 fs::path siege_game(const fs::path& dir, bool biological = false) {
     sim::NewGameSettings settings;
     settings.players = 2;
@@ -802,9 +802,6 @@ fs::path siege_game(const fs::path& dir, bool biological = false) {
     sidecar.ruleset = test::rules().ruleset;
     sidecar.rules_hash = test::rules().rules_hash;
     sidecar.turn = {"answer 0 -1 " + std::to_string(colony)};
-    if (biological) {
-        sidecar.turn.insert(sidecar.turn.end(), {"battle", "given-up"});
-    }
     REQUIRE(save::write_remake_game(path, *game, sidecar, save::kOriginNewGame, "").empty());
     return path;
 }
