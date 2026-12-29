@@ -230,7 +230,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     } else if (options.settings_refused) {
         host.warning = settings_refused_import_text(content::from_utf8(options.settings_fault), language);
     } else if (state == content::DataState::no_data) {
-        host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language);
+        host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language,
+                                               options.presentation != Presentation::classic);
     }
     std::error_code manifest_error;
     if (state == content::DataState::outdated) {
