@@ -123,7 +123,7 @@ Ein Befehl gibt `true` zurück, oder `false` und einen Grund, wenn das Spiel ihn
 |---|---|
 | `act.message(text)` | zeigt einen Text der Kampagne, genannt mit seinem Schlüssel; davor stehen "Kampagne" und dein Titel |
 | `act.show_goal(goal)` | zeigt ein verborgenes Ziel |
-| `act.end_goal(goal, state)` | beendet ein Ziel als `"reached"` (erreicht) oder `"failed"` (verfehlt); auch was bei dem Ziel in `then` steht, geschieht |
+| `act.end_goal(goal, state)` | beendet ein Ziel als `"reached"` (erreicht) oder `"failed"` (verfehlt); was bei dem Ziel in `then` steht, geschieht nur, wenn es erreicht wird |
 | `act.set_flag(variable, value)` | stellt einen Schalter auf `true` oder `false` |
 | `act.add(variable, amount)` | zählt zu einem Zähler dazu oder davon ab; er bleibt in seinen Grenzen |
 | `act.end_map(outcome)` | beendet die Karte: `"won"` (gewonnen), `"lost"` (verloren) oder ein Ergebnis, für das die Karte einen Weg (link) hat, der nach keinem Schalter (flag) und keinem Zähler (counter) fragt. Der letzte Befehl einer Funktion, und nicht vor dem Ende des ersten Spielzugs |

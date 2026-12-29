@@ -121,6 +121,31 @@ fs::path made_folder(const fs::path& root, const std::string& rules, const std::
 
 }  // namespace
 
+// The commands of the two guides for a first mod, as they stand there.
+TEST_CASE("mod tool: the commands of the first guide work one after the other", "[cli][mods][docs]") {
+    for (const char* page : {"getting-started.md", "getting-started.de.md"}) {
+        INFO(page);
+        const fs::path root = test::unique_root("openmoo2-mod-guide");
+        fs::create_directories(root);
+        const std::string one = (root / "often-council.ommod").string();
+        std::istringstream lines(bytes(fs::path(OPENMOO2_SOURCE_DIR) / "docs" / "modding" / page));
+        int packs = 0;
+        for (std::string line; std::getline(lines, line);) {
+            if (line.starts_with("openmoo2 ") && has(line, "--mod ")) {
+                CHECK(has(line, "--modern"));  // a settings file that says Classic refuses --mod
+            }
+            if (line.starts_with("openmoo2-tool mod pack ")) {
+                INFO(line);
+                ++packs;
+                const Run r = has(line, "--force") ? run({"mod", "pack", kExample, one, "--force"})
+                                                   : run({"mod", "pack", kExample, one});
+                CHECK(r.code == 0);  // the second one finds the file of the first
+            }
+        }
+        CHECK(packs == 2);
+    }
+}
+
 TEST_CASE("mod tool: a file with a wrong name in the folder is told (#1659)", "[cli][mods]") {
     const fs::path root = test::unique_root("openmoo2-mod-names");
     const std::string folder =
