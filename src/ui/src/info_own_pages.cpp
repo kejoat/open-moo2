@@ -8,14 +8,18 @@
 #include <array>
 #include <cstdlib>
 #include <format>
+#include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 
 #include "info_draw.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 namespace {
