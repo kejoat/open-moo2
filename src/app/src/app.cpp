@@ -76,6 +76,7 @@
 #include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/saved_rules.hpp"
 #include "openmoo2/app/scouts.hpp"
@@ -7104,14 +7105,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         };
         const bool window_as_file =
             std::ranges::any_of(options.window_shot, [&](const auto& s) { return s.first == frame; });
-        // Nothing new to draw; the window goes on showing the last picture.
+        // Nothing new to draw; the window goes on showing the last picture. So does the one with the box of a run of
+        // turns, which closes for each turn (#2449).
         if (picture_stays({.beside = beside,
                            .new_tick = ticks > 0,
                            .new_input = input,
                            .same_screen = stack.top() == drawn_screen,
                            .same_place = p == drawn_for,
                            .shows_nothing = drawn_screen != nullptr && !window_as_file && !stack.empty() &&
-                                            stack.top()->shows_nothing(),
+                                            (stack.top()->shows_nothing() || between_run_turns(session, stack.top())),
                            .wanted_as_file = wanted_as_file})) {
             if (!write_snapshots()) {
                 return 1;

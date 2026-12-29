@@ -272,6 +272,12 @@ void arm_run_turns(Session& session, ui::Screen& map) {
     galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return status_box(session, self); });
 }
 
+// The next tick of the map ends the turn or puts the box up again.
+bool between_run_turns(const Session& session, const ui::Screen* top) {
+    const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(top);
+    return session.run.active && map != nullptr && map->has_start_prompt();
+}
+
 // The message log window.
 ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
