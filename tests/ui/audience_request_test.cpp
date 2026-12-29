@@ -191,9 +191,9 @@ TEST_CASE("empire request: the click on the greeting answers nothing", "[ui][aud
     CHECK(s.sent.size() == 1);
 }
 
-// Seen in the original (2026-12-29, #2406): the greeting, a statement, the entrance and a last word have one field over
-// everything. The left button counts there when it is let go, the right one not at all. The Remake goes on at the
-// press.
+// Seen in the original (2026-12-29, #2406): at the entrance, a statement, a refusal to talk, the greeting, the reply
+// and the request 0x7D the left button counts when it is let go; the right one goes on nowhere. The Remake goes on at
+// the press.
 TEST_CASE("empire request: Classic goes on when the button is let go", "[ui][audience][diplomacy][classic]") {
     using Type = ui::InputEvent::Type;
     const bool original = GENERATE(false, true);
@@ -252,11 +252,48 @@ TEST_CASE("empire request: Classic goes on when the button is let go", "[ui][aud
             return stack.finished();
         };
         REQUIRE_FALSE(screen.state().cut);
+        if (original) {
+            send(stack, Type::mouse_down, ui::MouseButton::right);
+            send(stack, Type::mouse_up, ui::MouseButton::right);
+            CHECK_FALSE(screen.state().cut);
+        }
         send(stack, Type::mouse_down, ui::MouseButton::left);
         CHECK(screen.state().cut == !original);
         send(stack, Type::mouse_up, ui::MouseButton::left);
         CHECK(screen.state().cut);
         REQUIRE_FALSE(over());
+        if (original) {
+            send(stack, Type::mouse_down, ui::MouseButton::right);
+            send(stack, Type::mouse_up, ui::MouseButton::right);
+            CHECK_FALSE(over());
+        }
+        send(stack, Type::mouse_down, ui::MouseButton::left);
+        CHECK(over() == !original);
+        send(stack, Type::mouse_up, ui::MouseButton::left);
+        CHECK(over());
+    }
+    SECTION("refusal to talk, a request that only tells") {
+        const bool tells = GENERATE(false, true);
+        CAPTURE(tells);
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        Scene s(0x7D, 0);  // keeps what is sent
+        if (tells) {
+            (void)s.screen->handle(click_at(400, 300));  // the greeting
+            stack.push(std::move(s.screen));
+        } else {
+            sim::AudienceView v;
+            v.viewer = 0;
+            v.empire = 2;
+            v.talks = false;
+            stack.push(std::make_unique<ui::AudienceScreen>(v, std::make_shared<ui::AudienceArt>()));
+        }
+        const auto over = [&stack] {
+            for (int n = 0; n < 90 && !stack.finished(); ++n) {
+                stack.tick();
+            }
+            return stack.finished();
+        };
         if (original) {
             send(stack, Type::mouse_down, ui::MouseButton::right);
             send(stack, Type::mouse_up, ui::MouseButton::right);

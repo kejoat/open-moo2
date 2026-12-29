@@ -14,6 +14,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -1192,4 +1193,27 @@ TEST_CASE("audience scene: Escape with a line held chooses nothing in the menu t
     REQUIRE(screen.state().level == ui::AudienceLevel::main);
     mouse(ui::InputEvent::Type::mouse_up);
     CHECK(screen.state().level == ui::AudienceLevel::main);
+}
+
+// The guide of the tutorial and of campaigns: it shuts out other clicks as soon as it marks a line (#2406).
+TEST_CASE("audience scene: the guide marks Good Bye only when the menu is there", "[ui][audience][tutorial]") {
+    for (const bool original : {false, true}) {
+        CAPTURE(original);
+        auto lettered = std::make_shared<ui::AudienceArt>(*art_with_menus());
+        lettered->fonts = std::make_shared<render::FontSet>();  // the mark stands round the words
+        auto made = std::make_unique<ui::AudienceScreen>(talking_view(), std::move(lettered));
+        ui::AudienceScreen& screen = *made;
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::move(made));
+        CHECK(screen.remake_input() == !original);  // before any input
+        const auto marked = [&screen] {
+            ui::GuideAnswer out;
+            screen.guide_place({.part = ui::GuidePart::button, .button = ui::GuideButton::leave}, out);
+            return out.mark.has_value();
+        };
+        CHECK_FALSE(marked());
+        skip_entrance(screen);
+        CHECK(marked());
+    }
 }
