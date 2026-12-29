@@ -170,6 +170,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                         std::format("{} {}", auto_not_saved_text(session), de ? "Trotzdem weiter?" : "Go on anyway?")),
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
                 again->set_beside_game();
+                again->set_weighs();  // YES loses what was played since the last save
                 again->set_follow_up([open](bool go) mutable {
                     OPENMOO2_LOG_DEBUG("app", "go on without saving: {}", go);
                     return go ? open(false) : ui::Transition::stay();
