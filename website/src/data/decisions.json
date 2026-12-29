@@ -1,6 +1,35 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q137",
+			"when": "now",
+			"issue": 2426,
+			"title": "Which new mouse pointers shall the Remake get?",
+			"asked": "2026-12-29",
+			"about": "You asked for new mouse pointers, 3 to 5 to choose from for each kind. There are 20 proposals for each of 8 kinds, all our own drawings, each with a number (for example P01). Classic keeps the original pointer. A page to try each one as your real pointer, at any size from 24 to 128 pixels, is on your computer in the project folder local/tmp/cursors (gallery.html). Tick what you like there, press Copy and paste the line into the note of this question. Changing the size of the pointer is built separately and needs no decision.",
+			"pictures": [
+				{ "title": "Normal, attack, scan, boarding", "note": "Each cell shows the design large and small. Scan shows two states: over a ship and over nothing.", "images": [
+					{ "file": "q137-1.webp", "label": "Normal pointer", "alt": "Twenty pointer proposals: Normal pointer", "width": 1440, "height": 922 },
+					{ "file": "q137-2.webp", "label": "Attack target", "alt": "Twenty pointer proposals: Attack target", "width": 1440, "height": 922 },
+					{ "file": "q137-3.webp", "label": "Scan a ship", "alt": "Twenty pointer proposals: Scan a ship", "width": 1450, "height": 910 },
+					{ "file": "q137-4.webp", "label": "Boarding", "alt": "Twenty pointer proposals: Boarding", "width": 1440, "height": 922 }
+				] },
+				{ "title": "Move, not possible, waiting, asking", "note": "Move shows the eight directions. Waiting is an animation, shown frame by frame for the first half of the designs; the try-out page plays all of them. Asking shows the five cases What, From, To, Ship, Who.", "images": [
+					{ "file": "q137-5.webp", "label": "Move and turn", "alt": "Twenty pointer proposals: Move and turn", "width": 1600, "height": 1075 },
+					{ "file": "q137-6.webp", "label": "Not possible here", "alt": "Twenty pointer proposals: Not possible here", "width": 1440, "height": 922 },
+					{ "file": "q137-7.webp", "label": "Waiting, W01 to W10", "alt": "Twenty pointer proposals: Waiting, W01 to W10", "width": 1260, "height": 1050 },
+					{ "file": "q137-8.webp", "label": "Waiting, W11 to W20", "alt": "Twenty pointer proposals: Waiting, W11 to W20", "width": 1260, "height": 1050 },
+					{ "file": "q137-9.webp", "label": "Asking pointer", "alt": "Twenty pointer proposals: Asking pointer", "width": 1440, "height": 922 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "I choose myself", "means": "Write the numbers you like into the note, 3 to 5 for each kind. Only those go into the game." },
+				{ "key": "B", "name": "Take the suggested three of each kind", "means": "Normal P01 P09 P04. Attack target T01 T08 T02. Scan S02 S01 S03. Boarding B01 B06 B03. Move and turn M01 M02 M03. Not possible N01 N05 N04. Waiting W03 W02 W06. Asking Q01 Q09 Q18." }
+			],
+			"recommend": "A",
+			"why": "It is a matter of taste, and trying them takes a few minutes. B is there if you do not want to look through them: it holds pointers that stay readable when small."
+		}
 	],
 	"solved": [
 		{ "id": "S180", "issue": 2299, "date": "2026-12-29", "title": "Very strong ships stay with one target until it is destroyed", "decision": "On in new games of the Remake.", "effect": "Very strong ships of all sides, also yours on AUTO, finish one enemy first. By our measurements the computer players get neither stronger nor weaker. Running games keep their rules, Classic keeps the original's way." },

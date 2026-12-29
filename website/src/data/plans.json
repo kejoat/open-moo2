@@ -137,6 +137,8 @@
 {"theme": "screen", "issues": [1846, 1847, 1848, 1885], "en": "A calmer look of the menus: no line between the painting and the space beside it, softer letters on the buttons, whole letters in the credits", "de": "Ruhigere Menüs: keine Kante zwischen dem Gemälde und dem Weltraum daneben, weichere Schrift auf den Knöpfen, ganze Buchstaben im Abspann"},
 {"theme": "comfort", "issues": [1872], "en": "A right click on a skill of a leader tells what it does", "de": "Ein Rechtsklick auf eine Fähigkeit eines Anführers erklärt, was sie tut"},
 {"theme": "screen", "issues": [2411], "en": "The encyclopedia uses the whole width of a wide window", "de": "Die Enzyklopädie nutzt die ganze Breite eines breiten Fensters"},
-{"theme": "comfort", "issues": [2412, 2413], "en": "Turn the technology tree page by page, with buttons that stay in their place", "de": "Den Forschungsbaum seitenweise blättern, mit Knöpfen, die an ihrem Platz bleiben"}
+{"theme": "comfort", "issues": [2412, 2413], "en": "Turn the technology tree page by page, with buttons that stay in their place", "de": "Den Forschungsbaum seitenweise blättern, mit Knöpfen, die an ihrem Platz bleiben"},
+{"theme": "comfort", "issues": [2425], "en": "Choose how large the mouse pointer is", "de": "Wähle, wie groß der Mauszeiger ist"},
+{"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"}
 ]
 }

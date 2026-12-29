@@ -35,3 +35,12 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q137-1.webp | Normal, attack, scan, boarding: Normal pointer, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-2.webp | Normal, attack, scan, boarding: Attack target, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-3.webp | Normal, attack, scan, boarding: Scan a ship, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-4.webp | Normal, attack, scan, boarding: Boarding, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-5.webp | Move, not possible, waiting, asking: Move and turn, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-6.webp | Move, not possible, waiting, asking: Not possible here, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-7.webp | Move, not possible, waiting, asking: Waiting, W01 to W10, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-8.webp | Move, not possible, waiting, asking: Waiting, W11 to W20, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q137-9.webp | Move, not possible, waiting, asking: Asking pointer, for question Q137 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
