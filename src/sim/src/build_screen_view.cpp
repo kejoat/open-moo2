@@ -216,7 +216,8 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         ai.load_largest_design(owner);
         keep(kQueueLargestHull, kLargestDesignSlot);
         for (BuildListEntry& entry : v.ships) {
-            entry.refused = entry.code == kQueueLargestHull && ai.can_build(c, -50 - kLargestDesignSlot) != 1;
+            entry.dim =
+                entry.dim || (entry.code == kQueueLargestHull && ai.can_build(c, -50 - kLargestDesignSlot) != 1);
         }
         v.largest_from_slot = tactical_off && !rules.design.fix_largest_class_simple;
         constexpr std::array<std::pair<int, int>, 3> kSupportKinds{
