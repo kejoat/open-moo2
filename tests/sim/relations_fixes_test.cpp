@@ -34,6 +34,7 @@ constexpr const char* kGrowth = "fix.diplomacy.growth_after_350";
 constexpr const char* kOwnGoods = "fix.diplomacy.only_own_goods";
 constexpr const char* kOutdated = "fix.diplomacy.outdated_requests";
 constexpr const char* kIsYes = "fix.diplomacy.exchange_is_yes";
+constexpr const char* kCouncilMemory = "fix.diplomacy.council_memory";
 
 constexpr int kKnown = 3, kHumanControl = 100, kMessage = 0x657, kThird = 0x787;
 constexpr int kGoodsTech = 0x767, kGoodsMoney = 0x777;
@@ -714,6 +715,45 @@ TEST_CASE("relations: nobody asks for an exchange with nothing left to choose (#
             CHECK(t->rng.seed() == draws);
             CHECK(next_empire_message(*t, 0).has_value() == (more || !repaired));  // 1.31: only a refusal is possible
             CHECK(t->players.i16_of(2, kMemory, 0) == 0);
+        }
+    }
+}
+
+TEST_CASE("relations: every gift moves a vote in the council, down in 1.31 and up with the repair (#2281)",
+          "[diplomacy][commands][council][fixes]") {
+    const auto off = with({}), on = with({kCouncilMemory});
+    constexpr std::array<int, 6> kGifts{20, 25, 44, 50, 71, 90};
+    // The score of empire 1 for the person, without its mood, before and after each technology given in one audience.
+    const auto scores = [&](const TurnRules& rules, int character) {
+        auto t = game();
+        t->players.w8(1, dip::kPers, character);
+        for (const int tech : kGifts) {
+            t->players.w8(0, dip::kAppState + tech, kKnown);
+        }
+        const auto score = [&] {
+            CouncilState s;
+            s.num_players = t->num_players;
+            s.players = t->players;
+            return Council(s, rules.council).leaning_score(0, 1, 2) - t->players.i8_of(1, dip::kAtt, 0);
+        };
+        std::vector<int> out{score()};
+        for (const int tech : kGifts) {
+            const Command gift{.player = 0,
+                               .order = OfferGift{.other = 1, .kind = 2, .amount = static_cast<std::uint16_t>(tech)}};
+            REQUIRE(apply_command(*t, rules, gift).ok());
+            out.push_back(score());
+        }
+        CHECK(t->players.i16_of(1, kMemory, 0) == static_cast<int>(kGifts.size()));  // no gift is one too many
+        return out;
+    };
+    for (int character = 0; character < 6; ++character) {
+        CAPTURE(character);
+        const std::vector<int> original = scores(*off, character), repaired = scores(*on, character);
+        REQUIRE(original.size() == repaired.size());
+        for (std::size_t k = 0; k < original.size(); ++k) {
+            CAPTURE(k);
+            CHECK(original[k] == original[0] - 20 * static_cast<int>(k));
+            CHECK(repaired[k] == original[0] + 20 * static_cast<int>(k));
         }
     }
 }
