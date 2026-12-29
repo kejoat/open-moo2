@@ -34,7 +34,9 @@ struct BarButtonHelp {
     std::string title;
     std::string text;
 };
-[[nodiscard]] BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language);
+// `own_ships`: false = Tactical Combat is off, the game designs the ships itself.
+[[nodiscard]] BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language,
+                                            bool own_ships = true);
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
 // The icon rows of the colony screen: money, food, industry and research at the left, the morale (in steps of 5 %, when

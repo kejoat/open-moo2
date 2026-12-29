@@ -29,6 +29,7 @@
 #include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -677,6 +678,68 @@ TEST_CASE("app: over the box of a star or a fleet a letter of the map closes the
             if (classic) {
                 stack.request(ui::Transition::pop());
             }
+        }
+    }
+}
+
+TEST_CASE("app: the design screen of a game that designs the ships itself says so when it opens (#2460)",
+          "[app][comforts][ship_design][classic]") {
+    class Box final : public ui::Screen {
+    public:
+        [[nodiscard]] std::string_view name() const noexcept override { return "help-box"; }
+        ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
+        void draw(ui::Surface& /*surface*/) override {}
+    };
+    Game g;
+    setup(g, "openmoo2-design-told");
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map.has_value());
+    g.session.language = Language::english;
+    const auto rules = app::play_rules(g.session);  // outlives the screens
+    REQUIRE(rules);
+    const auto design = [&rules](bool builds) {
+        sim::DesignState state;
+        state.players = sim::RecordTable(sim::kDesignPlayerRecord, 8);
+        state.ships = sim::RecordTable(sim::kDesignShipRecord, 1);
+        ui::ShipDesignScreen::Store store;
+        if (builds) {
+            store = [](const sim::DesignEditor&) { return ui::Transition::pop(); };
+        }
+        return std::make_unique<ui::ShipDesignScreen>(
+            sim::DesignEditor(rules->design, rules->combat, std::move(state), 0, 0),
+            std::make_shared<ui::ShipDesignArt>(), ui::ShipDesignScreen::Open{}, std::move(store));
+    };
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        g.session.program_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        ComfortSettings settings;
+        settings.comforts = classic ? ComfortFeatures::none() : ComfortFeatures{};
+        app::Comforts comforts(g.options, g.session, stack, settings);
+        const auto after = [&](int ticks) {
+            for (int n = 0; n < ticks; ++n) {
+                comforts.tick();
+            }
+            return comforts.layer().shown_message();
+        };
+        constexpr int kLong = 2000;  // no message stays so long
+        CHECK(after(1).empty());
+        stack.push(design(true));
+        CHECK(after(1).empty());  // there the player builds
+        stack.request(ui::Transition::pop());
+        (void)after(1);
+        for (int visit = 0; visit < 2; ++visit) {
+            CAPTURE(visit);
+            stack.push(design(false));
+            CHECK(after(1) == (classic ? "" : "The game designs the ships itself"));
+            CHECK(after(kLong).empty());
+            stack.push(std::make_unique<Box>());  // a box over it does not bring the words again
+            (void)after(1);
+            stack.request(ui::Transition::pop());
+            CHECK(after(1).empty());
+            stack.request(ui::Transition::pop());
+            CHECK(after(1).empty());
         }
     }
 }
