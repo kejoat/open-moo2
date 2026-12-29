@@ -71,13 +71,16 @@ struct Player {
         next->players[session.viewer].research_accumulated = 1'000'000;
         session.save = std::move(next);
     }
-    // The people of the first own colony with a government that asks are conquered; its screen has not been open since.
+    // The people of the first own colony are conquered; its screen has not been open since. The government is one that
+    // may kill them, or nobody is asked.
     std::optional<std::uint16_t> conquer() {
-        constexpr std::size_t kFate = 0x12F, kConqueredByte = 0x0C + 1, kReports = save::kReportsDoneOffset;
+        constexpr std::size_t kGovernment = 0x89F, kFate = 0x12F, kConqueredByte = 0x0C + 1,
+                              kReports = save::kReportsDoneOffset;
         auto next = std::make_shared<save::SaveFile>(*session.save);
         for (std::size_t c = 0; c < next->colonies.size(); ++c) {
             save::Colony& colony = next->colonies[c];
             if (colony.owner == session.viewer && colony.raw[save::kColonyOutpostOffset] == 0) {
+                next->players[session.viewer].raw[kGovernment] = 2;
                 colony.raw[kFate] = 4;
                 colony.raw[kConqueredByte] |= 4;
                 next->tail.at(kReports - save::kTailOffset) &= static_cast<std::uint8_t>(~(1U << session.viewer));
@@ -277,9 +280,7 @@ TEST_CASE("undo: the question about conquered people comes back with TURN (#2255
         while (s.undo.size() > 0 && p.fates() > 0) {
             REQUIRE(s.undo.take_back(s).has_value());
         }
-        if (p.fates() != 0) {
-            continue;  // a government that kills nobody is not asked
-        }
+        REQUIRE(p.fates() == 0);
         ++games;
         const auto fixed = app::rules_fixed_now(s, true);
         REQUIRE(fixed.has_value());
