@@ -10,6 +10,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -1868,5 +1869,31 @@ TEST_CASE("saves: the second place and the original's folder in two letter cases
         CHECK(lists[static_cast<std::size_t>(newer)].slots[3].stardate_x10 == 35400);
         CHECK(older == newer + 1);
         CHECK(lists.back().kind == app::SaveListKind::original);
+    }
+}
+
+TEST_CASE("saves: Classic keeps a copy when it writes over another file than the one the slot shows (#2237)",
+          "[app][saves][letter-case][classic]") {
+    if (!two_letter_cases(test::unique_root("openmoo2-letter-case"))) {
+        SKIP("this disk takes both names for one");
+    }
+    for (const int number : {1, 10}) {
+        Game g = running_game("openmoo2-twins-copy", save::SidecarMode::classic);
+        fs::create_directories(g.root);
+        const fs::path small = g.root / std::format("save{}.gam", number),
+                       large = g.root / std::format("SAVE{}.GAM", number);
+        put_aged(large, 35001, 9);  // an older state of the running game
+        put_aged(small, 35001, 2);
+        const std::string before = bytes_of(large), shown = bytes_of(small);
+        const auto save = [&] {
+            return number == 10 ? app::write_auto_save(g.session) : app::save_to_slot(g.session, number, "new");
+        };
+        REQUIRE(save().empty());
+        const fs::path copy = large.parent_path() / (large.filename().string() + ".backup");
+        CHECK(bytes_of(copy) == before);
+        CHECK(bytes_of(small) == shown);
+        // Now the slot shows the program's own file: it is written over as in the original.
+        REQUIRE(save().empty());
+        CHECK_FALSE(fs::exists(copy.string() + "-2"));
     }
 }
