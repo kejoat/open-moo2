@@ -26,6 +26,7 @@ inline constexpr std::size_t kMostRuns = 20;
 struct CampaignWay {
     campaign::RunFile file{};
     bool on_disk = false;
+    std::shared_ptr<const OwnFiles> game{};  // of which its file was written after a turn: once for each game loaded
 };
 
 // A file of the folder.
@@ -52,7 +53,8 @@ struct UnreadRun {
 struct StationNote {
     bool go = true;       // he stands there now; false = a mere look at an old save, which moves nothing
     bool unread = false;  // the result of the map before is still to be read
-    bool always = false;  // write it although nothing is behind him yet: he has played
+    bool turn = false;    // he has ended a turn there: written in any case
+    bool begins = false;  // the map begins now
     campaign::NamesBehind behind{};
 };
 // The run stands at this station: remembered, and written as soon as a map or a choice is behind the player.
@@ -62,8 +64,8 @@ void note_station(Session& session, const campaign::Package& package, const camp
 void note_played_turn(Session& session);
 // The map has ended, before anything of it is told (#2017): the next station is noted with the result still to read.
 void note_ended_map(Session& session);
-// The ending was read to its end.
-void note_finished(Session& session);
+// The ending `run` stands at was read to its end.
+void note_finished(Session& session, const campaign::Run& run);
 // Whether the way of this run is safe on the disk.
 [[nodiscard]] bool run_is_kept(const Session& session, const campaign::Run& run);
 // A new run: nothing of another one is remembered, and it gets a number of its own when the same one is there.
@@ -72,8 +74,10 @@ void forget_way(Session& session);
 
 // ---- going on ----
 
-// The save with which the run goes on, when it stands at a map that has one; empty = there is none.
-[[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run);
+// The save with which the run goes on, when it stands at a map that has one; empty = there is none. `patient`: waits a
+// moment for one that another program holds.
+[[nodiscard]] std::filesystem::path save_of_run(const Session& session, const campaign::RunFile& run,
+                                                bool patient = false);
 // The story goes on where the run stands: its map is loaded, or its station is entered.
 [[nodiscard]] ui::Transition go_on_with(const Options& options, Session& session, const StoredRun& run);
 // The same from the station `at` of the run, as a new run beside it.
@@ -87,8 +91,14 @@ struct RunToContinue {
     bool ask = false;
 };
 [[nodiscard]] std::optional<RunToContinue> run_to_continue(const Session& session, const ContinueStep& step);
-// The run that goes on behind the ended map of this save; nothing = the save is loaded as ever.
-[[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save);
+// The run that goes on behind the ended map of this save; nothing = the save is loaded as ever. `answers`: a run he has
+// said NO to is none.
+[[nodiscard]] std::optional<StoredRun> run_behind(const Session& session, const std::filesystem::path& save,
+                                                  std::string_view answers = {});
+// His answer about a run (kept_games.hpp, "answers"). A NO counts as every other one, when he has played on. A YES is
+// settled at once: the saves and the other runs it was compared with are not asked about again beside this run.
+[[nodiscard]] std::string no_to_run(const StoredRun& run);
+void yes_to_run(Session& session, const StoredRun& run, const ContinueStep& step);
 [[nodiscard]] std::string run_question(const Session& session, const StoredRun& run);
 
 // ---- for the list of the campaigns ----

@@ -41,6 +41,13 @@ std::atomic<const std::filesystem::path*> room_only_for{nullptr};  // null = for
 
 // What InsteadOfWaiting puts in the place of the wait; null = nobody.
 std::atomic<const std::function<bool()>*> instead_of_waiting{nullptr};
+// Who hears of every finished write (AfterEachWrite); null = nobody.
+std::atomic<const std::function<void(const std::filesystem::path&)>*> after_each_write{nullptr};
+void written(const std::filesystem::path& file) {
+    if (const auto* const then = after_each_write.load(); then != nullptr) {
+        (*then)(file);
+    }
+}
 
 #if defined(_WIN32)
 // Whether it can help to wait: not when a write-protected file or a folder has the name. When there is none yet, it is
@@ -185,6 +192,7 @@ std::optional<FileProblem> take_place(const std::filesystem::path& file,
     // The new name stands in the folder; Windows keeps that order by itself.
     (void)sync_path(file.has_parent_path() ? file.parent_path() : std::filesystem::path{"."}, O_RDONLY | O_DIRECTORY);
 #endif
+    written(file);
     return std::nullopt;
 }
 
@@ -371,6 +379,13 @@ InsteadOfWaiting::InsteadOfWaiting(std::function<bool()> next) : next_(std::move
 }
 InsteadOfWaiting::~InsteadOfWaiting() {
     instead_of_waiting.store(nullptr);
+}
+
+AfterEachWrite::AfterEachWrite(std::function<void(const std::filesystem::path&)> then) : then_(std::move(then)) {
+    after_each_write.store(&then_);
+}
+AfterEachWrite::~AfterEachWrite() {
+    after_each_write.store(nullptr);
 }
 
 std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept {

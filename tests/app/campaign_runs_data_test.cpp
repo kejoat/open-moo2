@@ -11,11 +11,18 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+#if defined(_WIN32)
+#include <share.h>
+
+#include <cstdio>
+#endif
 
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/campaign_stations_screen.hpp"
 #include "story_program.hpp"
@@ -463,3 +470,147 @@ TEST_CASE("campaign runs: after a wrong clock Continue asks, NO opens the save (
         }
     }
 }
+
+TEST_CASE("campaign runs: a map whose save cannot be read does not begin anew without a word (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        const Folder folder("campaign-runs-no-save");
+        {
+            StoryProgram p{dir, folder.saves(), language};
+            p.start(test::sample_campaign());
+            p.read();
+            const std::string error = app::end_turn(p.session);
+            INFO(error);
+            REQUIRE(error.empty());
+        }
+        std::ofstream(folder.saves() / "SAVE10.omsave", std::ios::binary | std::ios::trunc) << "damaged";
+        for (const bool yes : {false, true}) {
+            StoryProgram p{dir, folder.saves(), language};
+            (void)list_of(p);
+            p.press(ui::Key::character, 'w');
+            const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            INFO("on top: " << p.top());
+            REQUIRE(question != nullptr);
+            CHECK(question->text().find(language == Language::german ? "Spielstand" : "no save") != std::string::npos);
+            if (yes) {
+                p.press(ui::Key::character, 'j');
+                if (p.top() == "confirm-box") {  // the letter of the player's data
+                    p.press(ui::Key::character, 'y');
+                }
+                p.read();
+                CHECK(p.top() == "galaxy-map");
+            } else {
+                p.press(ui::Key::escape);
+                CHECK(p.top() == "campaign-list");
+            }
+        }
+    }
+}
+
+TEST_CASE("campaign runs: a NO after a wrong clock is not asked again once he has played on (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-no");
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        REQUIRE(app::write_auto_save(p.session).empty());
+        p.end_map("won");
+        p.read();
+    }
+    const auto files = run_files(folder.saves());
+    REQUIRE(files.size() == 1);
+    test::make_older(files.front(), std::chrono::minutes{-60 * 24 * 365});  // the clock was a year ahead
+    std::string declined;
+    for (const bool first : {true, false}) {
+        CAPTURE(first);
+        StoryProgram p{dir, folder.saves()};
+        p.session.options.declined_states = declined;
+        p.go_on();
+        REQUIRE((p.top() == "confirm-box") == first);
+        if (first) {
+            p.press(ui::Key::escape);
+        }
+        p.read();
+        REQUIRE(p.top() == "galaxy-map");
+        // Another game from here on, so the run stays as it is.
+        p.session.campaign.reset();
+        const std::string error = app::end_turn(p.session);
+        INFO(error);
+        REQUIRE(error.empty());
+        declined = p.session.options.declined_states;
+        CHECK_FALSE(declined.empty());
+    }
+}
+
+TEST_CASE("campaign runs: a campaign with a mistake now is not called gone (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-mistake");
+    install_sample(folder);
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        p.end_map("won");
+        p.read();
+    }
+    std::ofstream(folder.root / "campaigns" / "three-endings" / "campaign.json", std::ios::binary) << "{";
+    StoryProgram p{dir, folder.saves()};
+    const auto& list = list_of(p);
+    REQUIRE(list.rows().size() == 2);
+    CHECK(list.rows()[1].about == "cannot be started now");
+    CHECK(list.rows()[1].stands.starts_with("Choice: "));
+}
+
+#if defined(_WIN32)
+TEST_CASE("campaign runs: a save that is held for a moment goes on, its map does not begin anew (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-held-save");
+    decltype(save::SaveFile{}.header.stardate_x10) saved_at{};
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign());
+        p.read();
+        for (int turn = 0; turn < 2; ++turn) {
+            const std::string error = app::end_turn(p.session);
+            INFO(error);
+            REQUIRE(error.empty());
+        }
+        REQUIRE(app::write_auto_save(p.session).empty());
+        saved_at = p.session.save->header.stardate_x10;
+    }
+    StoryProgram p{dir, folder.saves()};
+    (void)list_of(p);
+    std::FILE* held = _wfsopen((folder.saves() / "SAVE10.omsave").c_str(), L"rb", _SH_DENYRW);
+    REQUIRE(held != nullptr);
+    const InsteadOfWaiting wait([&held] {
+        if (held != nullptr) {
+            std::fclose(std::exchange(held, nullptr));
+        }
+        return true;
+    });
+    p.press(ui::Key::character, 'w');
+    if (held != nullptr) {
+        std::fclose(std::exchange(held, nullptr));
+    }
+    CHECK(p.top() != "confirm-box");
+    REQUIRE(p.session.save);
+    CHECK(p.session.save->header.stardate_x10 == saved_at);
+}
+#endif

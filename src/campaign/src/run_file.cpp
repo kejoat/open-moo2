@@ -182,6 +182,8 @@ Wrong read_player(std::string_view text, RunFile& out) {
             ok = yes_or_no(w[1], out.finished);
         } else if (ok && w[0] == "unread") {
             ok = yes_or_no(w[1], out.result_unread);
+        } else if (ok && w[0] == "played") {
+            ok = yes_or_no(w[1], out.played);
         } else if (int at = 0; ok && w[0] == "current") {
             ok = to_int(w[1], static_cast<int>(kMostEntrances), at);
             out.current = static_cast<std::size_t>(at);
@@ -208,9 +210,9 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     append(out, kRunFormatMinor, 2);
     append_section(
         out, kMeta,
-        text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\ncurrent {}\n", hex_of(file.ruler),
-                               std::clamp(file.banner, 0, kHighestBanner), hex_of(file.race_name), word(file.finished),
-                               word(file.result_unread), file.current)));
+        text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\nplayed {}\ncurrent {}\n",
+                               hex_of(file.ruler), std::clamp(file.banner, 0, kHighestBanner), hex_of(file.race_name),
+                               word(file.finished), word(file.result_unread), word(file.played), file.current)));
     append_section(out, kCamp, text_bytes(stations_text(file.entrances)));
     append_section(out, kFiles, file.files);
     for (const auto& [tag, bytes] : file.unknown) {

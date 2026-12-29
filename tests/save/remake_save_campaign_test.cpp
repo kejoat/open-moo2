@@ -67,6 +67,26 @@ TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
     REQUIRE_FALSE(original.has_value());
     CHECK(original.error().message.find("campaign") != std::string::npos);
 
+    // A run begun again (#2103) has its number in a critical part that programs from before it do not know.
+    CHECK_FALSE(has_tag(*bytes, "AGIN"));
+    RemakeSave again = save;
+    again.campaign_run.emplace_back("again 3");
+    const auto numbered = serialize_remake_save(again, "c.omsave");
+    REQUIRE(numbered.has_value());
+    CHECK(has_tag(*numbered, "AGIN"));
+    CHECK_FALSE(has_tag(*numbered, "station first 2\nagain 3"));
+    const auto number_read = parse_remake_save(*numbered, "c.omsave");
+    REQUIRE(number_read.has_value());
+    CHECK(number_read->campaign_run == again.campaign_run);
+    CHECK(serialize_remake_save(*number_read, "c.omsave").value() == *numbered);
+    // A strange run of this line alone is still a file that can be read.
+    again.campaign_run = {"again 3"};
+    const auto alone = serialize_remake_save(again, "c.omsave");
+    REQUIRE(alone.has_value());
+    const auto alone_read = parse_remake_save(*alone, "c.omsave");
+    REQUIRE(alone_read.has_value());
+    CHECK(alone_read->campaign_run == again.campaign_run);
+
     RemakeSave bad = save;
     bad.campaign_map = {std::string("a\x01", 2)};
     CHECK_FALSE(serialize_remake_save(bad, "c.omsave").has_value());
@@ -78,7 +98,7 @@ TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
 TEST_CASE("remake save: without a campaign nothing of it is in the file", "[save][campaign]") {
     const auto bytes = serialize_remake_save(game(false), "n.omsave");
     REQUIRE(bytes.has_value());
-    for (const std::string_view tag : {"CAMP", "MISN", "CDEF"}) {
+    for (const std::string_view tag : {"CAMP", "AGIN", "MISN", "CDEF"}) {
         CHECK_FALSE(has_tag(*bytes, tag));
     }
     const auto read = parse_remake_save(*bytes, "n.omsave");
