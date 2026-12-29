@@ -111,6 +111,9 @@ void Diplomacy::ally_attacked(int a, int b) {
             !locked(a, k)) {
             if (human(k)) {
                 relation_event(-10000, k, a, 19, 0, 0);
+                if (r_.fix_right_names) {
+                    set8(a, kWarCause, k, k);  // the original leaves whom the last message to k named (#2398)
+                }
             }
             set8(a, kWarCause, b, k);
             OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} follows its ally {} into war against {}", a, b, k);
@@ -129,6 +132,9 @@ void Diplomacy::ally_conflict() {
             }
             if (k >= n()) {
                 continue;
+            }
+            if (r_.fix_person_anywhere && human(k)) {
+                continue;  // no alliance with a person ends unasked and untold, wherever he sits (#2400)
             }
             if (s8(u8(j, kTreaty, k)) >= 4 && u8(i, kTreaty, j) == 2 && u8(i, kTreaty, k) == 2) {
                 OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} leaves its alliances with {} and {}, they are at war",
