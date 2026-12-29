@@ -1,5 +1,7 @@
 # For makers of campaigns: what the player chooses, at the start and in the story
 
+[Deutsch](campaign-start-guide.de.md)
+
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
 [`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
@@ -7,7 +9,7 @@ stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
 `campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three mistakes only the game itself can tell, with its data: the name of a star that
-is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers`.
+is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers race`.
 What goals and events cannot say, a script can: [`modding/scripts.md`](modding/scripts.md).
 
 ## 1. Fixed, a few, free
@@ -43,7 +45,7 @@ other choices" instead of "Set by the campaign".
 | `player.banner` | 0 to 7 |
 | `difficulty.levels` | which of `easy`, `normal`, `hard` the list offers |
 | `difficulty.game_levels` | which of the game's five levels each of them is, or `"ask"`: the player takes one of the five himself |
-| `rules.open` | the ids of the rules the player may switch ([`design/rule-options.md`](design/rule-options.md)), or `"ask"` for all. One step of a setting of the galaxy opens its other steps, too. Half and three quarters of the stars have to be named (`opt.galaxy.half_stars` or `opt.galaxy.three_quarter_stars`), because fewer empires have room then |
+| `rules.open` | the ids of the rules the player may switch ([`design/rule-options.md`](design/rule-options.md)), or `"ask"` for all. What an own race may cost is never among them: `own_race` says it. One step of a setting of the galaxy opens its other steps, too. Half and three quarters of the stars have to be named (`opt.galaxy.half_stars` or `opt.galaxy.three_quarter_stars`), because fewer empires have room then |
 | `choices.size` | 0 small to 3 huge |
 | `choices.age` | 0 rich in minerals, 1 average, 2 rich in life |
 | `choices.players` | 2 to 13, the player included |
@@ -157,8 +159,8 @@ A map with `"seed": 4711` is the galaxy you have seen, and your goals name its s
 
 **The race can be open,** but three of the thirteen, the ones with a rich home, without a need for food or living in water, may move other stars and planets, too. So:
 
-1. Start the map once with each race: `openmoo2 --campaign FOLDER --campaign-choices "race=5"`.
-2. The log has a line `campaign map ...: fingerprint 2-..., without the home planets 3-...`. The part from `3-` on must be the same for all of them. If not, take another seed.
+1. Start the map once with each race, and let the program write a detailed log: `openmoo2 --campaign FOLDER --campaign-choices "race=5" --log-file campaign.log`.
+2. This log has a line `campaign map ...: fingerprint 2-..., without the home planets 3-...`. The part from `3-` on must be the same for all of them. If not, take another seed.
    These lines are there for **every** map with a seed that the race can reach, also for the later ones: the program makes them all once when the campaign begins.
 3. Write that one into the map: `"fingerprint": "3-..."`. The program then notices it when somebody's galaxy is another one, and says so before the first map, not after a victory.
 
@@ -174,7 +176,7 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 |---|---|
 | values of a list, ways of `start` | 14 |
 | ids in `rules.open` | 200 |
-| empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
+| empires on a map | 13; the smallest galaxy holds 8, with fewer stars by its rules only 6 or 3, with more stars more |
 | options of a choice, steps of a sequence | 6, 100 |
 | scenes, lines of one, answers of one, lines of a reply | 200, 40, 6, 40 |
 | effects of all answers that one map can show, together | 2000 |
@@ -269,12 +271,12 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 - **When it comes on a map:** at the end of the turn, behind the news and all messages of the turn and before the choice of research, in the order of the events. At the start of a map: behind the briefing and the goals.
   Flags and counters in `when` are those at the end of the turn, also when a later event of the same turn has changed them.
 - **A talk that waits is in the save.** Whoever saves in the middle of it hears it once more from its first line; whoever has heard or left it does not. While a scene still waits it is not shown a second time.
-- **Any key and a click go on,** Escape leaves the talk, and between two maps the whole sequence. Its `then` happens all the same.
+- **Any key and a click go on,** Escape leaves the talk, and between two maps the whole sequence. Its `then` happens all the same. When a question still comes, Escape leads to the question.
 - **Between two maps no empire can speak,** for there is none: use a name or a leader. The checks say so, and also when an empire of `by` is not on the map that shows the scene.
 - **An empire that is gone can still speak:** its last words, for example. A talk with a question goes away when every empire that speaks in it is gone.
 - **Long texts** turn their pages by themselves; a room has room for four rows with the name. A line `---` begins a new page. Short sentences look best.
 - **Pictures, clips, music** come from the player's own data. If a room is missing or damaged, its words come in the usual box, and the player reads once why. A missing clip is left out, and its text stays. The story goes on in any case.
-- **A name** in `by` should fit on one row, about 35 letters. A longer one stands before the words instead of above them; the log of the game says which.
+- **A name** in `by` should fit on one row, about 35 letters. A longer one stands before the words instead of above them; the detailed log ([`logging.md`](logging.md)) says which.
 
 ### The player answers
 
@@ -374,4 +376,4 @@ Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](de
 | `personality` of a computer player | 0 and 1, 2, 3, 4, 5: from hostile to friendly. 0 takes offence quickly, 4 does not forgive a broken treaty |
 | `race_pick`, `closed` | the table of section 3 |
 
-Races, technologies, buildings, leaders and parts of ships: `openmoo2-tool campaign numbers`.
+Races, technologies, buildings, leaders and parts of ships: `openmoo2-tool campaign numbers` lists the kinds, `openmoo2-tool campaign numbers race` the numbers of one kind with their names.
