@@ -166,7 +166,7 @@ private:
     void layout_rows(const NativePainter& painter);
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
     void draw_picture(Surface& surface) const;
-    static void draw_row(NativePainter& painter, const Row& row, render::Point at);
+    static void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing);
     [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
     // The links stand in the third column when there is one.
     [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
