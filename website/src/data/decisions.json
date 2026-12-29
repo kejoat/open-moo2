@@ -2,6 +2,35 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q139",
+			"when": "now",
+			"issue": 2416,
+			"title": "Information screen: what shall stand in the two places that become free?",
+			"asked": "2026-12-29",
+			"about": "Tech Review and Reference move into the encyclopedia (#2415), so the Information screen of the Remake has two free pages. The history graph compares the empires, the race statistics show their abilities, the turn summary tells what happened in this turn. Nowhere can you see yet how your own economy has developed, how your wars went, or with which settings this game runs. The new pages show only your own empire and what you know anyway, also with several people at one computer. Classic keeps its five pages.",
+			"points": [
+				{ "title": "Where the numbers come from", "rows": [{"label": "Your empire over time", "text": "The game knows all six numbers in every turn, but keeps only the population of past turns, rounded. The save would note them once a turn: about 15 KB for 350 turns, next to a save of about 200 KB."}, {"label": "Your wars", "text": "Counted from the reports after each battle that you see anyway. Not in the save today, so counters are needed; they start at 0 in a running game."}, {"label": "This game", "text": "All of it is known today. A random number of empires stays secret."}, {"label": "Your empire today", "text": "All of it is known today."}, {"label": "Chronicle", "text": "The message log is in the save while it is switched on. Longer games and a log that was off need a list of their own."}] },
+				{ "title": "What other space strategy games offer", "rows": [{"label": "Galactic Civilizations IV", "text": "Graphs over time by topic, a ranking of the empires and a timeline."}, {"label": "Stellaris", "text": "Has no such screen; players built a tool of their own that draws curves of the economy from the saves."}, {"label": "Civilization VI", "text": "Players added a page with population, income, food and army by a mod."}] }
+			],
+			"pictures": [
+				{ "title": "Choice A", "note": "Sketches with invented numbers, to show the content. In the game the pages get the frame, letters and colours of the Information screen.", "images": [
+					{ "file": "q139-1.webp", "label": "A, page 1: Your empire over time", "alt": "Sketch: six small curves for income, production, research, food left over, population and command points over 80 turns, each with the number of today and of 10 turns ago", "width": 960, "height": 640 },
+					{ "file": "q139-2.webp", "label": "A and C, page 2: This game and your wars", "alt": "Sketch: a box with turn, difficulty, galaxy, rules, mods and last save, a box with colonies and ships, and a table of battles and ships won and lost against each opponent", "width": 960, "height": 640 }
+				] },
+				{ "title": "Choices B and C, page 1", "note": "Sketches with invented numbers. Page 2 of B is only the upper left box of the picture above.", "images": [
+					{ "file": "q139-3.webp", "label": "B, page 1: Your empire today", "alt": "Sketch: people by job, output of a turn, the five best colonies as bars, the fleet by size", "width": 960, "height": 640 },
+					{ "file": "q139-4.webp", "label": "C, page 1: Chronicle", "alt": "Sketch: a list of turns with great events such as first contact, war, a battle won, a colony conquered and an alliance", "width": 960, "height": 640 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "Your empire over time, and This game and your wars", "means": "Page 1: six small curves of your own empire: income, production, research, food, population, command points. Page 2: turn, difficulty, galaxy, rules, mods and last save; below it battles and ships won and lost against each opponent. The save has to note a few numbers each turn. Games that already run start with empty curves and count from then on." },
+				{ "key": "B", "name": "Your empire today, and This game", "means": "Page 1: people by job, output of a turn, best colonies, fleet. Page 2: only the upper left box, the settings of this game. Nothing new in the save, works at once in every running game. But the galaxy map and the colonies list show much of page 1 already." },
+				{ "key": "C", "name": "Chronicle, and This game and your wars", "means": "Page 1: the great moments of the game in a list: first contacts, wars, treaties, colonies won and lost. Page 2 as in A. The message log (key M) has many of these events already, only among all the small ones." }
+			],
+			"recommend": "A",
+			"why": "It shows what no other screen shows, and it covers all three things you named: the game, the save and the turn. The curves tell early when research or food falls behind. The new notes in the save are small, and old saves go on loading."
+		},
+		{
 			"id": "Q137",
 			"when": "now",
 			"issue": 2426,
