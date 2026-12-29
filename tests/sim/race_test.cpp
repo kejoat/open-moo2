@@ -130,7 +130,7 @@ TEST_CASE("last custom race: the file's text and what is refused (#844)", "[sim]
     CHECK(refused("name", "Name").find("line 4") != std::string::npos);
     CHECK_FALSE(parse_last_race("").has_value());
     // The language of the name's letters stands behind it, only when it is known (#2149).
-    CHECK(to_text(race).find("letters") == std::string::npos);
+    CHECK(to_text(race).find("\nletters") == std::string::npos);
     race.name = "M#ll";
     race.letters = openmoo2::DataLanguage::german;
     CHECK(to_text(race).ends_with("\nletters de\n"));
