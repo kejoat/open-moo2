@@ -414,7 +414,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.initiative_fraction: Ship initiative counts all of the attack
 ##    fix.combat.jump_breaks_beam: A jump ends a holding beam
 ##    fix.combat.jump_reach: Jump reaches 20 squares
-##  - fix.combat.keep_target: Strong ships stay with their target
+##    fix.combat.keep_target: Strong ships stay with their target
 ##    fix.combat.last_ship_ends_turn: T ends the last ship's turn, too
 ##    fix.combat.lost_colony_retreat: Ships leave a colony that is gone
 ##    fix.combat.minefield_winner: Whoever survives a minefield can win
