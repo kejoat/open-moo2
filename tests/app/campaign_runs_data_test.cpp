@@ -1054,6 +1054,7 @@ TEST_CASE("campaign runs: the names of a map outlive a restart at every station 
     std::vector<test::Replaced> changes{
         {"campaign.json", R"("briefing": { "pages": [{ "text": "lamps.briefing" }] },)",
          R"("places": [{ "id": "pier", "star": 2 }], "briefing": { "pages": [{ "text": "lamps.briefing" }] },)"},
+        {"campaign.json", R"("seed": "random")", R"("seed": 7)"},  // a place names a star, so the stars stay
         {"campaign.json", R"("to": "dawn")", R"("to": "harbour")"}};
     for (const std::string file : {"text/en.json", "text/de.json"}) {
         for (const std::string text : {"retreat.text", "crossing.text", "harbour.text"}) {
