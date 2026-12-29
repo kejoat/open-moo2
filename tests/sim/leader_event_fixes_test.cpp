@@ -585,7 +585,7 @@ constexpr int kState = 1, kTimer = 2, kTarget = 3, kValue = 5, kRest = 7;
 }  // namespace
 
 TEST_CASE("events: a changed climate never takes a planet's food below nothing (#2258)", "[sim][mods]") {
-    constexpr int kKind = 1, kType = 8, kFood = 0x0B;  // the event that changes a planet's climate
+    constexpr int kChange = 1, kType = 8, kFood = 0x0B;  // the event that changes a planet's climate
     for (const int new_food : {-3, 5}) {
         CAPTURE(new_food);
         const auto rules = with({});
@@ -593,9 +593,9 @@ TEST_CASE("events: a changed climate never takes a planet's food below nothing (
         rules->events.planet_food[5] = 2;
         auto w = galaxy(7919U, 300);
         w->planets.w8(0, kFood, 0);
-        w->events.w8(kKind, 0, 0);
-        w->events.w8(kKind, kState, ev_running);
-        w->events.w16(kKind, kTarget, 0);
+        w->events.w8(kChange, 0, 0);
+        w->events.w8(kChange, kState, ev_running);
+        w->events.w16(kChange, kTarget, 0);
         Events(*w, rules->events).turn_effects();
         REQUIRE(w->planets.u8(0, kType) == rules->events.flux_planet_type);
         CHECK(w->planets.u8(0, kFood) == (new_food < 0 ? 0 : new_food - 2));
