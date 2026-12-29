@@ -6,9 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -559,7 +557,8 @@ TEST_CASE("tutorial box: empty lines stay, and no piece begins with one (needs M
 }
 
 // The heading of an author, of 4000 letters or with a sign that has no drawn letter, stays in the box, and is worked
-// out once, not for every picture (#2001).
+// out once, not for every picture (#2001). The work is counted, not timed: with the checks of the standard library on,
+// it takes some thirty times as long (#2295).
 TEST_CASE("tutorial box: a heading of an author stays in the box and costs little (needs MOO2_LBX_DIR)",
           "[ui][tutorial][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -586,15 +585,13 @@ TEST_CASE("tutorial box: a heading of an author stays in the box and costs littl
         ui::Surface surface;
         surface.set_palette((*art)->palette);
         layer.show(box, surface.pixels().size(), {});
-        const auto started = std::chrono::steady_clock::now();
         for (int k = 0; k < 40; ++k) {
             layer.draw(surface);
         }
-        const auto took =
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
-        std::printf("40 pictures with a heading of %zu letters: %lld ms\n", title.size(),
-                    static_cast<long long>(took.count()));
-        CHECK(took.count() < 4000);
+        // Once, by halving (13 widths for 4004 letters). For every picture it would be 40 times as many,
+        // letter by letter some 4000.
+        CHECK(layer.title_measures() > 0);
+        CHECK(layer.title_measures() <= 16);
         const auto at = layer.layout();
         REQUIRE(at);
         int outside = 0;

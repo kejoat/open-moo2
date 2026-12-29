@@ -491,7 +491,10 @@ bool too_wide(const NativePainter& painter, const std::string& title, std::int32
 }
 
 // A heading of an author may be wider than the box: its words lose their end, the page count behind them stays (#2001).
-std::string fitting_title(const NativePainter& painter, const std::string& title, std::int32_t room) {
+// `measures` counts the widths it measures.
+std::string fitting_title(const NativePainter& painter, const std::string& title, std::int32_t room,
+                          std::size_t& measures) {
+    ++measures;
     if (!too_wide(painter, title, room)) {
         return title;
     }
@@ -506,6 +509,7 @@ std::string fitting_title(const NativePainter& painter, const std::string& title
     std::size_t fits = 0, over = ends.size();  // letters kept: halved until the most that still fit are found
     while (fits + 1 < over) {
         const std::size_t middle = (fits + over) / 2;
+        ++measures;
         (too_wide(painter, head.substr(0, ends[middle]) + "..." + tail, room) ? over : fits) = middle;
     }
     return head.substr(0, ends[fits]) + "..." + tail;
@@ -612,7 +616,7 @@ void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) con
     if (box_->title != title_of_ || room != title_room_) {  // once per heading and width, not for every picture
         title_of_ = box_->title;
         title_room_ = room;
-        title_shown_ = fitting_title(painter, title_of_, room);
+        title_shown_ = fitting_title(painter, title_of_, room, title_measures_);
     }
     draw_metal_title(painter, title_shown_, {at->box.x + at->box.w / 2, at->box.y + kTitleDown}, room);
     const TextLook body = lit_ > 0 ? TextLook{.font = 2, .shade = {34, 35, 40}, .body = {63, 63, 63}}
