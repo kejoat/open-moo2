@@ -272,18 +272,30 @@ std::optional<std::string> no_data_screen_text(const Options& options, Language 
                      folder);
 }
 
-std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language) {
+std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language,
+                                    bool tells_length) {
     const bool de = language == Language::german;
     // Windows calls a folder "not there" when its path is only too long (#2150).
     std::error_code length;
     (void)std::filesystem::is_directory(folder, length);
-    if (path_too_long(folder, kShortFolderPath, length)) {
+    if (tells_length && path_too_long(folder, kShortFolderPath, length)) {
+        const std::string_view system =
+            kNamesAreText ? (de ? "Windows" : "this Windows") : (de ? "System" : "this system");
+        // A folder nobody has named may never have held data: nothing is said about an import not needed.
+        if (!named) {
+            return std::format("{} {}",
+                               de ? std::format("Der Pfad des Ordners für die Spieldaten ist zu lang für dieses {}, "
+                                                "dorthin lässt sich nichts importieren.",
+                                                system)
+                                  : std::format("The path of the folder for the game data is too long for {}, nothing "
+                                                "can be imported there.",
+                                                system),
+                               long_path_advice(language));
+        }
         return std::format(
             "{} {} {}",
-            de ? (kNamesAreText ? "Der Pfad deiner Spieldaten ist zu lang für dieses Windows."
-                                : "Der Pfad deiner Spieldaten ist zu lang für dieses System.")
-               : (kNamesAreText ? "The path of your game data is too long for this Windows."
-                                : "The path of your game data is too long for this system."),
+            de ? std::format("Der Pfad deiner Spieldaten ist zu lang für dieses {}.", system)
+               : std::format("The path of your game data is too long for {}.", system),
             long_path_advice(language),
             de ? "Starte dann neu: Du brauchst keinen Import." : "Then start again: you need no import.");
     }

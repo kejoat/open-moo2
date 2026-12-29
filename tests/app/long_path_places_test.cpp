@@ -14,6 +14,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/file_notices.hpp"
+#include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -84,19 +85,26 @@ TEST_CASE("long paths: the data folder is not called missing (#2150)", "[app][lo
         const std::string english = app::data_folder_import_text(deep, named, Language::english);
         CHECK(says(english, "too long"));
         CHECK_FALSE(says(english, "not there"));
+        // Only who has named a folder is told that no import is needed.
+        CHECK(says(english, "you need no import") == named);
         CHECK(says(app::data_folder_import_text(deep, named, Language::german), "zu lang"));
     }
+    // Classic keeps what it said.
+    CHECK(says(app::data_folder_import_text(deep, true, Language::english, false), "not there"));
+    CHECK(app::data_folder_import_text(deep, false, Language::english, false).empty());
 }
 
 TEST_CASE("long paths: a slot of the original that cannot be opened is counted (#2150)", "[app][long-path]") {
-    if (!long_paths_usable()) {
-        REQUIRE_FALSE(test::windows_has_long_paths());  // else the manifest is lost
-        SKIP("long paths are switched off in this Windows");
-    }
     const fs::path root = test::unique_root("openmoo2-places-original");
-    const fs::path deep = test::long_folder(root);
-    fs::create_directories(deep);
-    std::ofstream(deep / "SAVE1.GAM") << "no save";
+    const std::size_t have = root.native().size() + 1;
+    if (have >= 200) {
+        SKIP("the temporary folder is too deep for this case");
+    }
+    // Windows lists this folder also with long paths off, and cannot open SAVE1.GAM in it.
+    const fs::path deep = root / std::string(251 - have, 'a');
+    fs::create_directories(root);
+    fs::create_directory(test::past_the_limit(deep));
+    std::ofstream(test::past_the_limit(deep / "SAVE1.GAM")) << "no save";
     const LongPathsAssumedOff off;
     app::SaveFolders folders;
     folders.original = {deep};
@@ -107,6 +115,42 @@ TEST_CASE("long paths: a slot of the original that cannot be opened is counted (
     CHECK(shelf.saves.empty());
     CHECK(shelf.files == 0);
     CHECK(shelf.too_long == 1);
+    fs::remove_all(test::past_the_limit(root));
+}
+
+TEST_CASE("long paths: the save of every turn names the longer file it writes first (#2150)", "[app][long-path]") {
+    const fs::path root = test::unique_root("openmoo2-places-turn");
+    const std::size_t have = root.native().size() + 1;
+    if (have >= 200) {
+        SKIP("the temporary folder is too deep for this case");
+    }
+    const fs::path dir = root / std::string(239 - have, 'a');  // AUTOSAVE.omsave.tmp fits, AUTOSAVE0 does not
+    fs::create_directories(dir);
+    const LongPathsAssumedOff off;
+    app::Session session;
+    session.turn_save_dir = dir;
+    CHECK(says(app::turn_not_saved_text(session), "the path of the file AUTOSAVE0."));
+}
+
+TEST_CASE("long paths: a copy that can never be made is not called impossible now (#2150)", "[app][long-path]") {
+    const fs::path root = test::unique_root("openmoo2-places-copy");
+    const std::size_t have = root.native().size() + 1;
+    if (have >= 200) {
+        SKIP("the temporary folder is too deep for this case");
+    }
+    const fs::path dir = root / std::string(238 - have, 'a');  // SAVE3.omsave.tmp fits, its backup does not
+    fs::create_directories(dir);
+    const LongPathsAssumedOff off;
+    app::Session session;
+    session.save_dir = dir;
+    session.own_files->in_the_way = {.why = app::InTheWay::Why::no_copy, .file = dir / "SAVE3.omsave"};
+    for (const std::string& text : {app::slot_not_saved_text(session, 3), app::kept_question(session, 3)}) {
+        CHECK(says(text, "too long"));
+        CHECK_FALSE(says(text, "now"));
+    }
+    session.language = Language::german;
+    CHECK(says(app::kept_question(session, 3), "zu lang"));
+    CHECK_FALSE(says(app::kept_question(session, 3), "gerade"));
 }
 
 }  // namespace
