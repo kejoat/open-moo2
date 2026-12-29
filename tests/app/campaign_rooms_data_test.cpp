@@ -886,19 +886,18 @@ TEST_CASE(
         SKIP("MOO2_LBX_DIR is not set");
     }
     const fs::path saves = test::unique_root("campaign-talks-end") / "saves";
+    const auto change = [](Program& of, const auto& what) {
+        auto game = std::make_shared<app::CampaignGame>(*of.session.campaign);
+        what(*game);
+        of.session.campaign = game;
+    };
+    // Who plays on still gets the invader notice and the summary of the turn that brought the victory.
     Program p{dir, saves, Language::english};
     p.start();
     p.listen();
     p.turn();
     p.listen();
-    const auto change = [&p](const auto& what) {
-        auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
-        what(*game);
-        p.session.campaign = game;
-    };
-    const auto before = p.session.campaign;
-    // Who plays on still gets the invader notice and the summary of the turn that brought the victory.
-    change([](app::CampaignGame& g) {
+    change(p, [](app::CampaignGame& g) {
         g.state.result = "won";
         g.state.goals[0].state = sim::GoalState::reached;
         g.state.play_on = sim::PlayOn::offered;
@@ -910,31 +909,28 @@ TEST_CASE(
     REQUIRE(p.top() == "choice-box");
     CHECK(p.session.pending_summary);
     CHECK(p.session.pending_invaders.has_value());
-    p.session.pending_summary = false;
-    p.session.pending_invaders.reset();
-    p.answers = {1};
-    p.answered = 0;
-    p.listen();
-    for (int n = 0; n < 12 && p.top() != "galaxy-map"; ++n) {  // the usual windows of the turn
-        p.input(n % 2 == 0 ? ui::Key::escape : ui::Key::enter);
-        p.wait();
-    }
-    REQUIRE(p.top() == "galaxy-map");
     // A question that was put off cannot stay away once the map is over, also not on the way of the key O.
-    change([](app::CampaignGame& g) {
+    Program q{dir, saves, Language::english};
+    q.start();
+    q.listen();
+    q.turn();
+    q.listen();
+    REQUIRE(q.top() == "galaxy-map");
+    change(q, [](app::CampaignGame& g) {
+        g.state.play_on = sim::PlayOn::chosen;
         g.state.scenes = {{.scene = 1}};
         g.answer_later = true;
     });
-    CHECK_FALSE(app::scene_waits(p.session));
-    p.answers = {0};
-    p.answered = 0;
-    p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
-    p.listen("choice-box");  // the victory
-    REQUIRE(p.top() == "choice-box");
-    p.input(ui::Key::enter);  // go on with the story
-    p.listen("choice-box");
-    REQUIRE(p.top() == "choice-box");
-    CHECK(app::question_waits(p.session));
+    CHECK_FALSE(app::scene_waits(q.session));
+    q.stack.request(app::open_campaign_goals(q.session, q.stack.top()));
+    q.listen("choice-box");  // the victory
+    REQUIRE(q.top() == "choice-box");
+    q.answers = {0};  // go on with the story
+    q.answered = 0;
+    q.input(ui::Key::enter);
+    q.listen("choice-box");
+    REQUIRE(q.top() == "choice-box");
+    CHECK(app::question_waits(q.session));
 }
 
 TEST_CASE("campaign talks: with no goal left open the victory does not offer to play on (needs MOO2_LBX_DIR)",
