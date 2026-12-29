@@ -187,7 +187,8 @@ void FleetsScreen::refresh() {
         }
     }
     show_icon(icon);
-    if (gone && icon >= 0 && !hooks_.original_fields && fleets_listed(view_, state_).empty()) {
+    if ((gone || after == After::move) && icon >= 0 && !hooks_.original_fields &&
+        fleets_listed(view_, state_).empty()) {
         next_fleet(1);  // Remake: one with ships that pass the filters, as at the opening (#2207)
         icon = state_.icon;
     }

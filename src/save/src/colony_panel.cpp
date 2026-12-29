@@ -130,8 +130,10 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
         out.progress = left_over_counts ? out.progress + s16_at(c.raw, kBought) : std::max(out.progress, out.cost);
     }
     const int net = static_cast<std::int16_t>(s16_at(c.raw, kIndustry) - c.raw[kIndustryUpkeep]);
-    out.turns = static_cast<std::int16_t>(sim::turns_to_build(out.cost, out.progress, net));
-    const bool stopped = options.blackout_stops_turns && economy.production_blackout(colony);
+    const std::int32_t turns = sim::turns_to_build(out.cost, out.progress, net);
+    // A count never reaches the mark of a stalled colony (#2205).
+    out.turns = static_cast<std::int16_t>(std::min<std::int32_t>(turns, sim::kStalledTurns - 1));
+    const bool stopped = options.blackout_stops_turns && out.cost > 0 && economy.production_blackout(colony);
     if (stopped || (net < 1 && out.cost > out.progress)) {
         out.turns = options.long_turns ? sim::kStalledTurns : sim::kNoTurns;
     }

@@ -85,13 +85,24 @@ TEST_CASE("build lists window: a list is chosen, used, and given to new colonies
 
 TEST_CASE("build lists window: a double click on a list is USE (#2203)", "[ui][build-lists]") {
     Lists f({{"one", {}, {1}}, {"two", {}, {2}}, {"none", {}, {}}});
-    const auto twice = [&](render::Rect r) {
+    const auto press = [&](render::Rect r, int clicks) {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::mouse_down;
         e.pos = {r.x + 2, r.y + 2};
-        e.clicks = 2;
+        e.clicks = clicks;
         return f.screen.handle(e);
     };
+    const auto twice = [&](render::Rect r) {
+        press(r, 1);
+        return press(r, 2);
+    };
+    // Two quick clicks on two different lists, or one in the column and one on the name, use nothing.
+    press(ui::build_lists_row_rect(0), 1);
+    CHECK(press(ui::build_lists_row_rect(1), 2).kind == Kind::stay);
+    press(ui::build_lists_start_rect(2), 1);
+    CHECK(press(ui::build_lists_row_rect(2), 2).kind == Kind::stay);
+    CHECK(f.used.empty());
+    f.stored.clear();
     CHECK(twice(ui::build_lists_row_rect(1)).kind == Kind::pop);
     CHECK(f.used == std::vector<std::string>{"two"});
     CHECK(twice(ui::build_lists_row_rect(2)).kind == Kind::stay);    // the empty list
