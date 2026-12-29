@@ -367,11 +367,11 @@ TEST_CASE("mod numbers: what a building replaces takes its own price off (#2157)
     CHECK(cost(28) == 80);
     rules.building_cost[40] = 50;
     rules.building_cost[24] = 60;
-    rules.building_cost[28] = 70;
+    rules.building_cost[28] = 30;
     CHECK(price(8, {40}) == cost(8) - 50);
     CHECK(price(0x17, {24}) == cost(0x17) - 60);
-    CHECK(price(0x17, {28}) == cost(0x17) - 70);
-    CHECK(price(0x18, {28}) == cost(0x18) - 70);
+    CHECK(price(0x17, {28}) == cost(0x17) - 30);
+    CHECK(price(0x18, {28}) == cost(0x18) - 30);
     CHECK(price(0x29, {40}) == cost(0x29) - 50);
     rules.building_cost[8] = 300;
     CHECK(price(0x29, {8}) == cost(0x29) - 300);
