@@ -688,7 +688,7 @@ TEST_CASE("rules: a way goes with the last one that can give its result, in eith
         const auto work = two_givers();
         const std::size_t links = parts(*work, "links");
         take_out(*work, first);
-        CHECK(parts(*work, "links") == (first == 0 ? links : links - 1));
+        CHECK(parts(*work, "links") == links);  // the other one still gives it
         take_out(*work, 0);
         CHECK(parts(*work, "links") == links - 1);
     }
