@@ -19,6 +19,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
 
@@ -299,6 +300,84 @@ TEST_CASE("tool save: a Classic game converted has exactly its ticks and what th
         CHECK((std::ranges::find(options, d.id) != options.end()) ==
               (d.remake_always || d.id == "fix.colony.base_needs_place"));
     }
+}
+
+// The original cannot put the invaders' counts of an older Remake game right, so the export does it (#2320). A game
+// that came from the original and was not played here goes back byte for byte.
+TEST_CASE("tool save: an export puts the invaders' counts of an older Remake game right (#2320)", "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-invaders");
+    auto game = save::parse_save(importable_save(), "IN.GAM");
+    REQUIRE(game);
+    {
+        auto state = save::to_turn_state(*game);
+        REQUIRE(state);
+        // Three of size 2 counted as sent out, one of them still on the map.
+        state->invaders.built = {};
+        state->invaders.deployed = {};
+        state->invaders.built[2] = 3;
+        state->invaders.deployed[2] = 3;
+        state->num_ships = std::max(state->num_ships, 3);
+        for (int i = 0; i < state->num_ships; ++i) {
+            state->ships.w8(i, 0x64, 5);
+        }
+        state->ships.w8(2, 0x5D, 8);
+        state->ships.w8(2, 0x63, 8);
+        state->ships.w8(2, 0x64, 0);
+        state->ships.w8(2, 0x10, 2);
+        REQUIRE_FALSE(save::apply_turn_state(*game, *state).has_value());
+    }
+    const auto original = save::serialize_save(*game, "IN.GAM");
+    REQUIRE(original);
+    const std::string as_it_was(original->begin(), original->end());
+
+    save::Sidecar settings;
+    settings.remake_version = "0.1.0";
+    settings.mode = save::SidecarMode::modern;
+    settings.ruleset = std::string{save::kClassicRulesetId};
+    settings.rules_hash = std::string(64, 'a');
+    // The Remake save as given, exported to `name`.
+    const auto exported = [&](const std::string& name, std::string_view origin, const std::string& sha,
+                              const save::Sidecar& sidecar) {
+        const auto remake = save::from_original_save(*game, sidecar, origin, sha, "IN.GAM");
+        REQUIRE(remake);
+        const std::string mid = (dir / (name + ".omsave")).generic_string();
+        REQUIRE(save::write_remake_save_file(mid, *remake));
+        const std::string out = (dir / (name + ".GAM")).generic_string();
+        const Run r = run({"--json", "save", "convert", mid, out});
+        INFO(r.err);
+        REQUIRE(r.code == 0);
+        return std::pair{out, r.out};
+    };
+    const auto sent_out = [](const std::string& file) {
+        const auto loaded = save::load_save_with_sidecar(file);
+        REQUIRE(loaded);
+        const auto state = save::to_turn_state(loaded->save);
+        REQUIRE(state);
+        return static_cast<int>(state->invaders.deployed[2]);
+    };
+
+    const auto [played, said] = exported("PLAYED", save::kOriginNewGame, "", settings);
+    CHECK(sent_out(played) == 1);
+    CHECK(has(said, "put right"));
+    // Export, load and export again: the same bytes.
+    const std::string again = (dir / "AGAIN.omsave").generic_string();
+    const std::string twice = (dir / "TWICE.GAM").generic_string();
+    REQUIRE(run({"save", "convert", played, again}).code == 0);
+    REQUIRE(run({"save", "convert", again, twice}).code == 0);
+    CHECK(read_text(twice) == read_text(played));
+
+    // Taken over from the original and never saved by the program, with and without a sidecar of Classic.
+    const std::string sha = save::save_digest(*original);
+    save::Sidecar bare = settings;
+    bare.rules_hash.clear();
+    for (const auto& [name, sidecar] : {std::pair{"BARE", bare}, std::pair{"CLASSIC", settings}}) {
+        INFO(name);
+        const auto [out, note] = exported(name, save::kOriginOriginal131, sha, sidecar);
+        CHECK(read_text(out) == as_it_was);
+        CHECK_FALSE(has(note, "put right"));
+    }
+    // The same origin, but played since: the bytes are others.
+    CHECK(sent_out(exported("SINCE", save::kOriginOriginal131, std::string(64, 'c'), settings).first) == 1);
 }
 
 TEST_CASE("tool save: convert refuses an original save of another size", "[cli][save]") {

@@ -202,6 +202,7 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     for (int i = 0; i < state->num_ships; ++i) {
         state->ships.w8(i, 0x64, 5);
     }
+    state->ships.w8(kShip, 0x5D, 8);  // built by the invaders
     state->ships.w8(kShip, 0x63, 8);
     state->ships.w8(kShip, 0x64, 0);
     state->ships.w8(kShip, 0x10, 2);
@@ -242,6 +243,20 @@ TEST_CASE("remake save: invaders that left before the update are home after a lo
     CHECK(after_load(0, true) == std::pair<int, int>{0, 3});
     CHECK(after_load(8, true) == std::pair<int, int>{0, 3});
     CHECK(after_load(9, true) == std::pair<int, int>{0, 3});
+
+    // A raider that a player has captured stays counted as sent out, as in the original: nothing comes back.
+    {
+        SaveFile captured = game;
+        auto taken = to_turn_state(captured);
+        REQUIRE(taken.has_value());
+        taken->ships.w8(kShip, 0x63, 0);
+        taken->invaders.deployed[2] = 1;
+        REQUIRE_FALSE(apply_turn_state(captured, *taken).has_value());
+        const auto saved = from_original_save(captured, settings(), kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        REQUIRE(saved.has_value());
+        LoadedSave loaded = load(*saved);
+        CHECK(recount_invaders_home(loaded) == 0);
+    }
 
     // The same game exported to the original's format (#2316): its sidecar names no number, so it is counted, too. A
     // save of the original and a game of Classic stay as they are, also when the program takes them over.
