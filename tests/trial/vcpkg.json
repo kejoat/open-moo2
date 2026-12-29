@@ -9,6 +9,10 @@
   },
   "dependencies": ["catch2"],
   "features": {
+    "word": {
+      "description": "Only what the code word needs",
+      "dependencies": ["libsodium"]
+    },
     "sodium": {
       "description": "The network library with libsodium, and libsodium for the code word",
       "dependencies": ["libsodium", { "name": "openmoo2-gns", "features": ["sodium"] }]

@@ -29,6 +29,8 @@ public:
     ~Library();
     Library(const Library&) = delete;
     Library& operator=(const Library&) = delete;
+    // False when the library did not start: then nothing listens and nobody can be called.
+    [[nodiscard]] static bool started() noexcept;
 };
 
 // What the library says about a connection.
@@ -37,28 +39,38 @@ struct Facts {
     bool knows_the_other = false;  // a certificate it trusts has proved who is there
 };
 
+struct Door;
+
 class LibraryConnector final : public openmoo2::net::Connector {
 public:
-    // `port`: where listen() listens. `cut_after`: every connection breaks after so many packets, 0 = never.
-    explicit LibraryConnector(std::uint16_t port = 0, int cut_after = 0) : port_(port), cut_after_(cut_after) {}
-    ~LibraryConnector() override { stop_listening(); }
+    struct Way {
+        std::uint16_t port = 0;  // where listen() listens
+        int cut_after = 0;       // every connection breaks after so many packets, 0 = never
+        int first_packets = 0;   // bytes that a packet may have until take_large(), 0 = any
+    };
+    explicit LibraryConnector(Way way = {});
+    ~LibraryConnector() override;
     LibraryConnector(const LibraryConnector&) = delete;
     LibraryConnector& operator=(const LibraryConnector&) = delete;
 
     openmoo2::Expected<std::string, std::string> listen() override;
+    // Nobody new comes in; whoever is there stays.
     void stop_listening() override;
     std::unique_ptr<openmoo2::net::Connection> accept() override;
     // `place`: numbers only, "127.0.0.1:4000". A name is no place, so nobody is asked for one.
     std::unique_ptr<openmoo2::net::Connection> connect(const std::string& place) override;
 
 private:
-    std::uint16_t port_;
-    int cut_after_;
-    std::uint32_t listener_ = 0;
+    Way way_;
+    std::shared_ptr<Door> door_{};  // lives as long as somebody who came through it
 };
 
 // Nothing for a connection that is not one of this Connector, or not made yet.
 [[nodiscard]] std::optional<Facts> facts_of(const openmoo2::net::Connection& line);
+// The address of the other end without its port; of an IPv6 address the first half, which names the home.
+[[nodiscard]] std::string address_of(const openmoo2::net::Connection& line);
+// From now on this connection takes packets of any size the Connector allows.
+void take_large(openmoo2::net::Connection& line);
 // Whether the library would listen when it may take only people with a certificate.
 [[nodiscard]] bool listens_with_certificates_only(std::uint16_t port);
 
