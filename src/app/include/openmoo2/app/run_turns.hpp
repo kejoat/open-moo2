@@ -31,6 +31,9 @@ namespace openmoo2::app {
 [[nodiscard]] const PendingStop* main_stop(const std::vector<PendingStop>& pending, const ComfortFeatures& settings);
 // The map of a run that goes on shows the box and presses TURN again.
 void arm_run_turns(Session& session, ui::Screen& map);
+// The map `top` between two turns of a run: the box has closed for the turn and is not back yet. No picture is shown
+// then, so the one with the box stays; else the box would go on and off with every turn, many times a second (#2449).
+[[nodiscard]] bool between_run_turns(const Session& session, const ui::Screen* top);
 // Ends the run with a note (the turn stopped for a battle, a question was asked, ...).
 void stop_run(Session& session, std::string_view what, std::string_view english, std::string_view german);
 
