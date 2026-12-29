@@ -176,8 +176,7 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     }
     const auto copy = keep_before_rules(session);
     if (!copy) {
-        return german ? std::format("Das Spiel konnte davor nicht gespeichert werden: {}", copy.error())
-                      : std::format("The game could not be saved first: {}", copy.error());
+        return copy.error();
     }
 
     session.replay.catch_up(session);  // up to here with the old rules

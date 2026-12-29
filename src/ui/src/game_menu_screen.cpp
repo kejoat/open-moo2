@@ -838,6 +838,9 @@ void GameMenuScreen::draw(Surface& surface) {
     if (source_ && art_->remake && art_->remake->language != access_language()) {
         if (auto again = source_(); again && again->remake && again->remake->language == access_language()) {
             art_ = std::move(again);
+            if (state_.page == GameMenuPage::save && actions_.lists) {
+                state_.lists = actions_.lists();  // their words, too (#2240)
+            }
         }
     }
     draw_game_menu(surface, *art_, state_, &sides_, colours_ ? &*colours_ : nullptr);
