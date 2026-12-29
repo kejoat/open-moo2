@@ -154,6 +154,15 @@ class Counts(unittest.TestCase):
                 self.assertEqual(sorted(ran), want)
                 self.assertEqual("two" in said.getvalue(), not {"--slow", "--slow-only"} & set(more))
 
+    def test_a_skipped_slow_test_is_red_in_the_run_of_all_slow_ones(self):
+        table = {"runs": [{"id": "slow", "tests": ["a*"], "slow": True}], "excluded": {}, "allowed_skips": []}
+        call = ["--build-dir", str(self.refs), "--refs", str(self.refs), "--game", str(self.refs), "--slow-only"]
+        for status, code in (("passed", S.EXIT_OK), ("skipped", S.EXIT_FAIL)):
+            result = S.RunResult("slow", tests=[S.TestResult("t", status, "no data", "slow")])
+            with mock.patch.multiple(S, load_table=lambda: table, run_one=lambda *_, r=result: r, MAIN=self.refs.parent, find_test_program=lambda d: d,
+                                     load_counts=dict), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(S.main(call), code, status)
+
     def test_a_run_stopped_for_its_time_shows_what_it_said(self):
         late = S.subprocess.TimeoutExpired("x", 7, stderr=b"place: report, secret: spies\n")
         with mock.patch.object(S.subprocess, "run", side_effect=late) as run:
