@@ -3,7 +3,8 @@
 #pragma once
 // What the map of a campaign counts from its start on (docs/design/campaign.md section 22, issue #1814; Remake only):
 // battles, ships and colonies lost, thefts, spies, hungry turns. One small table, filled in one place, count_turn(),
-// from what the turn has reported. A game without a campaign has no table and reports nothing for it.
+// from what the turn has reported. A game without a campaign has no table; the same reports feed the records of the
+// empires (empire_record.hpp).
 #include <cstddef>
 #include <cstdint>
 #include <vector>
