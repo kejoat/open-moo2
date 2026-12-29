@@ -575,8 +575,11 @@ rules, `app::RulesOfGame` calls it for every game of the Remake, also when Class
 | transports, colony ships, missing freighters in the plan of a computer empire | begin again after 255 | stop at 255, above every limit the plan has for them |
 | level of a repeatable field | begins again after 255 | stops at 255; the field can be researched on at that price |
 | turn of the next council | below zero from turn 32,743 on: a council every turn | worked out from the same 16 bits (`Council::next_meeting`) |
+| votes of the council (sum, tallies, votes needed) and what a voter thinks of a candidate; above 32,767 only with a mod | 16 bits with a sign: with more votes in all, somebody is elected without a vote | in full (#2176) |
+| parts, sum and percent of the final score; above 32,767 only with a mod or the longer tables | 16 bits: a large part is a loss of points | in full; the score itself stops at 32,767, all the hall of fame's file can hold (#2179) |
+| captured colonists | begin again after 65,535; the page draws no pictures of them from 32,768 on | stop at 65,535, always with their pictures (#2183) |
 
-A planet above number 255 is another matter: there the tables are longer, see [`large-galaxies.md`](large-galaxies.md). Tests: `tests/sim/whole_numbers_test.cpp`.
+A planet above number 255 is another matter: there the tables are longer, see [`large-galaxies.md`](large-galaxies.md). Tests: `tests/sim/whole_numbers_test.cpp`, `council_view_test.cpp`, `score_view_test.cpp`.
 
 ## Implemented fixes (#194)
 

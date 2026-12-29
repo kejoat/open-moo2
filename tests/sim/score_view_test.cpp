@@ -100,3 +100,65 @@ TEST_CASE("score view: the captured colonists' races are drawn from the wars and
     CHECK(view_of(s, false).captured_icons == std::vector<std::uint8_t>{0, 0, 0});  // the unused places come first
     CHECK(view_of(s, true).captured_icons == std::vector<std::uint8_t>{5, 5, 5});
 }
+
+TEST_CASE("score view: the captured colonists keep their icons above 32,767 in the Remake (#2183)",
+          "[sim][score][limits]") {
+    TurnState s = small_game(8);
+    s.players.w16(0, kEliminated + 2 * 1, 35010);
+    EndgameRules remake;
+    remake.whole_numbers = true;
+    for (const int captured : {32767, 32768, 65535}) {
+        INFO(captured << " colonists");
+        s.players.w16(0, kCaptured, captured);
+        const ScoreView v = make_score_view(s, remake, {}, 0, true);
+        CHECK(v.captured_colonists == captured);
+        CHECK(v.captured_icons.size() == 16);
+        CHECK(v.parts.captured == captured * 2);  // the smallest galaxy
+        // The original's word has a sign when it counts the icons.
+        CHECK(view_of(s, true).captured_icons.size() == (captured > 32767 ? 0U : 16U));
+    }
+}
+
+TEST_CASE("score view: large numbers of a mod count in full in the Remake, the score stops at 32,767 (#2179)",
+          "[sim][score][limits]") {
+    TurnState s = small_game(8);
+    s.num_players = 2;
+    s.galaxy_size = 0;
+    s.stardate = 35001;
+    s.players.w8(0, 0xC4, 3);  // one field of research
+    EndgameRules rules;
+    rules.start_stardate = 35000;
+    rules.time_base = 30000;
+    rules.time_per_size = 20;
+    rules.area_points = 30000;
+    rules.pick_flat = 100;
+    rules.score_round = 50;
+    // Classic: words of 16 bits, read with their sign (docs/re/council.md section 9a).
+    CHECK(make_score_view(s, rules, {}, 0).parts.time == 60039 - 65536);
+    rules.whole_numbers = true;
+    const FinalScore large = make_score_view(s, rules, {}, 0).parts;
+    CHECK(large.time == 60039);
+    CHECK(large.tech == 30000);
+    CHECK(large.total == 60039 + 30000 + 8);
+    CHECK(large.score == 32767);  // as much as the hall of fame's file can hold
+    // The factor of the race in full, and a time below 0.
+    rules.area_points = 0;
+    rules.time_base = 0;
+    rules.time_per_size = 0;
+    rules.pick_flat = 30000;
+    rules.pick_budget = 2;
+    rules.pick_unit = 5000;
+    s.stardate = 34997;  // 3 points for time
+    CHECK(make_score_view(s, rules, {}, 0).parts.percent == 40000);
+    CHECK(make_score_view(s, rules, {}, 0).parts.score == 11 * 400);
+    for (const bool whole : {false, true}) {
+        rules.whole_numbers = whole;
+        rules.pick_budget = 0;
+        rules.pick_flat = 100;
+        s.stardate = 35090;
+        const FinalScore late = make_score_view(s, rules, {}, 0).parts;
+        CHECK(late.time == -90);
+        CHECK(late.total == -82);
+        CHECK(late.score == -81);  // (-8200 + 50) / 100, cut towards 0
+    }
+}

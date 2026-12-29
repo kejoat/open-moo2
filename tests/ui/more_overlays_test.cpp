@@ -234,10 +234,9 @@ TEST_CASE("score screen: the points for time are below 0 in a long game (#1312)"
         ui::draw_score(*s, art, view);
         return s;
     };
-    // The rules keep the word of 16 bits: 65486 is -50, three signs wide and not five.
-    CHECK(changed(*page(65486), *page(-50)).w == 0);
-    CHECK(changed(*page(65486), *page(200)).w == 0);  // the blocks of the font are all alike
-    CHECK(changed(*page(65486), *page(12345)).w > 0);
+    CHECK(changed(*page(-50), *page(200)).w == 0);  // the blocks of the font are all alike: three signs
+    CHECK(changed(*page(-50), *page(12345)).w > 0);
+    CHECK(changed(*page(60039), *page(12345)).w == 0);  // the numbers of a mod: in full (#2179)
 }
 
 TEST_CASE("more overlays: distances only where an own colony exists", "[ui][overlay]") {

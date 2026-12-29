@@ -184,6 +184,9 @@ All parts are 16-bit words (the original adds and stores 16 bits), the empire's 
 | Antares | 250 when byte +0x1F0 is set (defeated the extra enemy's home star) |
 | council | 100 when byte +0x1F1 is set (an accepted council ruling named this empire) |
 
+In a game of the Remake the parts, their sum and the percent are kept in full (`EndgameRules::whole_numbers`, #2179): the numbers of a mod or the longer tables can leave 16 bits. Only the score itself
+stops at 32,767, the most the file of the hall of fame can hold, and the page shows the same number.
+
 `total` = the sum of the eight parts; `percent` (`race_modifier` 0x58F4A, oracle): 100, or 100 + 10 x the race builder points left. The points
 left are 10 minus the costs of the empire's race picks (the 31 bytes at +0x89F: nine pick bytes compared with nine code triples give a cost
 column, the first byte halved indexes a further cost row, 22 flag bytes add flat costs; the costs are the bytes of the race table's own record,

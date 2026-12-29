@@ -161,8 +161,8 @@ void draw_eliminated(Surface& surface, const ScoreArt& art, const render::FontSe
 // See the header. The original prints the hundredths as a plain number; its factors are whole tenths, so nothing is
 // lost there. Those of a mod may be 2.05, which must not read "2.5" (#1707).
 std::string score_total_text(const sim::FinalScore& parts) {
-    const int sum = static_cast<std::int16_t>(parts.total);
-    const int score = static_cast<std::int16_t>(parts.score);
+    const int sum = parts.total;
+    const int score = parts.score;
     if (sum == score) {
         return std::format("{}", score);
     }
@@ -332,8 +332,8 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         ++step;
     };
     // Time and population.
-    // The time part is a signed word: below 0 in a long game (docs/re/council.md section 9a).
-    row(surface, fonts, places, y, with_number(art.time, view.turns), static_cast<std::int16_t>(view.parts.time));
+    // The time part is below 0 in a long game (docs/re/council.md section 9a).
+    row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
     go_on(22);
     row(surface, fonts, places, y, with_number(art.people, view.people), view.parts.people);
     // Up to 16 icons under the row, 22 pixels apart; a row without them takes less room.

@@ -179,7 +179,7 @@ TEST_CASE("rules of the game: whole numbers are in every game of the Remake and 
     s.new_game_rule_options = {};
     const auto has = [](const app::PlayRules& r) {
         return std::vector<bool>{r.events.whole_numbers, r.council.whole_numbers, r.research.whole_numbers,
-                                 r.combat.whole_numbers, r.ai.whole_numbers};
+                                 r.combat.whole_numbers, r.ai.whole_numbers,      r.endgame.whole_numbers};
     };
     // Both modes ask the same tables, one after the other.
     for (const bool classic : {false, true, false}) {
@@ -189,9 +189,9 @@ TEST_CASE("rules of the game: whole numbers are in every game of the Remake and 
         for (const std::vector<std::string>& ids : {std::vector<std::string>{}, every_switch()}) {
             s.sidecar->options = ids;
             s.new_game_rule_options = ids;
-            CHECK(has(*app::play_rules(s)) == std::vector<bool>(5, !classic));
-            CHECK(has(*app::new_game_rules(s)) == std::vector<bool>(5, !classic));
-            CHECK(has(*app::rules_of_file(s, ids, {}, !classic)) == std::vector<bool>(5, !classic));
+            CHECK(has(*app::play_rules(s)) == std::vector<bool>(6, !classic));
+            CHECK(has(*app::new_game_rules(s)) == std::vector<bool>(6, !classic));
+            CHECK(has(*app::rules_of_file(s, ids, {}, !classic)) == std::vector<bool>(6, !classic));
         }
     }
 }

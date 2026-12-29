@@ -561,6 +561,26 @@ TEST_CASE("colony popup: its contents and buttons", "[sim][colony]") {
     CHECK(list(colony_popup_buttons(v, &state)) == std::vector<B>{B::cancel});
 }
 
+TEST_CASE("colony loss: the count of captured people does not begin again in the Remake (#2183)",
+          "[sim][colony][limits]") {
+    constexpr int kCaptured = 0x202, kPops = 8;
+    for (const bool remake : {false, true}) {
+        INFO("remake " << remake);
+        CombatRules combat = rules().combat;
+        combat.whole_numbers = remake;
+        ColonyAttackRules r = attack_rules();
+        r.combat = &combat;
+        const ColonyAttackEnv env;
+        for (const int before : {100, 65530}) {
+            EconomyState s = world(kPops);
+            s.players.w16(0, kCaptured, before);
+            ColonyLoss(s, r, env).change_owner(kColony, 0, nullptr);
+            const int sum = before + kPops;
+            CHECK(s.players.u16(0, kCaptured) == (sum <= 65535 ? sum : remake ? 65535 : sum - 65536));
+        }
+    }
+}
+
 TEST_CASE("colony loss: conquered pops rise for their own empire and can take the colony (#192)", "[sim][colony]") {
     constexpr std::uint32_t kConquered = 0x400;
     constexpr int kIntegration = 0x12F, kPops = 8;
