@@ -50,6 +50,12 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void set_remake_input(bool on) noexcept override {
+        Screen::set_remake_input(on);
+        if (first_) {
+            first_->set_remake_input(on);
+        }
+    }
     void press_lost() override {
         if (first_) {
             first_->press_lost();

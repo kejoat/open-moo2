@@ -7,12 +7,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
 #include "speed_fixture.hpp"
@@ -766,5 +768,30 @@ TEST_CASE("planet choice: a double click that closes what lies over it picks no 
         stack.handle(enter);
         CHECK(picked == 1);
         CHECK_FALSE(choice.mark_fields().places.empty());  // one Enter has closed what lay over the choice
+    }
+}
+
+// The box inside the choice knows the mode, too (#2437).
+TEST_CASE("planet choice: the notice before it closes with Classic's right button only",
+          "[ui][popup][classic][clicks]") {
+    const auto art = load(test_view(true), "popup-choice-right");
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        auto made = std::make_unique<ui::PlanetChoiceScreen>(
+            art, kOrigin, [](ui::PlanetChoiceScreen&, std::uint8_t) { return ui::Transition::stay(); },
+            [] { return ui::Transition::pop(); });
+        made->set_original(classic);
+        bool closed = false;
+        auto notice = std::make_unique<ui::NoticeBoxScreen>(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+        notice->set_on_close([&closed] { closed = true; });
+        made->set_find(nullptr, std::move(notice));
+        stack.push(std::move(made));
+        test::mouse_part(stack, test::MouseType::mouse_down, {300, 200}, ui::MouseButton::right);
+        CHECK_FALSE(closed);
+        test::mouse_part(stack, test::MouseType::mouse_up, {300, 200}, ui::MouseButton::right);
+        CHECK(closed == classic);
+        CHECK(stack.size() == 1);
     }
 }
