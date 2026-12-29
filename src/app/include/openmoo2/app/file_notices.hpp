@@ -73,7 +73,8 @@ private:
 // The language of a sentence that comes before any game data are open: the chosen one, else that of the computer, as
 // on the import screen (#2162).
 [[nodiscard]] Language language_without_data(std::optional<Language> chosen);
-// What a person reads when the data folder of the run is empty or not there (#2160). Nothing = a run by a machine,
+// What a person reads when the data folder of the run is empty or not there (#2160), or when its path is only too long
+// (#2150, not in Classic). Nothing = a run by a machine,
 // which keeps the test picture.
 [[nodiscard]] std::optional<std::string> no_data_screen_text(const Options& options, Language language);
 

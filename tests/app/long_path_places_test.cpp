@@ -14,11 +14,13 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/file_notices.hpp"
+#include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/long_path.hpp"
+#include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 
 namespace openmoo2 {
@@ -93,6 +95,31 @@ TEST_CASE("long paths: the data folder is not called missing (#2150)", "[app][lo
     // Classic keeps what it said.
     CHECK(says(app::data_folder_import_text(deep, true, Language::english, false), "not there"));
     CHECK(app::data_folder_import_text(deep, false, Language::english, false).empty());
+}
+
+// The page that stands in place of the main menu (#2160): the same words, the folder, and room for the hint at row 400.
+TEST_CASE("long paths: the page without game data says that the path is too long (#2150)", "[app][long-path]") {
+    app::Options person;
+    person.data_dir = content::to_utf8(test::long_folder(test::unique_root("openmoo2-places-page")));
+    const std::string end = person.data_dir.substr(person.data_dir.size() - 20);
+    const LongPathsAssumedOff off;
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        INFO("german: " << german);
+        person.presentation = app::Presentation::modern;
+        const auto text = app::no_data_screen_text(person, language);
+        REQUIRE(text.has_value());
+        CHECK(says(*text, german ? "zu lang" : "too long"));
+        CHECK_FALSE(says(*text, german ? "keine Spieldaten" : "no game data in"));
+        CHECK(says(*text, end.c_str()));
+        CHECK(120 + static_cast<int>(render::plain_wrap(*text, 560, 2).size()) * render::kPlainLineHeight * 2 <= 400);
+        // Classic keeps its sentence.
+        person.presentation = app::Presentation::classic;
+        const auto classic = app::no_data_screen_text(person, language);
+        REQUIRE(classic.has_value());
+        CHECK_FALSE(says(*classic, german ? "zu lang" : "too long"));
+        CHECK(says(*classic, "--import-screen"));
+    }
 }
 
 TEST_CASE("long paths: a slot of the original that cannot be opened is counted (#2150)", "[app][long-path]") {
