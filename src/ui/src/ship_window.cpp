@@ -348,14 +348,41 @@ void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordT
     }
 }
 
-// Attack, defence, evasion, crew level and marines.
-void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r,
-                  const sim::EmpireLayout& layout) {
+// The first column of a text in the middle of the box, where the Remake has the name and the headings below it. What is
+// seen counts: the space before the first letter and behind the last one is left out.
+std::int32_t centred_start(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text) {
+    std::int32_t before = 0;
+    std::int32_t behind = 0;
+    if (!text.empty()) {
+        const auto& glyphs = fonts.faces[style.font].glyphs;
+        const auto& first = glyphs[static_cast<unsigned char>(text.front())];
+        const auto& last = glyphs[static_cast<unsigned char>(text.back())];
+        if (!first.empty() && !last.empty()) {
+            before = std::ranges::min(first, {}, &render::GlyphPixel::x).x;
+            behind = render::text_width(fonts, style, text.substr(text.size() - 1)) - 1 -
+                     std::ranges::max(last, {}, &render::GlyphPixel::x).x;
+        }
+    }
+    const std::int32_t seen = render::text_width(fonts, style, text) - before - behind;
+    return kCentredLeft + (kCentredRight + 1 - kCentredLeft - seen) / 2 - before;
+}
+
+// Attack, defence, evasion, crew level and marines. `centred`: the headings in the middle of the box (Remake, #2430).
+void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r, const sim::EmpireLayout& layout,
+                  bool centred) {
     const TacticalTexts& t = art.texts;
     const render::TextStyle heading = c.heading();
     const render::TextStyle body = c.body();
+    // A heading in the middle of the box, or around the original's column.
+    const auto title = [&](std::int32_t original, std::int32_t y, std::string_view text) {
+        if (centred) {
+            c.print(heading, centred_start(c.fonts, heading, text), y, text);
+        } else {
+            c.centred(heading, original, y, text);
+        }
+    };
     const auto with_sign = [](int value) { return std::format("{}{}", value > 0 ? "+" : "", value); };
-    c.centred(heading, 167, 26, t.message(msg::bonuses));
+    title(167, 26, t.message(msg::bonuses));
     c.window(106, 38, 219, 74);
     c.print(body, 111, 41, t.message(msg::attack));
     c.right(body, 214, 41, with_sign(r.i16(0, sf::beam_attack)));
@@ -367,7 +394,11 @@ void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTa
     const bool has_crew = !layout.from_guardian(r.u8(0, sf::owner));
     if (const int level = r.u8(0, sf::crew_level); has_crew && level < 5) {
         const std::string crew = t.message(msg::crew + level);
-        c.centred(heading, 166, 83, std::string_view{crew}.substr(0, crew.find('(')));
+        std::string_view level_name = std::string_view{crew}.substr(0, crew.find('('));
+        if (centred) {  // the blank before the bracket is not seen
+            level_name = level_name.substr(0, level_name.find_last_not_of(' ') + 1);
+        }
+        title(166, 83, level_name);
     }
     if (r.u8(0, sf::marines) != kNoMarines) {
         const render::TextStyle& s = has_crew ? heading : body;
@@ -512,25 +543,6 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
 
 namespace {
 
-// The first column of a text in the middle of the Remake's window for the name, from the box. What is seen counts: the
-// space before the first letter and behind the last one is left out.
-std::int32_t centred_start(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text) {
-    std::int32_t before = 0;
-    std::int32_t behind = 0;
-    if (!text.empty()) {
-        const auto& glyphs = fonts.faces[style.font].glyphs;
-        const auto& first = glyphs[static_cast<unsigned char>(text.front())];
-        const auto& last = glyphs[static_cast<unsigned char>(text.back())];
-        if (!first.empty() && !last.empty()) {
-            before = std::ranges::min(first, {}, &render::GlyphPixel::x).x;
-            behind = render::text_width(fonts, style, text.substr(text.size() - 1)) - 1 -
-                     std::ranges::max(last, {}, &render::GlyphPixel::x).x;
-        }
-    }
-    const std::int32_t seen = render::text_width(fonts, style, text) - before - behind;
-    return kCentredLeft + (kCentredRight + 1 - kCentredLeft - seen) / 2 - before;
-}
-
 // Where the name starts: at the original's place, or (`centred`, the Remake) in the middle of its window. While it is
 // typed, the line behind it stays inside the window.
 render::Point name_at(const render::FontSet& fonts, std::string_view name, bool centred, bool typing) {
@@ -584,7 +596,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
             surface.draw(*art.portrait, {kX + 236, kY + 22});
         }
     }
-    draw_bonuses(c, art, r, view.layout);
+    draw_bonuses(c, art, r, view.layout, centred_name);
     if (r.u8(0, sf::departed) == 1) {
         const std::string text = art.texts.message(msg::departed);
         c.print(c.red(4), 5, 3, text);

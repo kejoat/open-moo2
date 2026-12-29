@@ -325,9 +325,8 @@ TEST_CASE("ship window: with the signs a torpedo tube that still loads is an emp
     ui::set_access_look({});
 }
 
-// The columns that differ between the window of a ship with that name and of one without: where the name is drawn.
-static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred, bool battle = false,
-                                                          std::uint8_t advance = 5) {
+// The same with letters that are seen: 5 columns and 6 rows of each.
+static std::shared_ptr<ui::ShipWindowArt> lettered_art(std::uint8_t advance) {
     auto art = std::make_shared<ui::ShipWindowArt>(*art_with(advance));
     auto fonts = std::make_shared<render::FontSet>(*art->fonts);
     for (auto& face : fonts->faces) {
@@ -339,6 +338,13 @@ static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name,
         }
     }
     art->fonts = fonts;
+    return art;
+}
+
+// The columns that differ between the window of a ship with that name and of one without: where the name is drawn.
+static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred, bool battle = false,
+                                                          std::uint8_t advance = 5) {
+    const auto art = lettered_art(advance);
     ui::Surface with;
     ui::Surface without;
     auto named = ship(name);
@@ -388,6 +394,42 @@ TEST_CASE("ship window: in the Remake the field behind the name stands in the wi
         const auto wide = name_columns("Olde", true, battle, 8);
         CHECK(wide.first == 307);
         CHECK(wide.second == (battle ? 336 : 335));
+    }
+}
+
+TEST_CASE("ship window: in the Remake the headings of the bonuses and the crew stand in the middle, too (#2430)",
+          "[ui][ship-window][classic]") {
+    struct Heading {
+        int message;
+        std::string text;
+        std::int32_t top;
+        std::pair<std::int32_t, std::int32_t> classic;
+    };
+    // Letters 8 columns apart, 5 of them seen, and a shadow; behind the crew's name a blank and a bracket.
+    for (const Heading& h : {Heading{8, "Olde", 46 + 26, {310, 339}}, Heading{31, "Olde (1)", 46 + 83, {305, 334}}}) {
+        for (const bool battle : {false, true}) {
+            for (const bool centred : {false, true}) {
+                CAPTURE(h.message, battle, centred);
+                auto view = ship("");
+                view.battle = battle;
+                const auto bare = lettered_art(8);
+                const auto told = lettered_art(8);
+                told->texts.messages[h.message] = h.text;
+                ui::Surface with;
+                ui::Surface without;
+                ui::draw_ship_window(with, *told, view, std::nullopt, false, {}, centred);
+                ui::draw_ship_window(without, *bare, view, std::nullopt, false, {}, centred);
+                std::pair<std::int32_t, std::int32_t> columns{640, -1};
+                for (std::int32_t y = h.top; y < h.top + 7; ++y) {
+                    for (std::int32_t x = 0; x < 640; ++x) {
+                        if (with.pixels().at({x, y}) != without.pixels().at({x, y})) {
+                            columns = {std::min(columns.first, x), std::max(columns.second, x)};
+                        }
+                    }
+                }
+                CHECK(columns == (centred ? std::pair{307, 336} : h.classic));
+            }
+        }
     }
 }
 
