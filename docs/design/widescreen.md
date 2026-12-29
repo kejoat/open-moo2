@@ -96,7 +96,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   - The metal between two joints is laid anew, so no piece is seen twice (#2422): the ribs and the slots at the top are the mean of all of the painted button, at one distance that
     fits a whole number of times between the painted ribs beside both joints; plain rows go evenly from joint to joint; the lamps of a button that is down keep their shape and stand at even distances, never closer than painted.
   - All eight words are written in one set of capitals, our own drawing after the painted ones, and stand in the middle of their plates (#2421): the painted letters stand too close to
-    be cut apart whole. Each word has one slant, the right side as the left one in a mirror. On wide buttons the space between the letters grows by up to four columns.
+    be cut apart whole. Each word has one slant, the right side as the left one in a mirror. Every word is as wide as in the original's picture (within two columns), on wide buttons too.
     The words are English in every language, like the painted ones.
   - A button that is down takes its joints from the painted picture of a pressed button; its word stands seven rows lower.
   - The Z of ZOOM is ours, too, in the Remake at every size, 4:3 included (`ui::with_whole_z`): in the original's picture its foot is only a grey line. Classic keeps the picture.
