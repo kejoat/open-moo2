@@ -225,6 +225,11 @@ TEST_CASE("information screen: the line two rows of the reference share is the u
         screen.handle(move(300, y));
         CHECK(screen.state().chosen_entry == entry);
     }
+    // It opens with the entry under the resting pointer.
+    ui::InfoScreen opened(view_on(ui::InfoPage::reference), hand_made_art());
+    opened.handle(click(300, 118));
+    CHECK(opened.state().category == 0);
+    CHECK(opened.state().chosen_entry == 1);
 }
 
 TEST_CASE("information screen: a too long entry of the reference stays in its column (#2140)", "[ui][info]") {
