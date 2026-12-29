@@ -18,6 +18,7 @@ with bars.
 
 - **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a
   monitor with less room gets less.
+- **In a window smaller than 640x480** the whole picture is shown, made smaller, also in Classic and with Widescreen "Off" (#2270).
 
 ## A window that stands open (#1850, #1852), both modes
 

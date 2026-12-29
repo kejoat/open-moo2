@@ -236,7 +236,8 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;  // its buttons; the mark begins on the one that leaves
-    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
+    // Other buttons are another question: they close up, so another one comes under the pointer (#2272).
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;

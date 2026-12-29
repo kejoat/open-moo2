@@ -11,6 +11,7 @@
 #include <memory>
 #include <numeric>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -495,5 +496,23 @@ TEST_CASE("widescreen: where the scale changes, the way in and out of a scene is
         at_once.handle(key);
         CHECK_FALSE(at_once.fading());
         CHECK_FALSE(at_once.fills_height());
+    }
+}
+
+TEST_CASE("a window below 640x480 shows the whole picture in Classic and with widescreen off (#2270)", "[app][wide]") {
+    for (const app::Options& o : {parse({"--classic"}).options, parse({}).options}) {
+        const render::Presentation small = layout(o, Widescreen::off, {320, 240});
+        CHECK(small.logical == render::Size{640, 480});
+        CHECK(small.dest == render::Rect{0, 0, 320, 240});
+        // From 640x480 on nothing has changed: whole factors, centred.
+        for (const auto& [window, dest, scale] :
+             {std::tuple{render::Size{640, 480}, render::Rect{0, 0, 640, 480}, 1},
+              std::tuple{render::Size{1000, 700}, render::Rect{180, 110, 640, 480}, 1},
+              std::tuple{render::Size{1920, 1080}, render::Rect{320, 60, 1280, 960}, 2}}) {
+            const render::Presentation p = layout(o, Widescreen::off, window);
+            CHECK(p.dest == dest);
+            CHECK(p.scale == scale);
+            CHECK_FALSE(p.sharp);
+        }
     }
 }

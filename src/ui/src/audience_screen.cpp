@@ -1944,13 +1944,14 @@ bool AudienceScreen::lines_act() const noexcept {
     return view_.request.message != 0 ? question_open() : view_.talks || state_.level != AudienceLevel::main;
 }
 
-// Each menu is a question of its own, so is the request of the other empire.
+// Each menu is a question of its own, so is the request of the other empire and each page of a list (#2272).
 std::optional<std::int64_t> AudienceScreen::binding_question() const {
     if (!lines_act()) {
         return std::nullopt;
     }
-    constexpr std::int64_t kRequested = 100;
-    return view_.request.message != 0 ? kRequested : static_cast<std::int64_t>(state_.level);
+    constexpr std::int64_t kRequested = 100, kPage = 1000;
+    return (view_.request.message != 0 ? kRequested : static_cast<std::int64_t>(state_.level)) +
+           (kPage * static_cast<std::int64_t>(pick_page_));
 }
 
 // The lines of the menus and the small map wait for the release, as every field of the original.

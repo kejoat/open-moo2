@@ -67,6 +67,10 @@ public:
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return selected_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // DELETE asks for a second press; a double click is not one (#2272).
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return sure_ ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
     void press_lost() override {
         scroller_.let_go();
         buttons_.let_go();
