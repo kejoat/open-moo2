@@ -27,9 +27,12 @@ Updating or removing the program keeps these files and folders; delete them by h
 
 System
   Windows 10 (version 1903 or later) or Windows 11, 64 bit. The Visual C++ runtime comes with the program.
-  Linux: 64 bit x86, a desktop with X11 or Wayland. On GNOME the title bar of the window comes from the system's
-           library libdecor (Debian, Ubuntu: libdecor-0-0 and libdecor-0-plugin-1-gtk). Without it use the full
-           screen (F11), or start with SDL_VIDEO_DRIVER=x11.
+  Linux: 64 bit x86, a desktop with X11 or Wayland, and the system's libraries glibc 2.38 or later and libstdc++ of
+           GCC 13.2 or later: Ubuntu 24.04, Debian 13, Fedora 39 and newer ones. On an older system (Ubuntu 22.04,
+           Debian 12) nothing opens; started in a terminal the program says that a GLIBC version was not found.
+           On GNOME the title bar of the window comes from the system's library libdecor (Debian, Ubuntu:
+           libdecor-0-0 and libdecor-0-plugin-1-gtk). Without it use the full screen (F11), or start with
+           SDL_VIDEO_DRIVER=x11.
 
 Licence and source code
   AGPL-3.0-only (file LICENSE; commercial licences: COMMERCIAL.md). Libraries: THIRD_PARTY_NOTICES.md and the folder
@@ -66,9 +69,12 @@ Beim Aktualisieren oder Entfernen des Programms bleiben diese Dateien und Ordner
 
 System
   Windows 10 (ab Version 1903) oder Windows 11, 64 Bit. Die Visual-C++-Laufzeit liegt bei.
-  Linux: 64-Bit-x86, ein Desktop mit X11 oder Wayland. Unter GNOME kommt die Titelleiste des Fensters aus der
-           Bibliothek libdecor des Systems (Debian, Ubuntu: libdecor-0-0 und libdecor-0-plugin-1-gtk). Fehlt sie, hilft
-           das Vollbild (F11) oder ein Start mit SDL_VIDEO_DRIVER=x11.
+  Linux: 64-Bit-x86, ein Desktop mit X11 oder Wayland und die Systembibliotheken glibc ab 2.38 und libstdc++ ab
+           GCC 13.2: Ubuntu 24.04, Debian 13, Fedora 39 und neuere. Auf einem älteren System (Ubuntu 22.04,
+           Debian 12) öffnet sich nichts; im Terminal gestartet meldet das Programm, dass eine GLIBC-Version fehlt.
+           Unter GNOME kommt die Titelleiste des Fensters aus der Bibliothek libdecor des Systems (Debian, Ubuntu:
+           libdecor-0-0 und libdecor-0-plugin-1-gtk). Fehlt sie, hilft das Vollbild (F11) oder ein Start mit
+           SDL_VIDEO_DRIVER=x11.
 
 Lizenz und Quelltext
   AGPL-3.0-only (Datei LICENSE; kommerzielle Lizenzen: COMMERCIAL.md). Bibliotheken: THIRD_PARTY_NOTICES.md und der

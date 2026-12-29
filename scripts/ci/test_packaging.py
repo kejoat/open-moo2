@@ -34,6 +34,18 @@ class SetupScriptTest(unittest.TestCase):
             self.assertIsNotNone(version, doc)
             self.assertIn(f"\nMinVersion=10.0.{WINDOWS_BUILDS[version[1]]}\n", ISS, doc)
 
+    def test_oldest_linux_is_the_same_everywhere(self):
+        # check-needs.sh compares the programs with the readme, in English "glibc 2.38 or later"
+        named = {}
+        for doc in ("packaging/README.txt", "docs/installation.md", "website/src/content/docs/start/install.md",
+                    "website/src/content/docs/de/start/install.md"):
+            text = (ROOT / doc).read_text(encoding="utf-8")
+            named[doc] = set(re.findall(r"glibc (?:ab )?(\d+\.\d+)", text))
+            self.assertIn("Ubuntu 24.04", text)
+        self.assertEqual(set(map(tuple, named.values())), {("2.38",)}, named)
+        script = (ROOT / "packaging/linux/build-appimage.sh").read_text(encoding="utf-8")
+        self.assertIn("packaging/linux/check-needs.sh\"", script)
+
     def test_folder_page_is_always_shown(self):
         self.assertIn("\nDisableDirPage=no\n", ISS)
 
