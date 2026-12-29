@@ -447,7 +447,8 @@ std::string unreadable_save_text(const Session& session, const SaveSlot& slot) {
               : "The file is damaged or incomplete. Use another save.";
 }
 
-SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::LoadedSave>* whole) {
+SaveSlot read_save_slot(const fs::path& file, int number, std::optional<DataLanguage> names,
+                        std::optional<save::LoadedSave>* whole) {
     SaveSlot slot;
     slot.number = number;
     std::error_code ec;
@@ -477,10 +478,10 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::Lo
     slot.remake = loaded->format == save::SaveFormat::remake;
     slot.mods = loaded->sidecar && !loaded->sidecar->rule_changes.empty();
     slot.campaign = loaded->sidecar && !loaded->sidecar->campaign_run.empty();
-    slot.name = s.header.description;
+    slot.name = shown_name(s.header.description, loaded->sidecar, names);
     if (const auto seats = save::living_seats(s); (seats.empty() ? 0 : seats.front().empire) < s.players.size()) {
         const save::Player& player = s.players[seats.empty() ? 0 : seats.front().empire];
-        slot.owner = std::format("{}, {}", player.leader, player.race);
+        slot.owner = shown_name(std::format("{}, {}", player.leader, player.race), loaded->sidecar, names);
     }
     slot.stardate_x10 = save::full_stardate(s);
     slot.date_shift = shift_of_save(loaded->sidecar ? &*loaded->sidecar : nullptr);
@@ -509,12 +510,12 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::Lo
     return slot;
 }
 
-SaveSlot look_again(SaveSlot slot) {
+SaveSlot look_again(SaveSlot slot, std::optional<DataLanguage> names) {
     if (slot.state != SlotState::damaged || slot.trouble != SaveTrouble::held) {
         return slot;
     }
     OPENMOO2_LOG_DEBUG("app", "{} was held by another program: it is read again", log::path_str(slot.file));
-    return read_save_slot(slot.file, slot.number);
+    return read_save_slot(slot.file, slot.number, names);
 }
 
 bool stands_in_slot(const std::array<SlotFiles, kSaveSlots>& slots, const fs::path& file) {
@@ -558,7 +559,7 @@ SaveList own_slots(const Session& session) {
     const auto files = session.save_dir.empty() ? std::array<SlotFiles, kSaveSlots>{}
                                                 : slot_files(session.save_dir, false, session.program_is_classic());
     for (std::size_t i = 0; i < files.size(); ++i) {
-        own.slots[i] = read_save_slot(files[i].first, static_cast<int>(i) + 1);
+        own.slots[i] = read_save_slot(files[i].first, static_cast<int>(i) + 1, names_shown(session));
     }
     return own;
 }
@@ -584,14 +585,15 @@ std::vector<SaveList> list_saves(const Session& session) {
         }
     };
     // The newest first, ten to a list.
-    const auto add_lists = [&lists](SaveListKind kind, Files& files) {
+    const auto add_lists = [&lists, &session](SaveListKind kind, Files& files) {
         std::ranges::sort(files, std::ranges::greater{});
         for (std::size_t first = 0; first < files.size(); first += kSaveSlots) {
             SaveList& list = lists.emplace_back(SaveList{kind, files[first].second.parent_path(), {}});
             for (std::size_t i = 0; i < list.slots.size(); ++i) {
                 list.slots[i].number = static_cast<int>(i) + 1;
                 if (first + i < files.size()) {
-                    list.slots[i] = read_save_slot(files[first + i].second, static_cast<int>(i) + 1);
+                    list.slots[i] =
+                        read_save_slot(files[first + i].second, static_cast<int>(i) + 1, names_shown(session));
                 }
             }
         }
@@ -599,8 +601,8 @@ std::vector<SaveList> list_saves(const Session& session) {
     if (!session.save_dir.empty()) {
         const auto files = slot_files(session.save_dir, false, classic);
         for (std::size_t i = 0; i < files.size(); ++i) {
-            own.slots[i] = read_save_slot(files[i].first, files[i].number);
-            second.slots[i] = read_save_slot(files[i].second, files[i].number);
+            own.slots[i] = read_save_slot(files[i].first, files[i].number, names_shown(session));
+            second.slots[i] = read_save_slot(files[i].second, files[i].number, names_shown(session));
         }
         add_rest(files_of(session.save_dir), files);
     }
@@ -623,7 +625,8 @@ std::vector<SaveList> list_saves(const Session& session) {
         }
         for (const fs::path& dir : dirs) {
             for (const fs::path& file : dir.empty() ? std::vector<fs::path>{} : kept_files(dir)) {
-                SaveSlot slot = read_save_slot(file, static_cast<int>(kept.size()) % kSaveSlots + 1);
+                SaveSlot slot =
+                    read_save_slot(file, static_cast<int>(kept.size()) % kSaveSlots + 1, names_shown(session));
                 slot.kept = true;
                 if (slot.state == SlotState::ready && slot.campaign) {  // which of two branches it is
                     const log::Quiet quiet;
@@ -1119,7 +1122,7 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
     if (!closed_first && slot.state == SlotState::ready) {
         return {.slot = std::move(slot)};
     }
-    SaveSlot closed = read_save_slot(file, kAutoSaveSlot);
+    SaveSlot closed = read_save_slot(file, kAutoSaveSlot, names_shown(session));
     SaveSlot& newer = closed_first ? closed : slot;
     SaveSlot& older = closed_first ? slot : closed;
     const bool held = newer.state == SlotState::damaged && newer.trouble == SaveTrouble::held;

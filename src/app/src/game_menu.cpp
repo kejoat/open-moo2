@@ -12,6 +12,7 @@
 #include "load_saved.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -361,7 +362,7 @@ ui::Transition into_game(ui::Transition t) {
 }
 
 ui::Transition load_chosen(const Options& options, Session& session, const SaveSlot& chosen, bool own, bool several) {
-    const SaveSlot slot = look_again(chosen);
+    const SaveSlot slot = look_again(chosen, names_shown(session));
     if (slot.state != SlotState::ready && !(several && slot.state == SlotState::network)) {
         return not_loadable(session, nullptr, slot);
     }
@@ -410,7 +411,7 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
     };
     actions.not_loadable = [&session, shown, art, load = actions.load](std::size_t list, std::size_t row) {
         SaveSlot& slot = (*shown)[list].slots[row];
-        slot = look_again(std::move(slot));
+        slot = look_again(std::move(slot), names_shown(session));
         return slot.state == SlotState::ready ? load(list, row) : not_loadable(session, art, slot);
     };
     return actions;
@@ -750,7 +751,7 @@ static ContinueStep look_for_newer(const Session& session, std::string answers, 
         return out;  // the original continues with slot 10 alone
     }
     if (out.picked) {
-        base = {.slot = read_save_slot(picked, kAutoSaveSlot)};
+        base = {.slot = read_save_slot(picked, kAutoSaveSlot, names_shown(session))};
     } else if (base.slot.state == SlotState::damaged && !told_to_wait(session, base.slot)) {
         // Slot 10 is damaged and there is no CLOSED: whatever can be loaded is offered.
         base.instead_of = std::exchange(base.slot, {});
@@ -772,14 +773,14 @@ static ContinueStep look_for_newer(const Session& session, std::string answers, 
         unreadable = std::move(base.instead_of);
     }
     if (!newer.unreadable.empty() && (!unreadable || newer.held || older(unreadable->file, newer.unreadable))) {
-        unreadable = read_save_slot(newer.unreadable, kAutoSaveSlot);
+        unreadable = read_save_slot(newer.unreadable, kAutoSaveSlot, names_shown(session));
     }
     if (unreadable) {
         out.ask = told_to_wait(session, *unreadable) ? Ask::held : Ask::damaged;
         out.other = std::move(*unreadable);
         out.left = out.opens.file;
         if (out.ask == Ask::damaged && newer.newest) {  // the question names the newest one that can be loaded
-            out.opens = read_save_slot(newer.newest->state.file, kAutoSaveSlot);
+            out.opens = read_save_slot(newer.newest->state.file, kAutoSaveSlot, names_shown(session));
         }
         if (out.ask == Ask::damaged && out.opens.state != SlotState::ready) {
             out.ask = Ask::nothing;

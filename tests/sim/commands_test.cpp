@@ -1884,6 +1884,14 @@ TEST_CASE("commands: naming the star of a new colony", "[commands]") {
         CHECK(order.star == 3);
         CHECK(order.name == "Two  Words");
         CHECK(parse_command("name-star 0 3").error().find("needs 3 words") != std::string::npos);
+        // A letter of a game that went on with other data (#2149): the journal holds ASCII only.
+        const Command far = name("No 1 M\xFCll");
+        CHECK(to_text(far) == "name-star-signs 0 0 No%201%20M%FCll");
+        CHECK(parse_command(to_text(far)).value() == far);
+        CHECK(apply_command(s, rules, far).ok());
+        CHECK(star_name() == "No 1 M\xFCll");
+        CHECK_FALSE(parse_command("name-star-signs 0 0 M%F").has_value());
+        CHECK_FALSE(parse_command("name-star-signs 0 0").has_value());
     }
 }
 
