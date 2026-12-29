@@ -4,8 +4,13 @@
 // with captures: report_screen_data_test.cpp.
 #include "openmoo2/ui/report_screen.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -142,6 +147,47 @@ TEST_CASE("race report: the chosen entry follows the pointer and defaults to the
     CHECK(ui::entry_at(*art, screen.state(), {300, 104}) == -1);
     CHECK(ui::entry_at(*art, screen.state(), {300, 112}) == 2);
     CHECK(ui::entry_at(*art, screen.state(), {401, 91}) == -1);
+}
+
+TEST_CASE("race report: a too long heading of the list stays in its column (#2194)", "[ui][report]") {
+    // Letters that are bars: in font 3 forty of them are too wide with the closest spacing, in font 2 they fit.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        render::FontFace& face = fonts->faces[f];
+        const std::uint8_t wide = f < 3 ? std::uint8_t{3} : std::uint8_t{8};
+        face.height = 8;
+        face.hspace = 2;
+        face.advance.fill(wide);
+        for (std::uint8_t x = 0; x < wide; ++x) {
+            face.glyphs['m'].push_back({x, 3, 1});
+        }
+    }
+    // The list with this heading over its only entry.
+    const auto drawn = [&fonts](const std::string& heading) {
+        ui::ReportArt art;
+        art.fonts = fonts;
+        ui::ReportListGroup group;
+        group.heading = heading;
+        group.entries.resize(1);
+        art.lists[0] = {group};
+        ui::Surface surface;
+        ui::draw_report(surface, art, sim::ReportView{}, {});
+        const auto now = surface.pixels().pixels();
+        return std::vector<std::uint8_t>{now.begin(), now.end()};
+    };
+    const auto without = drawn("");
+    const auto with = drawn(std::string(40, 'm'));
+    std::size_t left = 640;
+    std::size_t right = 0;
+    for (std::size_t k = 0; k < with.size(); ++k) {
+        if (with[k] != without[k]) {
+            left = std::min(left, k % 640);
+            right = std::max(right, k % 640);
+        }
+    }
+    CHECK(left == 223);
+    CHECK(right > 370);
+    CHECK(right < 223 + 187);
 }
 
 TEST_CASE("race report: the last tab is remembered between openings", "[ui][report]") {
