@@ -41,6 +41,8 @@ public:
     [[nodiscard]] Shown compose(const ui::TrueScene& scene, const ui::SceneFrame& frame, const ui::Surface& second,
                                 std::int32_t fade_level, const std::optional<WideStage::Pointer>& pointer,
                                 render::Point origin);
+    // The picture it has put together last.
+    [[nodiscard]] const render::Rgba32Image& last() const noexcept { return picture_; }
     // Another screen is shown: the next scene starts anew.
     void forget() noexcept { made_ = false; }
 
