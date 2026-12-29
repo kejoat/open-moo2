@@ -151,6 +151,12 @@ void LastSave::save_whole() {
     }
 }
 
+void LastSave::take_whole() {
+    if (whole_.save && whole_.own_files == session_.own_files) {
+        (void)put_back();
+    }
+}
+
 void LastSave::save_now() noexcept {
     ended_ = true;  // once is enough
     try {

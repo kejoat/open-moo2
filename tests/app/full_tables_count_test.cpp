@@ -296,3 +296,68 @@ TEST_CASE("full tables: the time of the steps in a kept game (#1382)", "[.full-t
         std::cout << line << "\n" << to_hex(app::replay_digest(app::replay_image(*g.session.save))) << std::endl;
     }
 }
+
+// Hidden: where the time goes when ships of a kept game begin to explore (#2122). OPENMOO2_FULL_TABLES="GAME.omsave
+// SHIPS"; the first empire's warships in orbit get their goals. The last line is the check number of the game with the
+// orders and the scouts, so that two programs can be compared.
+TEST_CASE("full tables: the time of exploring ships in a kept game (#2122)", "[.scouts-time]") {
+    using Clock = std::chrono::steady_clock;
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    std::istringstream words(content::environment_variable("OPENMOO2_FULL_TABLES"));
+    std::string file;
+    std::size_t most = 0;
+    if (data.empty() || !(words >> file >> most)) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_FULL_TABLES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    for (int round = 0; round < 5; ++round) {
+        Game g;
+        app::Session& s = g.session;
+        g.options.data_dir = data;
+        g.options.load = file;
+        s.rules = rules;
+        s.game_mode = s.program_mode = save::SidecarMode::modern;
+        s.comforts = ComfortFeatures{};
+        REQUIRE(app::open_galaxy_map(g.options, s));
+        std::vector<std::uint16_t> ships;
+        for (std::size_t i = 0; i < s.save->ships.size() && ships.size() < most; ++i) {
+            const save::Ship& ship = s.save->ships[i];
+            if (ship.used() && ship.owner == s.viewer && ship.mode == 0 && ship.raw[0x11] == 0) {
+                ships.push_back(static_cast<std::uint16_t>(i));
+            }
+        }
+        REQUIRE_FALSE(ships.empty());
+        std::ostringstream line;
+        const auto time = [&line](const char* what, const auto& work) {
+            const auto from = Clock::now();
+            work();
+            line << ' ' << what << ' ' << std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+        };
+        const auto viewer = static_cast<sim::PlayerId>(s.viewer);
+        const auto play = app::play_rules(s);
+        std::optional<sim::TurnState> state;
+        time("state", [&] { state.emplace(*save::to_turn_state(*s.save, "time")); });
+        time("nebulae", [&] { REQUIRE(app::fill_nebulae(s, *state).empty()); });
+        time("texts", [&] { REQUIRE(app::fill_ship_texts(s, *state).empty()); });
+        time("plan-each", [&] {
+            for (int star = 0; star < state->num_stars; ++star) {
+                (void)sim::plan_move(*state, *play, viewer, {ships[0]}, static_cast<std::uint8_t>(star));
+            }
+        });
+        time("plan-together", [&] { (void)sim::plan_moves(*state, *play, viewer, {ships[0]}); });
+        auto next = std::make_shared<save::SaveFile>(*s.save);
+        time("copy", [&] { next = std::make_shared<save::SaveFile>(*s.save); });
+        time("store", [&] { REQUIRE_FALSE(save::apply_turn_state(*next, *state, "time")); });
+        time("image", [&] { (void)app::replay_image(*s.save); });
+        app::ScoutReport report;
+        time("all", [&] { report = app::toggle_scouts(s, ships); });
+        line << " started " << report.started << " sent " << report.sent << " done " << report.done;
+        std::string check = to_hex(app::replay_digest(app::replay_image(*s.save)));
+        for (const std::string& scout : app::scout_lines(s)) {
+            check += " " + scout;
+        }
+        std::cout << "ms:" << line.str() << "\n" << check << std::endl;
+    }
+}
