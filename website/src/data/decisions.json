@@ -2,6 +2,24 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q138",
+			"when": "later",
+			"issue": 2281,
+			"title": "The council: should very many small gifts right before the vote be enough to win it?",
+			"asked": "2026-12-29",
+			"about": "You decided (Q135) that friendly answers and gifts win votes in new games of the Remake. It is built and measured now. For a person who gives gifts it is a big step: a player run by the program who gives every empire small technologies was elected in 1 of 100 councils before and is elected in 27 of 100 now (15 on the two hardest levels). Without gifts little changes (12 instead of 8 of 100, which can be chance). While measuring we found a trick: a worthless technology counts as much as a valuable one, and there is no upper end. Ten of them, given in one audience right before the vote, make an empire on the three easier levels lean to you for sure. Your answer decides only about this trick; that kindness counts stays as you decided. The computer empires do not get stronger or weaker by any of it.",
+			"points": [
+				{ "title": "Measured: elected in how many of 100 councils in which the person is a candidate (600 to 1,200 pairs of games of 300 turns)", "rows": [{"label": "Gives nothing", "text": "Before 8 (give or take 5), now 12 (6)."}, {"label": "One small technology every ten turns", "text": "Before 1 (1), now 27 (7)."}, {"label": "Up to ten small ones right before the vote", "text": "Before 1 (2), now 27 (8)."}] }
+			],
+			"options": [
+				{ "key": "A", "name": "Leave it: every gift counts", "means": "Simple, and nobody has to use the trick. Whoever knows it wins the council much more easily on the easier levels." },
+				{ "key": "B", "name": "Only the first few steps count in the council", "means": "Kindness over a long time still wins votes, but no more than about three steps per empire. Ten gifts at once are worth no more than three. The number is measured before it is built in." },
+				{ "key": "C", "name": "Worthless gifts do not count", "means": "Only a technology that is really worth something to the empire counts as a gift for the council. Fairest to the idea, but harder to see why a gift did not count." }
+			],
+			"recommend": "B",
+			"why": "It keeps what you wanted, that being friendly pays off, and takes away the trick. It is easy to explain in one sentence, and small to build."
+		},
+		{
 			"id": "Q137",
 			"when": "now",
 			"issue": 2426,
