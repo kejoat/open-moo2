@@ -30,6 +30,7 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
+#include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/undo.hpp"
@@ -773,6 +774,20 @@ TEST_CASE("one door: no turn runs on a copy, also for the last person of the gam
     CHECK(date(*guest) == before);
     CHECK(date(*host) == before);                       // the other computer runs it when it wants to
     CHECK(save::living_seats(*host->save).at(0).done);  // and he is through
+}
+
+// Orders and turns run at the other computer: a recording of the copy would hold a single picture for ever.
+TEST_CASE("one door: the replay begins no recording of a copy (#2201)", "[app][one-door][replay]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-replay");
+    TwoTables t(data, 2, {1});
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    app::Session& guest = t.player(1);
+    guest.in_game = true;  // as a menu for such a game will set it
+    REQUIRE(guest.comforts.replays);
+    (void)app::open_replay(guest);
+    CHECK_FALSE(guest.replay.recording());
 }
 
 // Every place of the program that puts another game into the session: a new one has to go through the door, or say here
