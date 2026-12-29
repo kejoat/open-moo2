@@ -18,6 +18,7 @@
 
 #include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
+#include "../junction.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/plain_words.hpp"
@@ -755,39 +756,91 @@ TEST_CASE("editor storage: the note of a writing never holds the script of an ol
 }
 
 // A campaign folder of somebody else must not lead the program into another folder (#2357).
-TEST_CASE("editor storage: links in the folder of a campaign are not followed", "[editor][campaign][files]") {
-    const Place place("links");
-    const fs::path other = place.folder.parent_path() / "other";
-    write(other / "campaign.json", test::small_campaign());
-    write(other / "text" / "en.json", test::small_texts());
-    CHECK_FALSE(campaign::is_link(place.folder / kMainFile));
-    CHECK_FALSE(campaign::is_link(place.folder / "text"));
-    CHECK_FALSE(campaign::is_link(place.folder / "gone"));
-    auto opened = place.open();
-    change_both(opened.document, 4);
-
-    std::error_code ec;
-    const auto refused = [&](std::string_view name) {
+namespace {
+// An opened campaign with a change that is not saved, and another campaign beside it to which the links lead.
+struct Linked {
+    explicit Linked(const std::string& name)
+        : place(name), other(place.folder.parent_path() / "other"), opened(place.open()) {
+        write(other / kMainFile, test::small_campaign());
+        write(other / kText, test::small_texts());
+        change_both(opened.document, 4);
+    }
+    // Whoever reads or writes the folder is refused, with a reason in the language of the player.
+    void refused(std::string_view name) {
         INFO(name);
-        for (const bool german : {false, true}) {
-            const auto files = campaign::read_folder(place.folder, german);
-            REQUIRE_FALSE(files);
-            CHECK(files.error().starts_with(name));
-            CHECK(files.error().find(german ? "Verknüpfung" : "is a link") != std::string::npos);
-        }
-        CHECK_FALSE(Storage::open(place.folder, place.copies));
-        CHECK(opened.storage.save(opened.document, kMorning).state == State::failed);
+        const auto says = [&](const std::string& en, const std::string& de) {
+            INFO(en << "\n" << de);
+            CHECK(en.find(std::string{name} + " is a link") != std::string::npos);
+            CHECK(de.find(std::string{name} + " ist eine Verknüpfung") != std::string::npos);
+            CHECK(de.find("is a link") == std::string::npos);
+        };
+        const auto en = campaign::read_folder(place.folder), de = campaign::read_folder(place.folder, true);
+        REQUIRE_FALSE(en);
+        REQUIRE_FALSE(de);
+        says(en.error(), de.error());
+        const auto open = Storage::open(place.folder, place.copies);
+        REQUIRE_FALSE(open);
+        says(campaign::sentences_of(open.error()), campaign::sentences_of(open.error(), true));
+        const SaveResult saved = opened.storage.save(opened.document, kMorning);
+        CHECK(saved.state == State::failed);
+        says(saved.why.en, saved.why.de);
+        const auto take_en = opened.storage.take_outside(opened.document, kMorning);
+        const auto take_de = opened.storage.take_outside(opened.document, kMorning, true);
+        REQUIRE_FALSE(take_en);
+        REQUIRE_FALSE(take_de);
+        says(take_en.error(), take_de.error());
+        const auto keep_en = opened.storage.keep_mine(kMorning), keep_de = opened.storage.keep_mine(kMorning, true);
+        REQUIRE_FALSE(keep_en);
+        REQUIRE_FALSE(keep_de);
+        says(keep_en.error(), keep_de.error());
         CHECK(on_disk(other) == as_disk(test::small_files()));  // nothing was written behind the link
-    };
-    fs::remove_all(place.folder / "text");
-    fs::create_directory_symlink(other / "text", place.folder / "text", ec);
+    }
+    Place place;
+    fs::path other;
+    Storage::Opened opened;
+};
+}  // namespace
+
+TEST_CASE("editor storage: links in the folder of a campaign are not followed", "[editor][campaign][files]") {
+    Linked linked("links");
+    const fs::path& folder = linked.place.folder;
+    CHECK_FALSE(campaign::is_link(folder / kMainFile));
+    CHECK_FALSE(campaign::is_link(folder / "text"));
+    CHECK_FALSE(campaign::is_link(folder / "gone"));
+    std::error_code ec;
+    fs::remove_all(folder / "text");
+    fs::create_directory_symlink(linked.other / "text", folder / "text", ec);
     if (ec) {
         SKIP("this system lets the test make no link: " << ec.message());
     }
-    refused("text");
-    fs::remove(place.folder / "text");
-    write(place.folder / "text" / "en.json", test::small_texts());
-    fs::remove(place.folder / kMainFile);
-    fs::create_symlink(other / kMainFile, place.folder / kMainFile);
-    refused(kMainFile);
+    linked.refused("text");
+    fs::remove(folder / "text");
+    write(folder / kText, test::small_texts());
+    fs::remove(folder / kMainFile);
+    fs::create_symlink(linked.other / kMainFile, folder / kMainFile);
+    linked.refused(kMainFile);
 }
+
+#if defined(_WIN32)
+// Everybody may make the second kind of link of Windows, a junction.
+TEST_CASE("editor storage: a junction in the folder of a campaign is not followed", "[editor][campaign][files]") {
+    Linked linked("junction");
+    const fs::path text = linked.place.folder / "text";
+    fs::remove_all(text);
+    REQUIRE(test::make_junction(text, linked.other / "text"));
+    CHECK(fs::exists(text / "en.json"));  // it leads there
+    CHECK(campaign::is_link(text));
+    linked.refused("text");
+    // Also when a writing was interrupted before.
+    fs::remove(text);
+    write(linked.place.folder / kText, test::small_texts());
+    save_with_a_note_left(linked.opened, linked.place);
+    fs::remove_all(text);
+    REQUIRE(test::make_junction(text, linked.other / "text"));
+    change_both(linked.opened.document, 5);
+    linked.refused("text");
+    CHECK(linked.opened.storage.copies()->unfinished());  // the note waits for the folder
+    fs::remove(text);
+    CHECK(fs::exists(linked.other / kText));
+}
+#endif
