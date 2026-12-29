@@ -76,6 +76,15 @@ class Balance(unittest.TestCase):
         self.assertIn("needs its 'title'", self.look([row(coming=True)], [], {})[0])
         self.assertEqual(self.look([row(coming=True, title=PAIR)], [], {})[0], "")
 
+    def test_choice_without_an_entry(self):
+        def look(**changes) -> str:
+            registry = {"opt.ai.one": switch()}
+            return " / ".join(bal.check([row(id="opt.ai.one", **changes)], {"fixes": [], "no_repair": ["opt.ai.*"]}, registry)[0])
+        self.assertEqual(look(title=PAIR, recommended=False), "")
+        self.assertIn("'title'", look(recommended=False))
+        self.assertIn('"recommended": false', look(title=PAIR))
+        self.assertIn('"recommended": false', look(title=PAIR, recommended=True))
+
     def test_coming_switch_has_come(self):
         unmarked = entry()
         del unmarked["difficulty"]
