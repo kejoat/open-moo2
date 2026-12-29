@@ -53,15 +53,26 @@ namespace {
 constexpr std::string_view kOriginalSuffix = ".GAM";
 constexpr std::string_view kQuickSaveName = "QUICKSAVE";
 
-// The file `name` of `dir` in any letter case (a case-sensitive file system may hold either); empty = none.
+// The file `name` of a folder in any letter case; empty = none. A case-sensitive disk may hold several: then the one
+// written last, and when nobody knows which one that is the very name the program writes (#2237).
 fs::path find_file(const std::vector<fs::path>& files, std::string_view name) {
     const std::string wanted = content::to_upper_ascii(name);
-    for (const fs::path& f : files) {
-        if (content::to_upper_ascii(content::to_utf8(f.filename())) == wanted) {
-            return f;
+    std::vector<fs::path> found;
+    std::ranges::copy_if(files, std::back_inserter(found), [&wanted](const fs::path& f) {
+        return content::to_upper_ascii(content::to_utf8(f.filename())) == wanted;
+    });
+    if (found.size() < 2) {
+        return found.empty() ? fs::path{} : std::move(found.front());
+    }
+    std::ranges::sort(found);  // a folder lists them in any order
+    const auto own = std::ranges::find(found, name, [](const fs::path& f) { return content::to_utf8(f.filename()); });
+    fs::path out = own != found.end() ? *own : found.front();
+    for (const fs::path& f : found) {
+        if (written_order(written_at(f), written_at(out)) > 0) {
+            out = f;
         }
     }
-    return {};
+    return out;
 }
 
 // The files of a folder; none when it cannot be read.
@@ -487,6 +498,10 @@ SaveSlot look_again(SaveSlot slot) {
     return read_save_slot(slot.file, slot.number);
 }
 
+bool stands_in_slot(const std::array<SlotFiles, kSaveSlots>& slots, const fs::path& file) {
+    return std::ranges::any_of(slots, [&file](const SlotFiles& s) { return s.first == file || s.second == file; });
+}
+
 bool is_slot_file(const fs::path& file) {
     const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
     for (int n = 1; n <= kSaveSlots; ++n) {
@@ -537,13 +552,28 @@ std::vector<SaveList> list_saves(const Session& session) {
     for (std::size_t i = 0; i < own.slots.size(); ++i) {
         own.slots[i].number = second.slots[i].number = static_cast<int>(i) + 1;
     }
-    std::vector<std::pair<fs::file_time_type, fs::path>> rest;  // quick saves, auto-saves of every turn
-    const auto add_rest = [&rest](const std::vector<fs::path>& files, bool slots_too) {
+    using Files = std::vector<std::pair<fs::file_time_type, fs::path>>;
+    Files rest;  // quick saves, auto-saves of every turn
+    // All but those that stand in one of `slots` already.
+    const auto add_rest = [&rest](const std::vector<fs::path>& files, const std::array<SlotFiles, kSaveSlots>& slots) {
         for (const fs::path& f : files) {
             std::error_code ec;
-            if ((has_suffix(f, kOriginalSuffix) || has_suffix(f, save::kRemakeSuffix)) &&
-                (slots_too || !is_slot_file(f)) && !is_kept_game(f)) {
+            if ((has_suffix(f, kOriginalSuffix) || has_suffix(f, save::kRemakeSuffix)) && !stands_in_slot(slots, f) &&
+                !is_kept_game(f)) {
                 rest.emplace_back(fs::last_write_time(f, ec), f);
+            }
+        }
+    };
+    // The newest first, ten to a list.
+    const auto add_lists = [&lists](SaveListKind kind, Files& files) {
+        std::ranges::sort(files, std::ranges::greater{});
+        for (std::size_t first = 0; first < files.size(); first += kSaveSlots) {
+            SaveList& list = lists.emplace_back(SaveList{kind, files[first].second.parent_path(), {}});
+            for (std::size_t i = 0; i < list.slots.size(); ++i) {
+                list.slots[i].number = static_cast<int>(i) + 1;
+                if (first + i < files.size()) {
+                    list.slots[i] = read_save_slot(files[first + i].second, static_cast<int>(i) + 1);
+                }
             }
         }
     };
@@ -553,28 +583,18 @@ std::vector<SaveList> list_saves(const Session& session) {
             own.slots[i] = read_save_slot(files[i].first, files[i].number);
             second.slots[i] = read_save_slot(files[i].second, files[i].number);
         }
-        add_rest(files_of(session.save_dir), false);
+        add_rest(files_of(session.save_dir), files);
     }
     std::error_code same_ec;
     if (!session.auto_save_dir.empty() &&
         (session.save_dir.empty() || !fs::equivalent(session.auto_save_dir, session.save_dir, same_ec))) {
-        add_rest(files_of(session.auto_save_dir), true);  // --auto-save-dir: the quick and auto-saves are there
+        add_rest(files_of(session.auto_save_dir), {});  // --auto-save-dir: the quick and auto-saves are there
     }
     lists.push_back(std::move(own));
     if (!second.empty()) {
         lists.push_back(std::move(second));
     }
-    // The other files, newest first, ten to a list.
-    std::ranges::sort(rest, std::ranges::greater{});
-    for (std::size_t first = 0; first < rest.size(); first += kSaveSlots) {
-        SaveList& others = lists.emplace_back(SaveList{SaveListKind::others, rest[first].second.parent_path(), {}});
-        for (std::size_t i = 0; i < others.slots.size(); ++i) {
-            others.slots[i].number = static_cast<int>(i) + 1;
-            if (first + i < rest.size()) {
-                others.slots[i] = read_save_slot(rest[first + i].second, static_cast<int>(i) + 1);
-            }
-        }
-    }
+    add_lists(SaveListKind::others, rest);
     // The games that stood in the way of a save, then the backups of older versions. Classic has no such page.
     if (!classic) {
         std::vector<SaveSlot> kept;
@@ -611,15 +631,21 @@ std::vector<SaveList> list_saves(const Session& session) {
         if (dir.empty() || (!session.save_dir.empty() && fs::equivalent(dir, session.save_dir, ec))) {
             continue;
         }
-        const std::vector<fs::path> files = files_of(dir);
+        const auto slots = slot_files(dir, true);
         SaveList original{SaveListKind::original, dir, {}};
-        for (int n = 1; n <= kSaveSlots; ++n) {
-            original.slots[static_cast<std::size_t>(n - 1)] =
-                read_save_slot(find_file(files, slot_file_name(n, kOriginalSuffix)), n);
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            original.slots[i] = read_save_slot(slots[i].first, slots[i].number);
         }
         if (!original.empty()) {
             lists.push_back(std::move(original));
         }
+        Files twins;  // of a slot, in another letter case (#2237)
+        for (const fs::path& f : files_of(dir)) {
+            if (is_slot_file(f) && has_suffix(f, kOriginalSuffix) && !stands_in_slot(slots, f)) {
+                twins.emplace_back(fs::last_write_time(f, ec), f);
+            }
+        }
+        add_lists(SaveListKind::original, twins);
     }
     int ready = 0;
     int unreadable = 0;
@@ -1339,23 +1365,25 @@ Expected<fs::path, std::string> keep_before_rules(const Session& session) {
         return Unexpected<std::string>{"no game is running"};
     }
     const bool german = session.language == Language::german;
-    if (session.save_dir.empty()) {
-        return Unexpected<std::string>{german ? "es gibt keinen Ordner für Spielstände (--save-dir nennt einen)"
-                                              : "there is no save folder (give one with --save-dir)"};
-    }
-    if (std::string problem = prepare_folder(session.save_dir); !problem.empty()) {
-        return Unexpected<std::string>{std::move(problem)};
+    const auto not_kept = [&session](const std::string& problem, const fs::path& place) {
+        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: {}", problem);
+        return Unexpected<std::string>{file_not_saved_text(session, place)};
+    };
+    const fs::path any = session.save_dir.empty() ? fs::path{} : session.save_dir / kKeptName;
+    if (std::string problem = session.save_dir.empty() ? "there is no save folder" : prepare_folder(session.save_dir);
+        !problem.empty()) {
+        return not_kept(problem, any);
     }
     save::SaveFile copy = *game_to_save(session);
     copy.header.description =
         render::utf8_to_font_text(german ? "Vor der Änderung der Regeln" : "Before the rules were changed");
     const FolderLock lock(session.save_dir);  // as in write_over_file
     Keeping keeping(session, SaveWriter::automatic, copy);
+    const fs::path place = next_kept_file(session.save_dir);
     std::string problem;
     fs::path file = keeping.keep_running(session.save_dir, copy, problem);
     if (file.empty()) {
-        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: {}", problem);
-        return Unexpected<std::string>{std::move(problem)};
+        return not_kept(problem, place.empty() ? any : place);
     }
     keeping.written();
     return file;
@@ -1406,9 +1434,9 @@ Expected<LoadedGame, std::string> load_game(const Options& options, Session& ses
     return out;
 }
 
-// Whether a folder is there or the first save can make it: the drive is there, and outside Windows, where a stick is a
-// folder like any other, the program may write into the nearest folder that exists.
-static bool can_be_there(const fs::path& folder) {
+// The drive is there, and outside Windows, where a stick is a folder like any other, the program may write into the
+// nearest folder that exists.
+bool folder_can_be_there(const fs::path& folder) {
     std::error_code ec;
     fs::path at = fs::absolute(folder, ec).lexically_normal();
     while (!ec && !at.empty() && !fs::exists(at, ec)) {
@@ -1427,7 +1455,7 @@ static bool can_be_there(const fs::path& folder) {
 }
 
 std::string lost_save_folder_text(const fs::path& folder, Language language) {
-    if (folder.empty() || can_be_there(folder)) {
+    if (folder.empty() || folder_can_be_there(folder)) {
         return {};
     }
     const std::string name = content::to_utf8(folder);

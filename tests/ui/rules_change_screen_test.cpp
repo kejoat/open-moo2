@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "lost_press.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/sim/rule_lines.hpp"
@@ -327,6 +329,16 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
                       ui::kRulesChangeGap;
         }
         CHECK(height <= ui::kRulesChangeRoom);
+        // Why the game could not be saved stands there instead (#2239): the longest one, with a very long folder.
+        app::Session session;
+        session.game_mode = save::SidecarMode::modern;
+        session.program_mode = save::SidecarMode::modern;
+        session.language = language;
+        const std::string why =
+            app::file_not_saved_text(session, content::from_utf8("Z:/" + std::string(230, 'M')) / "KEPT99.omsave");
+        CHECK(static_cast<std::int32_t>(painter.wrap(text, why, ui::kRulesChangeTextWidth).size()) *
+                  ui::kRulesChangePitch <=
+              ui::kRulesChangeRoom);
         const auto one_line = [&](std::string_view sentence) {
             INFO(sentence << ": " << painter.width(text, sentence) << " pixels");
             CHECK_FALSE(sentence.empty());

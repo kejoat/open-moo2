@@ -1644,3 +1644,84 @@ TEST_CASE("menus: LOAD says the whole sentence of a folder that cannot be used (
         }
     }
 }
+
+// The longest words of the page LOAD stand whole in their places (#2238, #2241), and the save page follows a language
+// chosen over it (#2240).
+TEST_CASE("menus: the words of a save without a name, of a closed folder and of another language (needs data)",
+          "[app][menus][data][load-page]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-load-words");
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    auto game = test::saves::synthetic_game(7, 35001);
+    game.header.description.clear();
+    REQUIRE(save::write_original_save_file(dir / "SAVE10.GAM", game).has_value());
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        Program p(data, false);
+        p.session.language = language;
+        ui::set_access_look({}, language);
+        p.session.save_dir = dir / "none";
+        p.session.options.load_folder = content::to_utf8(dir);
+        auto list = app::open_load_list(p.options, p.session);
+        REQUIRE(list.has_value());
+        p.stack.push(std::move(*list));
+        const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
+        REQUIRE(page != nullptr);
+        click_in(p.stack, ui::load_button_rect(1));
+        const auto last =
+            std::ranges::find(page->places(), german ? "Letzter Ordner" : "Last Folder", &ui::LoadPlace::title);
+        REQUIRE(last != page->places().end());
+        click_in(p.stack,
+                 ui::load_row_rect(ui::LoadPage::places, static_cast<std::size_t>(last - page->places().begin())));
+        REQUIRE(page->saves().lines.size() == 1);
+        CHECK(page->saves().lines[0].row.name == (german ? "Spielstand ohne Namen" : "Saved game without a name"));
+        ui::Surface surface;
+        p.stack.draw(surface);
+        dump(surface, std::string{"load-unnamed-"} + (german ? "de" : "en"));
+        const auto art = ui::load_load_art(*p.session.assets);
+        REQUIRE(art.has_value());
+        const ui::NativePainter painter(surface, (*art)->metal->palette, (*art)->metal->fonts.get());
+        const std::string note =
+            german ? "Nicht alle Spielst\xC3\xA4nde sind da: Ein Ordner l\xC3\xA4sst sich nicht \xC3\xB6"
+                     "ffnen."
+                   : "Not all saves are shown: a folder cannot be opened.";
+        std::string drawn;
+        for (const std::string& line : ui::load_note(painter, false, false, note).lines) {
+            drawn += (drawn.empty() ? "" : " ") + line;
+        }
+        CHECK(drawn == render::utf8_to_font_text(note));
+    }
+    // The save page of a running game: a game that needs other rules.
+    save::Sidecar needs;
+    needs.mode = save::SidecarMode::modern;
+    needs.overlays = {"opt-ring"};
+    REQUIRE(save::write_remake_game(dir / "SAVE1.omsave", test::saves::synthetic_game(7, 35001), needs,
+                                    save::kOriginNewGame, {})
+                .empty());
+    Program p(data, false);
+    p.session.language = Language::english;
+    ui::set_access_look({}, Language::english);
+    p.session.save_dir = dir;
+    REQUIRE(app::load_game(p.options, p.session, dir / "SAVE10.GAM").has_value());
+    auto menu = app::open_game_menu(p.options, p.session, p.game);
+    REQUIRE(menu.has_value());
+    auto* screen = dynamic_cast<ui::GameMenuScreen*>(menu->get());
+    REQUIRE(screen != nullptr);
+    ui::Surface surface;
+    for (int n = 0; n < 40; ++n) {  // the panel comes out
+        (void)screen->tick();
+    }
+    (void)screen->handle(press(ui::Key::character, 's'));
+    screen->draw(surface);
+    REQUIRE(screen->state().page == ui::GameMenuPage::save);
+    CHECK(screen->state().lists.at(0).rows[0].stardate == "needs other rules");
+    p.session.language = Language::german;
+    ui::set_access_look({}, Language::german);
+    screen->draw(surface);
+    CHECK(screen->state().lists.at(0).rows[0].stardate == "braucht andere Regeln");
+    ui::set_access_look({}, Language::english);
+}
