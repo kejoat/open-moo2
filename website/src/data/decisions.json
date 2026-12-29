@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q144",
+			"when": "now",
+			"issue": 2470,
+			"title": "Encyclopedia: shall we write more text of our own for the technologies?",
+			"asked": "2026-12-29",
+			"about": "Most technologies have one or two sentences in the game's files, and there is no second text to show. The printed manual is protected and cannot be copied. More text can only be our own.",
+			"options": [
+				{ "key": "A", "name": "Numbers and a short text of our own", "means": "Every technology gets its numbers from the rules of the running game (costs, upkeep, damage, what it changes) and two to four plain sentences of ours: what it is good for and what goes well with it. English and German. It is marked as our text, so nobody takes it for the original's." },
+				{ "key": "B", "name": "Numbers only", "means": "Every page gets one or two lines with numbers. Nothing is explained in addition; most of the page stays empty." },
+				{ "key": "C", "name": "As it is", "means": "Only what the game itself says." }
+			],
+			"recommend": "A",
+			"why": "It fills the page with something useful, above all for new players. The numbers come from the rules, so they are right with mods too. It is more work, so it can come a batch after the new layout."
+		},
+		{
 			"id": "Q143",
 			"when": "later",
 			"issue": 2455,
