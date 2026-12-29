@@ -15,7 +15,7 @@ at a time: 0x1196b8 (table = EAX, count = EDX) sets it, 0x1196f7 clears it, poin
   click. The areas are tried in order, the first one with the point wins, a record of -1 is passed over. A hit opens the box and the
   screen never sees the click; without a hit the screen's own right click runs (leaving, deselecting, a ship's data sheet ...).
 - Many lists end with an area for the whole screen, so the special parts have to come first.
-- The box waits for a left click, Enter, Escape or F1 to F10; letters do nothing ([`input-fields.md`](input-fields.md)). While it is open the list is off.
+- The box waits for a click of the left or right button, which counts when it is let go (the right one *verified* 2026-12-29, #2437; the press that opened the box closes nothing), Enter, Escape or F1 to F10; letters do nothing ([`input-fields.md`](input-fields.md)). While it is open the list is off.
 - **A message over a screen has no help either** (#1326): the red-lit warning box (start 0x77961) and the notice box (0xa62e0) set the switch to 0
   while they are open and put it back at the end. *Verified* for the warning of a custom race (English 1.31, headless, 2026-12-26): a right click at (300, 210)
   closed the box and opened nothing, the next one there opened the help of the place; the other messages are *static* (the same two routines).

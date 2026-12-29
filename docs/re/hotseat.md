@@ -27,7 +27,7 @@ Main menu, multi player -> **kind of game** -> options of a new game -> race, ru
 **Kind of game.** Four choices on the left (network, modem, null modem, several at one computer), of which one is lit; start, load, join and line
 settings on the right, an entertainment service and cancel below. The choice is remembered in the game's settings file (byte 0x191BF2, 1..4; a fresh
 install starts with the network). With several humans at one computer, joining and the line settings are dark. Keys: N, M, U, H for the choices, S, L, J, C,
-T for the buttons, Escape cancels. A choice changes when pressed, a button acts when released.
+T for the buttons, Escape cancels. Choices and buttons count when the button is let go ([`input-fields.md`](input-fields.md), *verified* 2026-12-28; until 2026-12-29 this said that a choice changes when pressed).
 
 **Box with the humans.** It opens after the first human has chosen (so at least one human is always there). It shows the numbers 1 .. players, bright
 for a human, dark for a computer player. *Add*: race, ruler name and banner of the next human. *Begin* asks first: "start with N humans and M

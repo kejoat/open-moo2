@@ -180,7 +180,7 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   (here 16 x 408 from (418, 37)), every pass sets `P` to the pointer's height above the track's end, and the bar pass above moves the
   list when `P` is more than half a thumb away from `C`. So the thumb's centre follows the pointer at once, the rows in jumps. Out of
   the field nothing moves until the pointer is back over it; the release ends it. No row reacts meanwhile. In the original a button pressed
-  elsewhere and then moved onto the bar takes it as well; the remake wants the press on the bar.
+  elsewhere and then moved onto the bar takes it as well, and so it does in Classic (#2437); the Remake wants the press on the bar.
 - **Where this bar is used**: field corner, track length and visible rows: planets (418, 37), 407, 8; fleets (605, 86), 234, 5; the
   leaders' ship page (612, 45), 121, 3; fleet panel box + (192, 66), 102, 3; the special and weapon boxes of the ship design. The second
   kind, whose lower thumb end follows the pointer, is in [`colonies-list.md`](colonies-list.md) "Scroll position". The field list of
