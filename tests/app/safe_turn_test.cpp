@@ -79,11 +79,14 @@ struct Game {
     app::Session session;
 };
 
-void setup(Game& g, const std::string& name) {
+void setup(Game& g, const std::string& name, bool first_plays = false) {
     g.data = test::make_galaxy_data(name);
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
+    if (first_plays) {
+        parsed->players.at(0).raw[0x24] = 0;  // the made-up empires are out of the game and take no orders
+    }
     for (save::Colony& c : parsed->colonies) {
         c.owner = save::kColonyFreeOwner;
         c.raw[0] = save::kColonyFreeOwner;
@@ -393,18 +396,20 @@ TEST_CASE("app: a replay that lacks a file says so in the player's language (#21
         for (const bool order_first : {true, false}) {
             INFO((german ? "German, " : "English, ") << (order_first ? "at an order" : "at a turn"));
             Game g;
-            setup(g, "openmoo2-replay-file");
+            setup(g, "openmoo2-replay-file", order_first);
             g.session.game_mode = save::SidecarMode::modern;
             load(g);
             g.session.comforts = ComfortFeatures{};
             g.session.language = language;
             g.session.replay.load(g.session, {});
             if (order_first) {
-                const auto order =
-                    sim::Command{.player = g.session.viewer, .order = sim::NameStar{.star = 0, .name = "NEW"}};
-                REQUIRE(app::issue_command(g.session, order).ok());
+                const auto order = sim::Command{.player = g.session.viewer, .order = sim::SetTaxRate{.percent = 10}};
+                const sim::CommandResult ordered = app::issue_command(g.session, order);
+                INFO(ordered.message);
+                REQUIRE(ordered.ok());
+            } else {
+                REQUIRE(app::end_turn(g.session).empty());
             }
-            REQUIRE(app::end_turn(g.session).empty());
             const save::Bytes running = bytes_of_game(g.session);
 
             auto player = app::ReplayPlayer::open(g.session);
@@ -412,6 +417,11 @@ TEST_CASE("app: a replay that lacks a file says so in the player's language (#21
             REQUIRE(player);
             {
                 const Hidden away(g.data / "TECHNAME.LBX");
+                // The player has the names in memory since it was opened: it reads the folder anew.
+                app::Session& shadow = (*player)->session();
+                shadow.assets.reset();
+                shadow.files = std::make_unique<content::DataFiles>(g.data);
+                app::open_assets(shadow);
                 CHECK_FALSE((*player)->next_turn());
                 const std::string& told = (*player)->problem();
                 INFO(told);
