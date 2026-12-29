@@ -186,6 +186,8 @@ for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool
 | a file of the original game inside: refused | the program does not look for that | decided (Q66); the project does not host mods of others |
 | three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); nothing in the game calls it yet |
 
+A name in the archive with `\` is read as with `/`: the zip command of the old Windows PowerShell writes folders so.
+
 The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod of one's own (our examples have the project's, S158).
 
 ## 6. Order and conflicts
