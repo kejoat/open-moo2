@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Which font archive the assets use: the data's language decides (issue #220); synthetic folders, no game data.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <fstream>
+#include <set>
+#include <string>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/formats/font.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
@@ -41,4 +47,52 @@ TEST_CASE("assets: the other languages and a missing language font file", "[ui][
     CHECK(ui::Assets(spanish).font_archive_name() == "FONTSS.LBX");
     content::DataFiles bare(folder_with("font-xx", {"ESTRGERM.LBX", "FONTS.LBX"}));
     CHECK(ui::Assets(bare).font_archive_name() == "FONTS.LBX");  // no FONTSG.LBX: fall back
+}
+
+// Classic looks as the original: whatever its font file draws or leaves blank stays, in every language the data have.
+TEST_CASE("assets: Classic keeps every picture of the original's fonts (#2149, needs MOO2_LBX_DIR)",
+          "[ui][native][assets][data]") {
+    const char* dir = std::getenv("MOO2_LBX_DIR");
+    if (dir == nullptr) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    std::set<std::string> seen;
+    for (const DataLanguage language : {DataLanguage::english, DataLanguage::german, DataLanguage::french,
+                                        DataLanguage::spanish, DataLanguage::italian}) {
+        content::DataFiles files(dir);
+        files.choose_language(language);
+        ui::Assets classic(files, true);
+        const std::string archive = classic.font_archive_name();
+        if (!seen.insert(archive).second) {
+            continue;  // the data do not have this language
+        }
+        INFO(archive);
+        const auto bytes = files.entry(archive, 0);
+        REQUIRE(bytes);
+        const auto file = formats::parse_font_file(*bytes, archive);
+        REQUIRE(file);
+        const auto original = render::make_font_set(*file, archive);
+        REQUIRE(original);
+        const auto shown = classic.fonts();
+        REQUIRE(shown);
+        const auto same = [](const render::GlyphPixel& a, const render::GlyphPixel& b) {
+            return a.x == b.x && a.y == b.y && a.slot == b.slot;
+        };
+        int other = 0, pictures = 0;
+        for (std::size_t f = 0; f < original->faces.size(); ++f) {
+            const render::FontFace &was = original->faces[f], &is = (*shown)->faces[f];
+            for (std::size_t code = 0; code < was.advance.size(); ++code) {
+                if (was.advance[code] == 0) {
+                    continue;  // the original draws nothing there
+                }
+                ++pictures;
+                other += is.advance[code] != was.advance[code] ||
+                                 !std::ranges::equal(is.glyphs[code], was.glyphs[code], same)
+                             ? 1
+                             : 0;
+            }
+        }
+        CHECK(pictures > 800);
+        CHECK(other == 0);
+    }
 }
