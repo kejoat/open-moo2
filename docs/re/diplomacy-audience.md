@@ -145,7 +145,8 @@ the text are those of [`formats/lbx-text.md`](formats/lbx-text.md) "Diplomacy de
 code 0x86 for the race name. Some messages take their text from
 another entry: "Text entries" below.
 
-**In an audience** the answers go through the same decoder (*verified* 2026-12-29, 1.31): the refusal 0x92 names the star of +0x67F, one wording of the agreement to peace (0x87) the stardate. The star is the one
+**In an audience** the answers go through the same decoder (*verified* 2026-12-29, 1.31): the refusal 0x92 names the star of +0x67F, one wording of the agreement to peace (0x87) the stardate. In all five languages the only
+messages with a star are those of kind 5 (0x17, 0x20, 0x2B, 0x34, 0x3D, 0x92) and kind 10 (0x50, 0x97); those of the kinds 6, 7, 11 and 15 name none. The star is the one
 the word holds at that moment, and any event since the quarrel may have written over it (R251). In the remake the answer carries the star (`CommandResult::offer_star`, #2401), so a person at another computer
 learns it with the answer only.
 

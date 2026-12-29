@@ -674,10 +674,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Verträge zählen in jeder Reihenfolge",
      "1.31: when the computer plays on for somebody who left, treaties with that empire do not improve its mood if it "
      "stands before you in the list of empires. It can also end your alliance without a word when it is allied with "
-     "your enemy, too. Fix: the order does not matter, and it keeps the alliance.",
+     "your enemy, too. Fix: the order does not matter, and the alliance no longer ends without a word.",
      "1.31: Spielt der Computer für jemanden weiter, der gegangen ist, verbessern Verträge mit diesem Reich seine "
      "Stimmung nicht, wenn es in der Liste der Reiche vor dir steht. Auch kann es dein Bündnis wortlos beenden, wenn "
-     "es zugleich mit deinem Feind verbündet ist. Behoben: Die Reihenfolge ist gleichgültig, und es hält das Bündnis."},
+     "es zugleich mit deinem Feind verbündet ist. Behoben: Die Reihenfolge ist gleichgültig, und das Bündnis endet "
+     "nicht mehr wortlos."},
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "
