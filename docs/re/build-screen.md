@@ -342,7 +342,8 @@ a ship that stood in the list when the screen opened only at OK (*verified* 2026
 Every ship made also raises the number in the names (Tactical Combat off) and, when its record lies behind them, the count of ships; taking it out or CANCEL takes neither back.
 **A ship behind a moved pair** (item and repeat marker, "Editing"): 1.31 loses the item and forgets its record, which stays "under construction" (mode 6) in no list, also after CANCEL.
 **After the notice** about a ship that was not added (no record, no yard) the original goes on as if it had been: the picked line is put down, and behind "no yard" REPEAT BUILD leaves its marker alone at the end
-of the list, as after the NO about a person (*verified* 2026-12-29, pictures and saves). Classic does the same.
+of the list, as after the NO about a person (*verified* 2026-12-29, pictures and saves). Only the notice about the largest hull class (-16, which the list shows bright also without a yard) leaves the pick and
+REPEAT BUILD as they were (*verified* 2026-12-29). Classic does the same.
 **Classic does all of this** (#2128): its order tells the clicks ([`../design/commands.md`](../design/commands.md) "The clicks of Classic"). The Remake keeps its own way: numbers in the order of the list at OK, and a
 listed ship that was taken out makes room for a new one at once, because the original's refusal helps no player.
 

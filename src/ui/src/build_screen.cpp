@@ -1627,7 +1627,9 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
                        view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
                        editor_.queue()[6]);
-    let_go_ = view_.ships_at_click && (n == BuildNotice::not_buildable || n == BuildNotice::no_free_ship);
+    // The notice about the largest hull class leaves the pick and REPEAT BUILD alone (0xB1715).
+    let_go_ =
+        view_.ships_at_click && (n == BuildNotice::no_free_ship || (n == BuildNotice::not_buildable && !entry.refused));
     if (n == BuildNotice::not_buildable && art_->notice) {
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts,
                                                            art_->texts.e_string(unbuildable_notice(code))));

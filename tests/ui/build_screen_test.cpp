@@ -1610,13 +1610,16 @@ TEST_CASE("build screen: a ship that is refused ends the pick in Classic and lea
     art->fonts = std::make_shared<render::FontSet>();
     constexpr std::int16_t kEnd = sim::kQueueEmpty;
     for (const bool classic : {true, false}) {
-        for (const bool full : {true, false}) {  // no free record, or a design the colony cannot build
-            CAPTURE(classic, full);
+        enum class Why { full, no_yard, largest };  // no free record; a design, the largest hull class without a yard
+        for (const Why why : {Why::full, Why::no_yard, Why::largest}) {
+            CAPTURE(classic, static_cast<int>(why));
             sim::BuildScreenView v = view();
             v.queue = {sim::kQueueSpy, 7, kEnd, kEnd, kEnd, kEnd, kEnd};
-            v.free_ship_records = full ? 0 : 5;
+            v.free_ship_records = why == Why::full ? 0 : 5;
             // The largest hull class is drawn bright without a yard, and refused all the same.
-            v.ships = {{.code = sim::kQueueLargestHull, .dim = false, .refused = !full}};
+            v.ships = {why == Why::largest ? sim::BuildListEntry{.code = sim::kQueueLargestHull, .refused = true}
+                                           : sim::BuildListEntry{.code = -50, .dim = why == Why::no_yard}};
+            const bool goes_on = classic && why != Why::largest;  // that notice alone changes nothing
             v.ships_at_click = classic;
             v.lone_repeat = classic;
             ui::BuildScreen screen(v, art, nullptr);
@@ -1628,7 +1631,7 @@ TEST_CASE("build screen: a ship that is refused ends the pick in Classic and lea
             CHECK(notice.next->name() == "notice-box");
             CHECK(screen.editor().picked() == 1);
             (void)screen.tick();  // the box is gone
-            CHECK(screen.editor().picked() == (classic ? -1 : 1));
+            CHECK(screen.editor().picked() == (goes_on ? -1 : 1));
             CHECK(screen.editor().queue() == v.queue);
 
             ui::BuildScreen again(v, art, nullptr);
@@ -1636,8 +1639,8 @@ TEST_CASE("build screen: a ship that is refused ends the pick in Classic and lea
             REQUIRE(again.editor().repeat_mode());
             REQUIRE(again.handle(click(entry.x + 5, entry.y + 5)).kind == ui::Transition::Kind::push);
             (void)again.tick();
-            CHECK_FALSE(again.editor().repeat_mode());
-            CHECK(again.editor().queue()[2] == (classic && !full ? sim::kQueueRepeat : kEnd));
+            CHECK(again.editor().repeat_mode() == (classic && !goes_on));
+            CHECK(again.editor().queue()[2] == (classic && why == Why::no_yard ? sim::kQueueRepeat : kEnd));
         }
     }
 }
