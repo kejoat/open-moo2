@@ -165,12 +165,12 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 // With data of another language, too: the same battle, and the names keep their letters (#2149).
                 for (const DataLanguage language : content::DataFiles(content::from_utf8(data)).languages()) {
                     INFO("data language " << data_language_word(language).code);
-                    auto other = open(folder / name, data, save::SidecarMode::modern, rules, folder, language);
-                    other->run(3);
-                    CHECK(other->shown() == "tactical");
+                    auto abroad = open(folder / name, data, save::SidecarMode::modern, rules, folder, language);
+                    abroad->run(3);
+                    CHECK(abroad->shown() == "tactical");
                     const auto& stars = back->session.save->stars;
                     for (std::size_t s = 0; s < stars.size(); ++s) {
-                        CHECK(app::data_name(other->session, other->session.save->stars[s].name) ==
+                        CHECK(app::data_name(abroad->session, abroad->session.save->stars[s].name) ==
                               app::data_name(back->session, stars[s].name));
                     }
                 }
