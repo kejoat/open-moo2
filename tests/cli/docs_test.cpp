@@ -20,6 +20,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -290,6 +291,8 @@ TEST_CASE("tool save: a Classic game converted has exactly its ticks and what th
     REQUIRE(converted.code == 0);
     const auto taken = save::read_remake_save_file(out);
     REQUIRE(taken);
+    // A game of the original that is taken over now owes no recount of its invaders (#1766, #2316).
+    CHECK(taken->turn_calculation == sim::kTurnCalculation);
     const auto options = save::remake_settings_sidecar(*taken).options;
     for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
         CAPTURE(d.id);

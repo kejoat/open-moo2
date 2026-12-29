@@ -33,6 +33,9 @@ struct LoadedSave {
     // a Remake save: its settings in sidecar form (mode modern, rule set, options, journal; save_sha256 empty).
     std::optional<Sidecar> sidecar{};
     SidecarMatch match = SidecarMatch::none;
+    // An original save that is the export of a Remake game: its own sidecar says so (mode modern as it stands on the
+    // disk, not as set by somebody who takes the game over afterwards).
+    bool exported = false;
     // A sidecar with chosen rules stood beside the save and could not be used: it belongs to other bytes (`match` is
     // stale), or it is damaged and nothing in it proves that no rule was chosen. The player is told, for the game goes
     // on by the original's rules.
@@ -44,8 +47,10 @@ struct LoadedSave {
 };
 
 // A game of the Remake written before invader ships that leave a star counted as home (#1766, turn number 9) gets
-// them back: no size counts more ships as sent out than are on the map. Once, at the load; a game of this version and
-// every other save are left alone. Returns by how many the counts fell.
+// them back: no size counts more ships as sent out than are on the map. Once, at the load; a game of this version is
+// left as it is, and so is every save of the original. Also such a game that was exported to the original's format: its
+// sidecar names no turn number, so it is counted at every load, which changes nothing where the counts are right.
+// Returns by how many the counts fell.
 int recount_invaders_home(LoadedSave& loaded);
 // Such a game that was saved in the middle of a turn is left alone, too: that turn must run as it was saved, or its
 // battles would be lost (#439). Then the number it was saved with: the next saves keep it, and the first load without a
