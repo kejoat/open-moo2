@@ -4,6 +4,7 @@
 // newer"): every combination of files and times, and the cases that were wrong once. Made-up games only.
 #include <algorithm>
 #include <array>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdlib>
@@ -135,8 +136,9 @@ const std::array<std::string, 4> kAnswers{"N", "Y", "YN", "NY"};
 // Rows of the table: each of six saves is absent or has a right, an equal or a future time or one of an empty battery;
 // `two_games`: RESCUED and SAVE3 are of another game. In the last four ways one of the first four saves is damaged. For
 // every way to answer: each state that may be newer than the one opened was named, each at most once, and nothing is
-// dropped.
-void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::size_t end = kTableRows) {
+// dropped. `part` of `parts`: only every `parts`th of these rows, so that several test cases share them.
+void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::size_t end = kTableRows,
+                    std::size_t part = 0, std::size_t parts = 1) {
     enum class Time { absent, right, equal, ahead, behind };
     struct Save {
         std::string name;
@@ -152,7 +154,7 @@ void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::
                                {"RESCUED.omsave", 35040, 20min, true, true},
                                {"KEPT1.omsave", 35020, 60min, false, false},
                                {"SAVE3.omsave", 35010, 10min, false, true}}};
-    Game g = running_game("openmoo2-clock-table-" + std::to_string(first), kRemake);
+    Game g = running_game("openmoo2-clock-table-" + std::to_string(first) + "-" + std::to_string(part), kRemake);
     const std::array<fs::path, 2> ready{g.root.parent_path() / "ready-one", g.root.parent_path() / "ready-two"};
     for (const bool two_games : {false, true}) {
         fs::remove_all(ready.at(two_games ? 1 : 0));
@@ -164,6 +166,9 @@ void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::
     }
     const auto now = fs::file_time_type::clock::now();
     for (std::size_t turn = 0, row = first; row < end; row += step, ++turn) {
+        if (turn % parts != part) {
+            continue;  // `turn` counts on: a row has the same way in whatever part it is walked
+        }
         for (std::size_t way = 0; way < ways; ++way) {
             const std::size_t chosen_way = ways == kWays ? way : turn % kWays;
             const std::optional<std::size_t> bad = chosen_way < 8 ? std::nullopt : std::optional{chosen_way - 8};
@@ -289,9 +294,12 @@ void walk_the_table(std::size_t first, std::size_t step, std::size_t ways, std::
 
 }  // namespace
 
-TEST_CASE("wrong clock: whatever may be newer is named once, with every way to answer, and nothing is dropped",
-          "[app][saves][kept][wrong-clock]") {
-    walk_the_table(1, 67, 1);  // no divisor of a row's columns, so each save comes with each time
+// One sample of the table in ten cases (#2337): together they walk the rows that one case walked.
+TEMPLATE_TEST_CASE_SIG(
+    "wrong clock: whatever may be newer is named once, with every way to answer, and nothing is dropped",
+    "[app][saves][kept][wrong-clock]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9) {
+    // 67 is no divisor of a row's columns, so each save comes with each time.
+    walk_the_table(1, 67, 1, kTableRows, Part, 10);
 }
 
 // All 15,624 rows with twelve ways, about three hours on eight cores: after a change of the rule. In blocks of
