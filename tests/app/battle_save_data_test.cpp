@@ -28,11 +28,13 @@
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -160,6 +162,18 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 CHECK(app::rule_option_on(back->session, "fix.ui.right_button_after_load") ==
                       std::string_view{name}.starts_with("SAVE3."));
                 CHECK(dynamic_cast<const ui::TacticalScreen&>(*back->stack.top()).run()->right_button);
+                // With data of another language, too: the same battle, and the names keep their letters (#2149).
+                for (const DataLanguage language : content::DataFiles(content::from_utf8(data)).languages()) {
+                    INFO("data language " << data_language_word(language).code);
+                    auto other = open(folder / name, data, save::SidecarMode::modern, rules, folder, language);
+                    other->run(3);
+                    CHECK(other->shown() == "tactical");
+                    const auto& stars = back->session.save->stars;
+                    for (std::size_t s = 0; s < stars.size(); ++s) {
+                        CHECK(app::data_name(other->session, other->session.save->stars[s].name) ==
+                              app::data_name(back->session, stars[s].name));
+                    }
+                }
                 auto saved = save::read_remake_save_file(folder / name);
                 REQUIRE(saved);
                 CHECK_FALSE(saved->turn.empty());

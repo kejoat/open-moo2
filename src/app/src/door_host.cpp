@@ -16,6 +16,7 @@
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -161,11 +162,13 @@ BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
 }  // namespace
 
 Expected<std::vector<std::uint8_t>, std::string> copy_to_bytes(const save::SaveFile& copy,
-                                                               const std::optional<save::Sidecar>& beside) {
-    const auto save = save::from_original_save(copy, beside, save::kOriginNewGame, "", "copy");
+                                                               const std::optional<save::Sidecar>& beside,
+                                                               std::optional<DataLanguage> letters) {
+    auto save = save::from_original_save(copy, beside, save::kOriginNewGame, "", "copy");
     if (!save) {
         return Unexpected<std::string>{save.error().message};
     }
+    save->names_language = letters ? letters : save->names_language;
     auto bytes = save::serialize_remake_save(*save, "copy");
     if (!bytes) {
         return Unexpected<std::string>{bytes.error().message};
@@ -331,7 +334,7 @@ void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bo
                 save::copy_sidecar_for(make_sidecar(session_, nullptr, false), *session_.save, empire), numbers,
                 *session_.save, false);
         }
-        auto bytes = copy_to_bytes(*copy, sidecar);
+        auto bytes = copy_to_bytes(*copy, sidecar, names_written(session_));
         if (bytes) {
             answer.copy = std::move(*bytes);
             chair.copy = std::move(*copy);
@@ -676,7 +679,7 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, copy.error().message);
         return kNoBattleAnswer;
     }
-    auto bytes = copy_to_bytes(*copy);
+    auto bytes = copy_to_bytes(*copy, std::nullopt, names_written(session_));
     if (!bytes) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, bytes.error());
         return kNoBattleAnswer;

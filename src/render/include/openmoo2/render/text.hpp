@@ -71,6 +71,18 @@ struct FontLetter {
 [[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english);
 void use_own_signs(bool on) noexcept;
 
+// A name of a game that went on with data of another language keeps every letter (#2149): one that the fonts lack
+// stands on its Latin-1 code. This fills the free codes of such letters with the picture of the plain one.
+[[nodiscard]] FontSet with_plain_letters(FontSet fonts);
+
+// A name in the signs of the fonts of `from`, in those of `to`: byte for byte, and turned back it is the same again.
+// A letter that `to` lacks stays on its Latin-1 code, a sign that shows a letter there goes to a free code.
+[[nodiscard]] std::string turned_name(std::string_view codes, DataLanguage from, DataLanguage to);
+
+// A name for a save in the original's format: no code above 0x7E. What only the Remake's fonts draw becomes the sign of
+// the letter in this language, else the plain letter.
+[[nodiscard]] std::string name_for_original(std::string_view codes, DataLanguage language);
+
 // The language whose own letters (font_letters) the open data's fonts have; ui::Assets sets it for the data that are
 // open (#1839). utf8_to_font_text() then writes such a letter as the sign that shows it.
 void use_data_letters(DataLanguage language) noexcept;
@@ -81,7 +93,7 @@ void use_data_letters(DataLanguage language) noexcept;
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
 // The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with the
-// letters that the fonts of this language of the data keep on ASCII signs. A code the fonts cannot show becomes '?', a
+// letters that the fonts of this language of the data keep on ASCII signs. A code that is no letter becomes '?', a
 // control code a blank; text that is UTF-8 already (C3 and a second byte) stays, so converting twice is harmless.
 [[nodiscard]] std::string font_text_to_utf8(std::string_view codes, DataLanguage language);
 
