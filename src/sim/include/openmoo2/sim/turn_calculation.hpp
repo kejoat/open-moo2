@@ -77,6 +77,7 @@
 //     (building 11) is scrapped (#2214) and no other beaten empire kept from settling (#2219) because of it
 //  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
 //     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
+//     Without a switch, only in campaigns with a locked treaty: the total war after a refused ruling waits (#2308).
 #include <cstdint>
 
 namespace openmoo2::sim {
