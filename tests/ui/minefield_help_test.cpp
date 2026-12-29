@@ -4,6 +4,7 @@
 // tables change them, and every place that shows the record gets the text.
 #include "openmoo2/ui/minefield_help.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <string>
@@ -15,6 +16,7 @@
 #include "openmoo2/sim/minefield.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 
 using namespace openmoo2;
 
@@ -86,8 +88,16 @@ TEST_CASE("minefield help: the help box and the descriptions take it, Classic ke
     CHECK(shown->front().text == own);
     CHECK(shown->front().title == pages->front().title);
     CHECK(assets.help_record(record + 1)->text != own);
+    // The reference of the Info screen reads the records itself and must show the same words (#2275).
+    const auto in_reference = [&](const std::string& text) {
+        const auto art = ui::load_info_art(assets, sim::InfoView{});
+        REQUIRE(art);
+        return std::ranges::any_of((*art)->reference.records, [&](const auto& r) { return r.text == text; });
+    };
+    CHECK(in_reference(own));
     // Unset, as in Classic: the data's text to the last letter.
     assets.set_own_help({});
     CHECK(assets.help_record(record)->text == before->text);
     CHECK(ui::load_help_pages(assets, record)->front().text == pages->front().text);
+    CHECK_FALSE(in_reference(own));
 }

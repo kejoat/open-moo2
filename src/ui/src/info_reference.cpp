@@ -198,9 +198,12 @@ std::string load_reference(Assets& assets, InfoArt& art) {
             const auto [place, added] = known.try_emplace(index, out.records.size());
             if (added) {
                 const std::size_t from = kTableHeader + index * kHelpRecord;
+                // The Remake's own words for a record stand here as in the help box (#2275).
+                auto own = assets.own_help(index);
                 out.records.push_back(
                     {assets.shown_text(text_at(*records, from, kListTitle)),
-                     assets.shown_text(text_at(*records, from + kHelpText, kHelpRecord - kHelpText))});
+                     own ? std::move(*own)
+                         : assets.shown_text(text_at(*records, from + kHelpText, kHelpRecord - kHelpText))});
             }
             InfoListEntry entry;
             entry.text = assets.shown_text(text_at(*bytes, at, kListTitle));
