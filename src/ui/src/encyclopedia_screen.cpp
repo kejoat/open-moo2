@@ -66,6 +66,18 @@ constexpr std::int32_t rows_of(std::int32_t pixels) noexcept {
     return (pixels + kBookLine - 1) / kBookLine;
 }
 
+// What the empire has stands out from what it does not have; a page without a technology is neither (S184).
+const TextLook& entry_look(BookState state) noexcept {
+    return state == BookState::general ? book_look::kEntry
+           : state == BookState::have  ? book_look::kHave
+                                       : book_look::kNotYet;
+}
+
+// Where the line before a column stands.
+constexpr std::int32_t divider_of(const render::Rect& column) noexcept {
+    return column.x - kGutter / 2 - 1;
+}
+
 // The line between two columns: the metal rule of the panel, upright.
 void draw_upright_rule(NativePainter& painter, const MetalArt& art, std::int32_t x, std::int32_t top,
                        std::int32_t bottom) {
@@ -281,7 +293,7 @@ void EncyclopediaScreen::place_parts() {
 
 // The list of the area, or of the search words.
 void EncyclopediaScreen::refilter() {
-    shown_ = query_.empty() ? book_->in_area(area_) : book_->matches(query_);
+    shown_ = query_.empty() ? book_->in_area(area_, hide_) : book_->matches(query_, hide_);
     list_scroll_.set_total(shown_.size());
     list_scroll_.scroll_to(0);
     focus_ = 0;
@@ -305,13 +317,58 @@ void EncyclopediaScreen::look_at_language() {
     if (!other) {
         return;
     }
+    find_links();
     refilter();  // the names have another order
     mark_open_page();
+}
+
+void EncyclopediaScreen::set_hides(std::function<BookHide()> hides) {
+    hides_ = std::move(hides);
+    look_at_hides();
+}
+
+// Another choice since the last look: list and links anew. A page that is hidden now gives way to the first of the
+// list.
+void EncyclopediaScreen::look_at_hides() {
+    const BookHide now = hides_ ? hides_() : BookHide::nothing;
+    if (now == hide_) {
+        return;
+    }
+    hide_ = now;
+    const auto hidden = [this](std::size_t page) { return book_hidden(book_->pages[page].state, hide_); };
+    std::erase_if(history_, hidden);
+    buttons_.enable(0, over_tree_ || !history_.empty());
+    part_ = BookPart::list;
+    refilter();
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: hides {}, {} pages in the list", static_cast<int>(hide_), shown_.size());
+    if (page_ && !hidden(*page_)) {
+        find_links();
+        stale_ = true;
+        mark_open_page();
+    } else if (!shown_.empty()) {
+        show(shown_.front());
+    } else {
+        page_.reset();
+        find_links();
+        stale_ = true;
+    }
+}
+
+void EncyclopediaScreen::find_links() {
+    links_.clear();
+    rows_.clear();  // they name links by their number; the next drawing makes them again
+    side_.clear();
+    if (page_) {
+        std::ranges::copy_if(book_->pages[*page_].links, std::back_inserter(links_), [this](const BookLink& link) {
+            return !book_hidden(book_->pages[link.page].state, hide_);
+        });
+    }
 }
 
 // Shows a page from its top and marks it in the list.
 void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
+    find_links();
     if (part_ == BookPart::links) {  // those of the page before are gone
         part_ = BookPart::list;
     }
@@ -454,7 +511,7 @@ Transition EncyclopediaScreen::press_part() {
             if (const auto row = link_row(); row && page_scroll_.nearest_seen(*row) != *row) {
                 page_scroll_.show(*row);
             } else if (part_at_ < link_count()) {
-                open(book_->pages[*page_].links[part_at_].page);
+                open(links_[part_at_].page);
             }
             break;
         case BookPart::chapters:
@@ -564,6 +621,13 @@ std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) con
     return i < shown_.size() ? std::optional{i} : std::nullopt;
 }
 
+render::Rect EncyclopediaScreen::list_line(std::size_t visible) const noexcept {
+    const std::int32_t left =
+        list_scroll_.scrolls() ? layout_.entry_bar.x + layout_.entry_bar.w : layout_.panel.list().x;
+    const std::int32_t right = divider_of(layout_.page);
+    return {left, layout_.list.y + static_cast<std::int32_t>(visible) * kBookRow, right - left, kBookRow};
+}
+
 std::optional<BookArea> EncyclopediaScreen::area_at(render::Point at) const noexcept {
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         if (layout_.areas[a].contains(at)) {
@@ -608,6 +672,7 @@ std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const n
 // Buttons, wheel, scroll bars and clicks; a right click goes back.
 Transition EncyclopediaScreen::handle(const InputEvent& e) {
     look_at_language();
+    look_at_hides();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -652,7 +717,7 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
         focus_ = *row;
         open(shown_[*row]);
     } else if (const auto link = link_at(e.pos); link && page_) {
-        open(book_->pages[*page_].links[*link].page);
+        open(links_[*link].page);
     }
     return Transition::stay();
 }
@@ -705,13 +770,13 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const std::int32_t width = layout_.page.w;
     // The links first: they say how much room the picture has.
     std::vector<Row> links;
-    if (!p.links.empty()) {
+    if (!links_.empty()) {
         constexpr Bilingual kSee{"See also:", "Siehe auch:"};
         links.push_back({.kind = Row::Kind::heading, .first = render::utf8_to_font_text(kSee.in(language_))});
         const std::int32_t room = link_column().w - kLinkIndent;
-        for (std::size_t i = 0; i < p.links.size(); ++i) {
+        for (std::size_t i = 0; i < links_.size(); ++i) {
             bool first = true;  // the sign stands at the first line only
-            for (std::string& line : value_lines(p.links[i].label, room, room, [&](std::string_view text) {
+            for (std::string& line : value_lines(links_[i].label, room, room, [&](std::string_view text) {
                      return painter.line_width(book_look::kEntry, text);
                  })) {
                 links.push_back({.kind = Row::Kind::link,
@@ -811,15 +876,14 @@ MarkFields EncyclopediaScreen::mark_fields() const {
         return out;
     }
     if (focus_ < shown_.size() && focus_ >= list_scroll_.first() && focus_ - list_scroll_.first() < layout_.list_rows) {
-        out.chosen = render::Rect{layout_.list.x - 4,
-                                  layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow,
-                                  layout_.list.w + 8, kBookRow};
+        out.chosen = list_line(focus_ - list_scroll_.first());
     }
     return out;
 }
 
 // A row of the page or of the column beside it.
-void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing) {
+void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const render::Rect& place,
+                                  bool glowing) const {
     const render::Point at{place.x, place.y};
     switch (row.kind) {
         case Row::Kind::title:
@@ -842,7 +906,8 @@ void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const 
             if (glowing) {
                 book_look::draw_glow(painter, {place.x - 4, place.y - 1, place.w + 8, place.h});
             }
-            const TextLook& look = glowing ? book_look::kGlowing : book_look::kEntry;
+            const TextLook& look =
+                glowing ? book_look::kGlowing : entry_look(book_->pages[links_[row.link].page].state);
             painter.line(look, {at.x + 2, at.y}, row.first);
             painter.line(look, {at.x + kLinkIndent, at.y}, row.second);
             break;
@@ -876,6 +941,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
         return;
     }
     look_at_language();
+    look_at_hides();
     const MetalArt& art = *art_;
     surface.clear_clip();
     surface.set_palette(art.palette);
@@ -917,7 +983,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     const render::Rect field = layout_.panel.list();
     for (const render::Rect& column : {layout_.page, layout_.side}) {
         if (column.w > 0) {
-            draw_upright_rule(painter, art, column.x - kGutter / 2 - 1, layout_.rule_y + 3, field.y + field.h);
+            draw_upright_rule(painter, art, divider_of(column), layout_.rule_y + 3, field.y + field.h);
         }
     }
     for (std::size_t v = 0; v < layout_.list_rows; ++v) {
@@ -926,17 +992,19 @@ void EncyclopediaScreen::draw(Surface& surface) {
             break;
         }
         // The line under the pointer glows; the open page is lit and has a bar beside it.
-        const render::Rect line{layout_.list.x - 4, layout_.list.y + static_cast<std::int32_t>(v) * kBookRow,
-                                layout_.list.w + 8, kBookRow};
+        const render::Rect line = list_line(v);
         const bool open_page = shown_[i] == page_;
         const bool glowing = list_row_at(mouse_) == i;
         if (glowing) {
             book_look::draw_glow(painter, line);
         }
         if (open_page) {
-            surface.pixels().fill_rect({line.x, line.y + 1, 2, line.h - 2}, painter.colour(book_look::kAccent));
+            surface.pixels().fill_rect({layout_.list.x - 4, line.y + 1, 2, line.h - 2},
+                                       painter.colour(book_look::kAccent));
         }
-        const TextLook& look = glowing ? book_look::kGlowing : open_page ? book_look::kOpen : book_look::kEntry;
+        const TextLook& look = glowing     ? book_look::kGlowing
+                               : open_page ? book_look::kOpen
+                                           : entry_look(book_->pages[shown_[i]].state);
         const BookPage& entry = book_->pages[shown_[i]];
         std::string name = entry.name;
         if (painter.line_width(look, name) > layout_.list.w) {  // dots say that the name goes on (#1843)
@@ -949,7 +1017,9 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     if (shown_.empty()) {
         constexpr Bilingual kNone{"Nothing found.", "Nichts gefunden."};
-        painter.text(book_look::kDim, {layout_.list.x, layout_.list.y + 2}, kNone.in(language_));
+        constexpr Bilingual kNotYet{"Nothing yet.", "Noch nichts."};  // everything of the area is hidden
+        painter.text(book_look::kDim, {layout_.list.x, layout_.list.y + 2},
+                     (query_.empty() ? kNotYet : kNone).in(language_));
     }
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 

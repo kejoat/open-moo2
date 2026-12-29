@@ -79,6 +79,36 @@ std::string own(std::string_view utf8) {
     return render::utf8_to_font_text(utf8);
 }
 
+// What the viewer may see of his own research: nothing without a game, or while nobody has sat down.
+std::optional<sim::ResearchState> own_research(const Session& session) {
+    if (!human_at_computer(session)) {
+        return std::nullopt;
+    }
+    auto state = save::to_research_state(*session.save);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "technology tree: {}", state.error().message);
+        return std::nullopt;
+    }
+    return std::move(*state);
+}
+
+// How the empire of whoever sits at the computer stands to a technology; without anybody every page is general.
+ui::BookState state_of(const Session& session, const sim::ResearchRules& rules,
+                       const std::optional<sim::ResearchState>& own, int app) {
+    const auto reader = human_at_computer(session);
+    if (!own || !reader || app <= 0) {
+        return ui::BookState::general;
+    }
+    switch (sim::tech_reach(rules, *own, static_cast<int>(*reader), app)) {
+        case sim::TechReach::have:
+            return ui::BookState::have;
+        case sim::TechReach::reachable:
+            return ui::BookState::reachable;
+        default:
+            return ui::BookState::future;
+    }
+}
+
 // Makes the book once per opening: one method per area.
 class Builder {
 public:
@@ -91,6 +121,7 @@ public:
         if (!session.save) {
             return;
         }
+        own_ = own_research(session);
         if (auto state = save::to_research_state(*session.save)) {
             game_ = state->options;
         } else {
@@ -195,6 +226,7 @@ private:
             }
             picture(page, "APP_PICS.LBX", static_cast<std::size_t>(app));
             research_facts(page, app);
+            page.state = state_of(session_, r, own_, app);
             tech_page_[app] = add(std::move(page));
         }
         for (const auto& [app, at] : tech_page_) {
@@ -279,6 +311,7 @@ private:
                 {tr("Upkeep:", "Unterhalt:"), money(economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
             const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
             if (tech > 0 && tech < sim::kResearchApps) {
+                page.state = state_of(session_, rules_.research, own_, tech);
                 research_facts(page, tech);
                 picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
             }
@@ -310,6 +343,7 @@ private:
             return;
         }
         page.record = 0;  // the help record belongs to the technology's page
+        page.state = state_of(session_, rules_.research, own_, tech);
         picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
         page.facts.push_back({tr("Kind:", "Art:"), tr(english, german)});
         std::ranges::move(facts, std::back_inserter(page.facts));
@@ -681,23 +715,11 @@ private:
     DataLanguage data_language_ = DataLanguage::english;
     std::optional<sim::ResearchOptions> game_{};  // the choices of the running game; without one every page is general
     std::shared_ptr<const std::vector<std::string>> names_{};
+    std::optional<sim::ResearchState> own_{};  // of whoever sits at the computer
     std::map<int, std::size_t> tech_page_{};
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     ui::Book book_{};
 };
-
-// What the viewer may see of his own research: nothing without a game, or while nobody has sat down.
-std::optional<sim::ResearchState> own_research(const Session& session) {
-    if (!human_at_computer(session)) {
-        return std::nullopt;
-    }
-    auto state = save::to_research_state(*session.save);
-    if (!state) {
-        OPENMOO2_LOG_WARN("app", "technology tree: {}", state.error().message);
-        return std::nullopt;
-    }
-    return std::move(*state);
-}
 
 }  // namespace
 
@@ -727,7 +749,18 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
             branch.heading = std::move(*heading);
         }
         bool marked = false;
+        bool more = false;  // something of the branch is hidden
         for (const sim::TreeStep& step : tree[place]) {
+            // What is hidden gives away neither its name nor a price; a field stays while one of its technologies does.
+            const auto hidden = [&](const sim::TreeApp& app) {
+                return ui::book_hidden(state_of(session, rules, state, app.app), session.comforts.book_hide);
+            };
+            if (std::ranges::any_of(step.apps, hidden)) {
+                more = true;
+                if (std::ranges::all_of(step.apps, hidden)) {
+                    continue;
+                }
+            }
             ui::TreeLine field{.kind = ui::TreeLineKind::field, .text = name_at(step.field)};
             field.unfinished = !marked && !step.finished;
             marked = marked || !step.finished;
@@ -739,6 +772,9 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
             }
             branch.lines.push_back({.kind = ui::TreeLineKind::cost, .text = std::move(cost)});
             for (const sim::TreeApp& app : step.apps) {
+                if (hidden(app)) {
+                    continue;
+                }
                 ui::TreeLine line{.kind = app.state == sim::TreeAppState::known         ? ui::TreeLineKind::known
                                           : app.state == sim::TreeAppState::researching ? ui::TreeLineKind::researching
                                           : app.state == sim::TreeAppState::passed_over ? ui::TreeLineKind::passed_over
@@ -749,6 +785,9 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
                 branch.lines.push_back(std::move(line));
             }
             branch.lines.push_back({});
+        }
+        if (more) {  // the branch goes on
+            branch.lines.push_back({.kind = ui::TreeLineKind::cost, .text = "..."});
         }
         out.push_back(std::move(branch));
     }
@@ -769,6 +808,14 @@ void add_book_button(Session& session, ui::Screen* box, std::size_t record) {
     if (help == nullptr || !session.comforts.encyclopedia || !session.assets || record > UINT16_MAX ||
         !has_book_page(static_cast<std::uint16_t>(record))) {
         return;
+    }
+    // No way to a page that is hidden from whoever reads (#2418).
+    if (session.comforts.book_hide != BookHide::nothing && record < sim::kResearchApps && session.save) {
+        const auto held = play_rules(session);
+        const auto state = state_of(session, held->research, own_research(session), static_cast<int>(record));
+        if (ui::book_hidden(state, session.comforts.book_hide)) {
+            return;
+        }
     }
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
@@ -826,23 +873,27 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
         }
         return kept->book;
     };
-    auto tree = [&session, now, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
+    const auto hides = [&session] { return session.comforts.book_hide; };
+    auto tree = [&session, now, hides, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.
-        auto page = [&session, now, art, close_all](std::size_t n) -> ui::Transition {
+        auto page = [&session, now, hides, art, close_all](std::size_t n) -> ui::Transition {
             auto window = std::make_unique<ui::EncyclopediaScreen>(art, now(), session.language, n);
             window->set_over_tree(close_all);
             window->set_book_source(now);
+            window->set_hides(hides);
             return ui::Transition::push(std::move(window));
         };
         auto screen = std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *now()), session.language,
                                                            std::move(page), std::move(close_all),
                                                            [&session] { return session.comforts.tree_round; });
         screen->set_branch_source([&session, now] { return tree_branches(session, *now()); });
+        screen->set_hides(hides);
         return ui::Transition::push(std::move(screen));
     };
     auto screen = std::make_unique<ui::EncyclopediaScreen>(std::move(*art), std::move(*book), session.language, start,
                                                            std::move(tree));
     screen->set_book_source(now);
+    screen->set_hides(hides);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
