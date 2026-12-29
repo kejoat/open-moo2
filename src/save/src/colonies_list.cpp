@@ -239,11 +239,11 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
             .food_x2 = each(0), .industry = each(1), .research = each(2), .special = planet.raw[kPlanetSpecialOffset]};
         row.item_sort_type = item_sort_type(row.item, save, rules);
 
-        const sim::QueueHead head =
-            queue_head(save, economy, static_cast<std::uint16_t>(slot), options.left_over_production);
+        const sim::QueueHead head = queue_head(save, economy, static_cast<std::uint16_t>(slot), options);
         row.item_label = head.label;
         row.refit = head.refit;
         row.turns = head.turns;
+        row.long_turns = options.long_turns;
         row.bought = head.bought;
         const int to_buy = economy.cost_to_buy(static_cast<int>(slot), head.item, head.progress);
         row.buyable = !row.bought && to_buy > 0 && to_buy <= out.empire.reserve && !row.blockaded;

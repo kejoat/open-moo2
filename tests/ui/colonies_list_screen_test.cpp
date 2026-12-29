@@ -130,6 +130,26 @@ TEST_CASE("colonies list texts: the queue text of a row", "[ui][colonies]") {
     CHECK(ui::colonies_list_queue_text(t, empty) == codes(kSet1) + "Auto" + kSet0 + "\n");
 }
 
+TEST_CASE("colonies list: the Remake tells counts of 10000 and more and sorts a stalled colony last (#2205)",
+          "[ui][colonies]") {
+    const ui::ColoniesListTexts t = texts();
+    sim::ColoniesListView view;
+    view.rows = {row(0, "a", 1), row(1, "b", 1), row(2, "c", 1), row(3, "d", 1)};
+    const std::int16_t counts[] = {sim::kStalledTurns, 10001, 9999, 10000};
+    for (std::size_t i = 0; i < view.rows.size(); ++i) {
+        view.rows[i].turns = counts[i];
+        view.rows[i].long_turns = true;
+    }
+    CHECK(ui::colonies_list_queue_text(t, view.rows[0]) == "Barracks");
+    CHECK(ui::colonies_list_queue_text(t, view.rows[1]) == "Barracks - 10001t");
+    CHECK(ui::colonies_list_queue_text(t, view.rows[3]) == "Barracks - 10000t");
+    auto order = ui::colonies_list_order(view, t);
+    ui::colonies_list_sort(order, view, t, ui::ColoniesSort::producing);
+    CHECK(order == std::vector<std::size_t>{2, 3, 1, 0});
+    view.rows[1].long_turns = false;  // the original shows 1 to 9999
+    CHECK(ui::colonies_list_queue_text(t, view.rows[1]) == "Barracks");
+}
+
 TEST_CASE("colonies list texts: the name of a blockaded colony is red with a second line", "[ui][colonies]") {
     const ui::ColoniesListTexts t = texts();
     sim::ColoniesListRow r = row(0, "Sol I");
@@ -1551,4 +1571,25 @@ TEST_CASE("colonies list with keys: a colonist goes to another job and to anothe
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
+}
+
+TEST_CASE("colonies list screen: the wheel leaves the open planet summary its colony (#2206)", "[ui][colonies]") {
+    ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+    screen.set_hidden_features(true);
+    screen.handle(right_click(50, 50 + 31 * 3));
+    REQUIRE(screen.state().summary);
+    const auto first = screen.state().first;
+    const auto selected = screen.state().selected;
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.pos = {20, 40};  // another row
+    wheel.wheel = 1;
+    screen.handle(wheel);
+    CHECK(screen.state().summary);
+    CHECK(screen.state().first == first);
+    CHECK(screen.state().selected == selected);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50));
+    REQUIRE_FALSE(screen.state().summary);
+    screen.handle(wheel);
+    CHECK(screen.state().first == first + 1);
 }
