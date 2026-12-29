@@ -75,6 +75,7 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
   turned names (in Classic the old ones, as the game); the replay turns the names over there, too, before it compares. Two saves are the same game whatever languages they are in: the comparison takes every sign that is a letter somewhere for the same one (`kept_games.cpp`).
 - **A person at another computer** gets the copy with the language of the host's names, turns it over, and sends his orders, his star's name and the marks of his ships back in the host's signs
   (`door_far.cpp`). The journal is ASCII: a star's name with another letter is the order `name-star-signs` ([`commands.md`](commands.md)).
+- **The file of a run through a campaign** (`.omrun`) says it for its own names ([`campaign.md`](campaign.md) section 24).
 - **The last own race** (`last-race.txt`) has a fifth line `letters <language>`, which older versions do not read.
 - **Classic** and every save in the original's format keep each byte; a Remake game that Classic opens keeps its signs and says so in its next save. `save convert` gives the original no code
   above 0x7E: the sign of the letter in the language of the names, else the plain letter. Without a known language it gives back every byte as it is.

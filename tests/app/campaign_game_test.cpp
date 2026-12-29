@@ -30,6 +30,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/open_windows.hpp"
@@ -1213,6 +1214,83 @@ TEST_CASE("campaign runs: a run has its file from the first turn on, an ended ma
     CHECK(runs.front().file.entrances.size() == 2);
     CHECK_FALSE(runs.front().file.entrances.back().behind.empires.empty());
     CHECK(app::run_is_kept(g.session, runs.front().file.last()));
+}
+
+// A run that goes on with data of another language, or in the hands of somebody who has them.
+TEST_CASE("campaign runs: the names of a run keep their letters with other data (#2149)",
+          "[app][campaign][runs][names]") {
+    Game g = running_game("campaign-run-letters", save::SidecarMode::modern);
+    const fs::path data = g.options.data_dir;
+    fs::copy_file(data / "ESTRINGS.LBX", data / "ESTRGERM.LBX");
+    fs::copy_file(data / "HESTRNGS.LBX", data / "HGSTRNGS.LBX");
+    const auto speaks = [&](DataLanguage language) {
+        g.session.assets.reset();
+        g.session.files = std::make_unique<content::DataFiles>(data);
+        g.session.files->choose_language(language);
+        app::open_assets(g.session);
+        REQUIRE(app::names_language(g.session) == language);
+    };
+    const auto names_are = [&](const std::string& ruler) {
+        auto game = std::make_shared<save::SaveFile>(*g.session.save);
+        for (save::Player& p : game->players) {
+            p.leader = p.race = ruler;
+        }
+        g.session.save = std::move(game);
+    };
+    // Whether the names of the ruler, the race and the map before are all shown like this.
+    const auto shown = [&](std::string_view words) {
+        const campaign::RunFile file = app::stored_runs(g.session).front().file;
+        std::vector<std::string> out{file.ruler, file.race_name};
+        const auto behind = std::ranges::find_if(file.entrances, [](const auto& e) { return !e.behind.empty(); });
+        REQUIRE(behind != file.entrances.end());
+        for (const auto& m : behind->behind.empires) {
+            out.push_back(m.ruler);
+        }
+        return std::ranges::all_of(out,
+                                   [&](const std::string& name) { return app::data_name(g.session, name) == words; });
+    };
+    const bool known = GENERATE(true, false);
+    CAPTURE(known);
+    speaks(DataLanguage::english);  // the made-up data have only their texts for a turn
+    set_money(g.session, 200);
+    put_campaign(g.session, two_maps());
+    g.session.in_game = true;
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::campaign_map_ended(g.session));
+    for (const fs::path& file : runs_in(g)) {
+        fs::remove(file);
+    }
+    g.session.campaign_way.reset();
+    speaks(DataLanguage::german);
+    names_are("M#ll");
+    g.session.names_unknown = !known;
+    app::note_ended_map(g.session);
+    REQUIRE(runs_in(g).size() == 1);
+    const std::string right = "Müll", raw = "M#ll";
+    CHECK(shown(right));
+    const auto before = read_file_bytes(runs_in(g).front(), campaign::kMaxRunFile).value();
+
+    speaks(DataLanguage::english);
+    CHECK(shown(known ? right : raw));
+    CHECK(read_file_bytes(runs_in(g).front(), campaign::kMaxRunFile).value() == before);  // a look writes nothing
+    const app::StoredRun run = app::stored_runs(g.session).front();
+    CHECK(run.file.letters == (known ? std::optional{DataLanguage::english} : std::nullopt));
+    // Somebody goes on there: the stations of the file and his own are joined in one set of letters.
+    g.session.campaign_way.reset();
+    campaign::Run next = run.file.last();
+    next.station = "good";
+    next.results.push_back({.station = "second", .result = "won", .turns = 5});
+    const app::CampaignSeat seat{
+        .ruler = run.file.ruler, .race_name = run.file.race_name, .names_unknown = !run.file.letters};
+    app::note_station(g.session, *g.session.campaign->package, next, seat,
+                      {.behind = {.empires = {{.ruler = "No#1"}}, .letters = DataLanguage::english}});
+    CHECK(app::stored_runs(g.session).front().file.last().station == "good");
+    CHECK(shown(known ? right : raw));
+    speaks(DataLanguage::german);
+    CHECK(shown(right));  // also when nobody knew: nothing was spoilt
+    const campaign::RunFile file = app::stored_runs(g.session).front().file;
+    CHECK(app::data_name(g.session, file.entrances.back().behind.empires.front().ruler) == "No#1");
 }
 
 TEST_CASE("campaign runs: a campaign that forbids saving and a Classic program write and read none (#2103)",
