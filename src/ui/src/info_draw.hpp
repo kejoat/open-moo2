@@ -62,8 +62,9 @@ void draw(Surface& surface, const InfoSprite& sprite, render::Point at);
 // Places the entries of a list: each takes its height and a gap; one that would end below `bottom` starts a page.
 void place_entries(std::vector<InfoListEntry>& entries, std::int32_t top, std::int32_t bottom, std::int32_t gap);
 // The entry at a point of the page of a list whose entries are `width` pixels wide from `x`, or -1.
+// `below`: so many lines under an entry belong to it, too, also where the next one stands already.
 [[nodiscard]] int list_entry_at(const std::vector<InfoListEntry>& entries, std::size_t page, std::int32_t x,
-                                std::int32_t width, render::Point at);
+                                std::int32_t width, render::Point at, std::int32_t below = 0);
 [[nodiscard]] std::size_t page_count(const std::vector<InfoListEntry>& entries);
 // The two arrows of a paged list: the filled one in a direction that has more pages.
 void draw_arrows(Surface& surface, const InfoArt& art, render::Point up, render::Point down, std::size_t page,
