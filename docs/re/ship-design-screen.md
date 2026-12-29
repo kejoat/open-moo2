@@ -124,7 +124,7 @@ One line per weapon slot of the template (8 slots, in slot order) with a weapon 
   (bit 14 is tested first), bit 2 gives `(min x 50 + 50) / 100` and `max(that, max x 50 / 100)`, no bit changes nothing; equal values print
   once, different ones as `min-max`. The weapon ids 0x0D, 0x19, 0x1A, 0x1C..0x25 and 0x27 print the word of H 101 instead
   (and, in the English data where it equals the program's own word, in font 1 with the normal letter spacing). *Verified* for plain, bit 1,
-  bit 2 and bit 14 weapons and for the word; in French, Italian and Spanish data the word stands in the font of the other values (*verified* 2026-12-28, #2141); in the list of the weapon box it is small in French, too (seen the same day).
+  bit 2 and bit 14 weapons and for the word; in French, Italian and Spanish data the word stands in the font of the other values (*verified* 2026-12-28, #2141), in German data, too (*static*: every edition's program compares with the English word); in the list of the weapon box it is small in French, too (seen the same day).
 - **Arc**: the text of the first arc bit set in the order 1, 2, 4, 8 = messages 3, 4, 6, 5 of the Ken text archive (`KENTEXT.LBX`, entry
   6 x message + language), bit 0x10 prints the literal all-round mark; nothing for 0. *Verified* for bits 1, 2, 4, 8 and 0x10.
 - **Cost and space**: the stack's total divided by the count (truncating), at least 1 (count 0 gives 1). *Verified.*
