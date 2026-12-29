@@ -220,12 +220,18 @@ private:
                 return !war && pl.u8_of(w.person, dip::kResearch, w.empire) == 0;
             case 0x65:
                 return !war && pl.u8(w.person, dip::kAppState + wanted) == kKnown &&
-                       pl.u8(w.empire, dip::kAppState + wanted) != kKnown;
+                       pl.u8(w.empire, dip::kAppState + wanted) != kKnown && !choices(s, w).empty();
             case 0x7D:
                 return !war;
             default:
                 return !war && has_goods(s, w.person, w.empire);
         }
+    }
+
+    // What the person may choose in an exchange the empire asks for.
+    std::vector<std::uint16_t> choices(sim::TurnState& s, const Waiting& w) {
+        return sim::empire_request_techs(s, rules_.diplomacy, rules_.research, static_cast<sim::PlayerId>(w.person),
+                                         w.empire);
     }
 
     // Whether `giver` has something of what is written down for `taker`.
@@ -397,6 +403,8 @@ private:
         }
         need(!question || (treaty >= kFirstWar) == (message >= 0x53 && message <= 0x55), name,
              [&] { return std::format("the request does not fit treaty {}", treaty); });
+        need(message != 0x65 || !choices(t(), {.empire = empire, .person = me, .message = message}).empty(), name,
+             [] { return std::string{"nothing is left to choose in the exchange"}; });
         bool taken = false;
         note_requests(t());
         if (!question) {

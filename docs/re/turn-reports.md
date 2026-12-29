@@ -280,7 +280,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 Quirks: the text for an expired peace never appears, because its test (0x4DD2B) compares the address of the counter instead of the counter with 0, so a peace does not
 end there either (*read* again 2026-12-24; the routine equals the model in the oracle, [`diplomacy.md`](diplomacy.md));
 an artifact find of two technologies of which the second finds nothing left sends no record at all, though the first technology is gained (*verified (oracle)*
-2026-12-24, #920: with one technology to be had 16 of 60 finds rolled two and sent nothing, 44 sent the record).
+2026-12-24, #920: with one technology to be had 16 of 60 finds rolled two and sent nothing, 44 sent the record; repair in the Remake: `fix.ui.artifact_technologies`, #2279).
 
 Order inside the turn: records are appended when their step runs (step 22 colony step before 33 before 38 before 48), so the list
 shows the colony step's records first.

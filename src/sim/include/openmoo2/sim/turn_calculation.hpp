@@ -75,10 +75,12 @@
 //  14 2026-12-29, under a switch which older recordings may hold (opt.turn.beaten_at_once): an empire that falls after
 //     the battles takes its blockades, the income of its treaties and its ship slots with it (#2213), and no base
 //     (building 11) is scrapped (#2214) and no other beaten empire kept from settling (#2219) because of it
+//  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
+//     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 14;
+inline constexpr std::uint32_t kTurnCalculation = 15;
 
 }  // namespace openmoo2::sim

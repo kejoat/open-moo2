@@ -1411,7 +1411,10 @@ bool request_fits(TurnState& ts, const TurnRules& rules, int player, int empire,
             return pl.u8_of(player, dip::kResearch, empire) == 0;
         case kExchangeRequest: {
             const int wanted = pl.u8_of(empire, 0x7AF, player);
-            return may_still_take(ts, rules, player, empire, wanted);
+            // Nobody can agree when nothing is left to choose for it (#2280).
+            return may_still_take(ts, rules, player, empire, wanted) &&
+                   !empire_request_techs(ts, rules.diplomacy, rules.research, static_cast<PlayerId>(player), empire)
+                        .empty();
         }
         case 0x66:
         case 0x67:
@@ -1589,8 +1592,9 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
             loan.gained(rules, dip);
         });
     }
-    // The original takes the number of the chosen line for the answer: only the first line counts as a yes.
-    const bool agreed = o.accept && message != 0x7D && (!exchange || line == 0);
+    // The original takes the number of the chosen line for the answer: only the first line counts as a yes. With
+    // fix.diplomacy.exchange_is_yes every line does.
+    const bool agreed = o.accept && message != 0x7D && (!exchange || line == 0 || rules.diplomacy.fix_exchange_is_yes);
     with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.remember_gift(empire, h, agreed); });
     out.reply = agreed ? agree_with_empire(ts, rules, h, empire, message, out.reply_wording)
                        : refuse_empire(ts, rules, h, empire, message, out.reply_wording);
