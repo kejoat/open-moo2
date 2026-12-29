@@ -8,10 +8,8 @@
 namespace openmoo2::app {
 
 void PointerSize::follow(platform::Window& window, int percent) {
-    const std::int32_t side = percent == 100 ? 0 : arrow_side(window.system_pointer_side(), percent);
-    if (side != side_) {
-        side_ = side;
-        window.set_pointer_picture(side == 0 ? render::Rgba32Image{} : ui::plain_arrow(side), {0, 0});
+    if (const auto side = news(percent == 100 ? 0 : window.system_pointer_side(), percent)) {
+        window.set_pointer_picture(*side == 0 ? render::Rgba32Image{} : ui::plain_arrow(*side), {0, 0});
     }
 }
 

@@ -6870,6 +6870,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
+        stack.set_pointer_size(comfort.pointer_size);
         window.take_text(!stack.empty() && stack.top()->takes_text());
         std::vector<platform::Event> events = std::exchange(kept_events, {});
         std::ranges::move(window.poll_events(), std::back_inserter(events));

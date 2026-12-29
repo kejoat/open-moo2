@@ -520,4 +520,15 @@ TEST_CASE("pointer size: the window gets an arrow of ours, and the system's agai
     CHECK(SDL_GetCursor() == systems);
     CHECK(app::arrow_side(48, 150) == 72);
     CHECK(app::arrow_side(96, 400) == 256);
+    // A system pointer that is large already: never smaller for asking for a larger one.
+    CHECK(app::arrow_side(384, 200) == 384);
+    CHECK(app::arrow_side(256, 125) == 256);
+    CHECK(app::arrow_side(384, 50) == 192);
+    // Another arrow on a monitor with another scale, none while nothing changes.
+    app::PointerSize moved;
+    CHECK_FALSE(moved.news(32, 100));
+    CHECK(moved.news(32, 150) == 48);
+    CHECK_FALSE(moved.news(32, 150));
+    CHECK(moved.news(64, 150) == 96);
+    CHECK(moved.news(64, 100) == 0);
 }

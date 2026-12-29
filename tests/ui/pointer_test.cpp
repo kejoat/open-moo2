@@ -242,7 +242,7 @@ TEST_CASE("pointer size: the dot that clicks stays at every size (#2425)", "[ui]
     images.cursors[0][0] = 7;
     images.cursors[0][12 * formats::kCursorSize + 12] = 9;
     const render::Point at{100, 100};
-    for (const int percent : {75, 100, 125, 150, 200, 300, 400}) {
+    for (const int percent : {50, 75, 100, 125, 150, 200, 300, 400}) {
         INFO(percent);
         render::Framebuffer8 corner({320, 320}, 0);
         REQUIRE(ui::draw_pointer(corner, images, 1, at, percent, 0));
