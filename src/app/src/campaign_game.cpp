@@ -703,7 +703,7 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
             }
         });
         ask_again(session);  // a question that was put off comes before the map is left
-        if (end_on == nullptr) {
+        if (end_on == nullptr || (!scene_waits(session) && session.pending_reports.empty())) {
             return map_result(session);
         }
         arm_campaign_end(session, *end_on);  // the talks and reports that wait, then the result
