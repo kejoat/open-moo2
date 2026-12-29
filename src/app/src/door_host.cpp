@@ -720,6 +720,19 @@ Answer HostTable::done(Chair& chair, sim::PlayerId empire, const OwnLines& own) 
 
 // ---- the questions of a turn ----
 
+namespace {
+
+// The question as his window has it, which also says what he may answer: after the bombs it has no button for more of
+// them; with 0 left there would be one (#2379).
+BattleQuestion as_shown(BattleQuestion q) {
+    if (q.kind == BattleQuestion::Kind::choice && q.choice.stage == 2) {
+        q.choice.bombs = -1;
+    }
+    return q;
+}
+
+}  // namespace
+
 BattleQuestion all_bombs_fall(const BattleQuestion& q) {
     while (q.bombing.drop && q.bombing.drop() > 0) {
     }
@@ -816,11 +829,8 @@ std::pair<int, int> HostTable::ask(int empire, const BattleQuestion& q) {
 }
 
 std::optional<TurnQuestion> HostTable::question_for(sim::PlayerId person, const BattleQuestion& asked) {
-    BattleQuestion q = asked;
+    const BattleQuestion q = as_shown(asked);
     const int empire = person;
-    if (q.kind == BattleQuestion::Kind::choice && q.choice.stage == 2) {
-        q.choice.bombs = -1;  // all have fallen; with 0 his window would have a button for more (#2379)
-    }
     // The council names nothing of the game but empires, so it goes with the game as it was before the turn; and the
     // numbers that the questions before have given stay as they are.
     const bool council = q.kind == BattleQuestion::Kind::council;
@@ -953,7 +963,7 @@ std::pair<int, int> HostTable::answer_in_game(sim::PlayerId empire, const Battle
                 : std::nullopt;
         answer.second = answer.second > save::kNoRecord ? -1 : int{colony.value_or(save::kNoRecord)};
     }
-    return allowed(q, answer);
+    return allowed(as_shown(q), answer);
 }
 
 sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
