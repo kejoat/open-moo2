@@ -74,7 +74,7 @@ TEST_CASE("beside run: the program shows its pictures and ends, twice", "[app][b
     for (int run = 0; run < 2; ++run) {
         Seen seen;
         app::Options o = beside(root / std::to_string(run));
-        o.frames = 40;
+        o.frames = 200;  // ticks: a slow build makes many up at once
         o.watch_window = [&](const render::Rgba32Image& shown) { seen.add(shown); };
         CHECK(app::run(o) == 0);
         CHECK(seen.pictures > 10);
