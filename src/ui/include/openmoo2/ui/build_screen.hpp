@@ -342,7 +342,10 @@ private:
     bool drop_endless_ = false;
     BuildQueueEditor editor_;
 
-    bool covered_ = false;      // a window opened over this screen
+    bool covered_ = false;  // a window opened over this screen
+    // Classic: the notice about a ship that was not added is closing. The original goes on as if it had been: the
+    // picked line is put down, REPEAT BUILD leaves its marker (0xB1715, #2128).
+    bool let_go_ = false;
     bool refresh_due_ = false;  // BUY was answered: the colony is read anew
     BuildScreenState state_{};
     BuildButton held_ = BuildButton::none;  // the button the mouse went down on
