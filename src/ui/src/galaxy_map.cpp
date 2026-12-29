@@ -905,9 +905,15 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     art->frame_palette = (*frame_pic)->palette;
     art->frame = load(kBuffer0, kFrameEntry);
     art->turn_button = load(kBuffer0, kTurnPictureEntry);
-    art->run_button = respelled(art->turn_button, nullptr, button_word(ButtonWordKind::map_run));
+    Surface shown;  // for its colours
+    shown.set_palette(art->base_palette);
+    if (art->frame_palette) {
+        shown.apply(*art->frame_palette);
+    }
+    const formats::Vga6Palette colours = shown.palette();
+    art->run_button = respelled(art->turn_button, nullptr, button_word(ButtonWordKind::map_run), &colours);
     if (const auto down = assets.sprite(kBuffer0, kTurnPictureEntry, 1)) {
-        art->run_down = respelled(art->turn_button, *down, button_word(ButtonWordKind::map_run_held));
+        art->run_down = respelled(art->turn_button, *down, button_word(ButtonWordKind::map_run_held), &colours);
     }
     for (std::size_t k = 0; k < kMapButtons; ++k) {
         art->pressed[k] = pressed_picture(assets, kBuffer0, 1 + k);

@@ -189,19 +189,19 @@ std::size_t race_name_tier(std::string_view utf8, std::int32_t softness) {
 
 namespace {
 
-// The plate without what is only the soft edge of a letter: darker than the clean metal above and below it. The ends of
-// a button shine, so the metal at the left and right says nothing about the middle (#2431).
+// The plate without what is only the soft edge of a letter: darker than the way from the clean metal above it to that
+// below. The ends of a button shine, so the metal at the left and right says nothing about the middle (#2431).
 template <class Light>
 PixelImage without_soft_edges(const PixelImage& plate, const std::vector<bool>& clean, const Light& light) {
     PixelImage out = plate;
     const auto index = [&](std::int32_t x, std::int32_t y) {
         return static_cast<std::size_t>(y) * static_cast<std::size_t>(plate.size.w) + static_cast<std::size_t>(x);
     };
-    // The light of the next clean metal in the column; nothing up to the rim: none.
+    // The row of the next clean metal in the column; nothing up to the rim: none.
     const auto next = [&](std::int32_t x, std::int32_t y, std::int32_t step) -> std::optional<std::int32_t> {
         for (y += step; y >= 0 && y < plate.size.h; y += step) {
             if (clean[index(x, y)]) {
-                return light(plate.at(x, y));
+                return y;
             }
         }
         return std::nullopt;
@@ -213,7 +213,13 @@ PixelImage without_soft_edges(const PixelImage& plate, const std::vector<bool>& 
             }
             const auto above = next(x, y, -1);
             const auto below = next(x, y, 1);
-            if (above && below && light(plate.at(x, y)) < std::min(*above, *below)) {
+            if (!above || !below) {
+                continue;
+            }
+            const std::int32_t from = light(plate.at(x, *above));
+            const std::int32_t to = light(plate.at(x, *below));
+            const std::int32_t way = *below - *above;
+            if (light(plate.at(x, y)) * way < from * way + (to - from) * (y - *above)) {
                 out.set(x, y, PixelImage::kClear);
             }
         }
