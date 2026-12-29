@@ -105,7 +105,12 @@ cannot be told from a file of before, and S122 protects the picture of those pla
 
 **Two programs at once:** each writes only what it has changed itself, so changes of the other stay. The same setting changed in both: the last
 one counts. From the look at the file to the new one a program holds the folder (`core/folder_lock.hpp`, #1122), so two that write in the same
-moment do it one after the other, also two starts that find a file of an older version. Programs of before do not know that lock.
+moment do it one after the other, also two starts that find a file of an older version. The folder is that of the file which is written: a
+program that names a link and one that names its target hold the same one. Still held by another after three seconds, nothing is written and
+the next change tries again (#2223). Where the system can give no lock at all, the program writes without it. Programs of before do not know
+that lock.
+
+**Line ends:** Windows, Unix and old Mac ones count, also mixed in one file: a carriage return alone ends a line (#2223).
 
 ## Where it stands in the code
 
