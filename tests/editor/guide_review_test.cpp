@@ -75,7 +75,7 @@ TEST_CASE("guide: a campaign with the name of a device gets a folder that every 
 // A full disk: the folders are made, no file gets into them. Once this was a path too long for Windows, which the
 // program can use now (#2094).
 TEST_CASE("guide: a folder in which nothing can be written goes away again", "[editor][guide][review]") {
-    const fs::path root = test::unique_root("guide-full");
+    const fs::path root = test::unique_root("guide-disk-full");
     const auto work = new_work(root);
     REQUIRE(work->type(Work::Text::title, "t", "Mine").empty());
     const DiskFullAfter full{0};
@@ -85,6 +85,7 @@ TEST_CASE("guide: a folder in which nothing can be written goes away again", "[e
     }
     CHECK(fs::exists(root / "work"));
     CHECK(fs::is_empty(root / "work"));
+    fs::remove_all(root);
 }
 
 TEST_CASE("guide: less time than the way takes is no promise", "[editor][guide][review]") {
