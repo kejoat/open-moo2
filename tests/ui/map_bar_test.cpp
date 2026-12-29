@@ -341,6 +341,28 @@ TEST_CASE("long bar: the words about the new buttons", "[ui][galaxy][map_bar]") 
     }
 }
 
+TEST_CASE("long bar: the help of DESIGN promises no own ships where the game designs them (#2460)",
+          "[ui][galaxy][map_bar]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        const ui::BarButtonHelp own = ui::bar_button_help(BarButton::design, "Q", language);
+        const ui::BarButtonHelp game = ui::bar_button_help(BarButton::design, "Q", language, false);
+        const std::string promise = de ? "eigene Schiffe" : "your own ships";
+        CHECK(own.text.find(promise) != std::string::npos);
+        CHECK(game.text.find(promise) == std::string::npos);
+        CHECK(game.text.find(de ? "TACTICAL COMBAT aus" : "Tactical Combat is off") != std::string::npos);
+        CHECK(game.title == own.title);
+        // What follows, the key and the page of the settings, is the same.
+        const auto rest = [&](const std::string& text) {
+            return text.substr(text.find(de ? " Die Taste" : " The key"));
+        };
+        CHECK(rest(game.text) == rest(own.text));
+        // CODEX has nothing to do with it.
+        CHECK(ui::bar_button_help(BarButton::codex, "Q", language, false).text ==
+              ui::bar_button_help(BarButton::codex, "Q", language).text);
+    }
+}
+
 TEST_CASE("long bar: put together from the painted parts without a hole", "[ui][galaxy][map_bar]") {
     // A frame of even metal with a dark line at every joint; the button that is down is brighter.
     const auto metal = [](std::int32_t x, std::int32_t) {

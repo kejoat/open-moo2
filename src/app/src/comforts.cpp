@@ -937,6 +937,7 @@ void Comforts::tick() {
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;
         layer_.hide_tooltip();
+        look_at_design(top);
     }
     layer_.tick();
     if (!load_now_.empty()) {
