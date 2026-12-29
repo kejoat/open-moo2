@@ -41,7 +41,8 @@ struct ShipWindowArt {
 // The part of the box that takes a click on the name.
 inline constexpr render::Rect kShipNameField{0x106, 0x32, 0x67, 0x0C};
 
-// `typing` = the text of the name field while a name is typed, with the blinking line when `cursor`.
+// `typing` = the text of the name field while a name is typed, with the blinking line when `cursor`. `centred_name`:
+// the name in the middle of its dark field, and that in the middle of the box (Remake, #1888, #2430).
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
                       const std::optional<std::string>& typing = std::nullopt, bool cursor = false,
                       const TextEdit& edit = {}, bool centred_name = false);
@@ -58,7 +59,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { edit_.end_drag(); }
-    // Remake: the name stands in the middle of its window, as in a battle; Classic keeps the original's place (#1888).
+    // Remake: the name's field stands in the middle of the box and the name in its middle, on the map and in a battle;
+    // Classic keeps the original's places (#1888, #2430).
     void centre_name() noexcept { centred_name_ = true; }
     // The part of the box that takes a click on the name, where this window draws it.
     [[nodiscard]] render::Rect name_field() const noexcept;
@@ -112,10 +114,8 @@ private:
 };
 
 // The window of record `index` (0 = the planet) of a running battle, for its scan. The error says why there is none.
-[[nodiscard]] Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets,
-                                                                                const sim::TacticalState& state,
-                                                                                const sim::CombatRules& combat,
-                                                                                const sim::DesignRules& design,
-                                                                                int index, int fast_ships_bonus = 0);
+[[nodiscard]] Expected<std::unique_ptr<ShipWindowScreen>, std::string> battle_ship_window(
+    Assets& assets, const sim::TacticalState& state, const sim::CombatRules& combat, const sim::DesignRules& design,
+    int index, int fast_ships_bonus = 0);
 
 }  // namespace openmoo2::ui
