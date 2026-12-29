@@ -13,8 +13,8 @@
 
 namespace openmoo2::sim {
 
-// opt.diplomacy.small_technologies_less: below this part (one fourth) of the best an empire could begin to research a
-// technology is a small one, and then it counts this part for the mood.
+// opt.diplomacy.small_technologies_less: below this part (one fourth) of the middle one an empire could begin to
+// research a technology is a small one, and then it counts this part for the mood.
 inline constexpr int kSmallTechnologyShare = 4;
 
 inline constexpr int kPersonalityValues = 8;
