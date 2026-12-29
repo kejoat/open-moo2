@@ -512,9 +512,23 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
 
 namespace {
 
-// The first column of a centred text of that width in the Remake's window for the name, from the box.
-std::int32_t centred_start(std::int32_t width) {
-    return kCentredLeft + (kCentredRight + 1 - kCentredLeft - width) / 2;
+// The first column of a text in the middle of the Remake's window for the name, from the box. What is seen counts: the
+// space before the first letter and behind the last one is left out.
+std::int32_t centred_start(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text) {
+    std::int32_t before = 0;
+    std::int32_t behind = 0;
+    if (!text.empty()) {
+        const auto& glyphs = fonts.faces[style.font].glyphs;
+        const auto& first = glyphs[static_cast<unsigned char>(text.front())];
+        const auto& last = glyphs[static_cast<unsigned char>(text.back())];
+        if (!first.empty() && !last.empty()) {
+            before = std::ranges::min(first, {}, &render::GlyphPixel::x).x;
+            behind = render::text_width(fonts, style, text.substr(text.size() - 1)) - 1 -
+                     std::ranges::max(last, {}, &render::GlyphPixel::x).x;
+        }
+    }
+    const std::int32_t seen = render::text_width(fonts, style, text) - before - behind;
+    return kCentredLeft + (kCentredRight + 1 - kCentredLeft - seen) / 2 - before;
 }
 
 // Where the name starts: at the original's place, or (`centred`, the Remake) in the middle of its window. While it is
@@ -526,7 +540,7 @@ render::Point name_at(const render::FontSet& fonts, std::string_view name, bool 
     render::TextStyle style;
     style.font = 4;
     const TextWidth width = name_width(fonts, style);
-    std::int32_t x = kX + centred_start(width(name));
+    std::int32_t x = kX + centred_start(fonts, style, name);
     if (typing) {
         x = std::min(x, kX + kCentredRight - width(std::string{name} + "_"));
     }
@@ -580,7 +594,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     c.window(centred_name ? kCentredLeft : kNameLeft, 3, centred_name ? kCentredRight : kNameRight, 19);
     if (view.battle && centred_name) {
         const render::TextStyle heading = c.heading(4);
-        c.print(heading, centred_start(render::text_width(*art.fonts, heading, name_of(r))), 4, name_of(r));
+        c.print(heading, centred_start(*art.fonts, heading, name_of(r)), 4, name_of(r));
     } else if (view.battle) {
         c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
