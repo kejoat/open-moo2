@@ -2,25 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q145",
-			"when": "now",
-			"issue": 2426,
-			"title": "Which new boarding figures do you like?",
-			"asked": "2026-12-29",
-			"about": "The boarding figures of seven races were drawn again after your comments, three variants from each of three AI models. Pick one per race in the chooser file on your PC (local/tmp/cursors/race/choose.html), press Copy and paste the line into the note here. For the Remake only.",
-			"pictures": [
-				{ "title": "Six of the seven races", "note": "In each row first your two earlier attempts, then the nine new variants. The seventh race is only in the chooser file until you have picked.", "images": [
-					{ "file": "q145-1.webp", "label": "Boarding variants", "alt": "Six rows of eleven pixel art boarding figures", "width": 1290, "height": 1010 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "My picks, one per race", "means": "The line in the note says which figure each race gets." },
-				{ "key": "B", "name": "My suggestion", "means": "Row 1: Opus 1. Row 2: Astra 2. Row 3: Opus 1. Row 4: Opus 2. Row 5: Astra 1. Row 6: Opus 1. The seventh race, only in the chooser: Astra 2." }
-			],
-			"recommend": "A",
-			"why": "This is a matter of taste; the suggestion is only a quick start."
-		},
-		{
 			"id": "Q141",
 			"when": "now",
 			"issue": 2426,
@@ -41,6 +22,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S188", "issue": 2426, "date": "2026-12-29", "title": "Which new boarding figures do you like?", "decision": "Boarding figures: you picked one of the new variants for each of the seven races; the other six stay as reworked.", "effect": "These are the boarding figures of the new pointer sets. They are not in the game yet." },
 		{ "id": "S187", "issue": 2455, "date": "2026-12-29", "title": "Network play: the host sees only its own battles", "decision": "A: a battle opens at the computer that opened the game only when a person sitting there takes part.", "effect": "All computers are treated alike; it is built this way in step 5 (#2455)." },
 		{ "id": "S186", "issue": 2455, "date": "2026-12-29", "title": "Network play: the host may play for somebody who is gone", "decision": "A: yes, after a question that says that the other empire will be seen.", "effect": "The button appears only when somebody is gone. The one who comes back gets the seat again and reads in which turns somebody played for them (#2455)." },
 		{ "id": "S185", "issue": 2470, "date": "2026-12-29", "title": "The encyclopedia gets our own text, facts only", "decision": "A, facts only: numbers from the rules and a few plain sentences of our own for each technology, taken only from facts of the game, its data and official sources for the game itself; nothing assumed, nothing invented, nothing that is not canon.", "effect": "Remake only: technology pages get the numbers of the running rules and short sentences in our own words, each with a fact behind it that can be checked. No text is copied from the manual (#2470)." },
