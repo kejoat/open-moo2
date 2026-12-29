@@ -306,7 +306,7 @@ TEST_CASE("missing: a copy without a few files is ready, and the screen and the 
     CHECK(app::describe_entry(check, Language::english).find("Missing files: 1 (A05.LBX)") != std::string::npos);
     CHECK(app::describe_entry(check, Language::german).find("Fehlende Dateien: 1 (A05.LBX)") != std::string::npos);
     const auto noted = [](const c::ImportResult& r) {
-        return std::ranges::count(r.note_messages, std::string{"note-files-missing"}, &c::Message::key);
+        return std::ranges::count(r.note_messages, std::string{"note-files-missing-one"}, &c::Message::key);
     };
     c::ImportOptions io;
     io.source = root / "game";
@@ -339,7 +339,7 @@ TEST_CASE("missing: a copy without a file nobody can play without is refused, a 
     io.data_dir = root / "data";
     const c::ImportError refused = import_error(io, table);
     CHECK(refused.code() == "damaged-files");
-    CHECK(refused.message().key == "needed-files-missing");
+    CHECK(refused.message().key == "needed-files-missing-one");
     CHECK_FALSE(fs::exists(root / "data" / "A01.LBX"));
     // With a second copy that has it both the screen and the import go on.
     fx::write_file(root / "other" / needed, big_content(30));
@@ -536,6 +536,11 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"note-leftover-stays", {"P1"}},
         {"note-files-missing", {"5", "A.LBX, B.LBX"}},
         {"note-damaged-kept", {"A.LBX"}},
+        // One file has sentences of its own; they need no number.
+        {"damaged-files-one", {"P1", "", "A.LBX"}},
+        {"needed-files-missing-one", {"P1", "", "A.LBX"}},
+        {"note-files-missing-one", {"", "A.LBX"}},
+        {"en-texts-ok-from-one", {"", "P1"}},
         {"note-patched", {"old edition", "the patch", "27"}},
         {"note-patched-other-texts", {}},
         {"note-patched-english-old", {}},
@@ -853,6 +858,64 @@ TEST_CASE("import texts: an official patch is recognised but never ready on its 
         CHECK(app::entry_status(patch, language) == (language == Language::german ? "Patch" : "patch"));
         CHECK(app::describe_entry(patch, language)
                   .find(language == Language::german ? "Er ist kein Spiel" : "It is not a game") != std::string::npos);
+    }
+}
+
+TEST_CASE("import texts: one file has its own sentences, never a number with brackets", "[app][import]") {
+    // A copy with 1 or 2 files that are damaged, missing but needed, only different, or too many to go without.
+    enum class Fault { damaged, needed, differs, incomplete };
+    for (const Fault fault : {Fault::damaged, Fault::needed, Fault::differs, Fault::incomplete}) {
+        for (const std::size_t n : {std::size_t{1}, std::size_t{2}}) {
+            c::SourceCheck check;
+            check.readable = true;
+            check.detection.match = fault == Fault::incomplete ? c::Match::incomplete : c::Match::close;
+            check.detection.edition_label = "the edition";
+            for (std::size_t i = 0; i < n; ++i) {
+                const std::string name = i == 0 ? "A01.LBX" : "A02.LBX";
+                if (fault == Fault::damaged || fault == Fault::needed) {
+                    c::DamagedFile file;
+                    file.name = name;
+                    file.code = fault == Fault::needed ? std::string{c::kFileMissing} : "too-short";
+                    check.detection.damaged.push_back(file);
+                } else if (fault == Fault::incomplete) {
+                    check.missing.push_back(name);
+                }
+            }
+            if (fault == Fault::differs) {
+                c::ProfileScore score;
+                score.different = n;
+                check.detection.scores = {score};
+            }
+            const std::string english = app::describe_entry(check, Language::english);
+            const std::string german = app::describe_entry(check, Language::german);
+            INFO(english);
+            INFO(german);
+            CHECK(english.find("(s)") == std::string::npos);
+            CHECK(german.find("(en)") == std::string::npos);
+            const bool one = n == 1;
+            const auto says = [](const std::string& text, std::string_view words) {
+                return text.find(words) != std::string::npos;
+            };
+            switch (fault) {
+                case Fault::damaged:
+                    CHECK(says(english, one ? "but one file is damaged" : "but 2 files are damaged"));
+                    CHECK(says(german, one ? "aber eine Datei ist beschädigt" : "aber 2 Dateien sind beschädigt"));
+                    CHECK(says(english, one ? "has this file in good order" : "has these files in good order"));
+                    break;
+                case Fault::needed:
+                    CHECK(says(english, one ? "but one file is missing" : "but 2 files are missing"));
+                    CHECK(says(german, one ? "aber eine Datei fehlt" : "aber 2 Dateien fehlen"));
+                    break;
+                case Fault::differs:
+                    CHECK(says(english, one ? "one file differs or is extra" : "2 files differ or are extra"));
+                    CHECK(says(german, one ? "Eine Datei weicht ab" : "2 Dateien weichen ab"));
+                    break;
+                case Fault::incomplete:
+                    CHECK(says(english, one ? "but one file is missing" : "but 2 files are missing"));
+                    CHECK(says(german, one ? "aber eine Datei fehlt" : "aber 2 Dateien fehlen"));
+                    break;
+            }
+        }
     }
 }
 

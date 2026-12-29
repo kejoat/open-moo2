@@ -568,6 +568,11 @@ TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options
             CHECK(rule_choice_of(d->id) == &c);
         }
     }
+    // The explanation calls the original's way by the name the row shows.
+    const RuleChoice* const each = rule_choice_of("opt.research.repeat_each_tech");
+    REQUIRE(each != nullptr);
+    CHECK(each->help_en.starts_with("Off, as in the original:"));
+    CHECK(each->help_de.starts_with("Aus, wie im Original:"));
     const RuleChoice* const choice = rule_choice_of(all);
     REQUIRE(choice != nullptr);
     CHECK(rule_choice_of("") == nullptr);

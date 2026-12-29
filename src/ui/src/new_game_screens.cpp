@@ -2598,10 +2598,11 @@ std::string CustomRaceScreen::too_much_given_back() const {
     if (limit == sim::kCustomRacePenaltyLimit) {
         return art_->refusals[1];
     }
+    const bool one = limit == 1;
     return render::utf8_to_font_text(
         language_ == Language::german
-            ? std::format("In dieser Kampagne geben Schwächen höchstens {} Punkte zurück.", limit)
-            : std::format("In this campaign weak sides give back {} picks at most.", limit));
+            ? std::format("In dieser Kampagne geben Schwächen höchstens {} {} zurück.", limit, one ? "Pick" : "Picks")
+            : std::format("In this campaign weak sides give back {} {} at most.", limit, one ? "pick" : "picks"));
 }
 
 void CustomRaceScreen::refuse(std::string text, const sim::CustomRace& shown) {
