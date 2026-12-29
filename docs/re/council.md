@@ -68,7 +68,7 @@ When it convenes `next_turn` becomes turn + 25 (stored after the meeting returns
      pass runs at once. Then `chosen` ends the trade, research and tribute agreements with the human, breaks the pact and declares war on him
      (the diplomacy routines 0x519AC, 0x5175B, 0x51C02, 0x5138E, 0x51078, [`diplomacy.md`](diplomacy.md) section 4). The game goes on with
      `session` 2 or 3 (mode 3 = total war between all pairs from the next diplomacy step on, section 7).
-   * closing the dialog differently changes nothing.
+   * Closing the dialog differently (a function key) changes nothing: `session` stays 2 or 3 and the game goes on (*live* 2026-12-29: [`council-screens.md`](council-screens.md) section 6).
 
 *Live case 1* (headless, a start save moved to turn 30, one code byte pair changed so that the stars condition holds, random state pinned):
 five empires, every empire 1 vote (population 8), human = candidate A, AI voters abstained, candidate B voted for itself, the human voted for

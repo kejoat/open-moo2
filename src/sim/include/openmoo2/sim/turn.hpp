@@ -166,7 +166,7 @@ struct TurnEffect {
 
 // The human's decisions at a galactic council (docs/re/council.md section 3): `vote` 0 the first candidate, 1 the
 // second, 2 abstain (the original's three menu entries); `answer` 0 accept the ruling when a candidate wins, 1 refuse
-// it.
+// it, 2 leave without an answer (a function key in Classic: the election stands, nothing of a refusal happens).
 struct CouncilPlan {
     int vote = 0;
     int answer = 0;
