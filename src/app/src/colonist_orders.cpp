@@ -23,6 +23,10 @@
 #include "translated_sentences.hpp"
 
 namespace openmoo2::app {
+
+bool trip_report_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.trip_report");
+}
 namespace {
 
 using Done = ui::ColoniesListScreen::ColonistHandlers::Done;
@@ -276,8 +280,7 @@ private:
             }
             // The original tells the turns and the blockade of the colonist it tested last. Of a refused one it has
             // neither: "0 turns". fix.ui.trip_report: those of the last one who left (#1476).
-            const sim::SettleStep& trip =
-                rule_option_on(*session_, "fix.ui.trip_report") ? plan_.steps[at_ - 1] : last_;
+            const sim::SettleStep& trip = trip_report_fixed(*session_) ? plan_.steps[at_ - 1] : last_;
             report = boxes_->text(kReport, sent, std::string_view{name}, std::string_view{from}, std::string_view{to},
                                   std::int32_t{trip.turns});
             if (trip.target_blockaded) {
