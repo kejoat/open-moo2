@@ -74,24 +74,26 @@ std::uint32_t take_character(std::string_view utf8, std::size_t& i) noexcept {
     return c;
 }
 
-// The umlaut out of its base letter and two dots of their own, as some systems write it; else 0.
-std::uint32_t with_dots(std::uint32_t base) noexcept {
-    switch (base) {
-        case 'A':
-            return 0xC4;
-        case 'O':
-            return 0xD6;
-        case 'U':
-            return 0xDC;
-        case 'a':
-            return 0xE4;
-        case 'o':
-            return 0xF6;
-        case 'u':
-            return 0xFC;
-        default:
-            return 0;
+// The Latin-1 letter out of its base letter and an accent of its own, as some systems write it; else 0.
+std::uint32_t with_accent(std::uint32_t base, std::uint32_t accent) noexcept {
+    struct Letters {
+        std::uint32_t accent;
+        std::string_view bases;              // capitals; the small letter stands 0x20 further on
+        std::array<std::uint32_t, 5> codes;  // one for each of them
+    };
+    constexpr std::array<Letters, 6> kAccents{{{0x300, "AEIOU", {0xC0, 0xC8, 0xCC, 0xD2, 0xD9}},
+                                               {0x301, "AEIOU", {0xC1, 0xC9, 0xCD, 0xD3, 0xDA}},
+                                               {0x302, "AEIOU", {0xC2, 0xCA, 0xCE, 0xD4, 0xDB}},
+                                               {0x303, "ANO", {0xC3, 0xD1, 0xD5}},
+                                               {0x308, "AEIOU", {0xC4, 0xCB, 0xCF, 0xD6, 0xDC}},
+                                               {0x327, "C", {0xC7}}}};
+    const auto row = std::ranges::find(kAccents, accent, &Letters::accent);
+    const std::uint32_t small = base >= 'a' && base <= 'z' ? 0x20 : 0;
+    if (row == kAccents.end() || base - small < 'A' || base - small > 'Z') {
+        return 0;
     }
+    const std::size_t at = row->bases.find(static_cast<char>(base - small));
+    return at == std::string_view::npos ? 0 : row->codes.at(at) + small;
 }
 
 constexpr bool blank(char c) noexcept {
@@ -177,7 +179,9 @@ std::string text_sign(std::uint32_t character, TextSigns signs) {
             return std::string(1, letter->sign);
         }
     }
-    if (std::ranges::find(kUmlauts, c) != kUmlauts.end()) {
+    // With French, Spanish and Italian data an umlaut of a name becomes the plain letter below, as any other accent.
+    const bool plain = !is_utf8_text(signs) && !letters.empty();
+    if (!plain && std::ranges::find(kUmlauts, c) != kUmlauts.end()) {
         std::string out;
         if (is_utf8_text(signs)) {
             append_utf8(out, c);
@@ -190,6 +194,7 @@ std::string text_sign(std::uint32_t character, TextSigns signs) {
     const std::uint32_t last = signs == TextSigns::original ? 0x7E : 0x7D;
     if (c < ' ' || c > last || (c == '_' && !is_utf8_text(signs)) ||
         (c == '|' && !is_utf8_text(signs) && signs != TextSigns::original) ||
+        (c == '&' && signs == TextSigns::spanish) ||  // its fonts draw an i there, which no word uses
         std::ranges::find(letters, static_cast<char>(c), &render::FontLetter::sign) != letters.end()) {
         return {};
     }
@@ -203,10 +208,10 @@ std::string pasted_text(std::string_view utf8, TextSigns signs, bool lines) {
     bool gap = false;        // a line break that is a blank here, written only between two signs
     for (std::size_t i = 0; i < utf8.size();) {
         const std::uint32_t c = take_character(utf8, i);
-        if (c == 0x308 && with_dots(base) != 0) {
-            if (const std::string umlaut = text_sign(with_dots(base), signs); !umlaut.empty()) {
+        if (const std::uint32_t letter = with_accent(base, c); letter != 0) {
+            if (const std::string sign = text_sign(letter, signs); !sign.empty()) {
                 out.pop_back();
-                out += umlaut;
+                out += sign;
             }
             base = 0;
             continue;

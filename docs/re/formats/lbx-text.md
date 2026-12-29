@@ -257,7 +257,7 @@ sharp s; the remake takes the fonts, blend colours and palettes of the data's la
 | `\|` | u circumflex | n tilde | o grave |
 | `}` | u grave | o acute | u grave |
 
-An empty place keeps its ASCII look. The viewer
+An empty place keeps its ASCII look: in fonts 2, 3 and 4 no other code from 0x21 to 0x7E differs from the English set (*verified* 2026-12-29, glyph by glyph). The viewer
 (issue #72) draws a text archive with the font of its language (`ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`, `GER_HELP` and the like
 -> `FONTSG.LBX`, else `FONTS.LBX`), font number 1, and shows the codes below 0x20, 0x80 and up as tokens in its own font.
 
