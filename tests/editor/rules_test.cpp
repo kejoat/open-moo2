@@ -773,6 +773,34 @@ TEST_CASE("rules: a scene of another map does not hold the places of this one", 
     CHECK(parts(*talking, "places") == places);
 }
 
+// The same for the page of the simple view, which has a way of its own: a goal that goes takes its place along.
+TEST_CASE("rules: in the plan of a map only a scene it shows holds the place of a goal that goes", "[editor][rules]") {
+    for (const bool shown_here : {true, false}) {
+        INFO("the map of the goal shows the scene: " << shown_here);
+        const auto base = new_work();
+        const Work::Did added = base->add_station("add", StationKind::map, "map");
+        REQUIRE(added.fault.en.empty());
+        REQUIRE(base->show_map(kMap));
+        Plan plan = base->plan();
+        plan.tasks.push_back(*new_task(Card::settle, plan, base->galaxy(), false));
+        REQUIRE(base->change("goal", plan).empty());
+        const std::string id = base->plan().tasks.back().place;
+        const auto work = with_answer(*base, json(R"({"do": "reveal_star", "place": ")" + id + R"("})"));
+        if (!shown_here) {
+            take_out(*work, 0);
+            REQUIRE(work->change_rules("s", added.station,
+                                       [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); })
+                        .fault.en.empty());
+        }
+        const std::size_t places = parts(*work, "places");
+        REQUIRE(work->show_map(kMap));
+        plan = work->plan();
+        plan.tasks.pop_back();
+        REQUIRE(work->change("goal", plan).empty());
+        CHECK(parts(*work, "places") == places - (shown_here ? 0U : 1U));
+    }
+}
+
 TEST_CASE("rules: an event that wins the map is enough for a victory, a goal there must be", "[editor][rules]") {
     const auto work = new_work();
     Plan to = work->plan();
