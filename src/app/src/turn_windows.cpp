@@ -733,26 +733,33 @@ Window idle_colony_window(Session& session) {
 }
 
 // Check 14: the colony screen asks what to do with the conquered people (it opens with the question, #264). A colony
-// whose question stays open when its screen was left is not shown again (as with an empty queue above).
+// whose question stays open when its screen was left is not shown again (as with an empty queue above). One whose
+// screen cannot be shown keeps nobody from asking about the next.
 Window conquered_window(Session& session) {
-    const auto state = open_reports(session);
-    const auto colony = state ? sim::next_conquered_colony(*state, session.viewer) : std::nullopt;
-    if (!colony) {
-        return std::nullopt;
+    constexpr const char* kWhat = "colony with conquered people";
+    constexpr int kFate = 0x12F, kCitizens = 3;
+    auto state = open_reports(session);
+    bool lost_one = false;
+    while (const auto colony = state ? sim::next_conquered_colony(*state, session.viewer) : std::nullopt) {
+        if (session.idle_colony_shown == *colony) {
+            return skip(kWhat, std::format("colony {} was shown", *colony));
+        }
+        auto screen = open_colony_screen(session, *colony);
+        if (screen) {
+            session.idle_colony_shown = *colony;
+            return ui::Transition::push(std::move(*screen));
+        }
+        if (hold_question(session, screen.error())) {
+            return std::nullopt;
+        }
+        (void)skip(kWhat, screen.error());
+        lost_one = true;
+        state->colonies.w8(*colony, kFate, kCitizens);  // in this copy only: the next one is asked
     }
-    if (session.idle_colony_shown == *colony) {
-        return skip("colony with conquered people", std::format("colony {} was shown", *colony));
-    }
-    auto screen = open_colony_screen(session, *colony);
-    if (!screen && hold_question(session, screen.error())) {
-        return std::nullopt;
-    }
-    session.idle_colony_shown = *colony;
-    if (!screen) {
+    if (lost_one) {
         session.undo.answered_again();  // it cannot be asked: TURN does not wait for it for ever
-        return skip("colony with conquered people", screen.error());
     }
-    return ui::Transition::push(std::move(*screen));
+    return std::nullopt;
 }
 
 bool research_choice_waits(const Session& session) {
