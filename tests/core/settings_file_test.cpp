@@ -374,6 +374,10 @@ TEST_CASE("settings file: a file of this form without the notice's setting does 
     REQUIRE_FALSE(has(text, "data_language_told ="));
     CHECK_FALSE(parse_config(text).config.comfort.data_language_told);
     CHECK(has(brought_up_to_date(text), "\ndata_language_told = false\n"));
+    // Who deletes only the line gets the default again: the explanation names the setting.
+    const std::string deleted = replaced(format_config({}), "\n#data_language_told = true\n", "\n");
+    CHECK(parse_config(deleted).config.comfort.data_language_told);
+    CHECK(has(brought_up_to_date(deleted), "\n#data_language_told = true\n"));
     // A new player's file has the line, and the player's own line counts.
     CHECK(parse_config(format_config({})).config.comfort.data_language_told);
     CHECK(parse_config(text + "data_language_told = true\n").config.comfort.data_language_told);
