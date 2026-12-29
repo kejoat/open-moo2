@@ -307,7 +307,10 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
     for (Site& s : to.places) {
         const auto at = static_cast<std::size_t>(s.star);
         const bool home = s.star >= 0 && at < before.stars.size() && before.stars[at].home >= 0;
-        if (other && (home || !same_star(before, now, s.star) || std::ranges::find(taken, s.star) != taken.end())) {
+        // An ordinary place leaves a star where somebody lives now: a home has a place of its own.
+        const bool lived_in = s.star >= 0 && at < now.stars.size() && now.stars[at].home >= 0;
+        if (other &&
+            (home || lived_in || !same_star(before, now, s.star) || std::ranges::find(taken, s.star) != taken.end())) {
             s.star = std::max(star_like(before, now, s.star, seat_after(from, to, before, s.star), taken), 0);
         }
         taken.push_back(s.star);

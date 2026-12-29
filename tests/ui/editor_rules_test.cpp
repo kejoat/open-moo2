@@ -475,6 +475,18 @@ TEST_CASE("editor, goals and events: what the simple view cannot change is close
     CHECK_FALSE(d.shows(kDropField));
     d.fields.click(star_map_at(work.galaxy(), d.at(kMap).rect, 11));
     CHECK(work.document().steps() == steps);
+    // With the keys the sentence says the same, and the keys stay at the word.
+    const int field = d.field(word("place"));
+    d.to(field);
+    d.fields.key(Key::enter);
+    CHECK(d.page->focus() == field);
+    // A list opened in the extended view goes when the simple one comes back.
+    d.hit(kExtended);
+    d.hit(d.field(word("place")));
+    d.hit(kOpenList);
+    REQUIRE(d.page->where().open == RulesPlace::Open::value);
+    d.hit(kExtended);
+    CHECK(d.page->where().open == RulesPlace::Open::none);
     // A number for each level: only the way back to one number.
     change([&](const editor::RuleEdit& e) { return e.set_levels(when, *colonies.slot("count"), true); });
     d.hit(d.field(word("count")));

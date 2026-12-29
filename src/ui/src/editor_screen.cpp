@@ -582,24 +582,36 @@ void EditorScreen::tell(std::string text) {
     note_ticks_ = note_.empty() ? 0 : kNoteTicks;
 }
 
-void EditorScreen::change(Bilingual step, editor::Plan to) {
+void EditorScreen::change(Bilingual step, editor::Plan to, std::string of_places) {
     leave_anyway_ = play_anyway_ = false;  // new work: the warning that it is not saved counts anew
     tell({});
     const std::vector<editor::Task> before = plan().tasks;
+    const std::vector<editor::Site> places_before = plan().places;
     if (std::string fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
         tell(std::move(fault));
         return;
     }
+    // A place of an event that is at another star now is said on every page: its map may be out of sight.
+    const bool moved = std::ranges::any_of(places_before, [&](const editor::Site& was) {
+        const auto now = std::ranges::find(plan().places, was.id, &editor::Site::id);
+        return now != plan().places.end() && now->star != was.star;
+    });
+    if (of_places.empty() && moved) {
+        of_places = say({"A place of an event is at another star now.",
+                         "Ein Ort eines Ereignisses liegt jetzt an einem anderen Stern."});
+    }
+    tell(of_places);
     // Another galaxy: a star the author chose may not be there any more.
     for (const editor::Task& t : before) {
         const auto now = std::ranges::find(plan().tasks, t.id, &editor::Task::id);
         if (t.card == Card::settle && now != plan().tasks.end() && now->card == Card::settle && now->star != t.star &&
             place_->page != EditorPage::tasks && !console_) {
-            tell(std::format("{} \"{}\".",
-                             say({"In this galaxy there is another star for",
-                                  "In dieser Galaxie gibt es "
-                                  "einen anderen Stern für"}),
-                             t.name));
+            const std::string goal = std::format("{} \"{}\".",
+                                                 say({"In this galaxy there is another star for",
+                                                      "In dieser Galaxie gibt es "
+                                                      "einen anderen Stern für"}),
+                                                 t.name);
+            tell(of_places.empty() ? goal : std::format("{} {}", goal, of_places));
             return;
         }
     }
@@ -979,11 +991,10 @@ Transition EditorScreen::press(int id) {
                 to.rivals.erase(to.rivals.begin() + static_cast<std::ptrdiff_t>(place_->seat - 1));
                 const std::size_t left = to.rivals.size();
                 place_->seat = std::min(place_->seat, left);
-                change({"one opponent less", "ein Gegner weniger"}, std::move(to));
-                if (at_home && plan().rivals.size() == left) {
-                    tell(say({"A place at the home of this opponent is an ordinary star now.",
-                              "Ein Ort an der Heimat dieses Gegners ist jetzt ein gewöhnlicher Stern."}));
-                }
+                change({"one opponent less", "ein Gegner weniger"}, std::move(to),
+                       at_home ? say({"A place at the home of this opponent is an ordinary star now.",
+                                      "Ein Ort an der Heimat dieses Gegners ist jetzt ein gewöhnlicher Stern."})
+                               : std::string{});
                 put_focus(kSeat + static_cast<int>(place_->seat));
             }
             return Transition::stay();

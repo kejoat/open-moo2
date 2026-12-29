@@ -281,7 +281,8 @@ on every map, also on one made by hand.
   condition and effect, groups (*all*, *one*, *at least so many*), *not*, hidden goals, points, own words, numbers for each level, shares of what there was at the start, repeating, the order, defeats, and what is there at the start.
 - **What belongs together stays together.** Ships with a name, something to remember, another end of the map and ready-made kinds of ships are made where they are needed, and they go with the last one that names them, as long as no text, no script and no other
   station speaks of them. Another end gets a way on the chart, which begins where a victory leads. Giving something another name renames it everywhere.
-- **Another galaxy** takes all places along: a home stays a home, any other place goes to the nearest star at the same place of the picture. An opponent of whom an event speaks cannot be taken away; a sentence says why.
+- **Another galaxy** takes all places along: a home stays the home of the same empire, any other place stays or goes to the nearest star at the same place of the picture where nobody lives. The same holds when the opponents change. A place at the home of a removed
+  opponent becomes an ordinary star; a sentence says when a place has moved. An opponent of whom an event speaks cannot be taken away; a sentence says why.
 - **Made by hand** is what no form knows (`only_if`, answers of the start, one of several buildings, a part of a newer version): a line of its own in another colour, which stays word for word and can only be taken out or moved.
 - **One truth:** two tests change hundreds of maps in thousands of steps, also as a slip in a text program would, and hold each time that the editor and the game's reader agree whether the map can be played, that the document takes every step that is offered,
   and that undoing it gives the same bytes. What speaks of something that is gone is told at its place, with TAKE IT OUT.

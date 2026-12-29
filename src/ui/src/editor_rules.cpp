@@ -1236,6 +1236,12 @@ Transition MapRulesScreen::press(int id) {
             if (p.open != Open::none && p.open != Open::value) {
                 open_rows(p.open == Open::defeat || p.open == Open::start ? Open::goal : p.open);
                 put_focus(kExtended);
+            } else if (p.open == Open::value) {
+                // A list that would change what the simple view cannot is closed with the extended view.
+                if (const Field open = open_field(); !p.extended && open.slot != nullptr && !field_is_simple(open)) {
+                    close_rows();
+                    put_focus(kExtended);
+                }
             }
             keep_in_sight();
             return Transition::stay();
@@ -1700,7 +1706,7 @@ Transition MapRulesScreen::key(const InputEvent& e) {
                 if (number && place_->focus >= kRuleField && (place_->rules.extended || field_is_simple(f))) {
                     put_focus(kMore);
                 } else if (f.slot != nullptr && f.slot->kind == SlotKind::place && place_->focus >= kRuleField &&
-                           galaxy() != nullptr) {
+                           galaxy() != nullptr && (place_->rules.extended || field_is_simple(f))) {
                     put_focus(kMap);
                 }
             } else if (at->id >= kHandle) {
