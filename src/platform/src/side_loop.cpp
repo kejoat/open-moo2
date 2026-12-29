@@ -48,15 +48,17 @@ void SideLoop::serve_calls(Lock& lock) {
 
 // The loop's thread does what the window's asks for.
 void SideLoop::answer(Lock& lock) {
-    if (asked_ == nullptr) {
+    if (!asked_) {
         return;
     }
-    Call* const call = std::exchange(asked_, nullptr);
+    const std::shared_ptr<Asked> asked = std::exchange(asked_, nullptr);
+    urgent_ = false;
+    asked->begun = true;
     lock.unlock();
-    std::exception_ptr thrown = carry_out(*call->work);
+    std::exception_ptr thrown = carry_out(asked->work);
     lock.lock();
-    call->thrown = std::move(thrown);
-    call->done = true;
+    asked->thrown = std::move(thrown);
+    asked->done = true;
     to_window_.notify_all();
 }
 
@@ -70,7 +72,7 @@ void SideLoop::call(const Work& work, bool answers) {
     calls_.push_back(&mine);
     to_window_.notify_all();
     for (;;) {
-        to_loop_.wait(lock, [&] { return mine.done || (answers && asked_ != nullptr); });
+        to_loop_.wait(lock, [&] { return mine.done || (asked_ && (answers || urgent_)); });
         if (mine.done) {
             break;
         }
@@ -85,27 +87,54 @@ void SideLoop::hand_over(const Work& fill) {
     {
         Lock lock(mutex_);
         for (;;) {
-            to_loop_.wait(lock, [&] { return !full_ || failed_ != nullptr || asked_ != nullptr; });
+            to_loop_.wait(lock, [&] { return (!full_ && !read_now_) || failed_ != nullptr || asked_; });
             answer(lock);
             if (failed_ != nullptr) {
                 std::rethrow_exception(failed_);
             }
-            if (!full_) {
+            if (!full_ && !read_now_) {
                 break;
             }
         }
+        filled_now_ = true;
     }
-    fill();  // the window's thread does not touch an empty place
-    const std::scoped_lock lock(mutex_);
-    full_ = true;
-    to_window_.notify_all();
+    const std::exception_ptr thrown = carry_out(fill);  // the window's thread does not touch the place meanwhile
+    {
+        const std::scoped_lock lock(mutex_);
+        filled_now_ = false;
+        full_ = thrown == nullptr;
+        to_window_.notify_all();
+    }
+    if (thrown) {
+        std::rethrow_exception(thrown);
+    }
+}
+
+bool SideLoop::read_again(const Work& read) {
+    {
+        const std::scoped_lock lock(mutex_);
+        if (filled_now_) {
+            return false;
+        }
+        read_now_ = true;
+    }
+    const std::exception_ptr thrown = carry_out(read);
+    {
+        const std::scoped_lock lock(mutex_);
+        read_now_ = false;
+        to_loop_.notify_all();
+    }
+    if (thrown) {
+        std::rethrow_exception(thrown);
+    }
+    return true;
 }
 
 void SideLoop::await_picture() {
     Lock lock(mutex_);
     const std::uint64_t before = shown_;
     while (shown_ == before && failed_ == nullptr) {
-        to_loop_.wait(lock, [&] { return shown_ != before || failed_ != nullptr || asked_ != nullptr; });
+        to_loop_.wait(lock, [&] { return shown_ != before || failed_ != nullptr || asked_; });
         answer(lock);
     }
     if (failed_ != nullptr) {
@@ -113,29 +142,43 @@ void SideLoop::await_picture() {
     }
 }
 
-void SideLoop::ask_loop(const Work& work) {
-    Call mine{.work = &work};
+bool SideLoop::ask_loop(Work work, std::chrono::milliseconds patience, std::chrono::milliseconds most) {
+    const auto mine = std::make_shared<Asked>();
+    mine->work = std::move(work);
+    const Clock::time_point start = Clock::now();
     Lock lock(mutex_);
     if (!running_ || ended_) {
         lock.unlock();
-        work();
-        return;
+        mine->work();
+        return true;
     }
-    asked_ = &mine;
+    asked_ = mine;
+    urgent_ = false;
     to_loop_.notify_all();
-    while (!mine.done && !ended_) {
-        to_window_.wait(lock, [&] { return mine.done || ended_ || !calls_.empty(); });
+    const auto wake = [&] { return mine->done || ended_ || !calls_.empty(); };
+    while (!mine->done && !ended_) {
+        if (mine->begun) {  // it works on it: that is waited for in any case
+            to_window_.wait(lock, wake);
+        } else if (!to_window_.wait_until(lock, start + (urgent_ ? most : patience), wake) && !mine->begun) {
+            if (urgent_) {
+                OPENMOO2_LOG_WARN("platform", "the game's loop does not answer for {} ms", most.count());
+                return false;
+            }
+            urgent_ = true;
+            to_loop_.notify_all();
+        }
         serve_calls(lock);
     }
-    if (!mine.done) {  // the loop has ended before it saw it: nobody else works on anything now
+    if (!mine->done) {  // the loop has ended before it saw it: nobody else works on anything now
         asked_ = nullptr;
         lock.unlock();
-        work();
-        return;
+        mine->work();
+        return true;
     }
-    if (mine.thrown) {
-        std::rethrow_exception(mine.thrown);
+    if (mine->thrown) {
+        std::rethrow_exception(mine->thrown);
     }
+    return true;
 }
 
 // The window's thread, until the loop has ended.
@@ -188,7 +231,8 @@ bool SideLoop::run(const Work& loop, const Window& window) {
         const std::scoped_lock lock(mutex_);
         window_thread_ = std::this_thread::get_id();
         running_ = true;
-        ended_ = full_ = false;
+        ended_ = full_ = filled_now_ = urgent_ = false;
+        asked_ = nullptr;
         failed_ = nullptr;
     }
     std::thread thread;
@@ -224,6 +268,14 @@ bool SideLoop::run(const Work& loop, const Window& window) {
         }
     }
     thread.join();
+    std::shared_ptr<Asked> late;  // asked for, but the loop never came by: done now, nobody else works on anything
+    {
+        const std::scoped_lock lock(mutex_);
+        late = std::exchange(asked_, nullptr);
+    }
+    if (late) {
+        static_cast<void>(carry_out(late->work));
+    }
     {
         const std::scoped_lock lock(mutex_);
         running_ = false;
