@@ -95,6 +95,9 @@ std::string counted_data_number(const Session& session) {
 
 std::vector<ListedPart> listed_mods(const ModShelf& shelf) {
     std::vector<ListedPart> out;
+    if (!shelf.fault.en.empty()) {
+        return out;  // together they cannot be used, so none counts (#2157)
+    }
     for (std::size_t n = 0; n < shelf.files.size() && n < shelf.on.size(); ++n) {
         // One that does not count, such as a second version of a mod, is no difference between two players (#2157).
         if (shelf.on[n] && (n >= shelf.left_out.size() || shelf.left_out[n].en.empty())) {
