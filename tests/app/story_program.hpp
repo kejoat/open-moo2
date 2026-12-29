@@ -7,10 +7,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -27,10 +29,23 @@
 
 namespace openmoo2::test {
 
-inline std::shared_ptr<const campaign::Package> sample_campaign(const std::string& folder = "three-endings") {
+// In a file of a sample the first `before` becomes `after`.
+struct Replaced {
+    std::string file, before, after;
+};
+inline std::shared_ptr<const campaign::Package> sample_campaign(const std::string& folder = "three-endings",
+                                                                const std::vector<Replaced>& changes = {}) {
     auto files =
         campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format" / folder);
     REQUIRE(files.has_value());
+    for (const Replaced& change : changes) {
+        const auto file = std::ranges::find_if(files->files, [&](const auto& f) { return f.first == change.file; });
+        REQUIRE(file != files->files.end());
+        const std::size_t at = file->second.find(change.before);
+        INFO(change.file << ": " << change.before);
+        REQUIRE(at != std::string::npos);
+        file->second.replace(at, change.before.size(), change.after);
+    }
     auto package = campaign::open_package(std::move(*files));
     INFO((package ? std::string{} : campaign::sentences_of(package.error())));
     REQUIRE(package.has_value());
@@ -134,10 +149,15 @@ struct StoryProgram {
     }
     // The running map ends so, and its end is shown as after the last turn.
     void end_map(const std::string& result, bool chest = false) {
+        end_map_as([&](sim::MissionState& state) {
+            state.result = result;
+            state.variables[1] = chest ? 1 : state.variables[1];
+        });
+    }
+    void end_map_as(const std::function<void(sim::MissionState&)>& end) {
         REQUIRE(session.campaign);
         auto game = std::make_shared<app::CampaignGame>(*session.campaign);
-        game->state.result = result;
-        game->state.variables[1] = chest ? 1 : game->state.variables[1];
+        end(game->state);
         session.campaign = game;
         auto map = app::build_galaxy_map(session, "test");
         REQUIRE(map.has_value());

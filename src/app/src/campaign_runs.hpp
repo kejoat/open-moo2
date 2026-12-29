@@ -48,9 +48,11 @@ struct UnreadRun {
 
 // The names of the running map for the story behind it; none when `run` does not come from there.
 [[nodiscard]] campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& run);
-// The same as a game that holds nothing but names, for the words of the story (Session::story_names).
+// The stardate x 10 of the story at a station: the end of the map before it, as the rules count it.
+[[nodiscard]] std::uint32_t date_behind(const campaign::Package& package, const campaign::Run& run);
+// The names as a game that holds nothing else but the date, for the words of the story (Session::story_names).
 [[nodiscard]] std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names,
-                                                                  const std::string& ruler);
+                                                                  const std::string& ruler, std::uint32_t stardate_x10);
 
 struct StationNote {
     bool go = true;       // he stands there now; false = a mere look at an old save, which moves nothing
@@ -83,6 +85,7 @@ struct SaveOfRun {
     WrittenAt written{};
     std::int64_t attempt = 0;
     std::int64_t stardate = 0;  // x 10
+    int date_shift = 0;         // what its map adds to it when it is shown
 };
 [[nodiscard]] std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunFile& run,
                                                   bool patient = false);
