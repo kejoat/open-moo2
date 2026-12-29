@@ -321,6 +321,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
         overlay_ = std::move(next.next);
         scene_click_ = event.button == MouseButton::left;
         overlay_->set_canvas({canvas_width(), canvas_height()});
+        overlay_->set_remake_input(remake_input());
         return Transition::stay();
     }
     return next;
