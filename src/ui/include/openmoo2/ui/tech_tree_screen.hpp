@@ -42,9 +42,10 @@ struct TreeLayout {
     render::Rect body{};
     render::Rect bar{};
     render::Rect legend{};
-    render::Rect left{};
+    render::Rect back{};
+    render::Rect left{};  // <
     render::Rect pages{};
-    render::Rect right{};
+    render::Rect right{};  // >
     render::Rect close{};
     std::size_t columns = 0;  // branches in sight
     std::int32_t column_width = 0;
