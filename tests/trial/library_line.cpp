@@ -212,7 +212,7 @@ bool Library::started() noexcept {
     return library_runs;
 }
 
-LibraryConnector::LibraryConnector(Way way) : way_(way) {}
+LibraryConnector::LibraryConnector(LibraryWay way) : way_(way) {}
 LibraryConnector::~LibraryConnector() {
     stop_listening();
 }

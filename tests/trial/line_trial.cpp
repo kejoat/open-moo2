@@ -126,7 +126,7 @@ private:
             to.send(on);
         }
     }
-    trial::LibraryConnector door_{{.port = kMiddlePort}};
+    trial::LibraryConnector door_{trial::LibraryWay{.port = kMiddlePort}};
     std::string there_;
     std::unique_ptr<net::Connection> guest_, host_;
 };
@@ -135,8 +135,9 @@ constexpr std::string_view kPlan = "the fleet goes to the third star";
 
 // Both sides with one seat and its word.
 struct Words {
-    trial::LibraryConnector lines{{.port = kHostPort, .first_packets = static_cast<int>(trial::kLargestProof)}};
-    trial::LibraryConnector calls{{.first_packets = static_cast<int>(trial::kLargestProof)}};
+    trial::LibraryConnector lines{
+        trial::LibraryWay{.port = kHostPort, .first_packets = static_cast<int>(trial::kLargestProof)}};
+    trial::LibraryConnector calls{trial::LibraryWay{.first_packets = static_cast<int>(trial::kLargestProof)}};
     trial::WordHost host{lines, now, trial::address_of, trial::take_large};
     trial::WordGuest guest{calls, now, trial::take_large};
     Words() { REQUIRE(guest.use(host.offer(1))); }
@@ -146,7 +147,7 @@ struct Words {
 
 TEST_CASE("the library: encrypted, but it does not know who is there, and has no way to ask for it") {
     const trial::Library library;
-    trial::LibraryConnector host({.port = kHostPort});
+    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
@@ -224,7 +225,7 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
 
 TEST_CASE("somebody in the middle: with the library alone he reads everything, and nobody notices") {
     const trial::Library library;
-    trial::LibraryConnector host({.port = kHostPort});
+    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
@@ -288,7 +289,7 @@ TEST_CASE("the library: before the proof a large packet ends the line, and addre
 
 TEST_CASE("the library: who is there stays when nobody new comes in any more") {
     const trial::Library library;
-    trial::LibraryConnector host({.port = kHostPort});
+    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
     trial::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
