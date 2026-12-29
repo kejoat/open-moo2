@@ -7,6 +7,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
 
 #include "campaign_runs.hpp"
@@ -616,8 +617,13 @@ std::string history_words(const Session& session, const campaign::Package& packa
     const campaign::Run& run = file.entrances.at(at).run;
     const auto saved = names_as_game(package, file, run);
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    // The window has room for nine lines and shows the last ones. A file of somebody else's may have hundreds.
+    const auto last_of = [](const auto& all) {
+        constexpr std::size_t kMostTold = 20;
+        return std::span{all}.last(std::min(all.size(), kMostTold));
+    };
     std::string out;
-    for (const campaign::MapResult& r : run.results) {
+    for (const campaign::MapResult& r : last_of(run.results)) {
         const campaign::Station* const map = package.campaign.station(r.station);
         const std::string end = r.result == sim::kMissionWon    ? say("won", "gewonnen")
                                 : r.result == sim::kMissionLost ? say("lost", "verloren")
@@ -627,7 +633,7 @@ std::string history_words(const Session& session, const campaign::Package& packa
                            end, r.turns, r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"), r.points,
                            r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
     }
-    for (const campaign::Decision& d : run.decisions) {
+    for (const campaign::Decision& d : last_of(run.decisions)) {
         const campaign::Station* const fork = package.campaign.station(d.station);
         const auto option = fork == nullptr
                                 ? std::vector<campaign::ForkOption>::const_iterator{}
@@ -858,8 +864,10 @@ std::vector<std::string> news_reports(const Session& session, const CampaignGame
                                       const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
     const campaign::Map& map = game.station().map;
-    // Who may stay on the map he has won does not read its result, which names the goals (#2364).
-    const bool asked = game.map_ended() && game.state.play_on == sim::PlayOn::offered && !guide_speaks(game);
+    // Who may stay on the map he has won does not read its result, which names the goals (#2364). An answer that closes
+    // the last goal takes the question away, too.
+    const bool asked = game.map_ended() && game.state.play_on == sim::PlayOn::offered && !guide_speaks(game) &&
+                       sim::optional_goal_open(game.mission, game.state);
     std::vector<std::string> texts;
     for (const sim::MissionNews& n : news) {
         using Kind = sim::MissionNews::Kind;
