@@ -811,9 +811,15 @@ void ReplayRecorder::screen_order(const sim::Command& command) {
         record_->entries.resize(screen_order_->before);
         player_fresh_ = screen_order_->fresh;
         player_jobs_ = screen_order_->jobs;
+        anchor_ = screen_order_->anchor_before;
+        *screen_order_->replaced = true;
     }
-    screen_order_ = {
-        .player = command.player, .before = record_->entries.size(), .fresh = player_fresh_, .jobs = player_jobs_};
+    screen_order_ = {.player = command.player,
+                     .before = record_->entries.size(),
+                     .anchor_before = anchor_,
+                     .replaced = std::make_shared<bool>(false),
+                     .fresh = player_fresh_,
+                     .jobs = player_jobs_};
 }
 
 // Records one order.
@@ -920,6 +926,8 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
         return {};
     }
     const std::vector<ReplayEntry>& all = record_->entries;
+    const Mark place = until != nullptr ? place_of(*until) : Mark{};
+    until = until != nullptr ? &place : nullptr;
     if (until != nullptr && (until->entries > all.size() || !until->anchor)) {
         until = nullptr;  // as back_to: no place of this recording
     }
@@ -1000,10 +1008,26 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
 
 // mark() and back_to(): an undone order leaves the recording too.
 ReplayRecorder::Mark ReplayRecorder::mark() const {
-    return {.entries = record_ ? record_->entries.size() : 0, .anchor = anchor_};
+    Mark out{.entries = record_ ? record_->entries.size() : 0, .anchor = anchor_};
+    if (record_ && screen_order_ && screen_order_->after == out.entries) {
+        out.before = screen_order_->before;
+        out.anchor_before = screen_order_->anchor_before;
+        out.replaced = screen_order_->replaced;
+    }
+    return out;
 }
 
-void ReplayRecorder::back_to(const Mark& mark) {
+// Another order stands where the last entry of the mark was: the place before both. What the order had left is then
+// recorded as a change.
+ReplayRecorder::Mark ReplayRecorder::place_of(const Mark& mark) {
+    if (!mark.replaced || !*mark.replaced) {
+        return mark;
+    }
+    return {.entries = mark.before, .anchor = mark.anchor_before};
+}
+
+void ReplayRecorder::back_to(const Mark& to) {
+    const Mark mark = place_of(to);
     if (!record_ || mark.entries > record_->entries.size() || !mark.anchor) {
         return;
     }
