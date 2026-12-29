@@ -19,11 +19,14 @@
 #include "../formats/wav_builder.hpp"
 #include "../held_file.hpp"
 #include "../held_folder.hpp"
+#include "../long_folder.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -667,6 +670,16 @@ TEST_CASE("mod choice: a folder of mods that cannot be read takes no mod away (#
     CHECK(p.session.mods == wished);
     fs::rename(away, p.root);
     CHECK(app::take_mods(p.options, p.session).empty());
+}
+
+TEST_CASE("mod choice: a folder of the mods with too long a path is not called missing (#2150)", "[app][mods]") {
+    Player p;
+    const std::filesystem::path deep = test::long_folder(p.root.parent_path() / "far");  // never made
+    const LongPathsAssumedOff off;
+    p.options.mods_dir = content::to_utf8(deep);
+    const app::ModShelf shelf = app::look_at_mods(p.options, p.session);
+    CHECK(shelf.not_all.en.find("too long") != std::string::npos);
+    CHECK(shelf.not_all.de.find("zu lang") != std::string::npos);
 }
 
 TEST_CASE("mod choice: a mod for a newer OpenMOO2 says so and stays switched on (#1728)", "[app][mods]") {

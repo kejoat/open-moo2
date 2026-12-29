@@ -10,11 +10,13 @@
 #include "fleet_handlers.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -272,6 +274,19 @@ std::optional<std::string> no_data_screen_text(const Options& options, Language 
 
 std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language) {
     const bool de = language == Language::german;
+    // Windows calls a folder "not there" when its path is only too long (#2150).
+    std::error_code length;
+    (void)std::filesystem::is_directory(folder, length);
+    if (path_too_long(folder, kShortFolderPath, length)) {
+        return std::format(
+            "{} {} {}",
+            de ? (kNamesAreText ? "Der Pfad deiner Spieldaten ist zu lang für dieses Windows."
+                                : "Der Pfad deiner Spieldaten ist zu lang für dieses System.")
+               : (kNamesAreText ? "The path of your game data is too long for this Windows."
+                                : "The path of your game data is too long for this system."),
+            long_path_advice(language),
+            de ? "Starte dann neu: Du brauchst keinen Import." : "Then start again: you need no import.");
+    }
     std::error_code ec;
     const bool there = std::filesystem::status(folder, ec).type() != std::filesystem::file_type::not_found;
     if (!there) {
