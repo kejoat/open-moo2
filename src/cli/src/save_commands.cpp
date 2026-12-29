@@ -694,6 +694,10 @@ CommandResult run_convert(const CommandContext& ctx) {
     }
     const bool with_sidecar = !remake->meta.rules_hash.empty();
     std::string warnings;
+    if (const int back = save::recount_invaders_for_export(*remake, *state); back != 0) {
+        warnings = std::format(
+            "The invaders' counts of this game from an older version were put right in OUT ({} of their ships).", back);
+    }
     if (with_sidecar && !overwrite && fs::exists(save::sidecar_path(out_path), ec)) {
         return failure("exists", std::format("{}: the file exists (give --overwrite to replace it)",
                                              save::sidecar_path(out_path).generic_string()));
@@ -708,9 +712,10 @@ CommandResult run_convert(const CommandContext& ctx) {
         if (!written) {
             return failure(std::string{save::to_string(written.error().code)}, written.error().message);
         }
-        warnings =
-            "No rules hash recorded (an import that the program has not saved yet): no sidecar written, the remake "
-            "loads the export as a Classic game.";
+        warnings += (warnings.empty() ? "" : " | ") +
+                    std::string{
+                        "No rules hash recorded (an import that the program has not saved yet): no sidecar written, "
+                        "the remake loads the export as a Classic game."};
     }
     if (const std::string left = left_behind(*remake); !left.empty()) {
         warnings += (warnings.empty() ? "" : " | ") + left;
