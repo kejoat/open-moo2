@@ -101,6 +101,48 @@ TEST_CASE("race words: the painted word is wiped off, the plate below it is whol
     }
 }
 
+// The painted buttons shine at both ends and are even in the middle, and their letters have soft edges: the light of
+// the ends must not run through the middle as bright lines (#2431).
+TEST_CASE("race words: the metal behind the word is as even as beside it", "[ui][race_words]") {
+    constexpr std::int32_t kMiddle = 14, kBright = 12, kEnd = 24;  // shades; columns of a shining end
+    const auto metal = [](std::int32_t x) {
+        const std::int32_t deep = std::max(kEnd - std::min(x, kButton.w - 1 - x), 0);
+        return static_cast<std::uint8_t>(kMiddle + kBright * deep / kEnd);
+    };
+    const auto painted = art();
+    for (std::size_t b = 0; b < ui::kRaceButtons; ++b) {
+        const auto from = 14 + static_cast<std::int32_t>(b % 7);
+        const auto letter = [&](std::int32_t x, std::int32_t y) {
+            return y >= 14 && y < 29 && x >= from && x < kButton.w - from &&
+                   (x + static_cast<std::int32_t>(b % 2)) % 6 < 3;  // two columns of six are never seen
+        };
+        std::vector<std::uint8_t> normal, lit;
+        for (std::int32_t y = 0; y < kButton.h; ++y) {
+            for (std::int32_t x = 0; x < kButton.w; ++x) {
+                const bool edge = letter(x - 1, y) || letter(x + 1, y) || letter(x, y - 1) || letter(x, y + 1);
+                normal.push_back(letter(x, y) ? kInk : static_cast<std::uint8_t>(edge ? metal(x) - 6 : metal(x)));
+                lit.push_back(letter(x, y) ? kGold : 0);
+            }
+        }
+        painted->buttons[b] = {sprite(std::move(normal)), sprite(std::move(lit))};
+    }
+    const auto bare = ui::bare_race_buttons(*painted);
+    for (std::size_t b = 0; b < bare.size(); ++b) {
+        CAPTURE(b);
+        REQUIRE(bare[b].size.w == kButton.w);
+        std::int32_t brighter = 0, darker = 0;  // a filled place of the shining ends may be two shades off
+        for (std::int32_t y = 0; y < kButton.h; ++y) {
+            for (std::int32_t x = 0; x < kButton.w; ++x) {
+                const std::int32_t off = metal(x) > kMiddle ? 2 : 0;
+                brighter += bare[b].at(x, y) > metal(x) + off ? 1 : 0;
+                darker += bare[b].at(x, y) < metal(x) - off ? 1 : 0;
+            }
+        }
+        CHECK(brighter == 0);
+        CHECK(darker == 0);
+    }
+}
+
 TEST_CASE("race words: our letters stand dark and lit in the word's place", "[ui][race_words]") {
     const auto painted = art();
     const auto out = ui::with_race_words(painted, words());
