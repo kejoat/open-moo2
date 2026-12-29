@@ -15,7 +15,7 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 | VM (on the owner's TrueNAS) | OS | Serves |
 |---|---|---|
 | Linux runner VM | Ubuntu Server LTS, 16 vCPU, 32 GB | instances 1 and 2 (14 GB each), **both repositories on demand** (`OPENA4_REPOS` in the template drop-in `/etc/systemd/system/opena4-runner@.service.d/multi-repo.conf`) |
-| Windows runner VM | Windows Server (evaluation), 12 vCPU, 24 GB | instances 1-3, **both repositories on demand** (`setup.ps1 -Repos`, since 2026-12-13); open-moo2 Windows jobs use them since 2026-12-15 (`USE_SELF_HOSTED_WINDOWS=true`; the owner freed all runners while a4 is idle) |
+| Windows runner VM | Windows Server (evaluation), 18 vCPU, 32 GB | instances 1-3, **both repositories on demand** (`setup.ps1 -Repos`, since 2026-12-13); open-moo2 Windows jobs use them since 2026-12-15 (`USE_SELF_HOSTED_WINDOWS=true`; the owner freed all runners while a4 is idle) |
 
 - Labels: a4 jobs use `self-hosted,linux,x64,opena4` / `self-hosted,windows,x64,opena4`; this repo uses
   `self-hosted,linux,x64,openmoo2` / `self-hosted,windows,x64,openmoo2`.
@@ -119,8 +119,8 @@ of CI, holds nothing up and does not replace the run of an integration batch.
 - **Compiler cache:** after a push to `main` that changes code the same workflow builds all presets of `main` without tests and
   fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository. A branch whose headers are those of `main`
   compiles about 50 of 1400 files, one that changes a header of the rules (`sim/economy_rules.hpp` stands in 790 of them) more than 1100.
-- **Branches that stand on a joined branch** (`join-*`, several branches put together before a batch) all have such changed headers.
-  (#2396) Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME`); it keeps its results for `windows-checked` and
+- **Branches that stand on a joined branch** (`join-*`, several branches put together before a batch) all have such changed headers (#2396).
+  Build the joined branch once, started on itself (`--ref join-NAME -f branch=join-NAME`); it keeps its results for `windows-checked` and
   `linux-gcc-debug`. Start the others on it, too (`--ref join-NAME -f branch=OTHER`), and they read them. GitHub shows them to no
   other branch, so neither `main` nor a package can ever get them.
 - **Costs:** standard runners are

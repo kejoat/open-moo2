@@ -72,6 +72,8 @@ icon="usr/share/icons/hicolor/256x256/apps/openmoo2.png"
 [[ -f "$appdir/usr/lib/libopenal.so.1" ]] || die "the install step copied no usr/lib/libopenal.so.1 (sounds with a place)"
 [[ -s "$appdir/usr/share/doc/OpenMOO2/licenses/openmoo2-openal.txt" ]] || die "the licence text of OpenAL Soft is missing"
 strip --strip-unneeded "$appdir/usr/lib/libopenal.so.1"
+# The oldest system that the readme promises (#2390)
+bash "$repo/packaging/linux/check-needs.sh" "$appdir/usr/bin/openmoo2" "$appdir/usr/bin/openmoo2-tool" "$appdir/usr/lib/libopenal.so.1"
 
 version_line="$("$appdir/usr/bin/openmoo2" --version)"
 [[ "$version_line" =~ ^OpenMOO2\ ([0-9]+\.[0-9]+\.[0-9]+) ]] || die "unexpected output of openmoo2 --version: '$version_line'"
