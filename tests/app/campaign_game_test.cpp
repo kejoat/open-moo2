@@ -1631,6 +1631,20 @@ TEST_CASE("campaign runs: his answers come back from the settings file, with tho
     CHECK(app::stored_runs(g.session).front().file.last().seed == 3);
 }
 
+TEST_CASE("campaign runs: ten further runs do not push out a NO to a game (#2305)", "[app][campaign][runs]") {
+    Game g = with_slot("campaign-run-places");
+    const std::string no = "0123456789abcdef:133795812000000000-35000";
+    note(g, at_ending(g, 1));
+    move_time(run_of_seed(g, 1).path, kYear);  // the run of a wrong clock, not played any more
+    g.session.options.declined_states = app::with_declined({}, no);
+    for (std::uint32_t seed = 2; seed <= 12; ++seed) {
+        note(g, at_ending(g, seed), {.turn = true});
+    }
+    const fs::path settings = g.session.save_dir / "openmoo2.ini";
+    test::write_answers(settings, g.session.options.declined_states);
+    CHECK(test::read_answers(settings).find(no) != std::string::npos);
+}
+
 TEST_CASE("campaign runs: a run he plays now stands before one of a wrong clock (#2103)", "[app][campaign][runs]") {
     for (const std::chrono::hours by : {kYear, -26 * kYear}) {
         CAPTURE(by.count());

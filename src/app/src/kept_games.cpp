@@ -17,6 +17,7 @@
 #include <tuple>
 #include <utility>
 
+#include "campaign_runs.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -1286,9 +1287,8 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
                         .other_branch = other_branch(best, mine)};
 }
 
-// `remembered` with `answers`: one entry for each game, the newest last and its new times first, up to these limits.
-static std::string joined(std::string_view remembered, std::string_view answers, std::size_t most_games,
-                          std::size_t most_times) {
+// `remembered` with `answers`: one entry for each name, the newest last and its new times first, `most_times` at most.
+static std::vector<std::string> joined(std::string_view remembered, std::string_view answers, std::size_t most_times) {
     std::vector<std::string> marks;
     for (const std::string_view mark : parts_of(remembered, ' ')) {
         marks.emplace_back(mark);
@@ -1313,22 +1313,49 @@ static std::string joined(std::string_view remembered, std::string_view answers,
         }
         marks.push_back(std::move(out));
     }
+    return marks;
+}
+
+static std::string in_one_line(const std::vector<std::string>& marks) {
     std::string out;
-    for (std::size_t i = marks.size() - std::min(marks.size(), most_games); i < marks.size(); ++i) {
+    for (const std::string& mark : marks) {
         out += out.empty() ? "" : " ";
-        out += marks[i];
+        out += mark;
     }
     return out;
 }
 
+// Whether an entry is about a game: its times carry a stardate behind a '-' (stamp_text). Runs and damaged files have
+// the time alone, which may itself be negative.
+static bool of_game(std::string_view mark) {
+    return std::ranges::any_of(parts_of(mark, ':') | std::views::drop(1),
+                               [](std::string_view time) { return time.find('-', 1) != std::string_view::npos; });
+}
+
 std::string add_answers(std::string_view answers, std::string_view more) {
-    constexpr std::size_t kAll = std::numeric_limits<std::size_t>::max();
-    return joined(answers, more, kAll, kAll);
+    return in_one_line(joined(answers, more, std::numeric_limits<std::size_t>::max()));
 }
 
 std::string with_declined(std::string_view remembered, std::string_view answers) {
-    constexpr std::size_t kMostTimes = 100;  // of one game
-    return joined(remembered, answers, kKeptGames, kMostTimes);
+    constexpr std::size_t kMostTimes = 100;                 // of one game
+    constexpr std::size_t kMostOthers = 2 * kMostRuns + 1;  // each run: itself and what it goes before; damaged files
+    std::vector<std::string> marks = joined(remembered, answers, kMostTimes);
+    // Games and runs have places of their own (#2305); of each the oldest entries go.
+    std::size_t games = 0, others = 0;
+    for (std::size_t i = marks.size(); i-- > 0;) {
+        const bool game = of_game(marks[i]);
+        if (++(game ? games : others) > (game ? kKeptGames : kMostOthers)) {
+            marks.erase(marks.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+    }
+    // The settings file takes only so much: the longest entry gives up its oldest time.
+    std::string out = in_one_line(marks);
+    while (out.size() > kMostDeclinedText) {
+        std::string& longest = *std::ranges::max_element(marks, {}, &std::string::size);
+        longest.erase(longest.rfind(':'));
+        out = in_one_line(marks);
+    }
+    return out;
 }
 
 }  // namespace openmoo2::app

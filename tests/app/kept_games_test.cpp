@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -25,6 +26,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -1378,22 +1380,55 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
 TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[app][saves][kept]") {
     std::string marks;
     for (int k = 0; k < 12; ++k) {
-        marks = app::with_declined(marks, std::string(16, static_cast<char>('a' + k % 6)) + std::to_string(k) + ":35");
+        marks =
+            app::with_declined(marks, std::string(16, static_cast<char>('a' + k % 6)) + std::to_string(k) + ":35-5");
     }
     CHECK(std::ranges::count(marks, ' ') == 9);
     CHECK(marks.find(std::string(16, 'a') + "0:") == std::string::npos);  // the oldest two are gone
-    const std::string again = app::with_declined(marks, std::string(16, 'f') + "11:-36");
+    const std::string again = app::with_declined(marks, std::string(16, 'f') + "11:-36-5");
     CHECK(std::ranges::count(again, ' ') == 9);
-    CHECK(again.ends_with("11:-36:35"));
+    CHECK(again.ends_with("11:-36-5:35-5"));
     CHECK(app::with_declined("", "x:1") == "x:1");
     // The answers for one game add up, the new ones first, a hundred times at most; several games in one go.
-    CHECK(app::with_declined("a:1:2 b:7", "a:3:1 c:-4:5") == "b:7 a:3:1:2 c:-4:5");
+    CHECK(app::with_declined("a:1-5:2-5 b:7-5", "a:3-5:1-5 c:-4-5:5-5") == "b:7-5 a:3-5:1-5:2-5 c:-4-5:5-5");
     std::string many;
     for (int k = 0; k < 130; ++k) {
-        many = app::with_declined(many, "a:" + std::to_string(k));
+        many = app::with_declined(many, "a:" + std::to_string(k) + "-5");
     }
     CHECK(std::ranges::count(many, ':') == 100);
-    CHECK(many.starts_with("a:129:"));
+    CHECK(many.starts_with("a:129-5:"));
+}
+
+TEST_CASE("continue: runs and games have places of their own in the answers (#2305)", "[app][saves][kept]") {
+    const auto name = [](char kind, int k) { return std::format("{}{:015}", kind, k); };
+    std::string marks;
+    for (int k = 0; k < 10; ++k) {
+        marks = app::with_declined(marks, name('a', k) + ":133795812000000000-35000");
+    }
+    const std::string games = marks;
+    // Each run leaves its NO and what it goes before; also a damaged file, and a time before the clock's zero.
+    for (int k = 0; k < 30; ++k) {
+        marks = app::with_declined(
+            marks, name('b', k) + ":133795812000000000 " + name('b', k) + "-:-12 0:" + std::to_string(k));
+    }
+    CHECK(marks.starts_with(games + " "));
+    CHECK(std::ranges::count(marks, ' ') == 10 + 41 - 1);
+    CHECK(marks.find(name('b', 9) + ":") == std::string::npos);  // the oldest runs are gone
+    CHECK(marks.find(name('b', 29) + "-:-12") != std::string::npos);
+    // With everything full it still fits into the settings file, and no entry goes for that.
+    for (int k = 0; k < 10; ++k) {
+        for (int t = 0; t < 100; ++t) {
+            marks = app::with_declined(marks, name('a', k) + std::format(":{}-35000", 133795812000000000 + t));
+        }
+    }
+    for (int k = 30; k < 50; ++k) {
+        for (int t = 0; t < 20; ++t) {
+            marks = app::with_declined(marks, name('b', k) + std::format("-:{}", 133795812000000000 + t));
+        }
+    }
+    CHECK(marks.size() <= 30000);
+    CHECK(std::ranges::count(marks, ' ') == 10 + 41 - 1);
+    CHECK(parse_comfort_settings("game_declined_states = " + marks + "\n").warnings.empty());
 }
 
 TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole (#1532)", "[app][saves][kept]") {

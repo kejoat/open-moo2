@@ -228,7 +228,9 @@ state of the same game** lies among the kept games, the saves of every turn, in 
 
 (In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again; and "on another way through the campaign" when the state stands on another branch, where the same number is another map, #1577; not for the same maps with other points.) YES loads the later one, NO or Escape the last save. What a NO covers: "Which one is newer", 4. It
 is remembered only **when he has really played on** (the next turn has ended). One entry for each game: the start of a hash of the game and the times of the files, not their names
-(`game_declined_states` in `[remembered]`, ten games with a hundred times each at most). Classic asks nothing, its log says it.
+(`game_declined_states` in `[remembered]`, ten games with a hundred times each at most). The runs of campaigns have places of their own there, two for each of the 20 runs, and
+push out no game (#2305); an entry is a game's when its times carry a stardate. The line never gets longer than 30,000 signs, which versions before this one read, too: then the longest entry
+gives up its oldest time. An older version beside this one keeps ten entries in all once it writes an answer itself. Classic asks nothing, its log says it.
 
 ## What lies in the folders today
 
