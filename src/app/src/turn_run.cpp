@@ -926,7 +926,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
         return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
     }
-    // Without a map (black for a moment) it keeps the size of the map before and after it.
+    // Without a map (for a moment) it keeps the size of the map before and after it.
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
         return !backdrop_ || backdrop_->shows_more(canvas, than);
     }
@@ -934,9 +934,10 @@ public:
         if (backdrop_) {
             share_canvas(*backdrop_);
             backdrop_->draw(surface);
-        } else {
+        } else if (private_seats_ || !session_.program_is_remake()) {
             surface.fill(0);
         }
+        // Else the picture before stays for this moment: a single black one between two light ones is a flash (#2408).
     }
 
 private:
