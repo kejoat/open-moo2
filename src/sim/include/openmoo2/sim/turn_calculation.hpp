@@ -79,6 +79,6 @@
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 13;
+inline constexpr std::uint32_t kTurnCalculation = 14;
 
 }  // namespace openmoo2::sim
