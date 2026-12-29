@@ -59,6 +59,8 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
+    // By keys: the skill lines of the notice about a leader.
+    [[nodiscard]] MarkFields mark_fields() const override { return first_ ? first_->mark_fields() : MarkFields{}; }
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;

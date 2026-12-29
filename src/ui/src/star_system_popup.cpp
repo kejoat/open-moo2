@@ -1960,6 +1960,12 @@ MarkFields PlanetChoiceScreen::mark_fields() const {
     if (next_.kind != Transition::Kind::stay) {
         return {};  // a planet is settled already
     }
+    if (first_) {
+        return first_->mark_fields();  // no planet beneath the notice is marked
+    }
+    if (find_) {
+        return {};  // any key closes the box
+    }
     MarkFields out = popup_mark_fields(*art_, origin_, {});
     begin_mark_at(out, likely_);
     out.add_button(
@@ -1973,7 +1979,11 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
         return Transition::stay();  // a planet is settled already, the box goes with the next tick
     }
     if (first_) {
-        if (first_->handle(event).kind == Transition::Kind::pop) {
+        Transition next = first_->handle(event);
+        if (next.kind == Transition::Kind::push) {
+            return next;  // the help of a skill
+        }
+        if (next.kind == Transition::Kind::pop) {
             first_.reset();
             OPENMOO2_LOG_DEBUG("ui", "planet choice: notice about the leader closed");
         }

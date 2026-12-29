@@ -12,6 +12,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
 #include "speed_fixture.hpp"
@@ -710,5 +711,60 @@ TEST_CASE("planet choice: CLOSE and a planet count when the button is let go on 
         CHECK(picked.size() == 1);
         press_and_release(stack, kPlanet, kPlanet);
         CHECK(picked.size() == 2);
+    }
+}
+
+TEST_CASE("planet choice: a double click that closes what lies over it picks no planet (#2249)", "[ui][popup]") {
+    constexpr render::Point kPlanet{kOrigin.x + 106, kOrigin.y + 106};
+    for (const bool notice : {false, true}) {
+        CAPTURE(notice);
+        int picked = 0;
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return false; });
+        auto owned = std::make_unique<ui::PlanetChoiceScreen>(
+            two_planets(false, false), kOrigin,
+            [&](ui::PlanetChoiceScreen&, std::uint8_t) {
+                ++picked;
+                return ui::Transition::stay();
+            },
+            [] { return ui::Transition::stay(); });
+        ui::PlanetChoiceScreen& choice = *owned;
+        stack.push(std::move(owned));
+        const auto click = [&](int clicks) {
+            ui::InputEvent e;
+            e.button = ui::MouseButton::left;
+            e.pos = kPlanet;
+            e.clicks = clicks;
+            for (const auto type :
+                 {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                e.type = type;
+                stack.handle(e);
+            }
+        };
+        const auto cover = [&] {
+            if (notice) {
+                choice.set_find(nullptr, std::make_unique<ui::LeaderNoticeScreen>(nullptr, sim::LeaderRow{}, "", ""));
+            } else {
+                choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+            }
+        };
+        cover();
+        CHECK(choice.mark_fields().places.empty());  // no planet beneath is marked by keys
+        click(1);
+        click(2);
+        click(3);
+        CHECK(picked == 0);
+        click(1);
+        CHECK(picked == 1);
+        cover();
+        ui::InputEvent enter;
+        enter.type = ui::InputEvent::Type::key_down;
+        enter.key = ui::Key::enter;
+        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
+        stack.handle(enter);
+        CHECK(picked == 1);
+        CHECK_FALSE(choice.mark_fields().places.empty());  // one Enter has closed what lay over the choice
     }
 }

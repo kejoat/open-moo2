@@ -10,10 +10,12 @@
 #include "field_stack.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/leader_words.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/star_system_popup.hpp"
 
 using namespace openmoo2;
 
@@ -62,7 +64,60 @@ std::string second_skill(std::size_t kind) {
                            Language::english);
 }
 
+// The two windows at a star that hold the notice about a found leader: the report of an arrival, the choice of a
+// planet.
+std::unique_ptr<ui::Screen> around_notice(bool choice, bool classic, Boxes& boxes, std::vector<render::Rect>& lines) {
+    auto notice = std::make_unique<ui::LeaderNoticeScreen>(offer_art(), leader(), "title", "text");
+    if (!classic) {
+        notice->set_skill_help(boxes.help(), 1);
+    }
+    lines = notice->skill_rects();
+    auto popup = std::make_shared<ui::StarSystemPopupArt>();
+    if (!choice) {
+        auto report = std::make_unique<ui::ArrivalReportScreen>(popup, nullptr, nullptr);
+        report->set_original(classic);
+        report->set_first(std::move(notice));
+        return report;
+    }
+    auto planets = std::make_unique<ui::PlanetChoiceScreen>(
+        popup, render::Point{0, 0}, [](ui::PlanetChoiceScreen&, std::uint8_t) { return ui::Transition::stay(); },
+        [] { return ui::Transition::pop(); });
+    planets->set_original(classic);
+    planets->set_find(nullptr, std::move(notice));
+    return planets;
+}
+
 }  // namespace
+
+TEST_CASE("leader notice at a star: a right click or a key on a skill line explains it there too (#2249)",
+          "[ui][leaders][help]") {
+    for (const bool choice : {false, true}) {
+        for (const bool classic : {false, true}) {
+            CAPTURE(choice, classic);
+            Boxes boxes;
+            std::vector<render::Rect> lines;
+            const auto window = around_notice(choice, classic, boxes, lines);
+            REQUIRE(lines.size() == 2);
+            if (!classic) {
+                CHECK(window->mark_fields().places.size() == 2);
+            }
+            // The help of the planet choice covers the screen: it must not take the right click from the notice.
+            if (choice) {
+                CHECK(window->help().areas.empty() == !classic);
+            }
+            CHECK((window->handle(right_click(lines[1])).kind == ui::Transition::Kind::push) == !classic);
+            CHECK(boxes.texts.size() == (classic ? 0U : 1U));
+        }
+        Boxes boxes;
+        std::vector<render::Rect> lines;
+        test::FieldStack f(false);
+        f.stack.push(around_notice(choice, false, boxes, lines));
+        f.key(ui::Key::tab);  // shows the light
+        f.key(ui::Key::enter, true);
+        CHECK(boxes.texts.size() == 1);
+        CHECK(f.stack.size() == 2);
+    }
+}
 
 TEST_CASE("leader offer and notice: a right click on a skill line explains it, without help nothing (#1872)",
           "[ui][leaders][help]") {
