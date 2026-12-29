@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q144",
-			"when": "now",
-			"issue": 2470,
-			"title": "Encyclopedia: shall we write more text of our own for the technologies?",
-			"asked": "2026-12-29",
-			"about": "Most technologies have one or two sentences in the game's files, and there is no second text to show. The printed manual is protected and cannot be copied. More text can only be our own.",
-			"options": [
-				{ "key": "A", "name": "Numbers and a short text of our own", "means": "Every technology gets its numbers from the rules of the running game (costs, upkeep, damage, what it changes) and two to four plain sentences of ours: what it is good for and what goes well with it. English and German. It is marked as our text, so nobody takes it for the original's." },
-				{ "key": "B", "name": "Numbers only", "means": "Every page gets one or two lines with numbers. Nothing is explained in addition; most of the page stays empty." },
-				{ "key": "C", "name": "As it is", "means": "Only what the game itself says." }
-			],
-			"recommend": "A",
-			"why": "It fills the page with something useful, above all for new players. The numbers come from the rules, so they are right with mods too. It is more work, so it can come a batch after the new layout."
-		},
-		{
 			"id": "Q143",
 			"when": "later",
 			"issue": 2455,
@@ -66,6 +51,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S185", "issue": 2470, "date": "2026-12-29", "title": "The encyclopedia gets our own text, facts only", "decision": "A, facts only: numbers from the rules and a few plain sentences of our own for each technology, taken only from facts of the game, its data and official sources for the game itself; nothing assumed, nothing invented, nothing that is not canon.", "effect": "Remake only: technology pages get the numbers of the running rules and short sentences in our own words, each with a fact behind it that can be checked. No text is copied from the manual (#2470)." },
 		{ "id": "S184", "issue": 2417, "date": "2026-12-29", "title": "The encyclopedia is soft green", "decision": "D: soft green, with two additions: where technologies are shown that the player does not have yet (#2418), their text is a bit darker, and the technology tree does the same, clearly darker than today.", "effect": "Remake only: the encyclopedia and the technology tree take the green colours, entries not yet available are darker in both (#2417, #2418). Classic does not change." },
 		{ "id": "S183", "issue": 2426, "date": "2026-12-29", "title": "Which new mouse pointers shall the Remake get?", "decision": "The new pointers follow your own sample sheet: a set for each of the 13 races with the normal pointer, attack, scan, boarding, ship direction, not possible and waiting. The question pointers come later.", "effect": "These sets are redrawn as pixel art that fits the game, with small animations (issue 2440). The earlier 160 proposals are not used. The question pointers stay as they are for now." },
 		{ "id": "S182", "issue": 2416, "date": "2026-12-29", "title": "The Information screen of the Remake gets two new pages: your empire over time, and this game and your wars", "decision": "Your empire over time (curves), and This game and your wars.", "effect": "They take the places of Tech Review and Reference, which move into the encyclopedia. The save notes a few numbers of your own empire each turn; running games start with empty curves. Only what you know anyway is shown. Classic keeps its five pages." },
