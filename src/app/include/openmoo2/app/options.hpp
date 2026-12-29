@@ -32,6 +32,7 @@ struct Options {
     // take so much longer, --busy-shot PATH writes the picture with the sign as PNG. Both need --headless.
     std::int32_t test_slow_turn = 0;
     std::string busy_shot{};
+    int test_busy_fails = 0;  // tests only, no option: so often the picture with the sign does not reach the window
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file
     std::optional<PointerStyle> pointer{};  // --pointer; empty = Classic: original, Modern: system

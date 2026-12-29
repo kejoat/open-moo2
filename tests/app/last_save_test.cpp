@@ -23,8 +23,10 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/start_box.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "running_game.hpp"
@@ -168,21 +170,62 @@ TEST_CASE("an error ends the program: the last whole game goes to a file of its 
     }
 }
 
-// The Windows session ends while a turn is being worked out (#2121): the turn is over, nobody has taken it over yet.
-TEST_CASE("the end of the session in the middle of a round: the last whole game is in the session again (#2121)",
+// The Windows session ends while a turn is being worked out (#2121): what the save of the closed window holds.
+TEST_CASE("the end of the session during a turn: a turn that has happened is kept, no other one (#2121)",
           "[app][saves]") {
+    using Stands = app::TurnStands;
     Game g = running_game("openmoo2-session-end", save::SidecarMode::modern);
-    app::LastSave nothing(g.session, {});
-    nothing.take_whole();  // a run that saves nothing remembers nothing
-    REQUIRE(g.session.save);
     app::LastSave net(g.session, app::write_error_save);
     net.game_is_whole();
     const auto whole = g.session.save;
-    change_game(g, 35003);
-    net.take_whole();
-    CHECK(g.session.save == whole);
+    change_game(g, 35003);  // the turn
+    const auto after = g.session.save;
+    std::uint32_t saved = 35001;
+    SECTION("it has happened") {
+        g.session.turn = std::make_shared<app::TurnRecord>();
+        g.session.pending_reports = {"a report"};
+        net.take_for_closing(Stands::happened);
+        CHECK(g.session.save == after);
+        CHECK(g.session.turn == nullptr);
+        CHECK(app::waiting_windows(g.session));  // opens after loading
+        saved = 35003;
+    }
+    SECTION("it has failed") {
+        net.take_for_closing(Stands::failed);
+        CHECK(g.session.save == whole);
+    }
+    SECTION("it has ended the game: no score for a turn that comes again") {
+        g.session.game_end = app::GameEnd{.over = true};
+        g.session.end_scores.emplace_back();
+        net.take_for_closing(Stands::happened);
+        CHECK(g.session.save == whole);
+        CHECK_FALSE(g.session.game_end);
+        CHECK(g.session.end_scores.empty());
+    }
+    SECTION("it waits at a question: the session stays as it is") {
+        g.session.turn = std::make_shared<app::TurnRecord>();
+        const auto turn = g.session.turn;
+        net.take_for_closing(Stands::paused);
+        CHECK(g.session.save == after);
+        CHECK(g.session.turn == turn);
+        saved = 35003;
+    }
     CHECK(app::close_program(g.options, g.session, false) == nullptr);
-    CHECK_FALSE(fs::exists(g.root / "RESCUED.omsave"));  // it goes where the closed window saves
+    CHECK(app::read_save_slot(g.root / "SAVE10.omsave", 10).stardate_x10 == saved);
+    CHECK_FALSE(fs::exists(g.root / "RESCUED.omsave"));
+}
+
+TEST_CASE("the end of the session during a turn: several people go on before it (#2121)", "[app][saves]") {
+    Game g = running_game("openmoo2-session-end-seats", save::SidecarMode::modern);
+    auto game = std::make_shared<save::SaveFile>(*g.session.save);
+    game->header.raw[save::kGameModeOffset] = 1;  // several at one computer
+    g.session.save = std::move(game);
+    REQUIRE(app::hotseat_game(g.session));
+    app::LastSave net(g.session, app::write_error_save);
+    net.game_is_whole();
+    change_game(g, 35003);
+    net.take_for_closing(app::TurnStands::happened);
+    CHECK(g.session.save->header.stardate_x10 == 35001);
 }
 
 TEST_CASE("an error ends the program: a save that fails, too, is told and the first error goes on (#1179)",
