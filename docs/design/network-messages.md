@@ -1,6 +1,6 @@
 # The messages of a network game (issue #1971, network play step 3)
 
-Status 2026-12-28: **built and tested inside one program; no player meets it, and nothing here opens a network.** It is step 3 of [`network-steps.md`](network-steps.md) and puts what the one door says and hears ([`one-door.md`](one-door.md)) into bytes.
+Status 2026-12-29: **built and tested inside one program; no player meets it, and nothing here opens a network.** It is step 3 of [`network-steps.md`](network-steps.md) and puts what the one door says and hears ([`one-door.md`](one-door.md)) into bytes.
 Remake only. A game at one computer never comes here.
 
 In short:
@@ -64,7 +64,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
-| turn (9) | host | date, whether the turn runs, who has not finished, seconds left | 1 KiB |
+| turn (9) | host | date, whether the turn runs, who has not finished, who plays, whom the turn asks, seconds left | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
@@ -117,16 +117,27 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 1. Both say hello. Another form, version or build: goodbye with the reason, after the own hello has arrived.
 2. Both send their lists and compare.
 3. The guest asks for a seat. A new one gets the first free seat and a secret. Whoever brings the secret gets his seat back, and an older line of his ends.
-4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s.
+4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s, for his first word 3 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.
 His program knows such a question by its number, fields and copy. So the numbers of the questions begin somewhere else at every start of the deciding program: after a crash and a load the same question is a new one, and he is asked (#2377).
 
-**A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place.
+**The host at every moment** (#2455, [`network-step-5.md`](network-step-5.md) section 2). Only the thread of the window calls `NetHost`: between two turns in every frame (`pump()`), and during a turn as its `TurnGuests`. While the turn's thread works only the lines are looked
+after, and newcomers are let in; nothing of the game is touched, and requests wait until the turn is over. At a question the turn's thread stands still as before a window of this computer. The question is put, looked at in every frame, and answered or given up.
+A record of the turn holds the same steps wherever a person sits, so a game that was saved while the turn waited for somebody elsewhere goes on at the same place.
 
-**Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set). The council has 15 minutes, because its statements and votes are read before (#2388).
+**Where the game stands** goes to everybody who sits there as soon as it has changed: the host's program does not have to say it.
 
-**Limits of a guest:** 50 requests in a second, the others wait, and lines of his own count as ten; at most eight lines without a seat; and those of a turn, 2000 orders and 10,000 requests, as in step 2.
+**A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
+**Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
+
+**A request and a question** never wait for each other: a guest ends the wait for his request as soon as he is asked, and while a turn runs the time of a request stands still.
+
+**Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set), and 15 s more for each window before it, at most 2 minutes. All questions of one person in a turn have 5 minutes together. Whoever let one run out is not asked
+again in this turn, unless he comes back over a new line. The council has 15 minutes for itself, because its statements and votes are read before (#2388); without a line 2. `NetHost::do_not_wait()` ends a wait by hand.
+
+**Limits of a guest:** 50 requests in a second, the others wait; sitting down counts as ten and lines of his own as 25, by what they cost. At most eight lines without a seat: when one more comes, the oldest without a right hello goes. And those of a turn, 2000 orders and 10,000 requests, as in step 2.
+**Limits of a host:** 128 questions and windows at once, then two in a second.
 
 **Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines. After "another version", "other rules", "no seat" and "came back" his program does not
 try again.
@@ -138,13 +149,9 @@ try again.
 | a real line, encryption, the proof of who is at the other end; the code word goes under the hello and proves both ends to each other **before** anything of this page is sent. Tried out in step 4 ([`network-library.md`](network-library.md)) | 5 |
 | the `Connector` names where a line comes from, so that the limits for lines without a seat count for each address (the trial of step 4 does it beside the interface) | 5 |
 | pages to host and join, sentences for each reason, the secret kept for the next start of the program, a real source of random numbers for it | 5 |
-| the turn runs in a thread of its own, and the host has to look after the lines meanwhile: `NetHost::pump` runs only while a question waits, and after 15 s without a word a guest takes the line for dead | 5 |
-| windows of a turn that only tell something do not hold it up, and all questions of one person in a turn share one time | 5 |
-| the costs of requests are weighed against each other once more, with the thread of the turn | 5 |
 | the windows of a question at the guest check the numbers of a fight before they show them: troops and record come as they are | 5 |
 | five wrong tries from one address end it for ten minutes | 5 |
 | the group's time for a turn | 7 |
-| the host sends "turn" by himself | 5 |
 
 ## 8. Tests
 
@@ -155,4 +162,5 @@ try again.
 | `tests/app/net_messages_test.cpp` | every kind there and back with a value in every field; each cut at every length; thousands of changed bytes; no sentences and no free text; what a question must not have |
 | `tests/app/game_list_test.cpp` | each difference, its sentences, nothing of the computer in it |
 | `tests/app/net_game_test.cpp` | the hotseat games of step 2 over a good and a very bad line, the same bytes after every order; coming back; refused programs; strangers with noise, wrong and too large messages; limits; a question over a cut and while he thinks; a guest who is told what he has not asked for; all bytes searched for private words |
+| `tests/app/net_turn_test.cpp` | the turn with its thread and its screen: whole games with everybody elsewhere, also saved and loaded while the turn waits for somebody, the same bytes; a turn of more than a minute; windows that only tell, over a cut; people who are gone, silent or slow; a seat taken back in the middle; requests during a turn; a full door |
 | `fuzz_net_channel`, `fuzz_net_message` | random packets and messages, seeds from `tests/fuzz/make_net_seeds.py` |

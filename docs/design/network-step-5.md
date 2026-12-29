@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-29: **a plan; the pieces of section 6 say what is built.** Remake only: Classic keeps the notice it shows today, and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2026-12-29: **piece 1 of section 6 is built, no player meets it yet; the rest is a plan.** Remake only: Classic keeps the notice it shows today, and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -100,7 +100,7 @@ deciding computer only. Whoever falls in between is told so and leaves the list 
 
 - **The turn's thread** stops at a question as it does today and hands it to the window's thread. New is only where the answer comes from: a window here, or a line. So a question to a guest is written down in the record of the turn like any other, and a save made while the turn waits goes on at the same place.
 - `NetHost` gets two words: *the turn begins* and *the turn is over*. In between it touches neither the game nor the table. Its waiting question is no loop any more: it is put, looked at in every frame, and answered or given up.
-- `HostTable` makes the question on the turn's thread, which stands still with the window's thread waiting, as every battle window today.
+- The question is made while the turn's thread stands still, by the window's thread, as every window of a battle today.
 
 **Time.** Nobody waits for ever, and nobody can stretch it:
 
@@ -163,8 +163,8 @@ campaigns (13). Finding games in the home network without an address is not plan
 
 ## 4. What is really a decision
 
-1. **Which battles of others does the deciding computer show?** Recommended and built: only those of the people who sit there.
-2. **May the person at the deciding computer play for somebody who is gone?** Recommended: yes, after a question, and the other one reads it when they come back.
+1. **Which battles of others does the deciding computer show?** Recommended and built: only those of the people who sit there (asked as Q142).
+2. **May the person at the deciding computer play for somebody who is gone?** Recommended: yes, after a question, and the other one reads it when they come back (asked as Q143).
 
 Both can be changed later in one place. Everything else on this page is a default of this plan, not a decision of the owner.
 
@@ -185,7 +185,7 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 
 | # | Piece | Afterwards | Tests |
 |---|---|---|---|
-| 1 | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; every kind of question answered, late, never, over a cut; the same bytes as the hotseat game; a save while the turn waits for a guest; two threads under the sanitizer |
+| 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; every kind of question answered, late, never, over a cut; the same bytes as the hotseat game; a save while the turn waits for a guest; two threads under the sanitizer |
 | 2 | **A line between two programs of one computer,** the start options, the secrets | two real programs play a whole game | sockets on 127.0.0.1; two `--headless` programs, their game compared with the hotseat one; other addresses refused |
 | 3 | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit |
 | 4 | **The room, for a game that exists** (started or loaded): seats, YES to new ones, gone, play for them, close; seats in the save | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
