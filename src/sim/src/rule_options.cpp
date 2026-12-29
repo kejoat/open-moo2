@@ -711,14 +711,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Vertragsbruch kostet Ansehen",
      "1.31: the penalty for breaking an alliance has the wrong sign and counts for the wrong side, so it pays off; the "
      "one for ending trade, research or a tribute counts for the wrong side, too. Fix: whoever really ends an "
-     "agreement "
-     "is trusted less by the empire that was left and by the others (a tribute: only by the partner), for the rest of "
-     "the game. Nothing counts against whoever was left.",
+     "agreement is trusted less by the empire that was left and by the others, for the rest of the game. Nothing "
+     "counts against whoever was left.",
      "1.31: Die Strafe für den Bruch eines Bündnisses hat das falsche Vorzeichen und trifft die falsche Seite, er "
      "lohnt "
      "sich also; die für das Ende von Handel, Forschung oder Tribut trifft auch die falsche Seite. Behoben: Wer eine "
-     "Abmachung wirklich beendet, dem trauen das verlassene Reich und die anderen weniger (beim Tribut nur der "
-     "Partner), bis zum Ende des Spiels. Gegen den Verlassenen zählt nichts."},
+     "Abmachung wirklich beendet, dem trauen das verlassene Reich und die anderen weniger, bis zum Ende des Spiels. "
+     "Gegen den Verlassenen zählt nichts."},
     {"fix.economy.food_from_production", F, false, true, "No production below zero for food",
      "Keine Produktion unter null für Nahrung",
      "1.31: the building that makes missing food from production counts only a part of what it has spent, so the "
