@@ -334,7 +334,8 @@ the table below). A tenth was ours: the colonies of an empire in reach of a star
    uniqueness and the four texts); the list counts itself. Start with `implemented = false`.
 2. Verify the Classic behaviour in the running original (skill `moo2`, `original/README.md`), then write the rule in
    the sim layer behind `if (options.has(id))`-style guard with "off" unchanged, add a unit test for on and off, set
-   `implemented = true`.
+   `implemented = true`. Name the id in a test; a screen's switch in a test of app, ui or campaign, one that runs
+   without game data ("A test asks for every switch"; CI refuses a switch without).
 3. Decide `recommended` (does the fix change the gameplay of a game played without the bug?) and tell the owner; the
    owner may move any option.
    Did the Remake already do what the switch does? Then set `remake_always` too, or running games get the fault of the original
@@ -356,7 +357,7 @@ the table below). A tenth was ours: the colonies of an empire in reach of a star
 `scripts/ci/check_switch_tests.py` (CI) asks three things of each implemented switch: a test names it (not only one that handles ids as a list); one that
 `src/app`, `src/ui` or `src/campaign` asks by name is named by a test of app, ui or campaign; a flag `rule_fixes.cpp` sets from it is read. Who needs none stands
 in the check with the reason. A screen's switch is asked through a function in `src/app/src/switch_asks.hpp` or through the view it changes, and
-`tests/app/switch_reaches_screen_test.cpp` turns it on alone. **Not found:** a test that names a switch without looking, a place that stops calling its function,
+`tests/app/switch_reaches_screen_test.cpp` turns it on alone. A test with game data does not count: the server skips it. **Not found:** a test that names a switch without looking, a place that stops calling its function,
 and a flag without a reader whose name another table's flag has.
 
 ## One way to the rules (#1112)

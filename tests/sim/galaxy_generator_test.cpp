@@ -991,6 +991,10 @@ TEST_CASE("galaxy settings: the switches without steps reach their own option", 
     CHECK_FALSE(holes.no_splinter_worlds);
     const sim::GalaxyOptions splinters = sim::galaxy_options_from({"opt.galaxy.no_splinter_worlds"});
     CHECK(splinters.no_splinter_worlds);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.no_nebulae"}).no_nebulae);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.no_wormholes"}).no_wormholes);
+    CHECK_FALSE(holes.no_nebulae);
+    CHECK_FALSE(holes.no_wormholes);
     CHECK_FALSE(splinters.no_black_holes);
 }
 

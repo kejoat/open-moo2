@@ -230,6 +230,10 @@ bool chosen_for_new_game(const Session& session, std::string_view id) {
 
 }  // namespace
 
+bool last_race_hidden_for_several(const Session& session) {
+    return chosen_for_new_game(session, "fix.ui.no_last_race_button_multiplayer");
+}
+
 sim::Halves last_race_halves(const Session& session) {
     return chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
 }
@@ -279,7 +283,7 @@ void keep_custom_race(Session& session, const sim::LastRace& race) {
 
 // Whether the picture choice offers the last race: not for several people with fix.ui.no_last_race_button_multiplayer.
 std::optional<sim::LastRace> offered_last_race(Session& session, const Humans& humans) {
-    if (humans && chosen_for_new_game(session, "fix.ui.no_last_race_button_multiplayer")) {
+    if (humans && last_race_hidden_for_several(session)) {
         return std::nullopt;
     }
     return last_custom_race(session);
