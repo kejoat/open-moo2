@@ -65,9 +65,12 @@ struct Hello {
 // The guest asks for a seat, with the secret he got when he sat down before (zeros: he is new); the host says which
 // empire he plays, and the secret with which he can come back.
 using SeatSecret = std::array<std::uint8_t, 16>;
+inline constexpr std::size_t kMostPlayedTurns = 200;  // the last ones, so that the word stays small
 struct SeatWord {
     std::optional<sim::PlayerId> empire{};  // only from the host
     SeatSecret secret{};
+    // Only from the host: the turns (stardate x 10) in which somebody there played for this person (S186).
+    std::vector<std::uint32_t> played{};
     friend bool operator==(const SeatWord&, const SeatWord&) = default;
 };
 [[nodiscard]] NetBytes write_seat(const SeatWord& seat);
@@ -105,11 +108,15 @@ struct NetReply {
 
 // Where the game stands, to everybody when it changes.
 struct TurnWord {
+    // Another number, another game: loaded, begun, or the host's program was started anew. What came for the one before
+    // is not to be read any more.
+    std::uint32_t game = 0;
     std::uint32_t stardate = 0;              // x 10
     bool running = false;                    // the turn is being calculated
     std::vector<std::uint8_t> missing{};     // the empires whose people have not ended their turn
     std::optional<std::uint8_t> playing{};   // the empire whose person sits at the game now
-    std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for
+    std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for, wherever they sit
+    std::vector<std::uint8_t> stand_in{};    // the empires that are played at the host for somebody who is gone (S186)
     std::optional<std::uint32_t> seconds{};  // that are left; nothing = there is no limit (S97, step 7)
     friend bool operator==(const TurnWord&, const TurnWord&) = default;
 };

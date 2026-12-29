@@ -148,8 +148,7 @@ public:
             take_rules();
             record_->kept = false;  // from here on it is the running turn's
             if (guests_) {
-                guests_->turn_begins();
-                guests_wait_ = true;
+                guests_turn_ = guests_->turn_begins();
             }
             thread_ = std::thread([this] { run(); });
         }
@@ -204,6 +203,7 @@ public:
         }
         record_->steps.back().given_up = !result;
         result_ = result;
+        run_.reset();  // a loaded battle that no screen has taken: the next battle must not get it
         answered_ = true;
     }
     void reply(BattleAnswer value) {
@@ -277,10 +277,10 @@ private:
         }
     }
 
-    // Once for a turn: a window may hold this worker for longer than its turn.
+    // By its number: a window may hold this worker for longer than its turn.
     void end_for_guests() {
-        if (std::exchange(guests_wait_, false)) {
-            guests_->turn_over();
+        if (guests_ && guests_turn_ != 0) {
+            guests_->turn_over(guests_turn_);
         }
     }
 
@@ -672,7 +672,7 @@ private:
     // A copy of Session::while_turn_runs: read while the turn works on the session.
     std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
     std::shared_ptr<TurnGuests> guests_{};      // likewise, of Session::guests
-    bool guests_wait_ = false;                  // they were told that the turn has begun
+    int guests_turn_ = 0;                       // the number they know this turn by; 0 = it has not begun
     std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
@@ -901,6 +901,10 @@ public:
             return ui::Transition::stay();
         }
         if (state == TurnWorker::State::battle) {
+            if (session_.guests) {
+                const int who = human_of(worker_->battle());
+                session_.guests->waits_here(who < 0 ? std::nullopt : std::optional{static_cast<sim::PlayerId>(who)});
+            }
             stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             backdrop_.reset();
             if (auto call = call_human(human_of(worker_->battle()))) {
@@ -993,6 +997,9 @@ private:
             if (!guests->takes(q)) {
                 opens_here_ = worker_->pauses();
                 return false;
+            }
+            if (!guests->fault().empty() && give_up(guests->fault())) {
+                return true;  // as at one computer (#541)
             }
             window_for(-1);
             backdrop_ = hand_over_screen(session_, -1);  // nobody's map while they decide

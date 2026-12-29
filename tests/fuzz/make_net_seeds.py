@@ -118,7 +118,8 @@ def messages():
         "hello-later": (HELLO, b"OpenMOO2" + u16(FORM + 1) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
-        "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u16(3) + bytes(range(16))),
+        "seat-new": (SEAT, u8(0) + bytes(16) + many([])),
+        "seat": (SEAT, u8(1) + u16(3) + bytes(range(16)) + many([u32(35010), u32(35020)])),
         "sit": (REQUEST, u32(1) + u8(0)), "order": (REQUEST, u32(2) + u8(1) + text("tax 1 20")),
         "preview": (REQUEST, u32(3) + u8(2) + text("propose 1 2 7 0")), "talk": (REQUEST, u32(4) + u8(3) + u8(2)),
         "mark": (REQUEST, u32(5) + u8(4) + u8(8) + u16(6) + u8(7) + text("Home")),
@@ -129,7 +130,8 @@ def messages():
         "huge-techs": (ANSWER, answer(3, talk=talk()[:-8] + u32(0xFFFF)) + u16(5)),
         "answer-change": (ANSWER, answer(4, game=copy(b"\7" * 200 + b"new" + b"\7" * 297, b"\7" * 500))),
         "reply": (REPLY, u32(1) + u32(-1) + u32(249)),
-        "turn": (TURN, u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u8(1)) + maybe(u8(2)) + maybe(u32(90))),
+        "turn": (TURN, u32(7) + u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u8(1)) + maybe(u8(2))
+                 + many([u8(3)]) + maybe(u32(90))),
         "huge-list": (LIST, u32(0xFFFFFFFF)), "huge-copy": (ANSWER, answer(1, game=u8(1) + u32(4 << 20) + bytes(17))),
     }
     for name, (kind, fields) in questions.items():
