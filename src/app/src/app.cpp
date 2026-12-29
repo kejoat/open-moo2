@@ -6584,9 +6584,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
     bool close_asked = false;                  // the X was clicked; waits for the end of a fade
     // A folder of the saves that is not there and cannot be made: the Remake says so once at its start.
-    std::string lost_folder = classic_mode || run_by_machine(options)
-                                  ? std::string{}
-                                  : lost_save_folder_text(session.save_dir, session.language);
+    const bool told_at_start = !classic_mode && !run_by_machine(options);
+    // A path that is only too long comes first: Windows calls such a folder not there (#2150).
+    std::string lost_folder = told_at_start ? long_save_folder_text(session.save_dir, session.language) : std::string{};
+    if (lost_folder.empty() && told_at_start) {
+        lost_folder = lost_save_folder_text(session.save_dir, session.language);
+    }
     if (lost_folder.empty() && !classic_mode && !run_by_machine(options)) {
         lost_folder = unread_save_folder_text(session.save_dir, session.language);
     }
