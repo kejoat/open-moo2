@@ -330,3 +330,37 @@ TEST_CASE("leader rules: the screens print the spy skills as points with the rep
         CHECK(shown.skills[skill][2] == rules->skills[skill][2]);
     }
 }
+
+// What the leaders page of the website says (#2329).
+TEST_CASE("rules pages: no leader offers itself in the first five turns", "[leaders]") {
+    const LeaderRules rules = classic_leader_rules();
+    LeaderState s;
+    s.num_players = 1;
+    for (int turns = 0; turns <= 6; ++turns) {
+        CAPTURE(turns);
+        s.stardate = 35000 + turns;
+        CHECK((Leaders(s, rules).offer_chance(0) > 0) == (turns >= 5));
+    }
+}
+
+TEST_CASE("rules pages: two leaders wait at the most advanced start, one for a race that puts others off",
+          "[leaders]") {
+    const LeaderRules rules = classic_leader_rules();
+    LeaderState s;
+    s.num_players = 2;
+    s.players.w8(1, 0x8B2, 1);
+    s.rng.set_seed(7);
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x39, 0xFF);
+        s.leaders.w8(l, 0x3A, 0xFF);
+    }
+    Leaders(s, rules).initial_offers();
+    std::array<int, 2> waiting{};
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        if (s.leaders.u8(l, 0x39) == 4) {
+            ++waiting.at(s.leaders.u8(l, 0x3A));
+        }
+    }
+    CHECK(waiting[0] == 2);
+    CHECK(waiting[1] == 1);
+}

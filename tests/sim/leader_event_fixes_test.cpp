@@ -1883,3 +1883,26 @@ TEST_CASE("event fixes: the lucky research event keeps what is told to stay (#18
         CHECK(w->players.u32(0, kPoints) == (asked ? 20U : 0U));
     }
 }
+
+// What the events page of the website says (#2329).
+TEST_CASE("rules pages: an exploding star comes from turn 200 and takes no notice of the gift of luck",
+          "[sim][events]") {
+    constexpr int kPlague = 4, kStar = 0x18, kLuck = 0x8B9;
+    const auto rules = with({});
+    const auto drawn = [&rules](int turn, int kind) {
+        int n = 0;
+        for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
+            auto w = galaxy(seed * 7919U, turn);
+            for (int p = 0; p < 3; ++p) {
+                w->players.w8(p, kLuck, 1);
+            }
+            sim::test::set_fixed_event_hooks(*w, 1);
+            Events(*w, rules->events).determine_event();
+            n += w->events.u8(kind, kState) != 0 ? 1 : 0;
+        }
+        return n;
+    };
+    CHECK(drawn(199, kStar) == 0);
+    CHECK(drawn(200, kStar) > 0);  // although every empire is lucky
+    CHECK(drawn(200, kPlague) == 0);
+}
