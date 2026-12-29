@@ -18,7 +18,7 @@ namespace openmoo2::save {
 // progress of the first item; else the item counts as bought, as in 1.31. A bought item's progress holds what was paid
 // as well (with `left_over_counts`; else at least its cost), and its turns are counted from that (#2027).
 [[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
-                                        bool left_over_counts = false);
+                                        const sim::ViewOptions& options = {});
 
 // Name and look of `item`, a queue code or the last completed item of `colony`; no cost and no time.
 [[nodiscard]] sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16_t item);
@@ -26,8 +26,8 @@ namespace openmoo2::save {
 // The planet's place among the star's planets: the occupied orbit slots up to and including its own (1-based).
 [[nodiscard]] std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept;
 
-// The colony screen's panel for one colony. `options`: `left_over_production` as in queue_head, and whether the planets
-// beside it tell the orders of other humans.
+// The colony screen's panel for one colony. `options`: what queue_head takes from them, and whether the planets beside
+// it tell the orders of other humans.
 [[nodiscard]] Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save,
                                                                              const sim::EconomyRules& rules,
                                                                              std::uint16_t colony, sim::PlayerId viewer,

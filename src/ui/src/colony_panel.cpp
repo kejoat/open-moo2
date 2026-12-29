@@ -11,6 +11,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/sim/build_time.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/build_screen.hpp"
@@ -191,6 +192,11 @@ std::array<int, 3> order_key(const sim::PopSight& p) {
 // True for a building that is shown in orbit.
 bool is_satellite(std::int16_t id) {
     return colony_satellite_picture(static_cast<std::uint8_t>(id)).has_value();
+}
+
+// The panel's number: a stalled colony reads 10000 as in the original, whichever mark the view uses for it (#2205).
+std::int32_t shown_panel_turns(std::int16_t turns) noexcept {
+    return turns == sim::kStalledTurns ? sim::kNoTurns : turns;
 }
 
 }  // namespace
@@ -764,7 +770,7 @@ void draw_colony_product(Surface& surface, const ColonyPanelArt& art) {
     }
     draw_right_text(surface, fonts, text_style(0, kRegular), 624 + right, 103,
                     format_game_text(art.texts.e_string(kTurnsFormat),
-                                     std::array<FormatArg, 1>{std::int32_t{art.view.head.turns}}));
+                                     std::array<FormatArg, 1>{shown_panel_turns(art.view.head.turns)}));
 }
 
 // The name of the thing under the pointer.

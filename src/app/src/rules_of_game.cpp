@@ -280,6 +280,7 @@ sim::ViewOptions session_view_options(const Session& session) {
     out.unmet_hidden = out.orders_of_others_hidden;
     out.guard_in_sight_only = out.orders_of_others_hidden;
     out.date_shift = date_shift(session);
+    out.long_turns = session.program_is_remake();
     return out;
 }
 

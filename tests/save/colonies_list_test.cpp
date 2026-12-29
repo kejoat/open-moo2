@@ -494,3 +494,48 @@ TEST_CASE("colonists in hand are found again when the list of the people is mixe
     CHECK_FALSE(save::last_colonists_like(*file, 0, kFarmer, 1));
     CHECK_FALSE(save::last_colonists_like(*file, 0, kWorker, 0));
 }
+
+TEST_CASE("colonies list: at a blackout a bought item gets nowhere with fix.ui.build_time (#2204)",
+          "[save][colonies]") {
+    save::Bytes bytes = crafted_save();
+    const sim::EconomyRules rules = classic_rules();
+    put16(bytes, colony_at(0) + 0x12C, 5);  // bought this turn
+    constexpr std::size_t kBlackout = 25;
+    const std::size_t event = save::kEventOffset + kBlackout * 9;
+    bytes[event + 1] = 4;        // runs
+    put16(bytes, event + 3, 0);  // at star 0, where colony 0 lies
+    const auto row_with = [&](const sim::ViewOptions& options) {
+        const auto file = save::parse_save(bytes, "crafted");
+        REQUIRE(file);
+        const auto view = save::to_colonies_list_view(*file, 0, rules, "crafted", options);
+        REQUIRE(view);
+        return view->rows[0];
+    };
+    CHECK(row_with({}).turns == 1);  // the original
+    sim::ViewOptions fixed = sim::view_options_from({"fix.ui.build_time"});
+    CHECK(row_with(fixed).turns == sim::kNoTurns);
+    CHECK_FALSE(row_with(fixed).shows_turns());
+    CHECK(row_with(fixed).bought);  // the purchase stays
+    fixed.long_turns = true;
+    CHECK(row_with(fixed).turns == sim::kStalledTurns);
+    CHECK_FALSE(row_with(fixed).shows_turns());
+    bytes[event + 1] = 0;  // the blackout is over
+    CHECK(row_with(fixed).turns == 1);
+}
+
+TEST_CASE("colonies list: the Remake marks a stalled colony behind every turn count (#2205)", "[save][colonies]") {
+    save::Bytes bytes = crafted_save();
+    const sim::EconomyRules rules = classic_rules();
+    put16(bytes, colony_at(0) + 0xE9, 1);  // industry 1, upkeep 1: nothing left
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    sim::ViewOptions options;
+    const auto original = save::to_colonies_list_view(*file, 0, rules, "crafted", options);
+    REQUIRE(original);
+    CHECK(original->rows[0].turns == sim::kNoTurns);
+    options.long_turns = true;
+    const auto remake = save::to_colonies_list_view(*file, 0, rules, "crafted", options);
+    REQUIRE(remake);
+    CHECK(remake->rows[0].turns == sim::kStalledTurns);
+    CHECK_FALSE(remake->rows[0].shows_turns());
+}

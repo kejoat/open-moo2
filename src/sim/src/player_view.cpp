@@ -567,6 +567,7 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     o.owners_at_brown_stars = on("fix.ui.star_and_planet_icons");
     o.planet_numbers = on("fix.ui.planet_numbers");
     o.left_over_production = on("fix.colony.bought_item_locked");
+    o.blackout_stops_turns = on("fix.ui.build_time");
     return o;
 }
 
