@@ -219,7 +219,8 @@ Files for pictures of the player's own. Page: [`picture.md`](picture.md). Error 
 ### picture windows
 
 `openmoo2-tool --json picture windows FILE [--out HALL.txt] [--force] [--dark N] [--light N] [--grey N]`. `data` (strings): `picture`,
-`size`, `windows` (how many), with `--out` also `written`. Without `--json` and `--out` the text file is printed.
+`size`, `windows` (how many), with `--out` also `written`, and `warnings` (one text) when fewer than the six windows the game
+needs were found; the file is written all the same. Without `--json` and `--out` the text file is printed.
 `FILE`: PNG, JPEG, WebP, BMP, TGA or GIF.
 
 ## campaign
