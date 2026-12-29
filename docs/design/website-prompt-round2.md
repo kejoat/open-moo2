@@ -1,5 +1,7 @@
 # Website mockups, round 2 (issue #64)
 
+*Done, history: the look is chosen and the site is built ([`website-plan.md`](website-plan.md)).*
+
 Second round after the owner reviewed the 20 mockups of round 1 (`website-prompt.md`; all its hard rules, the
 content, the information architecture and the two pages stay the same). Round 2 explores one direction in depth:
 20 variations that combine what the owner liked.

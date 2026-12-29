@@ -1,7 +1,7 @@
 # C++ or Rust for the remake: a fact-checked comparison (issue #12, ADR 0003)
 
-Status: **input for the owner's decision on [ADR 0003](../decisions/0003-language-and-build.md)**, 2026-12-13. ADR
-0003 stays *proposed* until the owner decides. Facts were checked against current sources on 2026-12-13; the numbers
+Status: **input for the owner's decision on [ADR 0003](../decisions/0003-language-and-build.md)**, 2026-12-13. The owner
+has decided since: ADR 0003 is accepted (C++20). Facts were checked against current sources on 2026-12-13; the numbers
 in square brackets point to the source list in section 8.
 
 How facts are marked:

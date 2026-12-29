@@ -69,8 +69,9 @@ What the command line says is never written into the file.
 
 - **The file may be a link,** for example to one in a synchronised folder: the link stays, and the file it names is written.
 - **A file of an older version** is written anew once, at the first start. There every setting stood without a `#`. A line with the default of
-  the version that wrote it (its explanation names it) gets the `#` and today's default; every other value is yours and stays. Three
-  defaults are for new players only: who has a file already keeps `widescreen = crisp`, `run_turns = true` and `battle_wait_all = true`. Your notes, your build lists and lines the program does not
+  the version that wrote it (its explanation names it) gets the `#` and today's default; every other value is yours and stays. Six
+  defaults are for new players only: who has a file already keeps `widescreen = crisp`, `run_turns = true`, `battle_wait_all = true`,
+  `music_volume = 100`, `effects_volume = 100` and `data_language_told = false`. Your notes, your build lists and lines the program does not
   know stay: a note goes with the setting below it, an unknown line with the setting above it, sections of your own stand at the end.
 - **A note of yours with `##`** becomes one with `# ##`, so it stays. Words you write into an explanation of the program can go at any
   start: it writes its explanations anew.

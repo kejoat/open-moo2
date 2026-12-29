@@ -7,11 +7,11 @@ format: [`../tools/rule-tables.md`](../tools/rule-tables.md).
 
 - **Plain text, one file per area**, own format (`openmoo2-rules 1`), readable and diffable, no library, no code
   execution. Numbers only (ADR 0006: no texts, graphics or code). Why not JSON/TOML: tables are matrices of integers;
-  a line per row stays readable, and the parser stays 150 lines with exact error positions (file, line, name).
+  a line per row stays readable, and the parser stays small with exact error positions (file, line, name).
 - **Where:** `data/rules/<ruleset>/<area>.rules` in the repository, shipped next to the program. One file per
   area (`galaxy`, `economy`, `combat`, ...). One folder per rule set: `classic-1.31` is the base (the official 1.31
-  values, the only set the program loads); an **overlay folder** (for mods, later) would hold only the entries it
-  changes. Remake options are switches in the code, not overlays ([`rule-options.md`](rule-options.md)).
+  values, the only set the program loads); an **overlay folder** would hold only the entries it
+  changes (mods do not work that way, [`mods.md`](mods.md)). Remake options are switches in the code, not overlays ([`rule-options.md`](rule-options.md)).
 - **Names:** `<area>.<name>` in lower case with underscores, our own names (never original routine or table names),
   documented in the file. A table has a fixed shape (rows x columns); values are 32-bit signed integers.
 - **Versions:** the base set is always the 1.31 value. Differences of other versions (1.1/1.30/1.40b/1.50) are

@@ -133,7 +133,7 @@ Each step is complete by itself, has settings in English and German, and is off 
 
 | Step | What the player gets | Library | Issue |
 |---|---|---|---|
-| 1. Places | Shots, hits, blasts and engines come from where they are on the screen, those outside the view from its edge and quieter. Setting "Sound with a place": on/off | no | #1878 |
+| 1. Places | Shots, hits, blasts and engines come from where they are on the screen, those outside the view from its edge and quieter. Setting "Sound from its place": on/off | no | #1878 |
 | 2. The library comes in | Nothing new to hear: the same places, worked out by it. Without its file step 1 goes on | yes | #1878 |
 | 3. Headphones | With `speakers = headphones`: around the head | yes | #1878 |
 | 4. Speakers | 5.1 and 7.1, bass for blasts, music softly to the rear if wanted | yes | #1879 |
