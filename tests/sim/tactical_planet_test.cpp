@@ -244,6 +244,47 @@ TEST_CASE("tactical planet: bomb hits strike the colony during the battle", "[si
     }
 }
 
+// The estimate of weapon 38 at a planet with the strongest shield is below zero (Q15). 1.31 makes a very large worth of
+// it, so the ship fires; fix.combat.strong_volleys must not take the target away.
+TEST_CASE("tactical planet: the strongest weapon fires at the strongest planetary shield (#2034)", "[sim][tactical]") {
+    constexpr int kStrongest = 0x26, kShip = 1;
+    for (const int units : {1, 2, 13}) {
+        CAPTURE(units);
+        std::vector<int> worth;
+        for (const bool full : {false, true}) {
+            CAPTURE(full);
+            ColonyBattle b({kMissileBase, kBeamBattery});
+            CombatRules combat = rules().combat;
+            combat.fixes.strong_volleys = full;
+            RecordTable& S = b.state.combat.ships;
+            S.w8(0, sf::shield_type, 0x17);
+            S.w8(0, sf::removed, 0);
+            S.w8(0, sf::departed, 0);
+            S.w16(0, sf::weapon(0, sf::w_id), 0xB);  // strong enough to make the worth very small or very large
+            S.w8(0, sf::weapon(0, sf::w_count), 99);
+            for (int i = 1; i < b.state.combat.count; ++i) {  // only this ship and the planet are left
+                S.w8(i, sf::removed, i == kShip ? 0 : 5);
+            }
+            S.w8(kShip, sf::owner, b.state.combat.attacker_player);
+            for (int k = 0; k < 8; ++k) {
+                S.w16(kShip, sf::weapon(k, sf::w_id), k == 0 ? kStrongest : 0);
+            }
+            for (const auto& [field, value] :
+                 {std::pair{sf::w_count, units}, {sf::w_shots, units}, {sf::w_arc, 15}, {sf::w_state, 1}}) {
+                S.w8(kShip, sf::weapon(0, field), value);
+            }
+            S.w16(kShip, sf::weapon(0, sf::w_ammo), -1);
+            S.w16(kShip, sf::weapon(0, sf::w_mods), 0);
+            TacticalBattle tb(b.state, combat, rules().tactical, b.pictures, b.options);
+            CHECK(tb.expected_slot_damage(kShip, 0, 0, 0, 1) < 0);
+            worth.push_back(tb.target_value(kShip, 0, 1));
+            CHECK(worth.back() > 0);
+            CHECK(tb.fire_target(kShip, -1) == 0);
+        }
+        CHECK(worth.front() == worth.back());
+    }
+}
+
 TEST_CASE("tactical bombardment: ten volleys give bomb or biological hits", "[sim][tactical]") {
     SECTION("bombs") {
         EconomyState s = world(kBomb);
