@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <barrier>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
@@ -1564,7 +1565,9 @@ TEST_CASE("a look at a save: every order counts as playing but those a screen gi
         {.player = 0, .order = sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::pool, .leader = 3}}}}));
 }
 
-TEST_CASE("kept games: an ended map and a running one never take each other's place (#2002)", "[app][saves][kept]") {
+// Ten cases share the rows (#2397).
+TEMPLATE_TEST_CASE_SIG("kept games: an ended map and a running one never take each other's place (#2002)",
+                       "[app][saves][kept]", ((int Part), Part), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9) {
     Game g = running_game("openmoo2-kept-ended", kRemake);
     const std::string kinds[]{"", "won", "lost", "fled"};
     const auto run_of = [](int maps) {
@@ -1600,7 +1603,10 @@ TEST_CASE("kept games: an ended map and a running one never take each other's pl
                             }
                             INFO("there '" << there << "' running '" << running << "' offset " << offset << " none "
                                            << none << " kept " << kept << " date " << date);
-                            const fs::path dir = g.root / std::to_string(++row);
+                            if (++row % 10 != Part) {
+                                continue;
+                            }
+                            const fs::path dir = g.root / std::to_string(row);
                             fs::create_directories(dir);
                             const auto put = [&](const fs::path& file, int maps, const std::string& result, int at,
                                                  const std::string& way, int hours_ago) {
