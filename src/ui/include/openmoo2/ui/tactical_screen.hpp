@@ -402,6 +402,13 @@ public:
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
     // Remake: what the switch of the weapon under a point of the canvas does now; empty elsewhere.
     [[nodiscard]] std::string tooltip(render::Point at) const;
+    // Who works at the pace between (#2427): the battle that tells its steps, and the player of the pictures.
+    struct HalfPace {
+        bool steps = false;
+        bool pictures = false;
+        friend bool operator==(const HalfPace&, const HalfPace&) = default;
+    };
+    [[nodiscard]] HalfPace half_pace_told() const;
     [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
     [[nodiscard]] bool waiting() const;               // a ship of the human player waits for an order
     [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown

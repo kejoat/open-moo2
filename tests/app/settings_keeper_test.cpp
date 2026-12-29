@@ -570,3 +570,29 @@ TEST_CASE("settings: Off switches the look of --monitor-look off, Cancel brings 
         CHECK(run.comfort.monitor.values() == MonitorValues{});
     }
 }
+
+TEST_CASE("battle pace: a play in Classic leaves the pace between in the file (#2427)", "[app][settings][classic]") {
+    ComfortSettings stored;
+    stored.game.battle.half_fast = true;
+    ComfortSettings comfort = effective_comfort_settings(stored, true);
+    REQUIRE_FALSE(comfort.game.battle.half_fast);
+    GameOptions options = comfort.game;  // those of the session
+    for (const int slot : {3, 4}) {      // a save remembers its slot, twice
+        options.last_slot = slot;
+        app::note_options(stored, comfort, options);
+        CHECK(stored.game.last_slot == slot);
+        CHECK(stored.game.battle == BattleSwitches{.half_fast = true});
+        CHECK(comfort.game == options);
+    }
+    options.battle.fast = true;  // switched on in Classic: that counts in both modes
+    app::note_options(stored, comfort, options);
+    CHECK(stored.game.battle == BattleSwitches{.fast = true});
+
+    // In the Remake the switch goes away when it is switched off.
+    stored.game.battle = {.half_fast = true};
+    comfort = effective_comfort_settings(stored, false);
+    options = comfort.game;
+    options.battle.half_fast = false;
+    app::note_options(stored, comfort, options);
+    CHECK(stored.game.battle == BattleSwitches{});
+}
