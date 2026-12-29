@@ -182,6 +182,18 @@ std::string write_over_file(const Session& session, const save::SaveFile& game, 
     return err;
 }
 
+// Whether the slot shows this file under another letter case, and `file` itself stands elsewhere in the lists
+// (#2237). A game of Classic writes over its own older states, but the player means the one the slot shows: this one
+// gets a copy first. The Remake keeps what would be lost anyway.
+bool hides_behind_twin(const Session& session, const fs::path& dir, const fs::path& file) {
+    std::error_code ec;
+    if (!session.game_is_classic() || !fs::is_regular_file(file, ec) || same_file(file, session.own_files->spared)) {
+        return false;
+    }
+    const fs::path shown = find_file(files_of(dir), content::to_utf8(file.filename()));
+    return !shown.empty() && shown.filename() != file.filename();
+}
+
 // Writes `copy` to `dir`/SAVEn in the format of the game's mode, never over another game that could not be kept.
 std::string write_slot(const Session& session, const fs::path& dir, int number, save::SaveFile copy, SaveWriter who) {
     session.own_files->in_the_way = {};
@@ -196,6 +208,11 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         copy.header.raw[save::kBattleSwitchOffset + i] = session.options.battle.*kBattleSwitchFields[i].field ? 1 : 0;
     }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
+    if (hides_behind_twin(session, dir, file) && !keep_as_backup(file, session.own_files->spared) &&
+        who == SaveWriter::automatic) {
+        session.own_files->in_the_way = {.why = InTheWay::Why::no_copy, .file = file, .same_game = true};
+        return in_the_way_error(session);
+    }
     if (std::string err = write_over_file(session, copy, file, who); !err.empty()) {
         if (same_file(file, session.own_files->spared)) {
             OPENMOO2_LOG_INFO("app", "slot {} stays as it is: {}", number, err);
@@ -1366,6 +1383,16 @@ Expected<fs::path, std::string> keep_before_rules(const Session& session) {
         return Unexpected<std::string>{file_not_saved_text(session, place)};
     };
     const fs::path any = session.save_dir.empty() ? fs::path{} : session.save_dir / kKeptName;
+    const auto all_taken = [german] {
+        return german ? std::format(
+                            "Das Spiel konnte nicht gespeichert werden: Es gibt schon {} aufgehobene Partien ({}1 "
+                            "bis {}{}). Verschiebe einige davon in einen anderen Ordner.",
+                            kMostNumbers, kKeptName, kKeptName, kMostNumbers)
+                      : std::format(
+                            "The game could not be saved: there are {} kept games already ({}1 to {}{}). Move "
+                            "some of them to another folder.",
+                            kMostNumbers, kKeptName, kKeptName, kMostNumbers);
+    };
     if (std::string problem = session.save_dir.empty() ? "there is no save folder" : prepare_folder(session.save_dir);
         !problem.empty()) {
         return not_kept(problem, any);
@@ -1376,10 +1403,14 @@ Expected<fs::path, std::string> keep_before_rules(const Session& session) {
     const FolderLock lock(session.save_dir);  // as in write_over_file
     Keeping keeping(session, SaveWriter::automatic, copy);
     const fs::path place = next_kept_file(session.save_dir);
+    if (place.empty()) {
+        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: no free number");
+        return Unexpected<std::string>{all_taken()};
+    }
     std::string problem;
     fs::path file = keeping.keep_running(session.save_dir, copy, problem);
     if (file.empty()) {
-        return not_kept(problem, place.empty() ? any : place);
+        return not_kept(problem, place);
     }
     keeping.written();
     return file;
@@ -1430,12 +1461,18 @@ Expected<LoadedGame, std::string> load_game(const Options& options, Session& ses
     return out;
 }
 
-// The drive is there, and outside Windows, where a stick is a folder like any other, the program may write into the
-// nearest folder that exists.
+// The drive is there, no link on the way leads nowhere and no file stands in the way; and outside Windows, where a
+// stick is a folder like any other, the program may write into the nearest folder that exists.
 bool folder_can_be_there(const fs::path& folder) {
     std::error_code ec;
     fs::path at = fs::absolute(folder, ec).lexically_normal();
+    if (!at.has_filename() && at.has_relative_path()) {
+        at = at.parent_path();  // a slash at its end would hide a link
+    }
     while (!ec && !at.empty() && !fs::exists(at, ec)) {
+        if (std::error_code link; fs::symlink_status(at, link).type() != fs::file_type::not_found && !link) {
+            return false;  // a link to a drive that is not connected
+        }
         ec.clear();  // a drive that is not there may answer with an error
         const fs::path around = at.parent_path();
         if (around == at) {
@@ -1444,9 +1481,9 @@ bool folder_can_be_there(const fs::path& folder) {
         at = around;
     }
 #if defined(_WIN32)
-    return !ec && !at.empty();
+    return !ec && fs::is_directory(at, ec);
 #else
-    return !ec && !at.empty() && (fs::is_directory(folder, ec) || ::access(at.c_str(), W_OK) == 0);
+    return !ec && fs::is_directory(at, ec) && (fs::is_directory(folder, ec) || ::access(at.c_str(), W_OK) == 0);
 #endif
 }
 

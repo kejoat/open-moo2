@@ -85,6 +85,8 @@ private:
 // The word of the journal's line at a change of the rules: "35120 rules 4f2a91c0 +2 -1", the new rules as the start of
 // a hash, then how many go on and off (#1094). It is no order: nobody reads it back but the kept games.
 inline constexpr std::string_view kRulesOrder = "rules";
+// More than five for each of ten games: a file that is held may stay for a while.
+inline constexpr int kMostNumbers = 99;
 // The name the next kept game gets in `dir`; empty = no number is free.
 [[nodiscard]] std::filesystem::path next_kept_file(const std::filesystem::path& dir);
 

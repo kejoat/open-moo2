@@ -123,8 +123,8 @@ struct SaveList {
 [[nodiscard]] std::filesystem::path save_folder(const Options& options, const ComfortSettings& settings);
 // Whether a folder is there or the first save can make it.
 [[nodiscard]] bool folder_can_be_there(const std::filesystem::path& folder);
-// The sentence for the start of the Remake when a folder the player has named himself (`folder`) is not there and
-// cannot be made either: a stick or a network drive that is not connected. Empty = there is nothing to say; a folder
+// The sentence for the start of the Remake when the folder of the saves is not there and cannot be made either: a stick
+// or a network drive that is not connected, also behind a link. Empty = there is nothing to say; a folder
 // that only waits for the first save is made then, with all steps to it. UTF-8, in the player's language.
 [[nodiscard]] std::string lost_save_folder_text(const std::filesystem::path& folder, Language language);
 // The same for any folder of the saves that is there and does not say what is in it: the lists would be empty without a

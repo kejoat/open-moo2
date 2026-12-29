@@ -30,9 +30,10 @@ namespace {
 // So long a page may wait before it opens: nobody sees it, and a small folder is there at once.
 constexpr std::chrono::milliseconds kFirstWait{120};
 
-// The word for a file the program has written by itself, "" for every other name.
+// The word for a file the program has written by itself, "" for every other name; also for its name in another letter
+// case, so that two on one disk have two names (#2237).
 std::string known_name(const fs::path& file, bool german) {
-    const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
+    const std::string stem = content::to_utf8(file.stem());
     if (stem == "QUICKSAVE") {
         return german ? "Schnell" : "Quick";
     }
@@ -219,7 +220,7 @@ public:
                 add(f, ui::FolderLine::Kind::save, content::to_utf8(f.filename()));
             }
             out.note = folder_note(c, done);
-            out.can_take = done && c.trouble == Shelf::Trouble::none;
+            out.can_take = done && (c.trouble == Shelf::Trouble::none || !c.saves.empty());
         });
         out.path = content::to_utf8(browsed_);
         out.has_parent = true;
@@ -233,7 +234,9 @@ public:
     }
 
     void leave_folder() override {
-        const fs::path above = browsed_.parent_path();
+        // ".." is not worked out as long as the folder is read.
+        const bool raw = std::ranges::find(browsed_, fs::path{".."}) != browsed_.end();
+        const fs::path above = raw ? browsed_ / ".." : browsed_.parent_path();
         look_into(above == browsed_ ? fs::path{} : above, false);
     }
 
@@ -603,6 +606,9 @@ private:
         if (!done) {
             return c.seen == 0 ? words("Reading the folder ...", "Der Ordner wird gelesen ...")
                                : std::format("{} {}", words("Reading the folder:", "Der Ordner wird gelesen:"), c.seen);
+        }
+        if (c.trouble != Shelf::Trouble::none && (!c.folders.empty() || !c.saves.empty())) {
+            return words("Not everything is listed: the folder broke off.", "Nicht alles ist da: Der Ordner brach ab.");
         }
         if (c.trouble != Shelf::Trouble::none) {
             return trouble_note(c.trouble);
