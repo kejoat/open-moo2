@@ -48,6 +48,10 @@
                           "CMAKE_C_FLAGS_DEBUG": "-gline-tables-only", "CMAKE_CXX_FLAGS_DEBUG": "-gline-tables-only",
                           "OPENMOO2_SANITIZE": "address,undefined", "OPENMOO2_BUILD_FUZZERS": "ON",
                           "CMAKE_JOB_POOLS": "link=1", "CMAKE_JOB_POOL_LINK": "link" } },
+    { "name": "linux-clang-thread", "displayName": "Linux Clang Debug + ThreadSanitizer (by hand, for what runs on two threads)",
+      "inherits": "linux-base",
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++", "CMAKE_BUILD_TYPE": "Debug",
+                          "OPENMOO2_SANITIZE": "thread", "CMAKE_JOB_POOLS": "link=1", "CMAKE_JOB_POOL_LINK": "link" } },
     { "name": "macos-clang-debug", "displayName": "macOS Clang Debug (only checked that it compiles, warnings are no errors)",
       "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
@@ -63,6 +67,7 @@
     { "name": "linux-gcc-debug", "configurePreset": "linux-gcc-debug" },
     { "name": "linux-gcc-release", "configurePreset": "linux-gcc-release" },
     { "name": "linux-clang-sanitize", "configurePreset": "linux-clang-sanitize" },
+    { "name": "linux-clang-thread", "configurePreset": "linux-clang-thread" },
     { "name": "macos-clang-debug", "configurePreset": "macos-clang-debug" }
   ],
   "testPresets": [
@@ -74,6 +79,7 @@
     { "name": "windows-asan", "inherits": "base", "configurePreset": "windows-asan" },
     { "name": "linux-gcc-debug", "inherits": "base", "configurePreset": "linux-gcc-debug" },
     { "name": "linux-gcc-release", "inherits": "base", "configurePreset": "linux-gcc-release" },
-    { "name": "linux-clang-sanitize", "inherits": "base", "configurePreset": "linux-clang-sanitize" }
+    { "name": "linux-clang-sanitize", "inherits": "base", "configurePreset": "linux-clang-sanitize" },
+    { "name": "linux-clang-thread", "inherits": "base", "configurePreset": "linux-clang-thread" }
   ]
 }
