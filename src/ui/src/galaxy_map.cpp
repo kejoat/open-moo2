@@ -1585,6 +1585,13 @@ void GalaxyMapScreen::set_bar_buttons(BarButtons buttons) {
     bar_buttons_ = std::move(buttons);
     bar_parts_.reset();
     if (art_ && bar_buttons_.shown) {
+        if (art_->frame) {
+            // This map draws the frame with a whole Z in ZOOM (#2421); the art itself is shared and stays.
+            auto mended = std::make_shared<GalaxyMapArt>(*art_);
+            mended->frame = std::make_shared<const render::Sprite>(with_whole_z(*art_->frame));
+            art_ = std::move(mended);
+            wide_frame_.reset();
+        }
         constexpr std::array<std::size_t, kPaintedBar> kPainted{2, 3, 4, 7, 8, 9};  // of kMapButtonFields
         std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
         std::array<render::Point, kPaintedBar> at;

@@ -336,3 +336,144 @@ TEST_CASE("long bar: put together from the painted parts without a hole", "[ui][
     pressed[4].reset();
     CHECK_FALSE(ui::BarParts::from(frame.get(), pressed, at));
 }
+
+namespace {
+
+// The long bar of an even frame whose pixels `colour` gives, with the same picture for every button held down.
+std::shared_ptr<const ui::BarParts> parts_of(auto&& colour) {
+    std::array<std::shared_ptr<const render::Sprite>, ui::kPaintedBar> pressed;
+    std::array<render::Point, ui::kPaintedBar> at;
+    for (std::size_t k = 0; k < pressed.size(); ++k) {
+        at.at(k) = {k < 3 ? 0 : 306, 425};
+        pressed.at(k) = filled({k < 3 ? 239 : 237, 52}, [&, k](std::int32_t x, std::int32_t y) {
+            return colour(x + at.at(k).x, y + at.at(k).y);
+        });
+    }
+    return ui::BarParts::from(filled({640, 480}, colour).get(), pressed, at);
+}
+
+// The rows from the first to the last of every dark figure in `area`, figures joined over corners.
+std::vector<std::int32_t> heights_of_figures(const ui::PixelImage& bar, render::Rect area) {
+    ui::PixelImage left = ui::cropped(bar, area);
+    const auto dark = [&](std::int32_t x, std::int32_t y) { return left.at(x, y) >= 0 && left.at(x, y) <= 12; };
+    std::vector<std::int32_t> out;
+    for (std::int32_t x = 0; x < area.w; ++x) {
+        for (std::int32_t y = 0; y < area.h; ++y) {
+            if (!dark(x, y)) {
+                continue;
+            }
+            std::vector<render::Point> open{{x, y}};
+            left.set(x, y, 20);
+            std::int32_t top = y;
+            std::int32_t foot = y;
+            while (!open.empty()) {
+                const render::Point p = open.back();
+                open.pop_back();
+                top = std::min(top, p.y);
+                foot = std::max(foot, p.y);
+                for (std::int32_t n = 0; n < 9; ++n) {
+                    const render::Point q{p.x + n % 3 - 1, p.y + n / 3 - 1};
+                    if (dark(q.x, q.y)) {
+                        left.set(q.x, q.y, 20);
+                        open.push_back(q);
+                    }
+                }
+            }
+            out.push_back(foot - top + 1);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("long bar: the ribs run evenly from joint to joint, whatever the painted ones do", "[ui][galaxy][map_bar]") {
+    // Ribs about as far apart as the painted ones, dark on every fifth column, and in each button one that is far too
+    // bright and one too wide.
+    const auto ribs = [](std::int32_t x, std::int32_t) {
+        const std::int32_t in_button = (x < 300 ? x - 4 : x - 308) % 76;
+        return in_button == 40 ? 28 : in_button >= 50 && in_button < 53 ? 4 : 12 + 3 * (x % 5 != 0);
+    };
+    const auto parts = parts_of(ribs);
+    REQUIRE(parts);
+    const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
+    CAPTURE(width);
+    const ui::PixelImage bar = parts->bar(width);
+    const ui::LongBar places{width};
+    for (std::size_t k = 0; k < ui::kLongBar; ++k) {
+        for (const std::int32_t row : {456, 462, 470}) {
+            CAPTURE(k, row);
+            for (std::int32_t x = places.left(k) + 14; x < places.right(k) - 12; ++x) {
+                CAPTURE(x);
+                const std::int32_t v = bar.at(x, row - ui::kBarRow);
+                CHECK(v >= 9);
+                CHECK(v <= 18);
+            }
+        }
+    }
+}
+
+TEST_CASE("long bar: every letter of the words is whole and stands by itself", "[ui][galaxy][map_bar]") {
+    const auto parts = parts_of([](std::int32_t, std::int32_t) { return 24; });
+    REQUIRE(parts);
+    const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
+    constexpr std::array<std::size_t, ui::kLongBar> kLetters{8, 7, 6, 6, 7, 5, 4, 5};
+    const ui::LongBar places{width};
+    for (std::size_t held = 0; held <= ui::kLongBar; ++held) {
+        const bool any = held < ui::kLongBar;
+        const ui::PixelImage bar = parts->bar(width, any ? std::optional(held) : std::nullopt);
+        for (std::size_t k = 0; k < ui::kLongBar; ++k) {
+            CAPTURE(width, held, k);
+            const std::int32_t top = 441 - ui::kBarRow + (held == k ? 7 : 0);
+            const std::vector<std::int32_t> found =
+                heights_of_figures(bar, {places.left(k), top, places.right(k) - places.left(k), 11});
+            CHECK(found == std::vector<std::int32_t>(kLetters.at(k), 9));
+        }
+    }
+}
+
+TEST_CASE("the Z of ZOOM is whole in the Remake, and nothing else of the frame changes", "[ui][galaxy][map_bar]") {
+    const auto metal = [](std::int32_t, std::int32_t) { return 14; };
+    const render::Rect z{250, 445, 8, 8};  // without the column before it, which is wiped
+    const auto look = [&](const render::Sprite& mended) {
+        const ui::PixelImage after = ui::to_pixels(mended);
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (!z.contains({x, y})) {
+                    REQUIRE(after.at(x, y) == 14);
+                }
+            }
+        }
+        // Head and foot are alike and dark over their whole length.
+        for (std::int32_t x = z.x; x < z.x + z.w; ++x) {
+            CHECK(after.at(x, 446) == 3);
+            CHECK(after.at(x, 451) == 3);
+            CHECK(after.at(x, 445) == after.at(x, 452));
+        }
+    };
+    const auto frame = filled({640, 480}, metal);
+    look(ui::with_whole_z(*frame));
+    render::Sprite raw;
+    raw.size = {640, 480};
+    raw.coding = render::Sprite::Coding::raw;
+    raw.bytes.assign(std::size_t{640} * 480, 14);
+    look(ui::with_whole_z(raw));
+    const auto small = filled({320, 200}, metal);
+    CHECK(ui::with_whole_z(*small).bytes == small->bytes);
+
+    // On the map: the Remake has it at the original's size, too; Classic draws the picture as it is.
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->frame = frame;
+    const auto dot = [&](bool remake) {
+        ui::GalaxyMapScreen map{galaxy(), ui::MapViewport::whole_galaxy(30, 3), art};
+        if (remake) {
+            map.set_bar_buttons({.shown = [] { return true; }});
+        }
+        ui::Surface surface;
+        map.draw(surface);
+        return surface.pixels().at({z.x, 451});
+    };
+    CHECK(dot(true) == 3);
+    CHECK(dot(false) == 14);
+    CHECK(art->frame == frame);
+}

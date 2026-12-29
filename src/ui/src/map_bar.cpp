@@ -3,6 +3,8 @@
 #include "openmoo2/ui/map_bar.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -25,26 +27,54 @@ constexpr std::array<PaintedButton, kPaintedBar> kPainted{{{4, 82, 17, 80},
                                                            {384, 460, 394, 449},
                                                            {460, 537, 478, 517}}};
 constexpr std::int32_t kWordRow = 441, kWordRows = 11;  // the rows of a plate that a word may touch
-constexpr std::int32_t kInkRow = 1, kInkRows = 9;       // the letters among them
+constexpr std::int32_t kInkRow = 442, kInkRows = 9;     // the letters among them
 constexpr std::int32_t kSunk = 7;                       // a button that is down has its word so much lower
-constexpr std::int32_t kWordEdge = 2;                   // columns beside a word that are looked at, too
 
 // The metal and the letters are the even greys at the beginning of the palette: their numbers are their brightness.
 constexpr std::int32_t kInk = 3;     // the letters
 constexpr std::int32_t kFull = 256;  // full strength of the ink
-constexpr std::int32_t kHaze = 33;   // up to here it is the shine of the metal
+constexpr std::int32_t kGreys = 31;
 
 // ---- the long bar ----
 
-// The bar is made of the painted joints, each with the metal beside it up to a cut in the ribs of the two buttons.
-// Between two joints the metal goes on with the columns before the cut, so no part is stretched. The joints lean the
-// more the farther they are from ZOOM; one that has moved leans a little more or less, by whole columns up to the top.
+// The bar is made of the painted joints, each with the metal beside it. All between two joints is laid anew, so that
+// nothing is stretched and no piece is seen twice (#2422): the plates go evenly from one joint to the next, the ribs
+// are the mean rib of the painted button at one distance, the lamps likewise. The joints lean the more the farther
+// they are from ZOOM; one that has moved leans a little more or less, by whole columns up to the top.
 constexpr std::array<std::int32_t, kPaintedBar> kCut{62, 132, 210, 357, 432, 504};
-constexpr std::int32_t kRibTile = 28;                               // six ribs
-constexpr std::int32_t kLampTile = 19;                              // from lamp to lamp above a button that is down
-constexpr std::int32_t kLampRow = 444, kLampRows = 4;               // where they shine
 constexpr std::int32_t kFootRow = 475, kTopRow = 427, kSlope = 48;  // rows of a joint
 constexpr std::int32_t kWordMiddle = 446;
+
+// Columns of a painted button that are laid anew, and what repeats among them: the distance and the first dark one.
+// Measured in the picture; `first` and `step` are those at which the mean of all is strongest.
+struct Pattern {
+    std::int32_t from, to;
+    double step, first;
+};
+// The small slots at the top, the ribs at the foot, and the lamps of a button that is down (from the first to the last
+// of three).
+constexpr std::int32_t kSlotRow = 427, kSlotRows = 8;
+constexpr std::array<Pattern, kPaintedBar> kSlots{{{30, 80, 4.27, 34.09},
+                                                   {102, 152, 4.17, 102.52},
+                                                   {176, 226, 4.02, 179.85},
+                                                   {320, 371, 4.18, 323.66},
+                                                   {393, 444, 4.34, 395.17},
+                                                   {466, 516, 4.25, 468.13}}};
+constexpr std::int32_t kRibRow = 454, kRibEnd = 473, kSunkRibEnd = 475;
+constexpr std::array<Pattern, kPaintedBar> kRibs{{{16, 74, 4.64, 16.0},
+                                                  {92, 149, 4.70, 95.92},
+                                                  {168, 224, 4.67, 171.31},
+                                                  {317, 375, 4.75, 321.55},
+                                                  {393, 450, 4.78, 396.78},
+                                                  {470, 526, 4.62, 473.08}}};
+constexpr double kRibDepth = 1.15;  // the mean is a little flatter than one rib
+constexpr std::int32_t kLampRow = 444, kLampRows = 4;
+constexpr std::array<Pattern, kPaintedBar> kLamps{{{32, 71, 19.5, 32},
+                                                   {106, 145, 19.5, 106},
+                                                   {180, 217, 18.5, 180},
+                                                   {325, 364, 19.5, 325},
+                                                   {399, 438, 19.5, 399},
+                                                   {472, 511, 19.5, 472}}};
 
 struct Joint {
     std::int32_t from, to;                  // columns of the painted bar
@@ -79,182 +109,301 @@ std::array<Joint, 9> joints(const LongBar& bar) {
 
 // ---- the letters ----
 
-// Where one letter ends and the next begins in a painted word, at its top and at its foot, in columns of `words_`.
-struct Seam {
-    std::int32_t top, foot;
+// All eight words are written in one set of capitals, our own drawing after the painted ones: the painted words stand
+// so close that no cut leaves every letter whole, and each has a slant of its own (#2421). Measures are tenths of a
+// column and of a row; a letter is 90 high.
+struct Spot {
+    double x, y;
 };
-constexpr std::array<Seam, 7> kColonies{{{11, 9}, {20, 18}, {26, 25}, {35, 33}, {44, 43}, {49, 47}, {56, 55}}};
-constexpr std::array<Seam, 6> kPlanets{{{11, 9}, {20, 18}, {29, 28}, {39, 38}, {48, 47}, {57, 55}}};
-constexpr std::array<Seam, 5> kFleets{{{11, 9}, {18, 18}, {27, 27}, {36, 36}, {45, 42}}};
-constexpr std::array<Seam, 6> kLeaders{{{10, 11}, {20, 20}, {28, 29}, {38, 37}, {47, 47}, {56, 56}}};
-constexpr std::array<Seam, 4> kRaces{{{14, 14}, {25, 25}, {36, 36}, {46, 46}}};
-constexpr std::array<Seam, 3> kInfo{{{7, 8}, {18, 20}, {28, 29}}};
-constexpr std::array<std::span<const Seam>, kPaintedBar> kSeams{kColonies, kPlanets, kFleets, kLeaders, kRaces, kInfo};
-
-// The letters of the new words. Most are those of the painted words; two are not in them and are our own drawing,
-// their ink in ninths. `lean`: how many tenths of a column the letter's top stands right of its foot.
-struct LetterSource {
+// A straight stroke between two rows, its ends level.
+struct Beam {
+    double top, foot;
+    double left_top, right_top, left_foot, right_foot;
+};
+// A bent stroke along its middle.
+struct Bend {
+    double thick;
+    std::vector<Spot> along;
+};
+struct Glyph {
     char letter;
-    std::size_t word;
-    std::int32_t from, to;  // columns of `words_`
-    std::int32_t lean;
+    std::int32_t width;
+    std::vector<Beam> beams;
+    std::vector<Bend> bends;
 };
-constexpr std::array<LetterSource, 7> kLetters{{{'D', 3, 29, 38, 0},
-                                                {'E', 3, 38, 46, 0},
-                                                {'S', 3, 56, 64, 0},
-                                                {'N', 1, 28, 38, 22},
-                                                {'I', 5, 3, 8, -18},
-                                                {'O', 5, 28, 38, -18},
-                                                {'C', 4, 25, 35, -6}}};
-constexpr std::array<std::string_view, kInkRows> kOwnX{"793000397", "199101991", "039606930", "006999600", "000999000",
-                                                       "006999600", "039606930", "199101991", "793000397"};
-constexpr std::array<std::string_view, kInkRows> kOwnG{"003799610", "069959960", "199300693", "396000000", "596007999",
-                                                       "596003699", "299300399", "069959989", "003799529"};
+constexpr double kHigh = 10.0 * kInkRows;
 
-// A new word leans as its neighbours do.
-struct NewWord {
-    std::string_view letters;
-    std::int32_t lean;
-};
-constexpr NewWord new_word(BarButton button) noexcept {
-    return button == BarButton::design ? NewWord{"DESIGN", 10} : NewWord{"CODEX", -20};
+// An oval of the full height, from one angle to another, clockwise from the right.
+Bend oval(double wide, double from, double to) {
+    constexpr double kThick = 20, kSquare = 0.85;
+    constexpr int kParts = 24;
+    const double rx = (wide - kThick) / 2;
+    const double ry = (kHigh - kThick * 0.9) / 2;
+    Bend out{kThick, {}};
+    for (int i = 0; i <= kParts; ++i) {
+        const double angle = (from + (to - from) * i / kParts) * std::numbers::pi / 180;
+        const double c = std::cos(angle);
+        const double s = std::sin(angle);
+        out.along.push_back({wide / 2 + rx * std::copysign(std::pow(std::abs(c), kSquare), c),
+                             kHigh / 2 + ry * std::copysign(std::pow(std::abs(s), kSquare), s)});
+    }
+    return out;
 }
 
-// Wide buttons have wide words: the space between the letters grows as the painter's own does, the letters do not.
-constexpr std::int32_t kLooseFrom = 84, kLooseStep = 18, kLoosest = 3;
-constexpr std::int32_t looseness(std::int32_t button) noexcept {
-    return std::clamp((button - kLooseFrom + kLooseStep / 2) / kLooseStep, 0, kLoosest);
+std::vector<Glyph> make_glyphs() {
+    constexpr double t = 24, h = 18;  // upright and level strokes
+    const auto level = [](double top, double foot, double from, double to) {
+        return Beam{top, foot, from, to, from, to};
+    };
+    const Beam stem = level(0, kHigh, 0, t);
+    return {
+        {'I', 24, {stem}, {}},
+        {'L', 66, {stem, level(73, 90, 0, 66)}, {}},
+        {'E', 70, {stem, level(0, h, 0, 68), level(36, 52, 0, 63), level(73, 90, 0, 70)}, {}},
+        {'F', 66, {stem, level(0, h, 0, 66), level(37, 53, 0, 58)}, {}},
+        {'T', 72, {level(0, h, 0, 72), level(0, 90, 25, 47)}, {}},
+        {'N', 77, {stem, level(0, 90, 55, 77), {0, 90, 0, 25, 52, 77}}, {}},
+        {'A', 86, {{0, 90, 31, 55, 0, 23}, {0, 90, 31, 55, 63, 86}, level(54, 69, 20, 66)}, {}},
+        {'X', 84, {{0, 90, 0, 27, 57, 84}, {0, 90, 57, 84, 0, 27}}, {}},
+        {'O', 84, {}, {oval(84, 0, 360)}},
+        {'C', 80, {}, {oval(84, 42, 318)}},
+        {'G',
+         82,
+         {level(44, 60, 44, 82), level(44, 90, 66, 82)},
+         {oval(84, 90, 318), {20, {{42, 81}, {56, 79}, {66, 72}, {72, 60}}}}},
+        {'D',
+         78,
+         {stem},
+         {{18, {{15, 9}, {40, 9}, {55, 14}, {65, 26}, {68, 45}, {65, 64}, {55, 76}, {40, 81}, {15, 81}}}}},
+        {'P', 72, {stem}, {{17, {{15, 8.5}, {45, 8.5}, {56, 12}, {62, 20}, {62, 34}, {56, 43}, {45, 47}, {15, 47}}}}},
+        {'R',
+         78,
+         {stem, {46, 90, 38, 60, 54, 78}},
+         {{17, {{15, 8.5}, {47, 8.5}, {59, 12}, {65, 20}, {65, 31}, {59, 40}, {47, 44}, {15, 44}}}}},
+        {'S',
+         74,
+         {},
+         {{18,
+           {{64, 24},
+            {59, 13},
+            {47, 8.5},
+            {28, 8.5},
+            {15, 13},
+            {10, 23},
+            {14, 34},
+            {28, 41},
+            {47, 47},
+            {60, 55},
+            {65, 66},
+            {59, 77},
+            {46, 81.5},
+            {27, 81.5},
+            {14, 77},
+            {8, 65}}}}},
+    };
 }
 
-std::int32_t floor_div(std::int32_t a, std::int32_t b) noexcept {
-    return a >= 0 ? a / b : -((-a + b - 1) / b);
-}
-
-// Without the empty columns at both ends.
-PixelImage trimmed(const PixelImage& ink) {
-    constexpr std::int32_t kSeen = 77;
-    const auto seen = [&](std::int32_t x) {
-        for (std::int32_t y = 0; y < ink.size.h; ++y) {
-            if (ink.at(x, y) > kSeen) {
+bool covers(const Glyph& glyph, Spot p) {
+    for (const Beam& b : glyph.beams) {
+        const double part = (p.y - b.top) / (b.foot - b.top);
+        if (part >= 0 && part < 1 && p.x >= b.left_top + (b.left_foot - b.left_top) * part &&
+            p.x < b.right_top + (b.right_foot - b.right_top) * part) {
+            return true;
+        }
+    }
+    for (const Bend& b : glyph.bends) {
+        for (std::size_t i = 0; i + 1 < b.along.size(); ++i) {
+            const Spot from = b.along[i];
+            const Spot by{b.along[i + 1].x - from.x, b.along[i + 1].y - from.y};
+            const double part =
+                std::clamp(((p.x - from.x) * by.x + (p.y - from.y) * by.y) / (by.x * by.x + by.y * by.y), 0.0, 1.0);
+            const double dx = p.x - from.x - part * by.x;
+            const double dy = p.y - from.y - part * by.y;
+            if (dx * dx + dy * dy <= b.thick * b.thick / 4) {
                 return true;
             }
         }
-        return false;
-    };
-    std::int32_t from = 0;
-    std::int32_t to = ink.size.w;
-    while (from < to && !seen(from)) {
-        ++from;
     }
-    while (to > from && !seen(to - 1)) {
-        --to;
-    }
-    return cropped(ink, {from, 0, to - from, ink.size.h});
+    return false;
 }
 
-// The letter with its top moved by `lean` tenths of a column against its foot, in parts of a column.
-PixelImage leaned(const PixelImage& ink, std::int32_t lean) {
-    constexpr std::int32_t kPad = 3;
-    PixelImage out({ink.size.w + 2 * kPad, ink.size.h}, 0);
+constexpr std::int32_t kPad = 3;  // columns beside a letter for its slant
+
+// How much of each pixel the letter covers; its top stands `lean` tenths of a column right of its foot.
+PixelImage drawn(const Glyph& glyph, std::int32_t lean) {
+    constexpr int kFine = 5;  // points a pixel is asked at, each way
+    PixelImage out({(glyph.width + 9) / 10 + 2 * kPad, kInkRows}, 0);
     for (std::int32_t y = 0; y < out.size.h; ++y) {
-        const std::int32_t by = floor_div(lean * (kInkRows / 2 - y) * kFull, 10 * (kInkRows - 1));
-        const std::int32_t whole = floor_div(by, kFull);
-        const std::int32_t part = by - whole * kFull;
-        const auto from = [&](std::int32_t x) { return std::max<std::int32_t>(ink.at(x - kPad, y), 0); };
         for (std::int32_t x = 0; x < out.size.w; ++x) {
-            out.set(x, y,
-                    static_cast<std::int16_t>((from(x - whole) * (kFull - part) + from(x - whole - 1) * part) / kFull));
+            int hit = 0;
+            for (int i = 0; i < kFine * kFine; ++i) {
+                const double down = (y + (i / kFine + 0.5) / kFine) * 10;
+                const double right = (x - kPad + (i % kFine + 0.5) / kFine) * 10;
+                hit += covers(glyph, {right - lean * (kHigh / 2 - down) / kHigh, down}) ? 1 : 0;
+            }
+            out.set(x, y, static_cast<std::int16_t>(hit * kFull / (kFine * kFine)));
         }
     }
     return out;
 }
 
-// Letters side by side with `gap` empty columns between them.
-PixelImage joined(const std::vector<PixelImage>& letters, std::int32_t gap) {
-    std::int32_t width = -gap;
-    for (const PixelImage& l : letters) {
-        width += l.size.w + gap;
+// The words from left to right. Each leans as the joints beside it do, the right side as the left one in a mirror.
+struct Word {
+    std::string_view letters;
+    std::int32_t lean;
+};
+constexpr std::array<Word, kLongBar> kWords{{{"COLONIES", 24},
+                                             {"PLANETS", 18},
+                                             {"FLEETS", 12},
+                                             {"DESIGN", 6},
+                                             {"LEADERS", 0},
+                                             {"RACES", -7},
+                                             {"INFO", -13},
+                                             {"CODEX", -19}}};
+
+// Columns more or less between two letters than usual: open ones stand closer (where the
+// letters are not at their closest already), two stems farther apart.
+std::int32_t kerning(char before, char after, std::int32_t gap) noexcept {
+    constexpr std::array<std::string_view, 4> kOpen{"LA", "RA", "AC", "EX"};
+    if (std::ranges::any_of(kOpen, [&](std::string_view p) { return p[0] == before && p[1] == after; })) {
+        return gap > 1 ? -1 : 0;
     }
-    PixelImage out({std::max(width, 0), kInkRows}, 0);
-    std::int32_t left = 0;
-    for (const PixelImage& l : letters) {
-        for (std::int32_t y = 0; y < l.size.h; ++y) {
-            for (std::int32_t x = 0; x < l.size.w; ++x) {
-                out.set(left + x, y, l.at(x, y));
+    return before == 'I' || after == 'I' ? 1 : 0;
+}
+
+// Wide buttons have wide words: the space between the letters grows, the letters do not.
+constexpr std::int32_t letter_gap(std::int32_t button) noexcept {
+    constexpr std::int32_t kLooseFrom = 75, kLooseStep = 14, kLoosest = 4;
+    return 1 + std::clamp((button - kLooseFrom) / kLooseStep, 0, kLoosest);
+}
+
+// The letters of a word side by side; kPad columns at both ends are for the slant.
+PixelImage joined(std::string_view word, const std::vector<PixelImage>& letters, std::int32_t gap) {
+    std::vector<std::int32_t> at;
+    std::int32_t next = 0;
+    for (std::size_t i = 0; i < letters.size(); ++i) {
+        at.push_back(next + (i > 0 ? kerning(word[i - 1], word[i], gap) : 0));
+        next = at.back() + letters[i].size.w - 2 * kPad + gap;
+    }
+    PixelImage out({next - gap + 2 * kPad, kInkRows}, 0);
+    for (std::size_t i = 0; i < letters.size(); ++i) {
+        for (std::int32_t y = 0; y < kInkRows; ++y) {
+            for (std::int32_t x = 0; x < letters[i].size.w; ++x) {
+                out.set(at[i] + x, y, std::max(out.at(at[i] + x, y), letters[i].at(x, y)));
             }
         }
-        left += l.size.w + gap;
     }
     return out;
 }
 
-// A painted word with `gap` more columns between its letters, which are cut along the seams.
-PixelImage painted_word(const PixelImage& ink, std::span<const Seam> seams, std::int32_t gap) {
-    PixelImage out({ink.size.w + gap * static_cast<std::int32_t>(seams.size()), ink.size.h}, 0);
-    for (std::int32_t y = 0; y < ink.size.h; ++y) {
-        for (std::int32_t x = 0; x < ink.size.w; ++x) {
-            const auto before = std::ranges::count_if(seams, [&](const Seam& s) {
-                return x * (kInkRows - 1) >= s.top * (kInkRows - 1) + (s.foot - s.top) * y;
-            });
-            out.set(x + gap * static_cast<std::int32_t>(before), y, ink.at(x, y));
-        }
-    }
-    return trimmed(out);
+// The metal under ink of this strength (0..kFull).
+std::int32_t inked(std::int32_t metal, std::int32_t ink) noexcept {
+    return metal > kInk ? metal - ((metal - kInk) * ink + kFull / 2) / kFull : metal;
 }
 
-// A word of the letters of the painted ones.
-PixelImage made_word(std::span<const PixelImage, kPaintedBar> words, const NewWord& word, std::int32_t gap) {
-    std::vector<PixelImage> letters;
-    for (const char c : word.letters) {
-        if (const auto s = std::ranges::find(kLetters, c, &LetterSource::letter); s != kLetters.end()) {
-            const PixelImage own = cropped(words[s->word], {s->from, 0, s->to - s->from, kInkRows});
-            letters.push_back(trimmed(leaned(own, word.lean - s->lean)));
-            continue;
-        }
-        const auto& rows = c == 'X' ? kOwnX : kOwnG;
-        PixelImage own({static_cast<std::int32_t>(rows[0].size()), kInkRows}, 0);
-        for (std::size_t y = 0; y < rows.size(); ++y) {
-            for (std::size_t x = 0; x < rows.at(y).size(); ++x) {
-                own.set(static_cast<std::int32_t>(x), static_cast<std::int32_t>(y),
-                        static_cast<std::int16_t>((rows.at(y)[x] - '0') * kFull / 9));
+// ---- the metal between two joints ----
+
+std::int16_t grey(double v) noexcept {
+    return static_cast<std::int16_t>(std::clamp(static_cast<std::int32_t>(std::floor(v + 0.5)), 0, kGreys));
+}
+
+// The painted columns of one side of a gap: the picture they are in, their pattern, and how far they moved.
+struct Side {
+    const PixelImage* picture;
+    const Pattern* pattern;
+    std::int32_t shift;
+};
+
+// A row of a painted pattern: the mean of all its ribs, against their own mean, and the brightness at both ends.
+struct Mean {
+    static constexpr std::size_t kSteps = 12;
+    std::array<double, kSteps> rib{};
+    double left = 0, right = 0;
+
+    Mean(const Side& side, std::int32_t y) {
+        const Pattern& p = *side.pattern;
+        const auto at = [&](std::int32_t x) { return static_cast<double>(side.picture->at(x, y)); };
+        const auto ribs = static_cast<std::int32_t>((p.to - p.first) / p.step);
+        double all = 0;
+        for (std::size_t k = 0; k < kSteps; ++k) {
+            for (std::int32_t i = 0; i < ribs; ++i) {
+                const double x = p.first + (i + static_cast<double>(k) / kSteps) * p.step;
+                const auto whole = static_cast<std::int32_t>(x);
+                rib.at(k) += (at(whole) * (whole + 1 - x) + at(whole + 1) * (x - whole)) / ribs;
             }
+            all += rib.at(k) / kSteps;
         }
-        letters.push_back(trimmed(leaned(own, word.lean)));
-    }
-    return joined(letters, gap);
-}
-
-// ---- taking the painted bar apart ----
-
-// The word of button `k` wiped off: every row goes evenly from the column before it to the column behind it.
-void wipe(PixelImage& bar, std::size_t k, std::int32_t down) {
-    const PaintedButton& b = kPainted.at(k);
-    for (std::int32_t y = kWordRow - kBarRow + down; y < kWordRow - kBarRow + down + kWordRows; ++y) {
-        const std::int32_t from = bar.at(b.word_from - 1, y);
-        const std::int32_t to = bar.at(b.word_to, y);
-        const std::int32_t w = b.word_to - b.word_from;
-        for (std::int32_t x = 0; x < w; ++x) {
-            bar.set(b.word_from + x, y,
-                    static_cast<std::int16_t>(((2 * w * from) + (to - from) * 2 * x + w) / (2 * w)));
+        for (double& v : rib) {
+            v -= all;
+        }
+        constexpr std::int32_t kEnd = 9;  // two ribs
+        for (std::int32_t i = 0; i < kEnd; ++i) {
+            left += at(p.from + i) / kEnd;
+            right += at(p.to - 1 - i) / kEnd;
         }
     }
+    // The height at a place of the rib, 0..1.
+    [[nodiscard]] double at(double place) const {
+        const double k = place * kSteps;
+        const auto whole = static_cast<std::size_t>(k);
+        const double part = k - static_cast<double>(whole);
+        return rib.at(whole % kSteps) * (1 - part) + rib.at((whole + 1) % kSteps) * part;
+    }
+};
+
+// One row of ribs from the left joint to the right one: a whole number of steps fits between the painted ribs that
+// stay on both sides, so there is no seam.
+void lay_ribs(PixelImage& out, std::int32_t y, const Side& l, const Side& r, double depth) {
+    const Pattern& a = *l.pattern;
+    const Pattern& b = *r.pattern;
+    const std::int32_t from = a.from + l.shift;
+    const std::int32_t to = b.to + r.shift;
+    const double begin = (a.from - a.first) / a.step;
+    const double end = (b.to - b.first) / b.step;
+    const double turns = end - begin + std::round((to - from) * 2 / (a.step + b.step) - (end - begin));
+    const Mean left(l, y);
+    const Mean right(r, y);
+    for (std::int32_t x = from; x < to; ++x) {
+        const double way = static_cast<double>(x - from) / (to - from);
+        const double turn = begin + turns * way;
+        const double place = turn - std::floor(turn);
+        out.set(x, y,
+                grey((left.left + left.at(place) * depth) * (1 - way) + (right.right + right.at(place) * depth) * way));
+    }
 }
 
-// How much darker than the wiped plate the painted one is, where the letters are.
-PixelImage ink_of(const PixelImage& painted, const PixelImage& wiped, std::size_t k) {
-    const PaintedButton& b = kPainted.at(k);
-    PixelImage out({b.word_to - b.word_from + 2 * kWordEdge, kInkRows}, 0);
-    for (std::int32_t y = 0; y < kInkRows; ++y) {
-        for (std::int32_t x = 0; x < out.size.w; ++x) {
-            const render::Point at{b.word_from - kWordEdge + x, kWordRow - kBarRow + kInkRow + y};
-            const std::int32_t metal = wiped.at(at.x, at.y);
-            const std::int32_t strong =
-                std::clamp((metal - painted.at(at.x, at.y)) * kFull / std::max(metal - kInk, 1), 0, kFull);
-            out.set(x, y, static_cast<std::int16_t>(strong > kHaze ? strong : 0));
-        }
+// One row of lamps from the first of the left side to the last of the right one, at even distances. They are no greys,
+// so the painted columns from one lamp to the next are taken as they are.
+void lay_lamps(PixelImage& out, std::int32_t y, const Side& l, const Side& r) {
+    const std::int32_t from = l.pattern->from + l.shift;
+    const std::int32_t to = r.pattern->to + r.shift;
+    const auto lamps = static_cast<std::int32_t>(std::round((to - from) / l.pattern->step));
+    for (std::int32_t x = from; x < to; ++x) {
+        const std::int32_t in_lamp = (x - from) * lamps % (to - from);
+        const double column = l.pattern->step * in_lamp / (to - from);
+        out.set(x, y, l.picture->at(l.pattern->from + static_cast<std::int32_t>(column), y));
     }
-    return out;
 }
+
+// One row of plain metal, evenly from the last column that stays on the left to the first on the right.
+void lay_plain(PixelImage& out, std::int32_t y, const PixelImage& left, std::int32_t left_to, std::int32_t left_shift,
+               const PixelImage& right, std::int32_t right_from, std::int32_t right_shift) {
+    const std::int32_t from = left_to + left_shift;
+    const std::int32_t to = right_from + right_shift;
+    const double a = left.at(left_to - 1, y);
+    const double b = right.at(right_from, y);
+    for (std::int32_t x = from; x < to; ++x) {
+        out.set(x, y, grey(a + (b - a) * (x - from + 1) / (to - from + 1)));
+    }
+}
+
+// The Z of the painted ZOOM: its foot is only a grey line in the original's picture, though the other letters have a
+// full one. Ours is whole, in ninths of the ink, with an empty column where the grey line began; the column behind it
+// shows the metal of each row.
+constexpr std::array<std::string_view, 8> kWholeZ{"066666666", "099999999", "000004994", "000049940",
+                                                  "000499400", "004994000", "099999999", "066666666"};
+constexpr render::Point kZAt{249, 445};
+constexpr std::int32_t kZMetal = 258;
 
 }  // namespace
 
@@ -308,6 +457,36 @@ render::Rect LongBar::field(BarButton button) const noexcept {
     return {left(k) + 2, 435, right(k) - left(k) - 12, 37};
 }
 
+render::Sprite with_whole_z(render::Sprite frame) {
+    // Where the picture keeps a pixel; none for a transparent one.
+    const auto byte = [&frame](std::int32_t x, std::int32_t y) -> std::uint8_t* {
+        std::size_t at = frame.bytes.size();
+        if (frame.coding == render::Sprite::Coding::raw) {
+            at = static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.size.w) + static_cast<std::size_t>(x);
+        } else {
+            for (const render::SpriteRun& run : frame.runs) {
+                if (run.row == y && x >= run.column && x - run.column < static_cast<std::int32_t>(run.count)) {
+                    at = run.offset + static_cast<std::size_t>(x - run.column);
+                }
+            }
+        }
+        return at < frame.bytes.size() ? &frame.bytes[at] : nullptr;
+    };
+    if (!(frame.size == kScreenSize)) {
+        return frame;
+    }
+    for (std::size_t row = 0; row < kWholeZ.size(); ++row) {
+        const std::int32_t y = kZAt.y + static_cast<std::int32_t>(row);
+        const std::uint8_t* const metal = byte(kZMetal, y);
+        for (std::size_t x = 0; metal != nullptr && x < kWholeZ.at(row).size(); ++x) {
+            if (std::uint8_t* const to = byte(kZAt.x + static_cast<std::int32_t>(x), y); to != nullptr) {
+                *to = static_cast<std::uint8_t>(inked(*metal, (kWholeZ.at(row)[x] - '0') * kFull / 9));
+            }
+        }
+    }
+    return frame;
+}
+
 std::shared_ptr<const BarParts> BarParts::from(
     const render::Sprite* frame, std::span<const std::shared_ptr<const render::Sprite>, kPaintedBar> pressed,
     std::span<const render::Point, kPaintedBar> at) {
@@ -315,17 +494,12 @@ std::shared_ptr<const BarParts> BarParts::from(
         return nullptr;
     }
     auto out = std::make_shared<BarParts>();
-    const PixelImage painted = cropped(to_pixels(*frame), {0, kBarRow, kScreenSize.w, kBarRows});
-    out->plain_ = painted;
-    for (std::size_t k = 0; k < kPaintedBar; ++k) {
-        wipe(out->plain_, k, 0);
-    }
+    out->plain_ = cropped(to_pixels(*frame), {0, kBarRow, kScreenSize.w, kBarRows});
     for (std::size_t k = 0; k < kPaintedBar; ++k) {
         if (!pressed[k]) {
             return nullptr;
         }
-        out->words_.at(k) = ink_of(painted, out->plain_, k);
-        PixelImage down = painted;
+        PixelImage down = out->plain_;
         const PixelImage part = to_pixels(*pressed[k]);
         for (std::int32_t y = 0; y < part.size.h; ++y) {
             for (std::int32_t x = 0; x < part.size.w; ++x) {
@@ -334,10 +508,14 @@ std::shared_ptr<const BarParts> BarParts::from(
                 }
             }
         }
-        for (std::size_t other = 0; other < kPaintedBar; ++other) {
-            wipe(down, other, other == k ? kSunk : 0);
-        }
         out->down_.at(k) = std::move(down);
+    }
+    const std::vector<Glyph> glyphs = make_glyphs();
+    for (std::size_t k = 0; k < kLongBar; ++k) {
+        for (const char c : kWords.at(k).letters) {
+            const auto glyph = std::ranges::find(glyphs, c, &Glyph::letter);
+            out->letters_.at(k).push_back(drawn(*glyph, kWords.at(k).lean));
+        }
     }
     return out;
 }
@@ -355,35 +533,43 @@ PixelImage BarParts::bar(std::int32_t width, std::optional<std::size_t> held) co
     };
     for (std::int32_t y = 0; y < kBarRows; ++y) {
         const std::int32_t row = kBarRow + y;
-        for (std::size_t n = 0; n < parts.size(); ++n) {
-            const Joint& j = parts.at(n);
-            const PixelImage& from = picture(j);
-            const std::int32_t shift = j.shift_at(row);
+        for (const Joint& j : parts) {
             for (std::int32_t x = j.from; x < j.to; ++x) {
-                out.set(x + shift, y, from.at(x, y));
+                out.set(x + j.shift_at(row), y, picture(j).at(x, y));
             }
-            if (n + 1 == parts.size()) {
-                break;
-            }
-            // The metal up to the next joint; the rows with words are plain, so one column of them is enough.
-            const bool down = held && j.behind == held;
-            const std::int32_t word = row - kWordRow - (down ? kSunk : 0);
-            const bool lamps = down && row >= kLampRow && row < kLampRow + kLampRows;
-            const std::int32_t tile = lamps ? kLampTile : word >= 0 && word < kWordRows ? 1 : kRibTile;
-            const std::int32_t end = parts.at(n + 1).from + parts.at(n + 1).shift_at(row);
-            for (std::int32_t x = j.to + shift; x < end; ++x) {
-                out.set(x, y, from.at(j.to - tile + (x - j.to - shift) % tile, y));
+        }
+        // The metal of button `n` between two joints.
+        for (std::size_t n = 0; n < kLongBar; ++n) {
+            const Joint& l = parts.at(n);
+            const Joint& r = parts.at(n + 1);
+            const std::size_t left = *l.art_behind;
+            const std::size_t right = *r.art_before;
+            const auto lay = [&](const auto& how, const std::array<Pattern, kPaintedBar>& patterns, auto... more) {
+                how(out, y, Side{&picture(l), &patterns.at(left), l.shift_at(row)},
+                    Side{&picture(r), &patterns.at(right), r.shift_at(row)}, more...);
+            };
+            const bool down = held == n;
+            const std::int32_t own = row - (down ? kSunk : 0);  // the same row of a button that is up
+            if (own >= kSlotRow && own < kSlotRow + kSlotRows) {
+                lay(lay_ribs, kSlots, 1.0);
+            } else if (own >= kRibRow && row < (down ? kSunkRibEnd : kRibEnd)) {
+                lay(lay_ribs, kRibs, kRibDepth);
+            } else if (down && row >= kLampRow && row < kLampRow + kLampRows) {
+                lay(lay_lamps, kLamps);
+            } else {
+                // The rows with the word begin and end where the painted one does.
+                const bool word = own >= kWordRow && own < kWordRow + kWordRows;
+                const auto& around = own < kWordRow ? kSlots : kRibs;
+                lay_plain(out, y, picture(l), word ? kPainted.at(left).word_from : around.at(left).from,
+                          l.shift_at(row), picture(r), word ? kPainted.at(right).word_to : around.at(right).to,
+                          r.shift_at(row));
             }
         }
     }
     // The words, each in the middle of its plate.
     for (std::size_t k = 0; k < kLongBar; ++k) {
-        const std::int32_t gap = looseness(places.right(k) - places.left(k));
-        const bool is_new = k == long_bar_place(BarButton::design) || k == long_bar_place(BarButton::codex);
-        const std::size_t painted = k < kBarSide ? k : k - 1;
-        const BarButton button = k < kBarSide ? BarButton::design : BarButton::codex;
-        const PixelImage ink = is_new ? made_word(words_, new_word(button), gap + 1)
-                                      : painted_word(words_.at(painted), kSeams.at(painted), gap);
+        const PixelImage ink =
+            joined(kWords.at(k).letters, letters_.at(k), letter_gap(places.right(k) - places.left(k)));
         // The plate's ends where the words are: its joints there, and the leaning ends of the bar and ZOOM's pillars.
         const auto end = [&](std::size_t n, std::int32_t painted_at) {
             return painted_at + parts.at(n).shift_at(kWordMiddle);
@@ -392,14 +578,10 @@ PixelImage BarParts::bar(std::int32_t width, std::optional<std::size_t> held) co
                                                 end(4, 309), end(5, 383), end(6, 458), end(7, 458), end(8, 530)};
         const std::size_t e = k < kBarSide ? k : k + 1;
         const std::int32_t left = (ends.at(e) + ends.at(e + 1) - ink.size.w + 1) / 2;
-        const std::int32_t top = kWordRow - kBarRow + kInkRow + (held == k ? kSunk : 0);
+        const std::int32_t top = kInkRow - kBarRow + (held == k ? kSunk : 0);
         for (std::int32_t y = 0; y < ink.size.h; ++y) {
             for (std::int32_t x = 0; x < ink.size.w; ++x) {
-                const std::int32_t metal = out.at(left + x, top + y);
-                const std::int32_t darker = (metal - kInk) * std::max<std::int32_t>(ink.at(x, y), 0);
-                if (darker > 0) {
-                    out.set(left + x, top + y, static_cast<std::int16_t>(metal - (darker + kFull / 2) / kFull));
-                }
+                out.set(left + x, top + y, static_cast<std::int16_t>(inked(out.at(left + x, top + y), ink.at(x, y))));
             }
         }
     }
