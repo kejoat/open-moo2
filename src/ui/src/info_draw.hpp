@@ -95,13 +95,14 @@ void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& st
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state);
 
 // The Remake's own pages (info_own_pages.cpp, #2416): the curves with the line below them that the keys stand on, and
-// the game with the wars; their titles, the font a title fits in, and their buttons: a painted one with another word.
+// the game with the wars; their titles, the font a title fits in, and their buttons: the painted one of their place
+// with a word made of letters of the five painted ones. No picture when one of these is missing.
 [[nodiscard]] render::Rect turn_strip(const InfoPlaces& places) noexcept;
 void draw_over_time_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_game_page(Surface& surface, const InfoArt& art, const InfoState& state);
 [[nodiscard]] std::string own_page_title(InfoPage page, bool german);
 [[nodiscard]] std::size_t title_font(const InfoArt& art, const InfoPlaces& places, std::string_view title);
-[[nodiscard]] std::array<InfoSprite, 2> own_menu_button(const std::array<InfoSprite, 2>& painted, std::string_view word,
+[[nodiscard]] std::array<InfoSprite, 2> own_menu_button(const InfoArt& art, InfoPage page,
                                                         const formats::Vga6Palette& palette);
 
 // The texts of the two last pages; the result is the first error (empty = none).

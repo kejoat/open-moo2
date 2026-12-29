@@ -107,6 +107,11 @@ std::string rules_words(const Session& session) {
         sim::preset_options(registry, sim::RuleMode::remake, sim::RulePreset::recommended);
     std::vector<std::string> other;
     std::ranges::set_symmetric_difference(on, usual, std::back_inserter(other));
+    constexpr std::size_t kFew = 30;  // more than so many: it is a choice of its own
+    if (other.size() > kFew) {
+        return words(session, std::format("Own choice, {} on", on.size()),
+                     std::format("Eigene Wahl, {} an", on.size()));
+    }
     return words(session, std::format("Recommended, {} changed", other.size()),
                  std::format("Empfohlen, {} geändert", other.size()));
 }
