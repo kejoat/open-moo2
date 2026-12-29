@@ -319,6 +319,15 @@ private:
     std::vector<render::Rect> fields_at_press_{};  // the buttons that were there when the left button went down
     // The fields of every button that a click can reach now.
     [[nodiscard]] std::vector<render::Rect> button_fields() const;
+    [[nodiscard]] bool waits_everywhere() const;  // the top screen's press beside everything waits for its release
+    [[nodiscard]] bool message_open() const;      // the top screen has one field over everything
+    bool message_at_press_ = false;               // and had it when the left button went down
+    // Classic: the left button went down at this tick on a film or a scene, which acts at the press. Held on for
+    // kSceneEndTicks it counts in the window that follows, a shorter click does nothing there (in the original that
+    // window stands 0.3 to 0.5 s after the press; seen 2026-12-29, docs/re/input-fields.md, #2437).
+    std::optional<std::int64_t> scene_press_{};
+    static constexpr std::int64_t kSceneEndTicks = 20;
+    void take_scene_press();
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
     const Screen* right_from_ =

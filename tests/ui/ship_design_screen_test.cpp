@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "field_stack.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -1176,4 +1177,34 @@ TEST_CASE("ship design screen: Escape with a component line held leaves the edit
     REQUIRE(s.part_box() == nullptr);
     mouse(ui::InputEvent::Type::mouse_up, 495, 455);  // CANCEL
     CHECK(stack.size() == (original ? 1U : 2U));
+}
+
+// Seen in the original on 2026-12-29 (#2437): the red box opens when the button is let go and stays; the next click
+// closes it, when that one is let go.
+TEST_CASE("ship design screen: the click that brings a refusal leaves it open", "[ui][ship_design][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    auto art = std::make_shared<ui::ShipDesignArt>();
+    formats::StringTable strings;
+    strings.strings.assign(100, "no");
+    art->texts.h = std::make_shared<const formats::StringTable>(std::move(strings));
+    for (const bool classic : {true, false}) {
+        for (const render::Point from : {render::Point{520, 75}, render::Point{5, 5}}) {
+            CAPTURE(classic, from.x);
+            ui::ScreenStack stack;
+            stack.set_original_keys([classic] { return classic; });
+            auto made = std::make_unique<ui::ShipDesignScreen>(editor(0, false), art);
+            const ui::ShipDesignScreen& s = *made;
+            stack.push(std::move(made));
+            mouse_part(stack, Type::mouse_down, from);
+            mouse_part(stack, Type::mouse_move, {520, 75});
+            CHECK(s.warning().empty());
+            mouse_part(stack, Type::mouse_up, {520, 75});
+            REQUIRE(s.warning() == "no");
+            mouse_part(stack, Type::mouse_down, {300, 300});
+            CHECK(s.warning() == "no");
+            mouse_part(stack, Type::mouse_up, {300, 300});
+            CHECK(s.warning().empty());
+        }
+    }
 }
