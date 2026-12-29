@@ -731,6 +731,12 @@ void abort_handler(int /*signal*/) {
     // Returning lets the CRT finish abort() with exit code 3.
 }
 
+// Stack left for the filter after EXCEPTION_STACK_OVERFLOW, on the calling thread.
+void keep_stack_for_report() {
+    ULONG guarantee = 64U * 1024U;
+    SetThreadStackGuarantee(&guarantee);
+}
+
 void install_platform_handlers() {
     g_previous_filter = SetUnhandledExceptionFilter(&seh_filter);
     std::signal(SIGABRT, &abort_handler);
@@ -743,14 +749,14 @@ void install_platform_handlers() {
     }
 #endif
     SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    ULONG guarantee = 64U * 1024U;  // stack left for the filter after EXCEPTION_STACK_OVERFLOW (this thread)
-    SetThreadStackGuarantee(&guarantee);
+    keep_stack_for_report();
 }
 
 #else
 
 constexpr std::array<int, 5> kSignals{SIGSEGV, SIGABRT, SIGFPE, SIGILL, SIGBUS};
-alignas(16) std::array<std::byte, std::size_t{1024} * 1024> g_alt_stack{};  // symbolization needs a lot of stack
+constexpr std::size_t kAltStack = std::size_t{1024} * 1024;  // symbolization needs a lot of stack
+alignas(16) std::array<std::byte, kAltStack> g_alt_stack{};
 
 // POSIX: signal names, the handler and its installation on an own stack.
 std::string_view signal_name(int sig) noexcept {
@@ -820,6 +826,38 @@ std::string utc_stamp() {
 }
 
 }  // namespace
+
+#if defined(_WIN32)
+struct ThreadCover::Room {};
+
+ThreadCover::ThreadCover() {
+    keep_stack_for_report();
+}
+
+ThreadCover::~ThreadCover() = default;
+#else
+struct ThreadCover::Room {
+    alignas(16) std::array<std::byte, kAltStack> bytes;
+    stack_t before{};
+};
+
+ThreadCover::ThreadCover() : room_(std::make_unique<Room>()) {
+    stack_t alt{};
+    alt.ss_sp = room_->bytes.data();
+    alt.ss_size = room_->bytes.size();
+    if (sigaltstack(&alt, &room_->before) != 0) {
+        OPENMOO2_LOG_WARN("core", "no report about a stack overflow of this thread: sigaltstack failed (errno {})",
+                          errno);
+        room_.reset();
+    }
+}
+
+ThreadCover::~ThreadCover() {
+    if (room_) {
+        static_cast<void>(sigaltstack(&room_->before, nullptr));
+    }
+}
+#endif
 
 bool install(const Options& options, std::string* error) {
     OPENMOO2_LOG_SCOPE("CrashInstall", "dir={}", log::path_str(options.report_dir));
