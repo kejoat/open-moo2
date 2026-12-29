@@ -23,6 +23,7 @@ struct EspionageRules {
     // Set per game, not read from files (rule_fixes.hpp).
     bool fix_spy_hunter = false;         // fix.leaders.spy_hunter: the plain skill finds spies too (#811)
     bool fix_spy_groups = false;         // fix.ai.spy_groups: no second group takes the place of the first (#1738)
+    bool fix_spy_targets = false;        // fix.ai.spy_targets: a defence above 100 does not draw the spies (#2215)
     bool fix_mind_reader_level = false;  // fix.leaders.mind_reader_level: the defence the leader's panel names (#813)
 
     // Reads and validates every espionage.* entry; the error names the entry, file and line.

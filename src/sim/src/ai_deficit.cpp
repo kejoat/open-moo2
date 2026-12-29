@@ -316,10 +316,11 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
     for (const ScrapPass& pass : kAfterSecondSale) {
         scrap(pass);
     }
-    // 0xEDCBF: spies come home (the empire's own pool counts too) until their number covers the deficit.
+    // 0xEDCBF: spies are dismissed (those at home, too), one for each BC that is missing.
     if (in_deficit()) {
         std::int64_t left = -static_cast<std::int64_t>(
             s32(static_cast<std::int64_t>(static_cast<std::int32_t>(pl.u32(p, kPTreasury))) + pl.i16(p, pBcNet)));
+        int gone = 0;
         for (int k = 0; k < np && left != 0; ++k) {
             if (pl.u8(k, pAlive) != 0) {
                 continue;
@@ -331,9 +332,12 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             }
             const int keep = left < n ? static_cast<int>(n - left) : 0;
             left = left < n ? 0 : left - n;
+            gone += n - keep;
             pl.w8_of(p, kPSpies, k, (spies & 0xC0) | (keep & 0x3F));
-            OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} recalls spies against empire {}: {} left of {}", p, k, keep,
-                               n);
+            OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} dismisses spies at empire {}: {} left of {}", p, k, keep, n);
+        }
+        if (gone > 0 && hooks.spies_left) {
+            hooks.spies_left(p, gone);
         }
         post_production(p);
     }
