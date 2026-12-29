@@ -376,14 +376,64 @@ TEST_CASE("game menu of the Remake: our letters end softly, with light at their 
         std::int32_t lit = 0;
         for (std::int32_t y = 1; y < button.size.h; ++y) {
             for (std::int32_t x = 1; x + 1 < button.size.w; ++x) {
-                // The faint light on the other sides, a step or two, is what is left of the hard letters.
-                const bool lighter = button.at(x, y) > kMetal + 2;
+                // The faint light on the other sides, one step, is what is left of the hard letters.
+                const bool lighter = button.at(x, y) > kMetal + 1;
                 lit += lighter ? 1 : 0;
                 wrong += lighter && button.at(x - 1, y) >= kMetal && button.at(x, y - 1) >= kMetal ? 1 : 0;
             }
         }
         CHECK(lit > 20);
         CHECK(wrong == 0);  // full light only where a letter is at the left or above
+    }
+}
+
+TEST_CASE("options screen of the Remake: the pixel before a stroke is a little dark, its last one not full (#2344)",
+          "[ui][menus]") {
+    // Grey values as colours; every button is plain metal, with all greys in its topmost row.
+    formats::Vga6Palette palette{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        palette[i] = {v, v, v};
+    }
+    constexpr std::int16_t kMetal = 28;
+    ui::PixelImage face({155, 24}, kMetal);
+    for (std::int16_t i = 0; i < 64; ++i) {
+        face.set(i, 0, i);
+    }
+    ui::OptionsSource source;
+    source.console = ui::PixelImage({482, 335}, kMetal);
+    for (auto& faces : source.buttons) {
+        faces.fill(face);
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        const ui::OptionsPictures hard = ui::make_options_pictures(source, palette, language, 0);
+        const ui::OptionsPictures made = ui::make_options_pictures(source, palette, language);
+        for (std::size_t b = 0; b + 1 < made.buttons.size(); ++b) {  // the last one, CANCEL, is painted in English
+            CAPTURE(b);
+            const auto look = static_cast<std::size_t>(ui::MenuLook::plain);
+            const ui::PixelImage& before = hard.buttons.at(b).at(look);
+            const ui::PixelImage& now = made.buttons.at(b).at(look);
+            std::int16_t body = kMetal;
+            for (std::int32_t x = 1; x < before.size.w; ++x) {
+                body = std::min(body, before.at(x, 12));
+            }
+            std::int32_t starts = 0, ends = 0, wrong = 0;
+            for (std::int32_t y = 5; y < before.size.h - 3; ++y) {
+                for (std::int32_t x = 1; x + 1 < before.size.w; ++x) {
+                    const std::int16_t left = before.at(x - 1, y), own = before.at(x, y), right = before.at(x + 1, y);
+                    if (left >= kMetal && own >= kMetal && right == body) {
+                        ++starts;
+                        wrong += now.at(x, y) < kMetal - 1 ? 0 : 1;
+                    } else if (left == body && own == body && right >= kMetal) {
+                        ++ends;
+                        wrong += now.at(x, y) > body + 2 ? 0 : 1;
+                    }
+                }
+            }
+            CHECK(starts > 5);
+            CHECK(ends > 5);
+            CHECK(wrong == 0);
+        }
     }
 }
 
