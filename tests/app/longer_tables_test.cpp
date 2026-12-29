@@ -4,6 +4,7 @@
 // be watched from the first turn. And a game of the Remake that Classic loads is calculated by the numbers of the
 // Remake
 // (#1791, docs/design/modes.md). Made-up data only.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -19,6 +20,7 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -196,6 +198,39 @@ TEST_CASE("longer tables: a loaded game keeps its recording and is watched from 
             watch_all(*again, 5, 3);
         }
     }
+}
+
+// The part with the longer tables comes inside a turn: what its orders hide stands behind it (#1993).
+TEST_CASE("longer tables: what the orders of a turn hide goes along (#1993)", "[app][replay][hotseat][saves]") {
+    test::saves::Game g = folders("openmoo2-longer-tables-hidden");
+    save::SaveFile game = crowded_game();
+    save::set_game_mode(game, save::GameMode::hotseat);
+    begin(g.session, std::move(game));
+    const auto& ships = g.session.save->ships;
+    const auto ship = std::ranges::find_if(ships, [](const save::Ship& s) { return s.owner == 0 && s.mode == 0; });
+    REQUIRE(ship != ships.end());
+    const auto slot = static_cast<std::uint16_t>(ship - ships.begin());
+    REQUIRE(app::issue_command(g.session, {.player = 0, .order = sim::ScrapShips{.ships = {slot}}}).ok());
+    REQUIRE(save::before_orders_lines(*g.session.save).size() == 1);
+    const fs::path file = g.root / "SAVE1.omsave";
+    save_as(g.session, file);
+
+    const auto s = program(g, kRemake);
+    load(g, *s, file);
+    REQUIRE(s->save->planets.size() == kMore);
+    const auto behind_part = [](const app::ReplayRecord& r) {
+        const auto part = std::ranges::find(r.entries, app::ReplayEntry::Kind::program, &app::ReplayEntry::kind);
+        REQUIRE(part != r.entries.end());
+        REQUIRE(part + 1 != r.entries.end());
+        CHECK(app::hidden_lines(*(part + 1)).size() == 1);
+    };
+    // Saved at once, and played on.
+    const auto saved = app::parse_replay(s->replay.encode(*s, *s->save));
+    REQUIRE(saved.has_value());
+    behind_part(saved->record);
+    tax(*s, 0);
+    REQUIRE(s->replay.record() != nullptr);
+    behind_part(*s->replay.record());
 }
 
 // Two things at the same load: a number that leads nowhere is put right (#1386), and another program goes on (#1102).
