@@ -2235,6 +2235,10 @@ bool unexplored_names_hidden(const Session& session) {
     return rule_option_on(session, "fix.ui.unexplored_star_name");
 }
 
+bool heroes_join_first(const Session& session) {
+    return rule_option_on(session, "fix.leaders.discovery_first");
+}
+
 bool boarding_list_fixed(const Session& session) {
     return rule_option_on(session, "fix.ui.refused_boarding_list");
 }
@@ -2696,7 +2700,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     };
     // fix.leaders.discovery_first: a hero found at a star joins before an offer can fill the last place. Every other
     // arrival waits for its turn: the choice of a planet may tell it (#1753).
-    if (rule_option_on(session, "fix.leaders.discovery_first")) {
+    if (heroes_join_first(session)) {
         if (auto window = arrival_window(session, true)) {
             return tell(std::move(*window));
         }
