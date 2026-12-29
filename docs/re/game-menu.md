@@ -145,9 +145,9 @@ middle, as far as the galaxy reaches (0x8238B):
 
 The window then grows out of the star when switch 3 is on. **Nothing moves the map back.** The three starfields follow by one, two and four times the way. The leader's star has nothing to do with
 him: the routine takes the number of a colony (the capital, else a drawn one) for the number of a planet. A click on a star, a fleet or the freighters does not move the map
-(*verified*). The box of a star opens elsewhere and only grows.
+(*verified*). The box of a star opens elsewhere and only grows. The offer was watched on 2026-12-29 ten times ([`leaders-screen.md`](leaders-screen.md) "The star of the offer after a turn", #2277).
 
-Classic does all this (`open_at_star` in `src/app/src/settings_effects.cpp`), without the draw of the leader's star; `fix.ui.map_stays` (on in "Recommended", #818) leaves the map where it is. The
+Classic does all this (`open_at_star` in `src/app/src/settings_effects.cpp`), the lot of an empire without a capitol included (#2277); `fix.ui.map_stays` (on in "Recommended", #818) leaves the map where it is. The
 Remake has its own camera and never moves it.
 
 ### Animations (*verified* 2026-12-19 unless marked)
