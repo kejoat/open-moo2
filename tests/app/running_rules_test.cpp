@@ -342,6 +342,10 @@ TEST_CASE("running rules: without a copy nothing changes (#1094)", "[app][rules]
         refused("Perhaps the disk is full, or KEPT1.omsave is", "Datenträger voll, oder KEPT1.omsave ist");
     }
     CHECK(fs::is_empty(full));
+    for (int n = 1; n <= app::kMostNumbers; ++n) {
+        std::ofstream(full / std::format("KEPT{}.omsave", n)) << "x";
+    }
+    refused("there are 99 kept games already", "Es gibt schon 99 aufgehobene Partien");
     CHECK(s.sidecar->options == rules);
     CHECK(s.save == before);
 }

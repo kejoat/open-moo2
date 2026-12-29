@@ -997,3 +997,127 @@ TEST_CASE("load page: UP leads one folder up however the save folder is written 
     host->leave_folder();
     CHECK(host->folder().path.empty());
 }
+
+TEST_CASE("load page: a drive that goes while its saves are read is not empty (#2238)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-pulled");
+    const fs::path stick = g.root.parent_path() / "stick";
+    g.session.save_dir = stick;
+    struct Case {
+        int left;  // so many files are read before the folder goes
+        const char* note;
+    };
+    for (const auto& [left, note] :
+         {Case{0, "This folder is not there."}, Case{2, "Not all saves are shown: a folder cannot be opened."}}) {
+        INFO("read before: " << left);
+        for (int n = 1; n <= 4; ++n) {
+            put(stick / ("SAVE" + std::to_string(n) + ".GAM"), 7, 35001, n);
+        }
+        const auto count = std::make_shared<std::atomic<int>>(left);
+        g.session.save_heads = std::make_shared<app::SaveHeads>();
+        g.session.save_heads->set_delay([count, stick] {
+            if ((*count)-- == 0) {
+                fs::remove_all(stick);
+            }
+        });
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        CHECK(host->saves().lines.size() == static_cast<std::size_t>(left));
+        CHECK(host->saves().note.starts_with(note));
+    }
+    // One file alone that goes: nothing to tell.
+    for (int n = 1; n <= 2; ++n) {
+        put(stick / ("SAVE" + std::to_string(n) + ".GAM"), 7, 35001, n);
+    }
+    g.session.save_heads = std::make_shared<app::SaveHeads>();
+    g.session.save_heads->set_delay([stick] { fs::remove(stick / "SAVE1.GAM"); });
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->saves().lines.size() == 1);
+    CHECK(host->saves().note.empty());
+}
+
+#if !defined(_WIN32)
+TEST_CASE("load page: a folder that lists its files and opens none is not empty (#2238)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-no-way-in");
+    put(g.root / "SAVE1.GAM", 7, 35001, 1);
+    fs::permissions(g.root, fs::perms::owner_read);
+    if (std::ifstream(g.root / "SAVE1.GAM").is_open()) {
+        fs::permissions(g.root, fs::perms::owner_all);
+        SKIP("this user may read everything");
+    }
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->saves().note == "This folder cannot be opened.");
+    fs::permissions(g.root, fs::perms::owner_all);
+}
+#endif
+
+TEST_CASE("load page: a save folder that is a link to nowhere or a file is not there (#2238)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-dead-link");
+    const fs::path link = g.root / "link", file = g.root / "file";
+    std::ofstream(file) << "x";
+    std::vector<fs::path> cases{file, file / "saves"};
+    std::error_code ec;
+    fs::create_directory_symlink(g.root / "stick", link, ec);
+    if (!ec) {  // Windows allows it only to some users
+        cases.insert(cases.end(), {link, link / "", link / "saves"});
+    }
+    for (const fs::path& dir : cases) {
+        INFO(content::to_utf8(dir));
+        CHECK_FALSE(app::lost_save_folder_text(dir, Language::english).empty());
+        g.session.save_dir = dir;
+        for (const char* place : {"Current Saves", "Backups"}) {
+            const auto host = app::make_load_host(g.options, g.session, false, true);
+            (void)host->take_place(place_named(*host, place));
+            const std::string note = host->saves().note;
+            INFO(note);  // of a file each system says it in its own way
+            CHECK((note.starts_with("This folder is not there.") ||
+                   (dir == file && note == "This folder cannot be opened.")));
+        }
+    }
+    if (!ec) {  // the drive is back
+        fs::create_directories(g.root / "stick");
+        CHECK(app::lost_save_folder_text(link, Language::english).empty());
+        CHECK(app::lost_save_folder_text(link / "saves", Language::english).empty());
+    }
+}
+
+TEST_CASE("load page: a list that breaks off says so, and what was found can be opened (#2238)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-breaks-off");
+    for (int n = 1; n <= 4; ++n) {
+        put(g.root / ("SAVE" + std::to_string(n) + ".GAM"), 7, 35001, n);
+    }
+    g.session.options.load_folder = content::to_utf8(g.root);
+    const app::ListBreaksOff after(2);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->saves().note == "Not all saves are shown: a folder cannot be opened.");
+    (void)host->take_place(place_named(*host, "Last Folder"));
+    CHECK(host->saves().lines.size() == 2);
+    CHECK(host->saves().note == "Not all saves are shown: a folder cannot be opened.");
+    (void)host->take_place(host->places().size() - 1);
+    const ui::FolderLines folder = host->folder();
+    CHECK(folder.lines.size() == 2);
+    CHECK(folder.note == "Not everything is listed: the folder broke off.");
+    CHECK(folder.can_take);
+    host->take_folder();
+    CHECK(host->saves().lines.size() == 2);
+}
+
+TEST_CASE("load page: UP leads up also before the folder is read (#2243)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-shelf-up-early");
+    fs::create_directories(g.root / "inner");
+    g.session.options.load_folder = content::to_utf8(g.root / "inner" / "..");
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    (void)host->take_place(host->places().size() - 1);
+    host->leave_folder();  // the page has not asked for the folder yet
+    CHECK(fs::equivalent(content::from_utf8(host->folder().path), g.root.parent_path()));
+}
+
+TEST_CASE("load page: the program's word is for its own spelling, another one shows its name (#2237)",
+          "[app][load-page][letter-case]") {
+    Game g = quiet_game("openmoo2-shelf-spelling");
+    put(g.root / "closed.gam", 7, 35001, 1);
+    put(g.root / "CLOSED.GAM", 7, 35002, 9);
+    if (std::distance(fs::directory_iterator(g.root), fs::directory_iterator{}) == 1) {
+        SKIP("this disk takes both names for one");
+    }
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"closed.gam", "Closed"});
+}

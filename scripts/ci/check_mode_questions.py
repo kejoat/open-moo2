@@ -49,6 +49,7 @@ GAME_ASKED = {
     ("src/rules_of_game.cpp", "largest_design_of"): (1, "which design of the largest class the game gets"),
     ("src/save_slots.cpp", "write_over_file"): (1, "a game of the Remake never replaces an original save"),
     ("src/save_slots.cpp", "kept_question"): (1, "asked before a state of a Remake game is lost"),
+    ("src/save_slots.cpp", "hides_behind_twin"): (1, "a game of Classic writes over its own older states without a copy"),
     ("src/save_slots.cpp", "remember_loaded_state"): (1, "a look at a Remake game takes the place of no state"),
     ("src/save_slots.cpp", "nothing_played"): (1, "the same"),
     ("src/save_slots.cpp", "not_saved_text"): (1, "the reason write_over_file refuses"),

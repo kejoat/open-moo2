@@ -40,7 +40,6 @@ namespace {
 
 constexpr std::string_view kOriginalSuffix = ".GAM";
 constexpr std::uint16_t kFirstStardate = 35000;
-constexpr int kMostNumbers = 99;  // more than five for each of ten games: a file that is held may stay for a while
 constexpr int kMostBackups = 10;  // of one file
 
 // The run of the campaign a save belongs to.

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <format>
 #include <optional>
@@ -203,6 +204,16 @@ struct Wanted {
     fs::file_time_type written{};
 };
 
+std::atomic<int> breaks_after{-1};  // ListBreaksOff; -1 = never
+
+// The next entry of a folder; `seen` = how many were looked at, this one too.
+void next_entry(fs::directory_iterator& it, int seen, std::error_code& ec) {
+    it.increment(ec);
+    if (const int most = breaks_after; !ec && most >= 0 && seen >= most) {
+        ec = std::make_error_code(std::errc::io_error);
+    }
+}
+
 // Why a folder could not be listed. Too long comes first: Windows then says that there is no such folder (#2094).
 Shelf::Trouble trouble_of(const fs::path& folder, const std::error_code& ec) {
     if (path_too_long(folder, kShortFolderPath, ec)) {
@@ -210,6 +221,15 @@ Shelf::Trouble trouble_of(const fs::path& folder, const std::error_code& ec) {
     }
     return ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory ? Shelf::Trouble::missing
                                                                                           : Shelf::Trouble::unreadable;
+}
+
+// Why a file of a list has no save any more: none = it alone has gone; else its folder does not tell (#2238).
+Shelf::Trouble trouble_behind(const fs::path& file) {
+    std::error_code ec;
+    if (fs::status(file, ec).type() == fs::file_type::not_found) {
+        const fs::directory_iterator look(file.parent_path(), ec);
+    }
+    return ec ? trouble_of(file.parent_path(), ec) : Shelf::Trouble::none;
 }
 
 // The saves of a folder, the newest first, and whether it could be read.
@@ -226,7 +246,8 @@ Listed saves_in(const fs::path& dir, const Errand<Shelf>::Room& room) {
         out.trouble = trouble_of(dir, ec);
         return out;
     }
-    for (const fs::directory_iterator end; !ec && it != end && !room.dropped(); it.increment(ec)) {
+    int seen = 0;
+    for (const fs::directory_iterator end; !ec && it != end && !room.dropped(); next_entry(it, ++seen, ec)) {
         std::error_code one;
         if (named_like_a_save(it->path()) && it->is_regular_file(one) && listed_name(it->path())) {
             // The folder can be short enough to be listed and a file in it too long to be opened.
@@ -361,6 +382,13 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
 
 }  // namespace
 
+ListBreaksOff::ListBreaksOff(int entries) noexcept {
+    breaks_after = entries;
+}
+ListBreaksOff::~ListBreaksOff() {
+    breaks_after = -1;
+}
+
 bool named_like_a_save(const fs::path& file) {
     const fs::path name = is_backup(file) ? file.stem() : file.filename();
     const std::string end = content::to_upper_ascii(content::to_utf8(name.extension()));
@@ -379,11 +407,22 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
         }
         std::ranges::stable_sort(files, std::ranges::greater{}, &Wanted::written);
         room.change([&](Shelf& s) { s.files = files.size(); });
+        std::vector<fs::path> gone;  // folders that went while their files were read: nobody waits for each file again
         for (const Wanted& w : files) {
             if (room.dropped()) {
                 return;
             }
+            if (std::ranges::find(gone, w.file.parent_path()) != gone.end()) {
+                room.change([](Shelf& s) { --s.files; });
+                continue;
+            }
             ReadSave save = heads->read(w.file);
+            if (save.slot.state == SlotState::empty) {
+                if (const Shelf::Trouble t = trouble_behind(w.file); t != Shelf::Trouble::none) {
+                    gone.push_back(w.file.parent_path());
+                    room.change([t](Shelf& s) { s.trouble = s.trouble == Shelf::Trouble::none ? t : s.trouble; });
+                }
+            }
             save.kind = w.kind;
             save.slot.number = w.number;
             // A copy of something that was no save already is none of the player's games; a kept one says so.
@@ -444,7 +483,7 @@ Errand<FolderContent> read_folder(fs::path folder, bool nearest) {
         if (ec) {
             found.trouble = trouble_of(found.path, ec);
         }
-        for (const fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
+        for (const fs::directory_iterator end; !ec && it != end; next_entry(it, static_cast<int>(found.seen), ec)) {
             constexpr std::size_t kTold = 500;  // entries between two signs of life
             if (room.dropped()) {
                 return;
