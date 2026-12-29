@@ -99,6 +99,9 @@ otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*verif
 the gap in parsecs and the name, unvisited H 235 with the gap (*verified*, "5 parsecs"), gap 0 H 113; hyperspace flux H 115.
 Precedence as listed. **A black hole under the pointer plans nothing** (*verified* 2026-12-25, #1186, hole within range, six ships marked and a colony ship alone): the line shows only where the fleet orbits (H 103), no trip line, no turns; a click on it does nothing, no box and no order, and the marks stay.
 
+**Remake** (#2221): where the map leaves the orbited star without a name, the line is H 0x94, the lists' word for an unknown star.
+Classic names the star (*static*: no test of the visit stands before H 103; not watched with an unexplored star).
+
 **A ship under the pointer** (*verified*) takes the line for its name; a warship of another empire shows only its hull (TECHNAME 542 +
 class). An ordered fleet shows its trip ("turns to the star") as one in transit does, one that leaves through the portal H 0x68.
 

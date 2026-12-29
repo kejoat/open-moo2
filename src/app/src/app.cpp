@@ -2205,7 +2205,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.movable = session.program_is_classic();
     hooks.whole_bar = session.program_is_remake();
     for (const sim::StarSight& s : map.view().stars) {
-        hooks.stars.push_back({s.name, s.explored, s.spectral == sim::StarClass::black_hole});
+        hooks.stars.push_back(ui::panel_star(s, session.program_is_remake()));
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
