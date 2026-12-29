@@ -38,6 +38,8 @@ struct HallPlaces {
 inline constexpr std::int32_t kMostApart = 110;  // then they touch the edges of the 640x480 screen
 
 inline constexpr std::size_t kMostPictureWindows = 32;
+// Fewer windows than the original's hall has seats: the game does not use the picture.
+inline constexpr std::size_t kFewestHallSeats = 6;
 inline constexpr std::int32_t kSmallestPictureWindow = 8;     // pixels
 inline constexpr std::int32_t kLargestWindowPart = 3;         // at most a third of the picture's width and height
 inline constexpr std::int32_t kLargestWindowLean = 900;       // thousandths; 1000 would be a line
