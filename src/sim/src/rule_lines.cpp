@@ -36,6 +36,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Schwache Kolonien bilden nicht zuerst Besatzungen aus, Verluste sind kein Gewinn."},
     {"fix.ai.spy_groups", "A second group of a computer player's spies does not take the place of the first.",
      "Eine zweite Gruppe Spione eines Computergegners ersetzt die erste nicht mehr."},
+    {"fix.ai.spy_targets", "A spy defence above 100 no longer draws the spies of the computer players.",
+     "Eine Spionageabwehr über 100 zieht die Spione der Computergegner nicht mehr an."},
     {"fix.ai.strong_ships", "Computer players no longer take the very strongest ships for weak ones.",
      "Computergegner halten die allerstärksten Schiffe nicht mehr für schwach."},
     {"fix.colony.base_needs_place",

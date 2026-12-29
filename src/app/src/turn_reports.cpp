@@ -520,13 +520,40 @@ std::string loss_text(Session& session, Loss loss, const std::string& planet, co
            (loss == Loss::leader ? name : shown_text(session, name, false)) + render::utf8_to_font_text(words.after);
 }
 
+// The box about spies who had to go, in the language of the program.
+std::string left_spies_text(const Session& session, std::string_view number) {
+    const bool german = session.language == Language::german;
+    if (number == "1") {
+        return render::utf8_to_font_text(german ? "Das Geld ist ausgegangen: Ein Spion hat dich verlassen."
+                                                : "The money has run out: one of your spies has left you.");
+    }
+    return render::utf8_to_font_text(
+        german ? std::format("Das Geld ist ausgegangen: {} Spione haben dich verlassen.", number)
+               : std::format("The money has run out: {} of your spies have left you.", number));
+}
+
+// Whether an empire is a person who still plays: only such a one gets a box.
+bool plays_on(const sim::TurnState& state, int empire) {
+    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
+    return empire >= 0 && empire < state.num_players && state.players.u8(empire, kControl) == kHuman &&
+           state.players.u8(empire, kEliminated) == 0;
+}
+
+// Shows a box, or with several people keeps it until the one it is for sits down.
+void give_box(Session& session, int empire, const std::string& text) {
+    if (!hotseat_game(session)) {
+        session.pending_reports.push_back(lost_planet_words(session, text));  // it is shown here
+        return;
+    }
+    waiting_block(session, static_cast<std::uint16_t>(empire)).reports.push_back(text);
+}
+
 // A box for every human who lost a planet by an effect of this source (planet, former owner, the other empire or the
 // leader who died).
 void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, Loss loss) {
     if (session.program_is_classic() || !session.save) {
         return;
     }
-    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
     for (const sim::TurnEffect& e : state.effects) {
         if (e.source != source || e.v.size() != 3) {
             continue;
@@ -534,8 +561,7 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         const int planet = static_cast<int>(e.v[0]), before = static_cast<int>(e.v[1]),
                   other = static_cast<int>(e.v[2]);
         const int others = loss == Loss::leader ? state.leaders.count() : state.num_players;
-        if (before < 0 || before >= state.num_players || other < 0 || other >= others ||
-            state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
+        if (!plays_on(state, before) || other < 0 || other >= others) {
             continue;
         }
         const std::string name = loss == Loss::leader ? leader_name(state.leaders, other)
@@ -553,11 +579,7 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
             text = loss_text(session, loss, planet_name(session, state, planet), name);
         }
         OPENMOO2_LOG_DEBUG("app", "empire {} is told of planet {} ({}, number {})", before, planet, source, other);
-        if (!hotseat_game(session)) {
-            session.pending_reports.push_back(lost_planet_words(session, text));  // it is shown here
-            continue;
-        }
-        waiting_block(session, static_cast<std::uint16_t>(before)).reports.push_back(text);
+        give_box(session, before, text);
     }
 }
 
@@ -586,7 +608,36 @@ void tell_lost_leaders(Session& session, const sim::TurnState& state) {
     tell_lost_planets(session, state, sim::kLeaderLost, Loss::leader);
 }
 
+bool is_left_spies_box(std::string_view report) noexcept {
+    // "<mark>3|<number>": 0 to 2 are those of Loss
+    constexpr std::size_t kNumber = 3, kMostDigits = 5;
+    return report.size() > kNumber && report.size() <= kNumber + kMostDigits && report[0] == kLostPlanetMark &&
+           report[1] == kLeftSpies && report[2] == '|' &&
+           std::ranges::all_of(report.substr(kNumber), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+void tell_left_spies(Session& session, const sim::TurnState& state) {
+    if (session.program_is_classic() || !session.save) {
+        return;
+    }
+    for (const sim::TurnEffect& e : state.effects) {
+        if (e.source != sim::kSpiesLeft || e.v.size() != 2 || e.v[1] <= 0 ||
+            !plays_on(state, static_cast<int>(e.v[0]))) {
+            continue;
+        }
+        const int empire = static_cast<int>(e.v[0]);
+        const std::string number = std::to_string(e.v[1]);
+        const bool far = session.far_people.contains(static_cast<std::uint16_t>(empire));
+        OPENMOO2_LOG_DEBUG("app", "empire {} is told that {} of its spies left for want of money", empire, number);
+        give_box(session, empire,
+                 far ? std::format("{}{}|{}", kLostPlanetMark, kLeftSpies, number) : left_spies_text(session, number));
+    }
+}
+
 bool is_lost_planet_box(std::string_view report) noexcept {
+    if (is_left_spies_box(report)) {
+        return true;
+    }
     // "<mark><0..2>|<digit>|" and two names with a sign between them: `_`, a bar in older saves.
     constexpr std::size_t kNames = 5;
     return report.size() > kNames && report[0] == kLostPlanetMark && report[1] >= '0' && report[1] <= '2' &&
@@ -597,6 +648,9 @@ bool is_lost_planet_box(std::string_view report) noexcept {
 std::string lost_planet_words(Session& session, const std::string& report) {
     if (report.empty() || report.front() != kLostPlanetMark) {
         return report;
+    }
+    if (is_left_spies_box(report)) {
+        return left_spies_text(session, std::string_view{report}.substr(3));
     }
     std::array<std::string, 4> part;  // Loss, place, star, race or leader
     std::string_view rest = std::string_view{report}.substr(1);

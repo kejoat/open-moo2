@@ -6,6 +6,7 @@
 #include "openmoo2/sim/espionage.hpp"
 
 #include <algorithm>
+#include <numeric>
 
 #include "diplomacy_math.hpp"
 #include "economy_internal.hpp"
@@ -527,6 +528,9 @@ void Espionage::ai_spies(int p) {
     }
     // The others are weighted by what there is to steal, against the target's defence and spies.
     I rest = total - home;
+    // The original cuts every step to 32 bits: a defence above 100 makes a negative weight, and the cut a huge one.
+    const bool whole = r_.fix_spy_targets;
+    const auto cut = [whole](I v) { return whole ? v : u32(v); };
     std::vector<I> weights(static_cast<std::size_t>(n()), 0);
     for (int c = n() - 1; c >= 0; --c) {
         if (c == p || u8(p, kContact, c) == 0 || u8(p, kNoContactCd, c) != 0) {
@@ -553,20 +557,28 @@ void Espionage::ai_spies(int p) {
                 }
             }
             if (s16(others) > 0) {
-                tot = u32(u32((s16(others) + rest) * tot) / rest);
+                tot = cut(cut((s16(others) + rest) * tot) / rest);
             }
-            const I dv = s_.skills[static_cast<std::size_t>(2 * c + 1)];
-            tot = u32(u32((100 - dv) * tot) / 100);
+            const I known = s_.skills[static_cast<std::size_t>(2 * c + 1)];
+            const I dv = whole ? std::min<I>(known, 100) : known;
+            tot = cut(cut((100 - dv) * tot) / 100);
             if (dv >= 0x19) {
-                tot = u32(u32((0x7D - dv) * tot) / 100);
+                tot = cut(cut((0x7D - dv) * tot) / 100);
             }
             tot = tot / q;
         }
         if (rest > q) {
-            tot = u32(tot * (rest - q));
+            tot = cut(tot * (rest - q));
         }
-        tot = u32(tot + 1);
+        tot = cut(tot + 1);
         weights[static_cast<std::size_t>(c)] = tot;
+    }
+    // The draw takes 32 bits. Larger whole numbers are halved together, so each keeps its share.
+    constexpr I kMostToDraw = 0xFFFFFFFFLL;
+    while (whole && std::accumulate(weights.begin(), weights.end(), I{0}) > kMostToDraw) {
+        for (I& w : weights) {
+            w = (w + 1) / 2;
+        }
     }
     while (rest > 0) {
         const I t = weighted_pick(weights);

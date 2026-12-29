@@ -15369,6 +15369,62 @@
 			]
 		},
 		{
+			"id": "fix.ai.spy_targets",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Good spy defence does not draw spies",
+				"de": "Gute Spionageabwehr lockt keine Spione an"
+			},
+			"sees": {
+				"en": "Your spy defence is the best in the galaxy, and nearly all spies of the computer players come to you, while empires that are easy to rob are left alone.",
+				"de": "Deine Spionageabwehr ist die beste der Galaxie, und fast alle Spione der Computergegner kommen zu dir, während leicht zu bestehlende Reiche verschont bleiben."
+			},
+			"when": {
+				"en": "When an empire's spy defence is above 100: with the best race for it, all five technologies, a strict government and a good leader. Or when very many foreign spies are at one empire.",
+				"de": "Wenn die Spionageabwehr eines Reichs über 100 liegt: mit dem besten Volk dafür, allen fünf Technologien, einer strengen Regierung und einem guten Anführer. Oder wenn sehr viele fremde Spione bei einem Reich sind."
+			},
+			"right": {
+				"en": "Up to 100 the program sends fewer spies the better the defence is, and none to speak of at 100.",
+				"de": "Bis 100 schickt das Programm umso weniger Spione, je besser die Abwehr ist, und bei 100 so gut wie keine."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "A defence above 100 counts as 100, and the numbers no longer begin again at 0. If everybody else is protected as well, the spies are still sent out.",
+				"de": "Eine Abwehr über 100 zählt wie 100, und die Zahlen beginnen nicht mehr bei 0. Sind alle anderen ebenso gut geschützt, werden die Spione trotzdem losgeschickt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q38"
+			},
+			"issue": 2215,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2215
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2215,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.strong_ships",
 			"state": "switch",
 			"group": "ai",

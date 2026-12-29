@@ -377,6 +377,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  - fix.ai.ships_on_order: Ships on order count for the plan
 ##    fix.ai.shortage_as_wealth: A shortage does not count as wealth
 ##    fix.ai.spy_groups: No group of spies is lost on the way
+##    fix.ai.spy_targets: Good spy defence does not draw spies
 ##    fix.ai.strong_ships: Very strong ships count in full
 ##  * fix.colony.base_needs_place: Settlement base only with a free planet
 ##  * fix.colony.bought_item_locked: Nothing goes before a bought item
