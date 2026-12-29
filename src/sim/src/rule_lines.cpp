@@ -160,6 +160,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.design.tech_of_player_zero",
      "Computer players design ships by their own technologies, not by those of player 1.",
      "Computergegner entwerfen mit ihrer eigenen Technologie, nicht mit der von Spieler 1."},
+    {"fix.diplomacy.council_memory", "Your yes and your gifts win votes in the council; they no longer cost votes.",
+     "Dein Ja und deine Geschenke bringen im Rat Stimmen und kosten keine mehr."},
     {"fix.diplomacy.counter_overflow", "A truce always ends, and many treaties never cancel their own protection.",
      "Ein Waffenstillstand endet immer, und viele Verträge heben ihren Schutz nicht mehr auf."},
     {"fix.diplomacy.demand_dear_tech",

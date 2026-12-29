@@ -5980,13 +5980,16 @@
 			]
 		},
 		{
-			"id": "none.council.memory_sign",
-			"state": "open",
+			"id": "fix.diplomacy.council_memory",
+			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "A yes costs votes in the council",
-				"de": "Ein Ja kostet Stimmen im Rat"
+				"en": "A yes wins votes in the council",
+				"de": "Ein Ja bringt Stimmen im Rat"
 			},
+			"former": [
+				"none.council.memory_sign"
+			],
 			"sees": {
 				"en": "The more often you say yes to a computer player or give it something, the less often it votes for you in the council. Refusals bring votes.",
 				"de": "Je öfter du einem Computergegner Ja sagst oder etwas schenkst, desto seltener stimmt er im Rat für dich. Ablehnungen bringen Stimmen."
@@ -5996,15 +5999,19 @@
 				"de": "In jedem Rat, in dem du Kandidat bist; nicht bei Verbündeten und Feinden, deren Stimme feststeht."
 			},
 			"right": {
-				"en": "When you exchange technologies, the same number counts for you.",
-				"de": "Beim Tausch von Technologien zählt dieselbe Zahl für dich."
+				"en": "Probably kindness should win votes: when you exchange technologies, the same number counts for you, with the same weight. Nobody can prove what was meant.",
+				"de": "Vermutlich sollte Freundlichkeit Stimmen bringen: Beim Tausch von Technologien zählt dieselbe Zahl mit demselben Gewicht für dich. Beweisen lässt sich nicht, was gemeint war."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Not decided. A repair would make the council easier for whoever is kind to others, so it has to be measured first.",
-				"de": "Nicht entschieden. Eine Reparatur würde den Rat für alle leichter machen, die freundlich zu anderen sind, daher muss erst gemessen werden."
+			"repair": {
+				"en": "Counts the same number for you, just as strongly: a yes or a gift often makes an empire's vote 10 percentage points more likely, a refusal less likely. On the two hardest levels it is 6 to 7. Several gifts in a row add up.",
+				"de": "Zählt dieselbe Zahl gleich stark für dich: Ein Ja oder ein Geschenk macht die Stimme eines Reichs oft um 10 Prozentpunkte wahrscheinlicher, eine Ablehnung unwahrscheinlicher. Auf den zwei schwersten Stufen sind es 6 bis 7. Mehrere Geschenke hintereinander zählen zusammen."
 			},
 			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -6015,11 +6022,29 @@
 				"ref": "R232"
 			},
 			"issue": 2281,
+			"commit": null,
+			"built": "2026-12-29",
 			"history": [
 				{
 					"date": "2026-12-29",
 					"event": "found",
 					"issue": 2281
+				},
+				{
+					"date": "2026-12-29",
+					"event": "decided",
+					"issue": 2281,
+					"decision": "S177",
+					"note": {
+						"en": "On in new games of the Remake; Classic keeps the original's way.",
+						"de": "In neuen Spielen des Remakes an; Classic bleibt wie das Original."
+					}
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2281,
+					"commit": null
 				}
 			]
 		},
@@ -11564,7 +11589,7 @@
 			},
 			"play": "only_then",
 			"default": {
-				"remake": "off",
+				"remake": "on",
 				"classic": "off"
 			},
 			"evidence": {
@@ -11590,6 +11615,16 @@
 					"event": "built",
 					"issue": 2116,
 					"commit": null
+				},
+				{
+					"date": "2026-12-29",
+					"event": "default",
+					"issue": 2116,
+					"decision": "S178",
+					"note": {
+						"en": "On in new games of the Remake. Games beyond about turn 500 to 1,000 get harder.",
+						"de": "In neuen Spielen des Remakes an. Spiele über etwa Spielzug 500 bis 1.000 hinaus werden schwerer."
+					}
 				}
 			]
 		},
@@ -14328,8 +14363,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Counts every line of the list as a yes. Your own exchanges with this empire get cheaper. It asks less often, and it votes for you less often in the council, as after every yes.",
-				"de": "Zählt jede Zeile der Liste als Ja. Tauschen mit diesem Reich wird für dich billiger. Es fragt seltener, und im Rat stimmt es seltener für dich, wie nach jedem Ja."
+				"en": "Counts every line of the list as a yes. Your own exchanges with this empire get cheaper. It asks less often, and in the council it counts like every other yes.",
+				"de": "Zählt jede Zeile der Liste als Ja. Tauschen mit diesem Reich wird für dich billiger. Es fragt seltener, und im Rat zählt es wie jedes andere Ja."
 			},
 			"play": "only_then",
 			"default": {

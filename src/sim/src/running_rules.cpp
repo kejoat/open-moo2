@@ -95,6 +95,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.design.refit_value", M::open},
     {"fix.design.research_prices", M::open},
     {"fix.design.tech_of_player_zero", M::open},
+    {"fix.diplomacy.council_memory", M::open},
     {"fix.diplomacy.counter_overflow", M::open},
     {"fix.diplomacy.demand_dear_tech", M::open},
     {"fix.diplomacy.exchange_demanded_tech", M::open},
