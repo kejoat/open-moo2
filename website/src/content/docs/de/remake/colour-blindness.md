@@ -49,7 +49,8 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 - **Schiffe:** Ein Kreuz kennzeichnet ein beschädigtes System; der verlorene Teil eines Schadensbalkens ist eine dünne
   Linie; ein Torpedorohr, das noch lädt, zeigt leere Quadrate.
 - **Kolonisten schicken:** `!` vor dem Namen einer Kolonie, die blockiert ist oder die Seuche hat.
-- **Informationsbildschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter.
+- **Informationsbildschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter. Enden mehrere Kurven des
+  Verlaufs an derselben Stelle, stehen ihre Formen nebeneinander.
 - **Kämpfe:** Formen an Schiffen, Jägern und Porträts; auf dem Radar sind die Schiffe der anderen Kreuze.
 
 Nur das Bild ändert sich: keine Regel, kein Ergebnis und kein Spielstand.

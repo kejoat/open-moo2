@@ -47,7 +47,8 @@ pointing left, one pointing right, an hourglass, the letter H and four dots.
 - **Ships:** a cross marks a damaged system; the lost part of a damage bar is a thin line; a torpedo tube that still loads
   shows empty squares.
 - **Sending colonists:** `!` before the name of a colony that is blockaded or has the plague.
-- **Information screen:** numbers tie the columns of your expenses to the lines below them.
+- **Information screen:** numbers tie the columns of your expenses to the lines below them. Where several curves of the
+  history end at the same place, their shapes stand side by side.
 - **Battles:** shapes at ships, fighters and portraits; on the radar the ships of the others are crosses.
 
 Only the picture changes: no rule, no result and no saved game.
