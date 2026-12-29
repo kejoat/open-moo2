@@ -561,6 +561,12 @@ private:
             }
             return campaign_lines(s, "orders of this turn", out_.before_orders);
         }
+        if (tag == "brif") {
+            if (auto e = once(s, seen_brif_)) {
+                return e;
+            }
+            return campaign_lines(s, "the briefing of the campaign's map", out_.campaign_briefing);
+        }
         if (tag == "EMPS") {
             if (auto e = once(s, seen_emps_)) {
                 return e;
@@ -1282,7 +1288,7 @@ private:
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
          seen_nums_ = false, seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false,
          seen_room_ = false, seen_size_ = false, seen_wide_ = false, seen_camp_ = false, seen_misn_ = false,
-         seen_cdef_ = false;
+         seen_cdef_ = false, seen_brif_ = false;
 };
 
 // ---- writing ----
@@ -1562,7 +1568,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (const std::string fault = rule_changes_fault(save.rule_changes.lines()); !fault.empty()) {
         e = e ? e : make_error(RemakeErrorCode::bad_value, name, 0, fault);
     }
-    for (const auto* lines : {&save.campaign_run, &save.campaign_map}) {
+    for (const auto* lines : {&save.campaign_run, &save.campaign_map, &save.campaign_briefing}) {
         for (const std::string& line : *lines) {
             e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
         }
@@ -1773,7 +1779,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
           Lines{"note", "map notes", map_notes, kRemakeMaxLogSection},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
           Lines{"nums", "numbers of people", save.person_numbers, kRemakeMaxNumbersSection},
-          Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders}}) {
+          Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders},
+          Lines{"brif", "the briefing of a campaign's map", save.campaign_briefing}}) {
         std::string text;
         for (const std::string& line : s.lines) {
             text += line;
@@ -1799,7 +1806,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
             tag == "bwai" || tag == "note" || tag == "xplr" || tag == "nums" || tag == "wind" || tag == "gone" ||
-            tag == "rply") {
+            tag == "brif" || tag == "rply") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1917,6 +1924,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.turn = settings->turn;
         out.campaign_run = settings->campaign_run;
         out.campaign_map = settings->campaign_map;
+        out.campaign_briefing = settings->campaign_briefing;
         out.campaign_files = settings->campaign_files;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
@@ -2203,6 +2211,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.turn = save.turn;
     sc.campaign_run = save.campaign_run;
     sc.campaign_map = save.campaign_map;
+    sc.campaign_briefing = save.campaign_briefing;
     sc.campaign_files = save.campaign_files;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;

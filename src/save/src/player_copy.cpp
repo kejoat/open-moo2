@@ -1049,8 +1049,8 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     [[maybe_unused]] const auto& [format_version, remake_version, mode, ruleset, overlays, options, newer_options,
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
                                   map_notes, build_waits, scouts, person_numbers, turn, windows, before_orders, replay,
-                                  campaign_run, campaign_map, campaign_files, invader_prices, own_rules,
-                                  turn_calculation, kept, unknown, from_newer] = sidecar;
+                                  campaign_run, campaign_map, campaign_briefing, campaign_files, invader_prices,
+                                  own_rules, turn_calculation, kept, unknown, from_newer] = sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;

@@ -106,6 +106,7 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
         for (const campaign::Variable& v : c.variables) {
             start.push_back(v.start);
         }
+        const campaign::Run here{.station = station.id};
         sim::MissionState state = sim::start_mission(mission, start);
         (void)sim::begin_mission(game, mission, state);
         for (const campaign::Scene& s : c.scenes) {
@@ -120,7 +121,10 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
                 sim::scene_heard(mission, state);  // somebody listens now and then
             }
             answer_all(game, mission, state, data);
-            const auto back = campaign::parse_mission(campaign::mission_lines(state));
+            auto back = campaign::parse_mission(campaign::mission_lines(state));
+            if (back) {  // what the briefing was told with has a section of its own
+                back->briefed = campaign::parse_briefing(campaign::briefing_lines(here, state), here);
+            }
             if (!sim::fits_mission(mission, state) || !back || !(*back == state)) {
                 __builtin_trap();
             }
@@ -281,6 +285,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         if (!again || !(*again == *map)) {
             __builtin_trap();
         }
+    }
+    // "map <station> <attempt> <maps behind>", then the values: what is read is written the same way.
+    const campaign::Run here{.station = "harbour"};
+    const sim::MissionState told{.briefed = campaign::parse_briefing(lines, here)};
+    if (campaign::parse_briefing(campaign::briefing_lines(here, told), here) != told.briefed) {
+        __builtin_trap();
     }
     if (const auto marks = campaign::parse_marks(lines, 3)) {
         const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);

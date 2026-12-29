@@ -313,33 +313,36 @@ TEST_CASE("campaign talks: a talk on its way, the turns of things and playing on
     }
 }
 
-TEST_CASE("campaign talks: a save keeps what has changed since the briefing, and only that (#2365)", "[campaign]") {
+TEST_CASE("campaign talks: what the briefing was told with has lines of its own and counts for its map only (#2365)",
+          "[campaign]") {
     const Campaign c = read(talks());
     const sim::Mission mission = make_mission(c, c.station("first")->map, Level::normal);
-    sim::MissionState state = sim::start_mission(mission, {0, 5});
-    const std::vector<std::string> before = mission_lines(state);
+    sim::MissionState state = sim::start_mission(mission, {1, 5});
+    Run run{.station = "first", .attempts = 2, .results = {{.station = "before"}}};
+    CHECK(briefing_lines(run, state).empty());
+    const std::vector<std::string> map = mission_lines(state);
     state.briefed = {0, 5};
-    CHECK(mission_lines(state) == before);
-    state.variables = {1, 5};
-    const std::vector<std::string> lines = mission_lines(state);
-    CHECK(std::ranges::count(lines, "briefed 0 0") == 1);
-    CHECK(std::ranges::count_if(lines, [](const std::string& l) { return l.starts_with("briefed"); }) == 1);
-    const auto back = parse_mission(lines);
-    REQUIRE(back);
-    CHECK(*back == state);
-    CHECK(sim::fits_mission(mission, *back));
-    // A line cut off, a number no variable has, one that is there twice, one that is no number.
-    for (const char* const line : {"briefed 0", "briefed 2 1", "briefed -1 0", "briefed 0 0", "briefed x 0"}) {
+    CHECK(mission_lines(state) == map);  // a program from before this reads them, and refuses what it does not know
+    const std::vector<std::string> lines = briefing_lines(run, state);
+    CHECK(lines == std::vector<std::string>{"map first 2 1", "value 0", "value 5"});
+    CHECK(parse_briefing(lines, run) == state.briefed);
+    // Of another map, of another try, of the same station behind another map: such a program has kept them.
+    for (const auto& change : std::vector<void (*)(Run&)>{
+             [](Run& r) { r.station = "second"; }, [](Run& r) { r.attempts = 3; }, [](Run& r) { r.results.clear(); }}) {
+        Run other = run;
+        change(other);
+        CHECK(parse_briefing(lines, other).empty());
+    }
+    CHECK(parse_briefing({}, run).empty());
+    for (const char* const line : {"value", "value x", "value 1 2", "map first 2 1", ""}) {
         INFO(line);
         std::vector<std::string> wrong = lines;
         wrong.emplace_back(line);
-        CHECK_FALSE(parse_mission(wrong));
+        CHECK(parse_briefing(wrong, run).empty());
     }
-    std::vector<std::string> outside = lines;
-    outside.emplace_back("briefed 1 11");  // the counter ends at 10
-    const auto read_back = parse_mission(outside);
-    REQUIRE(read_back);
-    CHECK_FALSE(sim::fits_mission(mission, *read_back));
+    std::vector<std::string> many = lines;
+    many.resize(1000, "value 1");
+    CHECK(parse_briefing(many, run).empty());
 }
 
 TEST_CASE("campaign talks: what the race decides about an answer is decided at the start", "[campaign]") {

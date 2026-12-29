@@ -159,6 +159,7 @@ struct RemakeSave {
     // per step, and the author's files (`CDEF`). All three or none; what they mean is the reader's (campaign/run.hpp).
     std::vector<std::string> campaign_run{};
     std::vector<std::string> campaign_map{};
+    std::vector<std::string> campaign_briefing{};  // `brif`: what its briefing was told with (#2365)
     Bytes campaign_files{};
     // `ROOM`: the slots of the colony and ship tables, only when they are not the original's (#1382). The tables say it
     // as well; the section is there because a program that does not know such games has to refuse them.
