@@ -107,9 +107,7 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         const Ship& first = *head;
         v.first_mode = first.mode;
         // An order held back between the seats can give this viewer other turns than the ship's own (#2099, #2114).
-        // One that is gone for its owner keeps those of its old record.
-        const std::size_t slot = v.ships.front().slot;
-        v.transit_eta = head == &save.ships[slot] ? shown_turns(save, slot, v.viewer) : first.trip_turns_left;
+        v.transit_eta = shown_turns(save, v.ships.front().slot, v.viewer);
         if (first.mode == kInTransit) {
             const auto state = to_turn_state(save, "fleet panel");
             v.takes_orders = state && sim::ship_takes_orders(*state, v.ships.front().slot);
