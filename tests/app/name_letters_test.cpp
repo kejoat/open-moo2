@@ -22,6 +22,8 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/scouts.hpp"
@@ -62,7 +64,8 @@ std::unique_ptr<Game> open(const fs::path& data, const fs::path& file, DataLangu
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     g->session.rules = std::make_shared<content::GameRules>(std::move(*rules));
-    g->session.game_mode = g->session.program_mode = mode;
+    g->session.game_mode = mode;
+    g->session.program_mode = mode;
     g->session.comforts = mode == save::SidecarMode::classic ? ComfortFeatures::none() : ComfortFeatures{};
     g->session.data_language = language;
     const auto map = app::open_galaxy_map(g->options, g->session);
