@@ -413,6 +413,30 @@ TEST_CASE("colonies list screen: the line between two rows is the lower one's in
     CHECK_FALSE(ui::list_row_at({50, ui::kListFieldTop - 1}, layout).has_value());
 }
 
+// The table of the click fields read in the running original (2026-12-29): BUY's begin at the buttons, whether a row
+// has one or not; between the columns there is nothing.
+TEST_CASE("colonies list screen: Classic's fields of BUY and the gaps between the columns (#2424)", "[ui][colonies]") {
+    const auto pointed = [](bool classic, std::int32_t x, std::int32_t y) {
+        ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
+        screen.set_original(classic);
+        screen.handle(mouse(ui::InputEvent::Type::mouse_move, 50, 45));  // row 0
+        screen.handle(mouse(ui::InputEvent::Type::mouse_move, x, y));
+        return screen.state().selected;
+    };
+    constexpr std::int32_t kBuy = ui::kListBuyX + 5;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        for (std::size_t row = 1; row < ui::kListRows; ++row) {
+            CAPTURE(row);
+            CHECK(ui::list_row_at({kBuy, ui::kListBuyY[row]}, {}) == row);
+            CHECK(ui::list_row_at({kBuy, ui::kListBuyY[row] - 1}, {}) == row - 1);
+            CHECK(pointed(classic, kBuy, ui::kListBuyY[row]) == static_cast<std::int32_t>(102 + row));
+        }
+        CHECK(pointed(classic, 235, 100) == (classic ? 102 : 104));  // between farmers and workers
+        CHECK(pointed(classic, kBuy, 400) == 102);                   // below the last row
+    }
+}
+
 TEST_CASE("colonies list screen: RETURN and Escape leave, the sort buttons and arrows are clickable",
           "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
