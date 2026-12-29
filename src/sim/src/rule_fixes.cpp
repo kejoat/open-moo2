@@ -82,7 +82,8 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
 }
 
 void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled) noexcept {
-    rules.fix_character_picks = std::find(enabled.begin(), enabled.end(), "fix.ai.character_picks") != enabled.end();
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_character_picks = on("fix.ai.character_picks");
 }
 
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
@@ -206,7 +207,8 @@ void use_whole_numbers(TurnRules& rules) noexcept {
 }
 
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept {
-    rules.no_orion = std::find(enabled.begin(), enabled.end(), "opt.galaxy.no_orion") != enabled.end();
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.no_orion = on("opt.galaxy.no_orion");
 }
 
 }  // namespace openmoo2::sim

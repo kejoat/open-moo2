@@ -2184,6 +2184,34 @@ std::uint16_t shown_after_order(const Session& session, std::vector<std::uint16_
     return fleet[std::min(place, fleet.size() - 1)];
 }
 
+bool panel_place_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.panel_place");
+}
+
+bool traits_all_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.race_traits_all");
+}
+
+bool message_to_colony_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.message_to_colony");
+}
+
+bool planets_both_ships_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.planets_both_ships");
+}
+
+bool send_choice_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.planets_send_choice");
+}
+
+bool unexplored_names_hidden(const Session& session) {
+    return rule_option_on(session, "fix.ui.unexplored_star_name");
+}
+
+bool boarding_list_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.refused_boarding_list");
+}
+
 std::size_t no_transport_string(const Session& session) {
     constexpr std::size_t kHMultiPlayer = 0x20, kHNoTransport = 0xE3;
     return rule_option_on(session, "fix.ui.no_transport_text") ? kHNoTransport : kHMultiPlayer;
@@ -2250,7 +2278,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     // What the panel asks the program to do: look up stars, plan trips, give orders, open windows.
     ui::FleetPanelHooks hooks;
-    if (!rule_option_on(session, "fix.ui.panel_place")) {
+    if (!panel_place_fixed(session)) {
         hooks.last_width = session.panel_width;  // the original's place on the right side
     }
     hooks.whole_status = session.program_is_remake();  // no text over the box's frame
@@ -4155,13 +4183,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         keep.page(static_cast<ui::InfoPage>(page));
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
-    screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
+    screen->set_all_traits(traits_all_fixed(session));
     if (session.program_is_remake()) {
         screen->set_income_in_column();  // Classic keeps the original's line
     }
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
-    const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
+    const bool to_colony = message_to_colony_fixed(session);
     screen->set_colony_handler([&session, to_colony](int colony) -> ui::Transition {
         if (!to_colony) {
             OPENMOO2_LOG_DEBUG("app", "information screen: a message about colony {} leads to the map", colony);
@@ -4357,7 +4385,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
     run->shorten_names = session.program_is_remake();
-    run->box_lights_weapons = !rule_option_on(session, "fix.ui.refused_boarding_list");
+    run->box_lights_weapons = !boarding_list_fixed(session);
     run->language = session.language;
     run->super_fast_rules = options.presentation == Presentation::classic;
     run->wait_for_auto = want_rounds > 0;  // a recorded AUTO battle starts with the AUTO button
@@ -4589,7 +4617,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
         // fix.ui.unexplored_star_name (#2023): the original names a goal the player may not know.
         if (rec.mode == 2 && rec.star_or_trip >= 1000 &&
             static_cast<std::size_t>(rec.star_or_trip - 1000) < session.save->stars.size() &&
-            (!rule_option_on(session, "fix.ui.unexplored_star_name") ||
+            (!unexplored_names_hidden(session) ||
              save::star_name_known(*session.save, session.viewer, rec.star_or_trip - 1000U))) {
             questions.push_back(format_game_text(
                 h_text_of(session, kHReroute),
@@ -4713,7 +4741,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         return undo_send_flow(session, ship, planet);
     });
     screen->set_original_orders(classic);
-    screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
+    screen->set_both_kinds_faults(!planets_both_ships_fixed(session));
     if (classic) {
         // The table outlives a visit; what the reports of a turn leave in it is not known.
         const std::uint32_t now = save::full_stardate(*session.save);
@@ -4723,8 +4751,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         }
         screen->keep_fields(session.planets_fields);
     }
-    screen->set_keep_send_choice(rule_option_on(session, "fix.ui.planets_send_choice"));
-    if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
+    screen->set_keep_send_choice(send_choice_fixed(session));
+    if (unexplored_names_hidden(session)) {
         screen->set_unexplored_text(
             render::utf8_to_font_text("This star has not been explored yet. The list shows no planets of it."),
             render::utf8_to_font_text("Dieser Stern ist noch unerforscht. Die Liste zeigt keine Planeten von ihm."));
