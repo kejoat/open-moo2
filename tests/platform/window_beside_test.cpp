@@ -56,7 +56,7 @@ struct Found {
 
 }  // namespace
 
-TEST_CASE("the window shows what the loop beside it hands over", "[platform][side_loop]") {
+TEST_CASE("side loop: the window shows what the loop beside it hands over", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     for (const bool vsync : {false, true}) {
         platform::Window window({.title = "test", .size = kSize, .vsync = vsync, .unseen = true});
@@ -88,7 +88,7 @@ TEST_CASE("the window shows what the loop beside it hands over", "[platform][sid
     }
 }
 
-TEST_CASE("a large picture goes to the graphics card in parts and is shown whole", "[platform][side_loop]") {
+TEST_CASE("side loop: a large picture goes to the graphics card in parts and is shown whole", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     const render::Size large{2560, 1440};
     platform::Window window({.title = "test", .size = large, .vsync = false, .unseen = true});
@@ -122,7 +122,7 @@ TEST_CASE("a large picture goes to the graphics card in parts and is shown whole
     CHECK(found.shades == std::vector<int>{10, 20, 30, 90, 41, 42});
 }
 
-TEST_CASE("pictures go on while the loop works", "[platform][side_loop]") {
+TEST_CASE("side loop: pictures go on while the loop works", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = kSize, .vsync = true, .unseen = true});
     int shade = 0;
@@ -141,7 +141,7 @@ TEST_CASE("pictures go on while the loop works", "[platform][side_loop]") {
     CHECK(shade == 70);
 }
 
-TEST_CASE("input, size and full screen reach the loop beside the window", "[platform][side_loop]") {
+TEST_CASE("side loop: input, size and full screen reach the loop beside the window", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
     std::vector<platform::EventType> types;
@@ -183,7 +183,7 @@ TEST_CASE("input, size and full screen reach the loop beside the window", "[plat
     CHECK(found.right == std::vector<bool>(7, true));
 }
 
-TEST_CASE("a lost driver and errors beside the window", "[platform][side_loop]") {
+TEST_CASE("side loop: a lost driver and errors beside the window", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
     int shade = 0;
