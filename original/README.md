@@ -921,7 +921,9 @@ For a player:
   opening), 0x113EBA sets 0, the program starts with 0. A battle before any of these screens (automatic save of several humans) keeps 0, so right clicks turn no ship.
 - **Windows that belong to a star** move the zoomed map (0xC702E, 0x8238B; *verified* 2026-12-26 with the tax box): with the star in sight (0x8A188) always, else only with the growing boxes on
   (settings byte 0x191BE0) and only for the first such window (0x17B1C2 < 1). 0x17B1C4 = the window lies over the map. Nothing moves the map back; the starfields follow by 1, 2 and 4 times the way. The
-  freighter box (0xC9EB0) calls the routine with star 0 and does not move the view. The offer of a leader takes the number of the capital's colony (0xC5FB0, colony byte 0x13F) for that of a planet (*static*).
+  freighter box (0xC9EB0) calls the routine with star 0 and does not move the view. The offer of a leader takes the number of the capital's colony (0xC5FB0, colony byte 0x13F) for that of a planet
+  (*verified* 2026-12-29 with ten recorded cases, #2277), so the map goes to a star that has nothing to do with it; without a capitol the colony is drawn by lot (0xC5F5C,
+  [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md)).
   For a player: with the map zoomed in, set the tax rate first, then zoom; in Classic a repair keeps the map in place.
 - **Race picks chosen again:** the price of an owned step is read as cost[3 x trait + choice of the trait *before* - 1] (0x5B226 to 0x5B234), so steps that fit can stay closed.
 - **Last custom race:** CUSTOM, then the last button of the picture choice; it is there once a game was started with a custom race.
@@ -1881,6 +1883,36 @@ For a player:
 - In a debt every missing BC costs a spy for good, after the ships and buildings with upkeep and before the last warships and the leaders. Nothing tells you (*oracle*).
 - Only the largest hull at the very end of a game does more than 32,767 damage in one volley: 84 shuttle bays, or the best missiles in their fourfold form after several levels of the last missile field
   (calculated from the design rules). The computer players do not flee from it, and your own ships on AUTO choose badly with it (*oracle* for the routines, not played).
+
+### What batch 159 added (2026-12-29, English 1.31 unless named)
+
+*verified* = seen in the running original; *oracle* = the original's own routines run by our tools; *read* = read in the program only.
+
+- **Repeat behind the entry that settles another planet of the star** (#2282, *verified* with one free planet, *oracle* with up to two): it builds one and ends. What stood here before was wrong
+  ([`docs/re/original-bugs.md`](../docs/re/original-bugs.md) R242, [`docs/re/economy.md`](../docs/re/economy.md)).
+- **A leader's offer and the zoomed map** (#2277, *verified*): the number of a colony is taken for that of a planet ([`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md)).
+- **New ships that leave by themselves** (0xFE793, #2265, *oracle*, five saves): the routine asks for the owner and the mark "new this turn" (+0x80), not for the builder (+0x5D). The write-back of a battle leaves the mark alone
+  (*read*; R240).
+- **A conquered colony** (0xECBF7, #2266, *oracle*, 15 colonies): the queue and the progress (+0x125) are cleared, bought production (+0x12C) stays (R241).
+- **Turns of foreign fleets** (0x10041C, #2263, *read*): counted again when building 45 is finished or lost and when the colony changes its owner, not when the colony is destroyed (R220). The number (ship +0x6D) moves no ship: the flight
+  goes by place and speed. Computer empires, the search for battles and one event read it.
+- **The memory of a person's answers** (+0x827, #2278, #2281, *oracle*; put together by reading): it counts in the price of an exchange, in how soon an empire comes with a wish, in its angry reply and in the council, there against the
+  person. One answer can move it by several steps, by character. Between computer empires it never moves. In an exchange an empire asks for, only the first line of its list counts as a yes (R230, R232).
+- **Ancient artifacts** (#2279, *oracle*): of two technologies the report leaves the only one that is new out; the empire must know nearly everything for that (R231).
+- **The previous target of a ship** (#2299, *oracle*): row Q40. The target of the whole fleet (0x193540) is only ever written with -1, so its own bonus never acts (*read*).
+- **Colony screen** (*hypothesis*, read only): with a surplus of 129 to 256 the icon rows draw the whole output and the surplus once more (V209); the system list keeps the old climate of an outpost after a planet was built there (V210).
+- **Names for ships** (#2315, read in the data of every installed language, 1.31, 1.40b23 and 1.50): 672 places of 16 bytes, no name longer than 15 letters, one ends in a blank. The original stores it without the blank.
+
+For a player:
+
+- For several planets at a star put the settling building into the queue several times, once for each free planet: Repeat builds only one (*verified*).
+- Repeat works behind the building for a milder climate and behind the one that makes a planet out of asteroids or a gas giant, until nothing is left to change; any other building is built once (*oracle*).
+- When a leader offers to join and the zoomed map jumps to a star, that is no hint: the game mixes up two numbers (*verified*).
+- A destination for new ships also counts for an enemy ship you capture in the turn it was built: it leaves by itself, perhaps damaged and alone (*oracle* for the sending, *read* for the mark).
+- Bought production outlives the bought item: the next item gets it, and when the colony is conquered first, the conqueror. So do not sell the yard of a border colony in the turn you bought a ship there (*oracle*).
+- When an empire asks for an exchange, take the first line of its list if you want the yes to count. Many yes make your own exchanges with it cheaper and its wishes rarer, but cost its vote in the council; an ally votes for you
+  whatever it remembers, unless it also leans to the other candidate: then it abstains (*oracle*, not watched in a played game).
+- A certain building of a colony slows the ships of others within 3 parsecs to one parsec a turn. Of two fleets sent one after the other the first can take that colony, and the second flies the rest at full speed (*read*).
 
 ### What batch 156 added (2026-12-28, English 1.31)
 
