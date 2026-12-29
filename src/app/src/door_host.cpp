@@ -245,6 +245,7 @@ void HostTable::look_for_other_game() {
         if (session_.far_people.insert(empire).second) {
             OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
             chair = Chair{.ask = std::move(chair.ask)};
+            ++games_;
         }
     }
 }
@@ -719,15 +720,107 @@ Answer HostTable::done(Chair& chair, sim::PlayerId empire, const OwnLines& own) 
 
 // ---- the questions of a turn ----
 
-std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
-    const auto chair = chairs_.find(static_cast<sim::PlayerId>(empire));
+BattleQuestion all_bombs_fall(const BattleQuestion& q) {
+    while (q.bombing.drop && q.bombing.drop() > 0) {
+    }
+    BattleQuestion after{.kind = BattleQuestion::Kind::choice, .turn = q.turn, .tables = q.tables, .choice = q.choice};
+    after.choice.stage = 2;
+    after.choice.bombs = 0;
+    return after;
+}
+
+HostTable::Goes HostTable::goes_to(const BattleQuestion& q) const {
+    using Kind = BattleQuestion::Kind;
+    const auto one = [this](int empire) {
+        return far(empire) ? Goes{.to = {static_cast<sim::PlayerId>(empire)}, .here = false} : Goes{};
+    };
+    switch (q.kind) {
+        case Kind::target:
+        case Kind::monster:
+        case Kind::noncombat:
+        case Kind::council:
+            return one(q.human);
+        case Kind::choice:
+        case Kind::bombing:
+            return one(q.choice.attacker);
+        case Kind::speech:
+            return one(q.defender);
+        case Kind::captured:
+            return one(q.attacker);
+        case Kind::film:
+            return one(q.film.empire);  // the box after it names what this one has gained (#2378)
+        case Kind::attacked:
+        case Kind::report:
+        case Kind::invasion:
+        case Kind::bombed:
+            break;
+    }
+    // Windows about two sides: each of them sees it where it sits, and nobody else does.
+    const auto sides = both_sides(q);
+    const auto seats = session_.save ? save::living_seats(*session_.save) : std::vector<save::Seat>{};
+    Goes out;
+    bool sits_here = false;
+    for (std::size_t s = 0; s < sides.size(); ++s) {
+        if (far(sides[s])) {
+            if (s == 0 || sides[0] != sides[s]) {
+                out.to.push_back(static_cast<sim::PlayerId>(sides[s]));
+            }
+        } else {
+            sits_here = sits_here || std::ranges::any_of(seats, [side = sides[s]](const save::Seat& seat) {
+                            return int{seat.empire} == side;
+                        });
+        }
+    }
+    out.here = out.to.empty() || sits_here;
+    return out;
+}
+
+std::pair<int, int> HostTable::after_telling(const BattleQuestion& q) const {
+    if (q.kind != BattleQuestion::Kind::speech || !session_.assets) {
+        return kNoBattleAnswer;
+    }
+    // How many wordings there are is drawn from: the number of this computer's data counts, never a guest's.
+    return {int{ui::audience_wordings(*session_.assets, static_cast<std::size_t>(q.message))}, -1};
+}
+
+HostTable::Stand HostTable::stand() {
+    look_for_other_game();
+    Stand out;
+    if (!session_.save) {
+        return out;
+    }
+    out.stardate = static_cast<std::uint32_t>(save::full_stardate(*session_.save));
+    for (const save::Seat& seat : save::living_seats(*session_.save)) {
+        if (!seat.done) {
+            out.missing.push_back(static_cast<std::uint8_t>(seat.empire));
+        }
+    }
+    if (const auto here = human_at_computer(session_)) {
+        out.playing = static_cast<std::uint8_t>(*here);
+    }
+    return out;
+}
+
+std::pair<int, int> HostTable::ask(int empire, const BattleQuestion& q) {
+    const auto person = static_cast<sim::PlayerId>(empire);
+    const auto chair = chairs_.find(person);
     if (chair == chairs_.end() || !chair->second.ask) {
         return kNoBattleAnswer;
     }
+    auto question = question_for(person, q);
+    if (!question) {
+        return kNoBattleAnswer;
+    }
+    const AskPerson asks = chair->second.ask;  // his seat may be taken back while he thinks
+    return answer_in_game(person, q, asks(*question));
+}
+
+std::optional<TurnQuestion> HostTable::question_for(sim::PlayerId person, const BattleQuestion& asked) {
+    BattleQuestion q = asked;
+    const int empire = person;
     if (q.kind == BattleQuestion::Kind::choice && q.choice.stage == 2) {
         q.choice.bombs = -1;  // all have fallen; with 0 his window would have a button for more (#2379)
     }
-    const auto person = static_cast<sim::PlayerId>(empire);
     // The council names nothing of the game but empires, so it goes with the game as it was before the turn; and the
     // numbers that the questions before have given stay as they are.
     const bool council = q.kind == BattleQuestion::Kind::council;
@@ -735,7 +828,7 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
                               : battle_snapshot(session_, q, empire);
     if (!game) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, game.error());
-        return kNoBattleAnswer;
+        return std::nullopt;
     }
     save::PersonNumbers unused = council ? session_.person_numbers[person] : save::PersonNumbers{};
     save::PersonNumbers& numbers = council ? unused : session_.person_numbers[person];
@@ -744,12 +837,12 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
                                 told_by(q, sim::layout_for_slots((*game)->players.size()).slots));
     if (!copy) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, copy.error().message);
-        return kNoBattleAnswer;
+        return std::nullopt;
     }
     auto bytes = copy_to_bytes(*copy, std::nullopt, names_written(session_));
     if (!bytes) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, bytes.error());
-        return kNoBattleAnswer;
+        return std::nullopt;
     }
     const auto colony = [&](int n) {
         const auto his = n >= 0 ? save::his_colony(numbers, **game, static_cast<std::uint16_t>(n)) : std::nullopt;
@@ -846,15 +939,21 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
             break;
     }
     OPENMOO2_LOG_DEBUG("app", "question {} of the turn goes to empire {}", static_cast<int>(q.kind), empire);
-    const AskPerson asks = chair->second.ask;  // his seat may be taken back while he thinks
-    BattleAnswer reply = asks({.question = std::move(sent), .copy = std::move(*bytes)});
-    if (q.kind == Kind::target && reply.second >= 0) {  // a colony
-        reply.second = reply.second <= save::kNoRecord
-                           ? int{save::colony_of_game(numbers, **game, static_cast<std::uint16_t>(reply.second))
-                                     .value_or(save::kNoRecord)}
-                           : -1;
+    return TurnQuestion{.question = std::move(sent), .copy = std::move(*bytes)};
+}
+
+std::pair<int, int> HostTable::answer_in_game(sim::PlayerId empire, const BattleQuestion& q,
+                                              std::pair<int, int> answer) const {
+    if (q.kind == BattleQuestion::Kind::target && answer.second >= 0) {  // a colony, by his number
+        const auto game = battle_snapshot(session_, q, empire);
+        const auto numbers = session_.person_numbers.find(empire);
+        const auto colony =
+            answer.second <= save::kNoRecord && game && numbers != session_.person_numbers.end()
+                ? save::colony_of_game(numbers->second, **game, static_cast<std::uint16_t>(answer.second))
+                : std::nullopt;
+        answer.second = answer.second > save::kNoRecord ? -1 : int{colony.value_or(save::kNoRecord)};
     }
-    return allowed(q, reply);
+    return allowed(q, answer);
 }
 
 sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
@@ -864,14 +963,13 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
         return here;
     }
     sim::TurnHooks out = here;
-    // Windows that only tell something: each side of it that sits at another computer sees them there.
+    // Windows that only tell something go to whoever they are for. True: they open here, too.
     const auto tell = [this](const BattleQuestion& q) {
-        const auto sides = both_sides(q);
-        for (std::size_t s = 0; s < sides.size(); ++s) {
-            if (far(sides[s]) && (s == 0 || sides[0] != sides[s])) {
-                (void)ask(sides[s], q);
-            }
+        const Goes goes = goes_to(q);
+        for (const sim::PlayerId empire : goes.to) {
+            (void)ask(empire, q);
         }
+        return goes.here;
     };
     out.battle_target = [this, inner = here.battle_target](sim::TurnState& ts, sim::EconomyState& st, int star,
                                                            int human) {
@@ -893,13 +991,10 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
             if (!far(choice.attacker)) {
                 return inner(ts, st, choice, bombing);
             }
-            // He cannot stop the bombs one by one yet: all fall, then he is asked what comes next.
-            while (bombing.drop() > 0) {
-            }
-            sim::ColonyChoice after = choice;
-            after.stage = 2;
-            after.bombs = 0;
-            return ask(choice.attacker, {.kind = Kind::choice, .turn = &ts, .tables = &st, .choice = after}).first;
+            return ask(choice.attacker,
+                       all_bombs_fall(
+                           {.kind = Kind::bombing, .turn = &ts, .tables = &st, .choice = choice, .bombing = bombing}))
+                .first;
         };
     }
     out.monster_demand = [this, inner = here.monster_demand](sim::TurnState& ts, sim::EconomyState& st, int star,
@@ -915,33 +1010,30 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
                                                                         int attacker, int defender, int colony,
                                                                         int star) {
         *noticed = true;
-        tell({.kind = Kind::attacked,
-              .turn = &ts,
-              .tables = &st,
-              .star = star,
-              .colony = colony,
-              .attacker = attacker,
-              .defender = defender});
-        if (inner) {
+        if (tell({.kind = Kind::attacked,
+                  .turn = &ts,
+                  .tables = &st,
+                  .star = star,
+                  .colony = colony,
+                  .attacker = attacker,
+                  .defender = defender}) &&
+            inner) {
             inner(ts, st, attacker, defender, colony, star);
         }
     };
-    out.battle_speech = [this, inner = here.battle_speech](sim::TurnState& ts, sim::EconomyState& st, int attacker,
-                                                           int defender, int message) {
+    out.battle_speech = [this, tell, inner = here.battle_speech](sim::TurnState& ts, sim::EconomyState& st,
+                                                                 int attacker, int defender, int message) {
         if (!far(defender)) {
             return inner ? inner(ts, st, attacker, defender, message) : 0;
         }
-        if (!session_.assets) {
-            return 0;
-        }
-        (void)ask(defender, {.kind = Kind::speech,
-                             .turn = &ts,
-                             .tables = &st,
-                             .attacker = attacker,
-                             .defender = defender,
-                             .message = message});
-        // How many wordings there are is drawn from: the number of this computer's data counts, never a guest's.
-        return int{ui::audience_wordings(*session_.assets, static_cast<std::size_t>(message))};
+        const BattleQuestion q{.kind = Kind::speech,
+                               .turn = &ts,
+                               .tables = &st,
+                               .attacker = attacker,
+                               .defender = defender,
+                               .message = message};
+        (void)tell(q);
+        return std::max(0, after_telling(q).first);
     };
     out.noncombat_lost = [this, inner = here.noncombat_lost](sim::TurnState& ts, sim::EconomyState& st, int defender) {
         if (far(defender)) {
@@ -952,49 +1044,46 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
     };
     out.battle_summary = [tell, noticed, inner = here.battle_summary](sim::TurnState& ts, sim::EconomyState& st,
                                                                       const sim::CombatSummary& summary) {
-        tell({.kind = Kind::report,
-              .turn = &ts,
-              .tables = &st,
-              .star = summary.star,
-              .colony = summary.colony,
-              .summary = summary,
-              .after_notice = std::exchange(*noticed, false)});
-        if (inner) {
+        if (tell({.kind = Kind::report,
+                  .turn = &ts,
+                  .tables = &st,
+                  .star = summary.star,
+                  .colony = summary.colony,
+                  .summary = summary,
+                  .after_notice = std::exchange(*noticed, false)}) &&
+            inner) {
             inner(ts, st, summary);
         }
     };
-    out.battle_film = [this, tell, inner = here.battle_film](sim::TurnState& ts, sim::EconomyState& st,
-                                                             const sim::BattleFilm& film) {
-        tell({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film});
-        // The box after a film names what one empire has gained: that is for its person alone, as at one
-        // computer (#2378).
-        if (inner && (film.techs.empty() || !far(film.empire))) {
+    out.battle_film = [tell, inner = here.battle_film](sim::TurnState& ts, sim::EconomyState& st,
+                                                       const sim::BattleFilm& film) {
+        if (tell({.kind = Kind::film, .turn = &ts, .tables = &st, .film = film}) && inner) {
             inner(ts, st, film);
         }
     };
     out.colony_bombed = [tell, inner = here.colony_bombed](sim::TurnState& ts, sim::EconomyState& st, int colony,
                                                            int attacker, const sim::BombRecord& record) {
-        tell({.kind = Kind::bombed,
-              .turn = &ts,
-              .tables = &st,
-              .colony = colony,
-              .attacker = attacker,
-              .record = record});
-        if (inner) {
+        if (tell({.kind = Kind::bombed,
+                  .turn = &ts,
+                  .tables = &st,
+                  .colony = colony,
+                  .attacker = attacker,
+                  .record = record}) &&
+            inner) {
             inner(ts, st, colony, attacker, record);
         }
     };
     out.invasion_shown = [tell, inner = here.invasion_shown](sim::TurnState& ts, sim::EconomyState& st, int colony,
                                                              int attacker, bool won,
                                                              const sim::InvasionResult& replay) {
-        tell({.kind = Kind::invasion,
-              .turn = &ts,
-              .tables = &st,
-              .colony = colony,
-              .attacker = attacker,
-              .won = won,
-              .replay = replay});
-        if (inner) {
+        if (tell({.kind = Kind::invasion,
+                  .turn = &ts,
+                  .tables = &st,
+                  .colony = colony,
+                  .attacker = attacker,
+                  .won = won,
+                  .replay = replay}) &&
+            inner) {
             inner(ts, st, colony, attacker, won, replay);
         }
     };

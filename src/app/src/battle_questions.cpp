@@ -734,6 +734,28 @@ std::string leader_name(const sim::RecordTable& leaders, int record) {
     return name;
 }
 
+bool only_tells(BattleQuestion::Kind kind) noexcept {
+    using Kind = BattleQuestion::Kind;
+    switch (kind) {
+        case Kind::attacked:
+        case Kind::report:
+        case Kind::noncombat:
+        case Kind::bombed:
+        case Kind::invasion:
+        case Kind::captured:
+        case Kind::film:
+        case Kind::speech:
+            return true;
+        case Kind::target:
+        case Kind::choice:
+        case Kind::bombing:
+        case Kind::monster:
+        case Kind::council:
+            return false;
+    }
+    return false;
+}
+
 ColonyTold colony_told(const sim::EconomyState& tables, const sim::ColonyChoice& choice) {
     const sim::ColonyPopupView view = sim::colony_popup_view(tables, choice);
     return {.buildings = view.buildings,

@@ -163,6 +163,9 @@ void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     w.flag(turn.running, "running");
     w.list(turn.missing, sim::kMostEmpires, "missing",
            [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
+    const auto one = [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); };
+    w.maybe(turn.playing, "playing", one);
+    w.maybe(turn.asked, "asked", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
 }
 

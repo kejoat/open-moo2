@@ -26,7 +26,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 3;
+inline constexpr std::uint16_t kNetForm = 4;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
@@ -108,6 +108,8 @@ struct TurnWord {
     std::uint32_t stardate = 0;              // x 10
     bool running = false;                    // the turn is being calculated
     std::vector<std::uint8_t> missing{};     // the empires whose people have not ended their turn
+    std::optional<std::uint8_t> playing{};   // the empire whose person sits at the game now
+    std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for
     std::optional<std::uint32_t> seconds{};  // that are left; nothing = there is no limit (S97, step 7)
     friend bool operator==(const TurnWord&, const TurnWord&) = default;
 };
