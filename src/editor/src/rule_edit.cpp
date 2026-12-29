@@ -7,6 +7,7 @@
 #include <format>
 #include <iterator>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -394,6 +395,23 @@ public:
         return name;
     }
 
+    // What a new "after" waits for: the first event, goal or scene, but never the one it stands in.
+    [[nodiscard]] std::pair<std::string_view, std::string> any_past() const {
+        const JsonValue& file = *document_.find({std::string{kMain}});
+        for (const auto& [member, where, list] :
+             {std::tuple{std::string_view{"event"}, &map, std::string_view{"triggers"}},
+              std::tuple{std::string_view{"goal"}, &map, std::string_view{"goals"}},
+              std::tuple{std::string_view{"scene"}, &file, std::string_view{"scenes"}}}) {
+            const std::vector<JsonValue>& all = list_in(*where, list);
+            for (std::size_t i = 0; i < all.size(); ++i) {
+                if (std::string id = text_in(all[i], "id"); !id.empty() && !waits_in(within, list, i)) {
+                    return {member, std::move(id)};
+                }
+            }
+        }
+        return {};
+    }
+
     // A new part with everything its form needs. The fault: what is missing on this map.
     Expected<JsonValue, Words> fresh(const Form& form, std::string_view name) {
         JsonValue out = object_of({{name, text_value(form.name)}});
@@ -401,6 +419,16 @@ public:
         const bool rival_first = form.about == About::rival;
         for (const Slot& slot : form.slots) {
             if (slot.optional) {
+                continue;
+            }
+            if (slot.kind == SlotKind::past) {
+                const auto& [member, id] = any_past();
+                if (id.empty()) {
+                    return Unexpected<Words>{
+                        Words{"Nothing else happens on this map yet that this could wait for.",
+                              "Auf dieser Karte geschieht noch nichts, worauf das warten könnte."}};
+                }
+                put(out, member, text_value(id));
                 continue;
             }
             auto value = first_value(form, slot, rival_first ? other : player, rival_first ? player : other);
@@ -463,6 +491,8 @@ public:
                 return id(scenes.empty() ? std::string{} : text_in(scenes.front(), "id"),
                           "This campaign has no scene yet.", "Diese Kampagne hat noch keine Szene.");
             }
+            case SlotKind::past:  // it has a member of its own for each kind: fresh()
+                break;
             case SlotKind::result:
                 return text_value("won");
             case SlotKind::text:
@@ -546,6 +576,7 @@ public:
 
     JsonValue map{};
     bool german = false;
+    Path within{};  // where a new condition goes; empty = into a new goal, defeat or event
 
 private:
     [[nodiscard]] bool levels_too_deep() const {
@@ -926,6 +957,7 @@ RuleResult RuleEdit::add_condition(const Path& beside, const Form& form) const {
     if (count + 2 > kMaxConditions) {
         return too_many(kMaxConditions);
     }
+    step.within = beside;
     auto made = step.fresh(form, "is");
     if (!made) {
         return Unexpected<Words>{made.error()};
@@ -1267,6 +1299,16 @@ RuleResult RuleEdit::choose(const Path& part, const Slot& slot, const RuleChoice
         value = text_value(id);
     }
     v = inside(step.map, part);
+    if (slot.kind == SlotKind::past) {  // the member says what it is: another kind takes the place of this one
+        const std::string_view now = member_in(*v, slot), to = choice.member.empty() ? now : choice.member;
+        const auto at = std::ranges::find(v->members, now, &JsonMember::key);
+        if (at != v->members.end()) {
+            *at = {std::string{to}, std::move(value)};
+        } else {
+            put(*v, to, std::move(value));
+        }
+        return chosen();
+    }
     const std::string before = text_in(*v, slot.member);
     put(*v, slot.member, value);
     if (slot.kind == SlotKind::result) {

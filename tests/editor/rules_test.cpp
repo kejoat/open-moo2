@@ -130,9 +130,8 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
         return out;
     };
     // Of the start of the campaign, or not played yet: these stay as somebody has written them.
-    const std::set<std::string> later{"chosen",      "race_pick",      "fleet_strength", "chance",
-                                      "give_leader", "hand_over_star", "spawn_monster",  "game_event",
-                                      "allow",       "forbid",         "asked_for",      "after"};
+    const std::set<std::string> later{"chosen",         "race_pick",     "fleet_strength", "chance", "give_leader",
+                                      "hand_over_star", "spawn_monster", "game_event",     "allow",  "forbid"};
     std::set<std::string> conditions, effects;
     for (const Form& f : condition_forms()) {
         CHECK(conditions.insert(std::string{f.name}).second);
@@ -205,6 +204,89 @@ TEST_CASE("rules: every condition is taken by the game, with every field at its 
             CHECK(bytes(work->document()) == first);
         }
     }
+}
+
+TEST_CASE("rules: time passed since an event, a goal or a scene, and a talk the player has opened (#2321)",
+          "[editor][rules]") {
+    const auto work = rich_work();  // the event 0 brings ships
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const Path when{std::string{"triggers"}, std::size_t{1}, std::string{"when"}};
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when, *condition_form("after")); });
+    const Path second{when[0], when[1], when[2], std::string{"all"}, std::size_t{1}};
+    const Slot& what = *condition_form("after")->slot("event");
+    const auto written = [&] { return write_json(*work->document().find(in_file(*work, second))); };
+    const std::string first_event =
+        work->document().find(in_file(*work, {when[0], std::size_t{0}}))->find("id")->string;
+    CHECK(json(written()).find("event")->string == first_event);
+    CHECK(said(rules(*work).back()).find("and 5 turns or more since the event \"Turn 20: ") != std::string::npos);
+    CHECK(said(rules(*work, true).back()).find("und 5 Spielzüge oder mehr seit: Ereignis \"Spielzug 20: ") !=
+          std::string::npos);
+    playable(work->document());
+    // All that can come before is offered, but not the event that waits.
+    const auto all = choices_for(work->document(), kMap, second, what, {}, false);
+    REQUIRE(all.size() == 3);
+    CHECK((all[0].on && all[0].member == "event" && all[1].member == "goal" && all[2].member == "scene"));
+    step(*work, [&](const RuleEdit& e) { return e.choose(second, what, all[1]); });
+    CHECK(json(written()).find("event") == nullptr);
+    CHECK(json(written()).find("goal") != nullptr);
+    CHECK(said(rules(*work).back()).find("since the goal was reached: \"the player holds") != std::string::npos);
+    playable(work->document());
+    step(*work, [&](const RuleEdit& e) { return e.choose(second, what, all[2]); });
+    CHECK(json(written()).members.size() == 3);
+    CHECK(said(rules(*work, true).back()).find("seit: Szene talk") != std::string::npos);
+    playable(work->document());
+    // The event it waits for goes: that is said at its place, and the condition can be taken out.
+    step(*work, [&](const RuleEdit& e) { return e.choose(second, what, all[0]); });
+    step(*work, [&](const RuleEdit& e) { return e.remove({when[0], std::size_t{0}}); });
+    REQUIRE_FALSE(good(work->points()));
+    const Point p = work->points().front();
+    CHECK(p.text.en.find("no event") != std::string::npos);
+    REQUIRE(p.repair == Point::Repair::rule);
+    REQUIRE(work->repair("r", p).fault.en.empty());
+    CHECK(good(work->points()));
+    playable(work->document());
+
+    // The talk: only the player opens it, and only with somebody else.
+    const Path only_event{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
+    const Form& talk = *condition_form("asked_for");
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(only_event, talk); });
+    const Path asked{only_event[0], only_event[1], only_event[2], std::string{"all"}, std::size_t{1}};
+    CHECK(said(rules(*work).back()).find("the player has opened a talk with rival in this turn") != std::string::npos);
+    CHECK(said(rules(*work, true).back()).find("der Spieler hat in diesem Spielzug ein Gespräch mit rival begonnen") !=
+          std::string::npos);
+    for (const char* member : {"who", "whom"}) {
+        const auto sides = choices_for(work->document(), kMap, asked, *talk.slot(member), {}, false);
+        REQUIRE(sides.size() == 1);
+        CHECK(sides[0].on);
+    }
+    playable(work->document());
+    // Who never talks would never see it: the page says so, until the turn alone is enough.
+    const auto warned = [&] {
+        return std::ranges::any_of(work->points(),
+                                   [](const Point& x) { return x.text.en.starts_with("This happens only if"); });
+    };
+    CHECK(warned());
+    const auto joins = choices_for(work->document(), kMap, only_event, join_slot(), {}, false);
+    step(*work, [&](const RuleEdit& e) { return e.choose(only_event, join_slot(), joins[1]); });
+    CHECK_FALSE(warned());
+    playable(work->document());
+}
+
+TEST_CASE("rules: two events that wait for each other, and an \"after\" of two things written by hand (#2321)",
+          "[editor][rules]") {
+    const auto base = new_work();
+    const JsonValue hand = json(R"([
+      { "id": "a", "when": { "is": "after", "event": "b", "turns": 1 }, "then": [] },
+      { "id": "b", "when": { "is": "after", "event": "a", "turns": { "easy": 3, "normal": 2, "hard": 1 } }, "then": [] },
+      { "id": "c", "when": { "is": "after", "event": "a", "goal": "b", "turns": 1 }, "then": [] } ])");
+    const auto work = by_hand(*base, {set_value(in_file(*base, {std::string{"triggers"}}), hand)});
+    const auto now = rules(*work);
+    REQUIRE(now.size() == 4);
+    CHECK_FALSE(now[1].by_hand);
+    CHECK(now[1].simple);
+    CHECK_FALSE(now[2].simple);  // a number for each level
+    CHECK(now[3].by_hand);
+    CHECK(said(now[1]).find("since the event \"") != std::string::npos);
 }
 
 TEST_CASE("rules: every effect is taken by the game, in an event, at the start and behind a goal", "[editor][rules]") {
@@ -799,8 +881,7 @@ TEST_CASE("rules: the samples are read in both languages, and every line of them
                     INFO(name << " " << s.id << ": " << said(rule));
                     CHECK_FALSE(rule.short_words.empty());
                     const bool plays = std::string_view{name} != "example" && std::string_view{name} != "three-ways" &&
-                                       std::string_view{name} != "the-count" &&
-                                       std::string_view{name} != "the-visitors";  // asks for `after` and `asked_for`
+                                       std::string_view{name} != "the-count";
                     CHECK((!plays || !rule.by_hand));
                     for (const RuleLine& line : rule.lines) {
                         ++lines;

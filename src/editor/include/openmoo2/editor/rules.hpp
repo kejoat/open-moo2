@@ -101,13 +101,16 @@ struct RuleNumber {
 };
 // `share`: the member "of_start" may stand in its place.
 [[nodiscard]] RuleNumber number_in(const JsonValue& part, const Slot& slot);
+// The member a field stands in: its own, but for SlotKind::past the one of "event", "goal" and "scene" that is there.
+[[nodiscard]] std::string_view member_in(const JsonValue& part, const Slot& slot) noexcept;
 
 // What can be taken in a field with a list. `value` is what stands in the file.
 struct RuleChoice {
     JsonValue value{};
     std::string words{};
     bool on = false;
-    int fresh = -1;  // it does not exist yet: a new name, or the number of a ready ship
+    int fresh = -1;             // it does not exist yet: a new name, or the number of a ready ship
+    std::string_view member{};  // SlotKind::past: where it stands, "event", "goal" or "scene"
 };
 [[nodiscard]] std::vector<RuleChoice> choices_for(const Document& document, std::string_view station, const Path& part,
                                                   const Slot& slot, const RuleNames& names, bool german);

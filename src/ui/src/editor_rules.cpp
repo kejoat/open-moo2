@@ -230,7 +230,7 @@ MapRulesScreen::Field MapRulesScreen::open_field() const {
                                                                 : nullptr;
         slot = form != nullptr ? form->slot(p.member) : nullptr;
     }
-    return slot == nullptr ? Field{} : Field{slot, part, part->find(slot->member)};
+    return slot == nullptr ? Field{} : Field{slot, part, part->find(editor::member_in(*part, *slot))};
 }
 
 std::optional<IdKind> MapRulesScreen::id_kind(const Field& f) const {
