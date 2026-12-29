@@ -170,16 +170,25 @@ std::string fill_ship_names(const Session& session, sim::TurnState& state) {
 }
 
 std::string fill_nebulae(const Session& session, sim::TurnState& state) {
-    state.movement_shell.nebulae_asked = true;
-    if (!session.files || !session.save) {
+    if (!session.save) {
+        state.movement_shell.nebulae_asked = true;
         return {};
     }
-    const auto galaxy = save::read_galaxy_block(*session.save, session.save_name);
+    return fill_nebulae_of(session, *session.save, rule_option_on(session, "fix.galaxy.nebula_mark"), state);
+}
+
+std::string fill_nebulae_of(const Session& session, const save::SaveFile& game, bool true_place,
+                            sim::TurnState& state) {
+    state.movement_shell.nebulae_asked = true;
+    if (!session.files) {
+        return {};
+    }
+    const auto galaxy = save::read_galaxy_block(game, session.save_name);
     if (!galaxy) {
         return galaxy.error().message;
     }
-    auto nebulae = load_movement_nebulae(*session.files, std::span{galaxy->nebulae}.first(galaxy->nebula_count),
-                                         rule_option_on(session, "fix.galaxy.nebula_mark"));
+    auto nebulae =
+        load_movement_nebulae(*session.files, std::span{galaxy->nebulae}.first(galaxy->nebula_count), true_place);
     if (!nebulae) {
         return nebulae.error();
     }

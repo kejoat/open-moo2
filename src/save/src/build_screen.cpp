@@ -78,6 +78,7 @@ Expected<sim::CommandResult, SaveError> preview_buy(const SaveFile& save, const 
     if (!state) {
         return Unexpected{state.error()};
     }
+    state->movement_shell.nebulae_asked = true;  // only the answer counts, not the trips of this copy
     return sim::preview_buy(*state, rules, viewer, colony);
 }
 
@@ -89,6 +90,7 @@ Expected<sim::CommandResult, SaveError> preview_buy_with(const SaveFile& save, c
     if (!state) {
         return Unexpected{state.error()};
     }
+    state->movement_shell.nebulae_asked = true;  // only the answer counts, not the trips of this copy
     if (sim::CommandResult ordered = sim::apply_command(*state, rules, {.player = viewer, .order = queue});
         !ordered.ok()) {
         return ordered;

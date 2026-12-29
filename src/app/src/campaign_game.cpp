@@ -1475,6 +1475,11 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
             return Unexpected<std::string>{error};
         }
     }
+    // The new game is not the session's yet, so its own nebulae and rules are named.
+    if (std::string error = fill_nebulae_of(session, game, new_game_rules(session)->movement.fix_nebula_mark, *state);
+        !error.empty()) {
+        return Unexpected<std::string>{std::move(error)};
+    }
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
     } else {
@@ -1591,6 +1596,7 @@ bool arm_loaded_briefing(Session& session, ui::Screen& map) {
     std::vector<sim::MissionNews> news;
     if (auto state = save::to_turn_state(*session.save, "briefing")) {
         const CampaignGame& game = *session.campaign;
+        state->movement_shell.nebulae_asked = true;  // only the messages count, not the trips of this copy
         sim::MissionState start = campaign::start_map(game.run, game.mission);
         news = sim::begin_mission(*state, game.mission, start, new_game_rules(session).get()).news;
         // The script is not run once more: what it said stands in the save.
