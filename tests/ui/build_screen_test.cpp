@@ -1964,6 +1964,21 @@ TEST_CASE("build screen: without a free record Classic keeps the pointer of REPE
     }
 }
 
+// Seen in the original (2026-12-29): after BUY and NO the picked line under the pointer still offers to be deleted.
+TEST_CASE("build screen: after BUY the line under the resting pointer has its new code (#2348)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = 5;
+    v.queue[1] = -50;
+    ui::BuildScreen screen(v, synthetic_art(), nullptr);
+    screen.look_back({300, 365});
+    REQUIRE(screen.state().hover_code == -50);
+    v.queue[1] = -107;  // BUY has ordered the ship: it is record 7
+    screen.bought(v, synthetic_art());
+    CHECK(screen.state().hover_code == -107);
+    CHECK(screen.state().queue_slot == 1);
+}
+
 TEST_CASE("build screen: BUY keeps the line of the largest hull class bright behind a colony ship (#2346)",
           "[ui][build]") {
     sim::BuildScreenView v = view();

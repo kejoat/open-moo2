@@ -1433,6 +1433,11 @@ void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildS
     }
     view_ = std::move(view);
     art_ = with_old_icons(std::move(art), art_);
+    if (state_.queue_slot >= 0) {  // a new ship of the list under the pointer has its number now
+        const std::int16_t code = editor_.queue()[static_cast<std::size_t>(state_.queue_slot)];
+        state_.queue_slot = code != sim::kQueueEmpty ? state_.queue_slot : -1;
+        state_.hover_code = code != sim::kQueueEmpty ? code : BuildScreenState::kNoHover;
+    }
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: read anew after BUY", view_.colony);
 }
 
