@@ -128,3 +128,23 @@ TEST_CASE("tutorial: every sentence names the button its step marks, in both lan
     }
     CHECK(looked_at > 50);
 }
+
+// The player can move "List of keys" to another key or switch its comfort off, and these texts are shown as written.
+TEST_CASE("tutorial: no text names a function key, in both languages (#2200)", "[campaign][tutorial]") {
+    auto files = campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+    REQUIRE(files.has_value());
+    const auto package = campaign::open_package(std::move(*files));
+    REQUIRE(package.has_value());
+    int looked_at = 0;
+    for (const std::string_view code : {"en", "de"}) {
+        for (const std::string_view key : (*package)->texts.keys(code)) {
+            const std::string said = (*package)->texts.find(key, code);
+            INFO(code << ", text " << key << ": \"" << said << "\"");
+            for (std::size_t at = said.find('F'); at != std::string::npos; at = said.find('F', at + 1)) {
+                CHECK_FALSE((at + 1 < said.size() && said[at + 1] >= '0' && said[at + 1] <= '9'));
+            }
+            ++looked_at;
+        }
+    }
+    CHECK(looked_at > 100);
+}
