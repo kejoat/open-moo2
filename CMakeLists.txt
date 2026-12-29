@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.28)
 project(OpenMOO2
     VERSION 0.1.0
     DESCRIPTION "Open-source remake of Master of Orion II: Battle at Antares"
-    LANGUAGES C CXX)  # C only for the sources of libFLAC (src/formats)
+    LANGUAGES C CXX)  # C only for libFLAC, libvorbis and its reader (src/formats)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
