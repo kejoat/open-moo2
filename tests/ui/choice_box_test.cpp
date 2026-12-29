@@ -130,6 +130,19 @@ TEST_CASE("choice box: text and options on as few pages as they need", "[ui][box
     }
 }
 
+TEST_CASE("choice box: the light lies a row above the field, so the letters stand in its middle (#2432)",
+          "[ui][box][campaign][mark]") {
+    const Box b("WORD");
+    const ui::MarkFields fields = b.screen->mark_fields();
+    REQUIRE(fields.lit_rows.size() == 2);  // the closed option has none
+    REQUIRE(fields.places.size() >= 2);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const render::Rect& place = fields.places[i];
+        CHECK(fields.lit_rows[i] == render::Rect{place.x, place.y - 1, place.w, place.h});
+        CHECK(fields.row_of(place) == fields.lit_rows[i]);
+    }
+}
+
 TEST_CASE("choice box: the mouse alone", "[ui][box][campaign]") {
     Box box("TEXT");
     REQUIRE(box.screen->pages().size() == 1);
