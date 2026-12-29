@@ -243,6 +243,8 @@ public:
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
     // Which point of the original's picture with this number clicks here, right and down from its corner.
     [[nodiscard]] virtual std::int32_t pointer_hot(int /*number*/) const noexcept { return 0; }
+    // By the screen stack: the size of the pointer in percent (Remake, #2425), for a screen that draws one itself.
+    void set_pointer_size(int percent) noexcept { pointer_size_ = percent; }
     // By the screen stack: the system draws the pointer (the Remake's default) and not one of the original's pictures.
     void set_system_pointer(bool on) {
         if (on != system_pointer_) {
@@ -566,6 +568,7 @@ protected:
     // The other kind of pointer is shown from now on: another point of it may count.
     virtual void pointer_changed() {}
     [[nodiscard]] bool system_pointer() const noexcept { return system_pointer_; }
+    [[nodiscard]] int pointer_size() const noexcept { return pointer_size_; }
     [[nodiscard]] const TextTools* text_tools() const noexcept { return text_tools_; }
     // A screen inside this one gets the same canvas.
     void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
@@ -603,6 +606,7 @@ private:
     bool sorted_ = false;
     bool tell_again_ = false;
     bool system_pointer_ = false;
+    int pointer_size_ = 100;
     bool fading_out_ = false;
     std::optional<LiveBox> box_above_{};
     bool covered_ = false;

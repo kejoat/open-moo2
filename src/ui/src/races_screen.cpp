@@ -302,7 +302,13 @@ void draw_at_pointer(Surface& surface, const RacesArt& art, const sim::RacesView
         return;  // the pointer has not been seen yet
     }
     if (state.mode != RacesMode::none) {
-        draw_sprite(surface, art.who, original_pointer_place(at));
+        if (state.pointer_size == 100 || !art.who) {
+            draw_sprite(surface, art.who, original_pointer_place(at));
+        } else {
+            surface.clear_clip();
+            draw_pointer(surface.pixels(), *pointer_from(*art.who), kPointerNormal, original_pointer_place(at),
+                         state.pointer_size, 0);
+        }
         return;
     }
     if (!state.carried) {
@@ -1102,11 +1108,13 @@ Transition RacesScreen::tick() {
 }
 
 void RacesScreen::draw(Surface& surface) {
+    state_.pointer_size = pointer_size();
     draw_races(surface, *art_, view_, state_);
 }
 
 // What hangs at the pointer lies over a pressed button's picture, too.
 void RacesScreen::draw_over_held(Surface& surface) {
+    state_.pointer_size = pointer_size();
     draw_at_pointer(surface, *art_, view_, state_);
 }
 
