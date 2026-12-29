@@ -91,6 +91,8 @@ rule. A new layer goes into both tables.
 `scripts/ci/check_website_numbers.py` (`ci.yml` and `pages.yml`) compares the numbers in the tables of seven rules pages of the
 website, English and German, with `data/rules/classic-1.31`, and wants the repairs that "Recommended" leaves out to come
 from the register. It does not compare most labels of the rows, worked examples or other pages; its head names what is left out.
+`scripts/ci/check_switch_tests.py` (CI) refuses a switch of the Rules window that no test asks for ([`design/rule-options.md`](design/rule-options.md)
+"A test asks for every switch").
 `scripts/ci/check_game_rules.py` (CI) refuses ways to the rule tables without the switches of the running game
 ([`design/rule-options.md`](design/rule-options.md) "One way to the rules").
 
