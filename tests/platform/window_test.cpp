@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/pointer_size.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/render/test_pattern.hpp"
@@ -496,4 +497,27 @@ TEST_CASE("the mouse: a press knows whether Ctrl was down at that moment", "[pla
     ctrl(false);
     window.click_unseen({100, 50});
     CHECK(presses() == std::vector{false});
+}
+
+TEST_CASE("pointer size: the window gets an arrow of ours, and the system's again at 100 (#2425)",
+          "[platform][pointer]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
+    CHECK(window.system_pointer_side() >= 16);
+    SDL_Cursor* const systems = SDL_GetDefaultCursor();
+    CHECK(SDL_GetCursor() == systems);
+    app::PointerSize size;
+    size.follow(window, 100);
+    CHECK(SDL_GetCursor() == systems);
+    size.follow(window, 200);
+    SDL_Cursor* const large = SDL_GetCursor();
+    CHECK(large != systems);
+    size.follow(window, 200);  // nothing new, nothing made
+    CHECK(SDL_GetCursor() == large);
+    size.follow(window, 300);
+    CHECK(SDL_GetCursor() != systems);
+    size.follow(window, 100);
+    CHECK(SDL_GetCursor() == systems);
+    CHECK(app::arrow_side(48, 150) == 72);
+    CHECK(app::arrow_side(96, 400) == 256);
 }

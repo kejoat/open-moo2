@@ -4,6 +4,7 @@
 // the pointer of its own colours needs the player's data.
 #include "openmoo2/ui/pointer.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <memory>
@@ -18,6 +19,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/news_screen.hpp"
+#include "openmoo2/ui/plain_arrow.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/research_advisor.hpp"
@@ -232,4 +234,64 @@ TEST_CASE("pointer: every screen shows the steel blue one in its own colours (#1
     CHECK(surface.pointer_images() == (*advisor)->pointer_images);
     surface.apply(*(*box)->palette);
     CHECK(apart(**map, *(*advisor)->pointer_images, surface.palette()) <= 30);
+}
+
+TEST_CASE("pointer size: the dot that clicks stays at every size (#2425)", "[ui][pointer]") {
+    // One dot at the corner and one in the middle, as the two points that click.
+    formats::PaletteEntry images{};
+    images.cursors[0][0] = 7;
+    images.cursors[0][12 * formats::kCursorSize + 12] = 9;
+    const render::Point at{100, 100};
+    for (const int percent : {75, 100, 125, 150, 200, 300, 400}) {
+        INFO(percent);
+        render::Framebuffer8 corner({320, 320}, 0);
+        REQUIRE(ui::draw_pointer(corner, images, 1, at, percent, 0));
+        CHECK(corner.at(at) == 7);
+        CHECK(corner.at({99, 99}) == 0);
+        render::Framebuffer8 middle({320, 320}, 0);
+        REQUIRE(ui::draw_pointer(middle, images, 1, at, percent, ui::kBattlePointerHot));
+        CHECK(middle.at({112, 112}) == 9);
+    }
+    // 100 is the picture as ever, twice the size has every dot four times.
+    const formats::PaletteEntry all = synthetic_images();
+    render::Framebuffer8 plain({96, 96}, 3), same({96, 96}, 3), twice({96, 96}, 3);
+    REQUIRE(ui::draw_pointer(plain, all, 1, {5, 6}));
+    REQUIRE(ui::draw_pointer(same, all, 1, {5, 6}, 100, ui::kBattlePointerHot));
+    CHECK(std::ranges::equal(plain.pixels(), same.pixels()));
+    REQUIRE(ui::draw_pointer(twice, all, 1, {5, 6}, 200, 0));
+    for (std::int32_t y = 0; y < 48; ++y) {
+        for (std::int32_t x = 0; x < 48; ++x) {
+            CHECK(twice.at({5 + x, 6 + y}) == plain.at({5 + x / 2, 6 + y / 2}));
+        }
+    }
+    CHECK_FALSE(ui::draw_pointer(twice, all, 0, {0, 0}, 200, 0));
+}
+
+TEST_CASE("pointer size: our plain arrow has its tip in the corner (#2425)", "[ui][pointer]") {
+    for (const std::int32_t side : {8, 24, 48, 96, 256}) {
+        INFO(side);
+        const render::Rgba32Image arrow = ui::plain_arrow(side);
+        REQUIRE(arrow.bytes.size() == static_cast<std::size_t>(arrow.size.h) * arrow.pitch());
+        CHECK(arrow.size.w <= side);
+        CHECK(arrow.size.h <= side);
+        CHECK(arrow.size.h > side / 2);
+        const auto alpha = [&](std::int32_t x, std::int32_t y) {
+            return arrow.bytes[static_cast<std::size_t>(y) * arrow.pitch() + static_cast<std::size_t>(x) * 4 + 3];
+        };
+        CHECK(alpha(0, 0) > 0);
+        CHECK(alpha(arrow.size.w - 1, 0) == 0);
+        CHECK(alpha(0, arrow.size.h - 1) == 0);
+    }
+    // White inside, black at the edge.
+    const render::Rgba32Image arrow = ui::plain_arrow(96);
+    const auto red = [&](std::size_t x, std::size_t y) { return arrow.bytes[y * arrow.pitch() + x * 4]; };
+    CHECK(red(10, 25) == 255);
+    CHECK(red(0, 25) == 0);
+}
+
+TEST_CASE("pointer size: on every screen but the battle the corner clicks (#2425)", "[ui][pointer]") {
+    ui::ScreenStack stack;
+    CHECK(stack.pointer_hot(ui::kPointerNormal) == 0);
+    stack.push(std::make_unique<TargetScreen>());
+    CHECK(stack.pointer_hot(17) == 0);
 }
