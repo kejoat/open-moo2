@@ -125,6 +125,7 @@ app::Answer full_answer() {
     talk.offers.demand_systems = {8};
     talk.offers.gift_systems = {9, 10};
     talk.offers.exchange = {techs(11, 12)};
+    talk.request_techs = {13, 14};
     a.talk = talk;
     return a;
 }

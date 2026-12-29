@@ -86,7 +86,7 @@ def news():
 def talk():
     return (u8(1) + u8(0) + u8(9) + u8(8) + bytes(range(8)) + u8(1) * 8 + u8(0) * 10 + u8(1) * 9
             + many([u8(3)]) + many([]) * 2 + many([u16(5)]) + u8(1) * 5 + many([u16(6)]) + many([u32(50)])
-            + many([u8(8)]) + many([u8(9)]) + many([u16(1) + u16(2)]))
+            + many([u8(8)]) + many([u8(9)]) + many([u16(1) + u16(2)]) + many([u16(5), u16(7)]))
 
 
 def question(kind, fields):
@@ -107,8 +107,8 @@ def messages():
         "speech": (10, u32(2) + u32(1) + u32(44)), "captured": (11, u32(6) + u32(2) + many([u32(21)])),
     }
     out = {
-        "hello": (HELLO, b"OpenMOO2" + u16(1) + text("1.0.0") + text("3f2a91c04d")),
-        "hello-later": (HELLO, b"OpenMOO2" + u16(2) + text("2.0.0") + text("ffff") + b"more"),
+        "hello": (HELLO, b"OpenMOO2" + u16(2) + text("1.0.0") + text("3f2a91c04d")),
+        "hello-later": (HELLO, b"OpenMOO2" + u16(3) + text("2.0.0") + text("ffff") + b"more"),
         "list": (LIST, text("1.0.0") + text("3f2a91c04d") + text("classic-1.31") + text(HASH) + many([part, part])
                  + maybe(part) + text(HASH) + many([text("fix.turn.order_of_people")]) + text(HASH)),
         "seat-new": (SEAT, u8(0) + bytes(16)), "seat": (SEAT, u8(1) + u16(3) + bytes(range(16))),
@@ -119,6 +119,7 @@ def messages():
         "done": (OWN_LINES, u32(8) + u8(7) + lines),
         "answer": (ANSWER, answer(1)), "answer-news": (ANSWER, answer(2, news=news(), game=copy(b"abc" * 40))),
         "answer-talk": (ANSWER, answer(3, talk=talk())),
+        "huge-techs": (ANSWER, answer(3, talk=talk()[:-8] + u32(0xFFFF)) + u16(5)),
         "answer-change": (ANSWER, answer(4, game=copy(b"\7" * 200 + b"new" + b"\7" * 297, b"\7" * 500))),
         "reply": (REPLY, u32(1) + u32(-1) + u32(249)),
         "turn": (TURN, u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u32(90))),

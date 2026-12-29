@@ -5,7 +5,9 @@
 // in which everything this person may not know is blank. Every screen reads it like a game. Who may know which field
 // stands in src/save/src/player_copy_rules.hpp; a field without a rule does not compile. Only reads the game, draws
 // nothing. Nothing uses it yet but the tests: a game at one computer goes on with the whole game.
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,6 +20,12 @@
 
 namespace openmoo2::save {
 
+// What a window tells him at this moment beyond what he knows (a question of a turn, #2292).
+struct ToldNow {
+    unsigned empires = 0;                  // a bit for each one it names: he learns its name, race and colour
+    std::optional<std::size_t> speaker{};  // the empire that says something: what its text can name comes along
+};
+
 // The copy for the empire `person`, with him at the computer. `view`: the rules of the game that decide which ships he
 // sees (sim::view_options_from). `journal`: the orders of the game; the spies another person has sent to him in this
 // turn are not told yet (#1521). Fails like to_game_state(), and for an empire the game does not have.
@@ -28,7 +36,7 @@ namespace openmoo2::save {
 [[nodiscard]] Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId person,
                                                      const sim::ViewOptions& view,
                                                      std::span<const std::string> journal = {},
-                                                     std::string_view name = "<copy>");
+                                                     std::string_view name = "<copy>", const ToldNow& told = {});
 
 // The same for what stands beside the game: the rules, and his own log, notes, waiting items and exploring ships.
 [[nodiscard]] Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::PlayerId person);
