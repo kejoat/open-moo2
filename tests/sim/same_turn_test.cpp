@@ -353,6 +353,7 @@ std::unique_ptr<TurnState> blockader_falls(bool rising, std::uint32_t seed) {
     s.players.w8_of(kOther, kTrade, kThird, 1);
     s.players.w16_of(kThird, kTradeValue, kOther, kTradeIncome);
     s.players.w16_of(kOther, kTradeValue, kThird, kTradeIncome);
+    s.players.w16_of(kThird, 0x63F, kPlayer, 10);  // the third one pays the player half of its income
     add_warship(s, kOther, 0);
     if (!rising) {
         explode(s, 1);
@@ -435,6 +436,45 @@ TEST_CASE("same turn: the blockade and the treaties of a beaten empire end with 
             CHECK(now->players.i16(kThird, kIncome) < before->players.i16(kThird, kIncome));  // the trade is over
             check_sums_are_new(*now, *at_once);
             CHECK(now->rng.seed() == before->rng.seed());
+        }
+    }
+}
+
+TEST_CASE("same turn: a colony ship saves its empire when its only rival falls as well (#2219)", "[sim][turn][fixes]") {
+    constexpr int kKind = 0x11, kColonyShip = 1, kOutpostShip = 4, kEmptyStar = 2;
+    const TurnHooks hooks = only({kStepEventTurnEffects, kStepColonyGroundPass, kStepStarControllerPass});
+    const auto rules = rules_with({"opt.turn.beaten_at_once"});
+    // What the third empire, which has no colony either, has at the star of the player's colony ship.
+    enum class Rival : std::uint8_t { outpost_ship, warship, colony_ship };
+    for (const bool person : {false, true}) {
+        for (const Rival rival : {Rival::outpost_ship, Rival::warship, Rival::colony_ship}) {
+            for (const bool useless_ship : {false, true}) {  // and a colony ship of it at a star without planets
+                CAPTURE(person, static_cast<int>(rival), useless_ship);
+                const auto s = last_hope(person, true, false, 1);
+                s->num_players = 3;
+                s->num_stars = 3;
+                add_warship(*s, kThird, 1);
+                if (rival == Rival::warship) {
+                    set_treaty(*s, kPlayer, kThird, kAtWar);
+                } else {
+                    s->ships.w8(1, kKind, rival == Rival::colony_ship ? kColonyShip : kOutpostShip);
+                }
+                if (useless_ship) {
+                    add_warship(*s, kThird, kEmptyStar);
+                    s->ships.w8(2, kKind, kColonyShip);
+                }
+                REQUIRE(run_turn(*s, *rules, hooks).ok);
+                REQUIRE(s->colonies.i8(0, 0) == -1);
+                CHECK(is_out(*s, kThird));
+                const bool stays = rival != Rival::colony_ship;  // two who both could settle there are both out
+                CHECK(is_out(*s, kPlayer) != stays);
+                CHECK(empires_ended(*s).size() == (stays ? 1U : 2U));
+                if (person && stays) {
+                    const auto question = next_colonise_question(*s, kPlayer);
+                    REQUIRE(question.has_value());
+                    CHECK(question->star == 1);
+                }
+            }
         }
     }
 }

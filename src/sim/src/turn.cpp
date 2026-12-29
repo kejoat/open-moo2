@@ -2459,13 +2459,17 @@ private:
 
 // Empires without a colony leave the game, with a story in the news; returns how many. `after_events`: the second look
 // of the turn (opt.turn.beaten_at_once), when the events are over and the news slot takes its last state itself. It
-// spares whoever has a colony ship where it can settle at once: the look after the next battles decides then.
-int eliminate_beaten(Ctx& c, bool after_events) {
+// spares whoever has a colony ship where it can settle at once: the look after the next battles decides then. `later`:
+// empires (one bit each) that are not judged in this call.
+int eliminate_beaten(Ctx& c, bool after_events, int later = 0) {
     TurnState& ts = c.ts;
     int beaten = 0;
-    with_ai(c, [&c, &ts, &beaten, after_events](Ai& ai) {
+    with_ai(c, [&c, &ts, &beaten, after_events, later](Ai& ai) {
         BattleEnv be;
-        be.eliminate = [&c, &ts, &ai, &beaten, after_events](int empire) {
+        be.eliminate = [&c, &ts, &ai, &beaten, after_events, later](int empire) {
+            if (((later >> empire) & 1) != 0) {
+                return;
+            }
             if (after_events) {
                 bool settles = false;
                 if (ai.state().players.u8(empire, kCtl) != kHumanCtl) {
@@ -3076,15 +3080,25 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     star_holders_pass(ts, c.r.small.fix_settlers_together);
                     // Behind the risings, and here because this step says who may settle where. What the beaten held
                     // goes to the others, so the bases without a place go after the look (#2214).
-                    const bool fell =
-                        rules.small.beaten_at_once && !hooks.battles_alone && eliminate_beaten(c, true) > 0;
-                    if (fell) {
-                        star_holders_pass(ts, c.r.small.fix_settlers_together);
+                    bool fell = false;
+                    if (rules.small.beaten_at_once && !hooks.battles_alone) {
+                        // Whoever has nowhere to settle goes first: the star of a colony ship may be free then (#2219).
+                        for (const int later : {empires_with_settlers(ts), 0}) {
+                            if (eliminate_beaten(c, true, later) > 0) {
+                                fell = true;
+                                star_holders_pass(ts, c.r.small.fix_settlers_together);
+                            }
+                        }
                     }
                     scrap_bases(ts, c.r.economy.base_refund());
                     if (fell) {  // the steps 32, 34 and 35 still counted with them (#2213)
                         lift_blockades_of_beaten(ts);
-                        with_economy(c, [](Economy& e) { e.all_colony_calculations(); });
+                        with_economy(c, [&ts](Economy& e) {
+                            e.all_colony_calculations();
+                            for (int p = 0; p < ts.num_players; ++p) {
+                                e.player_stats(p);  // a tribute goes by the new income of the one who pays
+                            }
+                        });
                         ship_slots_reserve(ts, c.r.small, ts.current_player);
                     }
                     break;
