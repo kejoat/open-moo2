@@ -858,7 +858,7 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     if (menu) {
         // A digit or a click on a row chooses; Enter takes the highlighted row (at first the last one).
         // Classic: Enter arrives as a click; a function key abstains, or ends the meeting without an answer to the
-        // ruling (neither accepted nor refused: what follows then in the original was not looked at).
+        // ruling, as in the original (docs/re/council-screens.md section 6).
         if (event.type == InputEvent::Type::key_down && !remake_ && event.key == Key::function) {
             constexpr std::size_t kAbstain = 2;
             constexpr int kNoAnswer = 2;
