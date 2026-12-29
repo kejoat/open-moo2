@@ -6,7 +6,11 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <thread>
 
+#include "../formats/gfx_builder.hpp"
+#include "../formats/lbx_builder.hpp"
+#include "../stack_depth.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -48,6 +52,31 @@ TEST_CASE("assets: the other languages and a missing language font file", "[ui][
     CHECK(ui::Assets(spanish).font_archive_name() == "FONTSS.LBX");
     content::DataFiles bare(folder_with("font-xx", {"ESTRGERM.LBX", "FONTS.LBX"}));
     CHECK(ui::Assets(bare).font_archive_name() == "FONTS.LBX");  // no FONTSG.LBX: fall back
+}
+
+// Loading a game reads the fonts deep in its calls. The debug build of Windows held nine copies of them at once and ran
+// out of its 1 MiB (#2149).
+TEST_CASE("assets: reading the fonts leaves the stack its room (#2149)", "[ui][assets]") {
+    const auto dir = folder_with("font-stack", {"ESTRGERM.LBX"});
+    const auto archive = test::make_lbx({test::make_font_entry()});
+    for (const char* name : {"FONTS.LBX", "FONTSG.LBX"}) {
+        std::ofstream(dir / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(archive.data()), static_cast<std::streamsize>(archive.size()));
+    }
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::size_t used = 0;
+        bool read = false;
+        std::thread([&] {
+            content::DataFiles files(dir);
+            ui::Assets assets(files, classic);
+            read = assets.fonts().has_value();
+            used = test::stack_used();
+        }).join();
+        CHECK(read);
+        INFO("used " << used / 1024 << " KiB");
+        CHECK(used < 256U * 1024U);  // 0 where the stack is not measured
+    }
 }
 
 // Classic looks as the original: whatever its font file draws or leaves blank stays, in every language the data have.
