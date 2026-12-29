@@ -461,6 +461,17 @@ TEST_CASE("build screen: the largest warship is what stood in its slot at the cl
         CHECK(std::ranges::count(c.items, sim::kQueueLargestHull) == 1);
         CHECK(c.kept.empty());
     }
+    // Without a yard the largest class is dim and refused, until a support ship stands in the slot (2026-12-29, #2128).
+    v.largest_from_slot = true;
+    v.ships[1].dim = true;
+    ui::BuildScreen no_yard(v, synthetic_art(), nullptr);
+    no_yard.handle(click(490, 20 + 19));
+    CHECK(no_yard.editor().first_empty() == 0);
+    no_yard.handle(click(490, 21));
+    CHECK_FALSE(no_yard.view().ships[1].dim);
+    no_yard.handle(click(490, 20 + 19));
+    CHECK(no_yard.editor().count_of(sim::kQueueColonyShip) == 2);
+    v.ships[1].dim = false;
     // REPEAT BUILD with one free line: the colony ship stays although its marker finds no room, so it counts, too.
     v.largest_from_slot = true;
     v.queue = {sim::kQueueSpy, sim::kQueueSpy,   sim::kQueueSpy,  sim::kQueueSpy,
@@ -1616,9 +1627,8 @@ TEST_CASE("build screen: a ship that is refused ends the pick in Classic and lea
             sim::BuildScreenView v = view();
             v.queue = {sim::kQueueSpy, 7, kEnd, kEnd, kEnd, kEnd, kEnd};
             v.free_ship_records = why == Why::full ? 0 : 5;
-            // The largest hull class is drawn bright without a yard, and refused all the same.
-            v.ships = {why == Why::largest ? sim::BuildListEntry{.code = sim::kQueueLargestHull, .refused = true}
-                                           : sim::BuildListEntry{.code = -50, .dim = why == Why::no_yard}};
+            v.ships = {
+                {.code = why == Why::largest ? sim::kQueueLargestHull : std::int16_t{-50}, .dim = why != Why::full}};
             const bool goes_on = classic && why != Why::largest;  // that notice alone changes nothing
             v.ships_at_click = classic;
             v.lone_repeat = classic;

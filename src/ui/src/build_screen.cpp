@@ -1338,6 +1338,11 @@ void BuildScreen::support_in_slot(std::int16_t code) {
         }
     }
     slot_holds_ = code;
+    // The support ship needs no yard, so the line of the largest class can be clicked now (0xB1715, #2128).
+    for (sim::BuildListEntry& entry : view_.ships) {
+        entry.dim = entry.dim && entry.code != sim::kQueueLargestHull;
+    }
+    editor_.set_ships(view_.ships);
 }
 
 namespace {
@@ -1628,8 +1633,8 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
                        editor_.queue()[6]);
     // The notice about the largest hull class leaves the pick and REPEAT BUILD alone (0xB1715).
-    let_go_ =
-        view_.ships_at_click && (n == BuildNotice::no_free_ship || (n == BuildNotice::not_buildable && !entry.refused));
+    let_go_ = view_.ships_at_click &&
+              (n == BuildNotice::no_free_ship || (n == BuildNotice::not_buildable && code != sim::kQueueLargestHull));
     if (n == BuildNotice::not_buildable && art_->notice) {
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts,
                                                            art_->texts.e_string(unbuildable_notice(code))));
