@@ -7,7 +7,7 @@
 #include <optional>
 #include <utility>
 
-#include "metal_list.hpp"
+#include "book_look.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/book_buttons.hpp"
 
@@ -24,8 +24,9 @@ constexpr TextLook look_of(formats::Vga6 body, formats::Vga6 shade) {
     return {.font = 2, .shade = shade, .body = body, .outline = 4, .shade_outline = shade, .hspace = 1};
 }
 constexpr TextLook kField = look_of({52, 52, 55}, {20, 20, 22});
-constexpr TextLook kKnown = look_of({14, 52, 14}, {4, 20, 4});
-constexpr TextLook kRunning = look_of({63, 60, 12}, {26, 22, 0});
+// What the empire has is the brightest green, what it does not have the darkest one that is still easy to read.
+constexpr TextLook kKnown = look_of({46, 57, 34}, {0, 14, 0});
+constexpr TextLook kRunning = look_of({61, 56, 37}, {27, 22, 1});
 
 // The buttons that are asked for by their number; the order is that of button_places().
 constexpr std::size_t kLeft = 1;
@@ -45,17 +46,17 @@ Style style_of(TreeLineKind kind) noexcept {
         case TreeLineKind::field:
             return {&kField, ""};
         case TreeLineKind::cost:
-            return {&metal_list::kDim, ""};
+            return {&book_look::kDim, ""};
         case TreeLineKind::known:
             return {&kKnown, "+"};
         case TreeLineKind::researching:
             return {&kRunning, ">"};
         case TreeLineKind::passed_over:
-            return {&metal_list::kDim, "x"};
+            return {&book_look::kFaint, "x"};
         case TreeLineKind::never:
-            return {&metal_list::kDim, "/"};
+            return {&book_look::kFaint, "/"};
         default:
-            return {&metal_list::kLabel, "-"};
+            return {&book_look::kNotYet, "-"};
     }
 }
 
@@ -215,6 +216,9 @@ const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
 Transition TechTreeScreen::handle(const InputEvent& e) {
     look_at_language();
     look_at_option();
+    if (e.type != InputEvent::Type::key_down) {
+        mouse_ = e.pos;
+    }
     if (e.type == InputEvent::Type::key_down) {
         const auto page = static_cast<std::int32_t>(layout_.rows) - 1;
         switch (e.key) {
@@ -426,10 +430,15 @@ void TechTreeScreen::draw(Surface& surface) {
             const Style style = style_of(line.kind);
             const std::int32_t y = layout_.body.y + static_cast<std::int32_t>(v) * kTreeLine;
             const std::int32_t indent = line.kind == TreeLineKind::field ? 0 : 12;
+            // The line under the pointer glows if it leads to a page; its sign still says the state.
+            const bool glowing = open_page_ && line.page && line_at(mouse_) == &line;
+            if (glowing) {
+                book_look::draw_glow(painter, {x - 2, y - 1, layout_.column_width - 4, kTreeLine});
+            }
             if (!style.mark.empty()) {
                 painter.text(*style.look, {x + 2, y}, style.mark);
             }
-            painter.line(*style.look, {x + indent, y},
+            painter.line(glowing ? book_look::kGlowing : *style.look, {x + indent, y},
                          fitted(*style.look, line.text, layout_.column_width - indent - 6));
         }
     }
