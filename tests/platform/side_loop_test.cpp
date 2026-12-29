@@ -59,7 +59,7 @@ struct MadeUp {
 
 }  // namespace
 
-TEST_CASE("every picture of the loop is shown whole and in its order", "[platform][side_loop]") {
+TEST_CASE("side loop: every picture of the loop is shown whole and in its order", "[platform][side_loop]") {
     for (const int slices : {1, 3}) {
         MadeUp w;
         w.slices = slices;
@@ -81,7 +81,7 @@ TEST_CASE("every picture of the loop is shown whole and in its order", "[platfor
     }
 }
 
-TEST_CASE("the last picture is shown on while the loop works", "[platform][side_loop]") {
+TEST_CASE("side loop: the last picture is shown on while the loop works", "[platform][side_loop]") {
     MadeUp w;
     int during = 0;
     CHECK(w.side.run(
@@ -98,7 +98,8 @@ TEST_CASE("the last picture is shown on while the loop works", "[platform][side_
     CHECK(w.seen == std::vector{1});
 }
 
-TEST_CASE("the loop's calls run on the window's thread, and their errors come back", "[platform][side_loop]") {
+TEST_CASE("side loop: the loop's calls run on the window's thread, and their errors come back",
+          "[platform][side_loop]") {
     MadeUp w;
     const auto here = std::this_thread::get_id();
     CHECK_FALSE(w.side.aside());
@@ -125,7 +126,7 @@ TEST_CASE("the loop's calls run on the window's thread, and their errors come ba
     CHECK(w.side.run([&] { w.side.call([] {}); }, w.window()));
 }
 
-TEST_CASE("an error of the loop or of the picture ends both", "[platform][side_loop]") {
+TEST_CASE("side loop: an error of the loop or of the picture ends both", "[platform][side_loop]") {
     MadeUp loop_fails;
     CHECK_THROWS_AS(loop_fails.side.run([] { throw std::out_of_range("loop"); }, loop_fails.window()),
                     std::out_of_range);
@@ -160,7 +161,7 @@ TEST_CASE("an error of the loop or of the picture ends both", "[platform][side_l
                     std::runtime_error);
 }
 
-TEST_CASE("the end of the session is worked on by the loop", "[platform][side_loop]") {
+TEST_CASE("side loop: the end of the session is worked on by the loop", "[platform][side_loop]") {
     // The system tells the window while the loop waits for its events, for its picture, or works on.
     for (const int way : {0, 1, 2}) {
         MadeUp w;
