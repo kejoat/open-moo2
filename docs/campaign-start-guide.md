@@ -266,7 +266,7 @@ In the rooms the game has: on a map with an event, between two maps with a step.
 - **A talk that waits is in the save.** Whoever saves in the middle of it hears it once more from its first line; whoever has heard or left it does not. While a scene still waits it is not shown a second time.
 - **Any key and a click go on,** Escape leaves the talk, and between two maps the whole sequence. Its `then` happens all the same.
 - **Between two maps no empire can speak,** for there is none: use a name or a leader. The checks say so, and also when an empire of `by` is not on the map that shows the scene.
-- **An empire that is gone can still speak:** its last words, for example. A talk with a question goes away when everybody who speaks in it is gone.
+- **An empire that is gone can still speak:** its last words, for example. A talk with a question goes away when every empire that speaks in it is gone.
 - **Long texts** turn their pages by themselves; a room has room for four rows with the name. A line `---` begins a new page. Short sentences look best.
 - **Pictures, clips, music** come from the player's own data. If a room is missing or damaged, its words come in the usual box, and the player reads once why. A missing clip is left out, and its text stays. The story goes on in any case.
 - **A name** in `by` should fit on one row, about 35 letters. A longer one stands before the words instead of above them; the log of the game says which.

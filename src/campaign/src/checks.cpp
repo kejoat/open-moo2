@@ -1331,15 +1331,26 @@ std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& stat
     return std::move(out).all();
 }
 
-void fill_answer_effects(Campaign& campaign) {
-    for (Station& s : campaign.stations) {
-        s.map.answer_effects.clear();
-        for (const std::size_t scene : scenes_on(campaign, s.map)) {
+std::vector<std::size_t> fill_answer_effects(Campaign& campaign) {
+    std::vector<std::size_t> over;
+    for (std::size_t n = 0; n < campaign.stations.size(); ++n) {
+        Map& map = campaign.stations[n].map;
+        map.answer_effects.clear();
+        // Many maps can show the same scenes: without a limit a small file of a stranger costs gigabytes.
+        bool full = false;
+        for (const std::size_t scene : scenes_on(campaign, map)) {
             for (const SceneAnswer& a : campaign.scenes[scene].answers) {
-                s.map.answer_effects.insert(s.map.answer_effects.end(), a.then.begin(), a.then.end());
+                full = full || map.answer_effects.size() + a.then.size() > kMaxAnswerEffects;
+                if (!full) {
+                    map.answer_effects.insert(map.answer_effects.end(), a.then.begin(), a.then.end());
+                }
             }
         }
+        if (full) {
+            over.push_back(n);
+        }
     }
+    return over;
 }
 
 std::vector<Way> ways_of(const Station& station) {

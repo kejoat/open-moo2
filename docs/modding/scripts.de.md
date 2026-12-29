@@ -79,6 +79,8 @@ Deine Funktion bekommt eine Tabelle, hier heißt sie `event`. Ein Feld ohne Wert
 - **Während eines Kampfes** ändern sich nur Schalter und Zähler sofort. Jeder andere Befehl wartet bis zum Ende des Spielzugs und wird ausgeführt, bevor die Ziele
   geprüft werden. Wie ein Kampf ausgeht, kann ein Skript nicht ändern.
 - Was dein eigener Befehl auslöst, wird dir nicht gemeldet: Ein Ziel, das du mit `act.end_goal` beendest, bringt kein `goal_reached`.
+- Zwei weitere werden nicht gemeldet: Ein Ziel, das eine Antwort in einem Gespräch beendet hat, bringt kein `goal_reached`, und
+  der erste Spielzug, nachdem der Spieler nach dem Sieg weiterspielen wollte, bringt kein `turn_start`.
 - Haben die Kämpfe eines Spielzugs die Hälfte dessen verbraucht, was ein Skript pro Spielzug tun darf, werden keine weiteren gemeldet. So bleibt genug für das Ende
   des Spielzugs.
 

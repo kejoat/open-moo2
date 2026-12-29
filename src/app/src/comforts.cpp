@@ -365,7 +365,7 @@ bool Comforts::key(const ui::InputEvent& event) {
         return true;  // the box wants something first
     }
     if (goals) {
-        stack_.request(open_campaign_goals(session_));
+        stack_.request(open_campaign_goals(session_, stack_.top()));
         return true;
     }
     if (*action == ui::ComfortAction::design_fill) {

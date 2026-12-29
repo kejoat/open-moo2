@@ -857,7 +857,7 @@ TEST_CASE("campaign talks: after the victory the player plays on and ends it wit
         p.words.clear();
         p.answers = {option, 1};
         p.answered = 0;
-        p.stack.request(app::open_campaign_goals(p.session));
+        p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
         p.listen();
         CHECK(p.words.find("The map is won") != std::string::npos);
         CHECK(p.words.find("The map is lost when") == std::string::npos);
@@ -875,6 +875,87 @@ TEST_CASE("campaign talks: after the victory the player plays on and ends it wit
     on.listen();
     CHECK(on.session.campaign->state.play_on == sim::PlayOn::chosen);
     CHECK_FALSE(app::campaign_map_ended(on.session));
+}
+
+TEST_CASE(
+    "campaign talks: a put off question and the winning turn's windows are not lost at the end of the map "
+    "(needs MOO2_LBX_DIR)",
+    "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-talks-end") / "saves";
+    Program p{dir, saves, Language::english};
+    p.start();
+    p.listen();
+    p.turn();
+    p.listen();
+    const auto change = [&p](const auto& what) {
+        auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+        what(*game);
+        p.session.campaign = game;
+    };
+    const auto before = p.session.campaign;
+    // Who plays on still gets the invader notice and the summary of the turn that brought the victory.
+    change([](app::CampaignGame& g) {
+        g.state.result = "won";
+        g.state.goals[0].state = sim::GoalState::reached;
+        g.state.play_on = sim::PlayOn::offered;
+    });
+    p.session.pending_summary = true;
+    p.session.pending_invaders = sim::InvaderNotice{};
+    p.show_map();
+    p.listen("choice-box");
+    REQUIRE(p.top() == "choice-box");
+    CHECK(p.session.pending_summary);
+    CHECK(p.session.pending_invaders.has_value());
+    p.session.pending_summary = false;
+    p.session.pending_invaders.reset();
+    p.answers = {1};
+    p.answered = 0;
+    p.listen();
+    REQUIRE(p.top() == "galaxy-map");
+    // A question that was put off cannot stay away once the map is over, also not on the way of the key O.
+    change([](app::CampaignGame& g) {
+        g.state.scenes = {{.scene = 1}};
+        g.answer_later = true;
+    });
+    CHECK_FALSE(app::scene_waits(p.session));
+    p.answers = {0};
+    p.answered = 0;
+    p.stack.request(app::open_campaign_goals(p.session, p.stack.top()));
+    p.listen("choice-box");  // the victory
+    REQUIRE(p.top() == "choice-box");
+    p.input(ui::Key::enter);  // go on with the story
+    p.listen("choice-box");
+    REQUIRE(p.top() == "choice-box");
+    CHECK(app::question_waits(p.session));
+}
+
+TEST_CASE("campaign talks: with no goal left open the victory does not offer to play on (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir, test::unique_root("campaign-talks-none") / "saves", Language::english};
+    p.start();
+    p.listen();
+    p.turn();
+    p.listen();
+    // As after an answer that ended the last optional goal in the winning turn.
+    auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
+    game->state.result = "won";
+    for (sim::GoalProgress& goal : game->state.goals) {
+        goal.state = sim::GoalState::reached;
+    }
+    game->state.play_on = sim::PlayOn::offered;
+    p.session.campaign = game;
+    p.show_map();
+    p.words.clear();
+    p.listen();
+    CHECK(p.words.find("The map is won, nothing") == std::string::npos);
 }
 
 TEST_CASE("campaign talks: Classic knows none of it", "[app][campaign][classic]") {

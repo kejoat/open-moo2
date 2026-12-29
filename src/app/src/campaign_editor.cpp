@@ -433,7 +433,7 @@ void EditorTestBar::press(std::size_t button) {
                 } else if (!session_.pending_reports.empty()) {
                     arm_research_prompt(session_, *map);  // the boxes as after a turn
                 } else {
-                    stack_.request(open_campaign_goals(session_));
+                    stack_.request(open_campaign_goals(session_, map));
                 }
             }
             break;
@@ -441,7 +441,7 @@ void EditorTestBar::press(std::size_t button) {
             stack_.request(start_test_run(session_, *map, kTurns));
             break;
         default:
-            stack_.request(open_campaign_goals(session_));
+            stack_.request(open_campaign_goals(session_, map));
             break;
     }
 }

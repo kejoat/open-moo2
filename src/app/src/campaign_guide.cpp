@@ -417,7 +417,7 @@ void CampaignGuide::tick() {
         stack_.top()->name() == "galaxy-map") {
         tell_goals_ = false;
         if (session_.campaign && !campaign_map_ended(session_)) {
-            stack_.request(open_campaign_goals(session_));
+            stack_.request(open_campaign_goals(session_, stack_.top()));
         }
         return;
     }

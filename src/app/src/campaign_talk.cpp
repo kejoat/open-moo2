@@ -47,7 +47,9 @@ bool his_campaign(const Session& session) noexcept {
 }  // namespace
 
 bool scene_waits(const Session& session) noexcept {
-    return his_campaign(session) && !session.campaign->state.scenes.empty() && !session.campaign->answer_later;
+    // A question that was put off comes back when the map is over: it cannot be answered later.
+    return his_campaign(session) && !session.campaign->state.scenes.empty() &&
+           (!session.campaign->answer_later || session.campaign->map_ended());
 }
 
 bool question_waits(const Session& session) noexcept {
