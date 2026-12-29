@@ -23,6 +23,9 @@ public:
     FolderLock& operator=(FolderLock&&) = delete;
 
     [[nodiscard]] bool held() const noexcept { return held_; }
+    // Not held because another still had the folder after the patience: whoever would write over what it has read
+    // there writes nothing. False where the system cannot give a lock at all.
+    [[nodiscard]] bool busy() const noexcept { return busy_; }
 
 private:
 #if defined(_WIN32)
@@ -31,6 +34,7 @@ private:
     int handle_ = -1;
 #endif
     bool held_ = false;
+    bool busy_ = false;
 };
 
 }  // namespace openmoo2

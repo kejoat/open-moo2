@@ -468,6 +468,25 @@ TEST_CASE("message log: only the player's own number cuts what a save brought (#
     CHECK(app::message_limit(s, 10) == static_cast<std::size_t>(kLogKeepDefault));
 }
 
+// #2223: a smaller number counts for the window at once, without cutting the log before the next turn.
+TEST_CASE("message log: the window shows no more than the number chosen (#2223)", "[app][log]") {
+    app::Session s;
+    s.comforts = ComfortFeatures{};
+    for (int i = 0; i < 120; ++i) {
+        TurnEvent event;
+        event.turn = i;
+        event.text = "news";
+        s.log.add(event);
+    }
+    CHECK(app::logged_messages(s).size() == 120);
+    s.comforts.log_keep = 100;
+    const auto shown = app::logged_messages(s);
+    REQUIRE(shown.size() == 100);
+    CHECK(shown.front().turn == 119);
+    CHECK(shown.back().turn == 20);
+    CHECK(s.log.size() == 120);
+}
+
 TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_DIR)", "[app][replay][data]") {
     const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
