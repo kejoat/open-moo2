@@ -92,8 +92,9 @@ For candidate C (the other candidate O) and voter V the score is a signed 16-bit
 
 **The sign of +0x827.** This is the memory of answers and gifts (`remember_gift`, [`diplomacy-actions.md`](diplomacy-actions.md)): a yes or a gift raises it, a refusal lowers
 it. In the price of an exchange it counts for the giver with the same 20, here it is taken off, so kindness costs votes, and a gift can lower the whole score although it raises
-the attitude. Very probably a slip, but not provable: nothing in the original says what was meant. It moves only with what a person does (for both sides of the pair; a new game
-begins it by the character of the computer empire), so it is 0 between computer empires. The Remake turns the sign round with `fix.diplomacy.council_memory` (#2281), Classic keeps it.
+the attitude. Very probably a slip, but not provable: nothing in the original says what was meant. It moves only with what a person does, for both sides of the pair, so it is 0
+between computer empires. A new game sets a start value by character only for a computer empire with a lower number than the person (`init_pair_state`, by our port); people get the
+first numbers, so in an ordinary game it begins at 0. The Remake turns the sign round with `fix.diplomacy.council_memory` (#2281), Classic keeps it.
 
 Oracle: edge draws (draw = score - 1, score, score + 1, 1, 200) found by searching a generator state, plus the real generator.
 
