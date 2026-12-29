@@ -114,7 +114,7 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 - **How soft** (S176, #2344): these measures are the soft end. `kLetterSoftness` in `ui/lettering.hpp` sets how far all our words on painted buttons (game
   menu, options screen, race choice) go there from the hard letters of before, in thirds: 2.
 - **Open holes** (#2344). In the game menu and on the options screen the hole of the A is measured by itself: its right side is upright, it ends on whole
-  pixels, and the bar lies lower, so three or four rows of plain metal stay. The two holes of the B are two whole pixels wide. A test counts the free pixels.
+  pixels, and the bar lies lower, so three or four rows of plain metal stay (on the race buttons the bar is a row lower, too). The two holes of the B are two whole pixels wide. A test counts the free pixels.
 - In the game menu every word has the full size: the wider buttons have room for Accessibility (77 columns) and Barrierefrei (72).
 - A word of another language that is still too long gets narrower letters by itself.
 
