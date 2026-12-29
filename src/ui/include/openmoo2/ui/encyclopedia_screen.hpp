@@ -116,6 +116,9 @@ public:
     void shown_again() override { by_pointer_ = false; }  // what lay over it has closed: the pointer is elsewhere
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
     [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
+    // Where an entry of the list or the heading of a group stands, when it is in sight.
+    [[nodiscard]] std::optional<render::Rect> entry_rect(std::size_t entry) const;
+    [[nodiscard]] std::optional<render::Rect> heading_rect(int group) const;
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
     [[nodiscard]] const EncyclopediaLayout& layout() const noexcept { return layout_; }
     // How many times as large as in the data the shown picture is (known after a draw).
@@ -152,6 +155,7 @@ private:
                                : render::Rect{};
     }
     void refilter();
+    void show_focus();  // the marked entry, with its heading when that stands right above
     void mark_open_page();
     void look_at_language();
     void look_at_hides();
@@ -171,6 +175,8 @@ private:
     void layout_rows(const NativePainter& painter);
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
     void draw_picture(Surface& surface) const;
+    void draw_list(NativePainter& painter);
+    void draw_arrow(NativePainter& painter, std::size_t entry, bool chosen) const;
     void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing) const;
     [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
     // The links stand in the third column when there is one.
@@ -200,6 +206,13 @@ private:
     TextEdit edit_{};
     render::Point query_at_{};  // where its letters begin (known after a draw)
     std::vector<std::size_t> shown_{};
+    // A row of the list: a heading, or an entry with its place in `shown_`.
+    struct ListRow {
+        std::optional<std::size_t> entry{};
+        int group = -1;
+    };
+    std::vector<ListRow> list_{};
+    std::vector<std::size_t> row_of_{};  // of every entry
     std::size_t focus_ = 0;
     BookPart part_ = BookPart::list;
     std::size_t part_at_ = 0;  // the lit link, chapter or button

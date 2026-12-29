@@ -59,11 +59,13 @@ struct BookPage {
     std::uint16_t record = 0;                       // the help record it shows, 0 = none
     std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
     BookState state = BookState::general;
+    int group = -1;  // index into Book::groups, -1 = in none (#2469)
 };
 
 struct Book {
     std::vector<BookPage> pages{};
-    // The pages of an area in the order the list shows them.
+    std::vector<std::string> groups{};  // the headings of the lists in their order, font codes
+    // The pages of an area in the order the list shows them: by group, then by name where the area is sorted.
     [[nodiscard]] std::vector<std::size_t> in_area(BookArea area, BookHide hide = BookHide::nothing) const;
     // The pages whose name holds `query` (UTF-8): those that begin with it first, then by name.
     [[nodiscard]] std::vector<std::size_t> matches(std::string_view query, BookHide hide = BookHide::nothing) const;

@@ -241,7 +241,7 @@ TEST_CASE("encyclopedia: the parts stand inside the canvas, wider with it", "[ui
 }
 
 // The owner's window has 1280x540 (21:9), a 16:9 one 960x540, the original's 640x480.
-TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list stands at the outer edge (#2411)",
+TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list stands at its right (#2411, #2468)",
           "[ui][book][wide]") {
     const auto right = [](const render::Rect& r) { return r.x + r.w; };
     const auto bottom = [](const render::Rect& r) { return r.y + r.h; };
@@ -250,9 +250,12 @@ TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list s
         const ui::EncyclopediaLayout l = ui::encyclopedia_layout(canvas);
         CAPTURE(canvas.w, canvas.h);
         const render::Rect field = l.panel.list();
-        CHECK(l.entry_bar.x - field.x < 10);
-        CHECK(right(l.entry_bar) < l.list.x);
-        CHECK(l.search.x == l.list.x);
+        // The search begins at the edge and is as wide as the column, the bar stands beside the page (#2468).
+        CHECK(l.search.x - field.x < 10);
+        CHECK(l.list.x > l.search.x);
+        CHECK(right(l.list) < l.entry_bar.x);
+        CHECK(l.page.x - right(l.entry_bar) < 20);
+        CHECK(right(l.search) >= right(l.list));
         CHECK(bottom(l.search) < l.list.y);
         // Nothing is left empty: list and page end at the bottom, the last column at the bar of the page.
         CHECK(bottom(field) - bottom(l.list) < 4 + ui::kBookRow);
@@ -280,7 +283,7 @@ TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list s
     words.name = 140;
     CHECK(ui::encyclopedia_layout({1280, 540}, words).list.w == 142);
     words.name = 5000;
-    CHECK(ui::encyclopedia_layout({1280, 540}, words).list.w < 320);
+    CHECK(ui::encyclopedia_layout({1280, 540}, words).entry_bar.x < 400);
     CHECK(ui::encyclopedia_layout({640, 480}, words).page.w >= 300);
     CHECK(ui::encyclopedia_layout({854, 480}, words).side.w >= 200);  // one long name takes no column away
     // Words of a language that need more room go on in a second row, and everything below moves down.
@@ -411,7 +414,8 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
         art->palette[std::size_t{100} + grey] = {grey, grey, grey};
     }
     art->palette[kBandColour] = {1, 14, 1};
-    art->palette[kBandColour + 1] = {34, 50, 24};  // the bar beside the open page is no light
+    art->palette[kBandColour + 1] = {34, 50, 24};
+    art->palette[kBandColour + 2] = {2, 28, 2};  // the arrow of the open page is no light
     constexpr render::Size kCanvas{1280, 540};
     ui::EncyclopediaScreen s(art, pictured(3), Language::english, 0);
     CHECK(glowing_place(s, kCanvas).w == 0);
@@ -421,9 +425,9 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
         return lit.contains(at) && lit.h <= ui::kBookRow + 2;
     };
     CHECK(holds({s.layout().list.x + 5, s.layout().list.y + 4}));
-    // The whole line: from the scroll bar, or from the edge while there is none, to the line before the page.
+    // The whole line behind the arrow, up to the scroll bar or to the line before the page.
     const render::Rect whole = glowing_place(s, kCanvas);
-    CHECK(whole.x == s.layout().panel.list().x);
+    CHECK(whole.x == s.layout().list.x - 2);
     CHECK(whole.x + whole.w == s.layout().page.x - 13);
     // The keys have their own light: the pointer's goes out, and the first movement brings it back (review of #2417).
     s.handle(key(ui::Key::down));
@@ -612,14 +616,105 @@ TEST_CASE("encyclopedia: what the empire has is brighter than what it lacks, in 
     for (std::size_t i = 1; i < states.size(); ++i) {  // the first one is the open page
         CAPTURE(i);
         const std::uint8_t wanted = i == 1 ? kGeneral : i == 2 ? kHas : kLacks;
-        const render::Rect& list = s.layout().list;
-        const render::Rect row{list.x, list.y + static_cast<std::int32_t>(i) * ui::kBookRow, list.w, ui::kBookRow};
+        REQUIRE(s.entry_rect(i));
+        const render::Rect row = *s.entry_rect(i);
         REQUIRE(s.link_rect(i - 1));
         for (const std::uint8_t colour : {kGeneral, kHas, kLacks}) {
             CHECK(shows(row, colour) == (colour == wanted));
             CHECK(shows(*s.link_rect(i - 1), colour) == (colour == wanted));
         }
     }
+}
+
+TEST_CASE("encyclopedia: the list has groups with headings, the keys go through the entries only (#2469)",
+          "[ui][book][mark]") {
+    // Forty entries in three groups; the names run against the groups, so that both orders are seen.
+    auto made = std::make_shared<ui::Book>();
+    made->groups = {"First", "Second", "Third"};
+    for (int i = 0; i < 40; ++i) {
+        ui::BookPage page;
+        page.name = std::string(1, static_cast<char>('A' + i % 26)) + std::to_string(i);
+        page.key = page.name;
+        page.group = 2 - i % 3;
+        made->pages.push_back(page);
+    }
+    const auto entries = made->in_area(Area::technologies);
+    REQUIRE(entries.size() == 40);
+    for (std::size_t i = 1; i < entries.size(); ++i) {
+        const ui::BookPage& before = made->pages[entries[i - 1]];
+        const ui::BookPage& now = made->pages[entries[i]];
+        CHECK((before.group < now.group || (before.group == now.group && before.key < now.key)));
+    }
+    auto art = plain_art();
+    // Every grey as well: the colour search passes over the highest red a palette has.
+    for (std::uint8_t grey = 0; grey < 64; ++grey) {
+        art->palette[std::size_t{100} + grey] = {grey, grey, grey};
+    }
+    art->palette[kBandColour] = {46, 57, 34};  // the tip of the arrow to the open page
+    art->palette[kBandColour + 1] = {34, 50, 24};
+    art->palette[kBandColour + 2] = {25, 42, 19};
+    ui::EncyclopediaScreen s(art, made, Language::english);
+    CHECK(s.page() == entries[0]);
+    REQUIRE(s.heading_rect(0));
+    REQUIRE(s.entry_rect(0));
+    CHECK(s.entry_rect(0)->y == s.heading_rect(0)->y + ui::kBookRow);
+    // Down goes over a heading to the next entry; a click on a heading opens nothing.
+    std::size_t second = 0;
+    while (made->pages[entries[second]].group == 0) {
+        ++second;
+    }
+    for (std::size_t n = 0; n < second; ++n) {
+        s.handle(key(ui::Key::down));
+    }
+    CHECK(s.page() == entries[second]);
+    REQUIRE(s.heading_rect(1));
+    CHECK(s.entry_rect(second)->y == s.heading_rect(1)->y + ui::kBookRow);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {s.heading_rect(1)->x + 30, s.heading_rect(1)->y + 4};
+    s.handle(click);
+    CHECK(s.page() == entries[second]);
+    CHECK(s.click_sound(click.pos) == ui::ClickSound::none);
+    click.pos.y += ui::kBookRow;
+    CHECK(s.click_sound(click.pos) == ui::ClickSound::field);
+    // Back to the first entry: its heading comes into sight as well.
+    s.handle(key(ui::Key::end));
+    CHECK_FALSE(s.heading_rect(0));
+    s.handle(key(ui::Key::home));
+    CHECK(s.page() == entries[0]);
+    CHECK(s.heading_rect(0));
+    // The arrow stands left of the open entry and grows from its heading.
+    s.handle(key(ui::Key::down));
+    s.handle(key(ui::Key::down));
+    const render::Rect tip = glowing_place(s, {640, 480});
+    const render::Rect line = *s.entry_rect(2);
+    CHECK(tip.x > line.x);
+    CHECK(tip.x + tip.w < s.layout().list.x);
+    CHECK(tip.y + tip.h <= line.y + line.h);
+    CHECK(tip.y > s.heading_rect(0)->y);
+    // Its heading out of sight: the arrow comes from the upper edge of the list, never from above it.
+    for (std::size_t n = 0; n < 6; ++n) {
+        ui::InputEvent wheel;
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.wheel = -1;
+        wheel.pos = {s.layout().list.x + 5, s.layout().list.y + 5};
+        s.handle(wheel);
+    }
+    click.pos.y = s.layout().list.y + 5 * ui::kBookRow + 4;
+    s.handle(click);
+    CHECK(made->pages[*s.page()].group == 1);
+    CHECK_FALSE(s.heading_rect(1));
+    CHECK(glowing_place(s, {640, 480}).y >= s.layout().list.y);
+    // What a search finds has no headings, and everything is still found.
+    for (const char c : {'a', '2', '6'}) {
+        s.handle(key(ui::Key::character, c));
+    }
+    CHECK(s.shown().size() == 1);
+    CHECK(s.entry_rect(0)->y == s.layout().list.y);
+    // A page without a group stands behind all groups.
+    made->pages[0].group = -1;
+    CHECK(made->in_area(Area::technologies).back() == 0);
 }
 
 TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
