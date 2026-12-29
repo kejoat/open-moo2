@@ -804,6 +804,35 @@ TEST_CASE("build screen view: the largest hull class is dim where the colony has
     CHECK_FALSE(dim());
 }
 
+// Seen in the original (2026-12-29): the panel names the price of the design in the sixth slot.
+TEST_CASE("build screen view: the largest hull class has the price of its design (#2346)", "[commands]") {
+    TurnRules rules = classic_rules();
+    constexpr int kSlot = 0x326 + 5 * 99, kPrice = 0x5E, kTechs = 0x117;
+    for (const bool simple : {false, true}) {  // the design of the player's visit, or fix.design.largest_class_simple
+        CAPTURE(simple);
+        rules.design.fix_largest_class_simple = simple;
+        TurnState s = small_state();
+        s.options.tactical_combat_off = 1;
+        s.hull_names = {"Qa0", "Qb1", "Qc2", "Qd3", "Qe4", "Qf5"};
+        for (int k = 1; k < 204; ++k) {
+            s.players.w8(kPlayer, kTechs + k, 3);
+        }
+        s.players.w16(kPlayer, 0x324, 1);
+        s.players.w8(kPlayer, 0x5A0, 1);
+        s.players.w16(kPlayer, kSlot + kPrice, 5307);
+        const auto view = build_screen_view(s, rules, kPlayer, kColony);
+        REQUIRE(view.has_value());
+        const BuildItemFacts* facts = view->find_facts(kQueueLargestHull);
+        REQUIRE(facts != nullptr);
+        const auto made = std::ranges::find(view->new_ships, kQueueLargestHull, &QueueShip::code);
+        REQUIRE(made != view->new_ships.end());
+        CHECK(facts->cost == made->design[kPrice] + 256 * made->design[kPrice + 1]);
+        CHECK(facts->cost > 0);
+        CHECK((facts->cost == 5307) == !simple);
+        CHECK(s.players.u16(kPlayer, kSlot + kPrice) == 5307);  // the view changes nothing
+    }
+}
+
 TEST_CASE("commands: buying pays the cost to buy and stores the missing production as carry", "[commands]") {
     const TurnRules rules = classic_rules();
     TurnState s = small_state();
