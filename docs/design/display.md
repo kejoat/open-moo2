@@ -97,7 +97,9 @@ the monitor's own sizes, each once whatever its refresh rates, from 640x480 up t
 ## When the graphics driver is reset
 
 A new driver, a driver that crashed or a switched graphics chip takes every texture away, sometimes the whole device. The window then makes the
-textures anew, and when the next picture fails again the renderer, at most four times within about two seconds (`platform/frame_tries.hpp`). The
+textures anew, or the renderer when the driver did not come back, and tries at most four times within about two seconds (`platform/frame_tries.hpp`). It
+hears of it at once and takes the last picture again from its place, so a screen that stands still comes back by itself, also during a long turn
+([`even-pictures.md`](even-pictures.md)). SDL's "gpu" renderer (the look of an old monitor) says nothing then: a few pixels a second find it out. The
 game itself is not touched, and a film goes on where it is. Only when all of that fails does the drawing end the program.
 Tested with uploads that fail on purpose (`Window::fail_uploads_unseen`); not seen yet with a real reset of a graphics card.
 
