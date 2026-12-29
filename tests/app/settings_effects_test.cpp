@@ -4,7 +4,9 @@
 #include "../../src/app/src/settings_effects.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
+#include <memory>
 
 #include "../../src/app/src/auto_turn.hpp"
 #include "../save/synthetic_save.hpp"
@@ -177,4 +179,58 @@ TEST_CASE("settings: a turn is quiet without a mark for the player and without s
     CHECK_FALSE(app::quiet_turn(g.session, map));
     map.fleets[0].owner = 0;  // his own fleet
     CHECK(app::quiet_turn(g.session, map));
+}
+
+// The offer of a leader opens for the star of the planet that has the number of the capital's colony, and without a
+// capitol for one of the empire's colonies by lot: both seen in the original on 2026-12-29 (#2277).
+TEST_CASE("settings: the offer of a leader takes the number of a colony for a planet's, as the original (#2277)",
+          "[app][settings-switches]") {
+    constexpr std::size_t kCapitol = 0x13F;
+    Game g;
+    setup(g, "openmoo2-offer-star");
+    REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
+    app::Session& s = g.session;
+    save::SaveFile game = *s.save;
+    REQUIRE(game.planets.size() > 30);
+    // Colonies 2, 5 and 9 of the viewer on other planets, each planet of another star.
+    for (std::size_t p = 0; p < 31; ++p) {
+        game.planets[p].star = static_cast<std::uint8_t>(p);
+    }
+    for (const std::size_t c : {2U, 5U, 9U}) {
+        game.colonies[c].owner = static_cast<std::uint8_t>(s.viewer);
+        game.colonies[c].planet = static_cast<std::uint16_t>(20 + c);
+        game.colonies[c].raw[kCapitol] = c == 5 ? 1 : 0;
+    }
+    const auto star = [&] {
+        s.save = std::make_shared<const save::SaveFile>(game);
+        return app::star_of_leader_offer(s);
+    };
+    CHECK(star() == 5);
+
+    // Without a capitol, five offers of the running original: the generator before the draws, the colonies of the
+    // empire and the one whose number it took.
+    struct Lot {
+        std::uint32_t generator;
+        std::size_t own;
+        std::size_t taken;
+    };
+    for (save::Colony& c : game.colonies) {
+        c.raw[kCapitol] = 0;
+    }
+    for (const Lot& lot : {Lot{0x573771C3, 5, 3}, Lot{0xF1773EA0, 2, 1}, Lot{0x273F9D72, 5, 1}, Lot{0x539B97AF, 7, 1},
+                           Lot{0x62C9135E, 4, 0}}) {
+        CAPTURE(lot.generator);
+        for (std::size_t c = 0; c < 21; ++c) {  // every third record from the second on is one of them
+            const std::size_t place = c / 3;
+            game.colonies[c].owner =
+                c % 3 == 1 && place < lot.own ? static_cast<std::uint8_t>(s.viewer) : save::kColonyFreeOwner;
+        }
+        game.header.rng_seed = lot.generator;
+        CHECK(star() == static_cast<int>(3 * lot.taken + 1));
+        CHECK(s.save->header.rng_seed == lot.generator);  // the window itself draws nothing from the game
+    }
+    for (save::Colony& c : game.colonies) {
+        c.owner = save::kColonyFreeOwner;
+    }
+    CHECK(star() == -1);
 }
