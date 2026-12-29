@@ -38,7 +38,7 @@ struct EncyclopediaLayout {
     std::array<render::Rect, kBookAreaCount> areas{};  // each word with half of the space beside it
     std::int32_t rule_y = 0;                           // the line below them
     render::Rect search{};
-    render::Rect entry_bar{};  // of the list, at its left
+    render::Rect entry_bar{};  // of the list, at its right
     render::Rect list{};       // the rows of the pages
     render::Rect page{};       // the page's rows
     render::Rect side{};       // the picture and the links beside it, in the same rows; no width = on the page
@@ -177,7 +177,7 @@ private:
     [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
     [[nodiscard]] const render::Rect& link_column() const noexcept { return beside() ? layout_.side : layout_.page; }
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
-    // A line of the list as it lights up: from the scroll bar, or the edge without one, to the page.
+    // A line of the list as it lights up: from the edge to the scroll bar, or to the page without one.
     [[nodiscard]] render::Rect list_line(std::size_t visible) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> link_at(render::Point at) const noexcept;
