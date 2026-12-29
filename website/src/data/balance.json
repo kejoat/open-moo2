@@ -1,0 +1,414 @@
+{
+	"_comment": "Every repair and rule change known to shift the difficulty, with its measured effect (#2405, S179). The page play/difficulty is built from it. Rules and fields: docs/design/balance.md; checked by scripts/ci/check_balance.py.",
+	"rows": [
+		{
+			"id": "fix.research.ai_quirks",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				2069,
+				2092
+			],
+			"does": {
+				"en": "Computer players choose their research by the right numbers. That makes them slower late in the game.",
+				"de": "Computergegner wählen ihre Forschung nach den richtigen Zahlen. Spät im Spiel macht sie das langsamer."
+			},
+			"effect": {
+				"en": "Computer empires at turn 300: 6 % fewer people (±2), 9 % less production (±4), 9 % less research (±5). As the only repair: 9 % (±2), 16 % (±4) and 20 % (±5). No clear difference for your own empire.",
+				"de": "Computerreiche im Spielzug 300: 6 % weniger Einwohner (±2), 9 % weniger Produktion (±4), 9 % weniger Forschung (±5). Als einzige Korrektur: 9 % (±2), 16 % (±4) und 20 % (±5). Für dein eigenes Reich kein klarer Unterschied."
+			},
+			"from": {
+				"en": "about turn 250",
+				"de": "etwa Spielzug 250"
+			},
+			"levels": {
+				"en": "Clear on the hardest level only (13 % fewer people, ±3). On the others we found no clear difference.",
+				"de": "Klar nur auf der schwersten Stufe (13 % weniger Einwohner, ±3). Auf den anderen fanden wir keinen klaren Unterschied."
+			},
+			"basis": {
+				"en": "1,200 games with and without it, all other recommended rules on; as the only repair 919 games.",
+				"de": "1.200 Partien mit und ohne sie, alle anderen empfohlenen Regeln an; als einzige Korrektur 919 Partien."
+			}
+		},
+		{
+			"id": "fix.turn.economy_step_first",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				2069
+			],
+			"does": {
+				"en": "A colony that has just finished an item no longer earns extra money in the same turn. Computer players lived on that money more than you.",
+				"de": "Eine Kolonie, die gerade etwas fertiggestellt hat, verdient im selben Spielzug kein zusätzliches Geld mehr. Computergegner lebten von diesem Geld mehr als du."
+			},
+			"effect": {
+				"en": "Computer empires at turn 300: 5 % fewer people (±2), 11 % less production (±4), 11 % less research (±4). Their treasury holds 13 % less at turn 250 (±3). No clear difference for your own empire.",
+				"de": "Computerreiche im Spielzug 300: 5 % weniger Einwohner (±2), 11 % weniger Produktion (±4), 11 % weniger Forschung (±4). Ihre Kasse hat im Spielzug 250 13 % weniger (±3). Für dein eigenes Reich kein klarer Unterschied."
+			},
+			"from": {
+				"en": "money from the start, production from about turn 100, people from about turn 150",
+				"de": "Geld von Anfang an, Produktion ab etwa Spielzug 100, Einwohner ab etwa Spielzug 150"
+			},
+			"levels": {
+				"en": "All levels; clearest on the hardest (13 % less production, ±7).",
+				"de": "Alle Stufen; am klarsten auf der schwersten (13 % weniger Produktion, ±7)."
+			},
+			"basis": {
+				"en": "1,200 games with and without it, the other recommended rules on, except the research choice above.",
+				"de": "1.200 Partien mit und ohne sie, die anderen empfohlenen Regeln an, außer der Forschungswahl darüber."
+			}
+		},
+		{
+			"id": "fix.invaders.counts_less",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				2345,
+				2069
+			],
+			"does": {
+				"en": "The invaders choose you really more seldom on the two easiest levels, and the computer empires more often.",
+				"de": "Die Invasoren wählen dich auf den zwei leichtesten Stufen wirklich seltener und die Computerreiche öfter."
+			},
+			"effect": {
+				"en": "On those levels, as the only repair: your people +5 % at turn 200 (±2), +17 % at turn 250 (±4), +31 % at turn 300 (±8); computer empires 14 % fewer people at turn 300 (±4). Beside the other recommended rules: you +20 % (±7), they -7 % (±2) at turn 300.",
+				"de": "Auf diesen Stufen, als einzige Korrektur: deine Einwohner +5 % im Spielzug 200 (±2), +17 % im Spielzug 250 (±4), +31 % im Spielzug 300 (±8); Computerreiche im Spielzug 300 14 % weniger Einwohner (±4). Neben den anderen empfohlenen Regeln: du +20 % (±7), sie -7 % (±2) im Spielzug 300."
+			},
+			"from": {
+				"en": "about turn 200",
+				"de": "etwa Spielzug 200"
+			},
+			"levels": {
+				"en": "The two easiest. On the others it only spares small empires with the gift of luck; no clear difference there.",
+				"de": "Die zwei leichtesten. Auf den anderen verschont sie nur kleine Reiche mit der Gabe des Glücks; dort kein klarer Unterschied."
+			},
+			"basis": {
+				"en": "As the only repair: 240 games with a person on these two levels, with and without it. Beside the others: 480 games, half of them with a person; the two repairs above were off.",
+				"de": "Als einzige Korrektur: 240 Partien mit einem Spieler auf diesen zwei Stufen, mit und ohne sie. Neben den anderen: 480 Partien, die Hälfte mit einem Spieler; die zwei Korrekturen darüber waren aus."
+			}
+		},
+		{
+			"id": "fix.diplomacy.council_memory",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				2281
+			],
+			"coming": true,
+			"title": {
+				"en": "A yes wins votes in the council",
+				"de": "Ein Ja bringt Stimmen im Rat"
+			},
+			"does": {
+				"en": "Computer players who remember a yes or a gift from you vote for you more often. In the original they do so less often.",
+				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
+			},
+			"effect": {
+				"en": "A person who gives gifts to everybody was elected in 42 of 600 games instead of 4, and got 22 % of all votes in the council instead of 3 % (±3). A person who only said yes got 13 % instead of 9 % (±3) and was never elected. The size of all empires stays the same.",
+				"de": "Ein Spieler, der allen Geschenke macht, wurde in 42 von 600 Partien gewählt statt in 4 und bekam im Rat 22 % aller Stimmen statt 3 % (±3). Ein Spieler, der nur Ja sagte, bekam 13 % statt 9 % (±3) und wurde nie gewählt. Die Größe aller Reiche bleibt gleich."
+			},
+			"from": {
+				"en": "the first council",
+				"de": "der erste Rat"
+			},
+			"levels": {
+				"en": "All; weaker on the two hardest (elected in 12 of 240 games instead of 1, on the others in 30 of 360 instead of 3).",
+				"de": "Alle; schwächer auf den zwei schwersten (gewählt in 12 von 240 Partien statt in 1, auf den anderen in 30 von 360 statt in 3)."
+			},
+			"basis": {
+				"en": "600 games of 300 turns with about 23 gifts each, with and without it; 400 games with a person who only says yes.",
+				"de": "600 Partien über 300 Spielzüge mit je etwa 23 Geschenken, mit und ohne sie; 400 Partien mit einem Spieler, der nur Ja sagt."
+			}
+		},
+		{
+			"id": "fix.ai.secret_attacks",
+			"you": "harder",
+			"how": "games",
+			"issues": [
+				985
+			],
+			"does": {
+				"en": "Computer players can plan secret attacks against every person at the computer, not only against the first.",
+				"de": "Computergegner können geheime Angriffe gegen jeden Spieler am Computer planen, nicht nur gegen den ersten."
+			},
+			"effect": {
+				"en": "With two or four people at one computer: 404 secret attacks on them instead of 143, in 360 games. The second to fourth person was beaten in 340 of 600 cases instead of 254. With one person almost nothing changes: 66 attacks instead of 63 in 120 games.",
+				"de": "Mit zwei oder vier Spielern an einem Computer: 404 geheime Angriffe auf sie statt 143, in 360 Partien. Der zweite bis vierte Spieler schied in 340 von 600 Fällen aus statt in 254. Mit einem Spieler ändert sich fast nichts: 66 Angriffe statt 63 in 120 Partien."
+			},
+			"from": {
+				"en": "the second secret plan of a computer player; the turn was not measured",
+				"de": "der zweite geheime Plan eines Computergegners; der Spielzug wurde nicht gemessen"
+			},
+			"levels": {
+				"en": "Measured on the third to fifth level.",
+				"de": "Gemessen auf der dritten bis fünften Stufe."
+			},
+			"basis": {
+				"en": "480 games of up to 300 turns with and without it, the people played by the program.",
+				"de": "480 Partien von bis zu 300 Spielzügen mit und ohne sie, die Spieler vom Programm gespielt."
+			}
+		},
+		{
+			"id": "fix.invaders.waves_go_on",
+			"you": "harder",
+			"how": "model",
+			"issues": [
+				2116
+			],
+			"coming": true,
+			"title": {
+				"en": "Invaders never stop attacking",
+				"de": "Invasoren hören nie auf anzugreifen"
+			},
+			"does": {
+				"en": "In very long games the invaders go on attacking. In the original they stay away for some thousand turns.",
+				"de": "In sehr langen Partien greifen die Invasoren weiter an. Im Original bleiben sie einige tausend Spielzüge lang weg."
+			},
+			"effect": {
+				"en": "About every 30 to 50 turns another attack by up to four large ships, for everybody. Up to turn 300 nothing changes at all.",
+				"de": "Etwa alle 30 bis 50 Spielzüge ein weiterer Angriff mit bis zu vier großen Schiffen, für alle. Bis Spielzug 300 ändert sich gar nichts."
+			},
+			"from": {
+				"en": "turn 510 to 840 on the two hardest levels, 750 to 1,050 on the others",
+				"de": "Spielzug 510 bis 840 auf den zwei schwersten Stufen, 750 bis 1.050 auf den anderen"
+			},
+			"levels": {
+				"en": "All.",
+				"de": "Alle."
+			},
+			"basis": {
+				"en": "Worked out with a model of the rules, not played to the end; 240 whole games of 300 turns were exactly alike.",
+				"de": "Mit einem Modell der Regeln berechnet, nicht zu Ende gespielt; 240 ganze Partien über 300 Spielzüge waren genau gleich."
+			}
+		},
+		{
+			"id": "fix.diplomacy.treaty_end_penalty",
+			"you": "harder",
+			"how": "test",
+			"issues": [
+				1759
+			],
+			"does": {
+				"en": "Whoever breaks a treaty is trusted less, and peace with the empire that was left is hard to get.",
+				"de": "Wer einen Vertrag bricht, dem traut man weniger, und Frieden mit dem verlassenen Reich ist schwer zu bekommen."
+			},
+			"effect": {
+				"en": "After you broke a pact and fought a war of 100 turns, your offer of peace was accepted 48 times in 400 instead of 206 times. Did the other side break it: 287 instead of 400.",
+				"de": "Nachdem du einen Pakt gebrochen und 100 Spielzüge Krieg geführt hast, wurde dein Friedensangebot in 48 von 400 Fällen angenommen statt in 206. Hat die andere Seite ihn gebrochen: 287 statt 400."
+			},
+			"from": {
+				"en": "the first treaty somebody breaks",
+				"de": "der erste Vertrag, den jemand bricht"
+			},
+			"levels": {
+				"en": "All. The levels were not compared.",
+				"de": "Alle. Die Stufen wurden nicht verglichen."
+			},
+			"basis": {
+				"en": "One made-up case, 400 draws. In 24 games of computer players alone treaties, wars and colonies stayed the same. Measured before it also counted for trade, research and tribute.",
+				"de": "Ein gestellter Fall, 400 Würfe. In 24 Partien nur mit Computergegnern blieben Verträge, Kriege und Kolonien gleich. Gemessen, bevor sie auch für Handel, Forschung und Tribut galt."
+			}
+		},
+		{
+			"id": "fix.ai.fighter_space",
+			"you": "easier",
+			"how": "battles",
+			"issues": [
+				1032
+			],
+			"does": {
+				"en": "Computer players no longer put more weapons beside large fighters than fit into the ship.",
+				"de": "Computergegner packen neben große Jäger nicht mehr Waffen, als ins Schiff passen."
+			},
+			"effect": {
+				"en": "Such ships get much weaker: they won 512 of 3,200 battles against the old ones of the same price. But they are rare: none in games of 150 turns, 58 of 14,476 designs in games of 300 turns.",
+				"de": "Solche Schiffe werden viel schwächer: Sie gewannen 512 von 3.200 Kämpfen gegen die alten vom selben Preis. Sie sind aber selten: keines in Partien von 150 Spielzügen, 58 von 14.476 Entwürfen in Partien von 300."
+			},
+			"from": {
+				"en": "after turn 150",
+				"de": "nach Spielzug 150"
+			},
+			"levels": {
+				"en": "All. The levels were not compared.",
+				"de": "Alle. Die Stufen wurden nicht verglichen."
+			},
+			"basis": {
+				"en": "3,200 test battles, and the designs of 20 games.",
+				"de": "3.200 Testkämpfe und die Entwürfe aus 20 Partien."
+			}
+		},
+		{
+			"id": "fix.combat.keep_target",
+			"you": "easier",
+			"how": "battles",
+			"issues": [
+				2299
+			],
+			"coming": true,
+			"title": {
+				"en": "Strong ships stay with their target",
+				"de": "Starke Schiffe bleiben bei ihrem Ziel"
+			},
+			"does": {
+				"en": "The very strongest ships, yours on AUTO too, finish one enemy before they shoot at the next.",
+				"de": "Die allerstärksten Schiffe, auch deine auf AUTO, zerstören erst einen Gegner, bevor sie auf den nächsten schießen."
+			},
+			"effect": {
+				"en": "Only for fleets of the largest ships full of the best missiles, which computer players practically never build: 6 against 6 such ships won 60 of 100 battles instead of 50 (±1), 12 against 12 won 84 (±1). The computer empires stay as strong as before.",
+				"de": "Nur für Flotten der größten Schiffe voller bester Raketen, die Computergegner praktisch nie bauen: 6 gegen 6 solcher Schiffe gewannen 60 von 100 Kämpfen statt 50 (±1), 12 gegen 12 gewannen 84 (±1). Die Computerreiche bleiben so stark wie zuvor."
+			},
+			"from": {
+				"en": "when somebody has all technologies for such ships",
+				"de": "sobald jemand alle Technologien für solche Schiffe hat"
+			},
+			"levels": {
+				"en": "All.",
+				"de": "Alle."
+			},
+			"basis": {
+				"en": "2,000 battles for each case with the repair on one side only; 600 whole games were exactly alike.",
+				"de": "2.000 Kämpfe je Fall mit der Korrektur nur auf einer Seite; 600 ganze Partien waren genau gleich."
+			}
+		},
+		{
+			"id": "fix.ai.ships_on_order",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				1737
+			],
+			"does": {
+				"en": "Computer players count the warships they have already ordered, so they order fewer.",
+				"de": "Computergegner zählen die schon bestellten Kriegsschiffe mit und bestellen darum weniger."
+			},
+			"effect": {
+				"en": "Computer empires at turn 300: 31 % fewer warships (chance alone gives 6 %), 15 % more technologies.",
+				"de": "Computerreiche im Spielzug 300: 31 % weniger Kriegsschiffe (Zufall allein ergibt 6 %), 15 % mehr Technologien."
+			},
+			"from": {
+				"en": "not measured, only the end at turn 300",
+				"de": "nicht gemessen, nur das Ende im Spielzug 300"
+			},
+			"levels": {
+				"en": "Measured on the third to fifth level.",
+				"de": "Gemessen auf der dritten bis fünften Stufe."
+			},
+			"basis": {
+				"en": "71 games of computer players alone with and without it, simple battles.",
+				"de": "71 Partien nur mit Computergegnern, mit und ohne sie, einfache Kämpfe."
+			}
+		},
+		{
+			"id": "fix.colony.garrison_limit",
+			"you": "easier",
+			"how": "games",
+			"issues": [
+				773
+			],
+			"does": {
+				"en": "Colonies with many people keep the troops they train.",
+				"de": "Kolonien mit vielen Einwohnern behalten die Truppen, die sie ausbilden."
+			},
+			"effect": {
+				"en": "Computer empires ended with 25.8 colonies instead of 28.9, all of them together (±1.7). Almost all of it came from one of three starting positions, so it is not certain.",
+				"de": "Die Computerreiche hatten am Ende zusammen 25,8 Kolonien statt 28,9 (±1,7). Fast alles davon kam aus einer von drei Ausgangslagen, es ist also nicht sicher."
+			},
+			"from": {
+				"en": "not measured, only the end at turn 300",
+				"de": "nicht gemessen, nur das Ende im Spielzug 300"
+			},
+			"levels": {
+				"en": "Not compared.",
+				"de": "Nicht verglichen."
+			},
+			"basis": {
+				"en": "24 games with and without it.",
+				"de": "24 Partien mit und ohne sie."
+			}
+		},
+		{
+			"id": "fix.invaders.home_fighters",
+			"you": "harder",
+			"how": "battles",
+			"issues": [
+				739
+			],
+			"does": {
+				"en": "The invaders defend their home with fighters, too.",
+				"de": "Die Invasoren verteidigen ihre Heimat auch mit Jägern."
+			},
+			"effect": {
+				"en": "In close battles for their home the attacker won 39 of 100 instead of 46.",
+				"de": "In knappen Kämpfen um ihre Heimat gewann der Angreifer 39 von 100 statt 46."
+			},
+			"from": {
+				"en": "the attack on their home",
+				"de": "der Angriff auf ihre Heimat"
+			},
+			"levels": {
+				"en": "All, with tactical battles.",
+				"de": "Alle, mit taktischen Kämpfen."
+			},
+			"basis": {
+				"en": "800 test battles with and without it.",
+				"de": "800 Testkämpfe mit und ohne sie."
+			}
+		},
+		{
+			"id": "fix.events.monster_leaves_once",
+			"you": "harder",
+			"how": "reading",
+			"issues": [
+				826
+			],
+			"does": {
+				"en": "Wandering monsters stay longer and fly on to the next star.",
+				"de": "Wandernde Monster bleiben länger und ziehen zum nächsten Stern weiter."
+			},
+			"effect": {
+				"en": "They get much more dangerous for everybody. How much, nobody has measured.",
+				"de": "Sie werden für alle viel gefährlicher. Wie viel, hat noch niemand gemessen."
+			},
+			"from": {
+				"en": "the first wandering monster",
+				"de": "das erste wandernde Monster"
+			},
+			"levels": {
+				"en": "All.",
+				"de": "Alle."
+			},
+			"basis": {
+				"en": "Read in the rules, not measured.",
+				"de": "Aus den Regeln gelesen, nicht gemessen."
+			}
+		},
+		{
+			"id": "fix.combat.bombing_loads",
+			"you": "both",
+			"how": "reading",
+			"issues": [
+				835
+			],
+			"does": {
+				"en": "A bombardment drops bombs in all ten rounds, not in five, and fighters take part.",
+				"de": "Eine Bombardierung wirft in allen zehn Runden Bomben, nicht in fünf, und Jäger machen mit."
+			},
+			"effect": {
+				"en": "Bombing gets twice as strong, yours and that of the computer players. What that does to whole games, nobody has measured.",
+				"de": "Bombardieren wird doppelt so stark, deines und das der Computergegner. Was das in ganzen Partien bewirkt, hat noch niemand gemessen."
+			},
+			"from": {
+				"en": "the first bombardment",
+				"de": "die erste Bombardierung"
+			},
+			"levels": {
+				"en": "All, with tactical battles.",
+				"de": "Alle, mit taktischen Kämpfen."
+			},
+			"basis": {
+				"en": "Read in the rules, not measured.",
+				"de": "Aus den Regeln gelesen, nicht gemessen."
+			}
+		}
+	]
+}
