@@ -92,7 +92,8 @@ public:
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
-    void draw(ui::Surface& surface);
+    // `arrow_rows`: the height of our own arrow in dots of the boxes, 0 = another pointer (PointerSize::rows).
+    void draw(ui::Surface& surface, std::int32_t arrow_rows = 0);
 
     [[nodiscard]] const ui::ComfortLayer& layer() const noexcept { return layer_; }
     // The fonts of the player's data with composed umlauts; null when no data is open.
