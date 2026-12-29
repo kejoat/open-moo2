@@ -259,8 +259,26 @@ bool covers(const Glyph& glyph, Spot p) {
 constexpr double kSoftTop = 4.5;
 constexpr std::int32_t kPad = 3;  // columns beside a letter for its slant
 
-// How much of each pixel the letter covers; its top stands `lean` tenths of a column right of its foot.
-PixelImage drawn(const Glyph& glyph, std::int32_t lean) {
+// The words from left to right. Each leans as the joints beside it do, the right side as the left one in a mirror.
+// `wide`: how wide the letters are, in percent; `at`: the column each letter begins at. They give each word the width
+// it has in the game's own picture, on every button (#2421), and the letters gaps that look even: the painter set short
+// words wider and the longest one narrower. The two new words have the space of their neighbours.
+struct Word {
+    std::string_view letters;
+    std::int32_t lean, wide;
+    std::array<std::int32_t, 8> at;
+};
+constexpr std::array<Word, kLongBar> kWords{{{"COLONIES", 24, 90, {0, 8, 18, 24, 34, 44, 49, 56}},
+                                             {"PLANETS", 18, 100, {0, 9, 17, 27, 38, 46, 54}},
+                                             {"FLEETS", 12, 100, {0, 8, 16, 25, 33, 41}},
+                                             {"DESIGN", 6, 100, {0, 9, 17, 26, 30, 40}},
+                                             {"LEADERS", 0, 100, {0, 8, 16, 26, 36, 45, 54}},
+                                             {"RACES", -7, 100, {0, 11, 22, 34, 45}},
+                                             {"INFO", -13, 100, {0, 7, 19, 28}},
+                                             {"CODEX", -19, 100, {0, 10, 22, 33, 43}}}};
+
+// How much of each pixel the letter covers, 0..kFull; its top stands `lean` tenths of a column right of its foot.
+PixelImage drawn(const Glyph& glyph, const Word& word) {
     constexpr int kFine = 5;  // points a pixel is asked at, each way
     PixelImage out({(glyph.width + 9) / 10 + 2 * kPad, kInkRows}, 0);
     for (std::int32_t y = 0; y < out.size.h; ++y) {
@@ -269,10 +287,9 @@ PixelImage drawn(const Glyph& glyph, std::int32_t lean) {
             for (int i = 0; i < kFine * kFine; ++i) {
                 const double down = (y + (i / kFine + 0.5) / kFine) * 10;
                 const double right = (x - kPad + (i % kFine + 0.5) / kFine) * 10;
-                hit += covers(glyph, {right - lean * (kHigh / 2 - down) / kHigh,
-                                      (down - kSoftTop) * kHigh / (kHigh - kSoftTop)})
-                           ? 1
-                           : 0;
+                const Spot spot{(right - word.lean * (kHigh / 2 - down) / kHigh) * 100 / word.wide,
+                                (down - kSoftTop) * kHigh / (kHigh - kSoftTop)};
+                hit += covers(glyph, spot) ? 1 : 0;
             }
             out.set(x, y, static_cast<std::int16_t>(hit * kFull / (kFine * kFine)));
         }
@@ -280,49 +297,18 @@ PixelImage drawn(const Glyph& glyph, std::int32_t lean) {
     return out;
 }
 
-// The words from left to right. Each leans as the joints beside it do, the right side as the left one in a mirror.
-struct Word {
-    std::string_view letters;
-    std::int32_t lean;
-};
-constexpr std::array<Word, kLongBar> kWords{{{"COLONIES", 24},
-                                             {"PLANETS", 18},
-                                             {"FLEETS", 12},
-                                             {"DESIGN", 6},
-                                             {"LEADERS", 0},
-                                             {"RACES", -7},
-                                             {"INFO", -13},
-                                             {"CODEX", -19}}};
-
-// Columns more or less between two letters than usual: open ones stand closer (where the
-// letters are not at their closest already), two stems farther apart.
-std::int32_t kerning(char before, char after, std::int32_t gap) noexcept {
-    constexpr std::array<std::string_view, 4> kOpen{"LA", "RA", "AC", "EX"};
-    if (std::ranges::any_of(kOpen, [&](std::string_view p) { return p[0] == before && p[1] == after; })) {
-        return gap > 1 ? -1 : 0;
+// The ink of a word; kPad columns at both ends are for the slant.
+PixelImage written(const std::vector<Glyph>& glyphs, const Word& word) {
+    std::vector<PixelImage> letters;
+    for (const char c : word.letters) {
+        letters.push_back(drawn(*std::ranges::find(glyphs, c, &Glyph::letter), word));
     }
-    return before == 'I' || after == 'I' ? 1 : 0;
-}
-
-// Wide buttons have wide words: the space between the letters grows, the letters do not.
-constexpr std::int32_t letter_gap(std::int32_t button) noexcept {
-    constexpr std::int32_t kLooseFrom = 75, kLooseStep = 14, kLoosest = 4;
-    return 1 + std::clamp((button - kLooseFrom) / kLooseStep, 0, kLoosest);
-}
-
-// The letters of a word side by side; kPad columns at both ends are for the slant.
-PixelImage joined(std::string_view word, const std::vector<PixelImage>& letters, std::int32_t gap) {
-    std::vector<std::int32_t> at;
-    std::int32_t next = 0;
-    for (std::size_t i = 0; i < letters.size(); ++i) {
-        at.push_back(next + (i > 0 ? kerning(word[i - 1], word[i], gap) : 0));
-        next = at.back() + letters[i].size.w - 2 * kPad + gap;
-    }
-    PixelImage out({next - gap + 2 * kPad, kInkRows}, 0);
+    PixelImage out({word.at.at(letters.size() - 1) + letters.back().size.w, kInkRows}, 0);
     for (std::size_t i = 0; i < letters.size(); ++i) {
         for (std::int32_t y = 0; y < kInkRows; ++y) {
             for (std::int32_t x = 0; x < letters[i].size.w; ++x) {
-                out.set(at[i] + x, y, std::max(out.at(at[i] + x, y), letters[i].at(x, y)));
+                const std::int32_t to = word.at.at(i) + x;
+                out.set(to, y, std::max(out.at(to, y), letters[i].at(x, y)));
             }
         }
     }
@@ -567,10 +553,7 @@ std::shared_ptr<const BarParts> BarParts::from(
     }
     const std::vector<Glyph> glyphs = make_glyphs();
     for (std::size_t k = 0; k < kLongBar; ++k) {
-        for (const char c : kWords.at(k).letters) {
-            const auto glyph = std::ranges::find(glyphs, c, &Glyph::letter);
-            out->letters_.at(k).push_back(drawn(*glyph, kWords.at(k).lean));
-        }
+        out->words_.at(k) = written(glyphs, kWords.at(k));
     }
     return out;
 }
@@ -623,8 +606,7 @@ PixelImage BarParts::bar(std::int32_t width, std::optional<std::size_t> held) co
     }
     // The words, each in the middle of its plate.
     for (std::size_t k = 0; k < kLongBar; ++k) {
-        const PixelImage ink =
-            joined(kWords.at(k).letters, letters_.at(k), letter_gap(places.right(k) - places.left(k)));
+        const PixelImage& ink = words_.at(k);
         // The plate's ends where the words are: its joints there, and the leaning ends of the bar and ZOOM's pillars.
         const auto end = [&](std::size_t n, std::int32_t painted_at) {
             return painted_at + parts.at(n).shift_at(kWordMiddle);
