@@ -1523,7 +1523,7 @@ public:
         if (button != ui::MouseButton::left) {
             return ui::PressUse::waits;
         }
-        return at.x < 100 ? ui::PressUse::own : at.x > 500 ? ui::PressUse::follows : ui::PressUse::waits;
+        return at.x >= 0 && at.x < 100 ? ui::PressUse::own : at.x > 500 ? ui::PressUse::follows : ui::PressUse::waits;
     }
     void draw(ui::Surface& s) override { s.fill(0); }
 
@@ -1577,4 +1577,44 @@ TEST_CASE("screen stack: every place of Classic waits for the release, but for w
     CHECK(played(true, {{kDown, 50}, {kMove, 550}, {kMove, 560}, {kUp, 560}}) == "downL50 downL550 upL560 ");
     CHECK(played(true, {{kDown, 550}, {kMove, 560}, {kUp, 560}}) == "downL550 upL560 ");
     CHECK(played(false, {{kDown, 200}, {kMove, 550}, {kUp, 550}}) == "downL200 upL550 ");
+}
+
+// A message inside a window that waits elsewhere, opened by a place that follows the button itself, stays as well.
+TEST_CASE("screen stack: Classic's message stays open after the click that brought it",
+          "[ui][screens][classic][clicks]") {
+    struct Refusing final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "refusing"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            if (e.type == ui::InputEvent::Type::mouse_down) {
+                closes = std::exchange(open, false);
+            } else if (e.type == ui::InputEvent::Type::mouse_up) {
+                open = !closes;
+            }
+            return ui::Transition::stay();
+        }
+        [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+            return open ? std::vector{ui::held_everywhere()} : std::vector<ui::HeldButton>{};
+        }
+        [[nodiscard]] ui::PressUse press_use(render::Point at, ui::MouseButton) const override {
+            return at.x > 300 ? ui::PressUse::own : ui::PressUse::waits;
+        }
+        void draw(ui::Surface& s) override { s.fill(0); }
+        bool open = false;
+        bool closes = false;
+    };
+    for (const std::int32_t x : {100, 500}) {
+        CAPTURE(x);
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        auto made = std::make_unique<Refusing>();
+        const Refusing& s = *made;
+        stack.push(std::move(made));
+        test::mouse_part(stack, test::MouseType::mouse_down, {x, 100});
+        test::mouse_part(stack, test::MouseType::mouse_up, {x, 100});
+        CHECK(s.open);
+        test::mouse_part(stack, test::MouseType::mouse_down, {x, 100});
+        CHECK(s.open);
+        test::mouse_part(stack, test::MouseType::mouse_up, {x, 100});
+        CHECK_FALSE(s.open);
+    }
 }
