@@ -241,8 +241,15 @@ TEST_CASE("campaign: with branches to each ending, saved and loaded at every box
             };
             std::vector<Box> last = read();
             CHECK(last.size() == 5);  // two pages, the goals, the message, the name of the home star
+            // The next map takes ruler and race from the one before: when nobody knows in which language's signs they
+            // are, nobody knows it there either (#2149).
+            const bool unknown = route.maps.size() == 3;
+            CHECK_FALSE(p.session.names_unknown);
+            p.session.names_unknown = unknown;
             for (const Plays plays : route.maps) {
                 REQUIRE(p.session.campaign);
+                CHECK(p.session.names_unknown == unknown);
+                CHECK(app::make_sidecar(p.session).names_language.has_value() == !unknown);
                 auto game = std::make_shared<app::CampaignGame>(*p.session.campaign);
                 game->state.variables = {plays == lose ? 1 : 0, plays == flee ? 1 : 0};
                 p.session.campaign = game;
