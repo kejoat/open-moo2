@@ -469,8 +469,6 @@ private:
     void aim_at_ships();        // SCAN or BOARD was lit by a key
     [[nodiscard]] bool pressed_too_soon(const InputEvent& event);
     Transition ask_retreat();
-    int series_clicks_ = 1;    // of the last press of a mouse button: 2 and more = a double click
-    int retreated_ship_ = -1;  // the ship this series of clicks has sent away with RETREAT
     void add_weapon_places(MarkFields& out) const;
     void add_button_places(MarkFields& out) const;
     void add_option_places(MarkFields& out) const;
@@ -493,6 +491,8 @@ private:
     TacticalOptionsPanel options_{};
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
     bool right_held_ = false;                // the right mouse button went down on the map
+    int series_clicks_ = 1;                  // of the last press of a mouse button: 2 and more = a double click
+    int retreated_ship_ = -1;                // the ship this series of clicks has sent away with RETREAT
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
     bool scan_open_ = false;      // the window of a scanned ship is open: the panel shows nothing under the pointer
     BattleListScroll waiting_{};  // of the tile with the ships still to move
