@@ -5,6 +5,7 @@
 #include "openmoo2/ui/assets.hpp"
 
 #include <format>
+#include <memory>
 #include <utility>
 
 #include "openmoo2/content/paths.hpp"
@@ -128,6 +129,28 @@ std::string Assets::font_archive_name() const {
     return std::string{kFontArchive};
 }
 
+// A font set takes about 40 KiB (50 in MSVC's debug build) and is given on by value. A function without optimisation
+// keeps room for every copy it ever makes, and a thread of Windows has 1 MiB: so the set lies on the heap, and each
+// step has a function of its own, whose copies are gone when it returns.
+using FontsOnHeap = std::unique_ptr<render::FontSet>;
+
+static Expected<FontsOnHeap, std::string> read_fonts(const formats::FontFile& file, std::string_view name) {
+    auto set = render::make_font_set(file, name);
+    if (!set) {
+        return Unexpected<std::string>{set.error().message};
+    }
+    return std::make_unique<render::FontSet>(std::move(*set));
+}
+static void add_own_signs(render::FontSet& fonts, const render::FontSet& english, bool only_free) {
+    fonts = render::with_own_signs(std::move(fonts), english, only_free);
+}
+static void compose_umlauts(render::FontSet& fonts, bool german) {
+    fonts = render::with_composed_umlauts(std::move(fonts), german);
+}
+static void add_plain_letters(render::FontSet& fonts) {
+    fonts = render::with_plain_letters(std::move(fonts));
+}
+
 // The fonts with composed umlauts, loaded once.
 Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     if (fonts_) {
@@ -145,22 +168,26 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
         OPENMOO2_LOG_WARN("ui", "fonts {} not read: {}", name, file.error().message);
         return Unexpected<std::string>{file.error().message};
     }
-    auto set = render::make_font_set(*file, name);
+    auto set = read_fonts(*file, name);
     if (!set) {
-        return Unexpected<std::string>{set.error().message};
+        return Unexpected<std::string>{set.error()};
     }
     // Also German ones in the Remake: a name may come from a game with other data (#2149).
     if (archive != kFontArchive && (!classic_ || lacks_signs(files_->language()))) {
         const auto english = files_->entry(kFontArchive, 0);
         const auto plain = english ? formats::parse_font_file(*english, std::string{kFontArchive})
                                    : Expected<formats::FontFile, formats::GfxError>{file};
-        if (const auto signs = plain ? render::make_font_set(*plain, kFontArchive) : set; signs) {
-            set = render::with_own_signs(std::move(*set), *signs, classic_);
+        const auto signs = plain ? read_fonts(*plain, kFontArchive)
+                                 : Expected<FontsOnHeap, std::string>{std::make_unique<render::FontSet>(**set)};
+        if (signs) {
+            add_own_signs(**set, **signs, classic_);
         }
     }
-    render::FontSet all = render::with_composed_umlauts(std::move(*set), archive == "FONTSG.LBX");
-    fonts_ =
-        std::make_shared<const render::FontSet>(classic_ ? std::move(all) : render::with_plain_letters(std::move(all)));
+    compose_umlauts(**set, archive == "FONTSG.LBX");
+    if (!classic_) {
+        add_plain_letters(**set);
+    }
+    fonts_ = std::shared_ptr<const render::FontSet>{std::move(*set)};
     return fonts_;
 }
 
