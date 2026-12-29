@@ -99,6 +99,17 @@ int dsg::excluding_special(const DesignRules& rules, const RecordTable& t, int s
             }
         }
     }
+    // The list of the other system counts as well: a mod may name the pair on one side only, and BUILD refuses both.
+    for (int k = 0; k < kSlots; ++k) {
+        const int id = g16(t, kTSId + 2 * k);
+        if (id <= 0 || id >= kDesignSpecials || id == own || id == special) {
+            continue;
+        }
+        const auto& other = rules.special[static_cast<std::size_t>(id)];
+        if (std::find(other.begin() + 13, other.begin() + 19, special) != other.begin() + 19) {
+            return id;
+        }
+    }
     return 0;
 }
 

@@ -528,3 +528,58 @@ TEST_CASE("design fill: every filled ship keeps a weapon against ships when one 
                << (unarmed.empty() ? std::string{} : unarmed.front()));
     CHECK(unarmed.empty());
 }
+
+// A government makes the whole ship cheaper: the limit of a dear hull is half as much again as the ship without
+// weapons and systems costs, whatever the parts of the player cost at the full price.
+TEST_CASE("fill a ship: a government's reduction does not lower what the ship may cost (#2311)", "[sim][design_fill]") {
+    constexpr int kGovernment = 0x89F;
+    for (const auto& [government, hundredths] : {std::pair{0, 135}, std::pair{1, 125}, std::pair{2, 125}}) {
+        INFO("government " << government);
+        DesignState s = empire(12);
+        s.players.w8(0, kGovernment, government);
+        DesignEditor ship = ship_on(s, 3);
+        const int bare = ship.price();
+        for (int k = 0; k < kDesignPartSlots && ship.price() * 100 < bare * hundredths; ++k) {
+            ship.store_weapon(k, ship.weapon_choice(k, kSmallBomb));
+            while (ship.price() * 100 < bare * hundredths && ship.add_weapon(k)) {
+            }
+        }
+        REQUIRE(ship.price() * 100 >= bare * hundredths);
+        REQUIRE(ship.price() < bare + bare / 2);
+        REQUIRE(ship.any_weapon_fits());
+        const ShipFill done = fill_ship(ship, 0);
+        INFO(design_to_text(ship.spec()) << " costs " << ship.price() << ", bare " << bare);
+        CHECK(done.weapons > 0);
+        CHECK(ship.price() <= bare + bare / 2);
+    }
+}
+
+// The plan of a hull is drafted with the best shield; the player's ship may have none.
+TEST_CASE("fill a ship: without a shield it gets no system that only works with one (#2312)", "[sim][design_fill]") {
+    const auto of_shield = [](int id) { return id == 13 || id == 20 || id == 30; };
+    DesignState s = empire(18);
+    for (std::size_t id = 1; id < rules().design.special.size(); ++id) {
+        s.players.w8(0, kTechState + rules().design.special[id][0], 0);
+    }
+    for (const std::size_t id : {13U, 20U, 30U}) {
+        s.players.w8(0, kTechState + rules().design.special[id][0], 3);
+    }
+    int with = 0;
+    for (int theme = 0; theme < 7; ++theme) {
+        s.players.w8(0, 0x205, theme);
+        s.players.w8(0, 0x206, theme);
+        for (int hull = 2; hull <= kDesignLargestHull; ++hull) {
+            INFO("theme " << theme << ", hull " << hull);
+            DesignEditor bare = ship_on(s, hull);
+            bare.pick_shield(0);
+            fill_ship(bare, kRich);
+            CHECK(std::ranges::none_of(bare.spec().specials, of_shield));
+            DesignEditor shielded = ship_on(s, hull);
+            REQUIRE(shielded.shield_options().size() > 1);
+            shielded.pick_shield(shielded.shield_options().back().type);
+            fill_ship(shielded, kRich);
+            with += static_cast<int>(std::ranges::count_if(shielded.spec().specials, of_shield));
+        }
+    }
+    CHECK(with > 0);  // else the empire or the plan would not show the fault
+}

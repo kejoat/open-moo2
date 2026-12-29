@@ -316,11 +316,13 @@ bool holds(const DesignRules& rules, const DesignState& state, int player, int s
 class Filler {
 public:
     Filler(DesignEditor& ship, int most_cost) : ship_(ship) {
-        int bare = ship.price();
-        for (int k = 0; k < kSlots; ++k) {
-            bare -= ship.weapon_at(k) != 0 ? ship.weapon_load(k).first : 0;
-            bare -= ship.special_at(k) != 0 ? ship.special_load(k).first : 0;
+        // Priced as a ship of its own: a government's reduction is on the whole ship, not on the price of a part.
+        DesignEditor empty = ship;
+        for (int k = kSlots - 1; k >= 0; --k) {
+            empty.store_weapon(k, {});
+            empty.pick_special(k, 0);
         }
+        const int bare = empty.price();
         limit_ = std::max(most_cost, bare + bare / 2);
     }
 
@@ -448,7 +450,9 @@ private:
             if (ship_.special_at(slot) != 0) {
                 return;
             }
-            if (id == 0 || (id == kSystemWithoutShield && shield != 0)) {
+            // The plan has the best shield: what it chose for a shield does not go into a ship without one.
+            const bool wants_shield = std::ranges::find(kShieldOnly, id) != kShieldOnly.end();
+            if (id == 0 || (id == kSystemWithoutShield && shield != 0) || (wants_shield && shield == 0)) {
                 continue;
             }
             DesignEditor trial = ship_;

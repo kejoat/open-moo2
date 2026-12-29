@@ -167,7 +167,8 @@ with the screen's working copy of the design, and the remake gives the same pict
 something known still fits (H 383, 24, 26 for weapons, 384, 25, 27 for systems), dim otherwise. A hovered line or name pulses: its light
 colours move by -2..3.
 
-**Names.** The default name is text `race x 48 + hull class x 8 + (picture and 7)` of the ship name list (`SHIPNAME.LBX`). The picture
+**Names.** BUILD stores the name without the blanks at its ends ([`ship-design.md`](ship-design.md), "Store"); one default name of
+the ship name list ends in one, and the remake takes it the same way. The default name is text `race x 48 + hull class x 8 + (picture and 7)` of the ship name list (`SHIPNAME.LBX`). The picture
 arrows take the next default name, unless the player gave the design a name of his own: the program notices on every pass of the loop that
 the name differs from the stored one. This mark is reset only by a click on a size and when a box closes, **not when the screen is
 opened**: whoever leaves the screen with an own name finds that the arrows leave the name alone next time (a forgotten reset, kept in
