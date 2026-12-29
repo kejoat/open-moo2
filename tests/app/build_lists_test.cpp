@@ -147,7 +147,7 @@ TEST_CASE("build lists: on every colony of real games (needs MOO2_LBX_DIR)", "[a
             // Work on the planet that is done is neither ordered nor waits, also when it waited already (#2283).
             constexpr std::int16_t kSoil = 37;
             const auto worked = std::make_shared<save::SaveFile>(*session.save);
-            worked->planets[worked->colonies[*one].planet].unk16 |= 2;
+            worked->planets[worked->colonies[*one].planet].raw[16] |= 2;  // the turn state is made of the raw bytes
             const auto kept = std::exchange(session.save, worked);
             session.build_waits = {{.empire = static_cast<std::uint8_t>(viewer), .colony = *one, .items = {kSoil}}};
             app::bring_in_waiting(session);
