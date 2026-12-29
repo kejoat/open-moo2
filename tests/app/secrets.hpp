@@ -156,6 +156,7 @@ inline std::size_t give(const app::RulesOfGame& of_game, save::SaveFile& g, cons
     rules.rules = of_game;
     auto state = save::to_turn_state(g, "test");
     REQUIRE(state.has_value());
+    state->movement_shell.nebulae_asked = true;  // these sessions have no pictures
     const save::SaveFile before = g;
     std::size_t taken = 0;
     for (const sim::Command& order : orders) {

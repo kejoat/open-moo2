@@ -30,6 +30,9 @@ namespace openmoo2::app {
 // The nebulae's cells for the trip planner: whoever makes a turn state from a save and lets it plan, count or fly trips
 // calls it first. A flight of a state for which nobody did is an error in the log and fails the app's tests.
 [[nodiscard]] std::string fill_nebulae(const Session& session, sim::TurnState& state);
+// The same for a game that is not the session's yet; `true_place`: its fix.galaxy.nebula_mark.
+[[nodiscard]] std::string fill_nebulae_of(const Session& session, const save::SaveFile& game, bool true_place,
+                                          sim::TurnState& state);
 // Width and frame count of the explosion pictures by kind (the player's own graphics): the explosion draws of a turn's
 // battles depend on them (docs/re/tactical-ai.md section 9).
 [[nodiscard]] std::string fill_effect_pictures(const Session& session, sim::TurnState& state);
