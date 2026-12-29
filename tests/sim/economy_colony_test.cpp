@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "economy_support.hpp"
+#include "openmoo2/sim/colony_breakdown.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
