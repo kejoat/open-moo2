@@ -124,8 +124,12 @@ struct Words {
         : Words(session, package, run, run.variables, run.results.empty() ? nullptr : behind(session)) {
         if (run.results.empty()) {
             names.ruler = data_name(session, seat.ruler);
+            // An own race has the picture of `race`: the data's name of that people is shown as in a game (#2466).
+            const std::string& own = seat.race_name;
             names.player_race =
-                seat.race_name.empty() ? names.race(package.campaign.race) : data_name(session, seat.race_name);
+                own.empty()
+                    ? names.race(package.campaign.race)
+                    : data_name(session, natural_names(session) ? natural_name(own, package.campaign.race) : own);
         }
     }
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
