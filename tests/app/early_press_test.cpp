@@ -18,6 +18,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/platform/frame_tries.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -37,6 +38,7 @@ struct Run {
     bool classic = false;
     int slow = 0;
     int columns = 0;
+    int fails = 0;  // so often the picture with the sign does not reach the window
 };
 // The turns it ends, and the game after the last one.
 struct Played {
@@ -46,7 +48,7 @@ struct Played {
 
 // Runs the program with this script on a new game of one human, made of the synthetic data.
 Played play(const Run& how) {
-    const auto& [script, classic, slow, columns] = how;
+    const auto& [script, classic, slow, columns, fails] = how;
     const fs::path data = test::make_galaxy_data("openmoo2-early-press", true);
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
@@ -91,6 +93,7 @@ Played play(const Run& how) {
     o.save_to = content::to_utf8(data / "AFTER.GAM");  // written at the end of every turn
     o.test_slow_turn = slow;
     o.canvas_width = columns;
+    o.test_busy_fails = fails;
     o.busy_shot = content::to_utf8(data / "busy.png");
     fs::remove(data / "busy.png");
     REQUIRE(app::run(o) == 0);
@@ -134,7 +137,7 @@ TEST_CASE("Classic has no rest after a turn: every press on TURN ends one (#1504
     CHECK(turns_of("at 10 key t\nat 18 key t\nat 80 move 5 5\n", true) == 2);
 }
 
-// Slow and quick are far from the third of a second after which the sign comes, so a busy computer changes nothing.
+// Slow and quick are far from the half second after which the sign comes, so a busy computer changes nothing.
 TEST_CASE("a turn that takes longer gets a sign, and what is pressed meanwhile is not done (#2121)",
           "[app][turn][input-script]") {
     const std::string once = "at 10 key t\nat 80 move 5 5\n";
@@ -151,6 +154,16 @@ TEST_CASE("a turn that takes longer gets a sign, and what is pressed meanwhile i
     }
 }
 
+TEST_CASE("a sign that cannot be drawn ends neither the turn nor the program (#2121)", "[app][turn][input-script]") {
+    const std::string once = "at 10 key t\nat 80 move 5 5\n";
+    const Played quick = play({.script = once});
+    const Played slow =
+        play({.script = once, .slow = 900, .fails = static_cast<int>(platform::kFramePauses.size()) + 1});
+    CHECK(app::busy_signs_shown() == 0);
+    CHECK(slow.turns == 1);
+    CHECK((slow.game == quick.game));
+}
+
 TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the presses (#2121)",
           "[app][turn][input-script][classic]") {
     const Played quick = play({.script = "at 10 key t\nat 80 move 5 5\n", .classic = true});
@@ -158,7 +171,7 @@ TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the press
     CHECK(app::busy_signs_shown() == 0);
     CHECK(slow.turns == 1);
     CHECK((slow.game == quick.game));
-    CHECK(play({.script = "at 10 window_click 576 454\nat 10 key t\nat 80 move 5 5\n", .classic = true, .slow = 500})
+    CHECK(play({.script = "at 10 window_click 576 454\nat 10 key t\nat 80 move 5 5\n", .classic = true, .slow = 900})
               .turns == 2);
     CHECK(app::busy_signs_shown() == 0);
 }

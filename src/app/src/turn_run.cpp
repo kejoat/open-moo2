@@ -242,10 +242,12 @@ private:
             cv_.wait(lock, stands);
             return;
         }
-        const std::function<bool()> until_it_stands = [this, &stands] {
+        const std::function<TurnStands()> until_it_stands = [this, &stands] {
             std::unique_lock own(m_);
             cv_.wait(own, stands);
-            return state_ == State::done;
+            return state_ != State::done             ? TurnStands::paused
+                   : error_.empty() && lost_.empty() ? TurnStands::happened
+                                                     : TurnStands::failed;
         };
         for (std::chrono::milliseconds step = kBusySignAfter; !cv_.wait_for(lock, step, stands); step = kBusyStep) {
             lock.unlock();
@@ -639,7 +641,7 @@ private:
 
     Session& session_;
     // A copy of Session::while_turn_runs: read while the turn works on the session.
-    std::function<void(const std::function<bool()>&)> meanwhile_{};
+    std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
     std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;

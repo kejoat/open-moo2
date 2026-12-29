@@ -162,6 +162,13 @@ struct TurnRecord;     // what the player did in the turn that runs, for a save 
 struct SeatMemory;     // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 class Door;            // the computer that decides, for a person at another one (app/door.hpp)
 
+// How the turn's thread stands when somebody has waited for it (Session::while_turn_runs).
+enum class TurnStands : std::uint8_t {
+    paused,    // a battle, a question or the council waits for the player
+    happened,  // the turn is over, its game is in the session
+    failed,    // over, too, but something went wrong
+};
+
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
 // whole session.
 class SaveHeads;  // save_shelf.hpp
@@ -188,8 +195,9 @@ struct Session {
     bool window_rests = false;
     // While the turn's thread works longer than a moment: called by the screen thread again and again (#2121). It reads
     // nothing of the session, which the turn may be writing. `until_it_stands` waits for the next pause or the end of
-    // the turn and says whether it is over. Set by run() in the Remake; without it the wait is one long one.
-    std::function<void(const std::function<bool()>& until_it_stands)> while_turn_runs{};
+    // the turn and says which. No error may leave it, for the same reason. Set by run() in the Remake; without it the
+    // wait is one long one.
+    std::function<void(const std::function<TurnStands()>& until_it_stands)> while_turn_runs{};
     std::chrono::milliseconds test_turn_time{};  // --test-slow-turn: so much longer takes every turn
     bool turn_rests = false;  // a new turn: its map takes no TURN for as long (ScreenStack::rest_turn)
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
