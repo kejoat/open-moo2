@@ -706,11 +706,11 @@ TEST_CASE("computer plans: a spy defence above 100 does not draw the spies (#221
     CHECK(both[1] > 60);
 }
 
-// 250 spies of others make this empire about 250 times as tempting; the original's product begins again near 0.
+// 210 spies of others make this empire about 200 times as tempting; the original's product begins again near 0.
 TEST_CASE("computer plans: the weight of an empire full of spies does not begin again at 0 (#2215)",
           "[espionage][fixes]") {
-    const std::array<SpyTarget, 2> targets{SpyTarget{21, 2, 250}, SpyTarget{21, 2, 0}};
-    CHECK(groups_sent(false, targets, 204, 1)[0] < 20);
+    const std::array<SpyTarget, 2> targets{SpyTarget{1, 2, 210}, SpyTarget{1, 2, 0}};
+    CHECK(groups_sent(false, targets, 204, 1)[0] == 0);  // as its own routine
     CHECK(groups_sent(true, targets, 204, 1)[0] > 180);
     // Larger sums than the draw takes keep their share.
     const auto even = groups_sent(true, {SpyTarget{0, 1, 250}, SpyTarget{0, 1, 250}}, 204, 63);
