@@ -132,6 +132,9 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override {
+        return overlay_ ? overlay_->press_use(overlay_->in_frame(at), button) : PressUse::waits;
+    }
     void press_lost() override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return overlay_ ? std::vector<HeldButton>{} : std::vector{held_everywhere()};

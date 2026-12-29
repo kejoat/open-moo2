@@ -27,6 +27,10 @@ public:
     // The original asks for the button itself, there is no field that would sound.
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     Transition handle(const InputEvent& event) override;
+    // Classic: a film looks at the buttons itself (docs/re/videos.md).
+    [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const override {
+        return PressUse::own;
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
     void sound_device_came() override;
