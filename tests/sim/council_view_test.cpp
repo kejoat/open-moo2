@@ -106,6 +106,35 @@ TEST_CASE("council outcome: the human's choice decides when it tips the count; t
     CHECK(s.session == before.session);
 }
 
+// What the rules page says about an ally (#2309).
+TEST_CASE("council: an ally votes for their ally or for nobody, and surely when at war with the other candidate",
+          "[sim][council]") {
+    constexpr int kVoter = 3, kAlly = 1, kOther = 2, kAttitude = 0x617, kTreaty = 0x627, kLastVote = 0xE71;
+    const CouncilRules rules = classic_rules();
+    for (const bool war : {false, true}) {
+        CAPTURE(war);
+        int for_ally = 0, nobody = 0;
+        for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+            CouncilState s = world();
+            s.rng.set_seed(seed * 7919U);
+            s.players.w8(kVoter, kTreaty + kAlly, 2);
+            s.players.w8(kVoter, kAttitude + kOther, 60);  // also well disposed to the other one
+            s.players.w8(kVoter, kTreaty + kOther, war ? 4 : 0);
+            Council c(s, rules);
+            c.setup();
+            s.session = council_in_session;
+            s.tally = {0, 0};
+            c.ai_votes();
+            const int vote = s.players.u8(kVoter, kLastVote);
+            CHECK((vote == kAlly || vote == 0xFF));
+            for_ally += vote == kAlly ? 1 : 0;
+            nobody += vote == 0xFF ? 1 : 0;
+        }
+        CHECK(for_ally > 0);
+        CHECK((nobody > 0) == !war);
+    }
+}
+
 TEST_CASE("council ceremony: a different congratulation for every figure, drawn again while one is taken",
           "[sim][council][view]") {
     Rng rng(0x1234U);
