@@ -1394,6 +1394,11 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     }
     if (session.sidecar && save::game_mode(*save) == save::GameMode::hotseat) {
         save::read_before_orders(*save, session.sidecar->before_orders);
+        if (!session.sidecar->before_orders.empty()) {  // a recording can begin with this game (#1993)
+            auto noted = std::make_shared<save::SaveFile>(*as_read);
+            save::read_before_orders(*noted, session.sidecar->before_orders);
+            as_read = std::move(noted);
+        }
     }
     // as_read is in place only while the replay loads its recording; then the adjusted copy stays.
     session.in_game = true;

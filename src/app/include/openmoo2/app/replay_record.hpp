@@ -42,12 +42,13 @@ struct ReplayEntry {
         change,   // what the program changed by itself (marks of the screens)
         jobs,     // the job values the next order or turn begins with (#1028), where a player would have others
         program,  // another program goes on from here (#1102)
+        hidden,   // what the orders of the running turn hide from the others by now (#1993)
     };
     Kind kind = Kind::order;
     std::uint32_t stardate = 0;  // x 10, before the step
     std::uint32_t rng = 0;       // the generator after the step
     // order: the text. turn: nothing. taken, change: the patch. jobs: the values as text (job_memory.hpp). program: a
-    // ReplayPart.
+    // ReplayPart. hidden: the lines of save::before_orders_lines.
     ReplayBytes data{};
     // turn, taken
     std::uint16_t options = 0;  // the switches of the original's settings, one bit each
@@ -97,6 +98,10 @@ struct ReplayPart {
 };
 [[nodiscard]] ReplayBytes encode_replay_part(const ReplayPart& part);
 [[nodiscard]] std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data);
+// The lines of an entry `hidden`; none of any other entry. An image of a game does not hold them, so such an entry
+// stands behind a beginning, a part or a change that comes in the middle of a turn. A program that does not know the
+// kind takes the recording for damaged; so it is written only where somebody hides something.
+[[nodiscard]] std::vector<std::string> hidden_lines(const ReplayEntry& entry);
 
 // A recorded game: where it starts and what happened.
 struct ReplayRecord {
@@ -202,6 +207,7 @@ private:
     struct Longer {
         std::shared_ptr<const save::SaveFile> game{};
         ReplayEntry part{};
+        std::optional<ReplayEntry> hidden{};  // behind the part
     };
     [[nodiscard]] std::optional<Longer> lengthen(const Session& session, const save::SaveFile& anchor,
                                                  std::size_t image_size) const;
