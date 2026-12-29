@@ -2,25 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q146",
-			"when": "later",
-			"issue": 2457,
-			"title": "Network play: may Valve's library become part of the game, and with which encryption library?",
-			"asked": "2026-12-29",
-			"about": "You chose the library GameNetworkingSockets by Valve (S66), on condition that it is tried out and checked first. That is done, outside of the game. It works: two programs on one computer played whole games over it, also over a very bad line, and the game stayed exactly the same. We found no open security hole, its licence fits ours, and by itself it contacts nobody. One thing is missing: it encrypts, but it cannot prove who is at the other end. In our test a program between the two players could read everything. A small layer of our own closes that: the program makes a code word, the host reads it out, the other one types it in, and whoever does not know it sees only noise. This layer is a first version. A second reader found no fault in the method, but eleven things to repair before players use it, for example that nothing counts wrong words yet. That is being done now and does not depend on your answer. For the encryption a second library is needed, which you wanted to be asked about by name (S53).",
-			"points": [
-				{ "title": "The libraries", "rows": [{"label": "GameNetworkingSockets 1.6.1", "text": "github.com/ValveSoftware/GameNetworkingSockets, licence BSD-3. Four versions in 2026, in practice looked after by one person at Valve. Four known holes, all of 2020 and closed. It brings two helpers by Google: protobuf (BSD-3) and abseil (Apache-2.0)."}, {"label": "libsodium 1.0.22", "text": "github.com/jedisct1/libsodium, licence ISC. Looked after by one well-known person, three versions in 2026. One known hole in all its years, closed in the version we would take. Network play would need a processor with the instructions AES and AVX: nearly all since 2011, but some cheap ones (Pentium, Celeron) until about 2020 lack them. The rest of the game runs there as before."}, {"label": "OpenSSL 3.5", "text": "github.com/openssl/openssl, licence Apache-2.0. Looked after by a foundation. 76 holes published in 2026, by their titles none in the parts we would use. It lacks what a short code word needs."}] }
-			],
-			"options": [
-				{ "key": "A", "name": "Yes, with libsodium", "means": "Valve's library carries the messages, libsodium encrypts, and our code word proves who is there. The download grows by about 1 MB on Windows and 2 MB on Linux. A hole in one of them means a new version of the game within days." },
-				{ "key": "B", "name": "Yes, with OpenSSL", "means": "The way most others use the library. The download grows by about 2.5 MB on Windows and 4 MB on Linux, and there is more to keep up to date. It runs on every processor. A short code word that one can read out needs libsodium as well; without it the code would be long, about 26 letters, to be copied and pasted." },
-				{ "key": "C", "name": "Without Valve's library, only libsodium", "means": "We send the messages ourselves. Smallest, strangers have the least to attack, and it runs on every processor. But it is not built: our code would have to send again what is lost, also while the code word is checked, and to cope with messages that come twice or late. The way through home routers needs another library later." },
-				{ "key": "D", "name": "Not now", "means": "Nothing new comes into the game. Network play stops at what works inside one computer until you decide." }
-			],
-			"recommend": "A",
-			"why": "It is what you chose, and the trial shows that it works. libsodium is the smaller one with far fewer known holes, and it has the parts a short code word needs. The library stands behind a door of our own, so C stays possible later; that would be new work, but not in the game itself. Before players get it, the code word is repaired and read once more by somebody who did not write it."
-		},
-		{
 			"id": "Q141",
 			"when": "now",
 			"issue": 2426,
@@ -41,6 +22,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S189", "issue": 2457, "date": "2026-12-30", "title": "Network play: Valve's library with libsodium", "decision": "Valve's GameNetworkingSockets becomes part of the game, with libsodium as its encryption library.", "effect": "Network play sends its messages over Valve's library. libsodium encrypts them, and a code word that the host reads out proves who is at the other end. It becomes part of the game only when the repairs of the security check are done and read once more. Network play needs a processor with AES and AVX; the rest of the game runs everywhere as before." },
 		{ "id": "S188", "issue": 2426, "date": "2026-12-29", "title": "Which new boarding figures do you like?", "decision": "Boarding figures: you picked one of the new variants for each of the seven races; the other six stay as reworked.", "effect": "These are the boarding figures of the new pointer sets. They are not in the game yet." },
 		{ "id": "S187", "issue": 2455, "date": "2026-12-29", "title": "Network play: the host sees only its own battles", "decision": "A: a battle opens at the computer that opened the game only when a person sitting there takes part.", "effect": "All computers are treated alike; it is built this way in step 5 (#2455)." },
 		{ "id": "S186", "issue": 2455, "date": "2026-12-29", "title": "Network play: the host may play for somebody who is gone", "decision": "A: yes, after a question that says that the other empire will be seen.", "effect": "The button appears only when somebody is gone. The one who comes back gets the seat again and reads in which turns somebody played for them (#2455)." },
