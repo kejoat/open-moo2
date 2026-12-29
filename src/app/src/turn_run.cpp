@@ -801,6 +801,7 @@ bool only_tells(BattleQuestion::Kind kind) noexcept {
         case Kind::choice:
         case Kind::bombing:
         case Kind::monster:
+        case Kind::council:
             return false;
     }
     return false;
