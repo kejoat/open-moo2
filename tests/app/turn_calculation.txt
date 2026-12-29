@@ -1,7 +1,7 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 12
+number 15
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.better_shield
 recommended fix.ai.character_picks
@@ -70,6 +70,7 @@ recommended fix.design.tech_of_player_zero
 recommended fix.diplomacy.counter_overflow
 recommended fix.diplomacy.demand_dear_tech
 recommended fix.diplomacy.exchange_demanded_tech
+recommended fix.diplomacy.exchange_is_yes
 recommended fix.diplomacy.growth_after_350
 recommended fix.diplomacy.human_exchange_list
 recommended fix.diplomacy.joint_war_price
@@ -128,6 +129,7 @@ recommended fix.research.repair_tech_offer
 recommended fix.specials.claimed_system_keeps_planets
 recommended fix.turn.economy_step_first
 recommended fix.turn.order_of_people
+recommended fix.ui.artifact_technologies
 recommended fix.ui.battle_report_names
 recommended fix.ui.build_time
 recommended fix.ui.captured_label
@@ -246,6 +248,7 @@ none -fix.design.tech_of_player_zero
 none -fix.diplomacy.counter_overflow
 none -fix.diplomacy.demand_dear_tech
 none -fix.diplomacy.exchange_demanded_tech
+none -fix.diplomacy.exchange_is_yes
 none -fix.diplomacy.growth_after_350
 none -fix.diplomacy.human_exchange_list
 none -fix.diplomacy.joint_war_price
@@ -304,6 +307,7 @@ none -fix.research.repair_tech_offer
 none -fix.specials.claimed_system_keeps_planets
 none -fix.turn.economy_step_first
 none -fix.turn.order_of_people
+none -fix.ui.artifact_technologies
 none -fix.ui.battle_report_names
 none -fix.ui.build_time
 none -fix.ui.captured_label

@@ -107,6 +107,7 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_outdated_requests = on("fix.diplomacy.outdated_requests");
+    rules.fix_exchange_is_yes = on("fix.diplomacy.exchange_is_yes");
     rules.fix_only_own_goods = on("fix.diplomacy.only_own_goods");
     rules.fix_growth_after_350 = on("fix.diplomacy.growth_after_350");
     rules.fix_counter_overflow = on("fix.diplomacy.counter_overflow");
@@ -188,6 +189,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.invaders.fix_counts_less = on("fix.invaders.counts_less");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");
+    rules.small.fix_artifact_technologies = on("fix.ui.artifact_technologies");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     rules.council.as_early_as_usual = on("opt.council.as_early_as_usual");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());

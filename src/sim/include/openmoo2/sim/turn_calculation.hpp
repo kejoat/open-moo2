@@ -62,10 +62,12 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
+//  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
+//     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 12;
+inline constexpr std::uint32_t kTurnCalculation = 15;
 
 }  // namespace openmoo2::sim

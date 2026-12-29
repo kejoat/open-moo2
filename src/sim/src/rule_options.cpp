@@ -557,6 +557,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein Computergegner gibt dir eine Technologie, weil du sie gefordert hast. In derselben Audienz steht sie "
      "noch in der Tauschliste. Stimmst du zu, bekommt er deine Technologie und du nichts. Behoben: Die Zeile ist weg.",
      true},
+    {"fix.diplomacy.exchange_is_yes", F, false, true, "An accepted exchange counts as a yes",
+     "Ein angenommener Tausch zählt als Ja",
+     "1.31: when a computer player asks for a technology and you choose one of its own for it, it remembers a yes "
+     "only for the first line of the list. With any other line both technologies change hands, but it remembers a "
+     "refusal. Fix: every line is a yes. Your own exchanges with it get cheaper, but it votes for you less often in "
+     "the council, as after every yes.",
+     "1.31: Will ein Computergegner eine Technologie und du suchst dir dafür eine von seinen aus, merkt er sich nur "
+     "bei der ersten Zeile der Liste ein Ja. Bei jeder anderen wechseln beide Technologien den Besitzer, aber er "
+     "merkt sich eine Ablehnung. Behoben: Jede Zeile ist ein Ja. Tauschen mit ihm wird für dich billiger, aber im "
+     "Rat stimmt er seltener für dich, wie nach jedem Ja."},
     {"fix.diplomacy.growth_after_350", F, false, true, "Growth is still judged right after 350 turns",
      "Wachstum auch nach 350 Spielzügen richtig",
      "1.31: computer players make demands of a people that grows faster than theirs. After 350 turns they take the "
@@ -1006,6 +1016,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "hat oder etwas gefragt wurde, ob manche Zufallsereignisse kommen und welchen Stern sie treffen, und alles "
      "spätere "
      "Glück davon, wer zuerst die Nachrichten sieht. Behoben: Beides zählt nicht. Bei einem Spieler ohne Wirkung."},
+    {"fix.ui.artifact_technologies", F, false, true, "Artifacts name every technology",
+     "Artefakte nennen jede Technologie",
+     "1.31: a find of ancient artifacts can give two technologies. If only one is left for you, you get it, but no "
+     "report says so. Fix: the report names it. Display only.",
+     "1.31: Ein Fund alter Artefakte kann zwei Technologien bringen. Ist nur noch eine für dich übrig, bekommst du "
+     "sie, aber kein Bericht sagt es. Behoben: Der Bericht nennt sie. Nur Anzeige."},
     {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report", "Monsternamen im Kampfbericht",
      "1.31: the report of a computed battle names monsters and invaders in English in every language. Fix: the names "
      "of the game's language. No effect with English game data.",
