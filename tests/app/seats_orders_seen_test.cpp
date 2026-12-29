@@ -102,6 +102,7 @@ TEST_CASE("seats: the next person's map does not show where the ships of the one
     REQUIRE(save::game_mode(*game) == save::GameMode::hotseat);
     auto state = save::to_turn_state(*game, "test");
     REQUIRE(state.has_value());
+    state->movement_shell.nebulae_asked = true;  // the length of a trip does not matter here
     const sim::TurnRules rules = test::turn_rules();
     // They have met; two warships of the second one stand at the home of the first one, where he sees them.
     const int theirs = home_of(*state, 0), own = home_of(*state, 1);
@@ -162,6 +163,7 @@ TEST_CASE("seats: the demands of a talk do not tell that the other one has sent 
     REQUIRE(game.has_value());
     auto state = save::to_turn_state(*game, "test");
     REQUIRE(state.has_value());
+    state->movement_shell.nebulae_asked = true;  // the length of a trip does not matter here
     const sim::TurnRules rules = test::turn_rules();
     const int theirs = home_of(*state, 0), own = home_of(*state, 1);
     state->players.w8(0, kMet + 1, 1);
@@ -213,6 +215,7 @@ TEST_CASE("seats: the goal of a fleet in flight that still takes orders is not s
     REQUIRE(save::game_mode(*game) == save::GameMode::hotseat);
     auto state = save::to_turn_state(*game, "test");
     REQUIRE(state.has_value());
+    state->movement_shell.nebulae_asked = true;  // the length of a trip does not matter here
     const sim::TurnRules rules = test::turn_rules();
     // They have met; two warships of the second one stand at the home of the first one, where he sees them.
     const int theirs = home_of(*state, 0), own = home_of(*state, 1);

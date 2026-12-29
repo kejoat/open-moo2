@@ -46,7 +46,7 @@ CommandResult refuse(CommandRefusal why, std::string message) {
 }
 
 // The travel times of the other empires' fleets (0x10041C).
-void fleet_etas(TurnState& ts, EconomyState& st, const TurnRules& rules, int owner) {
+void fleet_etas(TurnState& ts, EconomyState& st, const TurnRules& rules, int owner, bool jumps_too) {
     MovementState& m = ts.movement_shell;
     m.num_ships = st.num_ships;
     m.num_stars = ts.num_stars;
@@ -63,7 +63,7 @@ void fleet_etas(TurnState& ts, EconomyState& st, const TurnRules& rules, int own
     };
     lend();
     m.take_stars(st.stars);
-    (void)Movement(m, rules.movement, rules.leaders).recompute_etas(owner);
+    (void)Movement(m, rules.movement, rules.leaders).recompute_etas(owner, jumps_too);
     lend();
     m.effects.clear();
 }
@@ -94,7 +94,7 @@ CommandResult sell_building(TurnState& ts, EconomyState& st, const TurnRules& ru
                                        .leaders = &rules.leaders};
     ColonyAttackEnv env;
     env.colony_calculation = [&ai](int colony) { ai.colony_calculation(colony); };
-    env.recompute_etas = [&](int owner) { fleet_etas(ts, st, rules, owner); };
+    env.recompute_etas = [&](int owner, bool jumps_too) { fleet_etas(ts, st, rules, owner, jumps_too); };
     // The pop limit check after some buildings shuffles the colonists. The original's screen runs on a generator state
     // of its own and puts the game's back when it closes, so the sale never moves the game's draws.
     const auto generator = st.rng;

@@ -821,6 +821,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "dort siedeln darfst; das andere darf nicht landen, obwohl es einen Platz hat. Hat das erste gesiedelt, weiß das "
      "zweite nicht mehr, zu welchem Planeten du es geschickt hast. Behoben: Jedes landet, wo es kann, und kennt seinen "
      "Planeten noch."},
+    {"fix.fleets.turns_after_lost_colony", F, false, true, "Right number of turns after a colony is destroyed",
+     "Richtige Zahl der Spielzüge nach der Zerstörung einer Kolonie",
+     "1.31: a building of a colony can slow the ships of others near its star. When the colony is destroyed, fleets on "
+     "their way there fly at full speed again but still show the old, higher number of turns. Fix: the turns are "
+     "counted again at once.",
+     "1.31: Ein Gebäude einer Kolonie kann fremde Schiffe nahe bei ihrem Stern bremsen. Wird die Kolonie zerstört, "
+     "fliegen Flotten auf dem Weg dorthin wieder mit voller Geschwindigkeit, zeigen aber weiter die alte, höhere Zahl "
+     "der Spielzüge. Behoben: Die Spielzüge werden sofort neu gezählt."},
     {"fix.galaxy.generator_quirks", F, false, true, "Faults of the galaxy generator", "Fehler des Galaxiegenerators",
      "1.31: the world that should feed one home can lie near another, full galaxies lose the wrong planet, and "
      "monsters stand closer together on larger maps. Fix: all three are right. There are as many monsters as before, "

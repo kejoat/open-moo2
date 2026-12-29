@@ -332,6 +332,7 @@ Expected<sim::CommandResult, SaveError> preview_command(const SaveFile& save, co
     if (!state) {
         return Unexpected<SaveError>{state.error()};
     }
+    state->movement_shell.nebulae_asked = true;  // only the answer counts, not the trips of this copy
     return sim::apply_command(*state, rules, command);
 }
 
