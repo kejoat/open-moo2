@@ -204,6 +204,36 @@ TEST_CASE("campaign talks: at most six answers with 40 lines of reply each", "[c
     CHECK_FALSE(read_campaign(many(4, 41)).campaign.has_value());
 }
 
+TEST_CASE("campaign talks: the answers of one map have at most 2000 effects together", "[campaign][authors]") {
+    // A chain of scenes with six answers of 64 effects each; every map that shows the first one holds them all.
+    const auto chain = [](std::size_t length) {
+        std::string effects, scenes;
+        for (std::size_t i = 0; i < 64; ++i) {
+            effects += std::string{i == 0 ? "" : ","} + R"({"do":"add","variable":"trust","value":1})";
+        }
+        for (std::size_t n = 0; n < length; ++n) {
+            scenes += R"(, { "id": "s)" + std::to_string(n) + R"(", "talk": [{ "text": "plain.one" }], "answers": [)";
+            for (std::size_t a = 0; a < 6; ++a) {
+                scenes += std::string{a == 0 ? "" : ","} + R"({"id":"a)" + std::to_string(a) +
+                          R"(","text":"plain.yes","then":[)" + effects + "]" +
+                          (a == 0 && n + 1 < length ? R"(,"to":"s)" + std::to_string(n + 1) + "\"" : std::string{}) +
+                          "}";
+            }
+            scenes += "] }";
+        }
+        std::string json = with(talks(), "\"again\": true }] }],", "\"again\": true }] }" + scenes + "],");
+        return with(std::move(json), R"({ "do": "scene", "scene": "offer" })",
+                    R"({ "do": "scene", "scene": "offer" }, { "do": "scene", "scene": "s0" })");
+    };
+    CHECK(read(chain(5)).station("first")->map.answer_effects.size() <= kMaxAnswerEffects);
+    const ReadResult r = read_campaign(chain(6));
+    CHECK_FALSE(r.campaign.has_value());
+    const std::string told = sentences_of(r.problems);
+    INFO(told);
+    CHECK(told.find("more than 2000 effects") != std::string::npos);
+    CHECK(sentences_of(r.problems, true).find("mehr als 2000 Wirkungen") != std::string::npos);
+}
+
 TEST_CASE("campaign talks: every word is looked for, and {date} only where there is one", "[campaign]") {
     PackageFiles files = test::small_files(with(talks(), "[\"en\", \"de\"]", "[\"en\"]"));
     auto package = open_package(files);
