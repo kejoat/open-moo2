@@ -534,16 +534,19 @@ void ScreenStack::pass_on(const InputEvent& event) {
         apply(screens_.back()->handle(e));
         return;
     }
+    const bool button_event = e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::mouse_up;
+    if (original() && button_event && e.button == MouseButton::middle) {
+        return;  // the original does not know it (docs/re/input-fields.md, #2437)
+    }
     // The help areas come before everything else a right click does (docs/re/help-areas.md).
     // Not during a drag: the box would get the release of the left button, and the screen would go on dragging.
     const bool dragging = slide_ && screens_.back()->drag_from(*slide_);
-    // Remake: another button pressed while one is held takes neither that click away nor ends a drag; its release is
-    // dropped with it.
-    if (e.button != MouseButton::left && !original() &&
-        (e.type == InputEvent::Type::mouse_down || e.type == InputEvent::Type::mouse_up)) {
+    // Another button pressed while one is held takes neither that click away nor ends a drag; its release is dropped
+    // with it (Classic: seen in the original on a star and on GAME, #2437).
+    if (e.button != MouseButton::left && button_event) {
         bool& dropped = dropped_.at(static_cast<std::size_t>(e.button));
         if (e.type == InputEvent::Type::mouse_down) {
-            dropped = holding_ || dragging;
+            dropped = holding_ || (original() ? slide_.has_value() : dragging);
             if (dropped) {
                 return;
             }
@@ -555,6 +558,9 @@ void ScreenStack::pass_on(const InputEvent& event) {
         if (open_help(e.pos)) {
             return;
         }
+    }
+    if (original() && button_event && e.button == MouseButton::right && right_waits(e)) {
+        return;
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
@@ -580,6 +586,7 @@ void ScreenStack::pass_on(const InputEvent& event) {
             fields_at_press_ = button_fields();
             held_from_ = pointer_;
             slide_screen_ = screens_.back().get();
+            on_bar_ = original() && !holding_ && screens_.back()->press_use(e.pos, e.button) == PressUse::follows;
         }
         if (holding_) {
             held_field_ = pressed->button.field;
@@ -619,6 +626,8 @@ void ScreenStack::pass_on(const InputEvent& event) {
             }
         }
         return;
+    } else if (e.type == InputEvent::Type::mouse_move && takes_bar(e)) {
+        return;
     } else if (e.type == InputEvent::Type::mouse_move && holding_) {
         note_kept();
         if (const auto from = button_at(held_from_); from && from->button.still) {
@@ -643,6 +652,38 @@ void ScreenStack::pass_on(const InputEvent& event) {
         const MarkFields fields = top->mark_fields();
         by_keys_ = fields.places.empty() && fields.chosen;
     }
+}
+
+bool ScreenStack::takes_bar(const InputEvent& moved) {
+    if (!original() || on_bar_ || !(holding_ || slide_) || slide_screen_ != screens_.back().get() ||
+        screens_.back()->press_use(moved.pos, MouseButton::left) != PressUse::follows) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': the held button takes hold of a bar", screens_.back()->name());
+    on_bar_ = true;
+    holding_ = false;
+    kept_.reset();
+    slide_ = moved.pos;
+    InputEvent press = moved;
+    press.type = InputEvent::Type::mouse_down;
+    press.button = MouseButton::left;
+    apply(screens_.back()->handle(press));
+    return true;
+}
+
+bool ScreenStack::right_waits(const InputEvent& event) {
+    const Screen* const top = screens_.back().get();
+    if (event.type == InputEvent::Type::mouse_down) {
+        right_from_ = top->press_use(event.pos, MouseButton::right) == PressUse::waits ? top : nullptr;
+        return right_from_ != nullptr;
+    }
+    if (std::exchange(right_from_, nullptr) != top) {
+        return false;
+    }
+    if (top->press_use(event.pos, MouseButton::right) == PressUse::waits) {
+        click_at_pointer(event);
+    }
+    return true;
 }
 
 std::optional<ScreenStack::Asked> ScreenStack::asked_now() const {
@@ -924,6 +965,8 @@ void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     holding_ = false;
     kept_.reset();
     slide_.reset();
+    right_from_ = nullptr;
+    on_bar_ = false;
     swallow_release_ = false;
     follow_mark();
 }
@@ -1023,7 +1066,13 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
     // Beside a live box the buttons of the screen below still work (the box passes the click on).
     if (const auto live = top.live_box();
         live && screens_.size() > 1 && !live->box.contains(top.in_frame(at)) && !top.takes_beside(top.in_frame(at))) {
-        return search(*screens_[screens_.size() - 2]);
+        if (auto below = search(*screens_[screens_.size() - 2])) {
+            return below;
+        }
+    }
+    // Classic: every other place is a field as well, as in the original (#2437).
+    if (original() && top.press_use(top.in_frame(at), MouseButton::left) == PressUse::waits) {
+        return Held{&top, held_everywhere()};
     }
     return std::nullopt;
 }
@@ -1040,7 +1089,7 @@ std::vector<render::Rect> ScreenStack::button_fields() const {
     if (top.live_box() && screens_.size() > 1) {
         add(*screens_[screens_.size() - 2]);
     }
-    if (access_look().large_boxes && top.inner_box()) {
+    if (original() || (access_look().large_boxes && top.inner_box())) {
         out.push_back(held_everywhere().field);
     }
     return out;
