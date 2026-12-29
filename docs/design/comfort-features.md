@@ -178,6 +178,7 @@ enemy come closer first, but with ten ships it takes ten presses, one after each
   Then the next one waits for the player as always. No ship loses its turn.
 - They are the original's own orders, given one by one: no new rule, no random number, and a battle that is saved holds
   nothing else. A new round starts without the wish.
+- With two people at one computer each presses it for their own ships; the wish of the other one stays (#2191).
 - **Without ship initiative** (the default) one side's turn comes after the other's, so there is nobody to wait for: no order is
   given and a line says that it needs ship initiative. The same when every enemy ship has acted.
 - **Off at first** (decision S132, 2026-12-25; on since S87 before), a switch on the page Gameplay, like "run turns". A settings file keeps what it
