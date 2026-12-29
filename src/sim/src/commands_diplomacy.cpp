@@ -958,17 +958,20 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
                 break;
             case 2: {
                 const auto list = dip.tech_offer_list(other, h, 0, kTechMax, true);
-                if (std::ranges::none_of(list, [&](const auto& e) { return e.first == static_cast<int>(o.amount); })) {
+                const auto line =
+                    std::ranges::find(list, static_cast<int>(o.amount), [](const auto& e) { return e.first; });
+                if (line == list.end()) {
                     return refuse(CommandRefusal::not_possible,
                                   std::format("technology {} is not on the list empire {} may give to empire {}",
                                               o.amount, h, other));
                 }
+                const bool small = dip.small_technology(other, line->second);  // before the empire has it
                 dip.gain_tech(other, o.amount);
                 loan.gained(rules, dip);
                 out.reply = 0xA1;
                 if (!human) {
-                    out.reply = dip.gift_thanks(h, other, 3, o.amount);
-                    dip.remember_gift(other, h, true);
+                    out.reply = dip.gift_thanks(h, other, 3, o.amount, 0, small);
+                    dip.remember_gift(other, h, true, small);
                     rebuild_exchange_lines(dip, h, other, out);
                 }
                 break;
@@ -1041,13 +1044,17 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
             out.reply = static_cast<std::int32_t>(message);
         } else {
             const auto gives = dip.tech_offer_list(other, h, 0, kTechMax, false);
-            if (o.give != 1 &&
-                std::ranges::none_of(gives, [&](const auto& e) { return e.first == static_cast<int>(o.give); })) {
+            const auto given =
+                std::ranges::find(gives, static_cast<int>(o.give), [](const auto& e) { return e.first; });
+            if (o.give != 1 && given == gives.end()) {
                 return refuse(
                     CommandRefusal::not_possible,
                     std::format("technology {} is not one empire {} may give to empire {}", o.give, h, other));
             }
-            dip.relation_event(12, h, other, 0);
+            // The empire likes an exchange, a small technology less (opt.diplomacy.small_technologies_less).
+            constexpr int kPleased = 12;
+            const bool small = dip.small_technology(other, given != gives.end() ? given->second : 0);
+            dip.relation_event(small ? kPleased / kSmallTechnologyShare : kPleased, h, other, 0);
             dip.gain_tech(h, o.take);
             loan.gained(rules, dip);
             dip.gain_tech(other, o.give);
