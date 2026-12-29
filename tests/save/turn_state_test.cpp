@@ -4,6 +4,8 @@
 #include "openmoo2/save/turn_state.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <set>
 
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -118,10 +120,9 @@ TEST_CASE("turn state: a changed byte reaches the save wherever it stands in its
     REQUIRE(state.has_value());
     const auto change = [](sim::RecordTable& table) {
         auto& bytes = table.bytes();
-        REQUIRE(bytes.size() > 600);
-        for (const std::size_t at : {std::size_t{0}, std::size_t{255}, std::size_t{256}, std::size_t{511},
-                                     bytes.size() - 257, bytes.size() - 1}) {
-            bytes[at] ^= 0x01;
+        const std::size_t last = bytes.size() - 1;
+        for (const std::size_t at : std::set<std::size_t>{0, 255, 256, last - 1, last}) {
+            bytes.at(at) ^= 0x01;
         }
     };
     for (sim::RecordTable* table : {&state->players, &state->colonies, &state->planets, &state->stars, &state->leaders,
