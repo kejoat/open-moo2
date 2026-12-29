@@ -99,8 +99,6 @@ struct TurnSmallRules {
     bool fix_settler_job_check = false;
     // fix.ui.points_after_landing: the empire's sums are made again without the ship that founded (#774).
     bool fix_points_after_landing = false;
-    // opt.ui.refit_price_shown: the choice of a design for a refit names its price (#776).
-    bool refit_price_shown = false;
     // fix.design.refit_condition: REFIT needs what a small warship needs, not a second field (#782).
     bool fix_refit_condition = false;
     // fix.design.refit_value: a finished refit is valued with the technologies of the ship's owner. The original asks
