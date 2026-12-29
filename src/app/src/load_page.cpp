@@ -63,9 +63,16 @@ public:
 
     [[nodiscard]] bool changed() override {
         const std::uint32_t now = shelf_.steps(), folder_now = folder_errand_.steps();
-        const bool more = now != shelf_seen_ || folder_now != folder_seen_;
+        bool more = now != shelf_seen_ || folder_now != folder_seen_;
         shelf_seen_ = now;
         folder_seen_ = folder_now;
+        if (spoken_ != session_.language) {  // chosen with F10 over this page (#2240)
+            spoken_ = session_.language;
+            for (std::size_t i = 0; i < lines_.size(); ++i) {
+                lines_[i] = line_of(found_[i]);
+            }
+            more = true;
+        }
         return more;
     }
 
@@ -88,8 +95,10 @@ public:
                           codes(count_words(others_.size()))};
             rest.saves = others_.size();
         }
-        out.note = !done_ || trouble_ != Shelf::Trouble::none || too_long_ != 0 || out.games.empty()
-                       ? saves_note()
+        out.note = !done_ || trouble_ != Shelf::Trouble::none || too_long_ != 0 || out.games.empty() ? saves_note()
+                   : games_.empty() ? words("No playthrough found", "Keine Partie gefunden")
+                   : games_.size() == 1
+                       ? words("1 playthrough found", "1 Partie gefunden")
                        : std::format("{} {}", games_.size(), words("playthroughs found", "Partien gefunden"));
         return out;
     }
@@ -522,9 +531,12 @@ private:
 
     [[nodiscard]] std::string saves_note() const {
         // Over lines only a short sentence has room: the folder of one of the two places is too long, not all of them.
-        if (trouble_ == Shelf::Trouble::too_long && !found_.empty()) {
-            return words("Not all saves are shown: a path is too long.",
-                         "Nicht alle Spielstände sind da: Ein Pfad ist zu lang.");
+        if (trouble_ != Shelf::Trouble::none && files_ > 0) {
+            return trouble_ == Shelf::Trouble::too_long
+                       ? words("Not all saves are shown: a path is too long.",
+                               "Nicht alle Spielstände sind da: Ein Pfad ist zu lang.")
+                       : words("Not all saves are shown: a folder cannot be opened.",
+                               "Nicht alle Spielstände sind da: Ein Ordner lässt sich nicht öffnen.");
         }
         if (trouble_ != Shelf::Trouble::none) {
             return trouble_note(trouble_);
@@ -561,8 +573,12 @@ private:
     // ---- folders ----
 
     void look_into(const fs::path& folder, bool nearest) {
-        browsed_ = folder;
-        folder_errand_ = folder.empty() ? Errand<FolderContent>{} : read_folder(folder, nearest);
+        // Without a point or a stroke at its end, else the folder above it would be itself (#2243); a drive keeps it.
+        browsed_ = std::ranges::find(folder, fs::path{".."}) == folder.end() ? folder.lexically_normal() : folder;
+        if (!browsed_.has_filename() && browsed_.has_relative_path()) {
+            browsed_ = browsed_.parent_path();
+        }
+        folder_errand_ = browsed_.empty() ? Errand<FolderContent>{} : read_folder(browsed_, nearest);
         settle(folder_errand_);
         folder_seen_ = folder_errand_.steps();
     }
@@ -600,6 +616,7 @@ private:
 
     const Options& options_;
     Session& session_;
+    Language spoken_ = session_.language;  // of lines_
     bool several_;
     bool over_menu_;
     bool at_once_;

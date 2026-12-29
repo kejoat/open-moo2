@@ -140,6 +140,12 @@ void cut_to_row(const Session& session, std::string& name) {
 
 ui::SaveRow save_row(const Session& session, const SaveSlot& slot) {
     ui::SaveRow row;
+    // The original's words count the slot; a file that stands in none has 0 (#2241).
+    const auto name = [&] {
+        return !slot.name.empty() ? slot.name
+               : slot.number > 0  ? h_text(session, kHUnnamed, slot.number)
+                                  : own_text(session, "Saved game without a name", "Spielstand ohne Namen");
+    };
     if (slot.state == SlotState::empty) {
         return row;
     }
@@ -148,12 +154,12 @@ ui::SaveRow save_row(const Session& session, const SaveSlot& slot) {
         row.name = kDamagedMark;
         row.stardate = kDamagedMark;
         if (needs_rules(session, slot)) {
-            row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+            row.name = name();
             row.stardate = own_text(session, "needs other rules", "braucht andere Regeln");
         }
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
-        row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+        row.name = name();
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
         row.stardate =

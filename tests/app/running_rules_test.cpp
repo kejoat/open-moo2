@@ -36,6 +36,7 @@
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -315,11 +316,32 @@ TEST_CASE("running rules: without a copy nothing changes (#1094)", "[app][rules]
     const Ids rules = s.sidecar->options;
     const auto before = s.save;
     s.save_dir.clear();
-    CHECK_FALSE(app::change_running_rules(s, turned(rules, "fix.ui.spy_points")).empty());
-    // A file stands where the folder should be.
-    s.save_dir = g.root.parent_path() / "no-folder";
-    std::ofstream(s.save_dir) << "x";
-    CHECK_FALSE(app::change_running_rules(s, turned(rules, "fix.ui.spy_points")).empty());
+    const fs::path file = g.root.parent_path() / "no-folder", full = g.root.parent_path() / "full";
+    std::ofstream(file) << "x";
+    // The player reads the sentences of every other save, nothing of the system (#2239).
+    const auto refused = [&](const std::string& english, const std::string& german) {
+        for (const Language language : {Language::english, Language::german}) {
+            s.language = language;
+            const std::string told = app::change_running_rules(s, turned(rules, "fix.ui.spy_points"));
+            INFO(told);
+            CHECK(told.starts_with(language == Language::german ? "Das Spiel konnte nicht gespeichert werden"
+                                                                : "The game could not be saved"));
+            CHECK(told.find(language == Language::german ? german : english) != std::string::npos);
+            for (const char* technical : {"cannot create", "cannot write", "no free number", "read back"}) {
+                CHECK(told.find(technical) == std::string::npos);
+            }
+        }
+        s.language = Language::english;
+    };
+    refused("there is no save folder", "keinen Ordner");
+    s.save_dir = file;  // a file stands where the folder should be
+    refused("the save folder cannot be reached", "nicht erreichbar");
+    s.save_dir = full;
+    {
+        const DiskFullAfter disk(100);
+        refused("Perhaps the disk is full, or KEPT1.omsave is", "Datenträger voll, oder KEPT1.omsave ist");
+    }
+    CHECK(fs::is_empty(full));
     CHECK(s.sidecar->options == rules);
     CHECK(s.save == before);
 }
