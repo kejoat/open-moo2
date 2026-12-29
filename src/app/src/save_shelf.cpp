@@ -412,6 +412,15 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
             if (room.dropped()) {
                 return;
             }
+            // The original's folder can be listed and a slot in it too long to be opened (#2150); the other places
+            // have counted theirs already.
+            if (path_too_long(w.file, kShortFilePath)) {
+                room.change([](Shelf& s) {
+                    --s.files;
+                    ++s.too_long;
+                });
+                continue;
+            }
             if (std::ranges::find(gone, w.file.parent_path()) != gone.end()) {
                 room.change([](Shelf& s) { --s.files; });
                 continue;
