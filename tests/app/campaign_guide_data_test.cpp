@@ -375,3 +375,37 @@ TEST_CASE("tutorial: it is played to its end with keys alone (#1412, needs MOO2_
     CHECK(play.over());
     CHECK(won);
 }
+
+TEST_CASE("tutorial: it speaks on the start screens after another campaign was left by NEW GAME (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("tutorial-after-campaign");
+    fs::create_directories(root / "saves");
+    Play play(dir, root, 0, 0);
+    play.options.campaign_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
+    // NEW GAME and CANCEL leave a campaign that may be saved where it was: its game stays in the session (#2274).
+    auto left = std::make_shared<app::CampaignGame>();
+    REQUIRE(play.session.campaign_start);
+    left->package = play.session.campaign_start->package;
+    play.session.campaign = left;
+    play.session.campaign_start.reset();
+    const auto go = [&play](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            play.stack.tick();
+            play.guide->tick();
+            play.stack.draw(play.surface);
+        }
+    };
+    auto menu = app::open_main_menu(play.options, play.session);
+    REQUIRE(menu.has_value());
+    play.stack.request(ui::Transition::restart(std::move(*menu)));
+    play.stack.request(app::open_tutorial(play.options, play.session));
+    go(100);
+    CHECK(play.stack.top()->name() == "new-game-options");
+    CHECK_FALSE(play.session.campaign);
+    CHECK(play.guide->running());
+    CHECK(play.guide->step() == 0);
+}

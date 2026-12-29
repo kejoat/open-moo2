@@ -91,6 +91,7 @@ public:
         if (!screen) {
             return Unexpected<std::string>{screen.error()};
         }
+        session_.campaign.reset();   // of a game that was left for a new one: the guide would follow that one (#2274)
         if (c().new_game_screens) {  // else a guide of the first map begins on the map
             session_.campaign_start =
                 std::make_shared<const CampaignStart>(CampaignStart{.package = settled_, .run = run_});
