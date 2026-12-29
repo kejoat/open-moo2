@@ -337,6 +337,8 @@ private:
     void notify_allies(I other, I subj, I x1);
     void lower_reputation(int a, int b, I amount);
     void broken_pact_penalty(int a, int b, I old, I small, I big, I code, EndedBy by);
+    // With the repair: everybody else who knows `a` or `b` trusts `breaker` less (#1759, #2458).
+    void others_trust_less(int a, int b, int breaker);
     // Whether the attitude falls when an agreement ends. It is one value for both sides, so with
     // fix.diplomacy.treaty_end_penalty it falls only where it is the feeling of the one who was left alone: a computer
     // empire that a person has left. Else the one who was left would be disliked for it, too.

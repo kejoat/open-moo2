@@ -447,15 +447,22 @@ void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code,
         }
         set8(b, kAttTarget, a, u8(a, kAttTarget, b));
         set8(a, kV747, b, code);
+        if (repaired) {
+            others_trust_less(a, b, breaker);
+            return;
+        }
         for (int k = 0; k < n(); ++k) {
-            if (k == a || k == b) {
-                continue;
-            }
-            if (!repaired) {
+            if (k != a && k != b) {
                 lower_reputation(a, k, 5);
-            } else if (u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
-                lower_reputation(k, breaker, 5);
             }
+        }
+    }
+}
+
+void Diplomacy::others_trust_less(int a, int b, int breaker) {
+    for (int k = 0; k < n(); ++k) {
+        if (k != a && k != b && u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
+            lower_reputation(k, breaker, 5);
         }
     }
 }
@@ -520,10 +527,12 @@ void Diplomacy::end_tribute(int a, int b, EndedBy by) {
     set8(a, kV7E4, b, 0);
     set8(b, kV7E4, a, 0);
     if (r_.fix_treaty_end_penalty && s8(u8(b, kTreaty, a)) < 4 && (old > 0 || other_paid)) {
-        // Whoever was left holds it against whoever ended it, whichever of the two has paid (#1759).
+        // Whoever was left holds it against whoever ended it, whichever of the two has paid (#1759), and all who know
+        // one of the two do as after trade and research (S165, #2458).
         const int breaker = by == EndedBy::first ? a : b;
         const int left = by == EndedBy::first ? b : a;
         lower_reputation(left, breaker, u8(left, kPers) == 4 ? 20 : 10);
+        others_trust_less(a, b, breaker);
     }
     if (s8(u8(b, kTreaty, a)) < 4 && old > 0) {
         if (!r_.fix_treaty_end_penalty) {
