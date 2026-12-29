@@ -2756,7 +2756,7 @@
 			"group": "fleets",
 			"title": {
 				"en": "Right number of turns after a colony is destroyed",
-				"de": "Richtige Zahl der Spielzüge nach der Zerstörung einer Kolonie"
+				"de": "Richtige Zahl der Züge nach der Zerstörung einer Kolonie"
 			},
 			"sees": {
 				"en": "A fleet on its way to a star shows more turns than it needs and arrives earlier than shown.",
