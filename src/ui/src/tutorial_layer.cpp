@@ -602,6 +602,9 @@ void TutorialLayer::draw_marks(Surface& surface, bool on_boxes) const {
     }
     NativePainter painter(surface, art_->palette, art_->fonts.get());
     for (const TutorialMark* mark : here) {
+        if (mark->kind == TutorialMarkKind::star) {
+            draw_star_ring(painter, mark->place);
+        }
         draw_tutorial_mark(painter, marks_.get(), *mark, ticks_);
     }
 }
