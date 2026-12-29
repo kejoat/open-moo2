@@ -152,7 +152,9 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
             in.hull_names.push_back(k < (*tech)->size() ? (**tech)[k] : std::string{});
         }
-        in.colony_ship_name = (*tech)->size() > 124 ? (**tech)[124] : std::string{};
+        const auto support = assets.support_ship_names();
+        REQUIRE(support.has_value());
+        in.colony_ship_name = support->colony;
         const auto scout = assets.language_message("KENTEXT1.LBX", 4);
         REQUIRE(scout.has_value());
         in.scout_name = *scout;

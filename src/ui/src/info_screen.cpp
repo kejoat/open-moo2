@@ -822,7 +822,12 @@ Transition InfoScreen::handle(const InputEvent& event) {
         if (kReturnField.contains({event.pos.x - state_.places.extra(), event.pos.y - state_.places.down()})) {
             return leave();
         }
-        return click(event.pos);
+        const bool was_open = info::opened_row(state_).has_value();
+        Transition next = click(event.pos);
+        if (event.by_mark && !was_open && state_.page == InfoPage::reference && state_.category >= 0) {
+            state_.chosen_entry = 0;  // a key opened it: no pointer rests on an entry (#2424)
+        }
+        return next;
     }
     return Transition::stay();
 }

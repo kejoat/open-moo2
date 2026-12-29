@@ -66,8 +66,8 @@ void set_new_game_switches(const std::vector<std::string>& chosen, save::NewGame
 namespace {
 
 // The texts and records of the player's data that the state of a new game needs (docs/re/new-game-state.md): race names
-// (E strings 645 + race), the hull class names (tech name list 542..547) and the colony ship's (124), the scout's name
-// (KENTEXT1 message 4), the monster ship names (E strings), the leader pool.
+// (E strings 645 + race), the hull class names (tech name list 542..547), the colony ship's name
+// (Assets::support_ship_names), the scout's (KENTEXT1 message 4), the monster ship names (E strings), the leader pool.
 constexpr std::size_t kRaceNameString = 645;
 constexpr std::array<std::size_t, 6> kHullNameIndex{542, 543, 544, 545, 546, 547};
 constexpr std::size_t kScoutNameMessage = 4;
