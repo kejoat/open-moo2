@@ -350,13 +350,25 @@ private:
         }
         const std::string what = book_.pages[page].area == BookArea::buildings ? tr("Building: ", "Gebäude: ")
                                                                                : tr("Ship part: ", "Schiffsteil: ");
+        // What it gives stands on its page with the numbers of the running rules, so nobody has to follow the link
+        // (#2470).
+        std::vector<ui::BookFact>& facts = book_.pages[found->second].facts;
+        const std::vector<ui::BookFact>& given = book_.pages[page].facts;
+        if (book_.pages[page].area == BookArea::buildings) {  // its first two facts are cost and upkeep
+            facts.push_back(
+                {tr("Building:", "Gebäude:"), given.at(0).value + tr("; upkeep ", "; Unterhalt ") + given.at(1).value});
+        } else {
+            facts.push_back({tr("Ship part:", "Schiffsteil:"), given.at(0).value});
+            facts.insert(facts.end(), given.begin() + 1, given.end());
+        }
         book_.pages[found->second].links.push_back({what + book_.pages[page].name, page});
         book_.pages[page].links.push_back(
             {tr("Technology: ", "Technologie: ") + book_.pages[found->second].name, found->second});
     }
 
     // One part of a ship: named after its technology, described by that technology's record.
-    void part(int tech, std::string_view english, std::string_view german, std::vector<ui::BookFact> facts, int group) {
+    void part(int tech, std::string_view english, std::string_view german, std::vector<ui::BookFact> facts, int group,
+              const std::string& note = {}) {
         if (tech <= 0 || tech >= sim::kResearchApps) {
             return;
         }
@@ -371,6 +383,9 @@ private:
         page.turns = tech;
         page.facts.push_back({tr("Kind:", "Art:"), tr(english, german)});
         std::ranges::move(facts, std::back_inserter(page.facts));
+        if (note.find_first_not_of(' ') != std::string::npos) {
+            page.facts.push_back({tr("In short:", "Kurz:"), note});
+        }
         const std::size_t at = add(std::move(page));
         enables(tech, at);
     }
@@ -392,8 +407,17 @@ private:
                 {tr("Cost by hull:", "Kosten:"), industry(by_hull(row.subspan(7, 6)))}};
     }
 
+    // The line the design screen shows for a weapon or a system: the data's own words (#2470); empty when there is
+    // none.
+    [[nodiscard]] static std::string note_at(
+        const Expected<std::shared_ptr<const std::vector<std::string>>, std::string>& notes, std::size_t id) {
+        return notes && id < (*notes)->size() ? (**notes)[id] : std::string{};
+    }
+
     // Weapons, specials, shields, computers, drives, armour, fuel cells and weapon modifications.
     void ship_parts() {
+        const auto weapon_notes = assets_.weapon_notes();
+        const auto system_notes = assets_.special_descriptions();
         const sim::DesignRules& d = rules_.design;
         constexpr std::int32_t kMissile = 1;
         constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kKinds{
@@ -436,13 +460,15 @@ private:
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
             }
-            part(w[0], kKinds[kind].first, kKinds[kind].second, std::move(facts), weapons.at(kind));
+            part(w[0], kKinds[kind].first, kKinds[kind].second, std::move(facts), weapons.at(kind),
+                 note_at(weapon_notes, row));
         }
         std::set<int> specials;  // two rows of the table share a technology and so a name: one page
         for (std::size_t row = 0; row < sim::kDesignSpecials; ++row) {
             const std::span<const std::int32_t> values{d.special[row].data(), d.special[row].size()};
             if (specials.insert(values[0]).second) {
-                part(values[0], "special system", "Sondersystem", hull_sizes(values), systems);
+                part(values[0], "special system", "Sondersystem", hull_sizes(values), systems,
+                     note_at(system_notes, row));
             }
         }
         for (std::size_t row = 0; row < sim::kDesignShields; ++row) {
