@@ -191,9 +191,17 @@ constexpr std::array<FontLetter, 12> kOwnSigns{{{'#', 0xCA},
                                                 {'{', 0xD3},
                                                 {'|', 0xD4},
                                                 {'}', 0xD5}}};
-// The codes of six of them until 2026-12-29: a game of before may have one in a name. The other six are letters.
-constexpr std::array<FontLetter, 6> kOlderSigns{
-    {{'#', 0xA3}, {'$', 0xA4}, {'&', 0xA6}, {'<', 0xBC}, {'=', 0xBD}, {'>', 0xBE}}};
+// The codes of ten of them until 2026-12-29: a game of before may have one in a name. Those of ` and { are letters.
+constexpr std::array<FontLetter, 10> kOlderSigns{{{'#', 0xA3},
+                                                  {'$', 0xA4},
+                                                  {'&', 0xA6},
+                                                  {'<', 0xBC},
+                                                  {'=', 0xBD},
+                                                  {'>', 0xBE},
+                                                  {'[', 0xDB},
+                                                  {']', 0xDD},
+                                                  {'|', 0xFE},
+                                                  {'}', 0xFD}}};
 // The two signs of the Spanish fonts below 0xC0 get such a code, too, in a name for other data. `sign` = what is drawn.
 struct LowSign {
     char sign;

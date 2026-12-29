@@ -62,10 +62,10 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
   search and in the lists of saves. Only shown there, a save is not changed; it says the new language when the game is saved the next time.
 - **No letter is lost.** One byte stays one byte (`render::turned_name`). A letter the fonts lack stands on its Latin-1 code, and every font set of ours draws the plain letter there
   (`with_plain_letters`: `é` is drawn as e with English data); copying and searching still give the letter, and back with the first data the name is byte for byte the old one. A sign that
-  shows a letter in the new fonts goes to a free code (`with_own_signs`): a `#` typed with English data stays a `#` on the map with German data. Six of these codes were others until 2026-12-29 (`kOlderSigns`); they are still read and drawn. In a list or box of our own it is drawn
+  shows a letter in the new fonts goes to a free code (`with_own_signs`): a `#` typed with English data stays a `#` on the map with German data. Ten of these codes were others until 2026-12-29 (`kOlderSigns`); they are still read and drawn. In a list or box of our own it is drawn
   as the umlaut there, as every such sign in a German text of ours.
 - **A save without that line** (older versions, or one of them has played on since: then the date beside it is another one) is asked by its recording. It proves the language when the game
-  began in the Remake, the recording begins with it on the first day, and all its parts were made with one language.
+  began in the Remake, the recording begins with it on the first day, and all its parts were made with one language. For a map of a campaign only on the first try of the first map: every other one has its ruler and race from before.
 - **Nobody knows:** a save of the original, a game taken over from one, an older game with parts in several languages, without a recording or with one that was switched on later, and the next
   map of such a campaign game. Nothing is ever turned over there. The next save says `names unknown <stardate>`, which holds for good and for every date: with a language of its own it would
   turn the names over wrongly for ever. So such a game shows the wrong letters with other data and the right ones again with the first. A person at another computer gets it as unknown, too.
@@ -78,7 +78,7 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
 - **The file of a run through a campaign** (`.omrun`) says it for its own names ([`campaign.md`](campaign.md) section 24).
 - **The last own race** (`last-race.txt`) has a fifth line `letters <language>`, which older versions do not read.
 - **Classic** and every save in the original's format keep each byte; a Remake game that Classic opens keeps its signs and says so in its next save. `save convert` gives the original no code
-  above 0x7E: the sign of the letter in the language of the names, else the plain letter. Without a known language it gives back every byte as it is.
+  above 0x7E: the sign of the letter in the language of the names, else the plain letter. A game that came from the original and whose language nobody knows gets back every byte as it is.
 - **Not turned over:** the hall of fame, whose file is the original's; the message log and the notes are UTF-8 already.
 
 ## Letters
