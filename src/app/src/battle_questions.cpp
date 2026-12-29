@@ -249,6 +249,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> colony_screen(Session& sessio
     // The hits left are counted by the bombing itself.
     auto choice = std::make_shared<sim::ColonyChoice>(q.choice);
     ui::ColonyPopup::Model model;
+    model.halted = q.halted;
     model.view = [choice, &st, record = q.bombing.record] { return sim::colony_popup_view(st, *choice, record); };
     if (bombing) {
         model.drop = [choice, &st, drop = q.bombing.drop, before = q.bombing.hits]() mutable {

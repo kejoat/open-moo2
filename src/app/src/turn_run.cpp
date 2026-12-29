@@ -473,6 +473,9 @@ private:
                 bombing.hits = last;
             }
         }
+        // The save does not say whether the player had halted the bombs. In a loaded game none falls by itself: he sees
+        // the popup and goes on, or leaves (#2188).
+        const bool halted = again_ && last > 0 && bombing.hits > 0;
         bombing.drop = [this, last, drop = std::move(bombing.drop)]() mutable {
             if (last > 0) {  // the popup of a loaded game asks once more after the last bomb
                 record_->steps.push_back({.kind = TurnStep::Kind::drop});
@@ -484,7 +487,8 @@ private:
                     .turn = &ts,
                     .tables = &st,
                     .choice = choice,
-                    .bombing = std::move(bombing)})
+                    .bombing = std::move(bombing),
+                    .halted = halted})
             .first;
     }
 

@@ -25,6 +25,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -288,6 +289,12 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
         }
         if (shown == "colony-popup") {  // bombs fall by the clock: all of them, then the answer
             const std::size_t before_ticks = steps();
+            if (dynamic_cast<const ui::ColonyPopup&>(*g->stack.top()).bombing() == sim::BombingState::halted) {
+                g->run(60);  // loaded: none falls before the player says so (#2188)
+                CHECK(steps() == before_ticks);
+                const render::Rect on = g->stack.top()->held_buttons().at(1).field;
+                g->click({on.x + on.w / 2, on.y + on.h / 2});
+            }
             g->run(60);
             if (steps() != before_ticks) {
                 continue;

@@ -295,9 +295,13 @@ TEST_CASE("battle log: a human's bombing is one line for him and for the bombed 
     q.choice.attacker = 1;
     sim::BombRecord record{};
     q.bombing.record = &record;
-    app::log_human_bombing(b.session, q, *b.save, "Place");
-    app::log_human_bombing(b.session, q, *b.save, "Place");  // bombed again in the same turn
     auto& views = b.session.seats->views;
+    app::log_human_bombing(b.session, q, *b.save, "Place");  // left before the first hit (#2189)
+    CHECK(b.session.log.empty());
+    CHECK(views[1].log.empty());
+    record[0x41] = 1;  // a hit has fallen
+    app::log_human_bombing(b.session, q, *b.save, "Place");
+    app::log_human_bombing(b.session, q, *b.save, "Place");                   // bombed again in the same turn
     CHECK(Battle::only(b.session.log).text == "Place was bombed by Blues.");  // the bombed one, at the computer
     CHECK(Battle::only(b.session.log).place == EventPlace::colony);
     CHECK(Battle::only(views[1].log).text == "Place was bombed by Blues.");  // the attacker
@@ -309,6 +313,49 @@ TEST_CASE("battle log: a human's bombing is one line for him and for the bombed 
     record[0x42] = 1;
     app::log_human_bombing(b.session, q, *b.save, "Place");
     CHECK(Battle::only(b.session.log).place != EventPlace::colony);
+}
+
+TEST_CASE("battle log: two colonies with one name bombed in a turn are two lines (#2190)", "[app][log][hotseat]") {
+    constexpr int kOtherColony = 3, kOtherPlanet = 6, kOtherStar = 4;
+    for (const Language language : {Language::english, Language::german}) {
+        Battle b(true);  // human 1 bombs human 0
+        b.session.language = language;
+        b.tables.colonies.w8(kOtherColony, 0, 0);
+        b.tables.colonies.w16(kOtherColony, 2, kOtherPlanet);
+        b.tables.planets.w8(kOtherPlanet, 2, kOtherStar);
+        sim::BombRecord record{};
+        record[0x41] = 1;
+        const auto bomb = [&](int colony) {
+            app::BattleQuestion q = b.ask(Kind::bombing);
+            q.choice.colony = colony;
+            q.choice.attacker = 1;
+            q.bombing.record = &record;
+            app::log_human_bombing(b.session, q, *b.save, "Place");
+        };
+        // Both logs as a save keeps them: the rest of the turn may follow after loading.
+        const auto reload = [&b] {
+            for (MessageLog* log : {&b.session.log, &b.session.seats->views[1].log}) {
+                *log = MessageLog::from_lines(log->to_lines(), log->limit());
+            }
+        };
+        bomb(kColony);
+        reload();
+        bomb(kOtherColony);
+        reload();
+        bomb(kColony);
+        record[0x42] = 1;  // now it is gone: its line would lead to the star, but it is the same colony
+        bomb(kColony);
+        const auto& victim = b.session.log.events();
+        const auto& attacker = b.session.seats->views[1].log.events();
+        REQUIRE(victim.size() == 2);
+        CHECK(victim[0].text == victim[1].text);
+        CHECK(victim[0].number == kColony);
+        CHECK(victim[1].number == kOtherColony);
+        REQUIRE(attacker.size() == 2);
+        CHECK(attacker[0].place == EventPlace::star);
+        CHECK(attacker[0].number == kStar);
+        CHECK(attacker[1].number == kOtherStar);
+    }
 }
 
 TEST_CASE("battle log: the first battle at a star leads there once the turn is over (#1347)", "[app][log]") {

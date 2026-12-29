@@ -417,7 +417,10 @@ void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::C
 }
 
 ColonyPopup::ColonyPopup(std::shared_ptr<const ColonyPopupArt> art, Model model)
-    : art_(std::move(art)), model_(std::move(model)), view_(model_.view()) {}
+    : art_(std::move(art)),
+      model_(std::move(model)),
+      view_(model_.view()),
+      bombing_(model_.halted ? BombingState::halted : BombingState::falling) {}
 
 sim::ColonyPopupButtons ColonyPopup::buttons() const {
     return sim::colony_popup_buttons(view_, model_.drop ? &bombing_ : nullptr);

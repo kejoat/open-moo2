@@ -172,6 +172,27 @@ TEST_CASE("colony popup: the bombing is halted, resumed and finished", "[ui][bat
     CHECK(answer == -1);
 }
 
+TEST_CASE("colony popup: a bombing that opens halted waits for the player (#2188)", "[ui][battle]") {
+    int bombs = 6;
+    ui::ColonyPopup popup(popup_art(), {.view = [&bombs] { return colony(bombs); },
+                                        .drop = [&bombs] { return --bombs; },
+                                        .answer = [](int) {},
+                                        .halted = true});
+    const auto wait = [&popup](int ticks) {
+        for (int k = 0; k < ticks; ++k) {
+            (void)popup.tick();
+        }
+    };
+    CHECK(popup.bombing() == sim::BombingState::halted);
+    wait(600);
+    CHECK(bombs == 6);
+    (void)popup.handle(key(ui::Key::character, 'b'));
+    CHECK(popup.bombing() == sim::BombingState::falling);
+    wait(200);
+    CHECK(bombs == 0);
+    CHECK(popup.bombing() == sim::BombingState::finished);
+}
+
 TEST_CASE("combat report: the columns and lines of the report", "[ui][battle]") {
     ui::CombatReport r;
     r.title = "T";

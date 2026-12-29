@@ -42,7 +42,7 @@ on the map, its lists and boxes and in a battle only. "Before" = the save holds 
 | question about forgotten orders | `confirm-box` | at the click | yes | the game | no turn |
 | a person is called to the computer | `hand-over`, `next-player` | - | yes | before, or the game with who was not told yet | - |
 | whom to attack, with its notices and the question about a treaty | `battle-target`, `notice-box`, `confirm-box` | with the next tick of `turn-battles` | yes | before, the same question | no attack |
-| what to do with a beaten colony; a bombing | `colony-popup` | the same; every bomb at once | yes | before, bombs that have fallen count | leaves the colony alone |
+| what to do with a beaten colony; a bombing | `colony-popup` | the same; every bomb at once | yes | before, bombs that have fallen count; the bombing opens halted (#2188) | leaves the colony alone |
 | a monster asks for money | `monster-demand` | the same | yes | before, the same question | not paid |
 | attack announced, report, bombing, ships lost, film, ground battle, speech of a leader | `battle-attacked`, `combat-report`, `bombing-report`, `notice-box`, `event-clip`, `ground-combat`, `audience` | nothing to answer; the turn goes on when it closes | yes, not in a film | before, the same window | closes |
 | space battle | `tactical` | every order at once | yes, F9 too | before, with every order | game menu |
