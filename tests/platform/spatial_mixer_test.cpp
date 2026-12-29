@@ -30,6 +30,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
 #include "silent_device.hpp"
+#include "tone_bands.hpp"
 
 using namespace openmoo2;
 using audio::EffectPlace;
@@ -191,6 +192,56 @@ TEST_CASE("spatial mixer: with headphones the nearer ear hears more and sooner, 
         INFO("across " << across << ": louder by " << decibels(here / there) << " dB, later by " << later);
         CHECK(std::abs(decibels(here / there)) < 1.5);
     }
+}
+
+TEST_CASE("spatial mixer: a battle with headphones is as loud as with two speakers, its deep tones too (#2293)",
+          "[platform][audio]") {
+    // Both ears together, over sounds from the left edge to the right one.
+    const auto heard = [](Listening how) {
+        const auto mixer = mixer_or_skip(how);
+        std::array<double, 5> sum{};
+        for (const int across : {-100, -50, 0, 50, 100}) {
+            const auto voice = mixer->voice();
+            REQUIRE(voice->play(test::battle_noise(96000), SpatialMixer::kRate, {.across = across}, 100));
+            const std::vector<float> mix = rendered(*mixer, 96000);
+            for (const std::size_t ear : {std::size_t{0}, std::size_t{1}}) {
+                const auto more = test::energies(mix, 2, ear);
+                for (std::size_t b = 0; b < sum.size(); ++b) {
+                    sum.at(b) += more.at(b);
+                }
+            }
+        }
+        return sum;
+    };
+    const auto head = heard(Listening::headphones);
+    const auto two = heard(Listening::speakers);
+    std::array<double, 5> louder{};
+    for (std::size_t b = 0; b < louder.size(); ++b) {
+        louder.at(b) = decibels(std::sqrt(head.at(b) / two.at(b)));
+    }
+    INFO(std::format("louder by {:.2f} dB; 20 to 120 Hz {:.2f}, to 500 {:.2f}, to 2000 {:.2f}, to 8000 {:.2f}",
+                     louder[0], louder[1], louder[2], louder[3], louder[4]));
+    CHECK(std::abs(louder[0]) < 1.5);
+    CHECK(std::abs(louder[1]) < 1.5);
+    CHECK(std::abs(louder[2]) < 2.0);
+    CHECK(std::abs(louder[3]) < 3.0);  // the colour that a head gives to a sound
+    CHECK(std::abs(louder[4]) < 3.0);
+}
+
+TEST_CASE("spatial mixer: after headphones two speakers are again exactly what they were (#2293)",
+          "[platform][audio]") {
+    const std::vector<float> sound = test::battle_noise(24000);
+    const auto fresh = mixer_or_skip(Listening::speakers);
+    const auto changed = mixer_or_skip(Listening::headphones);
+    static_cast<void>(heard_from(*changed, test::battle_noise(48000), {.across = 30}));
+    REQUIRE(changed->listen(Listening::speakers));
+    static_cast<void>(rendered(*changed, 9600));
+    CHECK(strength(rendered(*changed, 480)).left == 0.0);
+    const auto one = fresh->voice();
+    const auto other = changed->voice();
+    REQUIRE(one->play(sound, SpatialMixer::kRate, {.across = -40}, 100));
+    REQUIRE(other->play(sound, SpatialMixer::kRate, {.across = -40}, 100));
+    CHECK(rendered(*fresh, 24000) == rendered(*changed, 24000));
 }
 
 TEST_CASE("spatial mixer: the edge, far beyond it and the direction around the head", "[audio]") {

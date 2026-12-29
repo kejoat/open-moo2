@@ -18,8 +18,12 @@ namespace {
 
 // The library allows no source to be louder than 1, the listener may be: so every source is this much quieter.
 constexpr float kListener = 4.0F;
-// Its head data make a sound quieter than two speakers do: by 5 to 6.6 dB, measured with noise (tests/platform).
-constexpr float kHeadphones = 2.0F;
+// Its head data make a sound quieter than two speakers do, and deep tones much more than high ones (#2293). So
+// everything gets louder, and what lies below about 80 Hz up to 3.4 times as much again, the same for both ears, so the
+// direction stays. Found with whole battles (docs/design/sound.md).
+constexpr float kHeadphones = 1.9F;
+constexpr float kDeepLift = 2.4F;
+constexpr float kDeepBelow = 80.0F;
 // So that more speakers are together as loud as two: they were 3 dB quieter, measured the same way.
 constexpr float kSurround = std::numbers::sqrt2_v<float>;
 // A blast in the speaker for deep sounds: amplifiers play that channel 10 dB louder than all others.
@@ -89,6 +93,7 @@ struct SpatialMixer::Impl {
     };
     std::array<Echo, 4> echoes{};  // by audio::Room
     ALuint room_slot = 0;          // of the room that is entered; 0 = none
+    std::array<float, 2> deep{};   // the deep tones at each ear, for lift_deep()
 
     Impl() = default;
     Impl(const Impl&) = delete;
@@ -158,8 +163,29 @@ struct SpatialMixer::Impl {
         if (how == audio::Listening::headphones && !around_head) {
             OPENMOO2_LOG_WARN("platform", "the sound library has no data of a head: sounds go from left to right only");
         }
+        if (is_surround(how)) {
+            deep = {};  // other speakers, another stream
+        }
         if (is_surround(how) && deep_slot == 0) {
             find_deep();
+        }
+    }
+    // With headphones: gives back the deep tones that the head data take away. With two speakers nothing is changed,
+    // only what still rings from the headphones goes down (in a few milliseconds), so that a change does not crack.
+    void lift_deep(std::span<float> out) noexcept {
+        if (!around_head && deep == std::array<float, 2>{}) {
+            return;
+        }
+        const float share = 1.0F - std::exp(-2.0F * std::numbers::pi_v<float> * kDeepBelow / static_cast<float>(kRate));
+        for (std::size_t i = 0; i + 1 < out.size(); i += 2) {
+            for (std::size_t ear = 0; ear < 2; ++ear) {
+                float& sample = out[i + ear];
+                deep[ear] += share * ((around_head ? sample : 0.0F) - deep[ear]);
+                sample += kDeepLift * deep[ear];
+            }
+        }
+        for (float& ear : deep) {
+            ear = std::abs(ear) < 1e-9F ? 0.0F : ear;  // over; and no numbers so small that they take long
         }
     }
     // The way to the speaker for deep sounds. Without it blasts sound like everything else.
@@ -200,20 +226,22 @@ struct SpatialMixer::Impl {
         static_cast<void>(al->error());
         al->new_effects(1, &echo.effect);
         al->new_slots(1, &echo.slot);
-        al->effect_int(echo.effect, AL_EFFECT_TYPE, AL_EFFECT_REVERB);
-        al->effect_float(echo.effect, AL_REVERB_GAINHF, room.treble);
-        al->effect_float(echo.effect, AL_REVERB_DECAY_TIME, room.decay);
-        al->effect_float(echo.effect, AL_REVERB_DECAY_HFRATIO, room.decay_treble);
-        al->effect_float(echo.effect, AL_REVERB_REFLECTIONS_GAIN, room.early);
-        al->effect_float(echo.effect, AL_REVERB_REFLECTIONS_DELAY, room.early_delay);
-        al->effect_float(echo.effect, AL_REVERB_LATE_REVERB_GAIN, room.late);
-        al->effect_float(echo.effect, AL_REVERB_LATE_REVERB_DELAY, room.late_delay);
-        al->effect_float(echo.effect, AL_REVERB_DENSITY, room.density);
-        al->effect_float(echo.effect, AL_REVERB_DIFFUSION, room.diffusion);
+        al->effect_int(echo.effect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB);
+        al->effect_float(echo.effect, AL_EAXREVERB_GAINHF, room.treble);
+        al->effect_float(echo.effect, AL_EAXREVERB_GAINLF, room.bass);
+        al->effect_float(echo.effect, AL_EAXREVERB_LFREFERENCE, room.bass_below);
+        al->effect_float(echo.effect, AL_EAXREVERB_DECAY_TIME, room.decay);
+        al->effect_float(echo.effect, AL_EAXREVERB_DECAY_HFRATIO, room.decay_treble);
+        al->effect_float(echo.effect, AL_EAXREVERB_REFLECTIONS_GAIN, room.early);
+        al->effect_float(echo.effect, AL_EAXREVERB_REFLECTIONS_DELAY, room.early_delay);
+        al->effect_float(echo.effect, AL_EAXREVERB_LATE_REVERB_GAIN, room.late);
+        al->effect_float(echo.effect, AL_EAXREVERB_LATE_REVERB_DELAY, room.late_delay);
+        al->effect_float(echo.effect, AL_EAXREVERB_DENSITY, room.density);
+        al->effect_float(echo.effect, AL_EAXREVERB_DIFFUSION, room.diffusion);
         return set_loudness(echo, room.gain);
     }
     bool set_loudness(Echo& echo, float gain) {
-        al->effect_float(echo.effect, AL_REVERB_GAIN, gain);
+        al->effect_float(echo.effect, AL_EAXREVERB_GAIN, gain);
         al->slot_int(echo.slot, AL_EFFECTSLOT_EFFECT, static_cast<ALint>(echo.effect));
         echo.gain = gain;
         if (const ALenum error = al->error(); error != AL_NO_ERROR) {
@@ -315,6 +343,9 @@ void SpatialMixer::render(std::span<float> out) noexcept {
     for (float& sample : out) {
         // From an exchanged library: one value that is no number would silence our limiter for good.
         sample = std::isfinite(sample) ? sample : 0.0F;
+    }
+    if (channels() == 2) {
+        impl_->lift_deep(out);
     }
 }
 

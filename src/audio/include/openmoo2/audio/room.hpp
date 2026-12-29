@@ -30,6 +30,10 @@ struct RoomShape {
     float late_delay = 0.0F;
     float density = 1.0F;
     float diffusion = 1.0F;
+    // Deep tones hardly come back (#2294): the first walls answer them in step with the sound on the right and against
+    // it on the left, so a whole battle leaned to one side.
+    float bass = 0.2F;          // how much of them comes back
+    float bass_below = 100.0F;  // and where they begin, in Hz
 };
 // `strength` from 0 (none) to 1.
 [[nodiscard]] RoomShape shape_of(Room room, float strength) noexcept;

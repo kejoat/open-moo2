@@ -24,6 +24,7 @@
 #include "openmoo2/platform/audio_stream.hpp"
 #include "openmoo2/platform/spatial_mixer.hpp"
 #include "silent_device.hpp"
+#include "tone_bands.hpp"
 
 using namespace openmoo2;
 using audio::Listening;
@@ -150,6 +151,42 @@ TEST_CASE("rooms: the bridge is short, the hall long, a planet faint, and each e
         CHECK(planet[0] < 0.7 * hall[0]);
         for (const auto& room : {bridge, hall, planet}) {
             CHECK(room[3] < 1e-4);
+        }
+    }
+}
+
+TEST_CASE("rooms: the echo makes neither side louder than the other (#2294)", "[platform][audio]") {
+    // Sounds of a battle, as many from the left as from the right: what the echo does to each side.
+    const auto sides = [](SpatialMixer& mixer, Room room) {
+        REQUIRE(mixer.enter(room, 1.0F));
+        std::array<std::array<double, 5>, 2> sum{};
+        for (const int across : {-60, 0, 60}) {
+            const auto voice = mixer.voice();
+            REQUIRE(voice->play(test::battle_noise(96000), SpatialMixer::kRate, {.across = across}, 100, true));
+            const std::vector<float> mix = rendered(mixer, 240000);  // with the end of the echo
+            for (std::size_t side = 0; side < 2; ++side) {
+                const auto more = test::energies(mix, mixer.channels(), side);
+                for (std::size_t b = 0; b < more.size(); ++b) {
+                    sum.at(side).at(b) += more.at(b);
+                }
+            }
+        }
+        return sum;
+    };
+    for (const Listening how : kEveryWay) {
+        const auto mixer = mixer_or_skip(how);
+        const auto dry = sides(*mixer, Room::none);
+        for (const Room room : {Room::bridge, Room::hall, Room::planet}) {
+            const auto wet = sides(*mixer, room);
+            std::array<double, 5> leans{};  // to the right, in dB
+            for (std::size_t b = 0; b < leans.size(); ++b) {
+                leans.at(b) = 10.0 * std::log10(wet[1].at(b) / dry[1].at(b) * dry[0].at(b) / wet[0].at(b));
+            }
+            INFO(std::format("way {}, room {}: {:.2f} dB to the right; by tone {:.2f} {:.2f} {:.2f} {:.2f}",
+                             static_cast<int>(how), static_cast<int>(room), leans[0], leans[1], leans[2], leans[3],
+                             leans[4]));
+            CHECK(std::abs(leans[0]) < 0.6);
+            CHECK(std::abs(leans[1]) < 1.0);
         }
     }
 }
