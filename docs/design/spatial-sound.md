@@ -207,7 +207,9 @@ Proven for step 5 (2026-12-28; tests `rooms*`, nothing was heard):
 ### Risks
 
 - One person keeps the library up. Step 1 stays as the fallback, so it can be taken out again without losing the places.
-- Windows can put its own headphone sound over every program; both together sound wrong. The help text of the setting has to say so.
+- Windows can put a spatial sound of its own (Windows Sonic, Dolby Atmos) on the headphones. By Microsoft's description ordinary stereo, which is what we give, goes to the ears as it is; nobody
+  has checked it by ear. So the texts say (#2410): it may stay on; if a battle sounds hollow or far away, switch it off for this game. While it is on, Windows reports two channels, so 5.1 and 7.1
+  are not offered. Surround effects of the sound card's own software should be off: they could work in the direction a second time.
 - The patch has to be carried to every new version. It is small: one function that reads settings, one that reads the environment, one that looks for files. A second patch
   (two lines that new compilers refuse) goes when the project's next release has them.
 - For rooms with headphones 1.25.2 has a wrong filter (#1350), a wrong direction of head data (#1359) and keeps the loudness of the old echo while the room changes (#1349). The project repaired all three on 2026-12-26 and

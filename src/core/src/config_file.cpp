@@ -814,9 +814,12 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
     t.push_back(
         choice_key("speakers",
                    "What you listen with; the sounds of sound_places come from there. auto = as many speakers as the "
-                   "device has. headphones = around your head; switch off the spatial sound of Windows then (Windows "
-                   "Sonic, Dolby Atmos), both together sound wrong. 5.1 and 7.1 = around you, blasts also from the "
-                   "speaker for deep sounds; a device with fewer speakers plays what it has.",
+                   "device has. headphones = around your head, the right choice for headphones. The spatial sound of "
+                   "Windows (Windows Sonic, Dolby Atmos) may stay on for other games; if a battle sounds hollow or "
+                   "far away, switch it off for this one. Switch surround effects of the sound card's own software "
+                   "off. 5.1 and 7.1 = around you, blasts also from the speaker for deep sounds; a device with fewer "
+                   "speakers plays what it has. While the spatial sound is on, Windows reports only two channels: "
+                   "then there is no 5.1 or 7.1.",
                    std::array<std::string_view, 5>{"auto", "stereo", "headphones", "5.1", "7.1"}, "headphones",
                    [](auto& c) -> auto& { return c.comfort.speakers; }));
     t.push_back(flag_key("music_rear",
