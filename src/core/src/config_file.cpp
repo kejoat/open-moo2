@@ -765,6 +765,11 @@ void add_window_keys(std::vector<Key>& t) {
                            std::array<std::string_view, 3>{"auto", "original", "system"}, "original",
                            [](auto& c) -> auto& { return c.program.pointer; }));
     t.push_back(
+        number_key("pointer_size",
+                   "Size of the mouse pointer in percent, for the system's and for the original's. Every pointer "
+                   "clicks at the same point as before.",
+                   kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.comfort.pointer_size; }));
+    t.push_back(
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
                    "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "

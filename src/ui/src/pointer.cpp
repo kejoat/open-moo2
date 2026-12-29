@@ -28,6 +28,30 @@ bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& ima
     return true;
 }
 
+bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number, render::Point at,
+                  int percent, std::int32_t hot) noexcept {
+    if (percent == 100) {
+        return draw_pointer(target, images, number, at);
+    }
+    if (number < 1 || number > kPointerCount || percent <= 0) {
+        return false;
+    }
+    const auto& image = images.cursors[static_cast<std::size_t>(number - 1)];
+    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
+    const std::int32_t side = kSide * percent / 100;
+    const std::int32_t back = hot == 0 ? 0 : hot - ((2 * hot + 1) * percent / 200);  // the middle of the dot stays
+    const auto of = [percent](std::int32_t i) { return std::min((2 * i + 1) * 100 / (2 * percent), kSide - 1); };
+    for (std::int32_t y = 0; y < side; ++y) {
+        for (std::int32_t x = 0; x < side; ++x) {
+            const std::uint8_t index = image[static_cast<std::size_t>(of(y) * kSide + of(x))];
+            if (index != 0) {
+                target.put({at.x + back + x, at.y + back + y}, index);
+            }
+        }
+    }
+    return true;
+}
+
 std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& picture) {
     auto out = std::make_shared<formats::PaletteEntry>();
     constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);

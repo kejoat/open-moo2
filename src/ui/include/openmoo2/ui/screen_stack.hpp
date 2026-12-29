@@ -103,6 +103,10 @@ public:
     [[nodiscard]] std::optional<render::Rect> marked_place() const;
     // Cursor number the top screen wants at `at` (kPointerNone with no screen).
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
+    // The point of that picture that clicks on the top screen (Screen::pointer_hot).
+    [[nodiscard]] std::int32_t pointer_hot(int number) const noexcept {
+        return screens_.empty() ? 0 : screens_.back()->pointer_hot(number);
+    }
     // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
     void set_system_pointer(bool on);
     // How many dots of the picture a pixel of the original's pointer takes: as large as in a box (box_scale()).
