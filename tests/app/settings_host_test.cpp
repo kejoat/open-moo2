@@ -535,6 +535,33 @@ TEST_CASE("settings pages: one Default puts back a line it has just unlocked (#2
     CHECK(std::ranges::find(released, "music_rear") != released.end());
 }
 
+// #2229: the line of the music from behind is not there while the chosen device has two speakers; Default goes back to
+// the device of the system, which brings the line back, and puts it back too.
+TEST_CASE("settings pages: one Default also puts back a line that its device brings back (#2229)", "[app][settings]") {
+    app::Session session;
+    app::SettingsHost host;
+    std::string device = "headset";
+    host.sound_devices = [] { return std::vector<std::string>{"headset"}; };
+    host.sound_channels = [&device] { return device.empty() ? 6 : 2; };
+    ComfortSettings chosen;
+    chosen.sound_device = device;
+    chosen.music_rear = true;
+    ui::SettingsScreen page(
+        nullptr, chosen, [&device](const ComfortSettings& v, bool) { device = v.sound_device; },
+        {.rows = ui::page_rows(ui::SettingsPage::sound, app::all_setting_rows(session, host, nullptr))});
+    page.set_lock([&page](const ui::SettingRow& row) { return app::lock_by_setting(page.values(), row); });
+    std::vector<std::string> released;
+    page.set_released([&released](const std::vector<std::string>& keys) { released = keys; });
+    ui::InputEvent standard;
+    standard.type = ui::InputEvent::Type::key_down;
+    standard.key = ui::Key::character;
+    standard.character = 'd';
+    static_cast<void>(page.handle(standard));
+    CHECK(page.values().sound_device.empty());
+    CHECK_FALSE(page.values().music_rear);
+    CHECK(std::ranges::find(released, "music_rear") != released.end());
+}
+
 TEST_CASE("settings pages: the echo of rooms is only offered where it works (#1880)", "[app][settings]") {
     app::Session session;
     app::SettingsHost host;

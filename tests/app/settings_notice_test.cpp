@@ -69,6 +69,17 @@ TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]
     CHECK(app::settings_notice(m, file, Language::german) ==
           "Die Zeilen 3, 5, 7, 9, 11 und 2 weitere in openmoo2.ini werden nicht verstanden. Sie haben keine Wirkung.");
     CHECK(app::settings_notice({}, file, Language::english).empty());
+    // #2230: a key line with too many keys is understood in part, and the words say so.
+    m = {{.line = 8, .text = "key_colonies = C, F2, X", .known_setting = true, .more_keys = true}};
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Line 8 in openmoo2.ini names more than two keys:\nkey_colonies = C, F2, X\nThe first two count.");
+    CHECK(app::settings_notice(m, file, Language::german) ==
+          "Zeile 8 in openmoo2.ini nennt mehr als zwei Tasten:\nkey_colonies = C, F2, X\nEs gelten die ersten "
+          "beiden.");
+    m.push_back({.line = 9, .text = "odd line"});
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Line 9 in openmoo2.ini is not understood:\nodd line\nIt has no effect.\n"
+          "Line 8 in openmoo2.ini names more than two keys:\nkey_colonies = C, F2, X\nThe first two count.");
 }
 
 TEST_CASE("settings notice: a value behind a # in both languages (#1060)", "[app][config]") {
