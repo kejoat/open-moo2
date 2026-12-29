@@ -51,7 +51,7 @@ no shortcut of the program sees them (#1459). What the keys do and every place w
 | Field | Characters |
 |---|---|
 | Classic | 0x20 to 0x7E without `_`, as the original |
-| names of the game | 0x20 to 0x7D without `_` and `\|`; with German data without `[ ] { } # $ \|`, but with the umlauts and the sharp s, stored as those seven characters |
+| names of the game | 0x20 to 0x7D without `_` and `\|`; with German data without `[ ] { } # $ \|`, but with the umlauts and the sharp s, stored as those seven characters; with French, Spanish and Italian data the same way with the signs of their fonts (#2147) |
 | the Remake's own (search, notes, build lists, encyclopedia) | 0x20 to 0x7D, umlauts, sharp s; with German data without those seven |
 
 The characters of a name are the original's own codes, so saves stay readable for it and for older versions of this program. No file is named after a name.

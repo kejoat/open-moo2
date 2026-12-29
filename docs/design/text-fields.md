@@ -43,7 +43,7 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 - So `?`, `!`, quotes and brackets are all there. With German data the seven signs would show as umlauts; up to batch 148 the Remake took them.
 - Curly quotes, long dashes and special blanks become the plain ones, typed or pasted.
 - In which signs a name is stored: [`data-language.md`](data-language.md) "Names in a game".
-- Letters with other accents that the data's fonts lack become the plain letter; an umlaut or sharp s is not taken in a name then. Other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
+- Letters with other accents that the data's fonts lack become the plain letter. A name takes no sharp s then, and with English data no umlaut. Other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
 
 ## Keys
 
@@ -72,7 +72,7 @@ and all others wait, because they would throw the text away.
 ## Pasting
 
 `Window::copied_text` reads at most 16 KB. `ui::pasted_text` then leaves out what is no UTF-8 and what the field does not take, makes blanks of tabs
-and of line breaks (a note keeps its line breaks), and joins a letter with dots that come as a sign of their own. As much goes in as fits. There is no question and no message;
+and of line breaks (a note keeps its line breaks), and joins a letter with an accent (grave, acute, circumflex, tilde, dots, cedilla) that comes as a sign of its own (#2218). As much goes in as fits. There is no question and no message;
 when nothing can be used, the text and its marking stay. In a run without a window SDL keeps a clipboard of its own, so a test never touches the player's.
 
 ## How it works

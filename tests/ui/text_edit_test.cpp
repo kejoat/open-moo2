@@ -216,7 +216,10 @@ TEST_CASE("text field: which signs are taken", "[ui][text-edit]") {
         }
     }
     CHECK(ui::pasted_text("A&B d\xC3\xA9j\xC3\xA0", TextSigns::french, false) == "AB d#j&");
-    CHECK(ui::text_sign('&', TextSigns::spanish) == "&");
+    CHECK(ui::text_sign('&', TextSigns::spanish).empty());  // these fonts draw an i there
+    for (const TextSigns names : {TextSigns::french, TextSigns::spanish, TextSigns::italian}) {
+        CHECK(ui::pasted_text("Sigüenza Äß", names, false) == "Siguenza A");  // no umlauts: the plain letters
+    }
     CHECK(ui::name_signs(DataLanguage::english) == TextSigns::game);
     CHECK(ui::own_signs(DataLanguage::french) == TextSigns::own);
     CHECK(ui::own_signs(DataLanguage::german) == TextSigns::own_german);
@@ -245,6 +248,15 @@ TEST_CASE("text field: pasted text is cleaned", "[ui][text-edit]") {
     CHECK(own("u\xCC\x88"
               "ber U\xCC\x88") == "über Ü");  // the dots as a character of their own
     CHECK(own("x\xCC\x88") == "x");
+    CHECK(own("e\xCC\x81 n\xCC\x83") == "e n");
+    // Accents of their own: the letter the fonts have, as when it is typed.
+    CHECK(ui::pasted_text("e\xCC\x81 e\xCC\x80 e\xCC\x82 i\xCC\x88 c\xCC\xA7 a\xCC\x80", TextSigns::french, false) ==
+          ui::pasted_text("é è ê ï ç à", TextSigns::french, false));
+    CHECK(ui::pasted_text("e\xCC\x81", TextSigns::french, false) == "#");
+    CHECK(ui::pasted_text("n\xCC\x83 A\xCC\x81 U\xCC\x81", TextSigns::spanish, false) ==
+          ui::pasted_text("ñ Á Ú", TextSigns::spanish, false));
+    CHECK(ui::pasted_text("o\xCC\x80", TextSigns::italian, false) == "|");
+    CHECK(ui::pasted_text("u\xCC\x88 E\xCC\x81", TextSigns::game, false) == "u E");
     CHECK(own("\xFF\xC3") == "");  // no UTF-8
     CHECK(own("caf\xC3\xA9 \xF0\x9F\x98\x80!") == "cafe !");
     CHECK(ui::pasted_text("a\r\nb\rc\n", TextSigns::own, true) == "a\nb\nc\n");
