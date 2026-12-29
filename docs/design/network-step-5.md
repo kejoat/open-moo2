@@ -128,7 +128,7 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 | comes back with **other data** (language, edition) | let in: their numbers do not count ([`network-messages.md`](network-messages.md) section 5) |
 | comes back with other rules or mods | refused, each named |
 | comes back while the old line still stands | the old line ends |
-| never comes back | the person at the deciding computer may play the seat (question 2 below) or save and stop |
+| never comes back | the person at the deciding computer may play the seat (S186) or save and stop |
 
 **When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats. Of the secrets it keeps only a check number, so a save that is passed on gives nobody a seat. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a
 question by itself.
@@ -143,7 +143,7 @@ question by itself.
 | a request and a question that wait for each other | the guest's program ends the wait for its request as soon as a question is there or the turn runs | 1 |
 | an old question that stays open at the guest | "turn" closes it; an answer to a question nobody knows is ignored | 1 |
 | what each request costs | counted by what was measured: sitting down as ten, own lines as 25 | 1 |
-| which battle windows of others open at the deciding computer | only those in which a person who sits there takes part, as in the original's network game (read, not seen) | 1, question 1 |
+| which battle windows of others open at the deciding computer | only those in which a person who sits there takes part, as in the original's network game (read, not seen); S187 | 1 |
 | a place for whoever comes back when many strangers are at the door | the oldest without a right hello goes, not the new one | 1 |
 | a real source for the secrets | that of the operating system; a new secret at every sitting down, the old one counts until the new one has arrived | 2 |
 | the address of a line, for limits by address | `Connection` tells it: two without a seat for each address, five wrong codes end it for ten minutes | 2 |
@@ -161,12 +161,12 @@ question by itself.
 **Waits for later steps:** all at the same time (6); a time for the turn, the computer plays for somebody who is gone, the game moves to another computer (7); letters (8); battles by hand and bombs one by one (9); other homes, short codes for them, passing data on (10); a program that need not stay open (11);
 campaigns (13). Finding games in the home network without an address is not planned yet; it fits behind `Finder`.
 
-## 4. What is really a decision
+## 4. Decided by the owner on 2026-12-29
 
-1. **Which battles of others does the deciding computer show?** Recommended and built: only those of the people who sit there (asked as Q142).
-2. **May the person at the deciding computer play for somebody who is gone?** Recommended: yes, after a question, and the other one reads it when they come back (asked as Q143).
+1. **The deciding computer shows only its own battles** (S187): a window opens there only when a person who sits there takes part. Built with piece 1.
+2. **The person at the deciding computer may play for somebody who is gone** (S186), after a question that says that the other empire will be seen. The button appears only when somebody is gone. Whoever comes back gets the seat again and reads in which turns somebody played for them. Piece 4.
 
-Both can be changed later in one place. Everything else on this page is a default of this plan, not a decision of the owner.
+Everything else on this page is a default of this plan, not a decision of the owner.
 
 ## 5. Safety
 
