@@ -394,7 +394,7 @@ TEST_CASE("campaign ships: the orders check first and change nothing when refuse
 
 namespace {
 
-constexpr int kQueue = 0x115, kProgress = 0x125, kLeader = 0x74, kFreighters = -15, kRepeat = -10;
+constexpr int kQueue = 0x115, kProgress = 0x125, kFreighters = -15, kRepeat = -10;
 constexpr int kInRefit = 4, kGone = 5, kUnderConstruction = 6;
 
 // The first colony of the empire.
