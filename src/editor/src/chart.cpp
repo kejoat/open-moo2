@@ -20,6 +20,15 @@ using namespace parts;
 
 namespace {
 
+// Whether the player may stay after the victory: what the map says itself, else the campaign, else yes.
+bool play_on_in(const JsonValue& v, const JsonValue* campaign) {
+    const JsonValue* own = v.find("play_on");
+    if (own != nullptr && own->is_bool()) {
+        return own->boolean;
+    }
+    return campaign == nullptr || play_on_in(*campaign, nullptr);
+}
+
 using Index = std::map<std::string_view, std::size_t>;
 Index index_by_id(const Chart& chart) {
     Index out;
@@ -204,6 +213,7 @@ struct Reader {
         switch (s.kind) {
             case StationKind::map:
                 s.by_hand = !read_plan(document, s.id).has_value();
+                s.play_on = play_on_in(v, document.find({std::string{kMain}}));
                 links(v, s);
                 break;
             case StationKind::scene: {
@@ -359,6 +369,7 @@ Chart read_chart(const Document& document) {
     for (ChartStation& s : out.stations) {
         clean(s.ways);
     }
+    out.play_on = play_on_in(*read.file, nullptr);
     const JsonValue* player = read.file->find("player");
     out.by_hand =
         out.by_hand || read.file->find("script") != nullptr || player == nullptr || !whole_in(*player, "race");
