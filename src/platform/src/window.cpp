@@ -1143,7 +1143,7 @@ void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Poi
 }
 
 std::int32_t Window::system_pointer_side() const {
-    const detail::PointerSide chosen = detail::chosen_pointer_side();
+    const detail::PointerSide chosen = detail::chosen_pointer_side(impl_->window.get());
     if (!chosen.scaled) {
         return chosen.side;
     }

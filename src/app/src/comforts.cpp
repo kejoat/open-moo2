@@ -968,9 +968,9 @@ void Comforts::show_run_note() {
     run.note_german.clear();
 }
 
-void Comforts::draw(ui::Surface& surface) {
+void Comforts::draw(ui::Surface& surface, std::int32_t arrow_rows) {
     picture_ = surface.pixels().size();
-    layer_.draw(surface, stack_.box_scale(), settings_.pointer_size);
+    layer_.draw(surface, stack_.box_scale(), ui::pointer_gap(settings_.pointer_size, arrow_rows));
 }
 
 }  // namespace openmoo2::app
