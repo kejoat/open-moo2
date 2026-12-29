@@ -644,7 +644,9 @@ namespace {
 // What a turn does to colonies and ships, seen from outside: the tables before and after each step.
 class SeenFromOutside {
 public:
-    sim::PerEmpire<int> built{}, refits{}, gained_from_others{}, away{};
+    // Planets that were somebody else's: taken in the steps that fight, or got in any other way (a treaty, the council,
+    // a foreign outpost that was settled by the original's rules).
+    sim::PerEmpire<int> built{}, refits{}, conquered{}, given{}, away{};
     static constexpr int kQueue = 0x115, kRefit = 4;  // the first item of a colony; a ship that is being refitted
 
     void before(const sim::TurnState& s) {
@@ -658,7 +660,8 @@ public:
         }
         effects_ = s.effects.size();
     }
-    void after(const sim::TurnState& s) {
+    void after(const sim::TurnState& s, int step) {
+        const bool fights = step == sim::kStepTurnBattleSearch || step == sim::kStepColonyGroundPass;
         const std::map<int, int> now = owners(s);
         for (const auto& [planet, owner] : owners_) {
             const auto found = now.find(planet);
@@ -666,7 +669,7 @@ public:
             if (next != owner) {
                 ++away.at(static_cast<std::size_t>(owner));
                 if (next >= 0) {
-                    ++gained_from_others.at(static_cast<std::size_t>(next));
+                    ++(fights ? conquered : given).at(static_cast<std::size_t>(next));
                 }
             }
         }
@@ -710,7 +713,7 @@ TEST_CASE("empire records: long games, counted a second time from the tables (#2
             SeenFromOutside outside;
             sim::TurnHooks hooks;
             hooks.before_step = [&outside](sim::TurnState& s, int) { outside.before(s); };
-            hooks.after_step = [&outside](sim::TurnState& s, const sim::StepRun&) { outside.after(s); };
+            hooks.after_step = [&outside](sim::TurnState& s, const sim::StepRun& run) { outside.after(s, run.step); };
             for (int e = 0; e < game->num_players; ++e) {
                 sim::begin_record(records.at(static_cast<std::size_t>(e)), *game, e);
             }
@@ -728,7 +731,8 @@ TEST_CASE("empire records: long games, counted a second time from the tables (#2
                 sim::note_turn(r, *game, e, 0);
                 CHECK(r.ships_built - old.ships_built == outside.built.at(at));
                 // A step can change a planet more than once, so from outside there may be less to see, never more.
-                CHECK(r.conquered - old.conquered >= outside.gained_from_others.at(at));
+                CHECK(r.conquered - old.conquered >= outside.conquered.at(at));
+                CHECK(r.founded - old.founded >= outside.given.at(at));
                 CHECK(r.colonies_lost - old.colonies_lost >= outside.away.at(at));
                 if (game->players.u8(e, kEliminated) == 0) {
                     CHECK(static_cast<int>(old.planets.size()) + (r.founded - old.founded) +
@@ -752,7 +756,8 @@ TEST_CASE("empire records: long games, counted a second time from the tables (#2
                 CHECK(destroyed == now.sum(Count::ship_lost, -1, e));
                 CHECK(ships == now.sum(Count::ship_lost, e, -1));
                 seen["built"] += outside.built.at(at);
-                seen["conquered"] += outside.gained_from_others.at(at);
+                seen["conquered"] += outside.conquered.at(at);
+                seen["given"] += outside.given.at(at);
                 seen["lost"] += outside.away.at(at);
                 seen["battles"] += won;
             }
@@ -884,7 +889,7 @@ TEST_CASE("empire records: whole turns with a refit, and with ships sold for a d
         SeenFromOutside outside;
         sim::TurnHooks hooks;
         hooks.before_step = [&outside](sim::TurnState& t, int) { outside.before(t); };
-        hooks.after_step = [&outside](sim::TurnState& t, const sim::StepRun&) { outside.after(t); };
+        hooks.after_step = [&outside](sim::TurnState& t, const sim::StepRun& run) { outside.after(t, run.step); };
         const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
         INFO(report.error);
         REQUIRE(report.ok);
