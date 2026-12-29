@@ -326,7 +326,7 @@ TEST_CASE("ship window: with the signs a torpedo tube that still loads is an emp
 }
 
 // The columns that differ between the window of a ship with that name and of one without: where the name is drawn.
-static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred) {
+static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred, bool battle = false) {
     auto art = std::make_shared<ui::ShipWindowArt>(*art_with(5));
     auto fonts = std::make_shared<render::FontSet>(*art->fonts);
     for (auto& face : fonts->faces) {
@@ -340,8 +340,11 @@ static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name,
     art->fonts = fonts;
     ui::Surface with;
     ui::Surface without;
-    ui::draw_ship_window(with, *art, ship(name), std::nullopt, false, {}, centred);
-    ui::draw_ship_window(without, *art, ship(""), std::nullopt, false, {}, centred);
+    auto named = ship(name);
+    auto nameless = ship("");
+    named.battle = nameless.battle = battle;
+    ui::draw_ship_window(with, *art, named, std::nullopt, false, {}, centred);
+    ui::draw_ship_window(without, *art, nameless, std::nullopt, false, {}, centred);
     std::pair<std::int32_t, std::int32_t> columns{640, -1};
     for (std::int32_t y = 46; y < 70; ++y) {
         for (std::int32_t x = 0; x < 640; ++x) {
@@ -353,17 +356,47 @@ static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name,
     return columns;
 }
 
+// The columns of the dark field behind the name; the box reaches from x 159 to 484.
+static std::pair<std::int32_t, std::int32_t> field_columns(bool centred, bool battle) {
+    auto view = ship("");
+    view.battle = battle;
+    ui::Surface surface;
+    ui::draw_ship_window(surface, *art_with(5), view, std::nullopt, false, {}, centred);
+    constexpr std::uint8_t kDark = 0xC7;
+    std::pair<std::int32_t, std::int32_t> columns{640, -1};
+    for (std::int32_t x = 0; x < 640; ++x) {
+        if (surface.pixels().at({x, 50}) == kDark) {
+            columns = {std::min(columns.first, x), std::max(columns.second, x)};
+        }
+    }
+    return columns;
+}
+
+TEST_CASE("ship window: in the Remake the field behind the name stands in the window's middle (#2430)",
+          "[ui][ship-window][classic]") {
+    for (const bool battle : {false, true}) {
+        CAPTURE(battle);
+        CHECK(field_columns(false, battle) == std::pair{268, 383});  // the original's place
+        const auto remake = field_columns(true, battle);
+        CHECK(remake == std::pair{264, 379});
+        CHECK(remake.first + remake.second == 159 + 484);
+        const auto name = name_columns("Olde", true, battle);  // 20 columns, and a shadow in a battle
+        CHECK(name.first == 312);
+        CHECK(name.second == (battle ? 332 : 331));
+    }
+}
+
 TEST_CASE("ship window: the Remake centres the name in its window, Classic starts it at x 272 (#1888)",
           "[ui][ship-window][classic]") {
     for (const std::string_view name : {"Old", "Old Glory 1234"}) {
         CAPTURE(name);
         const auto classic = name_columns(name, false);
         const auto remake = name_columns(name, true);
-        // The outline of the letters aside, the original's place; the window reaches from x 268 to 383.
+        // The outline of the letters aside, the original's place; the Remake's window reaches from x 264 to 379.
         CHECK(classic.first >= 271);
         CHECK(classic.first <= 273);
-        CHECK(std::abs((remake.first - 268) - (383 - remake.second)) <= 3);
-        CHECK(remake.first >= 268);
+        CHECK(std::abs((remake.first - 264) - (379 - remake.second)) <= 3);
+        CHECK(remake.first >= 264);
     }
 }
 
@@ -372,14 +405,16 @@ TEST_CASE("ship window: the field of a centred name takes clicks and marks where
     test::FieldStack f(false);
     auto& window = f.open<ui::ShipWindowScreen>(ship("Olde"), art_with(5), [](const std::string&) {});
     window.centre_name();
-    CHECK(window.name_field().x == ui::kShipNameField.x);
-    CHECK(window.name_field().x + window.name_field().w == 384);
+    CHECK(window.name_field().x == 258);  // as far left of the window as the original's
+    CHECK(window.name_field().x + window.name_field().w == 380);
     f.click({370, kOnName.y});  // right of the original's field, inside the window
     REQUIRE(window.typing());
-    // Four letters of 5 pixels around x 325 start at 315; a drag from before the last one marks it.
-    f.drag({315 + 3 * 5, kOnName.y}, {500, 300});
+    // Four letters of 5 pixels around x 321.5 start at 312; a drag from before the last one marks it.
+    f.drag({312 + 3 * 5, kOnName.y}, {500, 300});
     f.type("x");
     CHECK(*window.typing() == "Oldx");
+    f.click({382, kOnName.y});  // beside the window, where the original's one still is
+    CHECK(f.stack.finished());
 }
 
 TEST_CASE("ship window with keys: the name, and a click's end for the others (#1970)", "[ui][ship-window][mark]") {

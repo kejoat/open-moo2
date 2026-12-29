@@ -166,7 +166,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     };
     auto window = std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename));
     if (session.program_is_remake()) {
-        window->centre_name();  // Classic keeps the original's place
+        window->centre_name();  // Classic keeps the original's places
     }
     return ui::Transition::push(std::move(window));
 }
@@ -181,6 +181,9 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
         const auto rules = play_rules(session);  // with the repairs of this game
         auto window = ui::battle_ship_window(*session.assets, state, rules->combat, rules->design, ship,
                                              rules->movement.fast_ships_bonus);
+        if (window && session.program_is_remake()) {
+            (*window)->centre_name();  // as on the map
+        }
         return window ? ui::Transition::push(std::move(*window)) : failed_box(session, window.error());
     };
 }
