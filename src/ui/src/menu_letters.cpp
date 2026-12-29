@@ -61,6 +61,17 @@ constexpr std::int32_t px(std::int32_t hundredths) noexcept {
     return hundredths * kPixel / 100;
 }
 
+// The hole of a small A (#2344): its right side is upright and stands on whole pixels, so that it stays plain metal at
+// real size. Hundredths of a pixel from the letter's upper left corner.
+struct Hole {
+    std::int32_t top = 0;   // row where it begins ...
+    std::int32_t end = 0;   // ... and where the bar does; 0 = the hole is what the strokes leave
+    std::int32_t bar = 0;   // end of the bar
+    std::int32_t tip = 0;   // left side at the top ...
+    std::int32_t left = 0;  // ... and at the bar
+    std::int32_t right = 0;
+};
+
 // The measures of one kind of letters, in hundredths of a pixel.
 struct Measures {
     std::int32_t height = 1000;
@@ -73,6 +84,7 @@ struct Measures {
     std::int32_t spine = 260;                         // the thick middle of S
     std::int32_t slant = 360;                         // the slanting stroke of N, across
     std::int32_t bowl = 0;                            // what the right stroke of U is wider than a thin one
+    Hole hole{};                                      // small letters only
     std::array<std::int32_t, kDrawn.size()> width{};  // of A to Z and the hyphen
 };
 // Main menu: the narrow letters of its two long words and the wide ones of the others.
@@ -109,6 +121,7 @@ constexpr Measures kMenu{.height = 950,
                          .spine = 250,
                          .slant = 252,
                          .bowl = 60,
+                         .hole = {.top = 250, .end = 640, .bar = 770, .tip = 300, .left = 200, .right = 400},
                          .width = {700, 600, 600, 600, 500, 500, 600, 600, 200,  500, 600, 500, 900, 600,
                                    600, 600, 600, 600, 600, 600, 600, 700, 1000, 600, 600, 600, 300}};
 constexpr Measures kConsole{.height = 1000,
@@ -120,6 +133,7 @@ constexpr Measures kConsole{.height = 1000,
                             .space = 550,
                             .spine = 260,
                             .slant = 360,
+                            .hole = {.top = 250, .end = 650, .bar = 790, .tip = 400, .left = 300, .right = 500},
                             .width = {800, 800, 800, 800, 700, 700, 800, 800, 300,  700, 900, 700, 1100, 900,
                                       800, 800, 900, 800, 800, 800, 800, 800, 1200, 800, 800, 800, 400}};
 constexpr Measures kTitle{.height = 1700,
@@ -144,6 +158,11 @@ constexpr std::int32_t kNeighbourRows = 4;  // points up and down that count for
 // letters, a short one stays short.
 constexpr std::int32_t kMonitorRoom = 127;
 constexpr std::int32_t kMonitorFill = 110;
+
+// The nearest place of a grid.
+constexpr std::int32_t on_grid(std::int32_t units, std::int32_t grid) noexcept {
+    return (units + grid / 2) / grid * grid;
+}
 
 // ---- a letter ---------------------------------------------------------------------------------------------------
 
@@ -241,6 +260,7 @@ struct Strokes {
     std::int32_t spine = 0;
     std::int32_t slant = 0;
     std::int32_t bowl = 0;
+    Hole hole{};  // hundredths
 };
 
 // A box with an empty inside, down to row `end`.
@@ -263,7 +283,7 @@ void hook(Pen& p, const Strokes& m) {
 
 // Letters A to M.
 void draw_first(Pen& p, char c, const Strokes& m) {
-    const auto [w, h, s, t, b, r, mid, spine, slant, bowl] = m;
+    [[maybe_unused]] const auto [w, h, s, t, b, r, mid, spine, slant, bowl, hole] = m;
     switch (c) {
         case 'A': {
             const std::int32_t top = w * 36 / 100;
@@ -271,6 +291,16 @@ void draw_first(Pen& p, char c, const Strokes& m) {
             const std::int32_t y = h * 63 / 100;
             p.slope(0, h, top, top + t, 0, t);
             p.slope(0, h, top + px(20), top + thick, w - thick, w);
+            if (hole.end > 0) {
+                // Filled down to the end of the bar, then the hole is cut out.
+                const std::int32_t bar = px(hole.bar);
+                const auto leg = [&](std::int32_t from, std::int32_t to) {
+                    return from + static_cast<std::int32_t>(std::int64_t{to - from} * bar / h);
+                };
+                p.slope(0, bar, top + t / 2, top + thick - px(20), leg(top, 0) + t / 2, leg(top + thick, w) - px(20));
+                p.slope(px(hole.top), px(hole.end), px(hole.tip), px(hole.right), px(hole.left), px(hole.right), false);
+                break;
+            }
             p.box(static_cast<std::int32_t>(std::int64_t{top} * (h - y) / h) + t / 2, y, w - thick * 8 / 10,
                   y + b * 85 / 100);
             break;
@@ -279,8 +309,10 @@ void draw_first(Pen& p, char c, const Strokes& m) {
             const std::int32_t upper = w - px(60);  // the upper half is a little narrower
             p.box(0, 0, upper, mid + b);
             p.box(0, mid, w, h);
-            p.clear(s, b, upper - s * 9 / 10, mid);
-            p.clear(s, mid + b, w - s, h - b);
+            // The holes of small letters end on whole pixels.
+            const std::int32_t grid = hole.end > 0 ? kPixel : 1;
+            p.clear(on_grid(s, grid), b, on_grid(upper - s * 9 / 10, grid), mid);
+            p.clear(on_grid(s, grid), mid + b, on_grid(w - s, grid), h - b);
             p.corner(upper, 0, -1, 1, r);
             p.corner(w, h, -1, -1, r);
             p.corner(w, mid, -1, 1, r * 7 / 10);
@@ -352,7 +384,7 @@ void draw_first(Pen& p, char c, const Strokes& m) {
 
 // Letters N to Z and the hyphen.
 void draw_last(Pen& p, char c, const Strokes& m) {
-    const auto [w, h, s, t, b, r, mid, spine, slant, bowl] = m;
+    [[maybe_unused]] const auto [w, h, s, t, b, r, mid, spine, slant, bowl, hole] = m;
     switch (c) {
         case 'N':
             p.box(0, 0, t, h);
@@ -507,10 +539,6 @@ Measures wider(const Measures& wide, const Measures& narrow, std::int32_t k) noe
     return out;
 }
 
-std::int32_t on_grid(std::int32_t units, std::int32_t grid) noexcept {
-    return (units + grid / 2) / grid * grid;
-}
-
 Pen draw_letter(char c, const Style& style) {
     const Measures& m = style.m;
     const std::int32_t h = px(m.height);
@@ -523,7 +551,8 @@ Pen draw_letter(char c, const Style& style) {
                     .mid = h * 47 / 100,
                     .spine = px(m.spine),
                     .slant = px(m.slant),
-                    .bowl = px(m.bowl)};
+                    .bowl = px(m.bowl),
+                    .hole = m.hole};
     Pen pen(s.w, s.h);
     if (c <= 'M' && c >= 'A') {
         draw_first(pen, c, s);
@@ -643,11 +672,12 @@ Fitted fit(const std::vector<Letter>& word, MenuLetters letters) {
                                                             : kTitle;
     Style style{own, kPixel};
     Line line = lay_out(word, style);
-    // None of our words needs this; a longer one of another language gets narrower letters.
+    // None of our words needs this; a longer one of another language gets narrower letters, without the measured hole.
     for (std::int32_t percent = 95; line.width > menu_word_room(letters) * kPixel && percent >= 60; percent -= 5) {
         for (std::size_t i = 0; i < own.width.size(); ++i) {
             style.m.width[i] = std::max(own.width[i] * percent / 100, own.stem);
         }
+        style.m.hole = {};
         style.grid = kPixel / 2;
         line = lay_out(word, style);
     }

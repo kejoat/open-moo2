@@ -112,7 +112,8 @@ they need no game data.
   only use palette entries of the painted pictures, because the portrait's part of the palette changes with every people.
   **Soft edges** (#1682): the painted strokes end in one pixel of half-tone, which `LetterLook::soft` lays around ours by side: beside a
   dark stroke the metal keeps about 2/3 of its light, in an inner corner 1/3; beside a lit one it shines a tenth brighter, and the lit strokes are a
-  pixel wider; the title's edges are half as bright as the title. The strokes themselves keep the painted colour. A word that would need letters
+  pixel wider, but not into the holes of closed letters (#2344); the title's edges are half as bright as the title. On the buttons ours go two thirds
+  of this way, as in the menus (`kLetterSoftness`, S176). The strokes themselves keep the painted colour. A word that would need letters
   narrower than the painted ones (`race_name_tier` over `kNarrowestName`) wants another word, not narrower letters.
   `race_words_data_test.cpp` compares each painted button with ours and the same word, and checks Classic and the English data.
 - **Tests**: `tests/ui/lettering_test.cpp`; `lettering_data_test.cpp` compares our words with the painted ones

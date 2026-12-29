@@ -683,6 +683,42 @@ formats::Vga6 mixed(const formats::Vga6& a, const formats::Vga6& b, std::int32_t
     return {mixed(a.r, b.r, part, whole), mixed(a.g, b.g, part, whole), mixed(a.b, b.b, part, whole)};
 }
 
+// The pixels inside closed letters: less than half covered, and no way out of the word past such pixels.
+std::vector<bool> closed_places(const LetterWord& word) {
+    constexpr std::int32_t kSolid = kLetterFull / 2;
+    const auto index = [&](std::int32_t x, std::int32_t y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(word.size.w) + static_cast<std::size_t>(x);
+    };
+    std::vector<bool> closed(word.cover.size(), false);
+    std::vector<render::Point> open;
+    const auto leave = [&](std::int32_t x, std::int32_t y) {  // this place leads outside
+        if (x >= 0 && y >= 0 && x < word.size.w && y < word.size.h && closed[index(x, y)]) {
+            closed[index(x, y)] = false;
+            open.push_back({x, y});
+        }
+    };
+    for (std::size_t i = 0; i < closed.size(); ++i) {
+        closed[i] = word.cover[i] < kSolid;
+    }
+    for (std::int32_t x = 0; x < word.size.w; ++x) {
+        leave(x, 0);
+        leave(x, word.size.h - 1);
+    }
+    for (std::int32_t y = 0; y < word.size.h; ++y) {
+        leave(0, y);
+        leave(word.size.w - 1, y);
+    }
+    while (!open.empty()) {
+        const render::Point p = open.back();
+        open.pop_back();
+        leave(p.x - 1, p.y);
+        leave(p.x + 1, p.y);
+        leave(p.x, p.y - 1);
+        leave(p.x, p.y + 1);
+    }
+    return closed;
+}
+
 }  // namespace
 
 bool can_letter(std::string_view utf8) {
@@ -743,9 +779,14 @@ LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int
 
 LetterWord heavier_word(const LetterWord& word, std::int32_t percent) {
     LetterWord out{.size = {word.size.w + 1, word.size.h}, .above = word.above};
+    const std::vector<bool> closed = closed_places(word);
     for (std::int32_t y = 0; y < out.size.h; ++y) {
         for (std::int32_t x = 0; x < out.size.w; ++x) {
-            out.cover.push_back(static_cast<std::uint8_t>(std::max(word.at(x, y), word.at(x - 1, y) * percent / 100)));
+            const bool inside =
+                x < word.size.w && closed[static_cast<std::size_t>(y) * static_cast<std::size_t>(word.size.w) +
+                                          static_cast<std::size_t>(x)];
+            const std::int32_t wider = inside ? 0 : word.at(x - 1, y) * percent / 100;
+            out.cover.push_back(static_cast<std::uint8_t>(std::max(word.at(x, y), wider)));
         }
     }
     return out;

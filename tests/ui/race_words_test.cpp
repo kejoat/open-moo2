@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "letter_holes.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -165,8 +166,27 @@ TEST_CASE("race words: the strokes are full and end in one pixel of half-tone", 
     CHECK(dark.at(to + 1, kRow) == plate(kRow));
     // Lit: the same place, a pixel wider.
     CHECK(lit.at(from, kRow) == kGold);
-    CHECK(lit.at(to, kRow) == kGold);
+    // ... which is two thirds full (#2344).
+    CHECK(lit.at(to, kRow) != plate(kRow));
+    CHECK(light(lit.at(to, kRow)) > (light(kGold) + metal) / 2);
+    CHECK(light(lit.at(to, kRow)) <= light(kGold));
     CHECK(lit.at(to + 1, kRow) != kGold);
+}
+
+// A lit word is wider to the right; the inside of its closed letters is not (#2344).
+TEST_CASE("race words: the holes of the letters are as large lit as dark", "[ui][race_words]") {
+    for (const std::string letter : {"A", "Ä", "B", "P", "R", "a", "e", "o"}) {
+        const ui::LetterWord dark = ui::letter_word(letter, ui::kNameLetters, 0);
+        const ui::LetterWord lit = ui::heavier_word(dark, 67);
+        const auto open = [](const ui::LetterWord& w) {
+            return letter_holes::free_pixels(w.size.w, w.size.h,
+                                             [&](std::int32_t x, std::int32_t y) { return w.at(x, y); });
+        };
+        INFO(letter << ": dark " << open(dark) << ", lit " << open(lit));
+        CHECK(open(dark) >= 5);
+        CHECK(open(lit) == open(dark));
+        CHECK(lit.size.w == dark.size.w + 1);
+    }
 }
 
 TEST_CASE("race words: what cannot be written keeps its painted picture", "[ui][race_words]") {
