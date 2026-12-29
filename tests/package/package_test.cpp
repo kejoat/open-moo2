@@ -163,6 +163,21 @@ TEST_CASE("package: an archive is read without being unpacked", "[package]") {
     CHECK((*again)->read("rules/a.json").value() == "numbers");
 }
 
+// Compress-Archive of Windows PowerShell 5.1 writes the folders of a name with '\\'.
+TEST_CASE("package: a zip of the old Windows PowerShell is taken", "[package]") {
+    const auto archive = open(test::build_zip(with({{.name = "rules\\a.json", .data = test::bytes_of("numbers")},
+                                                    {.name = "pictures\\", .data = {}},
+                                                    {.name = "pictures\\a\\1.png", .data = test::bytes_of("p")}})));
+    REQUIRE(archive.has_value());
+    CHECK((*archive)->has("pictures/a/1.png"));
+    CHECK((*archive)->read("rules/a.json").value() == "numbers");
+    // The names are looked at as before, and two spellings of one name are one name.
+    CHECK(says(why(test::build_zip(with({{.name = "..\\evil.json", .data = {}}}))), "does not belong"));
+    CHECK(
+        says(why(test::build_zip(with({{.name = "rules\\a.json", .data = {}}, {.name = "rules/a.json", .data = {}}}))),
+             "twice"));
+}
+
 TEST_CASE("package: archives that are none of ours are refused with a sentence", "[package]") {
     CHECK(says(why({}), "cannot be read"));
     CHECK(says(why(test::bytes_of("this is a web page, not a package at all")), "cannot be read"));
