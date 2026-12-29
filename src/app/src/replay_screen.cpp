@@ -52,6 +52,12 @@ ui::Transition open_replay(Session& session) {
     } else if (!session.comforts.replays || session.program_is_classic()) {
         problem = de ? "Eine Wiederholung gibt es nur im Remake-Modus, wenn \"Spiel aufzeichnen\" an ist."
                      : "A replay can only be watched in Remake mode, with \"Record the game\" switched on.";
+    } else if (session.door) {
+        // Only a copy of the game is here: neither its orders nor its turns come by, so no recording may begin.
+        problem = de ? "Dieses Spiel wird auf dem anderen Computer aufgezeichnet, der es berechnet. Nur dort kann man "
+                       "es noch einmal ansehen."
+                     : "This game is recorded at the other computer, the one that runs it. It can only be watched "
+                       "again there.";
     } else if (!session.replay.finished() && !human_at_computer(session)) {
         // Between two turns of several humans, after loading, while somebody is called (#567).
         problem = de ? "Die Wiederholung zeigt, was ein Spieler sieht. Sie öffnet sich, wenn er am Zug ist."
