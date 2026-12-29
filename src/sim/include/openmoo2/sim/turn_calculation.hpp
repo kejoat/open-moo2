@@ -90,10 +90,12 @@
 //     in the sixth design slot, and only that.
 //  17 2026-12-29, with German, French and Spanish data: new colony ships and outpost ships have the names the original
 //     gives them (#2423). With English and Italian data every turn is as before.
+//  18 2026-12-29, under a switch which older recordings may hold (fix.diplomacy.treaty_end_penalty): whoever ends a
+//     tribute is trusted less by the other empires, too, as after trade and research (#2458).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 17;
+inline constexpr std::uint32_t kTurnCalculation = 18;
 
 }  // namespace openmoo2::sim
