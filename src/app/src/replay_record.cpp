@@ -17,7 +17,9 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/pack.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/links.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
@@ -47,6 +49,7 @@ constexpr std::uint32_t kMaxStars = save::kMaxGameStarSlots;  // star numbers ar
 constexpr std::uint32_t kMaxPlanets = 5 * kMaxStars;
 constexpr std::size_t kMaxText = 256;  // the program's version, the number of the rules, an id of a rule
 constexpr std::size_t kMaxPrices = sim::kMostOrderText;
+constexpr std::size_t kMaxHidden = save::kRemakeMaxTextSection;  // as the save's own section for them
 constexpr std::size_t kGap = 6;  // shorter runs of equal bytes are cheaper to store than to skip
 
 // Numbers are stored with 7 bits per byte, bytes and texts with their length first.
@@ -159,6 +162,31 @@ ReplayTables tables_of(const save::SaveFile& game, std::size_t image_size) {
 // A turn that waits in the save brings the invaders' tables it began with, but only after the recording has begun.
 bool turn_waits(const Session& session) {
     return session.sidecar && !session.sidecar->turn.empty();
+}
+
+// The lines about the orders of the running turn as an entry; no lines say that nothing is hidden any more.
+ReplayEntry hidden_entry(const save::SaveFile& game, const std::vector<std::string>& lines) {
+    ReplayEntry out{
+        .kind = ReplayEntry::Kind::hidden, .stardate = save::full_stardate(game), .rng = game.header.rng_seed};
+    for (const std::string& line : lines) {
+        if (!out.data.empty()) {
+            out.data.push_back('\n');
+        }
+        out.data.insert(out.data.end(), line.begin(), line.end());
+    }
+    return out;
+}
+
+// What the orders before this image hide (#1993): nothing in most games.
+std::optional<ReplayEntry> hidden_at(const save::SaveFile& game) {
+    const auto lines = save::before_orders_lines(game);
+    return lines.empty() ? std::nullopt : std::optional{hidden_entry(game, lines)};
+}
+
+// The same behind a change that is no order of the recording, when it hides something else than before.
+std::optional<ReplayEntry> hidden_since(const save::SaveFile& before, const save::SaveFile& now) {
+    auto lines = save::before_orders_lines(now);
+    return lines == save::before_orders_lines(before) ? std::nullopt : std::optional{hidden_entry(now, lines)};
 }
 
 // Only a Remake game can be recorded.
@@ -318,6 +346,19 @@ std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) 
     return in.ok() && in.at_end() ? std::optional{std::move(part)} : std::nullopt;
 }
 
+std::vector<std::string> hidden_lines(const ReplayEntry& entry) {
+    std::vector<std::string> out;
+    if (entry.kind != ReplayEntry::Kind::hidden) {
+        return out;
+    }
+    for (auto at = entry.data.begin(); at != entry.data.end();) {
+        const auto end = std::find(at, entry.data.end(), std::uint8_t{'\n'});
+        out.emplace_back(at, end);
+        at = end == entry.data.end() ? end : end + 1;
+    }
+    return out;
+}
+
 namespace {
 
 // Everything of a recording before the number of its entries.
@@ -472,7 +513,7 @@ static Expected<ReadReplay, std::string> parse_plain(std::span<const std::uint8_
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
         ReplayEntry e;
         const std::uint8_t kind = in.byte();
-        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::program)) {
+        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::hidden)) {
             return damaged("entry kind");
         }
         e.kind = static_cast<ReplayEntry::Kind>(kind);
@@ -481,6 +522,9 @@ static Expected<ReadReplay, std::string> parse_plain(std::span<const std::uint8_
         e.data = in.bytes();
         if (e.kind == ReplayEntry::Kind::order && e.data.size() > sim::kMostOrderText) {
             return damaged("order");
+        }
+        if (e.kind == ReplayEntry::Kind::hidden && e.data.size() > kMaxHidden) {
+            return damaged("hidden orders");
         }
         if (e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken) {
             e.options = static_cast<std::uint16_t>(in.upto(0xFFFF));
@@ -600,6 +644,9 @@ void ReplayRecorder::start(const Session& session) {
     if (session.invader_prices) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
+    if (auto hidden = hidden_at(*session.save)) {
+        r.entries.push_back(std::move(*hidden));  // it begins inside a turn
+    }
     record_ = std::move(r);
     screen_order_.reset();
     packs_.clear();
@@ -689,6 +736,9 @@ void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
                                 .stardate = save::full_stardate(*session.save),
                                 .rng = session.save->header.rng_seed,
                                 .data = encode_replay_part(here)});
+    if (auto hidden = here.start.empty() ? std::nullopt : hidden_at(*session.save)) {
+        record_->entries.push_back(std::move(*hidden));
+    }
 }
 
 void ReplayRecorder::rules_changed(const Session& session) {
@@ -737,7 +787,8 @@ std::optional<ReplayRecorder::Longer> ReplayRecorder::lengthen(const Session& se
                      .stardate = save::full_stardate(*longer),
                      .rng = longer->header.rng_seed,
                      .data = encode_replay_part(here)};
-    return Longer{.game = std::move(longer), .part = std::move(part)};
+    auto hidden = hidden_at(*longer);
+    return Longer{.game = std::move(longer), .part = std::move(part), .hidden = std::move(hidden)};
 }
 
 // Records changes made outside of orders and turns since the last entry.
@@ -760,6 +811,9 @@ void ReplayRecorder::catch_up(const Session& session) {
     if (from.size() != to.size() && !to.empty()) {
         if (auto longer = lengthen(session, *anchor_, to.size())) {
             record_->entries.push_back(std::move(longer->part));
+            if (longer->hidden) {
+                record_->entries.push_back(std::move(*longer->hidden));
+            }
             OPENMOO2_LOG_DEBUG("app", "replay: the game has longer tables from entry {} on", record_->entries.size());
             anchor_ = std::move(longer->game);
             from = replay_image(*anchor_);
@@ -779,6 +833,9 @@ void ReplayRecorder::catch_up(const Session& session) {
                                     .rng = session.save->header.rng_seed,
                                     .data = std::move(patch)});
         player_fresh_ = true;
+    }
+    if (auto hidden = hidden_since(*anchor_, *session.save)) {
+        record_->entries.push_back(std::move(*hidden));
     }
     anchor_ = session.save;
 }
@@ -937,10 +994,15 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
     std::vector<ReplayEntry> added;
     const save::SaveFile& anchor = until != nullptr ? *until->anchor : *anchor_;
     ReplayBytes from = replay_image(anchor);
+    std::shared_ptr<const save::SaveFile> lengthened;
     if (from.size() != to.size() && !to.empty()) {  // loaded, and saved before anything was done
         if (auto longer = lengthen(session, anchor, to.size())) {
             from = replay_image(*longer->game);
             added.push_back(std::move(longer->part));
+            if (longer->hidden) {
+                added.push_back(std::move(*longer->hidden));
+            }
+            lengthened = std::move(longer->game);
         }
     }
     if (from.size() != to.size() || to.empty()) {
@@ -951,6 +1013,9 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
                          .stardate = save::full_stardate(written),
                          .rng = written.header.rng_seed,
                          .data = std::move(patch)});
+    }
+    if (auto hidden = hidden_since(lengthened ? *lengthened : anchor, written)) {
+        added.push_back(std::move(*hidden));
     }
     // The packed parts up to that place, then the entries behind them.
     const auto unusable = std::ranges::find_if(packs_, [&](const auto& p) { return p->entries > entries; });
