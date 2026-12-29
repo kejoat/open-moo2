@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../sim/economy_support.hpp"
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -24,6 +25,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -2171,4 +2173,20 @@ TEST_CASE("build screen: BUY keeps the line of the largest hull class bright beh
     REQUIRE_FALSE(dim());
     screen.bought(v, synthetic_art());
     CHECK_FALSE(dim());
+}
+
+// By the kind of its field; not looked at (#2437).
+TEST_CASE("refit popup 1: Classic's bar takes a held button", "[ui][build][refit][classic][clicks]") {
+    auto view = std::make_shared<sim::BuildScreenView>();
+    view->refit_ships.resize(60);
+    openmoo2::test::bar_takes_hold("bar",
+                                   [&view](ui::ScreenStack& stack) {
+                                       auto made = std::make_unique<ui::RefitShipScreen>(
+                                           view, std::make_shared<ui::RefitPopupArt>(),
+                                           [](std::size_t, bool) { return ui::Transition::pop(); });
+                                       const ui::RefitShipScreen& s = *made;
+                                       stack.push(std::move(made));
+                                       return [&s] { return std::to_string(s.state().first); };
+                                   },
+                                   {5, 470}, {ui::kRefitBarField.x + 5, ui::kRefitBarField.y + 300});
 }
