@@ -445,8 +445,9 @@ TEST_CASE("tutorial places: the words about the best planet are true for the lis
             CHECK(most(line) > others);  // room for more people than anywhere else
             CHECK(box.text.find(std::to_string(most(line)) + (german ? " Leute" : " people")) != std::string::npos);
             CHECK(three);  // the planet the text compares it with
-            // The planet is in the middle of its frame (#1812): its disc reaches as far to the left as to the right,
-            // and its upper edge lies half its width above the middle.
+            // The disc of the planet reaches as far to the left of the frame's middle as to the right (#1812). Up and
+            // down the frame stands in the middle of the dark field (#2434, above): the disc lies higher, its name
+            // below it, and there is still room over it.
             const ui::Surface s = plain(play);
             const render::Point centre{frame.x + frame.w / 2, frame.y + frame.h / 2};
             const auto ink = [&](render::Point p) { return light(s, p) >= 6.0; };
@@ -459,7 +460,8 @@ TEST_CASE("tutorial places: the words about the best planet are true for the lis
             CAPTURE(left, right, up);
             CHECK(left > 5);
             CHECK(std::abs(left - right) <= 1);
-            CHECK(std::abs(up - left) <= 1);
+            CHECK(up >= left);
+            CHECK(up <= frame.h / 2 - 4);
         });
         CHECK(found);
     }
