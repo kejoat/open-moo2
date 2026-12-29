@@ -2,6 +2,24 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q136",
+			"when": "later",
+			"issue": 2299,
+			"title": "Should very strong ships stay with one target until it is destroyed?",
+			"asked": "2026-12-29",
+			"about": "A ship the computer plays, also one of yours on AUTO, prefers the target it already shoots at. In the original this preference fails for the very strongest ships: with two strong enemies in reach they change the target after every weapon and damage both instead of destroying one. The repair is built as a switch of its own and is off for now. Classic keeps the fault unless somebody switches the repair on; the question is only about the Remake. What you would notice: in an ordinary game nothing. At the very end of a long game, fleets of giant missile ships that a person built and plays on AUTO destroy one enemy after the other instead of damaging several. The numbers below: in brackets the range that chance explains in 19 of 20 cases; \"without\" is the original's way.",
+			"points": [
+				{ "title": "Does it change how strong the computer players are? No.", "rows": [{"label": "600 whole games with a person (400 of 300 turns, 200 of 600)", "text": "All the same to the last number, with the original's and with the recommended rules."}, {"label": "Equal fleets the computer designs, 19 stages from early to very late, 2,000 battles each", "text": "Without: wins 50 of 100. With: wins 50 of 100. At most 5 of 1,000 battles went another way."}, {"label": "The computer's ships against a person's missile ships, 6 stages, 2,000 battles each", "text": "Without: the computer wins 78 to 99 of 100, depending on the stage. With: the same, no battle went another way."}] },
+				{ "title": "What does it do for the strongest ships a person can build? A lot in large fleets.", "rows": [{"label": "3 against 3 of the largest ships, full of the best missiles, all technologies", "text": "Wins 50 of 100, without and with."}, {"label": "The same, 6 against 6, the switch for one side only", "text": "Without: 50 of 100. With: 60 of 100 (59 to 61)."}, {"label": "The same, 12 against 12, the switch for one side only", "text": "Without: 50 of 100. With: 84 of 100 (83 to 85)."}] }
+			],
+			"options": [
+				{ "key": "A", "name": "On in new games of the Remake", "means": "Very strong ships of all sides finish one enemy first. By our measurements the computer players get neither stronger nor weaker." },
+				{ "key": "B", "name": "Off, as a choice in the rules", "means": "New games stay as in the original. Whoever wants it switches it on before the game." }
+			],
+			"recommend": "A",
+			"why": "It is a plain slip of the original, and the computer players practically never build ships strong enough for it, so the difficulty stays. Not measured: a person's giant missile ships on AUTO with the repair against the computer's fleets."
+		},
+		{
 			"id": "Q135",
 			"when": "later",
 			"issue": 2281,
