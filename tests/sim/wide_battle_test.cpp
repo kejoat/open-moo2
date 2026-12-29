@@ -288,6 +288,51 @@ TEST_CASE("event fixes: a monster that is still there was not beaten (#2113)", "
     }
 }
 
+// A colony without ships whose station falls in the same round as the monster: nobody is left (result 0). Which
+// battles end so is up to chance, so many are fought with other numbers.
+TEST_CASE("event fixes: a monster that falls together with the last defence of a colony is told as beaten (#2113)",
+          "[sim][battles][fixes]") {
+    constexpr int kStar = 2, kEmpire = 1, kPlanet = 7, kBattles = 600;
+    constexpr int kStation = 0x15E;  // colony record
+    const int monster = kLayout8.code(SpecialOwner::monster_1);
+    int together = 0;
+    for (int n = 0; n < kBattles; ++n) {
+        for (const bool repaired : {false, true}) {
+            CAPTURE(n, repaired);
+            EconomyState s = world(false);
+            s.rng.set_seed(0x1234567U + static_cast<std::uint32_t>(n) * 7919U);
+            s.colonies.w8(0, 0, kEmpire);
+            s.colonies.w16(0, 2, kPlanet);
+            s.colonies.w8(0, 0xA, 1);
+            s.colonies.w8(0, kStation, 1);
+            s.planets.w16(kPlanet, 0, 0);
+            s.planets.w8(kPlanet, 2, kStar);
+            s.num_colonies = 1;
+            s.ships.w8(0, 0x10, n % 6);
+            s.ships.w8(0, 0x63, monster);
+            s.ships.w16(0, 0x65, kStar);
+            BattleFight f;
+            f.attacker = monster;
+            f.defender = kEmpire;
+            f.star = kStar;
+            f.colony = 0;
+            f.fa = {0};
+            CombatRules combat = rules().combat;
+            combat.fix_monster_news = repaired;
+            bool fallen = false;
+            std::vector<int> beaten;
+            CampaignCombatEnv env;
+            env.remove_ship = [&fallen](int) { fallen = true; };
+            env.monster = [&beaten](int, int, int winner) { beaten.push_back(winner); };
+            const int result = campaign_strategic_combat(s, f, kStars, 1, combat, rules().design, env);
+            const bool all_gone = result == 0 && fallen;
+            together += all_gone ? 1 : 0;
+            CHECK(beaten == (fallen && (repaired || !all_gone) ? std::vector<int>{kEmpire} : std::vector<int>{}));
+        }
+    }
+    CHECK(together > 0);
+}
+
 TEST_CASE("event fixes: a monster that no empire destroys is told as gone (#2115)", "[sim][battles][fixes]") {
     using Told = std::vector<std::array<int, 2>>;
     const Told gone{{10, -1}};
