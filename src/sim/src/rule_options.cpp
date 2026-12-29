@@ -1329,6 +1329,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "So "
      "steht ein Schiff, wo sein Offizier hingehört, Spielzüge stehen, wo Siedler hingehören, und die kleinste Galaxie "
      "heißt mittelgroß. Behoben: Jede Stelle bekommt, was sie nennt. In anderen Sprachen ändert sich nichts."},
+    {"opt.colony.repeat_settlement_base", O, true, true, "Repeat goes on for settlement bases",
+     "Wiederholung gilt auch für Siedlungsbasen",
+     "1.31: a settlement base that is set to repeat is built once, then it leaves the build queue with its repeat, "
+     "although the star has more free planets. Option: it goes on until every free planet and every outpost of yours "
+     "at the star has its base.",
+     "1.31: Eine Siedlungsbasis mit Wiederholung wird einmal gebaut und verlässt dann samt Wiederholung die Bauliste, "
+     "obwohl der Stern noch freie Planeten hat. Option: Es geht weiter, bis jeder freie Planet und jeder eigene "
+     "Außenposten beim Stern seine Basis hat."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

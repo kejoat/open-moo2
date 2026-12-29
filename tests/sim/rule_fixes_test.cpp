@@ -78,6 +78,8 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"opt.ui.refit_price_shown"})->small.refit_price_shown);
     CHECK_FALSE(none->economy.fix_spy_without_room);
     CHECK(with({"fix.colony.spy_without_room"})->economy.fix_spy_without_room);
+    CHECK_FALSE(none->economy.repeat_settlement_base);
+    CHECK(with({"opt.colony.repeat_settlement_base"})->economy.repeat_settlement_base);
     CHECK_FALSE(none->research.fix_first_turn_points);
     CHECK(with({"fix.research.first_turn_points"})->research.fix_first_turn_points);
     CHECK_FALSE(none->research.fix_repeat_cost_shown);

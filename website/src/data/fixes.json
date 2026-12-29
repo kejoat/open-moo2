@@ -9891,6 +9891,66 @@
 			]
 		},
 		{
+			"id": "opt.colony.repeat_settlement_base",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Repeat goes on for settlement bases",
+				"de": "Wiederholung gilt auch für Siedlungsbasen"
+			},
+			"sees": {
+				"en": "You set a settlement base to repeat because the star has several free planets. After the first one it is gone from the build queue, and nothing says why.",
+				"de": "Du stellst eine Siedlungsbasis auf Wiederholung, weil der Stern mehrere freie Planeten hat. Nach der ersten ist sie aus der Bauliste verschwunden, und nichts sagt, warum."
+			},
+			"when": {
+				"en": "Always when a repeated settlement base is finished and the star has a place for another one.",
+				"de": "Immer, wenn eine wiederholte Siedlungsbasis fertig wird und der Stern noch Platz für eine weitere hat."
+			},
+			"right": {
+				"en": "What is set to repeat goes on as long as there is something to do. The game asks whether the item can be built again, but by then the finished base counts as a building that already stands.",
+				"de": "Was auf Wiederholung steht, geht weiter, solange es etwas zu tun gibt. Das Spiel fragt, ob es noch einmal gebaut werden kann, aber da zählt die fertige Basis schon als Gebäude, das steht."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The base stays in the build queue with its repeat until every free planet and every outpost of yours at the star has one. Remake only: Classic builds one, as the original.",
+				"de": "Die Basis bleibt mit ihrer Wiederholung in der Bauliste, bis jeder freie Planet und jeder eigene Außenposten beim Stern eine hat. Nur im Remake: Classic baut eine, wie das Original."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R231",
+				"note": {
+					"en": "Whole turns with the original's own routines, with none, one and two free planets; not played by hand.",
+					"de": "Ganze Spielzüge mit den Routinen des Originals, mit keinem, einem und zwei freien Planeten; nicht von Hand gespielt."
+				}
+			},
+			"issue": 2282,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2282
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2282,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "opt.turn.beaten_at_once",
 			"state": "switch",
 			"group": "events",

@@ -314,6 +314,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     remake_recommended.emplace_back("opt.council.as_early_as_usual");  // more stars, no later council (#1430, S160)
     remake_recommended.emplace_back("opt.events.come_again");    // random events more than once in a game (#1284, S151)
     remake_recommended.emplace_back("opt.turn.beaten_at_once");  // out in the turn the last colony is lost (#2004)
+    remake_recommended.emplace_back("opt.colony.repeat_settlement_base");  // until the star is full (#2282)
     std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
         const bool listed =
@@ -355,6 +356,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Out of the game in the turn the last colony is lost (#2004): Classic keeps the original's order in every case.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}));
     CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.turn.beaten_at_once"}).empty());
+    // Settlement bases on repeat (#2282): Remake only, on in new games; Classic builds one, as the original.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.colony.repeat_settlement_base"}));
+    CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.colony.repeat_settlement_base"}).empty());
     // The council in galaxies with more stars (S160): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.council.as_early_as_usual"}));
     // Planets that computer players destroy (S161): Remake only, off.

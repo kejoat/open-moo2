@@ -381,6 +381,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Die Planetenliste nennt bekannte Wächter auch bei Sternen, die du nicht besucht hast."},
     {"fix.ui.values_in_sentences", "Spanish and Italian sentences name the right ship, officer, number and star.",
      "Spanische und italienische Sätze nennen Schiff, Offizier, Zahl und Stern richtig."},
+    {"opt.colony.repeat_settlement_base", "Settlement bases on repeat are built until the star is full.",
+     "Siedlungsbasen mit Wiederholung werden gebaut, bis der Stern voll ist."},
     {"opt.combat.auto_may_retreat", "Your ships on AUTO leave a hopeless battle, as computer players do.",
      "Deine Schiffe auf AUTO verlassen einen aussichtslosen Kampf, wie Computergegner es tun."},
     {"opt.combat.black_holes_all_lost",

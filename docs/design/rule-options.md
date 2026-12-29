@@ -803,6 +803,15 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
   second or later ones; 36 pairs over 600 turns 13.4 and 14.4, 3.8 of them again. It adds few events because the chance of one grows with the turns since the last: one in about 40 turns, whatever kinds are free, and
   28 kinds do not run out. Bad events, lost ships, colonies and money and the time of a turn do not differ measurably; over 600 turns events cost 3.8 instead of 2.4 people a game, of about 1,050.
 
+**`opt.colony.repeat_settlement_base`** (#2282; Remake only, on in new games; Classic builds one base, as the original): a settlement base with the repeat marker stays in the queue while its star has a place for another
+one. 1.31 sets the building's byte and then asks whether the colony can build it again, so the answer is always no ([`../re/economy.md`](../re/economy.md), oracle 2026-12-29).
+
+- **A place** is what `fix.colony.base_needs_place` counts, whether that switch is on or not (`free_planets_at_star`): planets without a colony and own outposts, less the bases that are finished (the new one too) or ordered in the star's
+  other own colonies. Nothing left: item and marker go, as in 1.31.
+- **Computer empires** never set the marker, and neither does the automatic builder: their strength does not change.
+- **Running games:** open. It is read when a base is finished and leaves nothing behind. **Recordings:** the switch stands in their list of options; without it no byte differs, so `kTurnCalculation` stays.
+- Tests: `tests/sim/colony_faults_test.cpp` ("a settlement base set to repeat"), whole turns.
+
 **`opt.turn.beaten_at_once`** (#2004; Remake only, on in new games; Classic keeps the original's order in every case): 1.31 looks for empires without a colony once, at the end of the battles (step 25). A star that
 explodes (step 28) and a rising of conquered colonists (step 38) come later, so whoever loses the last colony there stays in the game until the battles of the next turn.
 

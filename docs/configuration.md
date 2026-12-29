@@ -543,6 +543,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.unexplored_star_name: Name of an unexplored star
 ##  * fix.ui.unseen_guard: Guards in the planets list
 ##  * fix.ui.values_in_sentences: Values in translated sentences
+##  * opt.colony.repeat_settlement_base: Repeat goes on for settlement bases
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 ##    opt.combat.black_holes_all_lost: Black holes: both ships are lost
 ##    opt.combat.black_holes_defender_lost: Black holes: the defender's ship is lost
