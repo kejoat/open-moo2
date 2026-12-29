@@ -3,7 +3,8 @@
 #pragma once
 // The technologies as a tree (#305, docs/design/encyclopedia.md): the research branches side by side, the fields of
 // each in their order, and what a field offers. At 640 columns three branches fit, more on a wider canvas; the others
-// follow with Left / Right. It knows neither the game nor the player: the app hands in the lines.
+// follow page by page with Left / Right, or one by one and round the ends if the player likes that (#2412). It knows
+// neither the game nor the player: the app hands in the lines.
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -59,10 +60,13 @@ inline constexpr std::int32_t kTreeLine = 13;
 class TechTreeScreen final : public Screen {
 public:
     // `open_page` opens a page of the encyclopedia over the tree. Close sets `close_all`, so that the window below
-    // closes too; without it Close only closes the tree.
+    // closes too; without it Close only closes the tree. `goes_round` is asked at every look, the player can change it
+    // while the tree is open: true = the arrows go round the ends and < and > move by one branch; none or false = the
+    // arrows stop there and the tree is turned by whole pages.
     TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<TreeBranch> branches, Language language,
                    std::function<Transition(std::size_t page)> open_page,
-                   std::shared_ptr<bool> close_all = std::make_shared<bool>(false));
+                   std::shared_ptr<bool> close_all = std::make_shared<bool>(false),
+                   std::function<bool()> goes_round = nullptr);
 
     // Makes the lines again in the language of now (#1296).
     using BranchSource = std::function<std::vector<TreeBranch>()>;
@@ -99,7 +103,12 @@ protected:
 
 private:
     void look_at_language();
-    void turn(std::int32_t step);
+    void look_at_option();
+    [[nodiscard]] bool goes_round() const { return goes_round_ && goes_round_(); }
+    [[nodiscard]] std::size_t last_first() const;  // the first branch in sight at the end of the tree
+    void show_from(std::size_t branch);            // the view begins there, or on its page
+    void bring_in(std::size_t branch);             // moves the view only when the branch is out of sight
+    void turn(bool forward);                       // < and >
     void measure();
     [[nodiscard]] const TreeLine* line_at(render::Point at) const noexcept;
 
@@ -110,10 +119,13 @@ private:
     BranchSource source_{};
     std::function<Transition(std::size_t)> open_page_;
     std::shared_ptr<bool> closing_;
+    std::function<bool()> goes_round_;
+    bool round_ = false;  // at the last look
     TreeLayout layout_;
     ButtonRow buttons_;
     ListScroller scroll_;
     std::size_t first_ = 0;
+    std::size_t kept_ = 0;  // the branch whose page is shown: it stays in sight in a window of another size
 };
 
 }  // namespace openmoo2::ui
