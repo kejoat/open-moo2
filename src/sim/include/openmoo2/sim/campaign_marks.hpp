@@ -44,4 +44,12 @@ inline void lock_treaty(RecordTable& players, int a, int b, std::uint32_t until)
 // empire took over another one) is not held any more.
 void tidy_ship_marks(TurnState& state);
 
+// Whether the ship is under construction or in refit in the yard of the colony: only then its item in the build list
+// stands for it.
+[[nodiscard]] bool ship_in_yard(const RecordTable& ships, int num_ships, const RecordTable& colonies,
+                                const RecordTable& planets, int colony, int ship) noexcept;
+// Takes the items out of the build lists whose ship is not in the yard. A campaign's order to take a ship away left
+// such an item behind until #2264 and saves hold them; only for games of a campaign. Returns how many there were.
+int tidy_ship_orders(TurnState& state);
+
 }  // namespace openmoo2::sim

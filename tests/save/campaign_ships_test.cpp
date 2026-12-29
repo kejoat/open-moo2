@@ -392,6 +392,162 @@ TEST_CASE("campaign ships: the orders check first and change nothing when refuse
     CHECK(after.ok);
 }
 
+namespace {
+
+constexpr int kQueue = 0x115, kProgress = 0x125, kLeader = 0x74, kFreighters = -15, kRepeat = -10;
+constexpr int kInRefit = 4, kGone = 5, kUnderConstruction = 6;
+
+// The first colony of the empire.
+int colony_of(const sim::TurnState& s, int empire) {
+    for (int c = 0; c < s.num_colonies; ++c) {
+        if (s.colonies.i8(c, 0) == empire) {
+            return c;
+        }
+    }
+    FAIL("empire " << empire << " has no colony");
+}
+// The build list's item of a ship.
+int code_of(int ship) {
+    return -(ship + 100);
+}
+std::vector<int> queue_of(const sim::TurnState& s, int colony) {
+    std::vector<int> out;
+    for (int k = 0; k < 7; ++k) {
+        if (const int item = s.colonies.i16(colony, kQueue + 2 * k); item != -1) {
+            out.push_back(item);
+        }
+    }
+    return out;
+}
+void set_queue(sim::TurnState& s, int colony, const std::vector<int>& items) {
+    for (std::size_t k = 0; k < 7; ++k) {
+        s.colonies.w16(colony, kQueue + 2 * static_cast<int>(k), k < items.size() ? items[k] : -1);
+    }
+}
+// Puts the ship into the yard of the colony, as an order for a refit or a new ship leaves it.
+void put_in_yard(sim::TurnState& s, int colony, int ship, int mode) {
+    s.ships.w8(ship, kMode, mode);
+    s.ships.w16(ship, kStar, s.planets.u8(s.colonies.i16(colony, 2), 2));
+    s.ships.w8(ship, kOwner, s.colonies.i8(colony, 0));
+}
+
+}  // namespace
+
+TEST_CASE("campaign ships: a ship in refit that the campaign takes away leaves the build list of its yard (#2264)",
+          "[save][campaign][yard]") {
+    const sim::Mission m = map_with_ships();
+    for (const bool by_group : {true, false}) {
+        INFO("remove_group " << by_group);
+        auto game = new_game(77, 2);
+        sim::TurnState& s = *game;
+        sim::MissionState state = sim::start_mission(m, {});
+        const auto order = [&](const CampaignOrder& o) {
+            must(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()));
+        };
+        const int c = colony_of(s, 0);
+        order({.kind = Order::remove_ships, .who = 0});
+        order(ships(0, home_star(s, 0), 6, by_group ? 0 : -1, false, 2));
+        std::vector<int> own;
+        for (int i = 0; i < s.num_ships; ++i) {
+            if (s.ships.i8(i, kOwner) == 0 && s.ships.u8(i, kMode) == 0) {
+                own.push_back(i);
+            }
+        }
+        REQUIRE(own.size() == 2);
+        const int ship = own.back();
+        put_in_yard(s, c, ship, kInRefit);
+        s.ships.w16(ship, 0x5E, 1);  // its refit is paid with the next production
+        set_queue(s, c, {code_of(ship), kFreighters, kRepeat});
+        s.colonies.w16(c, kProgress, 20);
+
+        order(by_group ? CampaignOrder{.kind = Order::remove_group, .index = 0}
+                       : CampaignOrder{.kind = Order::remove_ships, .who = 0});
+        CHECK(s.ships.u8(ship, kMode) == kGone);
+        CHECK(queue_of(s, c) == std::vector<int>{kFreighters, kRepeat});
+        CHECK(s.colonies.i16(c, kProgress) == 20);  // the next item gets what was worked on
+
+        // The turn reports no such ship and takes no price for it.
+        const sim::TurnReport report = sim::run_turn(s, all_rules());
+        INFO(report.error);
+        REQUIRE(report.ok);
+        CHECK(s.ships.u8(ship, kMode) == kGone);
+        CHECK(queue_of(s, c) == std::vector<int>{kFreighters, kRepeat});
+    }
+}
+
+TEST_CASE("campaign ships: an order whose ship is not in the yard goes, one whose ship is there stays (#2264)",
+          "[save][campaign][yard]") {
+    const sim::Mission m = map_with_ships();
+    auto game = new_game(78, 2);
+    sim::TurnState& s = *game;
+    sim::MissionState state = sim::start_mission(m, {});
+    const int c = colony_of(s, 0), other = colony_of(s, 1);
+    must(sim::apply_campaign_order(s, m, state, ships(0, home_star(s, 0), 6, 0, false, 6), nullptr, &all_rules()));
+    const std::vector<int> own = group_of(s, 0);
+    REQUIRE(own.size() == 6);
+    put_in_yard(s, c, own[0], kInRefit);
+    put_in_yard(s, c, own[1], kUnderConstruction);
+    put_in_yard(s, other, own[2], kUnderConstruction);  // its record is another empire's by now
+    s.ships.w8(own[3], kMode, kGone);
+    // own[4] is in orbit, own[5] is being built for the empire at another star.
+    s.ships.w8(own[5], kMode, kUnderConstruction);
+    s.ships.w16(own[5], kStar, home_star(s, 1));
+    set_queue(s, c,
+              {code_of(own[3]), kRepeat, code_of(own[4]), code_of(own[0]), code_of(own[2]), code_of(own[5]),
+               code_of(own[1])});
+    set_queue(s, other, {code_of(own[2])});
+    const auto ships_before = s.ships.bytes();
+
+    CHECK(sim::tidy_ship_orders(s) == 4);
+    CHECK(queue_of(s, c) == std::vector<int>{code_of(own[0]), code_of(own[1])});
+    CHECK(queue_of(s, other) == std::vector<int>{code_of(own[2])});
+    CHECK(s.ships.bytes() == ships_before);  // no ship is touched
+    CHECK(sim::tidy_ship_orders(s) == 0);
+
+    // The campaign looks at the end of every turn, too.
+    set_queue(s, c, {code_of(own[4]), kFreighters});
+    (void)sim::evaluate_mission(s, m, state, sim::UsualEnd::none, &all_rules());
+    CHECK(queue_of(s, c) == std::vector<int>{kFreighters});
+}
+
+TEST_CASE("build list: an item taken out frees its ship only when that is in this yard (#2264)",
+          "[save][commands][yard]") {
+    const sim::Mission m = map_with_ships();
+    auto game = new_game(79, 2);
+    sim::TurnState& s = *game;
+    sim::MissionState state = sim::start_mission(m, {});
+    const int c = colony_of(s, 0);
+    must(sim::apply_campaign_order(s, m, state, ships(0, home_star(s, 0), 6, 0, false, 1), nullptr, &all_rules()));
+    const int ship = group_of(s, 0).front();
+    const auto empty_list = [&](int colony) {
+        const auto result = sim::apply_command(
+            s, all_rules(), {.player = 0, .order = sim::SetBuildQueue{.colony = static_cast<std::uint16_t>(colony)}});
+        INFO(result.message);
+        REQUIRE(result.ok());
+        CHECK(queue_of(s, colony).empty());
+    };
+
+    // A healthy ship in orbit that has the record of the one the old order was for.
+    set_queue(s, c, {code_of(ship)});
+    empty_list(c);
+    CHECK(s.ships.u8(ship, kMode) == 0);
+    CHECK(s.ships.i16(ship, kStar) == home_star(s, 0));
+
+    // A new ship of a second colony at the same star: the old order goes without it, its own one takes it along.
+    REQUIRE(s.num_colonies < s.colonies.count());
+    const int second = s.num_colonies++;
+    for (int k = 0; k < s.colonies.record_size(); ++k) {
+        s.colonies.w8(second, k, s.colonies.u8(c, k));
+    }
+    put_in_yard(s, second, ship, kUnderConstruction);
+    set_queue(s, c, {code_of(ship)});
+    set_queue(s, second, {code_of(ship)});
+    empty_list(c);
+    CHECK(s.ships.u8(ship, kMode) == kUnderConstruction);
+    empty_list(second);
+    CHECK(s.ships.u8(ship, kMode) == kGone);
+}
+
 TEST_CASE("campaign ships: a locked treaty stays, whoever wants to change it (#621)", "[save][campaign]") {
     const sim::Mission m = map_with_ships();
     int free_changed = 0;
