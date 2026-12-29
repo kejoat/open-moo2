@@ -924,8 +924,9 @@ TEST_CASE("orders seen: a sale of his own does not tell the seller that a fleet 
         app::issue_command(g.s, {.player = 0, .order = sim::SellBuilding{.colony = home, .building = 45}});
     INFO(sold.message);
     REQUIRE(sold.ok());
+    CHECK(on_the_map_of(g, 0, g.ships[0]) == slowed);  // the map names a fleet by its first ship
     for (const std::uint16_t ship : {g.ships[0], g.ships[1]}) {
-        CHECK(on_the_map_of(g, 0, ship) == slowed);
+        CHECK(int{save::shown_turns(*g.s.save, ship, 0)} == slowed);
         CHECK(int{copied_ships(g)[ship].trip_turns_left} == slowed);
     }
 }
@@ -938,6 +939,11 @@ TEST_CASE("orders seen: a sold base does not show the others the goal of the shi
         for (const int building : {8, 40, 41}) {
             INFO("technology " << technology << ", building " << building);
             Game g;
+            g.edit([&](sim::TurnState& t) {  // no other base, which would go on reaching the ship
+                for (const int base : {8, 40, 41}) {
+                    t.colonies.w8(g.colony, kBuildings + base, 0);
+                }
+            });
             build(g, building);
             const int ship = under_way(g, 1);
             g.edit([&](sim::TurnState& t) {
