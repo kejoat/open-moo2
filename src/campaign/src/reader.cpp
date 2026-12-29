@@ -2251,13 +2251,23 @@ private:
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }
-        for (const std::size_t n : fill_answer_effects(out)) {
+        const TooManyEffects over = fill_answer_effects(out);
+        for (const std::size_t n : over.maps) {
             station_ = out.stations[n].id;
             both(out.stations[n].line,
                  std::format("the answers of this map have more than {} effects together", kMaxAnswerEffects),
                  std::format("Die Antworten dieser Karte haben zusammen mehr als {} Wirkungen", kMaxAnswerEffects));
         }
         station_.clear();
+        if (over.together) {
+            both(out.stations[*over.together].line,
+                 std::format("the answers of all maps have more than {} effects together; a scene counts for every map "
+                             "that shows it",
+                             kMaxAllAnswerEffects),
+                 std::format("Die Antworten aller Karten haben zusammen mehr als {} Wirkungen; eine Szene zählt bei "
+                             "jeder Karte, die sie zeigt",
+                             kMaxAllAnswerEffects));
+        }
         out.unsettled = unsettled_;
     }
 

@@ -8,6 +8,8 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <memory>
+#include <optional>
 #include <set>
 #include <system_error>
 #include <utility>
@@ -576,11 +578,18 @@ Expected<ui::Transition, std::string> ask_before_map(const Options& options, Ses
     });
 }
 
-// Enters the station the run stands at; the campaign is settled (campaign/start.hpp). `answered`: the player has
-// answered something in the story since the last map.
-Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
-                                                    const std::shared_ptr<const campaign::Package>& package,
-                                                    const campaign::Run& run, const CampaignSeat& seat, bool answered) {
+// What comes behind a station that shows nothing: it is known while the station is still being entered.
+struct AtOnce {
+    bool entering = true;
+    std::optional<campaign::Run> next{};
+    bool answered = false;
+};
+
+// Enters one station; what comes behind it goes into `at_once` as long as that waits for it.
+Expected<ui::Transition, std::string> enter_one(const Options& options, Session& session,
+                                                const std::shared_ptr<const campaign::Package>& package,
+                                                const campaign::Run& run, const CampaignSeat& seat, bool answered,
+                                                const std::shared_ptr<AtOnce>& at_once) {
     const campaign::Station* station = package->campaign.station(run.station);
     if (station == nullptr) {
         return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
@@ -601,7 +610,13 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         answered || (session.campaign && run.decisions.size() > session.campaign->run.decisions.size());
     note_station(session, *package, run, seat,
                  {.go = !session.in_game || decided || !nothing_played(session), .behind = names_of_map(session, run)});
-    const auto go_on = [&options, &session, package, seat, decided](const campaign::Run& next, bool too = false) {
+    const auto go_on = [&options, &session, package, seat, decided, at_once](const campaign::Run& next,
+                                                                             bool too = false) {
+        if (at_once->entering) {
+            at_once->next = next;
+            at_once->answered = decided || too;
+            return ui::Transition::stay();
+        }
         auto entered = enter_station(options, session, package, next, seat, decided || too);
         return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
@@ -629,6 +644,32 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
             return leave_campaign(session);
         },
         story_place(session, run));
+}
+
+// Enters the station the run stands at; the campaign is settled (campaign/start.hpp). `answered`: the player has
+// answered something in the story since the last map. Stations that show nothing are passed here one after the other,
+// not each inside the one before: a campaign may have 200 of them, and the stack is small.
+Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
+                                                    const std::shared_ptr<const campaign::Package>& package,
+                                                    const campaign::Run& run, const CampaignSeat& seat, bool answered) {
+    campaign::Run now = run;
+    for (std::size_t passed = 0; passed <= package->campaign.stations.size(); ++passed) {
+        const auto at_once = std::make_shared<AtOnce>();
+        auto entered = enter_one(options, session, package, now, seat, answered, at_once);
+        at_once->entering = false;
+        if (!entered && passed > 0) {
+            return stop_after_map(options, session, entered.error());
+        }
+        if (!at_once->next) {
+            return entered;
+        }
+        now = std::move(*at_once->next);
+        answered = at_once->answered;
+    }
+    // Only a test of the editor can begin in such a circle; check_run() refuses a run that stands in one.
+    return Unexpected<std::string>{
+        campaign_words(session, std::format("The story goes round in a circle at the station {}.", now.station),
+                       std::format("Die Geschichte geht bei der Station {} im Kreis.", now.station))};
 }
 
 // Whether the player is asked to stay on the map he has won. A guide to the end goes on by itself: it has said what was

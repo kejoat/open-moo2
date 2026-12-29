@@ -361,3 +361,68 @@ TEST_CASE("campaign talks: playing on costs no medal and no points", "[campaign]
     CHECK(too_late.medal == Medal::silver);
     CHECK(too_late.points == at_once.points + 40);
 }
+
+namespace {
+// `maps` maps in a row that all show the same scenes: `scenes` of them, each with an answer of 64 effects.
+std::string shared_scenes(std::size_t maps, std::size_t scenes) {
+    std::string effects, talk, show, stations;
+    for (std::size_t i = 0; i < 64; ++i) {
+        effects += std::string{i == 0 ? "" : ","} + R"({"do":"add","variable":"trust","value":1})";
+    }
+    for (std::size_t n = 0; n < scenes; ++n) {
+        const std::string id = "\"s" + std::to_string(n) + "\"";
+        talk += (n == 0 ? "" : ",\n") + std::string{R"({ "id": )"} + id +
+                R"(, "talk": [{ "text": "word" }], "answers": [{ "id": "a", "text": "title", "then": [)" + effects +
+                "] }] }";
+        show += std::string{n == 0 ? "" : ", "} + R"({ "do": "scene", "scene": )" + id + " }";
+    }
+    for (std::size_t n = 0; n < maps; ++n) {
+        stations += R"({ "id": "m)" + std::to_string(n) + R"(", "kind": "map", "title": "first.title",
+"galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+"places": [)" + (n % 2 == 0 ? R"({ "id": "gate", "star": 3 })" : "") +
+                    R"(],
+"at_start": [)" + show +
+                    R"(],
+"goals": [{ "id": "go", "need": "required", "points": 1, "when": { "is": "turn_reached", "turn": 5 } }],
+"links": [{ "on": "won", "to": ")" +
+                    (n + 1 < maps ? "m" + std::to_string(n + 1) : "good") + "\" }] },\n";
+    }
+    std::string json = with(small_campaign(), "\"nodes\": [", "\"scenes\": [" + talk + "],\n\"nodes\": [\n" + stations);
+    json = with(std::move(json), "\"to\": \"good\" }, { \"on\": \"lost\"", "\"to\": \"m0\" }, { \"on\": \"lost\"");
+    return with(std::move(json), "[\"en\", \"de\"]", "[\"en\"]");
+}
+}  // namespace
+
+TEST_CASE("campaign talks: the answers of all maps have at most 50000 effects together", "[campaign][authors]") {
+    // Each of these maps is allowed by itself: 30 scenes with 64 effects are 1920.
+    const Campaign c = read(shared_scenes(20, 30));
+    CHECK(c.station("m19")->map.answer_effects.size() == 1920);
+    const ReadResult r = read_campaign(shared_scenes(30, 30));
+    CHECK_FALSE(r.campaign.has_value());
+    const std::string told = sentences_of(r.problems);
+    INFO(told);
+    CHECK(r.problems.size() == 1);
+    CHECK(told.find("the answers of all maps have more than 50000 effects together") != std::string::npos);
+    CHECK(sentences_of(r.problems, true).find("Die Antworten aller Karten haben zusammen mehr als 50000 Wirkungen") !=
+          std::string::npos);
+}
+
+TEST_CASE("campaign talks: a scene of many maps is told for each map that lacks a name in it", "[campaign][authors]") {
+    PackageFiles files = test::small_files(shared_scenes(4, 2));
+    files.files[1].second = with(files.files[1].second, "{ \"title\"",
+                                 "{ \"word\": \"{place:gate} of {empire:rival}, {place:gate}\", \"title\"");
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    std::vector<std::string> told;
+    for (const Problem& p : (*package)->warnings) {
+        if (p.fault == Fault::unknown_placeholder) {
+            told.push_back(p.station + " " + p.values.at(0) + " " + p.values.at(1));
+        }
+    }
+    CHECK(told == std::vector<std::string>{"m1 word place:gate", "m3 word place:gate"});  // the others have the place
+    const std::vector<TextUse> uses = used_texts((*package)->campaign);
+    CHECK(std::ranges::count(uses, "word", &TextUse::key) == 1);
+    CHECK(std::ranges::find(uses, "word", &TextUse::key)->station == "m0");
+}

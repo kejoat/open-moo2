@@ -43,13 +43,15 @@ struct Package {
 
 // "text/en.json" for "en"; empty when that is no language.
 [[nodiscard]] std::string text_file_name(std::string_view language);
+// Whether a link stands there instead of a file or a folder, whatever it leads to.
+[[nodiscard]] bool is_link(const std::filesystem::path& path);
 // Why read_folder would not take these files (a name, a size, their number), whatever they hold; empty = it does. Who
 // writes a campaign asks before, so nothing is written that cannot be opened again.
 [[nodiscard]] std::string fault_of_files(const PackageFiles& files, bool german = false);
 
 // Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
-// left alone, links are not followed out of the folder. A file another program holds is waited for (kPatience).
-// `german`: the language of the error.
+// left alone. No link in the folder is followed: campaign.json or the folder of the texts as a link is an error. A
+// file another program holds is waited for (kPatience). `german`: the language of the error.
 [[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path, bool german = false);
 // The same of a folder in which files may be missing, campaign.json too: those that are there.
 [[nodiscard]] Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder, bool german = false);

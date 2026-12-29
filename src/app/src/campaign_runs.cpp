@@ -564,10 +564,6 @@ Expected<std::shared_ptr<const campaign::Package>, std::string> campaign_of_run(
         if (std::string error = campaign::check_run(**package, e.run); !error.empty()) {
             return Unexpected<std::string>{std::move(error)};
         }
-        if ((*package)->campaign.station(e.run.station) == nullptr) {
-            return Unexpected<std::string>{
-                std::format("the campaign has no station {}", log::untrusted(e.run.station, 80))};
-        }
     }
     return campaign::settled(*package, run.last());
 }
