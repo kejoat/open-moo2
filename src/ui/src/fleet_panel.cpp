@@ -674,6 +674,19 @@ bool FleetPanel::pull_aside(const InputEvent& event) {
     return true;
 }
 
+PressUse FleetPanel::press_use(render::Point at, MouseButton button) const {
+    if (hooks_.movable && layout_.title().contains(at)) {
+        return PressUse::own;  // either button pulls the box aside (#986)
+    }
+    if (button != MouseButton::left) {
+        return PressUse::waits;
+    }
+    if (layout_.large && state_.total_rows > kPanelRows && layout_.scroll_field().contains(at)) {
+        return PressUse::follows;
+    }
+    return cell_at(at) && takes_orders() ? PressUse::own : PressUse::waits;
+}
+
 // Dragging the scroll bar; true when it took the event.
 bool FleetPanel::hold_bar(const InputEvent& event) {
     const render::Rect field = layout_.scroll_field();

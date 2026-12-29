@@ -226,6 +226,8 @@ public:
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override;
     [[nodiscard]] const FleetsLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
+    // Classic: a ship is marked at the press, the scroll bar follows the button.
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override;
     void press_lost() override {
         drag_.reset();
         bar_hold_.let_go();

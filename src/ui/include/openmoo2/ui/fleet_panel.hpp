@@ -222,6 +222,8 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // Classic: a ship is marked at the press, the scroll bar follows the button.
+    [[nodiscard]] PressUse press_use(render::Point at, MouseButton button) const override;
     void press_lost() override {
         drag_.let_go();
         bar_hold_.let_go();
