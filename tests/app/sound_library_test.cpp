@@ -163,7 +163,9 @@ TEST_CASE("sound library: silent in the background, the echo that still rings, t
             const auto samples = [&] {
                 std::error_code ec;
                 const auto bytes = std::filesystem::file_size(file, ec);
-                return ec ? std::size_t{0} : static_cast<std::size_t>(bytes) / (SDL_AUDIO_BITSIZE(spec.format) / 8U);
+                return ec ? std::size_t{0}
+                          : static_cast<std::size_t>(bytes) /
+                                (SDL_AUDIO_BITSIZE(static_cast<unsigned>(spec.format)) / 8U);
             };
             const auto tenths_more = [&](std::size_t tenths) {
                 const std::size_t until = samples() + static_cast<std::size_t>(spec.freq) *
