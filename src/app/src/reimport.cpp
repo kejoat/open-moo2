@@ -191,6 +191,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
             auto editor = std::make_unique<ui::ConfirmBoxScreen>(art, fonts, render::utf8_to_font_text(lost), nullptr,
                                                                  ui::box_text_base(ui::kQuestionKindBase, 0));
             editor->set_beside_game();
+            editor->set_weighs();  // YES loses the last changes
             editor->set_follow_up([save_game](bool go) mutable { return go ? save_game() : ui::Transition::stay(); });
             return ui::Transition::push(std::move(editor));
         }
