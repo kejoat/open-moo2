@@ -90,8 +90,9 @@ test::FlashCheck watch(ui::Screen& screen, int count) {
 
 void judge(const std::string& name, const test::FlashCheck& check, int count) {
     CAPTURE(name, check.worst(), check.blink());
-    std::cout << std::format("flashes: {}: {} pictures, {:.3f} of a view, blink {:.4f}\n", name, check.pictures(),
-                             check.worst(), check.blink());
+    std::cout << std::format("flashes: {}: {} pictures, {} of them new, {:.3f} of a view, blink {:.5f}\n", name,
+                             check.pictures(), check.moved(), check.worst(), check.blink());
+    CHECK(check.moved() > 10);  // or nothing was looked at
     CHECK(check.pictures() == count);
     CHECK(check.worst() < kHarmful);
     CHECK(check.blink() < kBlink);
@@ -169,5 +170,24 @@ TEST_CASE("flashes: none on the screens that move (needs MOO2_LBX_DIR)", "[app][
     REQUIRE(room);
     ui::InvaderRoomScreen invaders(*room);
     judge("invaders", watch(invaders, 20 * kTicks), 20 * kTicks);
+    fs::remove_all(root);
+}
+
+// By hand, with MOO2_LBX_DIR: the films of the start are the original's own, so they are only measured.
+TEST_CASE("the films of the start and their flashes", "[.][flash-films]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-flash-films");
+    app::Options o;
+    o.data_dir = data;
+    for (int part = 0; part < 6; ++part) {
+        constexpr int kPart = 15 * kTicks;
+        const auto check = watch(o, root / std::to_string(part), part * kPart, kPart);
+        std::cout << std::format("films, second {} to {}: {} pictures, {} new, {:.3f} of a view, blink {:.5f}\n",
+                                 part * 15, (part + 1) * 15, check.pictures(), check.moved(), check.worst(),
+                                 check.blink());
+    }
     fs::remove_all(root);
 }
