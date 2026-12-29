@@ -163,7 +163,12 @@ const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
     if (!layout_.body.contains(at) || layout_.column_width <= 0) {
         return nullptr;
     }
-    const std::size_t b = first_ + static_cast<std::size_t>((at.x - layout_.body.x) / layout_.column_width);
+    // The width does not always divide by the columns: the pixels left over belong to no branch (#2297).
+    const auto column = static_cast<std::size_t>((at.x - layout_.body.x) / layout_.column_width);
+    if (column >= layout_.columns) {
+        return nullptr;
+    }
+    const std::size_t b = first_ + column;
     const std::size_t i = scroll_.first() + static_cast<std::size_t>((at.y - layout_.body.y) / kTreeLine);
     return b < branches_.size() && i < branches_[b].lines.size() ? &branches_[b].lines[i] : nullptr;
 }

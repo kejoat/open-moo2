@@ -124,6 +124,17 @@ struct RaceTraitPlaces {
 [[nodiscard]] RaceTraitPlaces race_trait_places(const render::FontSet& fonts, std::size_t count, std::int32_t higher,
                                                 bool all);
 
+// Where the bars of the maintenance stand (left edge; nothing where no bar is drawn, and for the income). The original
+// centres them by the bars that are not 0, less the income; `remake`: by the bars that are drawn, so that none is lost
+// when the income is 0 (#2297).
+[[nodiscard]] std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_places(
+    const sim::InfoChart& chart, bool remake);
+
+// Curves of the history graph that end together: a spot of its own for each empire's sign. `ends`: per empire where its
+// sign would stand alone; `top` and `bottom` are the rows of the graph.
+[[nodiscard]] std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
+                                                             std::int32_t bottom);
+
 // The Remake's income line of the chart's legend (#1890), places from the line's left edge: the amount in the column
 // of the percentages, the word centred like the names below, further right only when the amount needs the room.
 struct IncomeLine {
@@ -145,7 +156,7 @@ struct InfoState {
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
     std::size_t race_page = 0;      // of the race statistics
     bool all_traits = false;        // fix.ui.race_traits_all: closer lines, then smaller letters, when a card is full
-    bool income_in_column = false;  // Remake (#1890): the income line stands like the lines below it
+    bool income_in_column = false;  // Remake (#1890, #2297): the income line in the column, the bars by those drawn
     int lit = -1;                   // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
     int pointed = -1;               // the one whose name is under the pointer, where a click lights it
     ReportState technology{};
@@ -186,7 +197,8 @@ public:
     // A click on a message about one of the viewer's colonies (the app pushes the colony screen).
     using ColonyHandler = std::function<Transition(int colony)>;
     void set_all_traits(bool on) noexcept { state_.all_traits = on; }
-    // Remake: the income line stands like the lines below it (#1890); Classic keeps the original's.
+    // Remake: the income line stands like the lines below it (#1890) and no bar is lost with an income of 0 (#2297);
+    // Classic keeps the original's chart.
     void set_income_in_column() noexcept { state_.income_in_column = true; }
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
