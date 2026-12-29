@@ -109,6 +109,8 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     for (int id = 1; id <= 0x30; ++id) {
         if (id != kColonyBaseBuilding && ai.can_build(c, id) == 1) {
             v.building_ids.push_back(static_cast<std::int16_t>(id));
+        } else if (ai.never_buildable(c, id)) {
+            v.never_ids.push_back(static_cast<std::int16_t>(id));
         }
     }
     // "Not now" (2) counts here: only planets with an outpost are left, and a base settles on an own one.

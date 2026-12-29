@@ -737,4 +737,24 @@ int Ai::can_build(int c, int item_in) const {
     return 0;
 }
 
+// The answers 0 of can_build that no later turn changes; what may become possible is false.
+bool Ai::never_buildable(int c, int item) const {
+    constexpr int kFormsWithoutMorale = 3, kBestClimate = 9, kMildestWorked = 8, kSoilDone = 2;
+    const int climate = s_.colonies.u8(c, 0xE2);
+    switch (item) {
+        case 9:
+        case 0x14:
+        case 0x1F:
+            return tdiv(s_.players.i8(s_.colonies.i8(c, 0), kPGovernment), 2) == kFormsWithoutMorale;
+        case 0x11:
+            return climate == kBestClimate;
+        case 0x25:
+            return (s_.planets.u8(s_.colonies.i16(c, 2), 0x10) & kSoilDone) != 0;
+        case 0x2C:
+            return climate == kMildestWorked || climate == kBestClimate;
+        default:
+            return false;
+    }
+}
+
 }  // namespace openmoo2::sim
