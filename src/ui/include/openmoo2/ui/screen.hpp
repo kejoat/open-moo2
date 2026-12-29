@@ -486,6 +486,10 @@ public:
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.
     [[nodiscard]] virtual std::optional<FilmFrame> film() const { return std::nullopt; }
+    // It has nothing of its own to show for a moment (a turn goes on between two windows): the window keeps the picture
+    // before, for a single dark one between two light ones is a flash (#2408). draw() is only asked for a picture then
+    // when something lies over it.
+    [[nodiscard]] virtual bool shows_nothing() const noexcept { return false; }
     // A scene painted in true colours under the texts of a 640x480 screen (#904). Asked before every drawing, also with
     // an empty frame when none may be shown; the picture lives until the next call. While there is one, draw() fills
     // the screen with the colour of set_scene_hole() and draws only its texts and menus.

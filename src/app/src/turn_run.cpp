@@ -934,10 +934,13 @@ public:
         if (backdrop_) {
             share_canvas(*backdrop_);
             backdrop_->draw(surface);
-        } else if (private_seats_ || !session_.program_is_remake()) {
+        } else {
             surface.fill(0);
         }
-        // Else the picture before stays for this moment: a single black one between two light ones is a flash (#2408).
+    }
+    // Classic is black there, and several people at one computer: nobody may see the other's map.
+    [[nodiscard]] bool shows_nothing() const noexcept override {
+        return !backdrop_ && !private_seats_ && session_.program_is_remake();
     }
 
 private:

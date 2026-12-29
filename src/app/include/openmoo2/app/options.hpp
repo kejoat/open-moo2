@@ -3,6 +3,7 @@
 #pragma once
 // Command line of the game program `openmoo2` (ADR 0004: Modern is the default, --classic selects Classic).
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 
 namespace openmoo2::app {
@@ -108,6 +110,10 @@ struct Options {
     // --real-time: test runs: the screens' clock is the real one and pictures go through the real video driver, with a
     // window that is never shown; the log then tells how evenly they came (#2408).
     bool real_time = false;
+    double refresh = 0;  // --refresh N: such a run counts on a monitor with N pictures a second; 0 = the one there is
+    // Tests: the program runs beside its window as for a player, but without a screen, and every picture of the window
+    // comes here.
+    std::function<void(const render::Rgba32Image&)> watch_window{};
     std::optional<MonitorPreset> monitor_look{};  // --monitor-look: over the settings file, both modes (#307)
     bool mute = false;                            // no sound (headless runs are always silent)
     bool skip_intro = false;                      // no start-up videos, as the original's /skipintro

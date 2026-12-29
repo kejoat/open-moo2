@@ -86,6 +86,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.busy_shot = std::string{value()};
         } else if (a == "--real-time") {
             o.real_time = true;
+        } else if (a == "--refresh") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 24 || n > 1000)) {
+                result.error = std::format("--refresh needs 24 to 1000 pictures a second, got '{}'", v);
+            }
+            o.refresh = static_cast<double>(n);
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
@@ -472,6 +479,9 @@ std::string option_conflict(const Options& o) {
     if ((o.test_slow_turn > 0 || !o.busy_shot.empty()) && !o.headless) {
         return "--test-slow-turn and --busy-shot are test features and need --headless";
     }
+    if (o.refresh > 0 && !o.real_time) {
+        return "--refresh is a test feature and needs --real-time";
+    }
     if (o.real_time && (!o.headless || !o.snap_at.empty() || !o.window_shot.empty())) {
         return "--real-time is a test feature, needs --headless and takes no pictures at a tick";
     }
@@ -584,6 +594,7 @@ std::string_view usage_text() noexcept {
            "  --real-time      headless tests: ticks and pictures come as in a real run, through the graphics card; "
            "the\n"
            "                   log (debug) tells how evenly the pictures came (the window is never shown)\n"
+           "  --refresh N      with --real-time: as on a monitor with N pictures a second\n"
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "
            "aid)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"

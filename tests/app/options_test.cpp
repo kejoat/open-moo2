@@ -296,6 +296,33 @@ TEST_CASE("options: the old monitor look and its test pictures (#307)", "[app][m
     CHECK_FALSE(parse({"--window-shot", "1", "a.png"}).error.empty());
 }
 
+TEST_CASE("options: a run in real time and its monitor are test features (#2408)", "[app][options]") {
+    const app::ParseResult ok = parse({"--headless", "--real-time", "--refresh", "60"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.real_time);
+    CHECK(ok.options.refresh == 60);
+    CHECK_FALSE(parse({"--real-time"}).error.empty());
+    CHECK_FALSE(parse({"--headless", "--refresh", "60"}).error.empty());
+    CHECK_FALSE(parse({"--headless", "--real-time", "--refresh", "5"}).error.empty());
+    CHECK_FALSE(parse({"--headless", "--real-time", "--snap-at", "3", "a.png"}).error.empty());
+}
+
+TEST_CASE("main loop: a round without anything new draws nothing, but a picture that is asked for", "[app][loop]") {
+    const app::RoundLook rest{.beside = true, .same_screen = true, .same_place = true};
+    CHECK(app::picture_stays(rest));
+    for (const auto change :
+         {+[](app::RoundLook& r) { r.beside = false; }, +[](app::RoundLook& r) { r.new_tick = true; },
+          +[](app::RoundLook& r) { r.new_input = true; }, +[](app::RoundLook& r) { r.same_screen = false; },
+          +[](app::RoundLook& r) { r.same_place = false; },
+          +[](app::RoundLook& r) { r.wanted_as_file = true; }}) {  // --snap with a window
+        app::RoundLook r = rest;
+        change(r);
+        CHECK_FALSE(app::picture_stays(r));
+        r.shows_nothing = true;  // the picture before stays, with and without a window
+        CHECK(app::picture_stays(r));
+    }
+}
+
 TEST_CASE("options: the slow turn and the picture of its sign are test features (#2121)", "[app][options]") {
     const app::ParseResult ok = parse({"--headless", "--test-slow-turn", "600", "--busy-shot", "a.png"});
     CHECK(ok.error.empty());
