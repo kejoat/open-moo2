@@ -214,6 +214,7 @@ struct SavedState {
     std::optional<campaign::Run> run{};  // of that campaign
     bool map_done = false;               // its map has ended without a defeat, only the box of the result is open
     std::string result{};                // how its map has ended, whatever it is; empty = it runs (#2002)
+    bool plays_on = false;               // its map is won, and he has chosen to stay on it (#2101)
     // Every order of the game, oldest first: "<stardate x 10> <command>"; and what they began with. `whole` = false:
     // there are none (a save of the original), or the oldest are missing.
     bool whole = false;
@@ -301,6 +302,7 @@ SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     if (out.run) {
         const auto map = campaign::parse_mission(sidecar->campaign_map);
         out.result = map ? map->result : std::string{};
+        out.plays_on = map && map->play_on == sim::PlayOn::chosen;
         out.map_done = !out.result.empty() && out.result != sim::kMissionLost;
     }
     if (save.remake) {
@@ -1117,7 +1119,12 @@ bool answered_about(const Session& session, std::string_view answers, std::strin
 }
 
 bool on_the_way_to(const fs::path& file, const fs::path& further) {
-    const SavedState a = look_at(file), b = look_at(further);
+    SavedState a = look_at(file);
+    const SavedState b = look_at(further);
+    // The kept games hold both sides of the end of a map; who goes on wants the last one.
+    if ((a.result.empty() && !b.result.empty()) || (a.result == sim::kMissionWon && b.plays_on)) {
+        a.result = b.result;
+    }
     return a.known && b.known && a.game == b.game && on_the_way(a, b);
 }
 

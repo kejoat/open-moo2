@@ -15,11 +15,12 @@
 namespace openmoo2::app {
 
 // Tells the sequence the run stands at. An answer changes the run on the spot, so what is told behind it may hang on
-// it. `then` gets the run at its end, `leave` the one at the question that the player wants to leave.
+// it. `then` gets the run at its end and whether the player has answered something; `leave` = he wants to leave at a
+// question.
 [[nodiscard]] ui::Transition tell_sequence(Session& session, std::shared_ptr<const campaign::Package> package,
                                            campaign::Run run, CampaignSeat seat,
-                                           std::function<ui::Transition(const campaign::Run&)> then,
-                                           std::function<ui::Transition(const campaign::Run&)> leave);
+                                           std::function<ui::Transition(const campaign::Run&, bool)> then,
+                                           std::function<ui::Transition()> leave);
 
 // Puts a changed copy in the place of the session's campaign, which is never changed itself.
 void change_campaign(Session& session, const std::function<void(CampaignGame&)>& change);

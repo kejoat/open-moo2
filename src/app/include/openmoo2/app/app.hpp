@@ -394,6 +394,8 @@ struct Session {
     std::set<std::string> rooms_missed{};
     // The way through the running campaign, as its file has it (campaign_runs.hpp, #2103); null = nothing is noted.
     std::shared_ptr<const CampaignWay> campaign_way{};
+    // The ended map with an open question that slot 10 holds (keep_end_of_map).
+    std::shared_ptr<const CampaignGame> end_kept{};
     // Between two maps of a run that goes on from its file: the names of the map before, as a game that holds nothing
     // else. Null = the map before is still open (`save`).
     std::shared_ptr<const save::SaveFile> story_names{};

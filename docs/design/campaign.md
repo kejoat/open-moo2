@@ -863,15 +863,17 @@ choices and variables (`same_visit`); a later attempt takes the place of an earl
 | Moment | What is noted |
 |---|---|
 | the first turn of a map ends | the map; before that a look into a campaign leaves no file |
-| a map has ended, before the news of its last turn | the next station, with "result not read" (`note_ended_map`). A defeat that means "try again" notes nothing: the start of the new attempt is saved |
+| a map has ended, and behind its end something is still asked: a question, a reply he has not read, the offer to stay | nothing here; the whole game is saved in slot 10, for only that brings the question back (`keep_end_of_map`), and again after every answer. The run stands at this map until everything is answered. When the save cannot be written, the next line holds: the victory is worth more than the question |
+| the player stays on the map he has won | this map; the game is saved at once, too |
+| a map has ended and nothing is asked (any more), before the news of its last turn | the next station, with "result not read" (`note_ended_map`). A defeat that means "try again" notes nothing: the start of the new attempt is saved |
 | a sequence, a choice, an ending or a map is entered | this station; before the first map only when a choice is behind him |
 | the ending was read, by somebody who really stands there | "finished" |
 | the first turn after a game was loaded, and going on from the main menu | the same again, for the time of the file says which run was played last |
 
-A mere look at an old save (`nothing_played`) adds its stations but moves nothing until he plays or decides something. `"saving": "never"`, a test of the editor and Classic write nothing. The setting for the automatic save does not count here: it is about the slots.
+A mere look at an old save (`nothing_played`) adds its stations but moves nothing until he plays or decides something; an answer in a sequence is a decision. `"saving": "never"`, a test of the editor and Classic write nothing. The setting for the automatic save does not count here: it is about the slots.
 
 **Going on** (`go_on_with`): a save of the station where the run stands goes before the file, for it holds everything the run knows and more; the newest one is taken, also of an earlier try that was played on. One that lies on the way to a further one is left out, whatever the times say, for the clock may have been wrong by hours only; when several stay after a wrong clock, each is offered with its name and date, the furthest first (`saves_of_run`). When turns were played on the map and no save of it can be read (held, damaged, gone), the player is asked before it begins anew. Else the result is shown when it was not read, and the station is entered, over the
-main menu. The names of the map before come from the file (`Session::story_names`).
+main menu. The names of the map before come from the file, and its last date from the turns of its result (`Session::story_names`, `date_behind`).
 
 **Continue** of the main menu takes the run instead of a save when it was surely written after everything the usual rule names ([`save-games.md`](save-games.md)), or when that save is the ended map the run went on from. After a wrong clock it asks, by the same rule as for saves ([`kept-games.md`](kept-games.md) "Which one is newer"): each run once, a NO counts once he has played on, a YES at once, with every NO before it and also against the other runs (`no_to_run`, `yes_to_run`). A run he plays is settled in the same way against runs whose file has the time of a wrong clock, so the list has the one played last first. Such an answer beats the time: a wrong one does not look wrong any more once it has passed. The answers stand with those about the saves (`game_declined_states`). At the same time the run that has more maps behind it counts. A run whose campaign this program cannot open, and a map that would begin anew beside another save, are passed over and hide no older run. A run that was played on from a save of the player's own goes on with it when slot 10 holds another game. A file that cannot be read and was surely written last is named first (`unread_run_after`): a held one ends Continue, after a damaged one or one of a newer program the player may go on with the last save. When he has
 said YES to the state of an ended map whose story went on, he comes to the story, too.
@@ -884,7 +886,7 @@ with the reason. **Twenty** runs (`kMostRuns`): a finished one goes first, then 
 
 **Not built:** beginning again with the new version of a campaign that was changed; the chart of the run with its unseen stations.
 
-**Tests:** `tests/app/campaign_crash_data_test.cpp` ends the program after every single write of two runs played in turn, with a right clock, one far ahead and one far behind, also when it changes in between, with three saves of one map, and looks where Continue and "Go on" lead.
+**Tests:** `tests/app/campaign_crash_data_test.cpp` ends the program after every single write of two runs played in turn, with a right clock, one far ahead and one far behind, also when it changes in between, with three saves of one map, and looks where Continue and "Go on" lead. A second table does the same behind the end of a map with a question open, just answered, and after the player has stayed or gone on.
 
 ## 25. The player answers; dates; playing on (#2101, step 4 of [`campaign-next.md`](campaign-next.md))
 
