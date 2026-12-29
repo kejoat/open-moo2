@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include "click_parts.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -1117,5 +1118,43 @@ TEST_CASE("fleets screen: with no range left the Remake names no distance of 0 (
         view.star_facts[0].explored = true;
         plan.range_gap = 0;
         CHECK(ui::fleets_trip_words(texts, view, 0, plan, original) == "other");
+    }
+}
+
+// Seen in the original on 2026-12-29 (#2437): the small map at the release, also from a ship that the press has marked.
+TEST_CASE("fleets screen: Classic's small map counts when the button is let go", "[ui][fleets][classic][clicks]") {
+    const auto open = [](ui::ScreenStack& stack) {
+        auto made = std::make_unique<ui::FleetsScreen>(order_view(), screen_art());
+        const ui::FleetsScreen& s = *made;
+        stack.push(std::move(made));
+        return [&s] { return std::to_string(s.state().icon); };
+    };
+    const render::Rect foreign = ui::fleets_icon_field(order_view(), *screen_art(), 2);
+    const render::Point ground{ui::kFleetsMapBox.x + 2, ui::kFleetsMapBox.y + 170};
+    test::counts_at_release("fleet", open, {foreign.x + 1, foreign.y + 1}, ground);
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        std::vector<std::string> orders;
+        ui::FleetsHooks hooks;
+        hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) {
+            return std::optional{sim::MovePlan{.ok = true, .eta = 2}};
+        };
+        hooks.order = [&](const sim::Command& c) {
+            orders.push_back(sim::to_text(c));
+            return sim::CommandResult{};
+        };
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        sim::FleetsView view = order_view();
+        for (auto& star : view.stars) {
+            star.black_hole = false;
+        }
+        stack.push(std::make_unique<ui::FleetsScreen>(view, screen_art(), hooks));
+        const render::Rect star = ui::fleets_star_field(view, 2);
+        send(stack, ui::InputEvent::Type::mouse_down, ui::fleets_cell_at(0));
+        CHECK(orders.empty());
+        test::mouse_part(stack, test::MouseType::mouse_move, {star.x + 2, star.y + 2});
+        test::mouse_part(stack, test::MouseType::mouse_up, {star.x + 2, star.y + 2});
+        CHECK(orders.size() == (classic ? 1U : 0U));
     }
 }
