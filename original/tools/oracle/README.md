@@ -99,5 +99,7 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
   changes every save at random so that rare steps have something to do (`roles`, `talks`, `spies`, `falls`, `bases`, `small`, `invaders`). Steps 3 and 46 run
   under the conditions of the turn routine (`step_runs`), and the question whom to attack is `battle_search_ref.battle_question`, the one stand-in for all tools: the human asked is
   from then on the one at the computer (#1025; `tests/test_turn_steps_ref.py` checks both against the original's code).
+- `repeat_queue_ref.py` (#2282): what a repeat marker does behind a building (11, 44, 48, ...): whole turns on prepared saves with the real "add building" and the real "can build", the answer
+  and the building's byte printed; its files feed `tests/sim/turn_steps_test.cpp`, `--control` is the counter-check.
 - `tactical_frames.py` (#252): not a check but the recorder of animation frames: runs a flight, a turn or a shot of a played battle from a memory dump with the drawing code on, and keeps every picture
   as PNG with its waits and sounds (help in the script). The printed `anim` line is a case of `tests/ui/tactical_anim_test.cpp`, see [`docs/re/tactical-animations.md`](../../../docs/re/tactical-animations.md).
