@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /* Table of the page "Difficulty: Remake and original" (#2405): every repair or change known to shift the difficulty, from src/data/balance.json;
-   name and default come from the register (fixes.json). Rules: docs/design/balance.md. Where the table has too little room,
+   name and default come from the register (fixes.json), for a switch without an entry there from the row. Rules: docs/design/balance.md. Where the table has too little room,
    each row becomes a block; the roles keep it a table for screen readers there. */
 import balance from '../data/balance.json';
 import register from '../data/fixes.json';
@@ -10,18 +10,18 @@ import { langOf, REPO } from '../data/site';
 import { page } from '../lib/paths';
 
 interface Text { en: string; de: string }
-interface Row { id: string; you: string; how: string; issues: number[]; coming?: boolean; title?: Text; does: Text; effect: Text; from: Text; levels: Text; basis: Text }
+interface Row { id: string; you: string; how: string; issues: number[]; coming?: boolean; recommended?: boolean; title?: Text; does: Text; effect: Text; from: Text; levels: Text; basis: Text }
 const lang = langOf(Astro.locals.starlightRoute.lang);
 const de = lang === 'de';
 const entries = new Map((register.fixes as unknown as { id: string; title: Text; default?: { remake: string } }[]).map((f) => [f.id, f]));
 const rows = (balance.rows as Row[]).map((r) => {
 	const entry = entries.get(r.id);
-	return { ...r, entry: Boolean(entry), name: (entry?.title ?? r.title)![lang], on: entry ? entry.default?.remake === 'on' : true };
+	return { ...r, entry: Boolean(entry), name: (entry?.title ?? r.title)![lang], on: entry ? entry.default?.remake === 'on' : r.recommended !== false };
 });
 const sorted = [...rows.filter((r) => r.on), ...rows.filter((r) => !r.on)]; // the recommended ones first
 const t = de
-	? { what: 'Korrektur oder Änderung', you: 'Für dich', much: 'Wie viel', when: 'Ab wann, welche Stufen', from: 'Ab:', levels: 'Stufen:', on: 'empfohlen, am Anfang an', off: 'nicht empfohlen, am Anfang aus', coming: 'empfohlen, kommt mit einer der nächsten Versionen', id: 'Schalter:' }
-	: { what: 'Repair or change', you: 'For you', much: 'How much', when: 'From when, which levels', from: 'From:', levels: 'Levels:', on: 'recommended, on at first', off: 'not recommended, off at first', coming: 'recommended, comes with one of the next versions', id: 'Switch:' };
+	? { what: 'Korrektur oder Änderung', you: 'Für dich', much: 'Wie viel', when: 'Ab wann, welche Stufen', from: 'Ab:', levels: 'Stufen:', on: 'empfohlen, am Anfang an', off: 'nicht empfohlen, am Anfang aus', coming: 'empfohlen, kommt mit einer der nächsten Versionen', comingOff: 'nicht empfohlen, kommt mit einer der nächsten Versionen', id: 'Schalter:' }
+	: { what: 'Repair or change', you: 'For you', much: 'How much', when: 'From when, which levels', from: 'From:', levels: 'Levels:', on: 'recommended, on at first', off: 'not recommended, off at first', coming: 'recommended, comes with one of the next versions', comingOff: 'not recommended, comes with one of the next versions', id: 'Switch:' };
 const nb = (s: string) => s.replace(/(\d) %/g, '$1\u00a0%'); // a number stays with its percent sign
 const YOU: Record<string, string> = de ? { easier: 'leichter', harder: 'schwerer', both: 'beides' } : { easier: 'easier', harder: 'harder', both: 'both' };
 const HOW: Record<string, string> = de
@@ -39,7 +39,7 @@ const HOW: Record<string, string> = de
 				<tr role="row" id={r.id}>
 					<td role="cell">
 						<strong>{r.entry ? <a href={`${page(lang, '/remake/bug-fixes/')}#${r.id}`}>{r.name}</a> : r.name}</strong>
-						<span class={`bal-s ${r.on ? 'bal-on' : ''}`}>{r.entry ? (r.on ? t.on : t.off) : t.coming}</span>
+						<span class={`bal-s ${r.on ? 'bal-on' : ''}`}>{r.entry || !r.coming ? (r.on ? t.on : t.off) : r.on ? t.coming : t.comingOff}</span>
 						<p>{nb(r.does[lang])}</p>
 						<small>{t.id} <code>{r.id}</code></small>
 					</td>
