@@ -810,8 +810,10 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
                 }
             }
             break;
-        case SlotKind::past:
-            // Everything of this map but the part that waits, and the scenes of the campaign.
+        case SlotKind::past: {
+            // Everything of this map but the part that waits; of the scenes those it shows, with a script all of them.
+            const std::set<std::string> here_shown = scenes_shown(*file, *map);
+            const bool script = file->find("script") != nullptr;
             for (const auto& [member, where, list] :
                  {std::tuple{std::string_view{"event"}, map, std::string_view{"triggers"}},
                   std::tuple{std::string_view{"goal"}, map, std::string_view{"goals"}},
@@ -821,7 +823,8 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
                     const JsonValue value = text_value(text_in(all[i], "id"));
                     const JsonValue* own = here->find(member);
                     const bool on = own != nullptr && same_json(*own, value);
-                    if (value.string.empty() || (!on && waits_in(part, list, i))) {
+                    const bool elsewhere = member == "scene" && !script && !here_shown.contains(value.string);
+                    if (value.string.empty() || (!on && (elsewhere || waits_in(part, list, i)))) {
                         continue;
                     }
                     bool missing = false;
@@ -832,6 +835,7 @@ std::vector<RuleChoice> choices_for(const Document& document, std::string_view s
                 }
             }
             break;
+        }
         case SlotKind::place:
             ids_in(*map, "places");
             break;
