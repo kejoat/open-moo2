@@ -132,7 +132,7 @@ constexpr std::array<KeyHelp, 60> kHelp{{
     {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Schnellspeichern / Schnellladen", &ComfortFeatures::quick_save},
     {"G U P C I A", "G U P C I A", "Menus: pages of the settings", "Menüs: Seiten der Einstellungen", nullptr},
-    {"O / A", "O / A", "Main menu: options / campaign", "Hauptmenü: Optionen / Kampagne", nullptr},
+    {"O / A / D", "O / A / D", "Main menu: options, campaigns, mods", "Hauptmenü: Optionen, Kampagnen, Mods", nullptr},
     {"F10 / F11", "F10 / F11", "Settings / full screen (Alt + Enter)", "Einstellungen / Vollbild (Alt + Enter)",
      nullptr},
     {"Ctrl + click", "Strg + Klick", "The same as a right click", "Dasselbe wie ein Rechtsklick", nullptr,
