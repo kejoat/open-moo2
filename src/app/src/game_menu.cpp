@@ -401,6 +401,8 @@ ui::Transition start_again(const Options& options, Session& session) {
     if (!menu) {
         return notice(session, render::utf8_to_font_text(menu.error()));
     }
+    // Of the game that is left, also one that may be saved: its guide would speak on the next game's screens (#2274).
+    session.campaign.reset();
     return ui::Transition::restart(std::move(*menu), std::move(*choices)).fading(true, false);
 }
 
@@ -515,11 +517,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
                     return question(session, new_game_words(session),
                                     [&options, &session] { return start_again(options, session); });
                 }
-                ui::Transition next = start_again(options, session);
-                if (for_good && !session.in_game) {  // not when the menu could not be shown
-                    session.campaign.reset();
-                }
-                return next;
+                return start_again(options, session);
             });
     };
     actions.quit = [&options, &session] {

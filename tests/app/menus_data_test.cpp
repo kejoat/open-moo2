@@ -47,6 +47,7 @@
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "running_game.hpp"
+#include "tutorial_play.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -394,6 +395,48 @@ TEST_CASE("menus: NEW GAME saves the game that is left in the Remake alone (#152
         wait();
         CHECK(p.top() == "new-game-options");
     }
+}
+
+// A campaign that may be saved is left through GAME > NEW GAME like any other game: its guide, which follows the
+// campaign of the session, must not speak on the screens of the next game (#2274).
+TEST_CASE("menus: NEW GAME leaves no campaign behind, also one that may be saved (#2274, needs MOO2_LBX_DIR)",
+          "[app][menus][campaign][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-left-campaign");
+    fs::create_directories(dir);
+    REQUIRE(save::write_original_save_file(dir / "SAVE1.GAM", test::saves::synthetic_game(7, 35001)).has_value());
+    Program p(data, false);
+    p.session.save_dir = dir;
+    // The tutorial with leave to save: its start windows give the package before anything is played.
+    p.options.campaign =
+        content::to_utf8(test::tutorial::changed_copy(dir, {{R"("saving": "never")", R"("saving": "any_time")"}}));
+    REQUIRE(app::start_campaign_folder(p.options, p.session).has_value());
+    REQUIRE(p.session.campaign_start);
+    auto left = std::make_shared<app::CampaignGame>();
+    left->package = p.session.campaign_start->package;
+    auto loaded = app::load_game(p.options, p.session, dir / "SAVE1.GAM");
+    REQUIRE(loaded.has_value());
+    loaded->rules_window.reset();
+    p.session.campaign = left;  // the game that runs is a map of that campaign
+    p.session.options.animations = false;
+    auto menu = app::open_game_menu(p.options, p.session, p.game);
+    REQUIRE(menu.has_value());
+    p.stack.push(std::move(*menu));
+    const auto wait = [&p] {
+        for (int n = 0; n < 60; ++n) {
+            p.stack.tick();
+        }
+    };
+    wait();
+    p.key('n');
+    REQUIRE(p.top() == "confirm-box");
+    p.key('y');
+    wait();
+    REQUIRE(p.top() == "new-game-options");
+    CHECK_FALSE(p.session.campaign);
 }
 
 // The question before the turn in the letters of the game (#1525); its pictures with OPENMOO2_SCREEN_DUMP.
