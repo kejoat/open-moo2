@@ -298,8 +298,8 @@ In the four closest cases together the attacker won 364 of 800 battles without a
 
 ## Plans of the computer players (#1725)
 
-Eight faults of the original in what the computer players plan, each with a switch: `fix.ai.strong_ships`, `settlers_when_behind`, `ships_on_order`, `spy_groups`, `heavy_mount`, `shortage_as_wealth`, `design_rival`, `better_shield` (what each does:
-the table below). A ninth was ours: the colonies of an empire in reach of a star are counted up to 255 now (`Ai::data_pass`, no switch; only a large galaxy has room for more, #1739).
+Nine faults of the original in what the computer players plan, each with a switch: `fix.ai.strong_ships`, `settlers_when_behind`, `ships_on_order`, `spy_groups`, `heavy_mount`, `shortage_as_wealth`, `design_rival`, `better_shield` and, found later, `spy_targets` (#2215; what each does:
+the table below). A tenth was ours: the colonies of an empire in reach of a star are counted up to 255 now (`Ai::data_pass`, no switch; only a large galaxy has room for more, #1739).
 
 **Measured** (2026-12-27, `[.rule-games]`: everybody is played by the computer, 300 turns, 3, 5 and 8 empires, medium and huge galaxies, levels 2 to 4, with invaders; pairs of games that begin alike):
 
@@ -315,15 +315,15 @@ the table below). A ninth was ours: the colonies of an empire in reach of a star
 - **`ships_on_order` is held back:** the computer players order less and end with a third fewer warships, which makes them weaker in war. The other seven together change nothing that chance does not change as well.
 - `better_shield` alone (72 pairs, tactical battles): 5 % fewer people (chance 2), 4 % fewer colonies (2), 10 % fewer warships (6). That is at the edge of what chance gives, and it is gone with the others on.
 - `strong_ships`, `settlers_when_behind`, `spy_groups` and `heavy_mount` alone gave the same game to the last value in all 18 pairs, the first three also in three games with 213 stars: what they mend is rare. That they work is shown by the tests.
-- Not measured: a person against the computer, more than 8 empires, the two easiest levels.
-- `spy_targets` (#2215, 2026-12-29, 400 games of 300 turns, 2 to 13 empires, all levels, half of them with a person): the same game to the last value in all 400, added to the original's rules
-  and to the recommended ones. No empire's defence passed 100 there. With the first empire's defence raised above 100 by hand from turn 1 on (another 400), 6 of 10 games go another way; at turn 300 the
+- Not measured for these eight: a person against the computer, more than 8 empires, the two easiest levels.
+- `spy_targets`, measured on its own (#2215, 2026-12-29, 400 games of 300 turns, 2 to 13 empires, all levels, half of them with a person): the same game to the last value in all 400, added to the original's rules
+  and to the recommended ones. It never came to the fault there. With the first empire's defence raised above 100 by hand from turn 1 on (another 400), 6 of 10 games go another way; at turn 300 the
   computer empires' people change by +0.5 % (± 1.9) under the original's rules and -0.1 % (± 2.2) under the recommended ones, their production by -0.5 % (± 6.0) and +5.4 % (± 5.8), what their technologies are worth
   by +2.5 % (± 3.5) and +4.4 % (± 3.9): they rob each other again instead of losing their spies at one place.
 
 **Person's side:** `better_shield` also decides which warship an empire without money scraps first, `shortage_as_wealth` what colonies build that build automatically and whom roaming monsters visit.
 
-**Running games:** all eight are open. They are read when a plan is made and leave nothing behind but the orders and designs themselves.
+**Running games:** all nine are open. They are read when a plan is made and leave nothing behind but the orders and designs themselves.
 
 ## How to add an option
 
@@ -662,7 +662,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.ai.settlers_when_behind` | a yard orders a colony ship when `rnd(100)` exceeds the lead of the largest empire + 50: from 50 on never | the threshold ends at 95, so 5 in 100 remain. The number of draws stays until an order is given. Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q31 |
 | `fix.ai.ships_on_order` | ships in the yards count with a strength of 0, so an order does not lower the need | their strength is worked out from the design (`Ai::ordered_ship_strength`), for the needs of their owner only and off the need at once, never read as below zero, also without `fix.ai.strong_ships` (#2033); the tables of the fleet planners do not know them. Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q32 |
 | `fix.ai.spy_groups` | a second group of up to 63 spies replaces the first at the same empire; all spies of an empire are added up in a byte | an empire with 63 leaves the draw (`Espionage::ai_spies`), the rest stays home; the sum ends at 255, and so does the wish for new spies (`Ai::compute_needs`, #2032). Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q33 |
-| `fix.ai.spy_targets` | the weight of an empire a computer player may send spies to is multiplied by 100 - its spy defence and cut to 32 bits without a sign: above 100 it becomes huge | whole numbers, a defence above 100 counts as 100 (`Espionage::ai_spies`); weights that do not fit into the draw together are halved together, so each keeps its share. The same random numbers and the same choice as long as no defence passes 100 and no product 32 bits. Not recommended in Classic: it changes play then. Measured: "Plans of the computer players" above | original-bugs Q38 |
+| `fix.ai.spy_targets` | the weight of an empire a computer player may send spies to is multiplied by 100 - its spy defence and cut to 32 bits without a sign: above 100 it becomes huge | whole numbers, a defence above 100 counts as 100 (`Espionage::ai_spies`); as in the original it counts only when the empire has a spy at home; weights that do not fit into the draw together are halved together, so each keeps its share. The same random numbers and the same choice as long as no defence passes 100 and no product 32 bits. Not recommended in Classic: it changes play then. Measured: "Plans of the computer players" above | original-bugs Q38 |
 | `fix.ai.heavy_mount` | with two beams or more the heavy role compares weapons that take no heavy mount and sets it | only weapons with the mount; when none of them gets through the shield and another was left out, the role stays empty and its space goes to the next step. Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q34 |
 | `fix.ai.shortage_as_wealth` | the root of a number below zero is 65535: industry - 15 in the value of building 38, income / 64 in the building values and the planner's reserve, the treasury of an empire in debt in the choice of a roaming monster (255 instead of 0) | 0 (`aiu::isqrt_of_balance`). The building values count for a person's colony that builds automatically, too, the monsters for everybody. Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q35 |
 | `fix.ai.design_rival` | designs are made against the first empire that is not out, met or not | against an empire it is in contact with, the worst conflict (4 to 6) first, then the first of the list; without contact against itself (`ShipDesign::rival`). The helper for a person's own free designs already shows the routine only his own empire. Not recommended in Classic: it changes play. Measured: "Plans of the computer players" above | original-bugs Q36 |

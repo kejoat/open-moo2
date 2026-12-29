@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The treasury deficit sale of turn step 31 (0xEE0B0, docs/re/economy.md "Deficit sale"): before an empire's income is
-// added, an empire whose treasury plus income is negative scraps ships, sells buildings, sends spies home and dismisses
+// added, an empire whose treasury plus income is negative scraps ships, sells buildings, dismisses spies and
 // leaders until the sum is not negative, in a fixed order of passes. Every empire runs it, the human one too.
 #include <array>
 #include <cstdint>
