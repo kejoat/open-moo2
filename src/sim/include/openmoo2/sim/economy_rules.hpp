@@ -61,6 +61,9 @@ struct EconomyRules {
     // fix.colony.spy_without_room (set per game, not read from files): a spy without room brings what trade goods
     // would, and no other item is lost (#777).
     bool fix_spy_without_room = false;
+    // fix.colony.conquered_purchase (set per game, not read from files): what the last owner had bought and not used is
+    // lost with a conquered colony, as its progress is (#2266).
+    bool fix_conquered_purchase = false;
     // fix.economy.scrap_count (set per game, not read from files): a ship scrapped for a debt no longer counts when the
     // debt is worked out again (#784).
     bool fix_scrap_count = false;
