@@ -358,6 +358,27 @@ TEST_CASE("mod numbers: a colony's upkeep stops at the end of its byte (#1764)",
     CHECK(s.colonies.u8(0, kShipUpkeepByte) == 255);
 }
 
+TEST_CASE("mod numbers: a colony's morale stops at the ends of its byte (#2260)", "[economy][mods]") {
+    constexpr int kMorale = 0x07, kGovernment = 0x89E, kCapital = 0x41;
+    for (const int value : {-50, 50}) {
+        CAPTURE(value);
+        EconomyRules rules = classic_economy_rules();
+        rules.government_morale.fill(value);
+        rules.no_capital_morale.fill(value);
+        rules.barracks_morale.fill(value);
+        EconomyState s = state_of(false);
+        const int owner = s.colonies.i8(0, 0);
+        s.players.w8(owner, kGovernment, 0);
+        s.players.w16(owner, kCapital, 0xFFFF);  // no capital
+        s.colonies.w8(0, kBuildings + 2, 1);     // barracks
+        Economy econ(s, rules);
+        const int total = econ.morale_breakdown(0).total();
+        REQUIRE((value < 0 ? total < -128 : total > 127));
+        econ.colony_pass(0);
+        CHECK(s.colonies.i8(0, kMorale) == (value < 0 ? -128 : 127));
+    }
+}
+
 TEST_CASE("mod numbers: a planet has 42 places however high the limit is set (#1764)", "[economy][mods]") {
     constexpr int kGrowth = 0xC8;
     EconomyRules rules = classic_economy_rules();

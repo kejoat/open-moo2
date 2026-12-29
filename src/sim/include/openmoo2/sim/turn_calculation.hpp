@@ -62,10 +62,14 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
+//  15 2026-12-29, only a mod's numbers can reach it, 1.31's tables give the same turns (#2258, #2260): a better climate
+//  counts
+//     the food of the planet's own climate also on a shielded radiated planet; a planet's food and a colony's morale stop
+//     at the ends of their byte.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 12;
+inline constexpr std::uint32_t kTurnCalculation = 15;
 
 }  // namespace openmoo2::sim

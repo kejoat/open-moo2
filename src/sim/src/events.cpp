@@ -1221,8 +1221,9 @@ void Events::effect_of(int k) {
         const int old = p.u8(target, plType);
         p.w8(target, plType, r_.flux_planet_type);
         const int food_old = old < 10 ? r_.planet_food[static_cast<std::size_t>(old)] : 0;
-        p.w8(target, plFood,
-             p.u8(target, plFood) + r_.planet_food[static_cast<std::size_t>(r_.flux_planet_type)] - food_old);
+        const int food =
+            p.u8(target, plFood) + r_.planet_food[static_cast<std::size_t>(r_.flux_planet_type)] - food_old;
+        p.w8(target, plFood, std::clamp(food, 0, 0xFF));  // one byte; a mod's table can go below nothing (#2258)
         const int c = p.i16(target, plColony);
         if (c != -1) {
             recalc(c);
