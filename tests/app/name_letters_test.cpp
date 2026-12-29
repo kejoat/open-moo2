@@ -28,6 +28,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/scouts.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -210,6 +211,23 @@ TEST_CASE("name letters: a game keeps its names with data of another language, t
         };
         CHECK(game_in(file) == game_in(later));
     }
+}
+
+TEST_CASE("name letters: the box about spies who left has a number and no names, the one about a leader has both",
+          "[app][saves][names]") {
+    using enum DataLanguage;
+    const std::string mark{app::kLostPlanetMark};
+    for (const char* number : {"1", "12", "123", "12345"}) {
+        const std::string spies = mark + app::kLeftSpies + "|" + number;
+        INFO(number);
+        REQUIRE(app::is_lost_planet_box(spies));
+        CHECK(app::turned_report(spies, german, english) == spies);
+    }
+    const std::string leader = mark + "2|3|M#ll_M#ll";
+    REQUIRE(app::is_lost_planet_box(leader));
+    const std::string turned = app::turned_report(leader, german, english);
+    CHECK(turned.starts_with(mark + "2|3|"));
+    CHECK(render::font_text_to_utf8(turned.substr(app::kLostPlanetHead), english) == "Müll_Müll");
 }
 
 TEST_CASE("name letters: a save that does not say its language is asked by its recording (#2149)",
