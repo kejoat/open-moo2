@@ -292,6 +292,32 @@ TEST_CASE("technology tree: as many branches as fit, the others by turning; a li
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
 
+// The body's width does not divide by its columns: the pixel left over opened the branch out of sight (#2297).
+TEST_CASE("technology tree: the blank edge beside the last column opens nothing", "[ui][book]") {
+    std::vector<ui::TreeBranch> branches(8);
+    for (std::size_t b = 0; b < branches.size(); ++b) {
+        branches[b].lines.push_back({.kind = ui::TreeLineKind::open, .text = "Line", .page = b});
+    }
+    std::size_t opened = 99;
+    ui::TechTreeScreen s(nullptr, std::move(branches), Language::english, [&](std::size_t n) {
+        opened = n;
+        return ui::Transition::stay();
+    });
+    const ui::TreeLayout l = s.layout();
+    const auto columns = static_cast<std::int32_t>(l.columns);
+    REQUIRE(columns == 3);
+    REQUIRE(l.body.w > columns * l.column_width);
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {l.body.x + columns * l.column_width, l.body.y + 1};
+    s.handle(click);
+    CHECK(opened == 99);
+    click.pos.x -= 1;
+    s.handle(click);
+    CHECK(opened == 2);
+}
+
 TEST_CASE("technology tree: Close closes it and the window below, a page over it has a way back", "[ui][book]") {
     const auto click = [](render::Rect r, ui::Screen& s) {
         ui::InputEvent e;

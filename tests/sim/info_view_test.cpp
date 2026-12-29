@@ -179,6 +179,26 @@ TEST_CASE("history graph: the sum of the chosen graphs in the units of the scale
     }
 }
 
+// A save can hold scales up to 65535 per graph: the axis and the curves then pass 32 bits (#2297).
+TEST_CASE("history graph: the largest scales keep every curve on the graph", "[sim][info]") {
+    InfoView v;
+    v.stardate = 36000;
+    v.history_index = 7;
+    v.scale = {65535, 65535, 65535, 1};
+    v.graph_empires.resize(2);
+    for (std::size_t t = 0; t < kHistoryTurns; ++t) {
+        for (std::size_t g = 0; g < 3; ++g) {
+            v.graph_empires[0].history[g][t] = 250;
+            v.graph_empires[1].history[g][t] = g < 2 ? 250 : 0;
+        }
+    }
+    const HistoryCurves c = history_curves(v, {true, true, true, false});
+    CHECK(c.limit == 49'152'000);
+    REQUIRE(c.heights.size() == 2);
+    CHECK(c.heights[0] == std::vector<std::uint32_t>(kHistoryTurns, 249));
+    CHECK(c.heights[1] == std::vector<std::uint32_t>(kHistoryTurns, 166));
+}
+
 TEST_CASE("turn summary: a colony's production with the next item and the click", "[sim][info]") {
     const TurnState s = small_state();
     // Planet 6 is the second of its star: building 10, then trade goods (code -1).
