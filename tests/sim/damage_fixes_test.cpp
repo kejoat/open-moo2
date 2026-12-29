@@ -1007,6 +1007,23 @@ TEST_CASE("damage repairs: a target worth less than 60,000 is kept against one w
     });
 }
 
+TEST_CASE("damage repairs: the worth of a kept target never turns negative (#2299)", "[tactical]") {
+    both(kKeepTarget, [](const std::string& id, bool repaired) {
+        Arena a(id);
+        two_large_enemies(a, 270);
+        for (const int field : {sf::armour, sf::drive_hp, sf::computer_hp, sf::shield_hp}) {
+            a.ships().w16(kFoe, field, 0);
+        }
+        for (int k = 0; k < 8; ++k) {
+            a.ships().w16(kFoe, sf::weapon_hp + 2 * k, 0);
+            a.ships().w16(kFoe, sf::special_hp + 2 * k, 0);
+        }
+        a.ships().w16(kFoe, sf::structure_damage, 4490);  // ten points left: ten times its worth passes 31 bits
+        REQUIRE(a.battle().target_value(kMe, kFoe, 1) > 0x7FFFFFFF / 10);
+        CHECK(a.battle().fire_target(kMe, kFoe) == (repaired ? kFoe : kOther));
+    });
+}
+
 TEST_CASE("damage repairs: the target of a whole fleet counts five times in full (#2299)", "[tactical]") {
     both(kKeepTarget, [](const std::string& id, bool repaired) {
         Arena a(id);

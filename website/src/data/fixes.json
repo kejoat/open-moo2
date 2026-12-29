@@ -11499,8 +11499,8 @@
 				"de": "Ein sehr starkes Computerschiff, oder deines auf AUTO, wechselt nach jeder Waffe das Ziel. Zwei Gegner werden beschädigt, und keiner wird zerstört."
 			},
 			"when": {
-				"en": "Late in the game, when at least two enemies in reach can do several thousand damage each in one volley.",
-				"de": "Spät in der Partie, wenn mindestens zwei Gegner in Reichweite mit einer Salve je mehrere Tausend Schaden anrichten können."
+				"en": "Late in the game, when another enemy in reach than the present target can do several thousand damage in one volley.",
+				"de": "Spät in der Partie, wenn ein anderer Gegner in Reichweite als das jetzige Ziel mit einer Salve mehrere Tausend Schaden anrichten kann."
 			},
 			"right": {
 				"en": "The same plan makes weaker ships stay with the target they have.",
@@ -11523,7 +11523,7 @@
 				],
 				"date": "2026-12-29",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "Q39"
+				"ref": "Q40"
 			},
 			"issue": 2299,
 			"commit": null,
