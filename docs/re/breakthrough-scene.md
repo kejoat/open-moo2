@@ -43,6 +43,7 @@ after mind control, both before the relations change:
   scattered by 6 down to 1 pixels. The dots are drawn from the game's generator, but the routine (0x12EEE7) saves the generator's state
   first and puts it back: **the scene and the advisor dialog leave the random state as it was** (*verified* 2026-12-19, #269: every call of
   the generator recorded while both were open; three finished fields in two played games).
+- A click goes on at the press, with the left or the right button (*verified* 2026-12-29, a field with one application, both held for 2 seconds: the scene closes within 0.4 s, #2406).
 - While a mouse button is held at the moment an application is set up, extra passes run: they move the tube and the monitor on, are
   not shown and do not wait for the clock, so their number depends on the speed of the computer (*static*, loop at 0x10D891; the remake
   runs one such pass). A button still held from the click before (TURN, a menu) counts as a click and skips the first application
