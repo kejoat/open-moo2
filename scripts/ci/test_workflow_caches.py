@@ -60,6 +60,10 @@ class WorkflowCachesTest(unittest.TestCase):
         self.assertIn("SCCACHE_GHA_RW_MODE: ${{ (github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/join-') && "
                       "github.ref == format('refs/heads/{0}', inputs.branch) && ", text)
 
+    def test_a_run_only_ends_another_one_started_on_the_same_branch(self):
+        self.assertIn("\n  group: build-${{ github.ref }}-${{ inputs.branch || 'cache' }}-${{ inputs.presets }}\n",
+                      (WORKFLOWS / "build-branch.yml").read_text(encoding="utf-8"))
+
     def test_keys_of_the_library_caches_know_our_recipes(self):
         keys = [(file.name, line.strip()) for file in sorted(WORKFLOWS.glob("*.yml"))
                 for line in file.read_text(encoding="utf-8").splitlines() if re.match(r"\s*key: vcpkg-", line)]
