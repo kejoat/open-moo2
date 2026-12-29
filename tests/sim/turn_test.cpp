@@ -441,11 +441,15 @@ TEST_CASE("turn: the marks of the stars follow the person who was asked in a bat
     CHECK(t.stars.u8(2, 0x14) == 0);
 }
 
+// And the leader of the star (#2192): a destroyed colony names him in its message, one that is taken by mind control in
+// an effect of its own.
 TEST_CASE("turn: the battle step leaves an asteroid field with the rule, and tells whom it concerns (#1499)",
           "[sim][turn]") {
-    constexpr int kKind = 4, kWeapon = 0x26;
-    for (const bool rule : {false, true}) {
-        CAPTURE(rule);
+    constexpr int kKind = 4, kWeapon = 0x26, kLeader = 7, kMindPick = 0x8B8;
+    enum class Way : std::uint8_t { original, rule, mind_control };
+    for (const Way way : {Way::original, Way::rule, Way::mind_control}) {
+        const bool rule = way == Way::rule, taken = way == Way::mind_control;
+        CAPTURE(rule, taken);
         TurnRules rules = classic_rules();
         apply_rule_fixes(rules, rule ? std::vector<std::string>{"opt.combat.computer_destroys_planets"}
                                      : std::vector<std::string>{});
@@ -494,6 +498,10 @@ TEST_CASE("turn: the battle step leaves an asteroid field with the rule, and tel
             t.ships.w16(i, 0x65, 0xFFFF);
             t.ships.w16(i, 0x74, 0xFFFF);
         }
+        t.stars.w8(0, 0x42, kLeader);  // in the service of the person, at the star of his colony
+        t.leaders.w8(kLeader, 0x23, 1);
+        t.leaders.w8(kLeader, 0x39, 1);  // his place is star 0, his employer empire 0
+        t.players.w8(1, kMindPick, taken ? 1 : 0);
         for (int tech = 1; tech < 204; ++tech) {  // the computer empire knows everything, so its ships are strong
             t.players.w8(1, 0x117 + tech, 3);
         }
@@ -527,13 +535,19 @@ TEST_CASE("turn: the battle step leaves an asteroid field with the rule, and tel
         for (const TurnEffect& e : t.effects) {
             UNSCOPED_INFO(e.source << " " << (e.v.empty() ? -1 : e.v[0]));
         }
-        std::vector<std::vector<std::int64_t>> told;
+        std::vector<std::vector<std::int64_t>> told, leaders;
         for (const TurnEffect& e : t.effects) {
             if (e.source == kPlanetDestroyed) {
                 told.push_back(e.v);
+            } else if (e.source == kLeaderLost) {
+                leaders.push_back(e.v);
             }
         }
-        CHECK(t.planets.u16(0, 0) == 0xFFFF);  // the colony is gone either way
+        CHECK(t.planets.u16(0, 0) == (taken ? 0 : 0xFFFF));  // the colony is gone with the weapon, rule or not
+        CHECK(t.colonies.i8(0, 0) == (taken ? 1 : -1));
+        CHECK(t.stars.i8(0, 0x42) == -1);  // the leader has died
+        CHECK(leaders == (taken ? std::vector<std::vector<std::int64_t>>{{0, 0, kLeader}}
+                                : std::vector<std::vector<std::int64_t>>{}));
         CHECK(t.planets.u8(0, kKind) == (rule ? 1 : 3));
         CHECK(t.planets.u8(1, kKind) == 3);
         CHECK(told ==

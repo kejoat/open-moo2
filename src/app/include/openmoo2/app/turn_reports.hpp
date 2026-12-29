@@ -91,6 +91,8 @@ ui::Transition next_turn_report(Session& session);
 // Remake: a box for every human whose colony was taken by mind control in the turn just ended (#1269); the original
 // tells him nothing. With several people it waits until he sits down.
 void tell_mind_control(Session& session, const sim::TurnState& state);
+// The same for his leader who died because another empire took his last colony at a star (#2192).
+void tell_lost_leaders(Session& session, const sim::TurnState& state);
 // The same for a planet a computer player destroyed (opt.combat.computer_destroys_planets, #1499): the summary only
 // says that the colony is lost.
 void tell_destroyed_planets(Session& session, const sim::TurnState& state);

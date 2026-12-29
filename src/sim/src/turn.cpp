@@ -2080,6 +2080,7 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     e.mind_taken = [&c, &st](int colony, int before, int after) {
         c.effect(kMindTaken, {st.colonies.i16(colony, 2), before, after});
     };
+    e.leader_lost = [&c](int leader, int owner, int planet) { c.effect(kLeaderLost, {planet, owner, leader}); };
     e.planet_destroyed = [&c](int planet, int owner, int attacker) {
         c.effect(kPlanetDestroyed, {planet, owner, attacker});
     };

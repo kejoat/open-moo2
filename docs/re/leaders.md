@@ -107,7 +107,8 @@ numbers the rules above apply unchanged, in both modes.
 - **Timers** (0x934CF): status 4 -> timer +1, released when it passes 29 (offered **30 turns** at most, counting the turn it
   appeared); status 1 with a positive timer -> -1, and a colony leader that reaches 0 recalculates its star.
 - **Death** (0x941C6): when the ship carrying an officer is lost, or the colony leader's colony: status 0xFE, the ship / star slot
-  cleared; the employer stays. Dead leaders are never offered again, with one exception, a debt. **Unassign** (0x944A3) = back to idle (status 0).
+  cleared; the employer stays. A destroyed colony names him in the turn summary; when the colony goes to another empire (invasion, mind control, a rising) nothing tells of him
+  (*hypothesis*, from the code: no message is written there), so the Remake shows his employer a box (#2192). Dead leaders are never offered again, with one exception, a debt. **Unassign** (0x944A3) = back to idle (status 0).
 - **Debt** (0xEDFE0, [`economy.md`](economy.md)): the step that dismisses leaders asks for the employer and for the upkeep the leader would have, not for the status. So a **dead** leader who still names the
   empire is released like the others: he is free again, with the experience of the next level. Leaders who are only offered go too. *Verified* 2026-12-26 in the running original from a prepared save (two dead leaders
   of the empire came back; one without upkeep and one without an employer stayed dead) and by the oracle in whole turns of a recorded game with every empire in debt. The Remake dismisses only those in service (`fix.leaders.only_serving`, #1423).
