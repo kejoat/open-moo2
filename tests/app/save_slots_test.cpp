@@ -343,6 +343,8 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     s.undo.observe(s);
     s.scouts = {{.empire = 0, .ship = 4, .name = 5}};
     s.build_waits = {{.empire = 0, .colony = 2, .items = {5}}};
+    s.records = std::make_shared<const sim::EmpireRecords>();
+    const auto records = s.records;
     s.last_destination = std::uint16_t{9};
     s.undo.observe(s);  // a ship sent out to explore can be taken back
     REQUIRE(s.undo.size() == 1);
@@ -415,6 +417,7 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     CHECK(s.game_mode == save::SidecarMode::modern);
     CHECK(s.journal == std::vector<std::string>{"35002 tax 0 10"});
     CHECK(s.build_waits.size() == 1);
+    CHECK(s.records == records);
     CHECK(s.last_destination == 9);
     CHECK(*s.report_tab == 2);
     CHECK(s.idle_colony_shown == 3);
