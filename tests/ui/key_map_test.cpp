@@ -668,7 +668,7 @@ TEST_CASE("keys: Accept keeps the new keys, Cancel brings the old ones back (#90
     CHECK(last == opened);
 }
 
-TEST_CASE("keys: the player's own key closes the window it opened (#1353)", "[ui][keys]") {
+TEST_CASE("keys: the player's own key closes the window it opened (#1353, #2428)", "[ui][keys]") {
     KeyBindings keys;
     keys.keys[action("messages")] = {key_of('x'), KeyChord{}};
     keys.keys[action("notes")] = {key_f(7), KeyChord{}};
