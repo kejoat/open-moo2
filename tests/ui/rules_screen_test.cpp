@@ -322,6 +322,20 @@ TEST_CASE("rules screen: the right button asks for help on an option and goes ba
     CHECK_FALSE(screen.left_by_right_click({line.x + line.w / 2, line.y + line.h / 2}));
 }
 
+// The page "Classic and Remake" says which mode has the key (#2211).
+TEST_CASE("rules screen: E explains the marked rule in the Remake, not in Classic (#2211)", "[ui][rules][classic]") {
+    auto art = std::make_shared<ui::ConsoleArt>();
+    art->help = std::make_shared<ui::HelpBoxArt>();
+    for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
+        CAPTURE(mode == RuleMode::remake);
+        ui::RulesScreen screen(art, kReg, mode, {}, nullptr, Language::english);
+        screen.handle(key(ui::Key::down));
+        ui::InputEvent e = key(ui::Key::character);
+        e.character = 'e';
+        CHECK((screen.handle(e).kind == ui::Transition::Kind::push) == (mode == RuleMode::remake));
+    }
+}
+
 TEST_CASE("rules screen: a wheel event never toggles a row or leaves the window", "[ui][rules]") {
     Fixture f(RuleMode::classic);
     const auto t = f.screen->handle(wheel(-1));
