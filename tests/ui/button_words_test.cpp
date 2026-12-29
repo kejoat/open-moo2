@@ -12,6 +12,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 
 using namespace openmoo2;
 
@@ -98,6 +99,36 @@ TEST_CASE("button words: with its colours the metal goes evenly under the old wo
         CAPTURE(y);
         CHECK(at(*plain, y) == (y < 6 ? 2 : 11));
         CHECK(at(*even, y) == y + 1);
+    }
+}
+
+// A changed picture with holes above or below its word: nothing of the old word stays (#2431).
+TEST_CASE("button words: a hole beside the old word does not keep it", "[ui][button_words]") {
+    constexpr std::uint8_t kMetal = 3, kInk = 9;
+    formats::Vga6Palette palette{};
+    palette[kMetal] = {30, 30, 30};
+    palette[kInk] = {63, 30, 0};
+    // Column 2: open above the word, column 3: below it, column 4: both.
+    const auto on = [&](std::uint8_t ground) {
+        render::Framebuffer8 fb({12, 6}, kMetal);
+        for (std::int32_t y = 2; y < 4; ++y) {
+            for (std::int32_t x = 2; x < 6; ++x) {
+                fb.put({x, y}, kInk);
+            }
+        }
+        for (const render::Point hole : {render::Point{2, 1}, {3, 4}, {4, 1}, {4, 4}}) {
+            fb.put(hole, ground);
+        }
+        return fb;
+    };
+    const auto painted = std::make_shared<const render::Sprite>(ui::make_holed_sprite(on(0), on(1)));
+    const auto made = ui::respelled(painted, nullptr, {{2, 2, 8, 2}, {}, {}}, &palette);
+    REQUIRE(made);
+    for (std::int32_t y = 2; y < 4; ++y) {
+        CHECK(pixel(*made, 2, y) == kMetal);
+        CHECK(pixel(*made, 3, y) == kMetal);
+        CHECK(pixel(*made, 4, y) == 0);  // open
+        CHECK(pixel(*made, 5, y) == kMetal);
     }
 }
 
