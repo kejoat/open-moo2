@@ -182,6 +182,8 @@ sim::CommandResult Door::preview(const Session& /*session*/, const sim::Command&
 
 std::optional<TalkOffer> Door::talk(std::uint8_t other) {
     auto answer = ask(Request::Talk{.other = other});
+    // The game was loaded anew there, or his chair was taken back: only sitting down helps, and TURN does that.
+    lost_ = lost_ || (answer && answer->code == Code::not_now);
     return answer && answer->code == Code::ok ? std::move(answer->talk) : std::nullopt;
 }
 

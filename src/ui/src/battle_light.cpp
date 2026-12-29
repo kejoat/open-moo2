@@ -267,8 +267,14 @@ std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalSta
         }
         int off = 0;   // those that would reach, but are switched off
         int held = 0;  // or held for one volley
+        bool empty = false;
         for (int k = 0; k < 8; ++k) {
-            if (battle.slot_reaches(state.current, k, target, stack)) {
+            if (!battle.slot_reaches(state.current, k, target, stack)) {
+                continue;
+            }
+            if (!battle.slot_has_shot(k)) {
+                empty = true;  // switched on it would not fire either
+            } else {
                 ++(state.combat.ships.i8(state.current, sf::weapon(k, sf::w_state)) == 0 ? held : off);
             }
         }
@@ -280,6 +286,9 @@ std::string fire_words(const sim::TacticalBattle& battle, const sim::TacticalSta
         }
         if (off > 1) {
             return german ? "Waffen ausgeschaltet" : "weapons switched off";
+        }
+        if (empty) {
+            return german ? "kein Schuss mehr übrig" : "no shot left";
         }
         return german ? "keine Waffe reicht hin" : "no weapon reaches";
     }

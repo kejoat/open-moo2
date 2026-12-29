@@ -270,6 +270,26 @@ TEST_CASE(
         CHECK(app::close_program(p->options, p->session, false) == nullptr);
         CHECK(saved());
     }
+    for (const std::string way : {"the X of the window", "QUIT in the menu", "another copy of the game"}) {
+        INFO("ENTER alone loses nothing (#2341): " << way);
+        auto p = real_game(false);
+        platform::Window window({.title = "test", .hidden = true});
+        if (way.starts_with("the X")) {
+            p->stack.push(app::close_program(p->options, p->session, true));
+        } else if (way.starts_with("QUIT")) {
+            p->stack.request(app::leave_program(p->options, p->session));
+        } else {
+            p->stack.request(app::ask_reimport(p->session, p->options, window, [] {}));
+            p->press(ui::Key::character, 'y');
+        }
+        const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p->stack.top());
+        REQUIRE(box != nullptr);
+        CHECK(box->text().find("in the editor is not saved") != std::string::npos);
+        p->press(ui::Key::enter);
+        CHECK_FALSE(p->stack.finished());
+        CHECK(p->stack.top() != box);
+        CHECK(p->stack.top()->name() != "import");
+    }
     for (const bool saves_blocked : {false, true}) {
         INFO("QUIT in the menu of the game, saves blocked: " << saves_blocked);
         auto p = real_game(saves_blocked);
