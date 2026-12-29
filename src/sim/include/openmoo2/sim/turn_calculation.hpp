@@ -62,16 +62,16 @@
 //     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
 //     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
 //     colonies with the job memory, as the original; a recording holds which way its game goes.
-//  13 2026-12-28, only a game with rule numbers of its own (#2117, #2130, #2131, #2132): leaders without a place,
-//     a mod's large prices, pay and trainer numbers.
-//  13 2026-12-28, numbers of changed rule tables that a running game keeps (#2082): an offered research field without
-//     a price costs 1, and a branch that stops before a repeatable field ends there; in the Remake the chance of a
-//     breakthrough keeps the whole product.
-//  13 2026-12-28, several people at one computer in the Remake (#2099): the sale of the building that slows foreign
-//     ships near its star takes effect when the turn runs, and then changes the turns of the ships the zone slows only.
-//  13 2026-12-28, under a switch which older recordings may hold (fix.events.monster_news): a monster that is still
+//  13 2026-12-29, under a switch which older recordings may hold (fix.events.monster_news): a monster that is still
 //     there after the 50 rounds of a battle is not told as beaten (#2113), one that no empire destroyed is told as
-//     gone (#2115)
+//     gone (#2115). Several people at one computer in the Remake (#2099): the sale of the building that slows foreign
+//     ships near its star takes effect when the turn runs, which changes the turns of the ships the zone slows.
+//     The rest only with rule numbers of one's own or of a mod: an offered research field without a price costs 1, a
+//     branch that stops before a repeatable field ends there, in the Remake the chance of a breakthrough keeps the
+//     whole product (#2082); leaders without a place, large prices, pay and trainer numbers (#2117, #2130, #2131,
+//     #2132); in a very large game the votes of the council and what a voter thinks of a candidate count in full
+//     (#2176) and the captured colonists stop at 65,535 (#2183); a replaced building takes its own price off that of
+//     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
 #include <cstdint>
 
 namespace openmoo2::sim {
