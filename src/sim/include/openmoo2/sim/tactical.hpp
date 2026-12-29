@@ -402,6 +402,7 @@ private:
     [[nodiscard]] int expected_beam_damage(int a, int k, int t, int units, int rng, int is_stack);
     [[nodiscard]] int expected_stack_damage(int t, int w, int units, int mods, int owner);
     [[nodiscard]] int volley(std::int64_t damage) const;
+    [[nodiscard]] std::int64_t favoured(std::int64_t worth, int times) const;
     [[nodiscard]] int expected_special(int a, int t, int w, int units, int r, int is_stack);
     [[nodiscard]] int weapon_in_range(int k, int i, int t, int flag, int rng, bool here = true) const;
     [[nodiscard]] int target_legal(int weapon, int mods, int t, int flag) const;

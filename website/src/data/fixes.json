@@ -11182,6 +11182,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.keep_target",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Strong ships stay with their target",
+				"de": "Starke Schiffe bleiben bei ihrem Ziel"
+			},
+			"sees": {
+				"en": "A very strong computer ship, or yours on AUTO, changes its target after every weapon. Two enemies are damaged and none is destroyed.",
+				"de": "Ein sehr starkes Computerschiff, oder deines auf AUTO, wechselt nach jeder Waffe das Ziel. Zwei Gegner werden beschädigt, und keiner wird zerstört."
+			},
+			"when": {
+				"en": "Late in the game, when at least two enemies in reach can do several thousand damage each in one volley.",
+				"de": "Spät in der Partie, wenn mindestens zwei Gegner in Reichweite mit einer Salve je mehrere Tausend Schaden anrichten können."
+			},
+			"right": {
+				"en": "The same plan makes weaker ships stay with the target they have.",
+				"de": "Schwächere Schiffe bleiben nach demselben Plan bei ihrem Ziel."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The target a ship already has counts ten times as much, however strong it is. Weaker ships choose as before.",
+				"de": "Das Ziel, das ein Schiff schon hat, zählt zehnmal so viel, egal wie stark es ist. Schwächere Schiffe wählen wie bisher."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-29",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q39"
+			},
+			"issue": 2299,
+			"commit": null,
+			"built": "2026-12-29",
+			"history": [
+				{
+					"date": "2026-12-29",
+					"event": "found",
+					"issue": 2034
+				},
+				{
+					"date": "2026-12-29",
+					"event": "built",
+					"issue": 2299,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.combat.raid_last_system",
 			"state": "switch",
 			"group": "combat",

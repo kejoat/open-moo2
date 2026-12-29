@@ -35,7 +35,8 @@ DamageFixes damage_fixes_from(std::span<const std::string> enabled) {
             .captured_carrier_fighters = on("fix.combat.captured_carrier_fighters"),
             .fighter_aim_point = on("fix.combat.fighter_aim_point"),
             .defence_range_at_moment = on("fix.combat.defence_range_at_moment"),
-            .strong_volleys = on("fix.combat.strong_volleys")};
+            .strong_volleys = on("fix.combat.strong_volleys"),
+            .keep_target = on("fix.combat.keep_target")};
 }
 
 // ---- repaired parts (fix.combat.repaired_parts_work), broken cloak (fix.combat.broken_cloak) -----------------------
