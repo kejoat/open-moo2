@@ -43,6 +43,15 @@ constexpr std::size_t kArrowsAt = 4;  // behind it the arrows of the number of e
 constexpr Bilingual kLongGalaxy{"32:9 is a long galaxy: with few empires many have only one neighbour.",
                                 "32:9 ist eine lange Galaxie: Bei wenigen Reichen haben viele nur einen Nachbarn."};
 
+// How far the names move to the left edge of a wider canvas, as in the Rules window, and the rows down in a higher one.
+std::int32_t closer(render::Size canvas) noexcept {
+    constexpr std::int32_t kCloser = 10;
+    return std::clamp((canvas.w - kScreenSize.w) / 2, 0, kCloser);
+}
+std::int32_t down(render::Size canvas) noexcept {
+    return (canvas.h - kScreenSize.h) / 2;
+}
+
 // The scroll bar's arrow, turned from up / down to left / right.
 PixelImage lying(const PixelImage& upright) {
     PixelImage out({upright.size.h, upright.size.w});
@@ -56,25 +65,32 @@ PixelImage lying(const PixelImage& upright) {
 
 }  // namespace
 
-// Rectangles of a row, its value, its arrows and a button.
-render::Rect galaxy_row_rect(std::size_t setting) noexcept {
-    return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kRowRight - (kNameX - 2), kRowHeight};
+// Rectangles of a row, its value, its arrows, the text and a button. On a wider canvas the names stand as far from the
+// left edge as those of the Rules window, and the values at the right edge.
+render::Rect galaxy_row_rect(std::size_t setting, render::Size canvas) noexcept {
+    const std::int32_t left = kNameX - 2 - closer(canvas), right = kRowRight + canvas.w - kScreenSize.w;
+    return {left, kRowTop + down(canvas) + static_cast<std::int32_t>(setting) * kRowPitch, right - left, kRowHeight};
 }
-render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index) noexcept {
-    const std::int32_t right = kRowRight - kArrow.w;
-    return {index == 0 ? right - kValueWidth - kArrow.w : right, galaxy_row_rect(setting).y + 1, kArrow.w, kArrow.h};
+render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index, render::Size canvas) noexcept {
+    const render::Rect row = galaxy_row_rect(setting, canvas);
+    const std::int32_t right = row.x + row.w - kArrow.w;
+    return {index == 0 ? right - kValueWidth - kArrow.w : right, row.y + 1, kArrow.w, kArrow.h};
 }
-render::Rect galaxy_value_rect(std::size_t setting) noexcept {
-    const render::Rect row = galaxy_row_rect(setting);
-    return {kRowRight - kArrow.w - kValueWidth, row.y, kValueWidth, row.h};
+render::Rect galaxy_value_rect(std::size_t setting, render::Size canvas) noexcept {
+    const render::Rect row = galaxy_row_rect(setting, canvas);
+    return {row.x + row.w - kArrow.w - kValueWidth, row.y, kValueWidth, row.h};
 }
-render::Rect galaxy_arrow_rect(std::size_t index) noexcept {
-    return galaxy_row_arrow_rect(sim::galaxy_settings().size(), index);
+render::Rect galaxy_arrow_rect(std::size_t index, render::Size canvas) noexcept {
+    return galaxy_row_arrow_rect(sim::galaxy_settings().size(), index, canvas);
 }
-render::Rect galaxy_button_rect(std::size_t index) noexcept {
+render::Rect galaxy_help_rect(render::Size canvas) noexcept {
+    return {kNameX - closer(canvas), kHelpTop + down(canvas), kHelpWidth + closer(canvas) + canvas.w - kScreenSize.w,
+            (static_cast<std::int32_t>(kHelpLines) + 1) * kHelpPitch + 3};
+}
+render::Rect galaxy_button_rect(std::size_t index, render::Size canvas) noexcept {
     // Where the Rules window has the same ones; Rules stands in the place of its button Galaxy.
     constexpr std::array<std::size_t, 4> kThere{kRulesLeave, kRulesOriginal, kRulesAccept, kRulesGalaxy};
-    return rules_button_rect(index < kThere.size() ? kThere[index] : std::size_t{kRulesLeave});
+    return rules_button_rect(index < kThere.size() ? kThere[index] : std::size_t{kRulesLeave}, canvas);
 }
 
 // The galaxy settings of a new game, starting from the enabled rule changes.
@@ -96,6 +112,12 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
     std::sort(enabled_.begin(), enabled_.end());
     leave_word_ = rules_leave_word(RulesUse::new_game);
     buttons_.enable(kRulesAt, false);
+}
+
+void GalaxySettingsScreen::canvas_changed() {
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        buttons_.move(i, i < kArrowsAt ? galaxy_button_rect(i, place()) : galaxy_arrow_rect(i - kArrowsAt, place()));
+    }
 }
 
 void GalaxySettingsScreen::offer_rules(Accept rules, Bilingual leave_word,
@@ -138,6 +160,7 @@ void GalaxySettingsScreen::offer_empires(const sim::EmpireRoom& room, std::uint8
     keep_ = std::move(keep);
     buttons_ = ButtonRow({galaxy_button_rect(0), galaxy_button_rect(1), galaxy_button_rect(2),
                           galaxy_button_rect(kRulesAt), galaxy_arrow_rect(0), galaxy_arrow_rect(1)});
+    canvas_changed();
     buttons_.enable(kRulesAt, rules_ != nullptr);
     fit_empires();
 }
@@ -274,7 +297,7 @@ std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render
         return std::nullopt;
     }
     for (std::size_t i = 0; i < 2; ++i) {
-        if (galaxy_row_arrow_rect(*row, i).contains(p)) {
+        if (galaxy_row_arrow_rect(*row, i, place()).contains(p)) {
             return goes_on(*row, i) ? std::optional{Place{*row, i == 0 ? -1 : 1}} : std::nullopt;
         }
     }
@@ -284,7 +307,7 @@ std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render
 // The row under a point.
 std::optional<std::size_t> GalaxySettingsScreen::row_at(render::Point p) const noexcept {
     for (std::size_t s = 0; s < rows(); ++s) {
-        if (galaxy_row_rect(s).contains(p)) {
+        if (galaxy_row_rect(s, place()).contains(p)) {
             return s;
         }
     }
@@ -459,11 +482,11 @@ ClickSound GalaxySettingsScreen::click_sound(render::Point at) const {
 // Dots from the end of a name to the left arrow, then the value in the middle between the arrows.
 void GalaxySettingsScreen::draw_value(NativePainter& painter, const TextLook& look, std::size_t row, std::int32_t from,
                                       std::string_view value) const {
-    const std::int32_t y = galaxy_row_rect(row).y + 2;
-    for (std::int32_t x = from + 2; x + kDotStep + 2 < galaxy_row_arrow_rect(row, 0).x; x += kDotStep) {
+    const std::int32_t y = galaxy_row_rect(row, place()).y + 2;
+    for (std::int32_t x = from + 2; x + kDotStep + 2 < galaxy_row_arrow_rect(row, 0, place()).x; x += kDotStep) {
         painter.text(look, {x, y}, ".");
     }
-    const render::Rect at = galaxy_value_rect(row);
+    const render::Rect at = galaxy_value_rect(row, place());
     painter.text(look, {at.x + at.w / 2, y}, value, TextPlace::centre);
 }
 
@@ -477,13 +500,14 @@ void GalaxySettingsScreen::draw_setting(NativePainter& painter, std::size_t row)
     // As in the Rules window: a value of the player's own is bright, so is the row that is explained below.
     const TextLook look =
         idle ? rules_dark_look(art.palette) : rules_option_look(art.palette, shown != s.original(), row == cursor_);
-    const std::int32_t y = galaxy_row_rect(row).y + 2;
-    const std::int32_t end = kNameX + painter.text(look, {kNameX, y}, de ? s.name_de : s.name_en);
+    const std::int32_t y = galaxy_row_rect(row, place()).y + 2;
+    const std::int32_t left = kNameX - closer(place());
+    const std::int32_t end = left + painter.text(look, {left, y}, de ? s.name_de : s.name_en);
     draw_value(painter, look, row, end, de ? s.steps[shown].name_de : s.steps[shown].name_en);
     NativePainter arrows(painter.surface(), art.scroll.palette, art.fonts.get());
     for (std::size_t i = 0; i < 2; ++i) {
         if (goes_on(row, i)) {  // no arrow at the end
-            const render::Rect at = galaxy_row_arrow_rect(row, i);
+            const render::Rect at = galaxy_row_arrow_rect(row, i, place());
             arrows.lamp(lying(art.scroll.arrows[i][0]), {at.x, at.y});
         }
     }
@@ -493,13 +517,14 @@ void GalaxySettingsScreen::draw_setting(NativePainter& painter, std::size_t row)
 void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const std::size_t row = sim::galaxy_settings().size();
-    const std::int32_t y = galaxy_row_rect(row).y + 2;
+    const std::int32_t y = galaxy_row_rect(row, place()).y + 2;
     const TextLook look = rules_option_look(art.palette, false, row == cursor_);
     const std::string name = std::format("{} ({})", kEmpireTitle.in(language_), empire_room_words(*room_, language_));
-    const std::int32_t end = kNameX + painter.text(look, {kNameX, y}, name);
+    const std::int32_t left = kNameX - closer(place());
+    const std::int32_t end = left + painter.text(look, {left, y}, name);
     NativePainter arrows(painter.surface(), art.scroll.palette, art.fonts.get());
     for (std::size_t i = 0; i < 2; ++i) {
-        const render::Rect at = galaxy_arrow_rect(i);
+        const render::Rect at = galaxy_arrow_rect(i, place());
         if (buttons_.enabled(kArrowsAt + i)) {  // no arrow at the end
             arrows.lamp(lying(art.scroll.arrows[i][buttons_.held() == kArrowsAt + i ? 1 : 0]), {at.x, at.y});
         }
@@ -511,7 +536,7 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
 MarkFields GalaxySettingsScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::green;
-    out.chosen = galaxy_row_rect(cursor_);
+    out.chosen = galaxy_row_rect(cursor_, place());
     return out;
 }
 
@@ -527,11 +552,17 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     surface.clear_clip();
     surface.fill(0);
     NativePainter painter(surface, art.palette, art.fonts.get());
-    sides_.paint(surface);
-    painter.image(art.name_bar, kNameBarAt);
+    sides_.fit(place(), frame_rows());
+    if (place() == kScreenSize) {
+        sides_.paint(surface);
+    } else {
+        sides_.put_around(surface, {});  // the whole frame, the window draws the rest at its places
+    }
+    const std::int32_t middle = (place().w - kScreenSize.w) / 2;
+    painter.image(art.name_bar, {kNameBarAt.x + middle, kNameBarAt.y});
     TextLook title = rules_heading_look(art.palette);
     title.outline = 0;
-    painter.text(title, kTitleAt, kTitle.in(language_), TextPlace::centre);
+    painter.text(title, {kTitleAt.x + middle, kTitleAt.y}, kTitle.in(language_), TextPlace::centre);
     const bool de = language_ == Language::german;
     const auto settings = sim::galaxy_settings();
     for (std::size_t row = 0; row < settings.size(); ++row) {
@@ -544,8 +575,9 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     const sim::GalaxySetting& shown = settings[empires ? 0 : cursor_];
     TextLook head = rules_option_look(art.palette, true, false);
     head.font = 3;
-    painter.text(head, {kNameX, kHelpTop}, empires ? kEmpireTitle.in(language_) : (de ? shown.name_de : shown.name_en));
-    painter.text(head, {kNameX + kHelpWidth, kHelpTop}, stars_words(), TextPlace::right);
+    const render::Rect below = galaxy_help_rect(place());
+    painter.text(head, {below.x, below.y}, empires ? kEmpireTitle.in(language_) : (de ? shown.name_de : shown.name_en));
+    painter.text(head, {below.x + below.w, below.y}, stars_words(), TextPlace::right);
     const TextLook text = rules_option_look(art.palette, false, false);
     std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
     const bool shape = !empires && &shown == sim::galaxy_setting_of(sim::shape_option(sim::GalaxyShape::wide_16_9));
@@ -556,17 +588,17 @@ void GalaxySettingsScreen::draw(Surface& surface) {
           shape || stars ? full_note() : std::string{}, shape || stars ? council_note() : std::string{}}) {
         words += about.empty() ? about : ' ' + about;
     }
-    const auto lines = painter.wrap(text, words, kHelpWidth);
-    const std::int32_t first = kHelpTop + kHelpPitch + 3;
+    const auto lines = painter.wrap(text, words, below.w);
+    const std::int32_t first = below.y + kHelpPitch + 3;
     // The last line belongs to the sentence about the number of empires, when there is one.
     const std::string note = room_ ? empire_note(*room_, language_) : std::string{};
     const std::size_t room = kHelpLines - (note.empty() ? 0U : 1U);
     for (std::size_t i = 0; i < lines.size() && i < room; ++i) {
-        painter.line(text, {kNameX, first + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
+        painter.line(text, {below.x, first + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
     }
     painter.text(rules_option_look(art.palette, true, false),
-                 {kNameX, first + static_cast<std::int32_t>(room) * kHelpPitch}, note);
-    draw_console_slot(painter);
+                 {below.x, first + static_cast<std::int32_t>(room) * kHelpPitch}, note);
+    draw_console_slot(painter, {middle, place().h - kScreenSize.h});
     const std::array<Bilingual, 4> labels{leave_word_, kOriginal, page_button_word(PageButton::accept), kRules};
     for (std::size_t i = 0; i < labels.size(); ++i) {
         draw_button(painter, art.button, buttons_.rect(i), labels[i].in(language_), buttons_.held() == i,
