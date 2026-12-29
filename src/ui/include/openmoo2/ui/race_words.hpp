@@ -30,6 +30,9 @@ struct RaceWords {
 // ours.
 [[nodiscard]] Expected<RaceWords, std::string> german_race_words(Assets& assets);
 
+// The letters of the buttons at a softness (kLetterSoftness); the hard ones are those from before #1682.
+[[nodiscard]] LetterStyle name_letters(std::int32_t softness = kLetterSoftness);
+
 // The width of the letters a word gets on a button (LetterStyle's tiers): ordinary ones where they keep clear of the
 // ends of the metal, else the widest that have room. 0 to kNarrowestName look like the painted ones, more are squeezed.
 inline constexpr std::size_t kNarrowestName = 2;
