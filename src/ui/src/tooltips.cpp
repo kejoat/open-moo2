@@ -298,11 +298,11 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
                    : production_line(row->view, static_cast<std::size_t>((at.y - icons.y) / kListIconPitch), language,
                                      data_language);
     }
-    const std::int32_t down = at.y - kListFieldTop;
-    if (down < 0 || down >= kListFieldHeight * static_cast<std::int32_t>(layout.rows())) {
+    const auto under = list_row_at(at, layout);
+    if (!under || *under >= layout.rows()) {
         return {};
     }
-    const std::size_t index = state.first + static_cast<std::size_t>(down / kListFieldHeight);
+    const std::size_t index = state.first + *under;
     if (index >= state.order.size() || state.order[index] >= view.rows.size()) {
         return {};
     }
