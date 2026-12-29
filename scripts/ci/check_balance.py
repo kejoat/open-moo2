@@ -4,7 +4,8 @@
 
 website/src/data/balance.json holds a row for each of them, in English and German; the page play/difficulty is built from it. The mark
 `difficulty` in the register (website/src/data/fixes.json) says `shifts`, `same` or `unknown`. Every switch with `shifts` needs
-its row and every row its switch with that mark; a switch built from 2026-12-31 on needs one of the three marks.
+its row and every row its switch with that mark; a switch built from 2026-12-29 on needs one of the three marks. A rule change
+(`opt.*`) without an entry in the register needs a row or a place in `looked_at` of balance.json.
 Run: py -3 -I scripts/ci/check_balance.py [--verbose]. Exit code 1 lists every fault.
 """
 import argparse
@@ -25,7 +26,7 @@ MARKS = ("shifts", "same", "unknown")
 YOU = ("easier", "harder", "both")
 HOW = ("games", "battles", "test", "model", "reading")
 TEXTS = ("does", "effect", "from", "levels", "basis")
-FIRST_DAY = "2026-12-31"  # switches built from this day on must say what they do to the difficulty
+FIRST_DAY = "2026-12-29"  # switches built from this day on must say what they do to the difficulty
 
 
 def check_row(row: dict) -> list[str]:
@@ -41,7 +42,7 @@ def check_row(row: dict) -> list[str]:
     return bad
 
 
-def check(rows: list[dict], register: dict, registry: dict[str, dict]) -> tuple[list[str], list[str]]:
+def check(rows: list[dict], register: dict, registry: dict[str, dict], looked_at: tuple[str, ...] | list[str] = ()) -> tuple[list[str], list[str]]:
     """Faults and notes: rows against the register's marks and the program's switches."""
     ids = [r["id"] for r in rows]
     entries = {e["id"]: e for e in register["fixes"]}
@@ -58,7 +59,7 @@ def check(rows: list[dict], register: dict, registry: dict[str, dict]) -> tuple[
                 bad.append(f"{name}: a coming switch needs its 'title' in English and German")
             continue
         if row.get("coming"):
-            notes.append(f"{name}: is in the program now; 'coming' can go, 'title' too when the register has an entry")
+            bad.append(f"{name}: is in the program now; take 'coming' out of its row, 'title' too when the register has an entry")
         code = registry[name]
         if default_of(name, code["recommended"])["classic"] == "on":
             bad.append(f"{name}: shifts the difficulty, so it must not be recommended in Classic")
@@ -71,9 +72,7 @@ def check(rows: list[dict], register: dict, registry: dict[str, dict]) -> tuple[
         elif entry is None:
             bad.append(f"{name}: needs an entry in {REGISTER} with the mark \"difficulty\": \"shifts\"")
         elif entry.get("difficulty") != "shifts":
-            # the row of a coming switch is older than its entry, so only a note
-            text = f"{name}: has a row, but its entry in {REGISTER} says '{entry.get('difficulty')}' instead of \"difficulty\": \"shifts\""
-            (notes if row.get("coming") and entry.get("difficulty") is None else bad).append(text)
+            bad.append(f"{name}: has a row, but its entry in {REGISTER} says '{entry.get('difficulty')}' instead of \"difficulty\": \"shifts\"")
     for name, e in entries.items():
         mark = e.get("difficulty")
         if mark is not None and mark not in MARKS:
@@ -84,14 +83,18 @@ def check(rows: list[dict], register: dict, registry: dict[str, dict]) -> tuple[
             notes.append(f"{name}: nobody has measured yet what it does to the difficulty")
         elif mark is None and e.get("state") == "switch" and str(e.get("built") or "") >= FIRST_DAY and name not in ids:
             bad.append(f"{name}: built on {e['built']} and says nothing about the difficulty ('difficulty': {', '.join(MARKS)}); docs/design/balance.md")
+    for name in registry:
+        if name not in entries and name not in ids and not any(fnmatch.fnmatchcase(name, p) for p in looked_at):
+            bad.append(f"{name}: has no entry in the register; it needs a row in {ROWS} or, when it shifts nothing or the player chooses it, a place in 'looked_at' there")
     return bad, notes
 
 
 def run(root: Path) -> tuple[list[str], list[str]]:
     """All checks: faults and notes."""
-    rows = json.loads((root / ROWS).read_text(encoding="utf-8"))["rows"]
+    data = json.loads((root / ROWS).read_text(encoding="utf-8"))
+    rows = data["rows"]
     register = json.loads((root / REGISTER).read_text(encoding="utf-8"))
-    bad, notes = check(rows, register, read_registry((root / REGISTRY).read_text(encoding="utf-8")))
+    bad, notes = check(rows, register, read_registry((root / REGISTRY).read_text(encoding="utf-8")), data["looked_at"])
     bad += [f"{page}: does not show the table (<Balance />)" for page in PAGES if "<Balance />" not in (root / page).read_text(encoding="utf-8")]
     log.info("%d rows, %d marks", len(rows), sum("difficulty" in e for e in register["fixes"]))
     return bad, notes
