@@ -102,6 +102,18 @@ function Import-VsEnvironment {
     Set-VsVariables $lines
 }
 
+# Brings an older clone of vcpkg to the commit that vcpkg.json names (builtin-baseline) when it does not know it yet: vcpkg never fetches
+# by itself. Its program belongs to the scripts of that commit, so it is made anew. A clone that knows the commit stays as it is.
+function Update-Vcpkg([string]$vcpkg, [string]$commit) {
+    $ErrorActionPreference = 'Continue'  # in this function only: Windows PowerShell 5.1 stops at the error text of git otherwise
+    & git -C $vcpkg cat-file -e "$commit^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) { return }
+    Write-Host "vcpkg in $vcpkg does not know commit $commit of vcpkg.json yet: fetching"
+    Invoke-Step git @('-C', $vcpkg, 'fetch', '-q', 'origin')
+    Invoke-Step git @('-C', $vcpkg, 'checkout', '-q', '--detach', $commit)
+    if (Test-Path "$vcpkg\vcpkg.exe") { Remove-Item "$vcpkg\vcpkg.exe" -Force -ErrorAction Stop }
+}
+
 # Clones and bootstraps vcpkg on first use and points its caches into local\.
 function Initialize-Vcpkg {
     $vcpkg = Join-Path $Local 'tools\vcpkg'
@@ -109,6 +121,7 @@ function Initialize-Vcpkg {
         Write-Host 'cloning vcpkg into local\tools\vcpkg'
         Invoke-Step git @('clone', '-q', 'https://github.com/microsoft/vcpkg', $vcpkg)
     }
+    Update-Vcpkg $vcpkg (Get-Content (Join-Path $Repo 'vcpkg.json') -Raw | ConvertFrom-Json).'builtin-baseline'
     if (-not (Test-Path "$vcpkg\vcpkg.exe")) {
         Write-Host 'bootstrapping vcpkg'
         & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
