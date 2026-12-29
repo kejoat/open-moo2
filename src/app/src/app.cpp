@@ -4116,8 +4116,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
                                                           .order = sim::DeclareWar{.other = empire, .at_once = false}});
             }
         };
-        return ui::Transition::push(
-            std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, std::move(question), std::move(answer)));
+        auto box = std::make_unique<ui::ConfirmBoxScreen>(*confirm_art, *fonts, std::move(question), std::move(answer));
+        box->set_weighs();  // Enter alone declares no war (#2335, docs/design/play-without-mouse.md)
+        return ui::Transition::push(std::move(box));
     });
     screen->set_ignore_handler([&session](const sim::RaceRow& row) -> ui::Transition {
         OPENMOO2_LOG_DEBUG("app", "races screen: ignore toggled for empire {}", row.empire);
@@ -5770,7 +5771,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
     std::uint8_t bar_index = 0;
     if (!options.tactical.empty()) {
-        // --tactical FILE: the tactical combat screen of a battle set-up (read-only, docs/re/tactical-combat-screen.md)
+        // --tactical FILE: the tactical combat screen of a battle set-up (docs/re/tactical-combat-screen.md)
         auto tactical = open_tactical_screen(options, session);
         if (!tactical) {
             report_option_error(tactical.error());
