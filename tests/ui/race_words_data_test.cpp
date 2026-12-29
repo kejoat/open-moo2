@@ -20,8 +20,11 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/button_words.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/race_words.hpp"
@@ -274,6 +277,108 @@ TEST_CASE("letters on painted buttons: four steps from hard to soft (needs MOO2_
         }
         picture(panels, {0, 0, 4 * 310, 2 * 380}, 1, language == Language::german ? "menu-steps-de" : "menu-steps-en");
     }
+}
+
+// The metal where a word was is as even as the painted one beside the words (#2431): in the middle of a painted button
+// all rows from the first of the word to its last have one colour.
+TEST_CASE("race words: no bright lines behind our words (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto art = ui::load_race_select_art(assets, rules->race);
+    REQUIRE(art);
+    ui::Surface sheet;
+    sheet.set_size({2 * 126 + 2, 7 * 47 + 2});
+    sheet.set_palette((*art)->base_palette);
+    sheet.apply(*(*art)->frame_palette);
+    const formats::Vga6Palette palette = sheet.palette();
+    const auto bare = ui::bare_race_buttons(**art);
+    for (std::size_t b = 0; b < bare.size(); ++b) {
+        CAPTURE(b);
+        const auto light = [&](std::int32_t x, std::int32_t y) {
+            const auto& c = palette[static_cast<std::size_t>(std::max<std::int16_t>(bare[b].at(x, y), 0))];
+            return c.r + c.g + c.b;
+        };
+        std::int32_t least = 1000, most = 0;
+        for (std::int32_t y = 15; y < 29; ++y) {
+            for (std::int32_t x = 38; x < 86; ++x) {
+                least = std::min(least, light(x, y));
+                most = std::max(most, light(x, y));
+            }
+        }
+        CHECK(most - least <= 3);  // of 189; one shade of this metal is about 5
+        sheet.draw(*ui::to_sprite(bare[b]),
+                   {2 + static_cast<std::int32_t>(b / 7) * 126, 2 + static_cast<std::int32_t>(b % 7) * 47});
+    }
+    picture(sheet, {0, 0, 254, 331}, 1, "race-bare");
+}
+
+// The other buttons with a word of ours on the original's metal, beside the painted ones they are made of (#2431).
+TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const auto base = ui::galaxy_map_palette(assets);
+    REQUIRE(base);
+    struct Model {
+        std::string_view archive;
+        std::size_t entry = 0, frame = 0;
+        ui::ButtonWordKind word{};
+        bool over = false;  // the held picture lies over the one at rest
+    };
+    constexpr std::array<Model, 5> kModels{{{"BUFFER0.LBX", 2, 0, ui::ButtonWordKind::map_run},
+                                            {"BUFFER0.LBX", 2, 1, ui::ButtonWordKind::map_run_held, true},
+                                            {"COLBLDG.LBX", 5, 0, ui::ButtonWordKind::build_fill},
+                                            {"COLBLDG.LBX", 5, 1, ui::ButtonWordKind::build_fill_held, true},
+                                            {"DESIGN.LBX", 3, 1, ui::ButtonWordKind::design_fill_held}}};
+    std::size_t number = 0;
+    for (const Model& m : kModels) {
+        CAPTURE(m.archive, m.frame);
+        ui::Surface sheet;
+        sheet.set_size({220, 50});
+        sheet.set_palette(*base);
+        if (const auto frame = assets.picture(m.archive, 0); frame && (*frame)->palette) {
+            sheet.apply(*(*frame)->palette);
+        }
+        const auto rest = assets.sprite(m.archive, m.entry, m.over ? 0 : m.frame);
+        const auto top = assets.sprite(m.archive, m.entry, m.frame);
+        REQUIRE(rest);
+        REQUIRE(top);
+        const auto made = ui::respelled(*rest, m.over ? *top : nullptr, ui::button_word(m.word));
+        REQUIRE(made);
+        sheet.draw(**rest, {2, 2});
+        sheet.draw(**top, {2, 2});
+        sheet.draw(*made, {110, 2});
+        picture(sheet, {0, 0, 220, 50}, 1, "other-" + std::to_string(number++));
+    }
+    // The long bar: the painted one above, ours below, and with a button down.
+    const auto frame = assets.sprite("BUFFER0.LBX", 0, 0);
+    REQUIRE(frame);
+    constexpr std::array<std::size_t, ui::kPaintedBar> kPainted{2, 3, 4, 7, 8, 9};
+    std::array<std::shared_ptr<const render::Sprite>, ui::kPaintedBar> pressed;
+    std::array<render::Point, ui::kPaintedBar> at;
+    for (std::size_t k = 0; k < kPainted.size(); ++k) {
+        pressed.at(k) = ui::pressed_picture(assets, "BUFFER0.LBX", 1 + kPainted.at(k));
+        at.at(k) = ui::kMapButtonPictureAt.at(kPainted.at(k));
+    }
+    const auto parts = ui::BarParts::from(frame->get(), pressed, at);
+    REQUIRE(parts);
+    ui::Surface bars;
+    bars.set_size({960, 4 * 60});
+    bars.set_palette(*base);
+    bars.draw(**frame, {0, -ui::kBarRow});
+    bars.draw(*ui::to_sprite(parts->bar(960)), {0, 60});
+    bars.draw(*ui::to_sprite(parts->bar(960, 3)), {0, 120});
+    bars.draw(*ui::to_sprite(parts->bar(960, 1)), {0, 180});
+    picture(bars, {0, 0, 960, 240}, 1, "other-bar");
 }
 
 TEST_CASE("race words: German data and the Remake only (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {
