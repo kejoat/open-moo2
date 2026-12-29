@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+GUIDES = ("campaign-start-guide.md", "campaign-start-guide.de.md")  # for authors, in both languages
 FORMAT = ROOT / "docs" / "design" / "campaign-format"
 SCHEMA = json.loads((FORMAT / "campaign.schema.json").read_text(encoding="utf-8"))
 
@@ -104,9 +105,21 @@ class CampaignSchema(unittest.TestCase):
     def test_the_guide_lists_every_condition(self):
         reader = (ROOT / "src" / "campaign" / "src" / "reader.cpp").read_text(encoding="utf-8")
         table = reader[reader.index("constexpr std::array kConditions{"):reader.index("// Known to the format")]
-        guide = (ROOT / "docs" / "campaign-start-guide.md").read_text(encoding="utf-8")
-        missing = [n for n in re.findall(r'\.name = "([a-z_]+)"', table) if f"`{n}`" not in guide]
-        self.assertEqual(missing, [])
+        for name in GUIDES:
+            with self.subTest(name):
+                guide = (ROOT / "docs" / name).read_text(encoding="utf-8")
+                missing = [n for n in re.findall(r'\.name = "([a-z_]+)"', table) if f"`{n}`" not in guide]
+                self.assertEqual(missing, [])
+
+    def test_the_guides_in_both_languages_have_the_same_parts(self):
+        # The examples are equal word for word; so are the kinds of lines: headings, rows of tables, points of lists.
+        shapes = []
+        for name in GUIDES:
+            parts = (ROOT / "docs" / name).read_text(encoding="utf-8").split("```")
+            marks = re.findall(r"^(#+ (?:\d+\.)?|\| |- |\d+\. )", "".join(parts[0::2]), re.M)
+            shapes.append((parts[1::2], marks))
+        self.assertGreater(len(shapes[0][0]), 5)
+        self.assertEqual(shapes[0], shapes[1])
 
     def test_the_schema_knows_every_name_the_game_reads(self):
         names = set()
