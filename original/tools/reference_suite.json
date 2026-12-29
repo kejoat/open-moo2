@@ -289,7 +289,8 @@
     "window chain: after the choice of a planet*",
     "window chain: the research choice opens without*",
     "window chain: a colony that builds nothing and cannot*",
-    "window chain: the film of a wave*"
+    "window chain: the film of a wave*",
+    "window chain: stories collected as boxes*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
