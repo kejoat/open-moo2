@@ -74,7 +74,7 @@ order tells the clicks that took or freed a record (`SetBuildQueue::clicks`), in
 design as in `ship-kept`, `-` = that of the slot), `ship-out N 0 0` (the N-th `ship-new` of the order, from 0, was taken out), `refit-out SHIP 0 0` (a refit was taken out, its ship is lost). The order names no numbers of
 new ships: the game makes them click by click and finds the numbers itself, so the order means the same in the table of another person. CANCEL sends such an order, too, with the list as it was. The Remake sends none of
 these words, and an order without them, from before, does what it always did: old games and recordings play on the same. A program from before 2026-12-29 cannot read them. `ship-kept` does not
-stand beside them. After hundreds of clicks on one visit the screen forgets the oldest ships that were taken out at once, so that the order stays below its longest text.
+stand beside them. After hundreds of clicks on one visit (about forty with a changed design) the screen forgets old ships that were taken out, first those whose next click did it, so that the order stays below its longest text.
 
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the
 build screen (`ui::BuildScreen`, [`../re/build-screen.md`](../re/build-screen.md)); it edits a working copy and OK sends
