@@ -122,6 +122,15 @@ std::vector<Form> make_conditions() {
          .sentence = {"turn {turn} is reached", "Spielzug {turn} ist erreicht"},
          .slots = {amount("turn", {}, {}, 20, {"Which turn?", "Welcher Spielzug?"})},
          .simple = true});
+    add({.name = "after",
+         .group = time,
+         .title = {"Some turns after something", "Einige Züge nach etwas"},
+         .sentence = {"{turns} or more since {event}", "{turns} oder mehr seit: {event}"},
+         .slots = {at_least(amount("turns", kTurn, kTurns, 5,
+                                   {"How many turns later, at least?", "Wie viele Züge später mindestens?"}),
+                            0, 1),
+                   {.member = "event", .kind = SlotKind::past, .ask = {"After what?", "Wonach?"}}},
+         .simple = true});
     add({.name = "owns_star",
          .group = places,
          .title = {"Somebody holds a place", "Jemand hält einen Ort"},
@@ -178,6 +187,16 @@ std::vector<Form> make_conditions() {
          .title = {"Two empires know each other", "Zwei Reiche kennen sich"},
          .sentence = {"{who} has met {whom}", "{who} kennt dieses Reich: {whom:a}"},
          .slots = {who(), whom()}});
+    const auto side = [](Slot slot, About only) {
+        slot.only = only;
+        return slot;
+    };
+    add({.name = "asked_for",
+         .group = empires,
+         .title = {"The player opens a talk", "Der Spieler beginnt Gespräche"},
+         .sentence = {"{who} has opened a talk with {whom} in this turn",
+                      "{who} hat in diesem Spielzug ein Gespräch mit {whom:d} begonnen"},
+         .slots = {side(who(), About::player), side(whom(), About::rival)}});
     add({.name = "treaty",
          .group = empires,
          .title = {"Two empires have a treaty", "Zwei Reiche haben einen Vertrag"},

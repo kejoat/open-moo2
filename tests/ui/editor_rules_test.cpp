@@ -588,6 +588,60 @@ TEST_CASE("editor, goals and events: a mark is pulled to another turn, in one st
     playable(d);
 }
 
+TEST_CASE(
+    "editor, goals and events: an event some turns after a goal, with the mouse, and a talk with the keys (#2321)",
+    "[ui][editor][rules]") {
+    RulesDesk d({1280, 720});
+    auto& work = *d.desk->work;
+    REQUIRE(
+        work.change_rules("e", "map", [](const editor::RuleEdit& e) { return e.add_event(editor::EventCard::message); })
+            .fault.en.empty());
+    d.take(d.short_of(1));
+    // In the simple view.
+    d.hit(kAddCondition);
+    d.take("Some turns after something");
+    const auto word = [&](std::string_view member) {
+        for (const editor::RuleLine& line : d.rules().at(1).lines) {
+            for (const editor::RulePiece& p : line.pieces) {
+                if (p.slot != nullptr && p.slot->member == member) {
+                    return p.text;
+                }
+            }
+        }
+        FAIL_CHECK("no field " << member);
+        return std::string{};
+    };
+    CHECK(d.rules()[1].simple);
+    CHECK(word("event").starts_with("the goal was reached: "));  // the only thing there is but the event itself
+    CHECK(word("turns") == "5 turns");
+    d.hit(d.field("5 turns"));
+    d.hit(kLess);
+    CHECK(word("turns") == "4 turns");
+    d.hit(d.field(word("event")));
+    CHECK(d.page->where().open == RulesPlace::Open::value);
+    CHECK(d.page->rows().size() == 1);
+    CHECK(d.page->rows().front().on);
+    d.take(word("event"));
+    CHECK(d.page->where().open == RulesPlace::Open::none);
+    playable(d);
+    // The talk only in the extended one.
+    d.hit(kAddCondition);
+    const auto offers = [&] {
+        return std::ranges::find(d.page->rows(), "The player opens a talk", &MapRulesScreen::Row::text) !=
+               d.page->rows().end();
+    };
+    CHECK_FALSE(offers());
+    d.fields.key(Key::escape);
+    d.hit(kExtended);
+    d.enter(kAddCondition);
+    CHECK(offers());
+    d.key_take("The player opens a talk");
+    CHECK(word("who") == "the player");
+    CHECK(word("whom") != "the player");
+    CHECK_FALSE(d.rules()[1].simple);
+    playable(d);
+}
+
 TEST_CASE("editor, goals and events: a turn above 9999 is shown as it is, its mark at the end of the line (#2202)",
           "[ui][editor][rules]") {
     RulesDesk d({1280, 720});
