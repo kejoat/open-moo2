@@ -83,7 +83,8 @@ void add_star_marks(StarSight& sight, const Star& star, const GameState& state, 
             sight.shares.push_back({.colour = state.empires[n].colour, .colonies = star.colonies[n]});
         }
     }
-    // A plain name behind the windows of a turn stays plain, whoever has met the viewer meanwhile.
+    // A plain name behind the windows of a turn stays plain, whoever has met the viewer meanwhile; only who knows the
+    // whole galaxy by now sees the colours of several empires at once, as in the original.
     if (sight.shares.size() < 2 || (sight.name_tone != NameTone::owner && !all_seeing)) {
         sight.shares.clear();
     }
