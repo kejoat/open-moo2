@@ -263,7 +263,7 @@ TEST_CASE("rules: time passed since an event, a goal or a scene, and a talk the 
     // Who never talks would never see it: the page says so, until the turn alone is enough.
     const auto warned = [&] {
         return std::ranges::any_of(work->points(),
-                                   [](const Point& x) { return x.text.en.starts_with("This happens only if"); });
+                                   [](const Point& x) { return x.text.en.starts_with("Only a player who talks"); });
     };
     CHECK(warned());
     const auto joins = choices_for(work->document(), kMap, only_event, join_slot(), {}, false);
