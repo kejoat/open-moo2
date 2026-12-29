@@ -82,7 +82,7 @@ struct GalaxyOptions {
     std::int8_t climate = 0;         // -1 climates without food twice as likely, +1 those with food
     std::int8_t specials = 0;        // the chance of a special system
     std::int8_t space_monsters = 0;  // the chance of a space monster per star
-    std::int8_t home_distance = 0;   // -1 half the squared minimum distance, +1 up to 3/2 of it where the map allows
+    std::int8_t home_distance = 0;   // -1 half the squared minimum distance, +1 up to twice it where the map allows
     bool five_planet_homes = false;  // every home system gets 5 planets
     // fix.galaxy.home_planet_minimum (a fix, not a map option): after the 1.31 attempts, further attempts go on until
     // every home system has at least 2 planets; the draws of the 1.31 attempts are unchanged.
@@ -167,7 +167,7 @@ struct GalaxyDimensions {
 // The same with the tables of a game, for the windows before one.
 using DimensionsOf = std::function<GalaxyDimensions(std::uint8_t size, const GalaxyOptions& options)>;
 
-// The most empires a galaxy holds, 8 to 13 (#585, docs/design/more-empires.md "What step 8 built"): a table made by
+// The most empires a galaxy holds, 3 to 13 (#585, docs/design/more-empires.md "What step 8 built"): a table made by
 // measurement, not a rule. Up to 8 are never refused, as in the original, which makes maps until their homes have room.
 [[nodiscard]] int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept;
 

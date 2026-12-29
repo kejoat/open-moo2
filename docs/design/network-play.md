@@ -146,7 +146,7 @@ The combination recommended here on 2026-12-13 (files and direct connection in 1
 | somebody is slow or gone | the group sets a time for each turn or none; after three missed turns in a row the computer plays until the person is back; the host can give more time (S97) |
 | talks between two people | peace, trade and exchange by letter, answered when the other one has time (S96) |
 
-No question is open. Building starts only when the owner says so.
+No question is open. Steps 0 to 3 of [`network-steps.md`](network-steps.md) are built; no line between two computers yet.
 
 ## Sources (data only)
 

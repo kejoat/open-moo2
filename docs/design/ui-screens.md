@@ -42,14 +42,13 @@ formats  picture/palette/font/LBX decoders, RLE runs, PNG
 
 ## Presentation
 
-The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`: the galaxy map, the lists, the fleets, the
-leaders, the build and the colony screen) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
+The stack draws one 640x480 screen; only a wide screen (`Screen::wide()`) gets more columns, and only in a widescreen window of Modern ([`widescreen.md`](widescreen.md)). The app
 puts the picture into the presentation canvas:
 
 - **Classic** (`--classic`): the canvas is the 640x480 screen; the window shows it at the largest whole-number factor.
   This is the reference for pixel comparisons with the original.
 - **Modern** (default): the canvas follows the window (whole-number zoom, ADR 0004); presentation level 1 = the
-  640x480 screen centred, bars index 0. Level 2 (`widescreen` setting, on by default, #164): the canvas is 480 rows high
+  640x480 screen centred, bars index 0. Level 2 (`widescreen` setting, on by default, #164): the canvas is 480 to 600 rows high
   and as wide as the window allows, the wide screens use all of it, a darkened star field surrounds every other screen.
 
 **Another size under a held button** (Remake, #1920): when the canvas, the boxes' scale or the player's size changes while a
@@ -68,8 +67,8 @@ same (`ScreenStack::moves`). Classic's canvas never changes.
   layer through the app.
 - Screens do not change the simulation. A player's action is a simulation command (ADR 0005,
   [`commands.md`](commands.md)).
-- Visual effects that need randomness (star twinkling, later) use their own generator, never the simulation's: the
-  original's twinkling does not draw from the game generator either (static, [`../re/galaxy-map.md`](../re/galaxy-map.md)).
+- Visual effects that need randomness (none today: the stars of the map do not twinkle, [`../re/galaxy-map.md`](../re/galaxy-map.md)) use their own
+  generator, never the simulation's.
 
 ## How to add a screen (checklist)
 
@@ -233,7 +232,7 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star
   names, #74). The values of the right panel are drawn by `ui::draw_map_values` (#240). Open: the highlighted-name variant; the pointer is done (#84):
   Classic draws the original's cursor pictures, see [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
-- Animations need the original's timing (main-screen frame rate): star twinkling, palette cycling.
+- Animations need the original's timing (main-screen frame rate): palette cycling, the twinkling of the scanned star in the planets list.
 
 ## Data folder, logging and save sanity checks (#65)
 
@@ -245,8 +244,8 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
   the log file and the in-memory ring keep their ADR 0011 levels. A failure is printed once: by its log line when the
   console shows errors, else as a plain `openmoo2:` line on stderr.
 - **Save sanity checks** (`save::read_galaxy_block`, `save::to_game_state`): the fields the map uses are range-checked
-  and a violation *refuses* the save with the file, offset and value: map scale (10, 15, 20, 30), zoom cap (0..3),
-  galaxy size (1..1518 x 1..1200), nebula count (0..4) and kind (0..11), star position inside the galaxy, star size
+  and a violation *refuses* the save with the file, offset and value: map scale (10, 12, 14, 15, 18, 20, 30; a larger galaxy 10 to 115), zoom cap (0..3),
+  galaxy size (1..1518 x 1..1200, a larger one up to 5800x2320), nebula count (0..4) and kind (0..11), star position inside the galaxy, star size
   (0..2) and class (0..6), current player below the player count. Links the map does not read only *warn* (one line per
   kind, with the first example): star orbit -> planet number, planet -> star, planet -> colony, a nebula placed
   outside the galaxy, the colony high-water mark. The format has no checksum, so damage in fields nobody reads cannot
@@ -262,7 +261,7 @@ selected ships, scanned ship, the blinking icon's frame). Opening: the galaxy ma
 The screen class is in `fleets_actions.cpp` (clicks, keys, orders), the line between the arrows and the ship data in `fleets_panel.cpp`, the
 app's side in `app/src/fleet_handlers.cpp`: `FleetsHooks` gives the trip planner, the facts before an order, `issue_command` and the boxes; when
 `Session::revision` changes the screen loads its view again. Computed values (beam attack and defence, hit points) come from
-`sim::fill_fleet_details`. Keys: Escape and Enter leave, S, A, R, L, U, C as the buttons, `-` `+` scroll, `,` `.` the fleets, F5 / Alt+F5 the
+`sim::fill_fleet_details`. Keys: Escape leaves, Enter too (in the Remake it presses the mark, in Classic it clicks at the pointer), S, A, R, L, U, C as the buttons, `-` `+` scroll, `,` `.` the fleets, F5 / Alt+F5 the
 relocations; the mouse wheel scrolls. Data-gated test `tests/ui/fleets_data_test.cpp`
 (`OPENMOO2_FLEETS_CASES`: lines `<save> <capture.png> [click=x,y] [hover=x,y] [tick=N] [ignore=x,y,w,h]`).
 

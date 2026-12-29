@@ -9,7 +9,7 @@ community-patch saves and can give a game back to the original when it fits. Imp
 ## Goals
 
 - One file per game that holds everything the Remake needs: the game state, the random generator state, the rule set
-  with its options and hash, the mods (none yet), the program version and the command journal.
+  with its options and hash, the numbers of mods, the program version and the command journal.
 - Grows beyond the original's limits (#163: more stars, players, ships): no table has a fixed slot count in the format.
 - Old saves never break (ADR 0007): versioned container, versioned record layouts, migrations, a compatibility test.
 - Damage is detected (integrity check), never played.
@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... EMPS ROOM SIZE RULE CAMP AGIN MISN CDEF TURN jrnl ... SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... EMPS ROOM SIZE WIDE RULE CAMP AGIN MISN CDEF TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.

@@ -1,5 +1,7 @@
 # Task: 20 visual mockups for the OpenMOO2 website and player wiki
 
+*Done, history: the look is chosen and the site is built ([`website-plan.md`](website-plan.md)).*
+
 Brief for the mockup agents of issue #64. The website plan is [`website-plan.md`](website-plan.md); this file only
 decides the **look**. The owner picks a direction from the mockups; the chosen one is later ported to Astro Starlight
 (the plan's recommended generator).
