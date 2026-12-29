@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -37,6 +38,8 @@ public:
                       const sim::RuleChanges& changes, RulesChangeFacts facts, Change change, Language language);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules-change"; }
     Transition handle(const InputEvent& event) override;
+    // CHANGE stands where ACCEPT was: the second half of a double click does not press it (#2272).
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
     void press_lost() override {
         scroller_.let_go();
         buttons_.let_go();

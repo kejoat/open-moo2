@@ -373,8 +373,8 @@ void Window::create_renderer(bool graphics_card) {
         SDL_GetRendererName(impl_->renderer.get()) != nullptr ? SDL_GetRendererName(impl_->renderer.get()) : "?";
     if (impl_->vsync && !SDL_SetRenderVSync(impl_->renderer.get(), 1)) {
         detail::warn_sdl_error("SDL_SetRenderVSync", "1");
-        OPENMOO2_LOG_DEBUG("platform", "renderer '{}' made, vsync={}", impl_->renderer_name, impl_->vsync);
     }
+    OPENMOO2_LOG_DEBUG("platform", "renderer '{}' made, vsync={}", impl_->renderer_name, impl_->vsync);
 }
 
 void Window::forget_textures() noexcept {

@@ -18,8 +18,9 @@
 //           else the window is filled with sharp scaling. A step chosen by the player (picture_steps) comes before
 //           both. `logical` is the stage: everything the window shows; the canvas (widescreen_canvas_width,
 //           widescreen_canvas_height) lies in its middle.
-// Too-small windows never shrink the canvas below min_logical (native/ratio) or the fixed size: the picture is then
-// larger than the window and centred, so the edges are cut off.
+// Too-small windows never shrink the canvas below min_logical (native/ratio) or the fixed size. In native and ratio
+// mode the picture is then larger than the window and centred, so the edges are cut off; a fixed canvas is shown whole,
+// made smaller (#2270).
 #include <cstdint>
 #include <string_view>
 
