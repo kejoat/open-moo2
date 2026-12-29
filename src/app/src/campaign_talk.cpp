@@ -222,6 +222,7 @@ ui::Transition show_scenes(Session& session, const std::function<ui::Transition(
                                               // Refused only when a file of the data is missing, which the program
                                               // tells: the question stays.
                                               (void)answer_campaign(session, scene, static_cast<int>(answer));
+                                              keep_end_of_map(session);  // what was answered behind the end stays
                                               return show_scenes(session, then, next);
                                           });
             // The map can be looked at first. Not before the briefing, whose pages may hang on the answer, nor when the
@@ -239,6 +240,7 @@ ui::Transition show_scenes(Session& session, const std::function<ui::Transition(
     }
     return show_story(session, std::move(items), [&session, then, on, waits, room] {
         change_campaign(session, [](CampaignGame& now) { sim::scene_heard(now.mission, now.state); });
+        keep_end_of_map(session);
         return show_scenes(
             session, then,
             {.before_briefing = on.before_briefing, .room = room, .asked = waits.reply >= 0 ? waits.scene : -1});
@@ -262,9 +264,10 @@ namespace {
 // A sequence on its way. The windows keep it.
 class Teller : public std::enable_shared_from_this<Teller> {
 public:
-    using Go = std::function<ui::Transition(const campaign::Run&)>;
+    using Go = std::function<ui::Transition(const campaign::Run&, bool)>;
+    using Leave = std::function<ui::Transition()>;
     Teller(Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, CampaignSeat seat,
-           Go then, Go leave)
+           Go then, Leave leave)
         : session_(session),
           package_(std::move(package)),
           run_(std::move(run)),
@@ -287,7 +290,8 @@ public:
             part.items.back().ask = question(*part.asks, 0);
         }
         return show_story(
-            session_, std::move(part.items), [self = shared_from_this()] { return self->then_(self->run_); }, place());
+            session_, std::move(part.items),
+            [self = shared_from_this()] { return self->then_(self->run_, self->answered_); }, place());
     }
 
 private:
@@ -305,13 +309,14 @@ private:
                                  [self = shared_from_this(), &scene, used](std::size_t answer) {
                                      return self->answered(scene, used, answer);
                                  });
-        out->leave = [self = shared_from_this()] { return self->leave_(self->run_); };
+        out->leave = [self = shared_from_this()] { return self->leave_(); };
         return out;
     }
     // The reply, then the question once more, the next scene of the talk, or the next step.
     ui::Transition answered(const campaign::Scene& scene, std::uint32_t used, std::size_t answer) {
         const campaign::SceneAnswer& given = scene.answers[answer];
         run_ = campaign::after_answer(package_->campaign, run_, given);
+        answered_ = true;
         StoryItem reply{
             .title = title(), .room = scene.room, .lines = talk_lines(session_, here(), given.reply), .there = true};
         const auto next = [self = shared_from_this(), &scene, &given, used = used | 1U << answer] {
@@ -341,15 +346,17 @@ private:
     std::shared_ptr<const campaign::Package> package_;  // the scenes live in it
     campaign::Run run_;
     CampaignSeat seat_;
-    Go then_, leave_;
+    Go then_;
+    Leave leave_;
+    bool answered_ = false;
     std::size_t next_step_ = 0;  // behind the scene that asks
 };
 
 }  // namespace
 
 ui::Transition tell_sequence(Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run,
-                             CampaignSeat seat, std::function<ui::Transition(const campaign::Run&)> then,
-                             std::function<ui::Transition(const campaign::Run&)> leave) {
+                             CampaignSeat seat, std::function<ui::Transition(const campaign::Run&, bool)> then,
+                             std::function<ui::Transition()> leave) {
     return std::make_shared<Teller>(session, std::move(package), std::move(run), std::move(seat), std::move(then),
                                     std::move(leave))
         ->steps(0);

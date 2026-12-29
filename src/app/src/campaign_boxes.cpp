@@ -592,7 +592,7 @@ std::string station_words(const Session& session, const campaign::Package& packa
                           std::size_t at) {
     const campaign::Entrance& here = file.entrances.at(at);
     const campaign::Station& station = *package.campaign.station(here.run.station);
-    const auto saved = names_as_game(here.behind, file.ruler);
+    const auto saved = names_as_game(here.behind, file.ruler, date_behind(package, here.run));
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const bool map = station.kind == campaign::StationKind::map;
     const std::string title =
@@ -608,7 +608,7 @@ std::string station_words(const Session& session, const campaign::Package& packa
 std::string history_words(const Session& session, const campaign::Package& package, const campaign::RunFile& file,
                           std::size_t at) {
     const campaign::Run& run = file.entrances.at(at).run;
-    const auto saved = names_as_game({}, file.ruler);
+    const auto saved = names_as_game({}, file.ruler, date_behind(package, run));
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     std::string out;
     for (const campaign::MapResult& r : run.results) {

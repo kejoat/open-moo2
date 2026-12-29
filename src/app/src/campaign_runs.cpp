@@ -186,6 +186,7 @@ struct SavedRun {
     campaign::Run run{};
     std::string result{};
     std::int64_t stardate = 0;  // x 10
+    int date_shift = 0;         // what its map adds to it when it is shown
 };
 std::optional<SavedRun> run_in_save(const fs::path& file, bool patient = false) {
     const log::Quiet quiet;  // a look at it is no loading
@@ -195,8 +196,10 @@ std::optional<SavedRun> run_in_save(const fs::path& file, bool patient = false) 
     }
     auto run = campaign::parse_run(save->sidecar->campaign_run);
     const auto map = campaign::parse_mission(save->sidecar->campaign_map);
-    return run && map ? std::optional{SavedRun{
-                            .run = std::move(*run), .result = map->result, .stardate = save::full_stardate(save->save)}}
+    return run && map ? std::optional{SavedRun{.run = std::move(*run),
+                                               .result = map->result,
+                                               .stardate = save::full_stardate(save->save),
+                                               .date_shift = shift_of_save(&*save->sidecar)}}
                       : std::nullopt;
 }
 
@@ -266,7 +269,7 @@ ui::Transition enter_stored(const Options& options, Session& session, campaign::
     const campaign::Entrance here = file.entrances.at(file.current);
     const bool unread = file.result_unread;
     const CampaignSeat seat{.ruler = file.ruler, .banner = file.banner, .race_name = file.race_name};
-    session.story_names = names_as_game(here.behind, seat.ruler);
+    session.story_names = names_as_game(here.behind, seat.ruler, date_behind(**package, here.run));
     session.campaign_way = std::make_shared<const CampaignWay>(CampaignWay{std::move(file), on_disk});
     OPENMOO2_LOG_INFO("app", "campaign {}: the run goes on at {}", here.run.campaign, here.run.station);
     const auto enter = [&options, &session, package = *package, run = here.run, seat] {
@@ -398,8 +401,18 @@ campaign::NamesBehind names_of_map(const Session& session, const campaign::Run& 
     return out;
 }
 
-std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names, const std::string& ruler) {
+std::uint32_t date_behind(const campaign::Package& package, const campaign::Run& run) {
+    const campaign::Station* station = package.campaign.station(run.station);
+    const bool behind = station != nullptr && station->kind != campaign::StationKind::map && !run.results.empty();
+    constexpr std::int64_t kMostTurns = 1'000'000'000;  // a file of somebody else's may have any number
+    return static_cast<std::uint32_t>(campaign::kUsualDate +
+                                      (behind ? std::clamp<std::int64_t>(run.results.back().turns, 0, kMostTurns) : 0));
+}
+
+std::shared_ptr<const save::SaveFile> names_as_game(const campaign::NamesBehind& names, const std::string& ruler,
+                                                    std::uint32_t stardate_x10) {
     auto out = std::make_shared<save::SaveFile>();
+    save::set_full_stardate(*out, stardate_x10);
     for (const campaign::NamesBehind::Empire& m : names.empires) {
         save::Player& player = out->players.emplace_back();
         player.leader = m.ruler;
@@ -567,8 +580,11 @@ std::vector<SaveOfRun> saves_of_run(const Session& session, const campaign::RunF
     std::vector<SaveOfRun> found;
     for (const auto& [file, saved] : saved_files(session, patient)) {
         if (is_save_of(saved, run.last())) {
-            found.push_back(
-                {.file = file, .written = written_at(file), .attempt = saved.run.attempts, .stardate = saved.stardate});
+            found.push_back({.file = file,
+                             .written = written_at(file),
+                             .attempt = saved.run.attempts,
+                             .stardate = saved.stardate,
+                             .date_shift = saved.date_shift});
         }
     }
     // What is surely older than another one goes, but not one that is further on the same way: its clock was wrong by
@@ -623,7 +639,7 @@ ui::Transition ask_which_save(const Options& options, Session& session, const st
                               std::size_t at) {
     const bool more = at + 1 < saves.size();
     const std::string name = content::to_utf8(saves[at].file.stem());
-    const std::string date = stardate_text(session, saves[at].stardate);
+    const std::string date = stardate_text(session, saves[at].stardate, saves[at].date_shift);
     const std::string text =
         session.language == Language::german
             ? std::format(

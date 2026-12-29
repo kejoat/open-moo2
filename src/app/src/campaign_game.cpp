@@ -510,7 +510,7 @@ ui::Transition leave_after_map(const Options& options, Session& session) {
 // written now, not only when the box is closed: the program may end while the box stands (#2002).
 ui::Transition stop_after_map(const Options& options, Session& session, const std::string& text) {
     OPENMOO2_LOG_WARN("app", "campaign: {}", text);
-    save_ended_map(session);
+    (void)save_ended_map(session);
     return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
                                [&options, &session] { return leave_after_map(options, session); });
 }
@@ -558,7 +558,8 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
 
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
-                                                    const campaign::Run& run, const CampaignSeat& seat);
+                                                    const campaign::Run& run, const CampaignSeat& seat,
+                                                    bool answered = false);
 
 // A map behind another one, whose script the player has not said yes to: it did not run on the map before, so nobody
 // has asked. A no keeps the finished map in the slot of the automatic save, where CONTINUE finds it; when it cannot be
@@ -575,10 +576,11 @@ Expected<ui::Transition, std::string> ask_before_map(const Options& options, Ses
     });
 }
 
-// Enters the station the run stands at; the campaign is settled (campaign/start.hpp).
+// Enters the station the run stands at; the campaign is settled (campaign/start.hpp). `answered`: the player has
+// answered something in the story since the last map.
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
-                                                    const campaign::Run& run, const CampaignSeat& seat) {
+                                                    const campaign::Run& run, const CampaignSeat& seat, bool answered) {
     const campaign::Station* station = package->campaign.station(run.station);
     if (station == nullptr) {
         return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
@@ -595,22 +597,22 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     }
     // Whoever only reads on from an old save has not come here now: where the run stands stays as it is until he plays
     // or decides something.
-    const bool decided = session.campaign && run.decisions.size() > session.campaign->run.decisions.size();
+    const bool decided =
+        answered || (session.campaign && run.decisions.size() > session.campaign->run.decisions.size());
     note_station(session, *package, run, seat,
                  {.go = !session.in_game || decided || !nothing_played(session), .behind = names_of_map(session, run)});
-    const auto go_on = [&options, &session, package, seat](const campaign::Run& next) {
-        auto entered = enter_station(options, session, package, next, seat);
+    const auto go_on = [&options, &session, package, seat, decided](const campaign::Run& next, bool too = false) {
+        auto entered = enter_station(options, session, package, next, seat, decided || too);
         return entered ? std::move(*entered) : stop_after_map(options, session, entered.error());
     };
     if (station->kind == campaign::StationKind::sequence) {
         return tell_sequence(
             session, package, run, seat,
-            [package, go_on](const campaign::Run& told) {
-                return go_on(campaign::after_sequence(package->campaign, told));
+            [package, go_on](const campaign::Run& told, bool asked) {
+                return go_on(campaign::after_sequence(package->campaign, told), asked);
             },
-            [&options, &session, package](const campaign::Run& now) {
-                return ask_to_leave(options, session, *package, now);
-            });
+            // He comes back to the beginning of the sequence, whatever he has answered in it.
+            [&options, &session, package, run] { return ask_to_leave(options, session, *package, run); });
     }
     if (station->kind == campaign::StationKind::fork) {
         return show_campaign_fork(
@@ -629,8 +631,16 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         story_place(session, run));
 }
 
+// Whether the player is asked to stay on the map he has won. A guide to the end goes on by itself: it has said what was
+// done. An answer may have closed the last open goal.
+bool offers_to_play_on(const CampaignGame& game) {
+    return game.state.play_on == sim::PlayOn::offered && !guide_speaks(game) &&
+           sim::optional_goal_open(game.mission, game.state);
+}
+
 // The result of the map, then the next station; after a defeat without one the player may try again.
 ui::Transition map_result(Session& session) {
+    note_ended_map(session);           // nothing is asked any more: with all that was answered
     session.pending_invaders.reset();  // of the winning turn: who plays on still sees them
     session.pending_summary = false;
     const std::shared_ptr<const CampaignGame> game = session.campaign;
@@ -684,13 +694,17 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
              ? std::string{}
              : " " + campaign_words(session, "This can still be reached:", "Das lässt sich noch erreichen:") + open) +
         (again ? std::string{} : play_on_key_note(session));
-    const auto stay = [&session, map] {
+    const auto stay = [&session, map, before = game.state.play_on] {
         change_campaign(session, [&session](CampaignGame& now) {
             const std::int64_t turn = std::int64_t{save::full_stardate(*session.save)} - kStartStardate;
             if (sim::play_on(now.state, turn)) {
                 note_campaign(session, "campaign_play_on");
             }
         });
+        if (session.campaign->state.play_on != before) {  // he stays, also when the program ends before the next turn
+            note_played_turn(session);
+            (void)save_ended_map(session);
+        }
         if (map != nullptr) {
             arm_research_prompt(session, *map);  // the windows of the turn that brought the victory
         }
@@ -726,7 +740,7 @@ ui::Transition ask_to_play_on(Session& session, ui::GalaxyMapScreen* map, ui::Ga
 
 // The boxes of the last turn first, then the result.
 ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
-    note_ended_map(session);      // first of all: from here on no end of the program takes the victory (#2017)
+    keep_end_of_map(session);     // first of all: from here on no end of the program takes the victory (#2017)
     session.open_window.reset();  // the one before is closed: read
     map.set_turn_picture(false);
     if (session.assets && (!session.pending_news.empty() || !session.pending_reports.empty())) {
@@ -742,11 +756,7 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
             arm_campaign_end(session, map);
             return ui::Transition::stay();
         }
-        // A guide to the end goes on by itself: it has said what was done.
-        const CampaignGame& now = *session.campaign;  // an answer may have closed the last open goal
-        const bool asks = now.state.play_on == sim::PlayOn::offered && !guide_speaks(now) &&
-                          sim::optional_goal_open(now.mission, now.state);
-        return asks ? ask_to_play_on(session, &map) : map_result(session);
+        return offers_to_play_on(*session.campaign) ? ask_to_play_on(session, &map) : map_result(session);
     });
 }
 
@@ -957,15 +967,40 @@ void save_start_of_map(const Session& session) {
     session.own_files->second_place = false;  // the save of the first turn tells of the second place
 }
 
-void save_ended_map(const Session& session) {
+bool save_ended_map(const Session& session) {
     const bool folder = !session.save_dir.empty() || !session.auto_save_dir.empty();
     if (!session.campaign || !session.in_game || !folder || campaign_forbids_saving(session) ||
         nothing_played(session)) {
-        return;
+        return false;
     }
     if (const std::string err = write_closing_save(session); !err.empty()) {
-        OPENMOO2_LOG_WARN("app", "campaign: the ended map is not saved: {}", err);  // asked when he leaves
+        OPENMOO2_LOG_WARN("app", "campaign: the map is not saved: {}", err);  // asked when he leaves
+        return false;
     }
+    return true;
+}
+
+void keep_end_of_map(Session& session) {
+    if (!campaign_map_ended(session) || nothing_played(session)) {
+        return;  // whoever only looks at an old save has not come here now
+    }
+    // A question, a reply he has not read, or the offer to stay hang on the whole game: only a save can bring them
+    // back.
+    const CampaignGame& game = *session.campaign;
+    const bool asks = question_waits(session) || offers_to_play_on(game) ||
+                      std::ranges::any_of(game.state.scenes, [](const sim::WaitingScene& s) { return s.reply >= 0; });
+    if (asks && session.end_kept == session.campaign) {
+        return;
+    }
+    if (asks) {
+        note_played_turn(session);  // the run stands at this map until everything is answered
+        if (save_ended_map(session)) {
+            session.end_kept = session.campaign;
+            return;
+        }
+        // Without a save the victory is worth more than the question.
+    }
+    note_ended_map(session);
 }
 
 MapEnd after_running_map(const Session& session) {

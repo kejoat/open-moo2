@@ -676,7 +676,9 @@ TEST_CASE("campaign runs: after a wrong clock Go on asks which save of the map i
         decltype(save::SaveFile{}.header.stardate_x10) begins{};
         {
             StoryProgram p{dir, folder.saves(), language};
-            p.start(test::sample_campaign());
+            p.start(test::sample_campaign("three-endings",
+                                          {{"campaign.json", R"("title": "lamps.title",)",
+                                            R"("title": "lamps.title", "date": 41200,)"}}));  // shown, never counted
             p.read();
             REQUIRE(app::save_to_slot(p.session, 4, "start").empty());
             begins = p.session.save->header.stardate_x10;
@@ -702,6 +704,7 @@ TEST_CASE("campaign runs: after a wrong clock Go on asks which save of the map i
                 const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p->stack.top());
                 REQUIRE(question != nullptr);
                 CHECK(question->text().find(i == 0 ? "SAVE3" : "SAVE10") != std::string::npos);
+                CHECK(question->text().find("4120") != std::string::npos);  // as in the list of the saves
                 if (i < noes) {
                     p->press(ui::Key::escape);
                     continue;
@@ -778,5 +781,140 @@ TEST_CASE("campaign runs: a NO counts when Continue ends in another run (needs M
         CHECK(p.session.options.declined_states.find(no) != std::string::npos);
         REQUIRE(p.session.campaign_way);
         CHECK(p.session.campaign_way->file.last().again == 1);
+    }
+}
+
+TEST_CASE("campaign runs: the story behind a map has its date, also when it goes on from the file (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package = test::sample_campaign(
+        "three-endings", {{"campaign.json", R"("title": "lamps.title",)", R"("title": "lamps.title", "date": 41200,)"},
+                          {"text/en.json", R"("retreat.text": ")", R"("retreat.text": "Day {date}. )"},
+                          {"text/de.json", R"("retreat.text": ")", R"("retreat.text": "Tag {date}. )"}});
+    for (const Language language : {Language::english, Language::german}) {
+        const Folder folder("campaign-runs-date");
+        const std::string day = language == Language::german ? "Tag 4120" : "Day 4120";
+        std::string told;
+        {
+            StoryProgram p{dir, folder.saves(), language};
+            p.start(package);
+            p.read();
+            for (int n = 0; n < 2; ++n) {
+                const std::string error = app::end_turn(p.session);
+                INFO(error);
+                REQUIRE(error.empty());
+            }
+            p.session.pending_reports.clear();
+            p.session.pending_news.clear();
+            p.end_map("lost");
+            while (p.top() == "titled-box" && p.box().find(day) == std::string::npos) {
+                p.read(1);
+            }
+            told = p.box();
+            CHECK(told.find(day) != std::string::npos);
+        }
+        StoryProgram p{dir, folder.saves(), language};
+        p.go_on();
+        CHECK(p.box() == told);
+    }
+}
+
+namespace {
+
+// The sample with talks, which begins with a choice before its map; the story behind it asks twice.
+std::shared_ptr<const campaign::Package> talks_first() {
+    return test::sample_campaign(
+        "the-visitors",
+        {{"campaign.json", R"("start": "evening")", R"("start": "door")"},
+         {"campaign.json", R"("nodes": [)",
+          R"("nodes": [{"id": "door", "kind": "choice", "title": "evening.title", "at": [0, 0], "text": "guest.one",
+              "options": [{"id": "in", "text": "guest.why", "to": "morning"},
+                          {"id": "out", "text": "guest.out", "to": "evening"}]},)"},
+         {"campaign.json", R"("steps": [{ "show": "scene", "scene": "farewell" }])",
+          R"("steps": [{ "show": "scene", "scene": "farewell" }, { "show": "scene", "scene": "adviser" }])"}});
+}
+
+}  // namespace
+
+TEST_CASE("campaign runs: who leaves a story after an answer reads that he can go on (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-leave-talk");
+    StoryProgram p{dir, folder.saves()};
+    p.start(talks_first());
+    p.read();
+    p.choose(0);
+    p.read();
+    p.choose(0);  // the lamp stays: a variable of the story changes
+    p.read();
+    REQUIRE(p.top() == "choice-box");
+    p.press(ui::Key::escape);
+    const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+    INFO("on top: " << p.top());
+    REQUIRE(question != nullptr);
+    CHECK(question->text().find("later") != std::string::npos);
+    CHECK(question->text().find("Nothing is saved") == std::string::npos);
+    p.press(ui::Key::character, 'y');
+    REQUIRE(p.top() == "main-menu");
+    p.go_on();
+    REQUIRE(p.session.campaign_way);
+    CHECK(p.session.campaign_way->file.last().station == "morning");
+}
+
+TEST_CASE("campaign runs: another answer in the story behind an old save leads the run there (needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Folder folder("campaign-runs-other-answer");
+    const auto lamp_stays = [](const StoryProgram& p) {
+        const auto runs = app::stored_runs(p.session);
+        REQUIRE(runs.size() == 1);
+        CHECK(runs.front().file.last().station == "end");
+        return runs.front().file.last().variables.back() != 0;
+    };
+    {
+        StoryProgram p{dir, folder.saves()};
+        p.start(test::sample_campaign("the-visitors"));
+        p.read();
+        p.choose(1);  // no question before the map
+        p.read();
+        REQUIRE(p.top() == "galaxy-map");
+        const std::string error = app::end_turn(p.session);
+        INFO(error);
+        REQUIRE(error.empty());
+        p.session.pending_reports.clear();
+        p.end_map_as([](sim::MissionState& state) {
+            state.scenes.clear();
+            state.result = "won";
+        });
+        REQUIRE(app::save_to_slot(p.session, 3, "won").empty());
+        p.read();
+        p.choose(0);
+        p.read(1);
+        CHECK(lamp_stays(p));
+    }
+    test::make_older(folder.saves() / "SAVE3.omsave", std::chrono::minutes{5});
+    for (const std::size_t answer : {std::size_t{1}, std::size_t{0}}) {
+        CAPTURE(answer);
+        StoryProgram p{dir, folder.saves()};
+        p.stack.request(app::open_saved_game(p.options, p.session, folder.saves() / "SAVE3.omsave"));
+        for (int n = 0; n < 10 && p.top() == "galaxy-map"; ++n) {
+            p.stack.tick();
+        }
+        p.read();
+        REQUIRE(p.top() == "choice-box");
+        p.choose(answer);
+        p.read(1);
+        CHECK(lamp_stays(p) == (answer == 0));
+        p.read();
+        CHECK(app::stored_runs(p.session).front().file.finished);
     }
 }

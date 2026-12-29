@@ -136,7 +136,11 @@ void note_campaign_talk(Session& session, int empire);
 // The two saves a change of maps writes by itself (#2002, docs/design/campaign.md section 21): the start of every map
 // but the first try at the first one, and the ended map before the box that says why the next one cannot start.
 void save_start_of_map(const Session& session);
-void save_ended_map(const Session& session);
+// The same place for a map that is over or was won: false = not written.
+bool save_ended_map(const Session& session);
+// The map has ended, before anything of it is told, and after every answer behind its end. As long as something is
+// asked the whole game is saved, for it comes again with it; else the run goes on at the next station (#2017).
+void keep_end_of_map(Session& session);
 
 // True when the map of the running campaign has a result: the player reads it, then the story goes on.
 [[nodiscard]] bool campaign_map_ended(const Session& session) noexcept;
