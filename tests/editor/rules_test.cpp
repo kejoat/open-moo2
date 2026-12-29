@@ -109,6 +109,16 @@ std::unique_ptr<Work> rich_work() {
     step(*work, [&](const RuleEdit& e) { return e.add_field(ships, *effect_form("create_ships")->slot("group")); });
     return work;
 }
+JsonValue part_at(const Work& work, const Path& at) {
+    const JsonValue* v = work.document().find(in_file(work, at));
+    REQUIRE(v != nullptr);
+    return *v;
+}
+// Whether one of the points has these words.
+bool told(const Work& work, std::string_view words) {
+    return std::ranges::any_of(work.points(),
+                               [&](const Point& p) { return p.text.en.find(words) != std::string::npos; });
+}
 bool good(const std::vector<Point>& points) {
     return std::ranges::none_of(points, [](const Point& p) { return p.kind == Advice::Kind::stop; });
 }
@@ -208,7 +218,10 @@ TEST_CASE("rules: every condition is taken by the game, with every field at its 
 
 TEST_CASE("rules: time passed since an event, a goal or a scene, and a talk the player has opened (#2321)",
           "[editor][rules]") {
-    const auto work = rich_work();  // the event 0 brings ships
+    const auto work = rich_work();  // the event 0 brings ships, and here it shows the scene, too
+    step(*work, [](const RuleEdit& e) {
+        return e.add_effect({std::string{"triggers"}, std::size_t{0}}, *effect_form("scene"));
+    });
     step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
     const Path when{std::string{"triggers"}, std::size_t{1}, std::string{"when"}};
     step(*work, [&](const RuleEdit& e) { return e.add_condition(when, *condition_form("after")); });
@@ -270,6 +283,106 @@ TEST_CASE("rules: time passed since an event, a goal or a scene, and a talk the 
     step(*work, [&](const RuleEdit& e) { return e.choose(only_event, join_slot(), joins[1]); });
     CHECK_FALSE(warned());
     playable(work->document());
+}
+
+TEST_CASE("rules: a new condition never waits for what waits for it, and a longer circle is told (#2321)",
+          "[editor][rules]") {
+    const auto work = new_work();
+    const Form& after = *condition_form("after");
+    const Slot& what = *after.slot("event");
+    const auto when = [](const char* list, std::size_t n) { return Path{std::string{list}, n, std::string{"when"}}; };
+    const auto second = [&](const char* list, std::size_t n) {
+        Path out = when(list, n);
+        out.insert(out.end(), {std::string{"all"}, std::size_t{1}});
+        return out;
+    };
+    const auto refused = [&](const Path& at) {
+        const auto did = work->change_rules("s", kMap, [&](const RuleEdit& e) { return e.add_condition(at, after); });
+        CHECK_FALSE(did.fault.de.empty());
+        return did.fault.en.find("can come before this") != std::string::npos;
+    };
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when("triggers", 0), after); });
+    REQUIRE(part_at(*work, second("triggers", 0)).find("goal") != nullptr);
+    // The goal has nothing to wait for, then the second event, and never the first one.
+    CHECK(refused(when("goals", 0)));
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::money); });
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when("goals", 0), after); });
+    const std::string other = part_at(*work, {std::string{"triggers"}, std::size_t{1}}).find("id")->string;
+    CHECK(part_at(*work, second("goals", 0)).find("event")->string == other);
+    CHECK(refused(when("triggers", 1)));  // the first event waits for this one through the goal
+    CHECK_FALSE(told(*work, "in a circle"));
+    // The author can still choose it: the map can be played, and the circle is told.
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when("triggers", 1), after); });
+    CHECK_FALSE(told(*work, "in a circle"));
+    const auto all = choices_for(work->document(), kMap, second("triggers", 1), what, {}, false);
+    const auto first = std::ranges::find_if(all, [](const RuleChoice& c) { return !c.on && c.member == "event"; });
+    REQUIRE(first != all.end());
+    step(*work, [&](const RuleEdit& e) { return e.choose(second("triggers", 1), what, *first); });
+    CHECK(told(*work, "in a circle"));
+    CHECK(good(work->points()));
+    playable(work->document());
+    // With "or" there is another way out.
+    const auto joins = choices_for(work->document(), kMap, when("triggers", 1), join_slot(), {}, false);
+    step(*work, [&](const RuleEdit& e) { return e.choose(when("triggers", 1), join_slot(), joins[1]); });
+    CHECK_FALSE(told(*work, "in a circle"));
+}
+
+TEST_CASE("rules: only the scenes of this map can come before something (#2321)", "[editor][rules]") {
+    const auto work = rich_work();  // nothing shows its scene
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const Path when{std::string{"triggers"}, std::size_t{1}, std::string{"when"}};
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when, *condition_form("after")); });
+    const Path second{when[0], when[1], when[2], std::string{"all"}, std::size_t{1}};
+    const Slot& what = *condition_form("after")->slot("event");
+    const auto scenes = [&](const Work& of) {
+        const auto all = choices_for(of.document(), kMap, second, what, {}, false);
+        return std::ranges::count(all, std::string_view{"scene"}, &RuleChoice::member);
+    };
+    CHECK(scenes(*work) == 0);
+    // Written by hand it stays, and the page says that it never comes.
+    const auto hand =
+        by_hand(*work, {set_value(in_file(*work, second), json(R"({"is": "after", "scene": "talk", "turns": 1})"))});
+    CHECK(scenes(*hand) == 1);
+    CHECK(told(*hand, "never shows the scene"));
+    playable(hand->document());
+    step(*hand, [](const RuleEdit& e) {
+        return e.add_effect({std::string{"triggers"}, std::size_t{0}}, *effect_form("scene"));
+    });
+    CHECK_FALSE(told(*hand, "never shows the scene"));
+}
+
+TEST_CASE("rules: a new event or goal does not take the name of one that is gone but still spoken of (#2321)",
+          "[editor][rules]") {
+    const auto work = rich_work();
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const Path when{std::string{"triggers"}, std::size_t{1}, std::string{"when"}};
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when, *condition_form("after")); });
+    step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
+    REQUIRE(told(*work, "no event"));
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::money); });
+    CHECK(told(*work, "no event"));
+    step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("give_money")); });
+    CHECK(told(*work, "no event"));
+    // The same for goals.
+    const auto goals = new_work();
+    step(*goals, [](const RuleEdit& e) { return e.add_event(EventCard::new_goal); });
+    step(*goals, [](const RuleEdit& e) { return e.remove({std::string{"goals"}, std::size_t{1}}); });
+    REQUIRE(told(*goals, "no goal"));
+    step(*goals, [](const RuleEdit& e) { return e.add_event(EventCard::new_goal); });
+    CHECK(told(*goals, "no goal"));
+}
+
+TEST_CASE("rules: a goal that asks for time passed is told to need words of its own (#2321)", "[editor][rules]") {
+    const auto work = new_work();
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    CHECK_FALSE(told(*work, "own words"));
+    const auto did = step(*work, [](const RuleEdit& e) { return e.add_goal(*condition_form("after")); });
+    CHECK(told(*work, "own words"));
+    const Path goal{did.chosen[0], did.chosen[1]};
+    step(*work, [&](const RuleEdit& e) { return e.add_field(goal, *goal_form().slot("text")); });
+    CHECK_FALSE(told(*work, "own words"));
 }
 
 TEST_CASE("rules: two events that wait for each other, and an \"after\" of two things written by hand (#2321)",
@@ -651,11 +764,6 @@ std::unique_ptr<Work> with_answer(const Work& work, const JsonValue& effect) {
 std::size_t parts(const Work& work, const std::string& list) {
     const JsonValue* v = work.document().find(in_file(work, {list}));
     return v != nullptr ? v->items.size() : std::size_t{0};
-}
-JsonValue part_at(const Work& work, const Path& at) {
-    const JsonValue* v = work.document().find(in_file(work, at));
-    REQUIRE(v != nullptr);
-    return *v;
 }
 
 }  // namespace
