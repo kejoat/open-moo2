@@ -251,7 +251,7 @@ std::vector<std::string> before_orders_lines(const SaveFile& save) {
     return out;
 }
 
-void read_before_orders(SaveFile& save, const std::vector<std::string>& lines) {
+void read_before_orders(SaveFile& save, const std::vector<std::string>& lines, bool tell) {
     save.before_orders = {};
     const std::string today = std::format("{} ", full_stardate(save));
     for (const std::string& line : lines) {
@@ -264,7 +264,7 @@ void read_before_orders(SaveFile& save, const std::vector<std::string>& lines) {
                             : rest.starts_with(kPeople) ? read_people(save, rest.substr(kPeople.size()))
                             : rest.starts_with(kColony) ? read_colony(save, rest.substr(kColony.size()))
                                                         : false;
-        if (!fitted) {
+        if (!fitted && tell) {
             OPENMOO2_LOG_WARN("save", "a line about the orders of this turn does not fit the game and is left out: {}",
                               log::untrusted(rest.substr(0, 40)));
         }

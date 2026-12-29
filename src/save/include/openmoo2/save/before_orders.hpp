@@ -27,9 +27,10 @@ namespace openmoo2::save {
 void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
 
 // The notes as lines of a Remake save (section `gone`, docs/design/remake-save.md), and back. A line of another date (a
-// program that does not know the section keeps it) or one that does not fit the game is left out.
+// program that does not know the section keeps it) or one that does not fit the game is left out. `tell`: with a
+// warning in the log.
 [[nodiscard]] std::vector<std::string> before_orders_lines(const SaveFile& save);
-void read_before_orders(SaveFile& save, const std::vector<std::string>& lines);
+void read_before_orders(SaveFile& save, const std::vector<std::string>& lines, bool tell = true);
 
 // The note about a slot; null when a ship on the map stands in it.
 [[nodiscard]] const GoneShip* gone_ship(const SaveFile& save, std::size_t slot);
