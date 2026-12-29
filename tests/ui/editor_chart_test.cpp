@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -641,4 +642,40 @@ TEST_CASE("chart: lines run round the cards, never through one", "[ui][editor][c
                 "m", [&](const editor::ChartEdit& e) { return e.move(id, {turn * 5 % 7, turn * 3 % 5}); });
         }
     }
+}
+
+TEST_CASE("editor, chart: a double click does not leave with unsaved work (#2272)", "[ui][editor][chart][clicks]") {
+    const bool warned = GENERATE(false, true);  // PLAY IT has warned before
+    CAPTURE(warned);
+    Table t;
+    t.desk->work = [] {
+        auto work = editor::Work::begin("en", std::filesystem::path{std::string(4000, 'x')}, 1, made_up_look());
+        REQUIRE(work.has_value());
+        return std::move(*work);
+    }();
+    t.tab_to(kChart);
+    t.fields.type("s");
+    if (warned) {
+        t.click(editor_spot::kPlay);
+        REQUIRE(t.chart().status().starts_with("Not saved"));
+        CHECK(t.played == 0);
+    }
+    const render::Rect back = t.spot(editor_spot::kBack).rect;
+    const auto click = [&](int clicks) {
+        InputEvent e;
+        e.pos = {back.x + (back.w / 2), back.y + (back.h / 2)};
+        e.button = MouseButton::left;
+        e.clicks = clicks;
+        for (const auto type :
+             {InputEvent::Type::mouse_move, InputEvent::Type::mouse_down, InputEvent::Type::mouse_up}) {
+            e.type = type;
+            t.fields.stack.handle(e);
+        }
+    };
+    click(1);
+    CHECK(t.chart().status().starts_with("Not saved"));
+    click(2);
+    CHECK(t.left == 0);
+    click(1);
+    CHECK(t.left == 1);
 }
