@@ -555,6 +555,7 @@ TEST_CASE(
                 state.result = "won";
                 state.goals[0].state = sim::GoalState::reached;
                 state.play_on = stays ? sim::PlayOn::offered : sim::PlayOn::none;
+                state.scenes.clear();
                 if (!stays) {
                     state.scenes = {{.scene = 1, .turn = 1}};
                 }
