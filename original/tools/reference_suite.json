@@ -1055,14 +1055,28 @@
   },
   {
    "id": "recorded-game-orders-2102",
-   "why": "31 prepared saves: refused journeys of colonists, relocations, the build list; the turns named wait for #2128 (#2102)",
+   "why": "31 prepared saves: refused journeys of colonists, relocations, the build list (#2102, #2128)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
     "series": "refs:recorded-games/orders-2102",
     "args": [
-     "--known",
-     "42:orders,44:orders,50:orders,52:orders,54:orders,58:orders",
+     "--orders-only",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-orders-2128",
+   "why": "43 prepared saves: which number a new ship of a build list gets, in every order of clicks, with a full table and without a yard (#2128)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/orders-2128",
+    "args": [
      "--orders-only",
      "--jobs",
      "4"
