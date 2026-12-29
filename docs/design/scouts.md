@@ -40,5 +40,10 @@ construction for at least a turn and does not inherit the order.
 Not built: the issue's "a guarded star asks once". Guarded stars are left out without a question; the player can send
 the ship there by hand.
 
+**What it costs** (2026-12-29, #2122, 13 empires, 254 stars, turn 200): about 7 ms a ship, before 8.5. Every ship's order is one of its own, with its undo step,
+its line in the recording and its note for the others at the computer: reading the game 0.8 ms, texts 0.5, a copy 0.4, writing back 1.8 (before 4.0). About 3 ms
+go to planning the ways to the unexplored stars; planning them together saves hardly anything, for the way itself is the work. Measured with the hidden test
+`[.scouts-time]`.
+
 Tests: `tests/sim/explore_test.cpp`, `tests/core/scouts_test.cpp`, `tests/ui/fleet_panel_test.cpp`,
 `tests/app/scouts_test.cpp` (real saves: needs `MOO2_LBX_DIR` and `OPENMOO2_SCOUT_SAVES`).
