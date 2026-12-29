@@ -153,7 +153,7 @@ und diese Zeile in `text/de.json` (denk an das Komma hinter der Zeile davor):
 ```
 
 Im Spielzug 2 redet der Nachbar. Aus `{ruler}` wird der Name des Spielers; mehr solche Namen stehen im [Format](design/campaign.md#11-texts-and-languages) (englisch).
-Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects); verlorene Schiffe, Kämpfe, Hunger und mehr: [was eine Karte zählt](campaign-start-guide.md#9-what-a-map-counts) (englisch).
+Worauf ein Ereignis warten kann und was es tun kann: [Bedingungen](design/campaign.md#4-goals-failures-conditions), [Wirkungen](design/campaign.md#5-events-and-effects); verlorene Schiffe, Kämpfe, Hunger und mehr: [was eine Karte zählt](campaign-start-guide.de.md#9-was-eine-karte-zählt).
 
 ## 5. Der Weg teilt sich
 
@@ -361,7 +361,7 @@ Spieler in diesem Spielzug selbst ein Gespräch mit dem Nachbarn begonnen hat. S
 **Weiterspielen:** Ist das letzte nötige Ziel erreicht und ein freiwilliges noch offen, fragt das Spiel, ob es mit der Geschichte weitergeht oder ob der Spieler noch bleibt. Den Sieg nimmt ihm dann nichts mehr. Dafür musst du nichts schreiben.
 
 Bilder und Filme kommen aus den Spieldaten des Spielers. Fehlt ein Raum, stehen die Worte im gewöhnlichen Fenster, und der Spieler liest einmal, warum. Ein Film, der fehlt, wird ausgelassen, sein Text bleibt. Die Geschichte geht in jedem Fall weiter. Zum Abschreiben: [`the-visitors`](design/campaign-format/the-visitors/campaign.json).
-Mehr: [somebody speaks](campaign-start-guide.md#10-somebody-speaks) (englisch).
+Mehr: [jemand spricht](campaign-start-guide.de.md#10-jemand-spricht).
 
 ## Welche Zahl ist was
 
@@ -408,7 +408,7 @@ seine [Logdatei](logging.md).
 
 ## Weiter
 
-- Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
+- Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.de.md`](campaign-start-guide.de.md).
 - Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (eigene Bilder, was man zur nächsten Karte mitnimmt).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
