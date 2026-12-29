@@ -558,6 +558,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         const std::string german = c::localized_text(m, c::UiLanguage::de);
         CHECK(german != m.text);
         CHECK(german.find('{') == std::string::npos);
+        CHECK(german.find("(en)") == std::string::npos);
         for (const std::string& a : k.args) {
             CHECK(german.find(a) != std::string::npos);
         }

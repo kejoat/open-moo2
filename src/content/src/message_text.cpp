@@ -80,7 +80,7 @@ constexpr std::array kGerman{
     Template{"image-bad-name", "{0}: der Name {1} einer Datei auf der Disc ist kein sicherer Dateiname."},
     Template{"cancelled", "Der Import wurde angehalten."},
     Template{"damaged-files",
-             "{0}: {1} Datei(en) sind beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
+             "{0}: {1} Dateien sind beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
              "hinzu, die diese Dateien unbeschädigt hat (zum Beispiel die Disc oder eine andere Installation); sie "
              "werden dann von dort genommen."},
     Template{"damaged-files-one",
@@ -93,7 +93,7 @@ constexpr std::array kGerman{
              "dann von dort genommen."},
     Template{
         "needed-files-missing",
-        "{0}: {1} Datei(en) fehlen, ohne die das Spiel nicht läuft ({2}), und keine andere Quelle hat sie. Füge eine "
+        "{0}: {1} Dateien fehlen, ohne die das Spiel nicht läuft ({2}), und keine andere Quelle hat sie. Füge eine "
         "zweite Quelle hinzu, die sie hat (zum Beispiel die Disc oder eine andere Installation); sie werden dann "
         "von dort genommen."},
     // Notes of a finished import.
@@ -143,10 +143,9 @@ constexpr std::array kGerman{
              "nicht über deine Kopie gelegt."},
     Template{"note-missing-taken", "{0} fehlte in {1} und wurde aus {2} genommen."},
     Template{"note-damaged-taken", "{0} war in {1} beschädigt und wurde aus {2} genommen."},
-    Template{
-        "note-files-missing",
-        "In deiner Kopie fehlen {0} Datei(en) des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
-        "im Spiel."},
+    Template{"note-files-missing",
+             "In deiner Kopie fehlen {0} Dateien des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
+             "im Spiel."},
     Template{"note-files-missing-one",
              "In deiner Kopie fehlt eine Datei des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
              "im Spiel."},
@@ -159,7 +158,7 @@ constexpr std::array kGerman{
              "laufen."},
     Template{"en-texts-ok", "Die englischen Texte sind die offiziellen von 1.31."},
     Template{"en-texts-ok-from",
-             "Die englischen Texte sind die offiziellen von 1.31; {0} Datei(en) wurden aus {1} genommen, weil die "
+             "Die englischen Texte sind die offiziellen von 1.31; {0} Dateien wurden aus {1} genommen, weil die "
              "Hauptquelle ältere hat."},
     Template{"en-texts-ok-from-one",
              "Die englischen Texte sind die offiziellen von 1.31; eine Datei wurde aus {1} genommen, weil die "

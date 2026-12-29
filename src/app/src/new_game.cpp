@@ -166,8 +166,8 @@ std::string refuse_tables(Session& session, const std::string& error) {
                         "es geht.");
     } else if (!session.new_game_mods.changes.empty()) {
         refuse_new_game(session,
-                        "No game can begin with the numbers of the mods that are switched on. The log names the table "
-                        "to look at.",
+                        "No game can begin with the numbers of the mods that are switched on. The log file names the "
+                        "table to look at.",
                         "Mit den Zahlen der eingeschalteten Mods kann kein Spiel beginnen. Die Logdatei nennt die "
                         "Tabelle, um die es geht.");
     } else {
