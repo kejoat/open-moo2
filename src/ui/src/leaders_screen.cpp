@@ -832,7 +832,8 @@ std::vector<render::Rect> LeadersScreen::skill_rects(std::size_t s) const {
                               rows[s].skills.size(), kLeaderSkillPitch);
 }
 
-// What the leader on offer under the pointer brings along, asked for at his portrait.
+// What the leader on offer under the pointer brings along, asked for at his portrait, and that a click hires (#2403):
+// not in the modes DISMISS and POOL and not at the selected one, where it does something else (click_panel).
 std::string LeadersScreen::tooltip(render::Point at) const {
     if (!extras_.gifts || !art_ || state_.popup_open) {
         return {};
@@ -840,7 +841,14 @@ std::string LeadersScreen::tooltip(render::Point at) const {
     const auto& rows = view_.rows[page()];
     for (std::size_t s = 0; s < rows.size(); ++s) {
         if (layout_.portrait_field(s).contains(at)) {
-            return gift_tooltip(gift_words(art_->texts, rows[s].gifts, extras_.language), extras_.data_language);
+            std::string text =
+                gift_tooltip(gift_words(art_->texts, rows[s].gifts, extras_.language), extras_.data_language);
+            const bool hires = host_.assets != nullptr && host_.preview && state_.selected != rows[s].record &&
+                               (state_.mode == LeadersMode::none || state_.mode == LeadersMode::hire);
+            if (!text.empty() && hires) {
+                text += extras_.language == Language::german ? "\nKlick: anheuern" : "\nClick: hire";
+            }
+            return text;
         }
     }
     return {};
