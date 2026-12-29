@@ -83,7 +83,7 @@ set_tests_properties(silent_environment PROPERTIES TIMEOUT 600)
 file(GLOB OPENMOO2_READER_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/core/*_test.cpp"
      "${CMAKE_CURRENT_SOURCE_DIR}/formats/*_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/audio/own_sound_test.cpp")
 list(FILTER OPENMOO2_READER_TEST_SOURCES EXCLUDE REGEX "_data_test\\.cpp$")
-add_executable(openmoo2_reader_tests EXCLUDE_FROM_ALL ${OPENMOO2_READER_TEST_SOURCES} quiet_crt_dialogs.cpp log_reset.cpp)
+add_executable(openmoo2_reader_tests EXCLUDE_FROM_ALL ${OPENMOO2_READER_TEST_SOURCES} quiet_crt_dialogs.cpp log_reset.cpp work_time.cpp)
 target_link_libraries(openmoo2_reader_tests PRIVATE openmoo2::core openmoo2::formats openmoo2::audio Catch2::Catch2WithMain)
 openmoo2_configure_target(openmoo2_reader_tests)
 if(MSVC)

@@ -72,6 +72,14 @@ number of the part, #2337): the end of a run then does not wait for one core. Th
 Done for the four longest of the run 52431470487 (wrong clocks, the tall colony screen, mods switched on, the rules windows; up
 to 46 min in one case under the sanitizers).
 
+No test may depend on how fast the machine is: up to 18 run side by side, and a test can stand still for seconds (#2435). So a test
+
+- waits **until** something is there, with a limit far beyond it (`test::wait_until`, 60 s), and never looks after a fixed time;
+- counts work by the processor's time of the program (`tests/work_time.hpp`), not by the clock;
+- lets another program let go of a file at the first wait (`test::LetGoAtFirstWait`, `InsteadOfWaiting`), not after so many milliseconds;
+- gives a time limit of ctest only to end a program that hangs. A debug build takes ten seconds to its first picture and a minute for a crash
+  report on a machine that is full: the system reads its symbols (some hundred MB) for that. Players have no symbol file; their report is there in 0.2 s.
+
 The Windows job builds with 16 compilers (`CMAKE_BUILD_PARALLEL_LEVEL`, was 10): one job of ours runs there at a time, and one compiler
 takes 0.25 GB, the largest seen 0.53 GB, with 24 GB free during a run. The Linux machine has its own setting.
 
