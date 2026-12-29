@@ -16,8 +16,13 @@
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/ship_window.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
+
+bool captured_label_fixed(const Session& session) {
+    return rule_option_on(session, "fix.ui.captured_label");
+}
 namespace {
 
 // The boxes belong to the group of screens around the map.
@@ -150,7 +155,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
                                  sim::Command{.player = session.viewer, .order = sim::LeaderOrders{.steps = steps}});
     }
     sim::ShipWindowView view = sim::campaign_ship_window(*state, *rules, ship);
-    if (session.scanned_captured && !rule_option_on(session, "fix.ui.captured_label")) {
+    if (session.scanned_captured && !captured_label_fixed(session)) {
         view.record.w8(0, sim::sf::departed, 1);  // the original's loader for the map leaves this byte (0x4CB1E)
     }
     auto art = ui::load_ship_window_art(*session.assets, view);

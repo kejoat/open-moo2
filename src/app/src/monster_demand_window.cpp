@@ -15,6 +15,7 @@
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 #include "shown_names.hpp"
+#include "switch_asks.hpp"
 #include "translated_sentences.hpp"
 
 namespace openmoo2::app {
@@ -63,7 +64,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     model.star = star;
     // The original names every star of the small map; fix.ui.unexplored_star_name: not those the player does not know
     // (#1548).
-    if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
+    if (unexplored_names_hidden(session)) {
         show_names(session, *map);
     } else {
         for (std::size_t s = 0; s < map->stars.size() && s < game.stars.size(); ++s) {

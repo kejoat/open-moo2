@@ -67,7 +67,14 @@ const std::vector<std::string>& switches() {
                                                "fix.ui.panel_after_order",
                                                "fix.ui.list_put_back",
                                                "fix.fleets.settlers_together",
-                                               "fix.events.monster_end_told"};
+                                               "fix.events.monster_end_told",
+                                               "fix.ui.panel_place",
+                                               "fix.ui.planets_send_choice",
+                                               "fix.ui.unexplored_star_name",
+                                               "fix.ui.refused_boarding_list",
+                                               "fix.ui.captured_label",
+                                               "fix.ui.system_question_side",
+                                               "fix.ui.trip_report"};
     return kIds;
 }
 
@@ -176,7 +183,17 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"fix.ui.panel_after_order", [](app::Session& g) { return app::shown_after_order(g, {3, 5}, 1, 0) == 5; }},
          {"fix.ui.list_put_back", [](app::Session& g) { return !app::list_leaves_hand_behind(g); }},
          {"fix.fleets.settlers_together", [](app::Session& g) { return app::settlers_asked_together(g); }},
-         {"fix.events.monster_end_told", [](app::Session& g) { return app::every_monster_end_told(g); }}});
+         {"fix.events.monster_end_told", [](app::Session& g) { return app::every_monster_end_told(g); }},
+         {"fix.ui.panel_place", [](app::Session& g) { return app::panel_place_fixed(g); }},
+         {"fix.ui.race_traits_all", [](app::Session& g) { return app::traits_all_fixed(g); }},
+         {"fix.ui.message_to_colony", [](app::Session& g) { return app::message_to_colony_fixed(g); }},
+         {"fix.ui.planets_both_ships", [](app::Session& g) { return app::planets_both_ships_fixed(g); }},
+         {"fix.ui.planets_send_choice", [](app::Session& g) { return app::send_choice_fixed(g); }},
+         {"fix.ui.unexplored_star_name", [](app::Session& g) { return app::unexplored_names_hidden(g); }},
+         {"fix.ui.refused_boarding_list", [](app::Session& g) { return app::boarding_list_fixed(g); }},
+         {"fix.ui.captured_label", [](app::Session& g) { return app::captured_label_fixed(g); }},
+         {"fix.ui.system_question_side", [](app::Session& g) { return app::system_question_side_fixed(g); }},
+         {"fix.ui.trip_report", [](app::Session& g) { return app::trip_report_fixed(g); }}});
 }
 
 TEST_CASE("switches of screens: a new game's choices, and the two that the build screen asks together",
@@ -184,7 +201,8 @@ TEST_CASE("switches of screens: a new game's choices, and the two that the build
     app::Session s = made_up_game();
     // Chosen for a new game as the Rules window keeps it; each switch sets its own field and no other one.
     const std::vector<std::string> ids{"opt.newgame.post_warp_start", "opt.newgame.room_for_ships",
-                                       "fix.research.repair_tech_offer", "fix.ui.last_race_text"};
+                                       "fix.research.repair_tech_offer", "fix.ui.last_race_text",
+                                       "fix.ui.no_last_race_button_multiplayer"};
     for (const std::string& on : ids) {
         CAPTURE(on);
         save::NewGameStateInput in;
@@ -194,6 +212,7 @@ TEST_CASE("switches of screens: a new game's choices, and the two that the build
         CHECK(in.room_for_ships == (on == ids[1]));
         CHECK(in.no_repair_offer == (on == ids[2]));
         CHECK((app::last_race_halves(s) == sim::Halves::fixed) == (on == ids[3]));
+        CHECK(app::last_race_hidden_for_several(s) == (on == ids[4]));
     }
     // The build screen counts its colony again unless both repairs are on.
     for (const bool list : {false, true}) {
