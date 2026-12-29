@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The two own pages of the information screen (#2416): the menu with and without them, scales and places of the curves,
+// pointer and keys. Pictures and texts made by hand.
+#include "openmoo2/ui/info_own_pages.hpp"
+
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "held_walk.hpp"
+#include "key_walk.hpp"
+#include "openmoo2/ui/info_screen.hpp"
+
+using namespace openmoo2;
+using ui::InfoPage;
+using ui::Key;
+
+namespace {
+
+ui::InfoSprite picture(std::int32_t w, std::int32_t h) {
+    auto s = std::make_shared<render::Sprite>();
+    s->size = {w, h};
+    return s;
+}
+std::shared_ptr<const ui::InfoArt> hand_made_art() {
+    auto art = std::make_shared<ui::InfoArt>();
+    for (auto& button : art->page_buttons) {
+        button = {picture(160, 24), picture(160, 24)};
+    }
+    return art;
+}
+
+std::vector<sim::TurnNumbers> turns(int count, int first = 0) {
+    std::vector<sim::TurnNumbers> out;
+    for (int t = first; t < first + count; ++t) {
+        out.push_back({.turn = t, .income = t - 20, .production = 3 * t, .food = -1});
+    }
+    return out;
+}
+std::shared_ptr<const ui::OwnPages> pages(int count) {
+    auto out = std::make_shared<ui::OwnPages>();
+    out->turns = turns(count);
+    return out;
+}
+
+std::unique_ptr<ui::InfoScreen> screen_on(std::size_t page, const std::shared_ptr<const ui::OwnPages>& own) {
+    sim::InfoView view;
+    view.page = page;
+    view.graphs = {true, true, true, true};
+    auto out = std::make_unique<ui::InfoScreen>(view, hand_made_art());
+    if (own) {
+        out->set_own_pages(own);
+    }
+    return out;
+}
+ui::InputEvent at(ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y};
+    return e;
+}
+ui::InputEvent click(std::int32_t x, std::int32_t y) {
+    return at(ui::InputEvent::Type::mouse_down, x, y);
+}
+
+constexpr std::array<std::int32_t, sim::kInfoPages> kPlaceY{63, 90, 115, 141, 167};
+
+}  // namespace
+
+TEST_CASE("information screen: a page that is not in the menu opens the one of its place (#2416)", "[ui][info]") {
+    const ui::InfoMenu classic = ui::info_menu(false);
+    const ui::InfoMenu remake = ui::info_menu(true);
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        CHECK(classic.at(p).first == static_cast<InfoPage>(p));
+        CHECK_FALSE(classic.at(p).second);
+        // Every page of a place counts itself to it, whatever the menu of the Remake holds.
+        CHECK(ui::info_place(remake.at(p).first) == p);
+        CHECK((!remake.at(p).second || ui::info_place(*remake.at(p).second) == p));
+    }
+    CHECK(remake[1].has(InfoPage::over_time));
+    CHECK(remake[4].has(InfoPage::game_wars));
+    CHECK(ui::page_in_menu(classic, InfoPage::over_time) == InfoPage::technology);
+    CHECK(ui::page_in_menu(classic, InfoPage::game_wars) == InfoPage::reference);
+    CHECK(ui::page_in_menu(remake, InfoPage::game_wars) == InfoPage::game_wars);
+    // The menu once the two lists are in the encyclopedia (#2415): what a save keeps leads to the new pages.
+    ui::InfoMenu later = classic;
+    later[1] = {InfoPage::over_time, {}};
+    later[4] = {InfoPage::game_wars, {}};
+    CHECK(ui::page_in_menu(later, InfoPage::technology) == InfoPage::over_time);
+    CHECK(ui::page_in_menu(later, InfoPage::reference) == InfoPage::game_wars);
+    CHECK(ui::page_in_menu(later, InfoPage::races) == InfoPage::races);
+    // A save only gets pages of the original.
+    for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
+        CHECK(static_cast<std::size_t>(ui::kept_page(static_cast<InfoPage>(p))) < sim::kInfoPages);
+    }
+}
+
+TEST_CASE("information screen: Classic has its five pages and nothing else (#2416)", "[ui][info][classic]") {
+    for (std::size_t wanted = 0; wanted < ui::kAllInfoPages + 1; ++wanted) {
+        const auto screen = screen_on(wanted, nullptr);
+        CHECK_FALSE(ui::is_own_page(screen->state().page));
+        for (int round = 0; round < 3; ++round) {  // a second click on a lit place changes nothing
+            for (std::size_t p = 0; p < kPlaceY.size(); ++p) {
+                screen->handle(click(100, kPlaceY.at(p)));
+                CHECK(screen->state().page == static_cast<InfoPage>(p));
+                screen->handle(click(100, kPlaceY.at(p)));
+                CHECK(screen->state().page == static_cast<InfoPage>(p));
+            }
+        }
+    }
+}
+
+TEST_CASE("information screen: the menu of the Remake leads to every page it has (#2416)", "[ui][info]") {
+    const auto screen = screen_on(0, pages(5));
+    openmoo2::test::walk_held(*screen);
+    const ui::InfoMenu menu = ui::info_menu(true);
+    for (std::size_t p = 0; p < kPlaceY.size(); ++p) {
+        if (p == 0) {
+            continue;  // open already
+        }
+        screen->handle(click(100, kPlaceY.at(p)));
+        CHECK(screen->state().page == menu.at(p).first);
+        screen->handle(click(100, kPlaceY.at(p)));
+        CHECK(screen->state().page == menu.at(p).second.value_or(menu.at(p).first));
+        screen->handle(click(100, kPlaceY.at(p)));
+        CHECK(screen->state().page == menu.at(p).first);
+    }
+    CHECK(screen_on(5, pages(5))->state().page == InfoPage::over_time);
+    CHECK(screen_on(6, pages(5))->state().page == InfoPage::game_wars);
+}
+
+TEST_CASE("own pages: a scale is round, has 0 in it and holds every value (#2416)", "[ui][info]") {
+    CHECK(ui::curve_scale({}, ui::OwnCurve::income) == ui::CurveScale{.lowest = 0, .highest = 10});
+    CHECK(ui::curve_scale(turns(80), ui::OwnCurve::income) == ui::CurveScale{.lowest = -20, .highest = 60});
+    CHECK(ui::curve_scale(turns(80), ui::OwnCurve::production) == ui::CurveScale{.lowest = 0, .highest = 300});
+    CHECK(ui::curve_scale(turns(80), ui::OwnCurve::food) == ui::CurveScale{.lowest = -10, .highest = 10});
+    for (const std::int32_t v : {1, 9, 10, 11, 81, 99, 101, 799, 801, 30'000, 1'000'000'000}) {
+        const auto scale = ui::curve_scale({{.turn = 0, .research = v}}, ui::OwnCurve::research);
+        CHECK(scale.highest >= v);
+        CHECK((scale.highest <= 10 || scale.highest < 2 * std::int64_t{v}));
+    }
+}
+
+TEST_CASE("own pages: the plates stay apart and inside the green field on every window (#2416)", "[ui][info]") {
+    for (const render::Size canvas :
+         {render::Size{640, 480}, {854, 480}, {960, 540}, {1138, 480}, {1280, 540}, {1280, 720}, {640, 720}}) {
+        const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(canvas);
+        CAPTURE(canvas.w, canvas.h);
+        for (std::size_t k = 0; k < ui::kOwnCurves; ++k) {
+            const render::Rect a = ui::curve_plate(places, k);
+            const render::Rect field = ui::curve_field(places, k);
+            CHECK(a.x >= 218);
+            CHECK(a.y >= 60);
+            CHECK(a.x + a.w <= 613 + places.extra());
+            CHECK(a.y + a.h <= 414 + places.down());
+            CHECK(field.w >= 140);
+            CHECK(field.h >= 50);
+            CHECK(a.contains({field.x, field.y}));
+            CHECK(a.contains({field.x + field.w - 1, field.y + field.h - 1}));
+            for (std::size_t other = 0; other < k; ++other) {
+                const render::Rect b = ui::curve_plate(places, other);
+                CHECK((a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h));
+            }
+        }
+    }
+}
+
+TEST_CASE("own pages: the pointer finds the turn below it, also with turns missing (#2416)", "[ui][info]") {
+    const ui::InfoPlaces places = ui::InfoPlaces::for_canvas({640, 480});
+    auto some = turns(5);
+    for (const sim::TurnNumbers& t : turns(5, 95)) {
+        some.push_back(t);
+    }
+    const render::Rect field = ui::curve_field(places, 3);
+    CHECK(ui::turn_at(some, places, {field.x, field.y}) == 0);
+    CHECK(ui::turn_at(some, places, {field.x + field.w - 1, field.y + 5}) == 9);
+    CHECK(ui::turn_at(some, places, {field.x + field.w / 2 - 8, field.y}) == 4);  // the nearest one that is there
+    CHECK_FALSE(ui::turn_at(some, places, {field.x, field.y - 1}));
+    CHECK_FALSE(ui::turn_at(turns(1), places, {field.x, field.y}));
+    CHECK(ui::turn_beside(some, 4, 1) == 5);  // over the gap
+    CHECK(ui::turn_beside(some, 5, -1) == 4);
+    CHECK(ui::turn_beside(some, 9, -10) == 5);
+    CHECK(ui::turn_beside(some, 9, 10) == 9);
+    CHECK(ui::turn_beside(some, 9, -sim::kHighestRecordNumber) == 0);
+    CHECK(ui::turn_beside({}, 0, 1) == 0);
+}
+
+TEST_CASE("own pages with keys: the turns one by one, ten at once, the first and now (#2416)", "[ui][info][mark]") {
+    auto made = screen_on(5, pages(30));
+    const ui::InfoScreen* const screen = made.get();
+    openmoo2::test::KeyWalk keys(std::move(made));
+    keys.to_area(1);
+    keys.press({Key::left});
+    CHECK(screen->state().looked_turn == 28);
+    keys.press({Key::left, Key::left, Key::right});
+    CHECK(screen->state().looked_turn == 27);
+    keys.press({Key::page_up});
+    CHECK(screen->state().looked_turn == 17);
+    keys.press({Key::home});
+    CHECK(screen->state().looked_turn == 0);
+    keys.press({Key::page_down});
+    CHECK(screen->state().looked_turn == 10);
+    keys.press({Key::end});
+    CHECK_FALSE(screen->state().looked_turn);  // now
+    // The curves have not begun: nothing to look at, and the keys go on through menu and RETURN.
+    auto fresh = screen_on(5, pages(1));
+    const ui::InfoScreen* const empty = fresh.get();
+    openmoo2::test::KeyWalk few(std::move(fresh));
+    few.press({Key::tab, Key::tab, Key::left, Key::page_up});
+    CHECK_FALSE(empty->state().looked_turn);
+    CHECK(empty->state().page == InfoPage::over_time);
+}
+
+TEST_CASE("own pages: the pointer leaves the curves and they show now again (#2416)", "[ui][info]") {
+    const auto screen = screen_on(5, pages(30));
+    const render::Rect field = ui::curve_field(screen->state().places, 0);
+    const auto move = ui::InputEvent::Type::mouse_move;
+    screen->handle(at(move, field.x, field.y + 3));
+    CHECK(screen->state().looked_turn == 0);
+    screen->handle(at(move, 100, 300));
+    CHECK_FALSE(screen->state().looked_turn);
+    screen->handle(at(move, field.x, field.y + 3));
+    screen->handle(click(100, 63));
+    CHECK_FALSE(screen->state().looked_turn);
+}

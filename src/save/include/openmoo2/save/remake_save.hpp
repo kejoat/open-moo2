@@ -46,6 +46,8 @@ inline constexpr std::uint32_t kRemakeMaxLogSection = 8U * 1024 * 1024;
 // The numbers of people at other computers: 13 of them who know every ship, colony and planet of the largest game need
 // 2 MB. A program that does not know the section keeps it, however long it is.
 inline constexpr std::uint32_t kRemakeMaxNumbersSection = 8U * 1024 * 1024;
+// The records of the empires: 13 people with the most turns a record keeps need 1.5 MB.
+inline constexpr std::uint32_t kRemakeMaxStatistics = 8U * 1024 * 1024;
 inline constexpr std::size_t kRemakeMaxLine = 4096;
 // A journal that lost its oldest orders in a save is as full as its section allows, short of the one order that found
 // no room (at most kRemakeMaxLine bytes), and it never gets shorter again. This many times larger room proves it whole.
@@ -154,6 +156,7 @@ struct RemakeSave {
     std::vector<std::string> map_notes{};       // `note`: the players' notes on the map (#304)
     std::vector<std::string> build_waits{};     // `bwai`: what waits outside the build queues (#295), a line per colony
     std::vector<std::string> scouts{};          // `xplr`: the exploring ships (#301), a line per ship
+    std::vector<std::string> statistics{};      // `stat`: the record of each person's empire (#2416)
     std::vector<std::string> person_numbers{};  // `nums`: the numbers of people at other computers (#1722)
     std::vector<std::string> windows{};         // `wind`: the windows after the turn that still wait (#554)
     std::vector<std::string> before_orders{};   // `gone`: what the orders of this turn changed at once (#1617)
