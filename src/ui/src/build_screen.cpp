@@ -678,6 +678,19 @@ std::vector<std::string> ship_names(const BuildScreenArt& art, const sim::BuildS
     return names;
 }
 
+// How high the capitals of a list are, without the room of the font below them.
+std::int32_t capital_height(const BuildScreenArt& art, const BuildLayout& layout, const BuildListPlace& place,
+                            std::span<const std::string> names) {
+    if (!art.fonts) {
+        return place.pitch;
+    }
+    std::int32_t high = 0;
+    for (const render::GlyphPixel& p : art.fonts->faces[list_style(art, layout, place, names).font].glyphs['H']) {
+        high = std::max<std::int32_t>(high, p.y + 1);
+    }
+    return high > 0 ? high : place.pitch;
+}
+
 // The two lists: buildings at the left, ships at the right.
 void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                 const BuildScreenState& state, const BuildQueueEditor& editor, const BuildLayout& layout) {
@@ -1839,29 +1852,27 @@ MarkFields BuildScreen::mark_fields() const {
     };
     // A click counts from the head of the letters on; the light has them in its middle and goes from rail to rail
     // (#2432).
-    const auto round = [&](const render::Rect& field, const render::TextStyle& style, std::int32_t left,
-                           std::int32_t right) {
-        const std::int32_t up = (field.h - art_->fonts->faces[style.font].height) / 2;
-        return render::Rect{field.x - left, field.y - up, field.w + left + right, field.h};
+    const auto round = [](const render::Rect& field, std::int32_t letters, std::int32_t left, std::int32_t right) {
+        return render::Rect{field.x - left, field.y - (field.h - letters) / 2, field.w + left + right, field.h};
     };
     const auto buildings = build_building_list(art_->texts, view_);
     const auto building_list = layout_.buildings(buildings.size());
-    const render::TextStyle building_style =
-        list_style(*art_, layout_, building_list, building_names(*art_, view_, buildings));
+    const std::int32_t building_letters =
+        capital_height(*art_, layout_, building_list, building_names(*art_, view_, buildings));
     for (std::size_t i = 0; i < buildings.size() && !state_.design_mode; ++i) {
         const render::Rect field = building_list.field(i);
-        line(field, kBuildingName + buildings[i], round(field, building_style, kBuildLeftX - kBuildLeftEdge, 0));
+        line(field, kBuildingName + buildings[i], round(field, building_letters, kBuildLeftX - kBuildLeftEdge, 0));
     }
     const auto ships = build_ship_list(view_, editor_);
     const auto ship_list = layout_.ships(ships.size());
-    const render::TextStyle ship_style = list_style(*art_, layout_, ship_list, ship_names(*art_, view_, ships));
+    const std::int32_t ship_letters = capital_height(*art_, layout_, ship_list, ship_names(*art_, view_, ships));
     for (std::size_t i = 0; i < ships.size(); ++i) {
         const std::int16_t code = ships[i].code;
         const bool design = code <= kDesignSlotFirst && code > kDesignSlotFirst - 50;
         if (code != sim::kQueueGap && (design || !state_.design_mode)) {
             const render::Rect field = ship_list.field(i);
             line(field, kShipName + code,
-                 round(field, ship_style, kBuildRightX - kBuildRightEdge,
+                 round(field, ship_letters, kBuildRightX - kBuildRightEdge,
                        kBuildRightEnd - kBuildRightX - kBuildRightWidth - kBuildFieldMore));
         }
     }

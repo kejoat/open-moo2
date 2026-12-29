@@ -222,8 +222,9 @@ MarkFields ChoiceBoxScreen::mark_fields() const {
     MarkFields out;
     for (std::size_t i = 0; i < options_.size(); ++i) {
         if (open_here(i)) {
-            out.places.push_back(*option_rect(i));
-            out.lit_rows.push_back(out.places.back());
+            const render::Rect field = *option_rect(i);
+            out.places.push_back(field);
+            out.lit_rows.push_back({field.x, field.y - 1, field.w, field.h});  // the letters in its middle (#2432)
         }
     }
     out.page_up = back_rect();
