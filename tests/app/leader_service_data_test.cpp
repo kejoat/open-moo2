@@ -194,10 +194,12 @@ void play(const fs::path& game, const std::string& data, const fs::path& dir, Wa
         auto rules =
             sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
         // With these the games would take another course and not come to the fault any more: the first draws fewer
-        // random numbers (#1425), with the others the computer empires plan otherwise (#1725).
+        // random numbers (#1425), with the others the computer empires plan otherwise (#1725, #2215: two empires of the
+        // first game have a spy defence of more than 400).
         for (const std::string_view id :
              {"fix.leaders.no_offers_to_fallen", "fix.ai.better_shield", "fix.ai.design_rival", "fix.ai.heavy_mount",
-              "fix.ai.settlers_when_behind", "fix.ai.shortage_as_wealth", "fix.ai.spy_groups", "fix.ai.strong_ships"}) {
+              "fix.ai.settlers_when_behind", "fix.ai.shortage_as_wealth", "fix.ai.spy_groups", "fix.ai.spy_targets",
+              "fix.ai.strong_ships"}) {
             INFO(id);
             REQUIRE(std::erase(rules, id) == 1);
         }
