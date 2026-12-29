@@ -287,6 +287,21 @@ TEST_CASE("encyclopedia: the price of a technology is that of whoever sits at th
     CHECK(price().starts_with(points(full)));
     session.seats->window_for = -1;  // two humans at one battle, or nobody
     CHECK(price().starts_with(points(full)));
+    // What each of them has, and nothing about anybody while nobody has sat down (#2418).
+    const auto state_of = [&session](int technology) {
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        const auto at = (*book)->page_of_record(static_cast<std::uint16_t>(technology));
+        REQUIRE(at.has_value());
+        return (*book)->pages[*at].state;
+    };
+    session.seats->window_for = 0;
+    CHECK(state_of(other) == ui::BookState::have);
+    session.seats->window_for = 1;
+    CHECK(state_of(other) != ui::BookState::have);
+    CHECK(state_of(other) != ui::BookState::general);
+    session.seats->window_for = -1;
+    CHECK(state_of(other) == ui::BookState::general);
 }
 
 // Our page about the council names the stars the running game needs, with both ways of the rule (#1430).

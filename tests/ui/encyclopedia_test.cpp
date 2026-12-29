@@ -282,6 +282,7 @@ TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list s
     words.name = 5000;
     CHECK(ui::encyclopedia_layout({1280, 540}, words).list.w < 320);
     CHECK(ui::encyclopedia_layout({640, 480}, words).page.w >= 300);
+    CHECK(ui::encyclopedia_layout({854, 480}, words).side.w >= 200);  // one long name takes no column away
     // Words of a language that need more room go on in a second row, and everything below moves down.
     words.areas.fill(120);
     const ui::EncyclopediaLayout two = ui::encyclopedia_layout({640, 480}, words);
@@ -420,7 +421,29 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
         return lit.contains(at) && lit.h <= ui::kBookRow + 2;
     };
     CHECK(holds({s.layout().list.x + 5, s.layout().list.y + 4}));
-    CHECK(glowing_place(s, kCanvas).w >= s.layout().list.w);
+    // The whole line: from the scroll bar, or from the edge while there is none, to the line before the page.
+    const render::Rect whole = glowing_place(s, kCanvas);
+    CHECK(whole.x == s.layout().panel.list().x);
+    CHECK(whole.x + whole.w == s.layout().page.x - 13);
+    // The keys have their own light: the pointer's goes out, and the first movement brings it back (review of #2417).
+    s.handle(key(ui::Key::down));
+    CHECK(glowing_place(s, kCanvas).w == 0);
+    CHECK(holds({s.layout().list.x + 6, s.layout().list.y + 4}));
+    // A button is held and the mouse goes over the list: letting go there presses no line, so none is lit.
+    ui::InputEvent press;
+    press.button = ui::MouseButton::left;
+    press.type = ui::InputEvent::Type::mouse_down;
+    press.pos = {s.layout().close.x + 5, s.layout().close.y + 5};
+    s.handle(press);
+    point_at(s, {s.layout().list.x + 5, s.layout().list.y + 4});
+    CHECK(glowing_place(s, kCanvas).w == 0);
+    press.type = ui::InputEvent::Type::mouse_up;
+    press.pos = {s.layout().list.x + 5, s.layout().list.y + 4};
+    CHECK(s.handle(press).kind == Kind::stay);
+    CHECK(glowing_place(s, kCanvas).w > 0);
+    // Another window lay over it: where the pointer is now is not known.
+    s.shown_again();
+    CHECK(glowing_place(s, kCanvas).w == 0);
     REQUIRE(s.link_rect(1));
     CHECK(holds({s.link_rect(1)->x + 5, s.link_rect(1)->y + 4}));
     CHECK(holds({s.layout().areas[3].x + 20, s.layout().areas[3].y + 4}));
@@ -447,6 +470,17 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
     CHECK(lit.h <= ui::kTreeLine);
     CHECK(lit.w <= tree.layout().column_width);
     point_at(tree, {second.x, body.y + 4});  // a field has no page
+    CHECK(glowing_place(tree, kCanvas).w == 0);
+    press.type = ui::InputEvent::Type::mouse_down;
+    press.pos = {tree.layout().close.x + 5, tree.layout().close.y + 5};
+    tree.handle(press);
+    point_at(tree, second);
+    CHECK(glowing_place(tree, kCanvas).w == 0);
+    press.type = ui::InputEvent::Type::mouse_up;
+    press.pos = second;
+    tree.handle(press);
+    CHECK(glowing_place(tree, kCanvas).w > 0);
+    tree.shown_again();
     CHECK(glowing_place(tree, kCanvas).w == 0);
 }
 
@@ -528,6 +562,64 @@ TEST_CASE("encyclopedia: what is hidden is in no list, no search and no link, an
     none.handle(key(ui::Key::enter));
     none.handle(key(ui::Key::down));
     CHECK_FALSE(none.page());
+}
+
+TEST_CASE("encyclopedia: what the empire has is brighter than what it lacks, in the list and in the links (#2418)",
+          "[ui][book]") {
+    using State = ui::BookState;
+    // Every letter is one pixel in the colour of the letters.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 7;
+        face.advance.fill(6);
+        for (auto& glyph : face.glyphs) {
+            glyph = {{.x = 2, .y = 3, .slot = 1}};
+        }
+    }
+    auto art = std::make_shared<ui::MetalArt>();
+    art->fonts = std::move(fonts);
+    for (std::uint8_t grey = 0; grey < 64; ++grey) {
+        art->palette[std::size_t{100} + grey] = {grey, grey, grey};
+    }
+    constexpr std::uint8_t kGeneral = 5, kHas = 6, kLacks = 7;
+    art->palette[kGeneral] = {25, 42, 19};
+    art->palette[kHas] = {34, 50, 24};
+    art->palette[kLacks] = {18, 36, 14};
+    auto made = std::make_shared<ui::Book>();
+    const std::array states{State::general, State::general, State::have, State::reachable, State::future};
+    for (std::size_t i = 0; i < states.size(); ++i) {
+        ui::BookPage page;
+        page.name = page.key = "T" + std::to_string(i);
+        page.state = states[i];
+        made->pages.push_back(page);
+        if (i > 0) {
+            made->pages[0].links.push_back({"T", i});
+        }
+    }
+    ui::EncyclopediaScreen s(art, made, Language::english, 0);
+    ui::Surface surface;
+    s.draw(surface);
+    const auto shows = [&surface](const render::Rect& place, std::uint8_t colour) {
+        for (std::int32_t y = place.y; y < place.y + place.h; ++y) {
+            for (std::int32_t x = place.x; x < place.x + place.w; ++x) {
+                if (surface.pixels().at({x, y}) == colour) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    for (std::size_t i = 1; i < states.size(); ++i) {  // the first one is the open page
+        CAPTURE(i);
+        const std::uint8_t wanted = i == 1 ? kGeneral : i == 2 ? kHas : kLacks;
+        const render::Rect& list = s.layout().list;
+        const render::Rect row{list.x, list.y + static_cast<std::int32_t>(i) * ui::kBookRow, list.w, ui::kBookRow};
+        REQUIRE(s.link_rect(i - 1));
+        for (const std::uint8_t colour : {kGeneral, kHas, kLacks}) {
+            CHECK(shows(row, colour) == (colour == wanted));
+            CHECK(shows(*s.link_rect(i - 1), colour) == (colour == wanted));
+        }
+    }
 }
 
 TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
