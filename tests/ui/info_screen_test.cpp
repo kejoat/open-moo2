@@ -497,7 +497,7 @@ TEST_CASE("information screen: the maintenance bars are drawn at their places, t
 
 // The screen itself goes by history_sign_places: all thirteen shapes can be seen; a lit curve's stands at its own end.
 TEST_CASE("information screen: thirteen curves at one spot show thirteen shapes", "[ui][info]") {
-    const ui::AccessSettings before = ui::access_look();
+    const AccessSettings before = ui::access_look();
     ui::set_access_look({.signs = true});
     const auto art = hand_made_art();
     art->fonts = std::make_shared<render::FontSet>();
