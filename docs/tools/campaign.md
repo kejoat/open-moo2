@@ -57,7 +57,7 @@ read. The map needs a number as its `seed`, or the next run has other stars. It 
 usage: openmoo2-tool [--json] campaign stars SAVE [--find NAME] [--language LANGUAGE]
 ```
 
-With `--json`: `stars`, a list of `number`, `name`, `x`, `y`. `--language` is that of the game data the save was made with (names with an umlaut or accent), else English.
+With `--json`: `stars`, a list of `number`, `name`, `x`, `y`. `--language` is that of the game data the save was made with (names with an umlaut or accent); without it what the save says itself (#2149), else English.
 
 ## `campaign format`
 
