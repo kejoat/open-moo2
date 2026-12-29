@@ -481,7 +481,7 @@ TEST_CASE("keys: the page warns of a key that hides a letter of a screen (#1298)
         return ui::hidden_letters(keys, action(id), slot, Language::english);
     };
     CHECK(hidden("fleet_armed", 0, key_of('s')) == Names{"fleets screen"});
-    CHECK(hidden("colonies", 1, key_of('o')) == Names{"goals of a campaign", "list of planets"});
+    CHECK(hidden("colonies", 1, key_of('o')) == Names{"goals of a campaign", "planets list"});
     CHECK(hidden("undo", 0, key_of('d')) == Names{"colonies list", "leaders screen", "races screen"});
     CHECK(hidden("quick_load", 0, key_of('n')) == Names{"main menu", "colonies list", "leaders screen"});
     // The screen still gets the letter alone, or never sees this key.
@@ -504,7 +504,7 @@ TEST_CASE("keys: the page warns of a key that hides a letter of a screen (#1298)
     ui::InputEvent move = click({cell.x + 2, cell.y + 2});
     move.type = ui::InputEvent::Type::mouse_move;
     (void)page.handle(move);
-    CHECK(page.note() == "Used twice, also by: list of planets");
+    CHECK(page.note() == "Used twice, also by: planets list");
 }
 
 TEST_CASE("keys: the mark of the page is always in sight (#1387)", "[ui][keys]") {

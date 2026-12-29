@@ -1612,7 +1612,7 @@
 				"de": "Siedler werden Farmer, wo es Felder gibt"
 			},
 			"sees": {
-				"en": "In the list of colonies you put colonists on the farmers of another colony and are told that nothing grows there, although it has fields.",
+				"en": "In the colonies list you put colonists on the farmers of another colony and are told that nothing grows there, although it has fields.",
 				"de": "In der Kolonieliste setzt du Kolonisten auf die Farmer einer anderen Kolonie und bekommst gesagt, dass dort nichts wächst, obwohl sie Felder hat."
 			},
 			"when": {
@@ -6599,7 +6599,7 @@
 				"de": "Zurückgelegte Kolonisten in der Kolonieliste"
 			},
 			"sees": {
-				"en": "You leave the list of colonies with colonists in hand: they go back to work, but the numbers of the colony and the empire do not count them.",
+				"en": "You leave the colonies list with colonists in hand: they go back to work, but the numbers of the colony and the empire do not count them.",
 				"de": "Du verlässt die Kolonieliste mit Kolonisten in der Hand: Sie arbeiten wieder, aber die Zahlen der Kolonie und des Reiches zählen sie nicht mit."
 			},
 			"when": {
@@ -8065,7 +8065,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Right button after loading the automatic save",
-				"de": "Rechtsklick nach Laden des Autospielstands"
+				"de": "Rechtsklick nach Laden des automatischen Spielstands"
 			},
 			"sees": {
 				"en": "The right mouse button does not turn the ship.",

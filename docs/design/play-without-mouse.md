@@ -230,7 +230,7 @@ Way A of #1970, decided by the owner on 2026-12-28: a light on the field. Remake
 | N, Shift + N | the next tab of the own ship's side and of the target's (they were Tab and Shift + Tab) |
 
 - **It begins on the ship that has its turn,** and Enter does nothing there. So whoever presses once too often gives no order to the next ship.
-- **The words beside the light** say what Enter would do and are worked out from the same place: "fly here: 6 of 11", "fire: 3 weapons reach", "no weapon reaches", "no shot left", "weapons switched off",
+- **The words beside the light** say what Enter would do and are worked out from the same place: "fly here: 6 of 11", "fire: 3 weapons reach", "no weapon reaches", "no shot left", "weapons switched off", "held for one volley",
   "out of reach". A dotted line shows the way of a flight. A weapon counts when it is on, bears, reaches and still has a shot.
 - **What lights up** is what the press is for: the cells the ship would cover, the whole of another ship, the cell of a stack. Over a large ship or a planet an
   arrow goes in one step, for the light looks the same on all its cells.
