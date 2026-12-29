@@ -106,15 +106,19 @@ std::array<int, 2> both_sides(const BattleQuestion& q) {
 }
 
 // What the window of a question names, whatever else he knows: at one computer everybody reads it (#2292).
-save::ToldNow told_by(const BattleQuestion& q) {
+save::ToldNow told_by(const BattleQuestion& q, int empires) {
     using Kind = BattleQuestion::Kind;
     save::ToldNow told;
-    const std::array<int, 2> sides = both_sides(q);
-    const int empires = sim::layout_of(q.tables->players).slots;
-    for (const int side : {sides[0], sides[1], q.kind == Kind::speech ? q.attacker : -1}) {
+    const auto names = [&](int side) {
         if (side >= 0 && side < empires) {
             told.empires |= 1U << static_cast<unsigned>(side);
         }
+    };
+    std::ranges::for_each(both_sides(q), names);
+    names(q.kind == Kind::speech ? q.attacker : -1);
+    if (q.kind == Kind::council) {  // everybody in the chamber
+        std::ranges::for_each(q.council.candidate, names);
+        std::ranges::for_each(q.council.voters, names, &CouncilTold::Voter::empire);
     }
     if (q.kind == Kind::speech && q.attacker >= 0 && q.attacker < empires) {
         told.speaker = static_cast<std::size_t>(q.attacker);
@@ -143,6 +147,10 @@ int answer_of(sim::ColonyPopupButton button, const sim::ColonyChoice& choice) {
 // Whether the answer is one that his window offers: the turn itself takes every number.
 BattleAnswer allowed(const BattleQuestion& q, BattleAnswer answer) {
     using Kind = BattleQuestion::Kind;
+    if (q.kind == Kind::council) {
+        const auto [vote, reaction] = answer;
+        return vote >= 0 && vote <= 2 && (reaction == 0 || reaction == 1) ? answer : kNoBattleAnswer;
+    }
     const sim::EconomyState& st = *q.tables;
     const auto star_of = [&st](int colony) {
         const int planet = colony >= 0 && colony < st.colonies.count() ? st.colonies.i16(colony, 2) : -1;
@@ -713,14 +721,20 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
         q.choice.bombs = -1;  // all have fallen; with 0 his window would have a button for more (#2379)
     }
     const auto person = static_cast<sim::PlayerId>(empire);
-    const auto game = battle_snapshot(session_, q, empire);
+    // The council names nothing of the game but empires, so it goes with the game as it was before the turn; and the
+    // numbers that the questions before have given stay as they are.
+    const bool council = q.kind == BattleQuestion::Kind::council;
+    const auto game = council ? Expected<std::shared_ptr<const save::SaveFile>, std::string>{session_.save}
+                              : battle_snapshot(session_, q, empire);
     if (!game) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, game.error());
         return kNoBattleAnswer;
     }
-    save::PersonNumbers& numbers = session_.person_numbers[person];
-    const auto copy = save::numbered_copy_for(**game, person, session_view_options(session_), session_.journal, numbers,
-                                              "<copy>", told_by(q));
+    save::PersonNumbers unused = council ? session_.person_numbers[person] : save::PersonNumbers{};
+    save::PersonNumbers& numbers = council ? unused : session_.person_numbers[person];
+    const auto copy =
+        save::numbered_copy_for(**game, person, session_view_options(session_), session_.journal, numbers, "<copy>",
+                                told_by(q, sim::layout_for_slots((*game)->players.size()).slots));
     if (!copy) {
         OPENMOO2_LOG_ERROR("app", "a question for empire {} is not asked: {}", empire, copy.error().message);
         return kNoBattleAnswer;
@@ -757,6 +771,7 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
         case Kind::bombing:
             sent->choice = q.choice;
             sent->choice.colony = colony(q.choice.colony);
+            sent->colony_told = colony_told(*q.tables, q.choice);  // how many buildings, not which
             break;
         case Kind::invasion:
             // Not the technologies: the conqueror hears of them in a question of his own. Nor the state of the luck
@@ -767,6 +782,7 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
             sent->replay.attacker = q.replay.attacker;
             sent->replay.defender = q.replay.defender;
             sent->replay.planet = planet(q.replay.planet);
+            sent->ground_told = ground_told(session_, q);
             break;
         case Kind::attacked:
             sent->star = q.star;
@@ -817,11 +833,15 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
             sent->attacker = q.attacker;
             sent->techs = q.techs;
             break;
+        case Kind::council:
+            sent->human = q.human;
+            sent->council = q.council;
+            break;
     }
     OPENMOO2_LOG_DEBUG("app", "question {} of the turn goes to empire {}", static_cast<int>(q.kind), empire);
     const AskPerson asks = chair->second.ask;  // his seat may be taken back while he thinks
     BattleAnswer reply = asks({.question = std::move(sent), .copy = std::move(*bytes)});
-    if (reply.second >= 0) {
+    if (q.kind == Kind::target && reply.second >= 0) {  // a colony
         reply.second = reply.second <= save::kNoRecord
                            ? int{save::colony_of_game(numbers, **game, static_cast<std::uint16_t>(reply.second))
                                      .value_or(save::kNoRecord)}
@@ -984,6 +1004,24 @@ sim::TurnHooks HostTable::hooks(const sim::TurnHooks& here) {
             inner(ts, st, colony, attacker, techs);
         }
     };
+    // The council meets when one person is left, who may sit at another computer (#2388).
+    const auto far_seat = [this](const save::Seat& seat) { return far(seat.empire); };
+    if (here.council_vote || (session_.save && std::ranges::any_of(save::living_seats(*session_.save), far_seat))) {
+        out.council_vote = [this, inner = here.council_vote](const sim::CouncilState& meeting,
+                                                             const sim::CouncilRules& rules) {
+            constexpr int kEliminated = 0x24;
+            const int person = meeting.current;
+            if (!far(person)) {
+                return inner ? inner(meeting, rules) : sim::kCouncilNobody;
+            }
+            if (meeting.players.u8(person, kEliminated) != 0) {
+                return sim::kCouncilNobody;  // his last colony fell in this turn: he has no vote
+            }
+            const auto [vote, answer] =
+                ask(person, {.kind = Kind::council, .human = person, .council = council_told(meeting, rules)});
+            return vote < 0 ? sim::kCouncilNobody : sim::CouncilPlan{.vote = vote, .answer = answer};
+        };
+    }
     return out;
 }
 

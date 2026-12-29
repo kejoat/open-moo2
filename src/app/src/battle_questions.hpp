@@ -5,8 +5,10 @@
 // docs/re/turn-sequence.md section 9 "Dialogs of a human attacker"): whom to attack at a star, what to do with a beaten
 // colony, the bombing that may be stopped, the notice after an invasion, the popup that names an attacker and the
 // report after an auto-resolve battle (#226). The turn waits while one of them is open.
+#include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -19,13 +21,61 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/colony_popup.hpp"
 #include "openmoo2/sim/combat_summary.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 
 namespace openmoo2::app {
+
+// What the box over an enemy colony shows and the copy of a person at another computer does not hold: how many
+// buildings there are, never which ones (#2386).
+struct ColonyTold {
+    int buildings = 0;
+    int shield = -1;                                     // the building number of its best planetary shield, -1 = none
+    int job = 0;                                         // the work of the first colonist
+    bool better_tanks = false, better_infantry = false;  // of the defender
+    friend bool operator==(const ColonyTold&, const ColonyTold&) = default;
+};
+[[nodiscard]] ColonyTold colony_told(const sim::EconomyState& tables, const sim::ColonyChoice& choice);
+// What the box shows. `told`: the tables are those of a copy, and this came with the question.
+[[nodiscard]] sim::ColonyPopupView shown_colony(const sim::EconomyState& tables, const sim::ColonyChoice& choice,
+                                                const sim::BombRecord* record, const std::optional<ColonyTold>& told);
+
+// The same for one side of a ground battle: its officer and its better weapons (#2387).
+struct GroundTold {
+    std::string officer{};  // the name, empty = none
+    bool ship_officer = false;
+    int level = 0;
+    bool better_tanks = false, better_infantry = false;
+    friend bool operator==(const GroundTold&, const GroundTold&) = default;
+};
+
+// The meeting of the council after the others have voted, as its chamber shows it: never why somebody voted so
+// (#2388). The names come with the copy.
+struct CouncilTold {
+    struct Voter {
+        int empire = 0;
+        int votes = 0;  // the weight
+        int vote = 0;   // 0 abstained or has not voted yet, 1 the first candidate, 2 the second
+        friend bool operator==(const Voter&, const Voter&) = default;
+    };
+    std::array<int, 2> candidate{}, candidate_votes{}, tally{};
+    int total = 0;
+    int weight = 0;  // of the person who is asked
+    int stardate = 0;
+    std::vector<Voter> voters{};
+    friend bool operator==(const CouncilTold&, const CouncilTold&) = default;
+};
+[[nodiscard]] CouncilTold council_told(const sim::CouncilState& meeting, const sim::CouncilRules& rules);
+// The meeting again, on the copy that came with it. The luck in it is a number for show: the words of a ceremony are
+// picked with it and nothing else.
+[[nodiscard]] Expected<sim::CouncilState, std::string> council_meeting(const save::SaveFile& copy,
+                                                                       const CouncilTold& told, int human,
+                                                                       const sim::CouncilRules& rules);
 
 // One question of the turn's battle step: the kind and what its window shows.
 struct BattleQuestion {
@@ -41,7 +91,8 @@ struct BattleQuestion {
         film,
         bombed,
         speech,
-        captured
+        captured,
+        council  // only to a person at another computer: at this one the turn waits for the council itself
     };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
@@ -65,10 +116,15 @@ struct BattleQuestion {
     int message = 0;           // speech: why `attacker` attacks the human `defender` (diplomacy message)
     sim::BombRecord record{};  // bombed: what the bombing of `colony` by `attacker` destroyed (#278)
     std::vector<int> techs{};  // captured: the technologies the human `attacker` got with `colony` (#1196)
+    // Only in a question that goes to another computer (door_host.cpp).
+    std::optional<ColonyTold> colony_told{};                 // choice
+    std::optional<std::array<GroundTold, 2>> ground_told{};  // invasion: attacker, defender
+    CouncilTold council{};
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;
-// for `speech` the number of wordings the scene drew with; otherwise the first number is the choice.
+// for `speech` the number of wordings the scene drew with; for `council` (vote, answer to a ruling) as in
+// sim::CouncilPlan; otherwise the first number is the choice.
 using BattleAnswer = std::pair<int, int>;
 inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
 
@@ -109,6 +165,9 @@ struct BombTexts {
 
 // The name in a leader record; empty for a number outside the table.
 [[nodiscard]] std::string leader_name(const sim::RecordTable& leaders, int record);
+
+// What GroundTold has, for both sides of the battle in `q`, read from its tables.
+[[nodiscard]] std::array<GroundTold, 2> ground_told(const Session& session, const BattleQuestion& q);
 
 // The lines of the question before an attack on a partner of a treaty; empty = no treaty, no question.
 struct TreatyTexts {

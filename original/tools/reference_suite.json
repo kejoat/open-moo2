@@ -1885,7 +1885,8 @@
    "tests": [
     "one door: the windows after a turn at another computer*",
     "one door: a present of money is named*",
-    "one door: an empire that asks for an exchange*"
+    "one door: an empire that asks for an exchange*",
+    "one door: the windows of a turn's questions*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

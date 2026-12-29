@@ -234,6 +234,18 @@ app::BattleQuestion full_question(app::BattleQuestion::Kind kind) {
     q.message = 44;
     q.record.fill(6);
     q.techs = {21, 22};
+    q.colony_told =
+        app::ColonyTold{.buildings = 9, .shield = 0x17, .job = 2, .better_tanks = true, .better_infantry = false};
+    q.ground_told = std::array<app::GroundTold, 2>{
+        app::GroundTold{.officer = "Some Officer", .ship_officer = true, .level = 3, .better_infantry = true},
+        app::GroundTold{.better_tanks = true}};
+    q.council = {.candidate = {2, 4},
+                 .candidate_votes = {9, 8},
+                 .tally = {12, 8},
+                 .total = 30,
+                 .weight = 4,
+                 .stardate = 35250,
+                 .voters = {{.empire = 3, .votes = 3, .vote = 1}, {.empire = 1, .votes = 4}}};
     return q;
 }
 
@@ -296,7 +308,7 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     app::CopyMemory memory;
     out.emplace_back(NetKind::answer, made(app::write_answer(full_answer(), memory)));
     out.emplace_back(NetKind::answer, made(app::write_answer({.number = 5}, memory)));
-    for (int kind = 0; kind <= static_cast<int>(app::BattleQuestion::Kind::captured); ++kind) {
+    for (int kind = 0; kind <= static_cast<int>(app::BattleQuestion::Kind::council); ++kind) {
         auto q = std::make_shared<app::BattleQuestion>(full_question(static_cast<app::BattleQuestion::Kind>(kind)));
         app::CopyMemory own_memory;
         out.emplace_back(
@@ -472,7 +484,7 @@ TEST_CASE("network messages: a box of the turn is numbers and names, never a sen
 // A question is sent field by field: what its window does not show stays at home, whatever stands in it.
 TEST_CASE("network messages: a question has what its window shows and nothing else (#1971)", "[app][net]") {
     using Kind = app::BattleQuestion::Kind;
-    for (int n = 0; n <= static_cast<int>(Kind::captured); ++n) {
+    for (int n = 0; n <= static_cast<int>(Kind::council); ++n) {
         const auto kind = static_cast<Kind>(n);
         INFO("kind " << n);
         const auto q = std::make_shared<app::BattleQuestion>(full_question(kind));
@@ -514,6 +526,9 @@ TEST_CASE("network messages: a question has what its window shows and nothing el
               (kind == Kind::report ? q->summary.attacker_start : none.summary.attacker_start));
         CHECK(got.summary.flags_end == (kind == Kind::report ? 1 : 0));
         CHECK(got.summary.extra_alive == (kind != Kind::report));
+        CHECK(got.colony_told == (choice ? q->colony_told : none.colony_told));
+        CHECK(got.ground_told == (kind == Kind::invasion ? q->ground_told : none.ground_told));
+        CHECK(got.council == (kind == Kind::council ? q->council : none.council));
     }
 }
 

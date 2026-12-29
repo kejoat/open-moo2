@@ -473,6 +473,43 @@ void choice_fields(Wire& w, Ref<Wire, sim::ColonyChoice> c) {
 }
 
 template <class Wire>
+void colony_told_fields(Wire& w, Ref<Wire, ColonyTold> t) {
+    w.whole(t.buildings, 0, 255, "number of buildings");
+    w.whole(t.shield, kNone, 255, "shield");
+    w.whole(t.job, 0, 3, "work");
+    w.flag(t.better_tanks, "better tanks");
+    w.flag(t.better_infantry, "better infantry");
+}
+
+template <class Wire>
+void ground_told_fields(Wire& w, Ref<Wire, GroundTold> t) {
+    w.words(t.officer, kMostName, "officer");
+    w.flag(t.ship_officer, "officer of a ship");
+    w.whole(t.level, 0, 255, "level of the officer");
+    w.flag(t.better_tanks, "better tanks");
+    w.flag(t.better_infantry, "better infantry");
+}
+
+// The weights and sums of the council are numbers of 16 bits.
+template <class Wire>
+void council_fields(Wire& w, Ref<Wire, CouncilTold> c) {
+    constexpr std::int64_t kMostVotes = 0x7FFF;
+    for (std::size_t n = 0; n < c.candidate.size(); ++n) {
+        w.whole(c.candidate[n], 0, kMostEmpire, "candidate");
+        w.whole(c.candidate_votes[n], 0, kMostVotes, "votes of the candidate");
+        w.whole(c.tally[n], 0, kMostVotes, "votes counted");
+    }
+    w.whole(c.total, 0, kMostVotes, "votes");
+    w.whole(c.weight, 0, kMostVotes, "own votes");
+    w.whole(c.stardate, 0, kIntMax, "date");
+    w.list(c.voters, sim::kMostEmpires, "voters", [](Wire& in, Ref<Wire, CouncilTold::Voter> v) {
+        in.whole(v.empire, 0, kMostEmpire, "voter");
+        in.whole(v.votes, 0, kMostVotes, "votes of the voter");
+        in.whole(v.vote, 0, 2, "vote");
+    });
+}
+
+template <class Wire>
 void summary_fields(Wire& w, Ref<Wire, sim::CombatSummary> s) {
     link(w, s.attacker, kMostSide, "attacker");
     link(w, s.defender, kMostSide, "defender");
@@ -500,7 +537,7 @@ void summary_fields(Wire& w, Ref<Wire, sim::CombatSummary> s) {
 template <class Wire>
 void question_fields(Wire& w, Ref<Wire, BattleQuestion> q) {
     using Kind = BattleQuestion::Kind;
-    w.choice(q.kind, Kind::captured, "kind of the question");
+    w.choice(q.kind, Kind::council, "kind of the question");
     w.flag(q.told, "told");
     switch (q.kind) {
         case Kind::target:
@@ -514,6 +551,7 @@ void question_fields(Wire& w, Ref<Wire, BattleQuestion> q) {
         case Kind::choice:
         case Kind::bombing:
             choice_fields(w, q.choice);
+            w.maybe(q.colony_told, "colony", [](Wire& in, Ref<Wire, ColonyTold> t) { colony_told_fields(in, t); });
             break;
         case Kind::invasion:
             link(w, q.colony, kMostColony, "colony");
@@ -522,6 +560,11 @@ void question_fields(Wire& w, Ref<Wire, BattleQuestion> q) {
             w.block(q.replay.attacker, "troops of the attacker");
             w.block(q.replay.defender, "troops of the defender");
             link(w, q.replay.planet, kMostPlanet, "planet");
+            w.maybe(q.ground_told, "sides", [](Wire& in, Ref<Wire, std::array<GroundTold, 2>> sides) {
+                for (auto& side : sides) {
+                    ground_told_fields(in, side);
+                }
+            });
             break;
         case Kind::attacked:
             link(w, q.star, kMostStar, "star");
@@ -555,6 +598,10 @@ void question_fields(Wire& w, Ref<Wire, BattleQuestion> q) {
             link(w, q.colony, kMostColony, "colony");
             link(w, q.attacker, kMostSide, "attacker");
             tech_ints(w, q.techs, "technologies");
+            break;
+        case Kind::council:
+            link(w, q.human, kMostEmpire, "human");
+            council_fields(w, q.council);
             break;
     }
 }
