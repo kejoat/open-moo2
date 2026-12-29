@@ -272,10 +272,8 @@ void mark_reference(const InfoArt& art, const InfoState& state, MarkFields& out)
     if (open_topic(art, state) != nullptr) {
         return;
     }
-    const auto line = [&out](const render::Rect& field, std::int64_t name) {
-        out.add(field, name);
-        out.lit_rows.push_back(field);
-    };
+    constexpr std::int32_t kLettersUp = 2;  // the names stand above the middle of their fields
+    const auto line = [&out](const render::Rect& field, std::int64_t name) { out.add_line(field, name, kLettersUp); };
     const InfoPlaces& places = state.places;
     if (const InfoReference::Category* category = open_category(art, state)) {
         if (category->entries.empty()) {

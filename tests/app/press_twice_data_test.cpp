@@ -37,6 +37,7 @@
 
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
+#include "keep_picture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -862,6 +863,48 @@ void play_turn(World& w, const Listed& listed) {
     }
 }
 
+// The letters of a line stand in the middle of its light (#2432): most are as high as a capital, and the tails of some
+// reach a little lower. A line with room for a second row of words is left out.
+void check_letters(const render::Framebuffer8& plain, const formats::Vga6Palette& colours, const render::Rect& row) {
+    constexpr std::int32_t kOneRow = 26, kOff = 2;
+    if (row.h > kOneRow) {
+        return;
+    }
+    const auto brightness = [&](std::int32_t x, std::int32_t y) {
+        const formats::Vga6& c = colours.at(plain.at({x, y}));
+        return int{c.r} + int{c.g} + int{c.b};
+    };
+    std::vector<int> all;
+    for (std::int32_t y = row.y; y < row.y + row.h; ++y) {
+        for (std::int32_t x = row.x; x < row.x + row.w; ++x) {
+            all.push_back(brightness(x, y));
+        }
+    }
+    std::ranges::sort(all);
+    const int ground = all[all.size() / 2];
+    const int most = all[all.size() - 1 - all.size() / 200];
+    constexpr int kSeen = 15;
+    if (most - ground < kSeen) {
+        return;  // an empty line
+    }
+    std::int32_t first = -1;
+    std::int32_t last = -1;
+    for (std::int32_t y = row.y; y < row.y + row.h; ++y) {
+        int strong = 0;
+        for (std::int32_t x = row.x; x < row.x + row.w; ++x) {
+            strong += (brightness(x, y) - ground) * 5 > (most - ground) * 3 ? 1 : 0;
+        }
+        if (strong >= 3) {
+            first = first < 0 ? y - row.y : first;
+            last = y - row.y;
+        }
+    }
+    const std::int32_t below = row.h - 1 - last;
+    INFO("letters: " << first << " rows of light above them, " << below << " below");
+    CHECK(below - first <= kOff);
+    CHECK(first - below <= kOff + 1);
+}
+
 // The line the mark stands on now: lit from edge to edge and nothing beside it. A place with a part of its own lights
 // that part alone (a leader's skill on his panel, #1872).
 void check_line(World& w, bool open_ground) {
@@ -906,6 +949,9 @@ void check_line(World& w, bool open_ground) {
     }
     CHECK(beside == 0);
     CHECK(dark * 4 <= row.w * row.h);  // beside bright letters and pictures little stays as it was
+    if (own == fields.parts.end()) {
+        check_letters(plain, colours, row);
+    }
     if (open_ground) {
         return;
     }
@@ -1172,5 +1218,253 @@ TEST_CASE("press twice: F3 with colonists in hand puts them back and opens the p
             CHECK(w.stack.size() == 2);
         }
         CHECK(found);
+    }
+}
+
+namespace {
+
+// The smallest rectangle round the dots that were given.
+struct Bounds {
+    std::int32_t x1 = 1'000'000, y1 = 1'000'000, x2 = -1, y2 = -1;
+    void add(render::Point p) {
+        x1 = std::min(x1, p.x);
+        y1 = std::min(y1, p.y);
+        x2 = std::max(x2, p.x);
+        y2 = std::max(y2, p.y);
+    }
+    void add(const render::Rect& r) {
+        add(render::Point{r.x, r.y});
+        add(render::Point{r.x + r.w - 1, r.y + r.h - 1});
+    }
+    [[nodiscard]] render::Rect rect() const {
+        return x2 < 0 ? render::Rect{} : render::Rect{x1, y1, x2 - x1 + 1, y2 - y1 + 1};
+    }
+};
+
+// The part of the picture the light of place `i` covers, in the window's own dots.
+render::Rect lit_area(const ui::MarkFields& fields, std::size_t i) {
+    Bounds out;
+    for (const ui::LitPart& part : fields.parts) {
+        if (part.place == i) {
+            out.add(part.area);
+        }
+    }
+    return out.x2 < 0 ? fields.row_of(fields.places[i]) : out.rect();
+}
+
+std::string words(const render::Rect& r) {
+    return std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h);
+}
+
+// What changes in the picture when the button at `at` is held down: the button as it is painted. Rows and columns in
+// which only single dots change (a gleam on a neighbour) do not count.
+render::Rect painted_button(const ui::Screen& top, const render::Framebuffer8& plain, render::Point at) {
+    for (const ui::HeldButton& b : top.held_buttons()) {
+        if (!b.field.contains(at)) {
+            continue;
+        }
+        if (b.picture == nullptr || b.on_boxes || top.on_boxes()) {
+            return {};
+        }
+        render::Framebuffer8 down = plain;
+        render::draw_sprite(down, *b.picture, top.in_picture(b.at), nullptr);
+        std::vector<std::int32_t> columns(static_cast<std::size_t>(plain.width()));
+        std::vector<std::int32_t> rows(static_cast<std::size_t>(plain.height()));
+        for (std::int32_t y = 0; y < plain.height(); ++y) {
+            for (std::int32_t x = 0; x < plain.width(); ++x) {
+                if (down.at({x, y}) != plain.at({x, y})) {
+                    ++columns[static_cast<std::size_t>(x)];
+                    ++rows[static_cast<std::size_t>(y)];
+                }
+            }
+        }
+        // The stretch round the button in which at least a sixth as much changes as in its fullest row or column.
+        const auto stretch = [](const std::vector<std::int32_t>& counts) {
+            const std::int32_t least = std::max(*std::ranges::max_element(counts) / 6, 1);
+            std::int32_t from = -1;
+            std::int32_t to = -1;
+            for (std::size_t i = 0; i < counts.size(); ++i) {
+                if (counts[i] >= least) {
+                    from = from < 0 ? static_cast<std::int32_t>(i) : from;
+                    to = static_cast<std::int32_t>(i);
+                }
+            }
+            return std::pair{from, to - from + 1};
+        };
+        const auto [x, w] = stretch(columns);
+        const auto [y, h] = stretch(rows);
+        return x < 0 ? render::Rect{} : render::Rect{x, y, w, h};
+    }
+    return {};
+}
+
+// Writes the picture of a window and where its lights are, for looking at them (OPENMOO2_MARK_PICTURES).
+void keep_marks(const fs::path& folder, const std::string& file, const render::Framebuffer8& plain,
+                const formats::Vga6Palette& colours, const std::string& lines) {
+    test::keep_picture(folder / (file + ".ppm"), plain, colours);
+    std::ofstream(folder / "places.txt", std::ios::app) << "== " << file << " | " << lines;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "mark light: in every window it covers the painted button, with equal room on both sides (needs MOO2_LBX_DIR)",
+    "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string battles = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    const std::string councils = content::environment_variable("OPENMOO2_COUNCIL_TURN_CASES");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    const std::string pictures = content::environment_variable("OPENMOO2_MARK_PICTURES");
+    if (dir.empty() || battles.empty() || councils.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_BATTLE_SAVE_CASES, _COUNCIL_TURN_CASES or _TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    Files files{.data = dir,
+                .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                .battles = test::read_cases(content::from_utf8(battles)),
+                .councils = test::read_cases(content::from_utf8(councils)),
+                .reports = read_reports(content::from_utf8(reports)),
+                .folder = test::unique_root("openmoo2-mark-places"),
+                .filled_lists = true};
+    for (test::Case& c : files.councils) {  // its clicks come after TURN
+        c.start = std::exchange(c.clicks, {});
+    }
+    fs::create_directories(files.folder);
+    // A game with ships that can be refitted.
+    const std::size_t refits = files.battles.size();
+    files.battles.push_back(
+        {.save = content::from_utf8(reports).parent_path().parent_path() / "ui-build" / "files" / "e6b0c267-tac.GAM",
+         .start = {},
+         .clicks = {}});
+    std::deque<Way> open{
+        {.start = Start::menu}, {.start = Start::map, .number = 1}, {.start = Start::windows, .number = 1}};
+    for (std::size_t n = 0; n < refits; ++n) {
+        open.push_back({.start = Start::turn, .number = n});
+    }
+    open.push_back({.start = Start::council});
+    for (std::size_t n = 0; n < files.reports.size(); ++n) {
+        open.push_back({.start = Start::report, .number = n});
+    }
+    for (const Listed& l : windows_with_lists()) {
+        if (l.start != Start::report && !l.after_turn && !l.deep) {
+            open.push_back({.start = l.start, .number = l.start == Start::map ? 1U : 0U, .steps = steps_of(l.way)});
+        }
+    }
+    open.push_back({.start = Start::map, .number = refits, .steps = steps_of("c=((=r")});
+    open.push_back({.start = Start::map, .number = refits, .steps = steps_of("c=((=r=")});
+    constexpr std::size_t kInfoPages = 5;
+    for (std::size_t page = 0; page < kInfoPages; ++page) {
+        open.push_back({.start = Start::map, .number = 1, .steps = {{.letter = 'i'}, {.place = page}}});
+    }
+    std::set<std::string> known;
+    std::set<std::string> queued;
+    std::set<std::string> measured;
+    int kept = 0;
+    while (!open.empty()) {
+        const Way way = open.front();
+        open.pop_front();
+        World w(files, way);
+        if (w.stack.finished()) {
+            continue;
+        }
+        const std::string name{w.stack.top()->name()};
+        const std::size_t count = w.stack.top()->mark_fields().places.size();
+        // The pages of one window differ in their places.
+        const std::string here = sight(w.stack) + (name == "info" ? std::to_string(count) : "");
+        if (!known.insert(here).second) {
+            continue;
+        }
+        if (way.steps.size() < 6) {
+            std::vector<Step> steps = own_keys(name);
+            if (count > 0 && !w.stack.top()->takes_text()) {
+                std::erase_if(steps, [](const Step& s) {
+                    return !s.click && s.letter == 0 && s.number == 0 && s.key != Key::escape;
+                });
+                for (const std::size_t place : some_places(count)) {
+                    steps.push_back({.place = place});
+                }
+            }
+            for (const Step& step : steps) {
+                Way next = way;
+                next.steps.push_back(step);
+                World other(files, next);
+                if (!other.stack.finished() && queued.insert(sight(other.stack)).second) {
+                    open.push_back(next);
+                }
+            }
+        }
+        // The original's size, a screen of 21:9 (5120x2160), and the same with smaller dots.
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 540}, render::Size{1708, 720}}) {
+            w.stack.set_canvas(canvas);
+            w.run(kSettle);
+            if (w.stack.finished()) {
+                break;
+            }
+            const ui::Screen& top = *w.stack.top();
+            const ui::MarkFields fields = top.mark_fields();
+            formats::Vga6Palette colours{};
+            const render::Framebuffer8 plain = picture_of(w, false, &colours);
+            std::ostringstream lines;
+            lines << here << "\n";
+            for (std::size_t i = 0; i < fields.places.size(); ++i) {
+                const render::Rect& p = fields.places[i];
+                const render::Rect lit = top.in_picture(lit_area(fields, i));
+                const bool row = std::ranges::find(fields.lit_rows, fields.row_of(p)) != fields.lit_rows.end();
+                const bool part = std::ranges::find(fields.parts, i, &ui::LitPart::place) != fields.parts.end();
+                const render::Rect button = painted_button(top, plain, {p.x + p.w / 2, p.y + p.h / 2});
+                lines << i
+                      << (row    ? " row "
+                          : part ? " part "
+                                 : " place ")
+                      << words(lit) << " click " << words(top.in_picture(p)) << " button " << words(button) << "\n";
+                // The choice of the race lights its words itself, a switch of a new game lights up with its words.
+                if (button.empty() || row || fields.own_light || (name == "new-game-options" && part)) {
+                    continue;
+                }
+                measured.insert(name);
+                const std::int32_t left = button.x - lit.x;
+                const std::int32_t right = lit.x + lit.w - button.x - button.w;
+                const std::int32_t above = button.y - lit.y;
+                const std::int32_t below = lit.y + lit.h - button.y - button.h;
+                INFO("window " << here << ", canvas " << canvas.w << ", place " << i << ", light " << words(lit)
+                               << ", button " << words(button));
+                constexpr std::int32_t kInside = 4, kRound = 6, kUneven = 4;
+                CHECK(std::min({left, right, above, below}) >= -kInside);
+                CHECK(std::max({left, right, above, below}) <= kRound);
+                CHECK(std::abs(left - right) <= kUneven);
+                CHECK(std::abs(above - below) <= kUneven);
+            }
+            if (name == "galaxy-map") {  // GAME: as much of its dark plate on both sides of the word
+                const render::Rect plate = lit_area(fields, 0);
+                Bounds word;
+                for (std::int32_t y = plate.y; y < plate.y + plate.h; ++y) {
+                    for (std::int32_t x = plate.x; x < plate.x + plate.w; ++x) {
+                        constexpr int kLetters = 20;
+                        if (colours.at(plain.at({x, y})).g >= kLetters) {
+                            word.add(render::Point{x, y});
+                        }
+                    }
+                }
+                CAPTURE(canvas.w, words(plate), words(word.rect()));
+                CHECK(word.x1 > plate.x);
+                CHECK(word.x1 - plate.x == plate.x + plate.w - 1 - word.x2);
+            }
+            if (!pictures.empty()) {
+                if (fields.places.empty() && fields.chosen) {
+                    lines << "0 chosen " << words(top.in_picture(fields.row_of(*fields.chosen))) << " click "
+                          << words(top.in_picture(*fields.chosen)) << " button 0,0,0,0\n";
+                }
+                keep_marks(content::from_utf8(pictures),
+                           std::to_string(++kept) + "-" + name + "-" + std::to_string(canvas.w), plain, colours,
+                           lines.str());
+            }
+        }
+    }
+    // A window that is lost is named.
+    for (const char* name : {"build", "colonies-list", "fleet-panel", "fleets", "galaxy-map", "info", "leader-offer",
+                             "leaders", "planets-list", "report", "ship-design", "tactical"}) {
+        INFO(name);
+        CHECK(measured.contains(name));
     }
 }
