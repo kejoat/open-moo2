@@ -30,6 +30,7 @@ This document holds the rule, the way of measuring and what was looked at withou
 | `basis` | how many games or battles, and which |
 | `issues` | the issues that hold the measurement |
 | `coming`, `title` | only for a decided switch that is not in the program yet; both go when it is there |
+| `title`, `recommended` | stay for a choice (`opt.*`) that stands in the register's `no_repair` list and has no entry: its name and default |
 
 4. **Details of the switch** (`rule_options.cpp`, English and German): one sentence that says it, where the effect is felt by players. Six lines are the most; look at a picture.
 5. `py -3 -I scripts/ci/check_balance.py` must end with `0 fault(s)`.
