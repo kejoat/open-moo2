@@ -133,7 +133,7 @@ void release_held_interdiction(TurnState& ts, const TurnRules& rules, int c) {
         const RecordTable as_it_was = ts.ships;
         {
             const EconomyLoan loan(ts);
-            fleet_etas(ts, ts.economy_shell, rules, owner);
+            fleet_etas(ts, ts.economy_shell, rules, owner, true);  // as the sale itself counts them
         }
         std::vector<int> out;
         for (int i = 0; i < ts.num_ships; ++i) {

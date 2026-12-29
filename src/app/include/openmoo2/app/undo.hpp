@@ -76,6 +76,19 @@ enum class UndoWhat : std::uint8_t {
 // empire can give more orders than this in a turn; the message then says so.
 inline constexpr std::size_t kUndoSteps = 200;
 
+// How often what the program did by itself is made once more after an undo (UndoHistory::absorb).
+enum class UndoOwn : std::uint8_t {
+    each,            // everything of this kind is made once more
+    largest_design,  // only the last one counts: it takes the place of the one before (#2137)
+    mark,            // of the same mark of a screen (`number`) only the last one counts (#2268)
+    empty_list,      // of filling the empty build list of the same colony (`number`) the first one, at its place
+};
+struct UndoSame {
+    UndoOwn own = UndoOwn::each;
+    std::uint64_t number = 0;
+    friend bool operator==(const UndoSame&, const UndoSame&) = default;
+};
+
 // The orders of this turn that can be taken back (#302).
 class UndoHistory {
 public:
@@ -91,17 +104,8 @@ public:
     // screen): it joins the step before. Call observe() before the change and this after it. `again` makes the change
     // once more after that step was taken back, where it still applies: only the player's order goes back.
     using Again = std::function<void(Session&)>;
-    enum class Own : std::uint8_t {
-        each,            // everything of this kind is made once more
-        largest_design,  // only the last one counts: it takes the place of the one before (#2137)
-        mark,            // of the same mark of a screen (`number`) only the last one counts (#2268)
-        empty_list,      // of filling the empty build list of the same colony (`number`) the first one, at its place
-    };
-    struct Same {
-        Own own = Own::each;
-        std::uint64_t number = 0;
-        friend bool operator==(const Same&, const Same&) = default;
-    };
+    using Own = UndoOwn;
+    using Same = UndoSame;
     void absorb(const Session& session, Again again = {}, Same same = {});
     // Puts back the game as before the last step; nullopt = there is none.
     std::optional<UndoWhat> take_back(Session& session);
