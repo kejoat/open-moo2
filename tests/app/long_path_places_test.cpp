@@ -19,6 +19,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/long_path.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 
 namespace openmoo2 {
 namespace {
@@ -151,6 +152,53 @@ TEST_CASE("long paths: a copy that can never be made is not called impossible no
     session.language = Language::german;
     CHECK(says(app::kept_question(session, 3), "zu lang"));
     CHECK_FALSE(says(app::kept_question(session, 3), "gerade"));
+}
+
+TEST_CASE("long paths: a save is not called damaged for its companion's path, at --load (#2150)", "[app][long-path]") {
+    const fs::path root = test::unique_root("openmoo2-places-load");
+    const std::size_t have = root.native().size() + 1;
+    if (have >= 200) {
+        SKIP("the temporary folder is too deep for this case");
+    }
+    fs::create_directories(root);
+    const fs::path file = root / (std::string(255 - have - 4, 'a') + ".GAM");  // its companion has 264 letters
+    std::ofstream(file) << "a save";
+    std::ofstream(test::past_the_limit(save::sidecar_path(file))) << "its companion";
+    const LongPathsAssumedOff off;
+    app::Options options;
+    options.load = content::to_utf8(file);
+    app::Session session;
+    const auto map = app::open_galaxy_map(options, session);
+    REQUIRE_FALSE(map.has_value());
+    CHECK(says(map.error(), "The path of the companion file of aaa"));
+    CHECK_FALSE(says(map.error(), "damaged"));
+    fs::remove_all(test::past_the_limit(root));
+}
+
+TEST_CASE("long paths: what quick load says about a companion's path (#2150)", "[app][long-path][classic]") {
+    app::Session session;
+    session.game_mode = save::SidecarMode::classic;
+    session.program_mode = save::SidecarMode::modern;  // an original game in the Remake: its quick save is a .GAM
+    const auto code = save::SaveErrorCode::path_too_long;
+    CHECK(says(app::refused_load_text(session, "QUICKSAVE.GAM", code),
+               "The path of the companion file of QUICKSAVE.GAM is too long"));
+    CHECK(app::refused_load_text(session, "QUICKSAVE.GAM", save::SaveErrorCode::newer_program).empty());
+    session.program_mode = save::SidecarMode::classic;  // keeps its sentence
+    CHECK(app::refused_load_text(session, "QUICKSAVE.GAM", code).empty());
+}
+
+TEST_CASE("long paths: the question at Continue names the companion's path (#2150)", "[app][long-path]") {
+    app::Session session;
+    app::ContinueGame found;
+    found.instead_of.emplace();
+    found.instead_of->file = "SAVE10.GAM";
+    found.instead_of->trouble = app::SaveTrouble::too_long;
+    found.slot.file = "CLOSED.omsave";
+    const std::string english = app::older_game_question(session, found);
+    CHECK(says(english, "The path of the companion file of SAVE10.GAM is too long"));
+    CHECK_FALSE(says(english, "damaged"));
+    session.language = Language::german;
+    CHECK(says(app::older_game_question(session, found), "Der Pfad der Begleitdatei von SAVE10.GAM ist zu lang"));
 }
 
 }  // namespace
