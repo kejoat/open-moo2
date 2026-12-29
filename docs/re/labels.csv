@@ -1899,7 +1899,7 @@ address,name,comment
 0x000b771d,ground_slots_free,"code: (side=EAX) -> u16; free unit records of the side (40 of 25 bytes at 0x196B94 + 1000 * side). Ported; verified by 112 captures (#229)."
 0x000b774d,ground_top_line_y,"code: () -> s16; y limit of the troops by top line 0..3: 461, 430, 404, 381. Ported; verified by 112 captures (#229)."
 0x000b776d,ground_top_line_x,"code: (side=EAX) -> s16; x limit by side: 242, 391. Ported; verified by 112 captures (#229)."
-0x000b77a6,ground_top_line_calc,"code: () -> void; the top line from the colony's building cells: 1 for cells 0, 1, 6, 7; 2 for cells 2, 8, 12, 13, 14; else 3. Static (#229)."
+0x000b77a6,ground_top_line_calc,"code: () -> void; the top line from the colony's building cells: 1 for cells 0, 1, 6, 7; 2 for cells 2, 8, 12, 13, 14; else 3. Lines 1 and 3 verified 2026-12-28 (#2142), 2 static (#229)."
 0x000b7825,ground_start_troops,"code: () -> void; clears both unit arrays and makes up to 10 starting units per side, then sorts them. Ported; verified by 112 captures (#229)."
 0x000b78be,ground_find_unshot_target,"code: (side=EAX) -> unit ptr or 0; first record in state 5 or 1 nobody targets. Ported; verified by 112 captures (#229)."
 0x000b7908,ground_find_firing_partner,"code: (side, state, flag) -> unit ptr; the record with the lowest frame in a state. Ported; verified by 112 captures (#229)."

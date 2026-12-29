@@ -304,7 +304,7 @@ original does not make new tables when it opens this screen. The landscape is dr
 - opened from the colony screen: the tables of the colony palette;
 - opened from the colonies list: the tables of that list's palette (`COLSUM.LBX` 0);
 - back from the design screen: the tables of the colony palette, whoever opened this screen first: coming from there the original fades out, loads the colony's colours and makes new tables (0xC5C85, 0xBF55A;
-  @@SEEN@@, #2127);
+  *verified* 2026-12-29: six visits, English, French, Italian and Spanish data, 0 pixels differ, #2127);
 - after any window stood over the screen (question, notice, REFIT popup) the landscape is drawn again, now with the tables of the **build
   frame's own palette** (`COLBLDG.LBX` 0). Behind the REFIT popups this is seen already while they are open.
 
