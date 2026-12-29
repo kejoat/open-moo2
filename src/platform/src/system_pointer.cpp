@@ -38,19 +38,23 @@ std::int32_t asked_side() {
 
 }  // namespace
 
-std::int32_t chosen_pointer_side() {
+PointerSide chosen_pointer_side() {
 #if defined(_WIN32)
     constexpr std::int32_t kUsual = 32;
+    const bool real_pixels = false;
 #else
     constexpr std::int32_t kUsual = 24;
+    const char* const driver = SDL_GetCurrentVideoDriver();
+    const bool real_pixels = driver != nullptr && SDL_strcmp(driver, "x11") == 0;
 #endif
-    static const std::int32_t side = [] {
+    static const PointerSide known = [&] {
         const std::int32_t asked = asked_side();
-        const std::int32_t out = asked > 0 ? std::clamp(asked, 16, 256) : kUsual;
-        OPENMOO2_LOG_DEBUG("platform", "the system's pointer has a side of {} (it says {})", out, asked);
+        const PointerSide out{asked > 0 ? std::clamp(asked, 16, 256) : kUsual, asked <= 0 || !real_pixels};
+        OPENMOO2_LOG_DEBUG("platform", "the system's pointer has a side of {} (it says {}), scaled {}", out.side, asked,
+                           out.scaled);
         return out;
     }();
-    return side;
+    return known;
 }
 
 }  // namespace openmoo2::platform::detail

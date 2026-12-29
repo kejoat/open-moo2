@@ -147,5 +147,9 @@ at every size of the window, because a screen gets positions in pixels of its pi
 - **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. With any other value than 100 the window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
   (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels. With 100 nothing is set, the player keeps the arrow of their system.
-- Tooltips begin lower under a larger pointer. The import screen of the first start, before there are settings, has the system's arrow.
+- **Limits:** whose system pointer is larger than 256 pixels already gets one of that size for every value above 100. On X11 `XCURSOR_SIZE` counts real pixels and is not
+  scaled again (from the documentation of its library, not tried). On Wayland the desktop may have a size of its own that only its settings know; we read `XCURSOR_SIZE` alone, so there our
+  arrow can start from a smaller size than the system's.
+- The races screen draws the question at the pointer itself and does so in the chosen size; spies and colonists that hang at the pointer are no pointers and keep theirs.
+- Tooltips begin lower under a larger pointer, by what the original's 24 rows grow. The import screen of the first start, before there are settings, has the system's arrow.
 - New designs (#2426): a picture with a point that clicks goes to `set_pointer_picture`; `app::PointerSize` decides when it has to be made anew.

@@ -95,6 +95,7 @@ struct CarriedSpies {
 struct RacesState {
     std::optional<CarriedSpies> carried{};
     render::Point pointer{-1, -1};
+    int pointer_size = 100;   // of the question a lit button hangs there, in percent (#2425)
     int pulse = 0;            // step of the colour of the frames that follow the pointer
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     std::size_t page = 0;     // of the listed empires, seven on each

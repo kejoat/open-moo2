@@ -179,11 +179,11 @@ TEST_CASE("pointer size: a tooltip begins under a larger pointer (#2425)", "[ui]
     const render::Rect usual = ui::hint_rect(text, at, screen);
     CHECK(ui::hint_rect(text, at, screen, 100) == usual);
     CHECK(ui::hint_rect(text, at, screen, 75) == usual);
-    CHECK(ui::hint_rect(text, at, screen, 300).y == at.y + 3 * (usual.y - at.y));
+    CHECK(ui::hint_rect(text, at, screen, 300).y == at.y + 62);
     for (const int pointer : {100, 200, 400}) {
         const ui::HintPlace p = ui::tooltip_place(text, at, {}, screen, 2, pointer);
         CHECK(p.factor == 2);
         CHECK_FALSE(p.box.contains(at));
-        CHECK((p.box.y >= at.y + 14 * pointer / 100 || p.box.y + p.box.h <= at.y));
+        CHECK((p.box.y >= at.y + 14 + 24 * (pointer - 100) / 100 || p.box.y + p.box.h <= at.y));
     }
 }
