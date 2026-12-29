@@ -227,7 +227,7 @@ list of fleet icons and the picture were read.
 |---|---|---|
 | owner of a star (+0x14: colour of its name, and whether an unexplored star has a name at all) | as noted near the end of the turn's calculation, **before the contacts are worked out** (step 41) | an empire met in this turn: its stars (2, 3, 5 and 5 of them in four games) stay without its colour behind every window, also behind full screens between them, and all change at once on the free map |
 | fleets | the icon list of the same moment, **before the turn's research** (step 31) | a better scanner learnt in this turn: 6 icons behind every window, 7 on the free map (the seventh a foreign fleet the new scanner reaches) |
-| a leader hired in a window who knows the whole galaxy | no star changes its colour until the free map | six stars; behind the summary that followed two of them could be seen, still grey. This was the report of #1780 |
+| a leader hired in a window who knows the whole galaxy | a star of **one** empire gets its colour on the free map only; a name shared by **several** empires has all their colours at once, whatever the noted owner says; a star without a name so far has it at once in brackets (*static*) | six stars; behind the summary that followed two of them could be seen, still grey (the report of #1780). With a colony of a second empire put to one of the two while the offer was open, its name had two colours behind that summary, the other one stayed grey |
 | lines and "eta" of fleets under way | none | 2026-12-27, #1763 and #1780, also in recorded games: behind the windows of the battles ("attacks", the report "Combat at") and behind the summary. The windows lie on the map as 0x84e9d draws it (background and the layers of the measuring map, 0x8440e: no lines; *static*) |
 | date, star pictures, numbers of the panel, explored stars | those of the new turn (the new ships' command points excepted, [`turn-reports.md`](turn-reports.md)) | the same pictures; the star reached in the turn was marked explored behind its first window |
 
@@ -236,7 +236,9 @@ without supply); later only when a ship is sold in a deficit (step 31) and when 
 notes owners and fleets again (0x8A503, 0xA0305). In between they are noted anew
 - when a ship has settled at a star asked about in a window (0xFDB01);
 - when a window has led to a colony's own screen or the landing scene and another kind of window follows;
-- when the last thing shown in the battles was the ground combat screen (flag 0x191F39, cleared by the next picture of the map);
+- when the ground combat screen was shown in the battles and the map was not drawn again after it (flag 0x191F39, cleared by the next picture of the map, 0x84E9D). The questions and reports of the battles draw the map, and
+  so do the films, whose frame lies on it (0xC6313; *static*). The laboratory with the captured technologies (0x10D0DA) does not: *verified* with conquests in a turn that also brought a first contact, with and without a
+  captured technology: the flag stood through the laboratory, and the star of the empire just met had its owner behind the first window already;
 - with several people at one computer when the next one sits down and a window waits for him (0xF3AE4): there nothing old is shown.
 
 **The name uses the old owner and the new contacts:** the owner's colour needs, besides the noted owner, a colony at the star of the viewer or of an empire he has contact with *now* (0x78F4B), whichever
@@ -245,7 +247,7 @@ in that turn).
 
 After a **load** nothing old is left: the owners are written anew before a window that still waits (*verified*: the same offer of a leader once in the turn, 2026-12-29, without the name of a star of the empire just met, and once after loading the save made after it, 2026-12-19, with it).
 
-*Classic* does the same (`sim::HeldMap`, kept in `Session::NewShipsCount::map` from the turn to its last window), the Remake shows the new turn at once. Not followed: the sight lost with
+*Classic* does the same (`sim::HeldMap`, kept in `Session::NewShipsCount::map` from the turn to its last window), the Remake shows the new turn at once. Not followed: a colony's own screen before another window (no map is seen between them); the sight lost with
 an own ship that is sold in the deficit of the same turn; a settlement base that founds its colony with the landing scene switched off (the original goes on with the old owners then).
 
 ## Movement lines and "eta" texts (verified 2026-12-15, issue #113)

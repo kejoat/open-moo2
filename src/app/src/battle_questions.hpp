@@ -43,6 +43,11 @@ struct BattleQuestion {
         speech,
         captured
     };
+    // Whether the original draws its map for the window, the films' frame with them. A statement and the laboratory are
+    // screens of their own: a ground combat before them still counts as the last thing shown (0x191F39, #1780).
+    [[nodiscard]] static constexpr bool draws_the_map(Kind kind) noexcept {
+        return kind != Kind::speech && kind != Kind::captured;
+    }
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
     sim::EconomyState* tables = nullptr;  // the same; the battle step keeps the tables here
