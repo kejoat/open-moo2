@@ -73,6 +73,7 @@ A ± on the page is always the range of 19 of 20 cases, about two standard error
 | `opt.colony.repeat_settlement_base` (#2282) | computer empires never repeat an order, so their strength does not change; read in the code, not measured |
 | `fix.colony.garrison_limit` (#773) | marked `unknown`. 3.1 fewer colonies in 24 pairs, one standard error 1.7: no clear difference, and nearly all of it from one of three starts |
 | `opt.combat.computer_destroys_planets` | a choice, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
+| `opt.diplomacy.small_technologies_less` (#2433) | off at first. 600 pairs of games for each kind of giver: elected in 24 to 31 percent of the councils with it, 24 to 27 without (each ±7 to 8), so no difference beyond chance; without gifts all 1200 games are the same |
 | `opt.newgame.room_for_ships` | on at first, for games with many stars or empires; what it does to the difficulty was not measured |
 | `opt.galaxy.*`, the picks for an own race and the other choices that are off at first | the player sets them to get another game |
 

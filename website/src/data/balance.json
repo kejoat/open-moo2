@@ -104,8 +104,8 @@
 				"de": "Computergegner, die sich ein Ja oder ein Geschenk von dir merken, stimmen öfter für dich. Im Original tun sie es seltener."
 			},
 			"effect": {
-				"en": "A person who gives every empire a small technology every ten turns was elected in 27 % of the councils in which they were a candidate (±7), instead of 1 %. Ten small ones right before the vote do the same. Without gifts: 12 % instead of 8 % (±6), which can be chance. The size of the computer empires stays the same. Every gift counts, small ones too; an option that is off at first will let small technologies count less.",
-				"de": "Ein Spieler, der jedem Reich alle zehn Spielzüge eine kleine Technologie schenkt, wurde in 27 % der Räte gewählt, in denen er Kandidat war (±7), statt in 1 %. Zehn kleine kurz vor der Wahl bewirken dasselbe. Ohne Geschenke: 12 % statt 8 % (±6), das kann Zufall sein. Die Größe der Computerreiche bleibt gleich. Jedes Geschenk zählt, auch ein kleines; mit einer Option, die am Anfang aus ist, werden kleine Technologien weniger zählen."
+				"en": "A person who gives every empire a small technology every ten turns was elected in 27 % of the councils in which they were a candidate (±7), instead of 1 %. Ten small ones right before the vote do the same. Without gifts: 12 % instead of 8 % (±6), which can be chance. The size of the computer empires stays the same. Every gift counts, small ones too; with an option that is off at first, any number of nearly worthless technologies will count as one gift.",
+				"de": "Ein Spieler, der jedem Reich alle zehn Spielzüge eine kleine Technologie schenkt, wurde in 27 % der Räte gewählt, in denen er Kandidat war (±7), statt in 1 %. Zehn kleine kurz vor der Wahl bewirken dasselbe. Ohne Geschenke: 12 % statt 8 % (±6), das kann Zufall sein. Die Größe der Computerreiche bleibt gleich. Jedes Geschenk zählt, auch ein kleines; mit einer Option, die am Anfang aus ist, werden beliebig viele fast wertlose Technologien als ein Geschenk zählen."
 			},
 			"from": {
 				"en": "the first council",
@@ -304,40 +304,6 @@
 			}
 		},
 		{
-			"id": "opt.diplomacy.small_technologies_less",
-			"you": "harder",
-			"how": "games",
-			"issues": [
-				2433
-			],
-			"coming": true,
-			"recommended": false,
-			"title": {
-				"en": "Small technologies count less",
-				"de": "Kleine Technologien zählen weniger"
-			},
-			"does": {
-				"en": "Small technologies that you give away or exchange count less for the computer players. So gifts win fewer votes in the council.",
-				"de": "Kleine Technologien, die du verschenkst oder tauschst, zählen für die Computergegner weniger. Geschenke bringen im Rat also weniger Stimmen."
-			},
-			"effect": {
-				"en": "A person who gave ten small technologies right before the council was elected in 18 % of the councils in which they were a candidate (±7), instead of 27 % (±8). With a small one every ten turns it was 15 % (±6) instead of 27 % (±7). Without gifts nothing changes.",
-				"de": "Ein Spieler, der kurz vor dem Rat zehn kleine Technologien schenkte, wurde in 18 % der Räte gewählt, in denen er Kandidat war (±7), statt in 27 % (±8). Mit einer kleinen alle zehn Spielzüge waren es 15 % (±6) statt 27 % (±7). Ohne Geschenke ändert sich nichts."
-			},
-			"from": {
-				"en": "the first gift",
-				"de": "das erste Geschenk"
-			},
-			"levels": {
-				"en": "All; not compared here.",
-				"de": "Alle; hier nicht verglichen."
-			},
-			"basis": {
-				"en": "600 games of 300 turns for each kind of person, with and without it, the recommended rules on; 1,200 games without gifts were exactly alike.",
-				"de": "600 Partien über 300 Spielzüge für jede Art von Spieler, mit und ohne sie, die empfohlenen Regeln an; 1.200 Partien ohne Geschenke waren genau gleich."
-			}
-		},
-		{
 			"id": "fix.ai.ships_on_order",
 			"you": "both",
 			"how": "games",
@@ -456,6 +422,7 @@
 		"opt.combat.distance_counts_much_less",
 		"opt.combat.distance_counts_much_more",
 		"opt.combat.ship_initiative",
+		"opt.diplomacy.small_technologies_less",
 		"opt.galaxy.*",
 		"opt.newgame.post_warp_start",
 		"opt.newgame.race_picks_0",
