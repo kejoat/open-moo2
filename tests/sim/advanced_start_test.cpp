@@ -296,6 +296,22 @@ TEST_CASE("advanced start: freighters cover the missing capacity and food in who
     CHECK(capacity(-4, -8) == 25);
 }
 
+TEST_CASE("advanced start: a mod's many offers fill the places of each kind (#2117)", "[newgame][sim]") {
+    sim::LeaderRules leaders = rules().leaders;
+    leaders.offers_per_empire = 8;
+    const std::vector<sim::PlayerSetup> players(2);
+    std::vector<std::uint8_t> kinds(67);
+    for (std::size_t i = 0; i < kinds.size(); ++i) {
+        kinds[i] = static_cast<std::uint8_t>(i % 2);
+    }
+    sim::Rng rng(0x24681357);
+    std::array<std::array<int, 2>, 2> count{};
+    for (const auto& [leader, empire] : sim::start_leader_offers(leaders, players, kinds)(rng)) {
+        ++count.at(static_cast<std::size_t>(empire)).at(kinds.at(static_cast<std::size_t>(leader)));
+    }
+    CHECK(count == std::array<std::array<int, 2>, 2>{{{4, 4}, {4, 4}}});
+}
+
 TEST_CASE("advanced start: leader offers take 70 draws, one or two leaders per empire", "[newgame][sim]") {
     std::vector<sim::PlayerSetup> players(3);
     players[1].picks[19] = 1;

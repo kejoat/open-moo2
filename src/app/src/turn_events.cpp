@@ -577,7 +577,7 @@ CollectedTurn collect_turn_events(Session& session) {
     }
     if (auto offer = save::to_leader_offer_view(*session.save, viewer, play_rules(session)->economy,
                                                 play_rules(session)->leaders, session.save_name);
-        offer && *offer) {
+        offer && *offer && !(*offer)->row.no_place) {
         sink.add(
             EventKind::leader, EventPlace::none, 0,
             tr(session, "A leader offers to join your empire.", "Ein Anführer bietet an, dein Reich zu verstärken."),

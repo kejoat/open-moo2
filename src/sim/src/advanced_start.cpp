@@ -30,7 +30,7 @@ constexpr int kStSpecial = 0x28, kStExplored = 0x33, kStGuard = 0x35;
 // Ship record.
 constexpr int kShOwner = 0x63, kShStar = 0x65;
 // Leader record.
-constexpr int kLeStatus = 0x39, kLeEmployer = 0x3A, kLeOffered = 4;
+constexpr int kLeKind = 0x23, kLeStatus = 0x39, kLeEmployer = 0x3A, kLeOffered = 4;
 
 constexpr std::uint32_t kJobMask = 0x180, kJobWorker = 0x80, kJobScientist = 0x100;
 constexpr int kFieldDone = 3, kFieldOpen = 2, kFieldLocked = 1;
@@ -347,12 +347,13 @@ void set_start_freighters(RecordTable& players, const NewGameRules& ng, int p) {
 }
 
 // Returns the draw function the galaxy setup calls for the leader offers.
-LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vector<PlayerSetup>& players) {
+LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vector<PlayerSetup>& players,
+                                     const std::vector<std::uint8_t>& kinds) {
     std::vector<bool> one_offer;
     for (const PlayerSetup& p : players) {
         one_offer.push_back(p.picks[kPlOneOffer - kPlGovernment] != 0);
     }
-    return [rules = leaders, one_offer](Rng& rng) {
+    return [rules = leaders, one_offer, kinds](Rng& rng) {
         LeaderState ls;
         ls.num_players = static_cast<int>(one_offer.size());
         if (const EmpireLayout& lay = layout_for_slots(one_offer.size()); lay.slots > ls.players.count()) {
@@ -360,6 +361,9 @@ LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vect
         }
         for (std::size_t p = 0; p < one_offer.size(); ++p) {
             ls.players.w8(static_cast<int>(p), kPlOneOffer, one_offer[p] ? 1 : 0);
+        }
+        for (std::size_t i = 0; i < kinds.size() && i < static_cast<std::size_t>(kLeaderSlotCount); ++i) {
+            ls.leaders.w8(static_cast<int>(i), kLeKind, kinds[i]);
         }
         ls.rng = rng;
         Leaders(ls, rules).initial_offers();
@@ -376,10 +380,11 @@ LeaderOfferDraws start_leader_offers(const LeaderRules& leaders, const std::vect
 
 // Galaxy settings plus what the advanced start adds.
 GalaxySettings new_game_galaxy_settings(const NewGameSettings& settings, const NewGameStart& start,
-                                        const LeaderRules& leaders, std::uint32_t seed) {
+                                        const LeaderRules& leaders, std::uint32_t seed,
+                                        const std::vector<std::uint8_t>& leader_kinds) {
     GalaxySettings g = make_galaxy_settings(settings, start.traits, seed);
     if (settings.tech_level == 2) {
-        g.leader_offers = start_leader_offers(leaders, start.players);
+        g.leader_offers = start_leader_offers(leaders, start.players, leader_kinds);
     }
     return g;
 }

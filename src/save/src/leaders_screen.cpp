@@ -71,7 +71,9 @@ sim::LeaderRow leader_row(const sim::Economy& economy, const sim::RecordTable& l
     row.timer = static_cast<std::int8_t>(leaders.i8(lid, kTimerOffset));
     row.level = static_cast<std::uint8_t>(economy.officer_level(lid));
     row.cost = rules_view.officer_cost(me, lid);
-    row.no_place = row.status == kOffered && !rules_view.has_place(lid, me, true);
+    // On the list, or waiting for its answer: not yet in anybody's service.
+    const bool waits = row.status == 0xFF && leaders.i8(lid, kEmployerOffset) == me;
+    row.no_place = (row.status == kOffered || waits) && !rules_view.has_place(lid, me, true);
     row.upkeep = economy.officer_upkeep(me, lid);
     row.name = record_name(leaders, lid);
     row.title = record_name(leaders, lid, kTitleOffset, kTitleLength);
@@ -363,10 +365,6 @@ Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(co
         return std::optional<sim::LeaderOfferView>{};
     }
     sim::LeaderOfferView offer = offer_view(*state, economy_rules, leader_rules, me, lid);
-    if (offer.row.no_place) {  // nothing to ask; the turn frees the leader (#2117)
-        OPENMOO2_LOG_DEBUG("save", "empire {}: no place for leader {}, not asked", viewer, lid);
-        return std::optional<sim::LeaderOfferView>{};
-    }
     OPENMOO2_LOG_TRACE("save", "leader {} waits for the answer of empire {}", lid, viewer);
     return std::optional<sim::LeaderOfferView>{std::move(offer)};
 }
