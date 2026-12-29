@@ -50,10 +50,13 @@ std::optional<std::string_view> old_default(std::span<const OldDefault> list, st
     return at == list.end() ? std::nullopt : std::optional{at->value};
 }
 
+// The first words of the head the program writes into a file of today's form.
+constexpr std::string_view kHeadOfToday = "## OpenMOO2: ";
+
 // Only the program writes a line that begins like this.
 bool of_today(const Line& line) {
     const std::string_view text = trim(line.text);
-    return text.starts_with("## OpenMOO2: ") || text.starts_with("## Values: ");
+    return text.starts_with(kHeadOfToday) || text.starts_with("## Values: ");
 }
 
 FileForm form_of(const std::vector<Line>& lines) {
@@ -116,10 +119,11 @@ public:
             r_.config = silent_file_config();
             return;
         }
-        // A file of this form without any line of that setting, not even one behind a '#', is older than the setting.
-        // Who has it is no new player: the notice about the language is still to come (#1588).
+        // A whole file of this form (it has the head) without any line of that setting, not even one behind a '#', is
+        // older than the setting. Who has it is no new player: the notice about the language is still to come (#1588).
         const Key* const younger = &*std::ranges::find(table(), kYoungerThanTheForm, &Key::name);
-        if (std::ranges::find(lines_, younger, &Line::key) == lines_.end() &&
+        if (std::ranges::any_of(lines_, [](const Line& l) { return trim(l.text).starts_with(kHeadOfToday); }) &&
+            std::ranges::find(lines_, younger, &Line::key) == lines_.end() &&
             std::ranges::find(lines_, younger, &Line::shown) == lines_.end()) {
             younger->read(r_.config, *old_default(kForNewPlayersOnly, kYoungerThanTheForm));
         }
