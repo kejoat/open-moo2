@@ -752,7 +752,6 @@ TEST_CASE("empire records: long games, counted a second time from the tables (#2
                 CHECK(destroyed == now.sum(Count::ship_lost, -1, e));
                 CHECK(ships == now.sum(Count::ship_lost, e, -1));
                 seen["built"] += outside.built.at(at);
-                seen["refits"] += outside.refits.at(at);
                 seen["conquered"] += outside.gained_from_others.at(at);
                 seen["lost"] += outside.away.at(at);
                 seen["battles"] += won;
@@ -764,5 +763,154 @@ TEST_CASE("empire records: long games, counted a second time from the tables (#2
     for (const auto& [what, count] : seen) {
         INFO(what);
         CHECK(count > 0);
+    }
+}
+
+namespace {
+
+constexpr int kContactNow = 0x584, kEverMet = 0x60F, kTreasury = 0x32;
+
+// The person (empire 0) and the empire 1 have met, as after their first meeting.
+void meet(sim::TurnState& s) {
+    s.players.w8_of(0, kContactNow, 1, 1);
+    s.players.w8_of(1, kContactNow, 0, 1);
+    s.players.w8_of(0, kEverMet, 1, 1);
+}
+std::int64_t ships_of(const sim::TurnState& s, int empire) {
+    std::int64_t n = 0;
+    for (int i = 0; i < s.num_ships; ++i) {
+        n += s.ships.i8(i, kOwner) == empire && s.ships.u8(i, kMode) < kFree ? 1 : 0;
+    }
+    return n;
+}
+sim::WarRow row_about(const sim::EmpireRecord& r, int foe) {
+    const auto at = std::ranges::find(r.wars, foe, &sim::WarRow::foe);
+    return at == r.wars.end() ? sim::WarRow{.foe = foe} : *at;
+}
+
+}  // namespace
+
+TEST_CASE("empire records: the battle that ends an empire stands in its row (#2416)", "[save][record][counts]") {
+    auto game = new_game(505, 2, 0, false);
+    sim::TurnState& s = *game;
+    const sim::Mission m = map_with_ships();
+    sim::MissionState state = sim::start_mission(m, {});
+    const int colony = home_colony(s, 1), star = star_of(s, colony);
+    for (const CampaignOrder& o : {CampaignOrder{.kind = Order::remove_ships, .who = 1},
+                                   CampaignOrder{.kind = Order::declare_war, .who = 0, .whom = 1},
+                                   ships(0, star, 0, 1, false), ships(0, star, 0, 1, false)}) {
+        REQUIRE(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()).empty());
+    }
+    for (const int building : kDefences) {
+        s.colonies.w8(colony, kBuildings + building, 0);
+    }
+    s.colonies.w8(colony, kBuildings + 26, 1);  // it can defend itself: a battle
+    meet(s);
+    sim::TurnHooks hooks;
+    hooks.battle_target = [colony](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{-1, colony}; };
+    hooks.colony_choice = [](sim::TurnState&, sim::EconomyState&, const sim::ColonyChoice&) { return 1; };
+    sim::EmpireRecord r;
+    sim::begin_record(r, s, 0);
+    const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+    INFO(report.error);
+    REQUIRE(report.ok);
+    sim::note_turn(r, s, 0, 0);
+    REQUIRE(s.players.u8_of(0, kContactNow, 1) == 0);  // the end of the turn has broken the contact
+    CHECK(row_about(r, 1).won == 1);
+    CHECK(row_about(r, sim::kFoeUnknown) == sim::WarRow{.foe = sim::kFoeUnknown});
+}
+
+TEST_CASE("empire records: an unarmed ship caught at one star and a battle at another one (#2416)",
+          "[save][record][counts]") {
+    auto game = new_game(77, 2, 0, false);
+    sim::TurnState& s = *game;
+    const sim::Mission m = map_with_ships();
+    sim::MissionState state = sim::start_mission(m, {});
+    const auto order = [&](const CampaignOrder& o) {
+        const std::string why = sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules());
+        INFO(why);
+        REQUIRE(why.empty());
+    };
+    order({.kind = Order::declare_war, .who = 0, .whom = 1});
+    const int battle = empty_star(s);
+    order(ships(0, battle, 0, 1, false));
+    order(ships(1, battle, 2, 0, true));
+    const int trap = empty_star(s);
+    REQUIRE(trap != battle);
+    order(ships(0, trap, 3, 1, false));
+    order(ships(1, trap, 0, 0, false));
+    meet(s);
+    int settler = -1;
+    for (const int ship : group_of(s, 1)) {
+        settler = s.ships.u8(ship, kShipKind) != 0 ? ship : settler;
+    }
+    REQUIRE(settler >= 0);
+    sim::TurnHooks hooks;
+    hooks.battle_target = [battle](sim::TurnState&, sim::EconomyState&, int star, int) {
+        return star == battle ? std::pair{1, -1} : std::pair{-1, -1};
+    };
+    hooks.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};  // they stay where they are
+    hooks.replace[sim::kStepAiColonisePass] = [](sim::TurnState&) {};
+    hooks.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};
+    int caught = 0;
+    hooks.noncombat_lost = [&caught](sim::TurnState&, sim::EconomyState&, int) { ++caught; };
+    sim::EmpireRecord r;
+    sim::begin_record(r, s, 0);
+    const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+    INFO(report.error);
+    REQUIRE(report.ok);
+    REQUIRE(caught == 1);  // the window that names no attacker
+    REQUIRE(s.ships.u8(settler, kMode) == kFree);
+    sim::note_turn(r, s, 0, 0);
+    CHECK(row_about(r, 1).won == 1);
+    CHECK(row_about(r, 1).ships_lost == 0);
+    CHECK(row_about(r, sim::kFoeUnknown).ships_lost == 1);
+}
+
+TEST_CASE("empire records: whole turns with a refit, and with ships sold for a debt (#2416)",
+          "[save][record][counts]") {
+    auto game = new_game(303, 2, 0, false);
+    sim::TurnState& s = *game;
+    const sim::Mission m = map_with_ships();
+    sim::MissionState state = sim::start_mission(m, {});
+    const int home = home_colony(s, 0);
+    for (int n = 0; n < 4; ++n) {
+        REQUIRE(sim::apply_campaign_order(s, m, state, ships(0, star_of(s, home), 0, 1, false), nullptr, &all_rules())
+                    .empty());
+    }
+    sim::EmpireRecord r;
+    sim::begin_record(r, s, 0);
+    const auto turn = [&] {
+        SeenFromOutside outside;
+        sim::TurnHooks hooks;
+        hooks.before_step = [&outside](sim::TurnState& t, int) { outside.before(t); };
+        hooks.after_step = [&outside](sim::TurnState& t, const sim::StepRun&) { outside.after(t); };
+        const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+        INFO(report.error);
+        REQUIRE(report.ok);
+        sim::note_turn(r, s, 0, 0);
+        s.effects.clear();
+        return outside;
+    };
+    SECTION("a refit") {
+        const int ship = group_of(s, 1).front();
+        s.ships.w8(ship, kMode, SeenFromOutside::kRefit);
+        s.colonies.w16(home, SeenFromOutside::kQueue, -(ship + 100));
+        s.colonies.w16(home, SeenFromOutside::kQueue + 2, -1);
+        s.colonies.w16(home, 0x125, 0x7000);  // enough production
+        s.players.w32(0, kTreasury, 5000);
+        const SeenFromOutside seen = turn();
+        REQUIRE(seen.refits[0] == 1);
+        REQUIRE(s.ships.u8(ship, kMode) == 0);
+        CHECK(r.ships_built == 0);
+    }
+    SECTION("a debt") {
+        const std::int64_t before = ships_of(s, 0);
+        s.players.w32(0, kTreasury, -5000);
+        for (int n = 0; n < 5; ++n) {
+            (void)turn();
+        }
+        REQUIRE(ships_of(s, 0) < before);
+        CHECK(r.ships_scrapped == before + r.ships_built - ships_of(s, 0));
     }
 }
