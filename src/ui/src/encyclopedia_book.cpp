@@ -39,7 +39,9 @@ std::vector<std::size_t> Book::in_area(BookArea area, BookHide hide) const {
         }
     }
     if (book_area_sorted(area)) {
-        std::ranges::stable_sort(out, {}, [this](std::size_t i) { return fold_for_search(pages[i].key, false); });
+        std::ranges::stable_sort(out, {}, [this](std::size_t i) {  // as unsigned: a page in no group comes last
+            return std::pair{static_cast<unsigned>(pages[i].group), fold_for_search(pages[i].key, false)};
+        });
     }
     return out;
 }
