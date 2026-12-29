@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -1784,4 +1786,246 @@ TEST_CASE("build screen: without a yard the Remake says so for the largest hull 
         REQUIRE(box != nullptr);
         CHECK(box->text() == (remake ? "yard" : "technology"));
     }
+}
+
+namespace {
+
+// Art with letters to be seen (every letter a dot of its own place in its cell) and made-up words by their numbers;
+// it holds the ship picture 9 of the empire colour 0.
+std::shared_ptr<ui::BuildScreenArt> panel_art(const std::map<std::size_t, std::string>& words) {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 7;
+        face.hspace = 1;
+        face.advance.fill(5);
+        for (std::size_t c = '!'; c < 127; ++c) {
+            face.glyphs[c].push_back({static_cast<std::int16_t>(c % 5), static_cast<std::int16_t>(c / 5 % 7), 1});
+        }
+    }
+    auto strings = std::make_shared<formats::StringTable>();
+    strings->strings.resize(0x300);
+    for (const auto& [number, text] : words) {
+        strings->strings[number] = text;
+    }
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->colony = std::make_shared<ui::ColonyScreenArt>();
+    art->fonts = std::move(fonts);
+    art->texts.e = std::move(strings);
+    art->ship_icons.emplace(ui::refit_ship_entry(0, 9), block(20, 20));
+    return art;
+}
+
+// The whole picture of the screen with the pointer at `at`.
+std::vector<std::uint8_t> drawn(ui::BuildScreen& screen, render::Point at) {
+    screen.look_back(at);
+    ui::Surface surface;
+    screen.draw(surface);
+    std::vector<std::uint8_t> out;
+    for (std::int32_t y = 0; y < surface.height(); ++y) {
+        const auto row = surface.pixels().row(y);
+        out.insert(out.end(), row.begin(), row.end());
+    }
+    return out;
+}
+
+// How many pixels of a part of the screen two pictures do not share.
+int differing(const std::vector<std::uint8_t>& a, const std::vector<std::uint8_t>& b, const render::Rect& part) {
+    int n = 0;
+    for (std::int32_t y = part.y; y < part.y + part.h; ++y) {
+        for (std::int32_t x = part.x; x < part.x + part.w; ++x) {
+            const auto at = static_cast<std::size_t>(y * 640 + x);
+            n += a[at] != b[at] ? 1 : 0;
+        }
+    }
+    return n;
+}
+
+}  // namespace
+
+// Seen in the original (2026-12-29): the line of the largest hull class shows the design in its slot like any other.
+TEST_CASE("build screen: the panel tells about the largest hull class as about a design (#2346)", "[ui][build]") {
+    constexpr std::size_t kCost = 0xF2, kTime = 0xD3, kLargest = 0x10F, kColonyName = 124;
+    const auto art = panel_art({{kCost, "C %d"}, {kTime, "T %d"}, {kLargest, "Qf"}});
+    auto tech = std::make_shared<std::vector<std::string>>(400, "bld");
+    (*tech)[kColonyName] = "Qf";
+    art->texts.tech = tech;
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.free_ship_records = 5;
+    v.ships = {{-50, false}, {sim::kQueueLargestHull, false}, {sim::kQueueColonyShip, false}};
+    v.design_names[0] = "Qf";
+    v.refit_designs[0].named = true;
+    v.refit_designs[0].name = "Qf";
+    v.refit_designs[0].record[0] = 'Q';
+    v.refit_designs[0].record[1] = 'f';
+    v.refit_designs[0].record[0x5C] = 9;
+    v.new_ships = {{.code = sim::kQueueLargestHull, .picture = 9, .design = v.refit_designs[0].record},
+                   {.code = sim::kQueueColonyShip, .picture = 9, .design = v.refit_designs[0].record}};
+    v.facts = {{.code = -50, .cost = 345}, {.code = sim::kQueueLargestHull, .cost = 345}};
+    const auto line = [](const ui::BuildScreen& screen, std::size_t row) {
+        const render::Point at = screen.layout().ships(3).at(row);
+        return render::Point{at.x + 5, at.y + 5};
+    };
+    constexpr render::Rect kPicture{204, 10, 80, 90}, kPanel{204, 10, 260, 290};
+    for (const bool from_slot : {true, false}) {
+        CAPTURE(from_slot);
+        v.largest_from_slot = from_slot;
+        ui::BuildScreen screen(v, art, nullptr);
+        const auto nothing = drawn(screen, {400, 250});
+        const auto design = drawn(screen, line(screen, 0));
+        CHECK(differing(drawn(screen, line(screen, 1)), design, kPanel) == 0);
+        CHECK(differing(design, nothing, kPicture) == 400);  // the ship
+    }
+    // A colony ship clicked before stands in the slot (1.31): the panel tells about that one, its price too.
+    v.facts.push_back({.code = sim::kQueueColonyShip, .cost = 500});
+    for (const bool from_slot : {true, false}) {
+        CAPTURE(from_slot);
+        v.largest_from_slot = from_slot;
+        v.facts[0].cost = from_slot ? 500 : 345;
+        ui::BuildScreen screen(v, art, nullptr);
+        (void)screen.handle(click(line(screen, 2).x, line(screen, 2).y));
+        REQUIRE(screen.editor().in_queue(sim::kQueueColonyShip));
+        const auto design = drawn(screen, line(screen, 0));
+        CHECK(differing(drawn(screen, line(screen, 1)), design, kPanel) == 0);
+    }
+    // With a name of its own: 1.31 prints it over the name of the class, the repaired screen names the class only.
+    (*tech)[kColonyName] = "Xy";
+    for (const bool from_slot : {true, false}) {
+        CAPTURE(from_slot);
+        v.largest_from_slot = from_slot;
+        ui::BuildScreen screen(v, art, nullptr);
+        (void)screen.handle(click(line(screen, 2).x, line(screen, 2).y));
+        const auto design = drawn(screen, line(screen, 0));
+        constexpr render::Rect kTitle{300, 15, 160, 20};
+        CHECK((differing(drawn(screen, line(screen, 1)), design, kTitle) > 0) == from_slot);
+    }
+}
+
+// Seen in the original (2026-12-29).
+TEST_CASE("build screen: a repeat marker has no price, its name stands in the place of the picture (#2347)",
+          "[ui][build]") {
+    constexpr std::size_t kCost = 0xF2, kTime = 0xD3, kMarker = 0x88, kFormat = 0x54, kWords = 0xF3, kSpecial = 0x1EA;
+    std::map<std::size_t, std::string> words{{kCost, "C %d"},     {kTime, "T %d"}, {kMarker, "RR"},
+                                             {kFormat, "%s: %s"}, {kWords, "W"},   {kSpecial, "S"}};
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = sim::kQueueSpy;
+    v.queue[1] = sim::kQueueRepeat;
+    const auto shown = [&](render::Point at) {
+        ui::BuildScreen screen(v, panel_art(words), nullptr);
+        return drawn(screen, at);
+    };
+    constexpr render::Point kMarkerLine{300, 365}, kSpyLine{300, 345};
+    constexpr render::Rect kPicture{204, 10, 80, 90}, kLines{300, 40, 160, 60};
+    const auto marker = shown(kMarkerLine);
+    CHECK(differing(marker, shown(kSpyLine), kPicture) > 0);
+    words[kCost] = "other %d";
+    words[kTime] = "words %d";
+    CHECK(differing(marker, shown(kMarkerLine), kLines) == 0);  // neither a price nor a time
+    words[kSpecial] = "Z";
+    CHECK(differing(marker, shown(kMarkerLine), kLines) > 0);
+}
+
+// Seen in the original (2026-12-29): it looks for the line under the pointer only after the keys.
+TEST_CASE("build screen: under a box opened by a key the panel tells about the first item (#2348)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = -107;
+    v.queue[1] = sim::kQueueHousing;
+    v.queue_ships = {{.code = -107, .refit = true}};
+    v.ships = {{sim::kQueueFreighters, false}, {-50, true}};
+    v.design_buttons = true;
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    bool asks = true;
+    ui::BuildScreen screen(v, art, nullptr, [&](std::uint16_t) {
+        return asks ? ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(art->notice, art->fonts, "x"))
+                    : ui::Transition::stay();
+    });
+    constexpr render::Point kSecond{300, 365};
+    const ui::InputEvent escape{.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape};
+    for (const ui::InputEvent& pressed : {key('b'), key('r'), escape}) {  // BUY, REFIT unknown, CANCEL with a refit
+        CAPTURE(static_cast<int>(pressed.character));
+        screen.look_back(kSecond);
+        REQUIRE(screen.state().queue_slot == 1);
+        REQUIRE(screen.handle(pressed).kind == ui::Transition::Kind::push);
+        CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
+        CHECK(screen.state().queue_slot == -1);
+        screen.look_back(kSecond);  // the box is gone
+        CHECK(screen.state().hover_code == sim::kQueueHousing);
+    }
+    asks = false;  // no box: the line stays pointed at
+    REQUIRE(screen.handle(key('b')).kind == ui::Transition::Kind::stay);
+    CHECK(screen.state().hover_code == sim::kQueueHousing);
+    // The notice of a click belongs to the line that was clicked.
+    const render::Point design = screen.layout().ships(2).at(1);
+    screen.look_back({design.x + 5, design.y + 5});
+    REQUIRE(screen.handle(click(design.x + 5, design.y + 5)).kind == ui::Transition::Kind::push);
+    CHECK(screen.state().hover_code == -50);
+}
+
+// Seen in the original (2026-12-29): the mode ends with the notice, its pointer stays.
+TEST_CASE("build screen: without a free record Classic keeps the pointer of REPEAT BUILD (#2348)", "[ui][build]") {
+    constexpr int kAsks = 16;
+    constexpr render::Point kAnywhere{400, 250};
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        sim::BuildScreenView v = view();
+        v.queue[1] = 7;
+        v.free_ship_records = 0;
+        v.ships = {{-50, false}, {sim::kQueueFreighters, false}};
+        v.ships_at_click = classic;
+        ui::BuildScreen screen(v, synthetic_art(), nullptr);
+        const auto ship = [&](std::size_t row) {
+            const render::Point at = screen.layout().ships(2).at(row);
+            (void)screen.handle(click(at.x + 5, at.y + 5));
+            (void)screen.tick();
+        };
+        const auto pointer = [&] { return screen.pointer_cursor(kAnywhere); };
+        ship(0);
+        CHECK(pointer() == ui::kPointerNormal);  // without the mode there is nothing to keep
+        const auto refused = [&] {
+            (void)screen.handle(key('e'));  // REPEAT BUILD
+            REQUIRE(pointer() == kAsks);
+            ship(0);
+            REQUIRE_FALSE(screen.editor().repeat_mode());
+            CHECK(pointer() == (classic ? kAsks : ui::kPointerNormal));
+        };
+        refused();
+        ship(0);
+        ship(1);
+        CHECK(pointer() == (classic ? kAsks : ui::kPointerNormal));  // neither a notice nor a new item ends it
+        (void)screen.handle(click(300, 360));                        // a line of the list does
+        (void)screen.handle(click(300, 360));
+        CHECK(pointer() == ui::kPointerNormal);
+        refused();
+        (void)screen.handle(key('e'));
+        ship(1);  // the mode ends as it should
+        CHECK(pointer() == ui::kPointerNormal);
+        // With a picked line the original puts it down, and the pointer with it.
+        (void)screen.handle(click(300, 340));
+        (void)screen.handle(key('e'));
+        ship(0);
+        CHECK(pointer() == ui::kPointerNormal);
+    }
+}
+
+TEST_CASE("build screen: BUY keeps the line of the largest hull class bright behind a colony ship (#2346)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.free_ship_records = 5;
+    v.largest_from_slot = true;
+    v.ships = {{sim::kQueueColonyShip, false}, {sim::kQueueLargestHull, true}};
+    v.new_ships = {{.code = sim::kQueueLargestHull}};
+    ui::BuildScreen screen(v, synthetic_art(), nullptr);
+    const auto dim = [&] { return screen.view().ships[1].dim; };
+    screen.bought(v, synthetic_art());
+    CHECK(dim());
+    (void)screen.handle(click(490, 21));
+    REQUIRE_FALSE(dim());
+    screen.bought(v, synthetic_art());
+    CHECK_FALSE(dim());
 }
