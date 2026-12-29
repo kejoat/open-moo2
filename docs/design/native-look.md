@@ -107,7 +107,9 @@ they need no game data.
   painted ones; texts, lists and values stay in the player's fonts, as in the original.
 - **German words on the race choice** (`ui/race_words.*`, #1439): German data and the Remake only. All 14 buttons, the one for the last
   own race and both titles. Where a button's lit picture differs from the normal one, there is the word; the plate under it is taken
-  from the other buttons of the column, whose words leave that place free, else from the nearest bare pixel of the row. The names are
+  from the other buttons of the column, whose words leave that place free. A place darker than the way from the clean metal above it to that below is the soft edge of a letter and does
+  not count; such places and those never seen are filled from the row or the column, whichever changes less (#2431: the shining ends of a button say
+  nothing about its middle). The names are
   the data's as the lists show them (natural names, #1051); "Eigenes", "Letztes", "VOLK WÄHLEN" and "BILD WÄHLEN" are ours. Letters
   only use palette entries of the painted pictures, because the portrait's part of the palette changes with every people.
   **Soft edges** (#1682): the painted strokes end in one pixel of half-tone, which `LetterLook::soft` lays around ours by side: beside a
