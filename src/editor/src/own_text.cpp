@@ -30,9 +30,9 @@ std::size_t count_text(const JsonValue& v, std::string_view text) {
 }  // namespace
 
 bool names_id(std::string_view member) noexcept {
-    constexpr std::array<std::string_view, 15> kIds{"id",    "to",     "on",       "start",  "from",
-                                                    "place", "who",    "whom",     "goal",   "look_at",
-                                                    "group", "design", "variable", "map_of", "outcome"};
+    constexpr std::array<std::string_view, 17> kIds{"id",       "to",     "on",      "start",   "from",  "place",
+                                                    "who",      "whom",   "goal",    "look_at", "group", "design",
+                                                    "variable", "map_of", "outcome", "event",   "scene"};
     return std::ranges::find(kIds, member) != kIds.end();
 }
 
