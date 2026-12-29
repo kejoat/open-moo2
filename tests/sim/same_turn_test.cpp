@@ -388,3 +388,83 @@ TEST_CASE("same turn: with the money booked first the warnings go by the end of 
         }
     }
 }
+
+TEST_CASE("same turn: a find of two technologies of which one was left is reported (#2279)", "[sim][turn][fixes]") {
+    constexpr int kFieldState = 0xC4, kAppState = 0x117, kLastTechnology = 203;
+    constexpr int kCurrentField = 2, kSelectable = 1, kKnownTechnology = 3;
+    constexpr int kStarSpecial = 0x28, kArtifacts = 10;
+    const std::vector<int> missing{20, 44};  // of two fields
+    const auto original = rules_with({}), repaired = rules_with({"fix.ui.artifact_technologies"});
+    struct Find {
+        std::vector<int> gained{};
+        std::vector<std::pair<int, int>> reports{};  // the two technologies each report names
+        std::vector<std::uint8_t> players{};
+        std::uint32_t draws = 0;
+    };
+    // A ship of the player comes to the artifacts; the player knows everything but the first `left` of `missing`.
+    const auto find = [&](const TurnRules& rules, std::size_t left, std::uint32_t seed) {
+        const auto s = two_stars();
+        s->rng.set_seed(seed);
+        s->stars.w8(1, kStarSpecial, kArtifacts);
+        s->num_ships = 1;
+        s->ships.w8(0, kShipOwner, kPlayer);
+        s->ships.w8(0, kShipMode, 0);
+        s->ships.w16(0, kShipStar, 1);
+        for (int app = 1; app <= kLastTechnology; ++app) {
+            s->players.w8(kPlayer, kAppState + app, kKnownTechnology);
+        }
+        for (std::size_t k = 0; k < left; ++k) {
+            const int field = rules.research.app_field[static_cast<std::size_t>(missing[k])];
+            s->players.w8(kPlayer, kFieldState + field, kCurrentField);
+            s->players.w8(kPlayer, kAppState + missing[k], kSelectable);
+        }
+        REQUIRE(run_turn(*s, rules, only({kStepTurnBattleSearch})).ok);
+        REQUIRE(s->stars.u8(1, kStarSpecial) != kArtifacts);  // found
+        Find out;
+        for (std::size_t k = 0; k < left; ++k) {
+            if (s->players.u8(kPlayer, kAppState + missing[k]) == kKnownTechnology) {
+                out.gained.push_back(missing[k]);
+            }
+        }
+        for (const TurnEffect& e : s->effects) {
+            const auto m = message_of(e);
+            if (m && m->second.kind == static_cast<int>(MessageKind::artifacts)) {
+                CHECK(m->first == kPlayer);
+                out.reports.emplace_back(m->second.u8(3), m->second.u8(4));
+            }
+        }
+        out.players = s->players.bytes();
+        out.draws = s->rng.seed();
+        return out;
+    };
+    int silent = 0;
+    for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+        for (const std::size_t left : {std::size_t{0}, std::size_t{1}, std::size_t{2}}) {
+            CAPTURE(seed, left);
+            const Find classic = find(*original, left, seed * 2654435761U);
+            const Find now = find(*repaired, left, seed * 2654435761U);
+            CHECK(now.players == classic.players);  // only the report is new
+            CHECK(now.draws == classic.draws);
+            REQUIRE(now.reports.size() == (now.gained.empty() ? 0U : 1U));
+            if (left == 0) {
+                CHECK(now.gained.empty());
+                continue;
+            }
+            const auto [first, second] = now.reports.front();
+            std::vector<int> named{first};
+            if (second != 0) {
+                named.push_back(second);
+            }
+            std::ranges::sort(named);
+            CHECK(named == now.gained);
+            if (classic.reports.empty()) {
+                CHECK(left == 1);
+                ++silent;
+            } else {
+                CHECK(classic.reports == now.reports);
+            }
+        }
+    }
+    CHECK(silent > 5);  // 1.31 says nothing in about one of four
+    CHECK(silent < 30);
+}

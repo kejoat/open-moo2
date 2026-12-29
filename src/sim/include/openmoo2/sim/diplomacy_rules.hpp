@@ -45,6 +45,7 @@ struct DiplomacyRules {
     bool fix_growth_after_350 = false;  // fix.diplomacy.growth_after_350: always the last 40 turns (#1717)
     bool fix_only_own_goods = false;    // fix.diplomacy.only_own_goods: nobody hands over what he does not have (#1714)
     bool fix_outdated_requests = false;  // fix.diplomacy.outdated_requests: a request that no longer fits (#1715)
+    bool fix_exchange_is_yes = false;    // fix.diplomacy.exchange_is_yes: every line of the list is a yes (#2278)
 
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);

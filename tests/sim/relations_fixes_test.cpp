@@ -33,9 +33,11 @@ constexpr const char* kOverflow = "fix.diplomacy.counter_overflow";
 constexpr const char* kGrowth = "fix.diplomacy.growth_after_350";
 constexpr const char* kOwnGoods = "fix.diplomacy.only_own_goods";
 constexpr const char* kOutdated = "fix.diplomacy.outdated_requests";
+constexpr const char* kIsYes = "fix.diplomacy.exchange_is_yes";
 
 constexpr int kKnown = 3, kHumanControl = 100, kMessage = 0x657, kThird = 0x787;
 constexpr int kGoodsTech = 0x767, kGoodsMoney = 0x777;
+constexpr int kWanted = 0x7AF, kPrice = 0x78F, kMemory = 0x827;  // an exchange an empire asks for
 
 // The classic rules with these switches on.
 std::unique_ptr<TurnRules> with(const std::vector<std::string>& ids) {
@@ -106,9 +108,26 @@ void treaty(RecordTable& p, int a, int b, int kind) {
     p.w8_of(b, dip::kTreaty, a, kind);
 }
 
-CommandResult answer(TurnState& t, const TurnRules& rules, int empire, bool accept) {
+CommandResult answer(TurnState& t, const TurnRules& rules, int empire, bool accept, std::uint16_t take = 0) {
     return apply_command(
-        t, rules, {.player = 0, .order = AnswerEmpire{.empire = static_cast<std::uint8_t>(empire), .accept = accept}});
+        t, rules,
+        {.player = 0,
+         .order = AnswerEmpire{.empire = static_cast<std::uint8_t>(empire), .accept = accept, .take = take}});
+}
+
+// `empire` asks the human for technology `wanted` and lets them choose one of `offers`.
+void ask_exchange(TurnState& t, int empire, int wanted, const std::vector<int>& offers) {
+    t.players.w8(0, dip::kAppState + wanted, kKnown);
+    for (const int tech : offers) {
+        t.players.w8(empire, dip::kAppState + tech, kKnown);
+    }
+    t.players.w8_of(empire, kWanted, 0, wanted);
+    t.players.w32_of(empire, kPrice, 0, 0x7FFFFFFF);  // so much that every one of them is on the list
+    t.players.w8_of(empire, kMessage, 0, 0x65);
+}
+
+std::vector<std::uint16_t> exchange_list(TurnState& t, const TurnRules& rules, int empire) {
+    return empire_request_techs(t, rules.diplomacy, rules.research, 0, empire);
 }
 
 }  // namespace
@@ -267,8 +286,7 @@ TEST_CASE("relations: a request that no longer fits is taken back (#1715)", "[di
         treaty(t->players, 0, 1, c.treaty);
         treaty(t->players, 0, 2, c.with_third);
         treaty(t->players, 1, 2, c.its_third);
-        t->players.w8(0, dip::kAppState + kTech, kKnown);
-        t->players.w8_of(1, 0x7AF, 0, kTech);
+        ask_exchange(*t, 1, kTech, {71});
         t->players.w8_of(1, kThird, 0, 2);
         t->players.w8_of(1, kMessage, 0, c.message);
         return t;
@@ -602,5 +620,76 @@ TEST_CASE("relations: a promised technology the taker has or cannot have does no
         CHECK(t->players.u8_of(1, kMessage, 0) == (repaired ? 0x5F : 0x60));
         REQUIRE(hear(*t, rules, 1));
         CHECK((t->players.u8(0, dip::kAppState + kGovernmentTech) == kKnown) == !repaired);
+    }
+}
+
+TEST_CASE("relations: every line of an exchange an empire asks for is a yes (#2278)", "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kIsYes});
+    constexpr int kWish = 44;
+    const std::vector<int> offers{20, 71, 90};
+    // The memory after line `line` was taken with `before` in it; both technologies must have changed hands.
+    const auto after = [&](const TurnRules& rules, std::size_t line, int character, int before) {
+        auto t = game();
+        t->players.w8(1, dip::kPers, character);
+        t->players.w16_of(0, kMemory, 1, before);
+        t->players.w16_of(1, kMemory, 0, before);
+        ask_exchange(*t, 1, kWish, offers);
+        const auto list = exchange_list(*t, rules, 1);
+        REQUIRE(list.size() == offers.size());
+        const CommandResult r = answer(*t, rules, 1, true, list[line]);
+        REQUIRE(r.ok());
+        CHECK(r.answer == 1);
+        CHECK(r.reply == 0);
+        CHECK(t->players.u8(0, dip::kAppState + list[line]) == kKnown);
+        CHECK(t->players.u8(1, dip::kAppState + kWish) == kKnown);
+        CHECK(t->players.u8_of(1, kMessage, 0) == 0);
+        CHECK(t->players.i16_of(0, kMemory, 1) == t->players.i16_of(1, kMemory, 0));
+        return std::pair{static_cast<int>(t->players.i16_of(1, kMemory, 0)), t->rng.seed()};
+    };
+    for (int character = 0; character < 6; ++character) {
+        for (const int before : {-4, 0, 5}) {
+            CAPTURE(character, before);
+            const auto yes = after(*off, 0, character, before);
+            CHECK(yes.first > before);
+            for (std::size_t line = 0; line < offers.size(); ++line) {
+                CAPTURE(line);
+                CHECK(after(*on, line, character, before) == yes);  // not one draw more, either
+                if (line > 0 && (before <= 0 || character != 4)) {  // character 4 forgives a refusal at first
+                    CHECK(after(*off, line, character, before).first < before);  // 1.31: remembered as a no
+                }
+            }
+        }
+    }
+    // A refusal stays one.
+    auto t = game();
+    ask_exchange(*t, 1, kWish, offers);
+    REQUIRE(answer(*t, *on, 1, false).ok());
+    CHECK(t->players.i16_of(1, kMemory, 0) == -1);
+    CHECK(t->players.u8(1, dip::kAppState + kWish) != kKnown);
+}
+
+TEST_CASE("relations: nobody asks for an exchange with nothing left to choose (#2280)",
+          "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kOutdated});
+    constexpr int kFirstWish = 44, kSecondWish = 50, kOffer = 71, kMore = 90;
+    for (const bool repaired : {false, true}) {
+        for (const bool more : {false, true}) {
+            CAPTURE(repaired, more);
+            const TurnRules& rules = repaired ? *on : *off;
+            auto t = game();
+            ask_exchange(*t, 1, kFirstWish, {kOffer});
+            ask_exchange(*t, 2, kSecondWish, more ? std::vector<int>{kOffer, kMore} : std::vector<int>{kOffer});
+            settle_requests(*t, rules);
+            REQUIRE(t->players.u8_of(1, kMessage, 0) == 0x65);  // both can be agreed to
+            REQUIRE(t->players.u8_of(2, kMessage, 0) == 0x65);
+            REQUIRE(answer(*t, rules, 1, true, kOffer).ok());
+            const std::size_t left = more ? 1 : 0;
+            CHECK(exchange_list(*t, rules, 2).size() == left);
+            const std::uint32_t draws = t->rng.seed();
+            settle_requests(*t, rules);
+            CHECK(t->rng.seed() == draws);
+            CHECK(next_empire_message(*t, 0).has_value() == (more || !repaired));  // 1.31: only a refusal is possible
+            CHECK(t->players.i16_of(2, kMemory, 0) == 0);
+        }
     }
 }

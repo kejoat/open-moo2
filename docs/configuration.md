@@ -439,6 +439,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.diplomacy.counter_overflow: Trust and protection stop at their limits
 ##    fix.diplomacy.demand_dear_tech: No valuable technology just for the asking
 ##    fix.diplomacy.exchange_demanded_tech: No exchange for what you already got
+##    fix.diplomacy.exchange_is_yes: An accepted exchange counts as a yes
 ##    fix.diplomacy.growth_after_350: Growth is still judged right after 350 turns
 ##    fix.diplomacy.human_exchange_list: Humans may trade every technology
 ##    fix.diplomacy.joint_war_price: Price for a joint war
@@ -501,6 +502,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.specials.claimed_system_keeps_planets: Planets keep their special finds
 ##    fix.turn.economy_step_first: Money is booked before the colonies
 ##    fix.turn.order_of_people: The order of the players does not count
+##    fix.ui.artifact_technologies: Artifacts name every technology
 ##  * fix.ui.battle_report_names: Monster names in the battle report
 ##    fix.ui.build_time: Build time without the extra turn
 ##  * fix.ui.captured_label: The word captured in the ship window

@@ -72,10 +72,12 @@
 //     #2132); in a very large game the votes of the council and what a voter thinks of a candidate count in full
 //     (#2176) and the captured colonists stop at 65,535 (#2183); a replaced building takes its own price off that of
 //     its successor, no longer the shipped one, so one bought in the turn of the update may not be finished (#2157).
+//  15 2026-12-29, under a switch which older recordings may hold: an exchange that an empire asks for is dropped when
+//     nothing is left to choose for it (#2280, fix.diplomacy.outdated_requests).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 13;
+inline constexpr std::uint32_t kTurnCalculation = 15;
 
 }  // namespace openmoo2::sim
