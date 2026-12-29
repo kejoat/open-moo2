@@ -337,8 +337,8 @@ std::unique_ptr<Game> first_game(const std::string& cases, const fs::path& data,
 
 // Three arrivals wait, and before them a colony ship at a free planet, for which the empire has no colony record left.
 // `ordered`: the ship was sent to that planet; else the player chooses one. `arrived`: it is the first one at that
-// star, so a report of its arrival waits as well.
-void put_settlers(Game& g, bool ordered, bool arrived = false) {
+// star, so a report of its arrival waits as well. `place`: a colony record is left after all. Returns the star.
+int put_settlers(Game& g, bool ordered, bool arrived = false, bool place = false) {
     app::Session& s = g.session;
     auto next = std::make_shared<save::SaveFile>(*s.save);
     auto state = save::to_turn_state(*next, "settlers");
@@ -371,6 +371,12 @@ void put_settlers(Game& g, bool ordered, bool arrived = false) {
             state->colonies.w8(c, 1, 0xFF);
         }
     }
+    for (int c = 0; place && c < state->colonies.count(); ++c) {
+        if (state->colonies.u8(c, 0) == 0xFF) {
+            state->colonies.w8(c, 1, me);
+            break;
+        }
+    }
     int ship = 0;
     while (ship < state->num_ships && (state->ships.u8(ship, 0x63) != me || state->ships.u8(ship, 0x64) > 2)) {
         ++ship;
@@ -388,6 +394,7 @@ void put_settlers(Game& g, bool ordered, bool arrived = false) {
     REQUIRE(map);
     app::arm_research_prompt(s, **map);
     g.stack.request(ui::Transition::restart(std::move(*map)));
+    return star;
 }
 
 // Clicks through the box with the planets until one of them asks for a yes.
@@ -466,6 +473,60 @@ TEST_CASE("window chain: settlers without a place wait, and the other windows fo
             CHECK(g->session.save->header.stardate_x10 == date);
             CHECK_FALSE(app::waiting_windows(g->session));
         }
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: who settles sees the map as it is behind the next windows (#1780)", "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-settlers-map");
+    fs::create_directories(folder);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    struct Case {
+        bool ordered = false;  // the ship was sent to the planet; else the player picks one
+        bool yes = false;
+    };
+    for (const Case c : {Case{true, true}, Case{true, false}, Case{false, true}}) {
+        CAPTURE(c.ordered, c.yes);
+        auto g = first_game(cases, content::from_utf8(dir), rules, folder, save::SidecarMode::classic);
+        app::Session& s = g->session;
+        // What a turn would have left: no star has an owner on the map.
+        auto held = std::make_shared<sim::HeldMap>();
+        held->owners.assign(s.save->stars.size(), sim::kNoOwner);
+        s.new_ships_unread.map = held;
+        const int star = put_settlers(*g, c.ordered, false, true);
+        const auto asks = [&g] {
+            const std::string name{g->stack.top()->name()};
+            return name == "planet-choice" || name == "confirm-box";
+        };
+        for (int n = 0; n < 2000 && !asks(); ++n) {
+            g->stack.tick();
+            if (!asks() && g->stack.top()->name() != "galaxy-map") {
+                close_window(*g);
+            }
+        }
+        if (!c.ordered) {
+            pick_planet(*g);
+        }
+        REQUIRE(g->stack.top()->name() == "confirm-box");
+        CHECK(s.new_ships_unread.map);
+        ui::InputEvent answer;
+        answer.type = ui::InputEvent::Type::key_down;
+        answer.key = ui::Key::character;
+        answer.character = c.yes ? 'y' : 'n';
+        g->stack.handle(answer);
+        g->stack.tick();
+        CHECK(static_cast<bool>(s.new_ships_unread.map) == !c.yes);
+        const auto map = app::build_galaxy_map(s, "settled");
+        REQUIRE(map);
+        const auto& shown = dynamic_cast<const ui::GalaxyMapScreen&>(**map).view();
+        CHECK((shown.stars.at(static_cast<std::size_t>(star)).name_tone == sim::NameTone::owner) == c.yes);
     }
     fs::remove_all(folder);
 }
