@@ -866,10 +866,14 @@ static ui::Transition show_step(const Options& options, Session& session, const 
             }
             return go_on_with(options, session, *run);
         }
-        ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
-        // They count when he has played on.
-        session.own_files->declined = add_answers(session.own_files->declined, step.answers);
-        return game;
+        const auto load = [&options, &session, step] {
+            ui::Transition game = into_game(load_slot(options, session, step.opens, step.opens.file == step.own));
+            // They count when he has played on.
+            session.own_files->declined = add_answers(session.own_files->declined, step.answers);
+            return game;
+        };
+        const std::string over = finished_run_question(session, step.opens.file);
+        return over.empty() ? load() : question(session, render::utf8_to_font_text(over), load);
     };
     switch (step.ask) {
         case Ask::nothing:
