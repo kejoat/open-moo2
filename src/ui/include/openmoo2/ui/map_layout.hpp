@@ -48,6 +48,13 @@ struct MapLayout {
     [[nodiscard]] render::Rect place(render::Rect original) const noexcept;
     // The field of a new button of the bar; an empty one without them.
     [[nodiscard]] render::Rect bar_button(BarButton button) const noexcept;
+    // Button `k` of the bar from the left (0..5, on a long bar 0..7) as it is painted: a slanted plate between its
+    // joints, every dot of it 1. Null for a button that is not there.
+    struct BarShape {
+        render::Rect area{};
+        std::shared_ptr<const render::Sprite> plate{};
+    };
+    [[nodiscard]] BarShape bar_shape(std::size_t k) const;
     // For canvas row `y` the original's column every canvas column shows, -1 = nothing (the map window). The rows of a
     // long bar are not made of columns alone (BarParts::bar). `pressed`: the button of the bar (0..5) that is down in
     // the picture; its lettering stands lower.
@@ -55,6 +62,7 @@ struct MapLayout {
                                                     std::optional<std::size_t> pressed = std::nullopt) const;
     // Where the new rows come in, by columns of the widened frame picture.
     [[nodiscard]] std::vector<PictureZone> zones() const;
+    friend bool operator==(const MapLayout&, const MapLayout&) = default;
 };
 
 // The frame picture continued to the layout's size, with the pixels that stay transparent marked.

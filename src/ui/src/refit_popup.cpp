@@ -648,6 +648,7 @@ std::vector<HeldButton> RefitDesignScreen::held_buttons() const {
 
 // It begins on the first design that fits the ship, else on the line that leads to the design screen.
 MarkFields RefitDesignScreen::mark_fields() const {
+    constexpr std::int32_t kLettersUp = 4;  // the names stand at the head of their fields
     MarkFields out;
     std::optional<std::size_t> fits;
     for (int row = 0; row < 5; ++row) {
@@ -658,12 +659,10 @@ MarkFields RefitDesignScreen::mark_fields() const {
         if (!fits && d.hull == view_->refit_ships[state_.ship].hull) {
             fits = out.places.size();
         }
-        out.add(refit_design_row_rect(row), row);
-        out.lit_rows.push_back(out.places.back());
+        out.add_line(refit_design_row_rect(row), row, kLettersUp);
     }
     out.first = fits.value_or(out.places.size());
-    out.add(refit_design_row_rect(kRefitDesignLineField), kRefitDesignLineField);
-    out.lit_rows.push_back(out.places.back());
+    out.add_line(refit_design_row_rect(kRefitDesignLineField), kRefitDesignLineField, kLettersUp);
     out.add_button(held_button(art_->cancel[0], kRefitCancelAt).field);
     return out;
 }

@@ -80,6 +80,11 @@ void MarkFields::add_button(const render::Rect& place) {
     add(place, button_name(place));
 }
 
+void MarkFields::add_line(const render::Rect& field, std::int64_t name, std::int32_t up, std::int32_t left) {
+    add(field, name);
+    lit_rows.push_back({field.x - left, field.y - up, field.w + left, field.h});
+}
+
 void MarkFields::add_step(const render::Rect& place) {
     add_button(place);
     steps.push_back(place);
