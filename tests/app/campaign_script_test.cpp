@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "../../src/app/src/campaign_boxes.hpp"
+#include "../../src/app/src/game_inputs.hpp"
+#include "../../src/sim/src/turn_campaign.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -28,8 +30,10 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 
 using namespace openmoo2;
@@ -44,8 +48,16 @@ struct Game {
 };
 
 // A new game of three empires from made-up names, whose turns can be played with the real rules.
-void running_game(Game& g, const std::string& name) {
+// `clouds`: its nebulae are large and dense enough to stop a ship.
+void running_game(Game& g, const std::string& name, bool clouds = false) {
     const fs::path data = test::make_galaxy_data(name + "-data");
+    if (clouds) {
+        std::vector<formats::Bytes> pictures(54, test::square_picture(40, 250));
+        for (std::size_t k = 0; k < 3; ++k) {
+            pictures[k] = test::single_pixel_screen(30, 30, 10);
+        }
+        test::write_galaxy_file(data / "STARBG.LBX", test::make_lbx(pictures));
+    }
     g.root = test::unique_root(name);
     fs::create_directories(g.root / "start");
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(7), "s.gam");
@@ -676,6 +688,68 @@ TEST_CASE("campaign editor: a goal that counts as reached in a test carries out 
     CHECK(s.revision != revision);
     CHECK(s.campaign->map_ended());  // the only required goal
     CHECK(s.campaign->state.result == sim::kMissionWon);
+}
+
+TEST_CASE(
+    "campaign editor: a goal reached in a test that slows foreign ships counts their turns with the nebulae (#2262)",
+    "[app][campaign][editor]") {
+    constexpr int kStarX = 0x0F, kStarY = 0x11, kOwner = 0x63, kMode = 0x64, kTrip = 0x65, kX = 0x67, kY = 0x69,
+                  kFree = 0x6B, kSpeed = 0x6C, kLeft = 0x6D, kWay = 270, kOld = 200;
+    Game g;
+    running_game(g, "editor-test-nebula", true);
+    app::Session& s = g.session;
+    const int goal = home_of(s, 0);
+    // A ship of empire 1 flies to the player's home, nine parsecs along a row, and one nebula lies in the middle.
+    int ship = -1;
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    sim::TurnState flying = state_of(s);
+    for (int i = 0; i < flying.num_ships; ++i) {
+        ship = flying.ships.i8(i, kOwner) == 1 && flying.ships.u8(i, kMode) == 0 ? i : ship;
+    }
+    REQUIRE(ship >= 0);
+    const int x = flying.stars.u16(goal, kStarX), y = flying.stars.u16(goal, kStarY);
+    const int from = x > kWay ? x - kWay : x + kWay;
+    flying.ships.w8(ship, kMode, 1);
+    flying.ships.w16(ship, kTrip, 500 + goal);
+    flying.ships.w16(ship, kX, from);
+    flying.ships.w16(ship, kY, y);
+    flying.ships.w8(ship, kFree, 0);
+    flying.ships.w8(ship, kSpeed, 3);
+    flying.ships.w8(ship, kLeft, kOld);
+    REQUIRE_FALSE(save::apply_turn_state(*game, flying, "s").has_value());
+    const auto word = [&game](std::size_t at, int v) {
+        game->tail[at - save::kTailOffset] = static_cast<std::uint8_t>(v & 0xFF);
+        game->tail[at + 1 - save::kTailOffset] = static_cast<std::uint8_t>(v >> 8);
+    };
+    word(save::kNebulaOffset, (x + from) / 2 - 60);
+    word(save::kNebulaOffset + 2, std::max(y - 60, 0));
+    game->tail[save::kNebulaOffset + 4 - save::kTailOffset] = 0;
+    game->tail[save::kNebulaCountOffset - save::kTailOffset] = 1;
+    s.save = game;
+
+    const auto kept = package_of(s, "on('turn_end', function() end)", {},
+                                 R"({ "do": "give_building", "who": "player", "place": "gate", "number": 45 })");
+    auto package = std::make_shared<campaign::Package>(*kept);
+    package->campaign.saving = campaign::Saving::never;
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    s.editor_test = std::make_shared<const app::EditorTest>(app::EditorTest{.campaign = package->campaign.id});
+    REQUIRE(app::reach_goal_of_test(s));
+    // What the ship needs from here, with the nebula and without.
+    const auto needs = [&](bool nebula) {
+        sim::TurnState now = state_of(s);
+        now.movement_shell.nebulae_asked = true;
+        if (nebula) {
+            REQUIRE(app::fill_nebulae(s, now).empty());
+        }
+        int turns = -1;
+        const std::string error = sim::run_movement_routine(
+            now, *app::play_rules(s), [&](sim::Movement& m) { turns = m.turns_to(ship, goal).value_or(-1); });
+        REQUIRE(error.empty());
+        return turns;
+    };
+    REQUIRE(needs(false) < needs(true));
+    CHECK(int{state_of(s).ships.u8(ship, kLeft)} == needs(true));
 }
 
 TEST_CASE("campaign editor: a goal of a test game tells its messages, and a goal it fails loses the map (#1778)",

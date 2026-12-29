@@ -326,9 +326,9 @@ bool reach_goal_of_test(Session& session) {
     if (!goal || !state) {
         return false;
     }
-    // A goal written by hand may have orders of its own (#1778): they follow as in a turn, whose names and rules they
-    // need. A script does not hear of it.
-    for (auto* fill : {&fill_ship_texts, &fill_ship_names}) {
+    // A goal written by hand may have orders of its own (#1778): they follow as in a turn, whose names, nebulae and
+    // rules they need. A script does not hear of it.
+    for (auto* fill : {&fill_nebulae, &fill_ship_texts, &fill_ship_names}) {
         if (const std::string error = fill(session, *state); !error.empty()) {
             OPENMOO2_LOG_WARN("app", "campaign editor: goal {} not reached: {}", *goal, error);
             return false;
