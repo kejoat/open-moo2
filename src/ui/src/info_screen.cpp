@@ -375,11 +375,9 @@ Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& asse
         // The words of the menu are pictures, in English in every edition; so are the new ones.
         Surface colours;
         colours.apply(*art->palette);
-        for (const auto& [page, word] :
-             {std::pair{InfoPage::over_time, "Over Time"}, std::pair{InfoPage::game_wars, "This Game"}}) {
+        for (const InfoPage page : {InfoPage::over_time, InfoPage::game_wars}) {
             const auto own = static_cast<std::size_t>(page);
-            art->page_buttons.at(own) =
-                info::own_menu_button(art->page_buttons.at(info_place(page)), word, colours.palette());
+            art->page_buttons.at(own) = info::own_menu_button(*art, page, colours.palette());
             art->titles.at(own) = info::own_page_title(page, art->german);
         }
     }

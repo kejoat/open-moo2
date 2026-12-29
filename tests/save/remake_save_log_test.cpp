@@ -58,6 +58,20 @@ Bytes written(const RemakeSave& r) {
     return std::move(*b);
 }
 
+// Where the section with this tag begins, the size of the file when it has none. The sections stand one after the
+// other, each with its size behind the tag; the first one is META.
+std::size_t section_at(const Bytes& file, std::string_view tag) {
+    std::size_t at = kRemakeMagic.size() + 4;
+    while (at + 8 <= file.size() && !std::ranges::equal(std::span{file}.subspan(at, 4), tag)) {
+        std::size_t size = 0;
+        for (std::size_t k = 0; k < 4; ++k) {
+            size |= std::size_t{file[at + 4 + k]} << (8 * k);
+        }
+        at += 8 + size;
+    }
+    return std::min(at, file.size());
+}
+
 }  // namespace
 
 TEST_CASE("remake save: the message log comes back as it was written", "[save][remake][log]") {
@@ -168,7 +182,7 @@ TEST_CASE("remake save: the records of the empires come back, and an older progr
     const std::vector<std::string> lines{"@0", "since 0", "0 5 10 3 2 8 1 5", "1 6 11 3 2 8 1 5", "planets 4 9"};
     RemakeSave r = game({});
     const Bytes without = written(r);
-    CHECK(std::ranges::search(without, std::string_view{"stat"}).empty());  // without them no section
+    CHECK(section_at(without, "stat") == without.size());  // without them no section
     r.statistics = lines;
     const auto back = parse_remake_save(written(r), "r.omsave");
     REQUIRE(back.has_value());
@@ -178,9 +192,9 @@ TEST_CASE("remake save: the records of the empires come back, and an older progr
     // For a program from before it the section is one it does not know: the small letters say that it may go on, and it
     // writes it back as it was. The same bytes under a name nobody knows stand for that here.
     Bytes b = written(r);
-    const auto at = std::ranges::search(b, std::string_view{"stat"}).begin();
-    REQUIRE(at != b.end());
-    *at = 'x';
+    const std::size_t at = section_at(b, "stat");
+    REQUIRE(at != b.size());
+    b[at] = 'x';
     const Sha256Digest sum = [&b] {
         Sha256 sha;
         sha.update(std::span{b}.first(b.size() - 40));
