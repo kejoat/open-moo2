@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Looks for flashes in a row of pictures (#2408), after the guideline WCAG 2.3.1: a flash is a rise and a fall (or the
-// other way) of the relative luminance by a tenth or more, with the darker of the two below 0.8. More than three of
-// them within a second, over more than a quarter of what the eye sees sharply at once, can harm people with
-// photosensitive epilepsy. That view is a third of the picture's width and height each, as the guideline's 341 x 256 on
-// 1024 x 768. A second, stricter look: the picture as a whole may not be lighter or darker for a tenth of a second or
-// less than it is before and after.
+// Looks for flashes in a row of pictures (#2408), counted as in the guideline WCAG 2.3.1: a flash is a rise and a fall
+// (or the other way) of the relative luminance by a tenth or more, with the darker of the two below 0.8. More than
+// three of them within a second, over more than a quarter of a view, is what it does not allow. A view is a third of
+// the picture's width and height each, as the guideline's 341 x 256 on 1024 x 768. A second, stricter look: the picture
+// as a whole may not be lighter or darker for a tenth of a second or less than it is before and after.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -67,7 +66,8 @@ public:
         ++pictures_;
     }
 
-    // The largest part of a view that has flashed more than three times within a second; above 0.25 is harmful.
+    // The largest part of a view that has flashed more than three times within a second; above 0.25 is more than the
+    // guideline allows.
     [[nodiscard]] double worst() const noexcept { return worst_; }
     // How much lighter or darker (of 1) the whole picture was for a tenth of a second or less than before and after.
     [[nodiscard]] double blink() const noexcept { return blink_; }
