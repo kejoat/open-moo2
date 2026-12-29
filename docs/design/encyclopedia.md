@@ -28,7 +28,8 @@ scrolls with its third column; the picture moves along.
 in the room beside it. The middle button stands in the exact middle of both, Back and Close at the same places.
 
 **Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts, all of them shades the palette of the metal dialogs
-has. The line under the pointer glows, as in the original's technology review: bright letters on a soft band. All these lines have the same spacing between their
+has. The line under the pointer glows, as in the original's technology review: bright letters on a soft band. It is dark while the keys are used, which have their own light, and
+while the mouse holds a button, a scroll bar or a marked text, because letting go there presses no line. All these lines have the same spacing between their
 letters, so nothing moves. The open page is bright and has a bar beside it, the open area a line below it, so nobody needs the colours. In the tree what the
 empire has is the brightest green and what it does not have the dark one; the signs stay. The darkest green still has a contrast of 4 to 1.
 
@@ -61,8 +62,8 @@ the game always come from the player's data; none are stored in the repository.
 | `future` (at first) | what it does not have and cannot research yet: the field is neither open nor finished |
 
 "Has" means from wherever: research, trade, spies, a captured colony. It holds for technologies, buildings and ship parts, in the lists, the search, the links, the
-button under a help box and the tree, where `...` at the end of a branch says that it goes on. Nothing tells the name or the price of what is hidden. General pages always stay, and the forms of
-government count as such. The state is that of whoever sits at the computer; without a game, or while nobody has sat down, nothing is hidden. The choice counts at once in an open window: a page that is
+button under a help box and the tree, where `...` at the end of a branch says that it goes on. Nothing tells the name or the price of what is hidden. General pages always stay. The advanced forms of
+government are technologies, but nobody has to guess that they exist: they never count as future, so only `unknown` hides them until the empire has one. The state is that of whoever sits at the computer; without a game, or while nobody has sat down, nothing is hidden. The choice counts at once in an open window: a page that is
 hidden now gives way to the first of the list. What is shown but not there yet has darker letters (S184). Code: `sim::tech_reach`, `ui::BookState`, `ui::book_hidden`.
 
 Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or
