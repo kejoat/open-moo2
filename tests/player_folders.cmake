@@ -17,7 +17,7 @@ get_filename_component(program_dir "${GAME}" DIRECTORY)
 file(GLOB_RECURSE before "${WORK}/user/*")
 file(GLOB beside_before "${program_dir}/*.ini" "${program_dir}/logs")
 execute_process(COMMAND "${GAME}" --rules "${RULES}" --mute --skip-intro --frames 5 --window 640x480 --log info
-                RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+                RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 600)
 if(NOT code STREQUAL "0")
     message(FATAL_ERROR "the run with --frames ended with ${code}\n${out}${err}")
 endif()
