@@ -36,6 +36,10 @@ namespace openmoo2::editor::rule_parts {
 // The names of the ships that an effect of the map makes.
 [[nodiscard]] std::set<std::string> groups_of(const JsonValue& map);
 
+// The scenes a map shows: that of its briefing and those of its effects, and a talk leads on to others (scenes_on() of
+// the game's check); a scene a condition asks about ("after") is not shown by that. `file` = campaign.json.
+[[nodiscard]] std::set<std::string> scenes_shown(const JsonValue& file, const JsonValue& map);
+
 // A word of a slot as it stands in the file.
 [[nodiscard]] JsonValue value_of(const Slot& slot, std::string_view word);
 

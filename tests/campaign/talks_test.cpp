@@ -181,11 +181,58 @@ TEST_CASE("campaign talks: each mistake is a sentence with its line, in both lan
          "das Reich des Spielers");
     says(R"(, { "is": "turn_reached", "turn": 9 }])", "]", "Only a player who talks to that empire",
          "Das sieht nur, wer mit diesem Reich spricht", true, "\"id\": \"talked\"");
+    says(R"("scene": "offer", "turns")", R"("scene": "plain", "turns")", "never shows the scene \"plain\"",
+         "zeigt die Szene \"plain\" nie", true);
     // The head of a map.
     says(R"("date": 41237)", R"("date": 4123)", "4123 does not fit here (date)", "4123 passt hier nicht (date)");
     says(R"("scene": "first_word" })", R"("scene": "last_word" })", "There is no scene \"last_word\"",
          "keine Szene \"last_word\"");
     says(R"("briefing": { "scene": "first_word" })", R"("briefing": { })", "\"pages\" is missing", "\"pages\" fehlt");
+}
+
+TEST_CASE("campaign talks: parts that wait for each other are told, but not where another way leads out (#2321)",
+          "[campaign][authors]") {
+    // `events` and what the goal "rich" waits for; the result: how many are said to wait in a circle.
+    const auto circles = [](const std::string& events, const std::string& rich, bool script = false) {
+        std::string json = with(small_campaign(), "\"triggers\": [", "\"triggers\": [" + events + ", ");
+        json = with(std::move(json), R"({ "is": "treasury", "who": "player", "at_least": 500 })", rich);
+        if (script) {
+            json = with(std::move(json), "\"nodes\": [", "\"script\": \"script/main.lua\", \"nodes\": [");
+        }
+        const ReadResult r = read_campaign(json);
+        INFO(sentences_of(r.problems));
+        CHECK(r.campaign.has_value());
+        return std::ranges::count_if(r.problems, [](const Problem& p) {
+            return p.warning && p.sentence(false).find("in a circle") != std::string::npos;
+        });
+    };
+    const auto event = [](const std::string& id, const std::string& when, const std::string& then = "") {
+        return R"({ "id": ")" + id + R"(", "when": )" + when + R"(, "then": [)" + then + "] }";
+    };
+    const auto after = [](const std::string& kind, const std::string& id) {
+        return R"({ "is": "after", ")" + kind + R"(": ")" + id + R"(", "turns": 2 })";
+    };
+    const std::string money = R"({ "is": "treasury", "who": "player", "at_least": 500 })";
+    const std::string turn = R"({ "is": "turn_reached", "turn": 5 })";
+    CHECK(circles(event("a", after("event", "hello")), money) == 0);
+    CHECK(circles(event("a", after("event", "a")), money) == 1);
+    CHECK(circles(event("a", after("goal", "rich")), after("event", "a")) == 2);
+    CHECK(circles(event("a", after("goal", "rich")), R"({ "is": "goal", "goal": "rich" })") == 1);
+    // Three in a ring; "d" only waits for one of them.
+    const std::string ring = event("b", after("event", "c")) + ", " + event("c", after("event", "a")) + ", " +
+                             event("d", after("event", "a"));
+    const auto first = [&](const std::string& when) { return circles(event("a", when) + ", " + ring, money); };
+    const std::string b = after("event", "b");
+    CHECK(first(b) == 3);
+    CHECK(first(R"({ "all": [)" + b + ", " + turn + "] }") == 3);
+    CHECK(first(R"({ "any": [)" + b + ", " + turn + "] }") == 0);
+    CHECK(first(R"({ "not": )" + b + " }") == 0);
+    CHECK(first(R"({ "some": [)" + b + ", " + turn + R"(], "count": 1 })") == 0);
+    CHECK(first(R"({ "some": [)" + b + ", " + turn + R"(], "count": 2 })") == 3);
+    // An event or a script can end the goal in another way.
+    const std::string ends = event("e", turn, R"({ "do": "end_goal", "goal": "rich", "state": "reached" })");
+    CHECK(circles(event("a", after("goal", "rich")) + ", " + ends, after("event", "a")) == 0);
+    CHECK(circles(event("a", after("goal", "rich")), after("event", "a"), true) == 0);
 }
 
 TEST_CASE("campaign talks: at most six answers with 40 lines of reply each", "[campaign][authors]") {

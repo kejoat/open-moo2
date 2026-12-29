@@ -7,7 +7,6 @@
 #include <format>
 #include <iterator>
 #include <set>
-#include <tuple>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -395,21 +394,64 @@ public:
         return name;
     }
 
-    // What a new "after" waits for: the first event, goal or scene, but never the one it stands in.
+    // Whether this event or goal waits for the one a new condition goes into, itself or through others.
+    [[nodiscard]] bool waits_back(std::string_view member, const std::string& id) const {
+        using Part = std::pair<std::string, std::string>;
+        const JsonValue* own = within.size() > 1 ? inside(map, {within[0], within[1]}) : nullptr;
+        if (own == nullptr || is_named(within[0], "failures")) {  // nothing waits for a defeat
+            return false;
+        }
+        const Part here{is_named(within[0], "goals") ? "goal" : "event", text_in(*own, "id")};
+        std::set<Part> seen;
+        std::vector<Part> todo{{std::string{member}, id}};
+        while (!todo.empty() && !seen.contains(here)) {
+            const auto [kind, name] = todo.back();
+            todo.pop_back();
+            const std::vector<JsonValue>& all = list_in(map, kind == "goal" ? "goals" : "triggers");
+            const std::size_t at = index_of(all, name);
+            const JsonValue* when = at != kNoIndex ? all[at].find("when") : nullptr;
+            if (when == nullptr) {
+                continue;
+            }
+            for (const std::string_view next : {"event", "goal"}) {
+                for (const std::string& other : named_by(*when, {next})) {
+                    if (seen.insert({std::string{next}, other}).second) {
+                        todo.emplace_back(std::string{next}, other);
+                    }
+                }
+            }
+        }
+        return seen.contains(here);
+    }
+    // What a new "after" waits for: the first event, goal or scene of this map that does not wait for it in turn.
     [[nodiscard]] std::pair<std::string_view, std::string> any_past() const {
-        const JsonValue& file = *document_.find({std::string{kMain}});
-        for (const auto& [member, where, list] :
-             {std::tuple{std::string_view{"event"}, &map, std::string_view{"triggers"}},
-              std::tuple{std::string_view{"goal"}, &map, std::string_view{"goals"}},
-              std::tuple{std::string_view{"scene"}, &file, std::string_view{"scenes"}}}) {
-            const std::vector<JsonValue>& all = list_in(*where, list);
+        for (const auto& [member, list] : {std::pair{std::string_view{"event"}, std::string_view{"triggers"}},
+                                           std::pair{std::string_view{"goal"}, std::string_view{"goals"}}}) {
+            const std::vector<JsonValue>& all = list_in(map, list);
             for (std::size_t i = 0; i < all.size(); ++i) {
-                if (std::string id = text_in(all[i], "id"); !id.empty() && !waits_in(within, list, i)) {
+                if (std::string id = text_in(all[i], "id");
+                    !id.empty() && !waits_in(within, list, i) && !waits_back(member, id)) {
                     return {member, std::move(id)};
                 }
             }
         }
+        const JsonValue& file = *document_.find({std::string{kMain}});
+        const std::set<std::string> shown = scenes_shown(file, map);
+        for (const JsonValue& s : list_in(file, "scenes")) {
+            if (std::string id = text_in(s, "id"); !id.empty() && (script_ || shown.contains(id))) {
+                return {"scene", std::move(id)};
+            }
+        }
         return {};
+    }
+    // A name for a new event or goal: not that of one that is gone while something still speaks of it (#2321).
+    [[nodiscard]] std::string new_id(std::string_view wanted, const JsonValue& list, std::string_view member) const {
+        std::vector<std::string> taken;
+        std::ranges::transform(list.items, std::back_inserter(taken),
+                               [](const JsonValue& v) { return text_in(v, "id"); });
+        std::ranges::copy(named_by(map, {member}), std::back_inserter(taken));
+        std::ranges::copy(talked_of({member}), std::back_inserter(taken));
+        return free_id(wanted, taken);
     }
 
     // A new part with everything its form needs. The fault: what is missing on this map.
@@ -424,9 +466,8 @@ public:
             if (slot.kind == SlotKind::past) {
                 const auto& [member, id] = any_past();
                 if (id.empty()) {
-                    return Unexpected<Words>{
-                        Words{"Nothing else happens on this map yet that this could wait for.",
-                              "Auf dieser Karte geschieht noch nichts, worauf das warten könnte."}};
+                    return Unexpected<Words>{Words{"Nothing on this map can come before this yet.",
+                                                   "Auf dieser Karte kann noch nichts davor kommen."}};
                 }
                 put(out, member, text_value(id));
                 continue;
@@ -515,36 +556,13 @@ public:
     }
 
     // The results the answers can give in the scenes this map still shows: a way of the map waits for no other one.
-    // A map shows the scene of its briefing and those of its effects, and a talk leads on to others (scenes_on() of the
-    // game's check); a scene a condition asks about ("after") is not shown by that.
     [[nodiscard]] std::set<std::string> results_heard() const {
-        std::set<std::string> shown, out;
-        const auto effects = [&](const JsonValue& part, std::string_view list) {
-            for (const JsonValue& e : list_in(part, list)) {
-                if (text_in(e, "do") == "scene") {
-                    shown.insert(text_in(e, "scene"));
-                }
-            }
-        };
-        if (const JsonValue* briefing = map.find("briefing")) {
-            shown.insert(text_in(*briefing, "scene"));
-        }
-        effects(map, "at_start");
-        for (const std::string_view list : {"goals", "triggers"}) {
-            for (const JsonValue& v : list_in(map, list)) {
-                effects(v, "then");
-            }
-        }
-        const JsonValue* scenes = document_.find({std::string{kMain}, std::string{"scenes"}});
-        for (std::size_t seen = 0; scenes != nullptr && seen != shown.size();) {
-            seen = shown.size();
-            for (const JsonValue& s : scenes->items) {
-                if (!shown.contains(text_in(s, "id"))) {
-                    continue;
-                }
+        std::set<std::string> out;
+        const JsonValue& file = *document_.find({std::string{kMain}});
+        const std::set<std::string> shown = scenes_shown(file, map);
+        for (const JsonValue& s : list_in(file, "scenes")) {
+            if (shown.contains(text_in(s, "id"))) {
                 for (const JsonValue& answer : list_in(s, "answers")) {
-                    shown.insert(text_in(answer, "to"));
-                    effects(answer, "then");
                     out.merge(named_by(answer, {"outcome"}));
                 }
             }
@@ -758,7 +776,7 @@ RuleResult RuleEdit::add_goal(const Form& condition) const {
         return Unexpected<Words>{when.error()};
     }
     goals = step.list("goals");  // the lists of the map may have moved
-    std::vector<Member> goal{{"id", text_value(free_id(condition.name, ids_in(*goals)))},
+    std::vector<Member> goal{{"id", text_value(step.new_id(condition.name, *goals, "goal"))},
                              {"need", text_value("required")},
                              {"when", std::move(*when)}};
     if (condition.name == "owns_systems") {
@@ -810,7 +828,7 @@ RuleResult RuleEdit::add_event(const Form& effect) const {
         return Unexpected<Words>{what.error()};
     }
     list = step.list("triggers");
-    list->items.push_back(object_of({{"id", text_value(free_id("event", ids_in(*list)))},
+    list->items.push_back(object_of({{"id", text_value(step.new_id("event", *list, "event"))},
                                      {"when", at_turn(kUsualTurn)},
                                      {"then", list_of({std::move(*what)})}}));
     return step.done({std::string{"triggers"}, list->items.size() - 1});
@@ -886,7 +904,7 @@ RuleResult RuleEdit::add_event(EventCard card) const {
                 return Unexpected<Words>{when.error()};
             }
             goals = step.list("goals");
-            const std::string id = free_id("new_goal", ids_in(*goals));
+            const std::string id = step.new_id("new_goal", *goals, "goal");
             goals->items.push_back(object_of({{"id", text_value(id)},
                                               {"need", text_value("optional")},
                                               {"hidden", truth_value(true)},
@@ -916,7 +934,7 @@ RuleResult RuleEdit::add_event(EventCard card) const {
     }
     list = step.list("triggers");
     constexpr int kLate = 80;
-    list->items.push_back(object_of({{"id", text_value(free_id("event", ids_in(*list)))},
+    list->items.push_back(object_of({{"id", text_value(step.new_id("event", *list, "event"))},
                                      {"when", at_turn(card == EventCard::end ? kLate : kUsualTurn)},
                                      {"then", list_of(std::move(then))}}));
     return step.done({std::string{"triggers"}, list->items.size() - 1});
