@@ -149,6 +149,11 @@ private:
                 .leave = [self = shared_from_this(), index] { return self->leave(index); }};
     }
 
+    // The title of a thing as the boxes have room for it (#2363).
+    std::string title_of(const StoryItem& item) const {
+        return ui::fitting_box_title(*fonts_, render::utf8_to_font_text(item.title));
+    }
+
     // The box with the question of a thing.
     std::unique_ptr<ui::Screen> question_box(std::size_t index, ui::ChoiceBoxScreen::Hooks go, ui::BoxPlace place) {
         const StoryItem& item = items_[index];
@@ -159,7 +164,7 @@ private:
         }
         return std::make_unique<ui::ChoiceBoxScreen>(
             art_, fonts_,
-            ui::ChoiceBoxScreen::Words{.title = ui::fitting_box_title(*fonts_, words(item.title)),
+            ui::ChoiceBoxScreen::Words{.title = title_of(item),
                                        .text = words(item.ask->text),
                                        .back = words(campaign_words(session_, "Back", "Zurück")),
                                        .next = words(campaign_words(session_, "Next", "Weiter"))},
@@ -215,11 +220,11 @@ private:
         }
         return out;
     }
-    // A talk in the usual box. The last words stand with the question, so they are not told before it. `excuse`: why
-    // there is no room.
+    // A talk in the usual box. The last words stand with the question, so they are not told before it; a question
+    // without words of its own has none of them (#2366). `excuse`: why there is no room.
     ui::Transition in_boxes(std::size_t index, bool excuse) {
         StoryItem item = items_[index];
-        if (item.ask && !item.lines.empty()) {
+        if (item.ask && !item.ask->text.empty() && !item.lines.empty()) {
             item.lines.pop_back();
         }
         std::vector<std::string> pages = boxes_of(item);
@@ -234,8 +239,8 @@ private:
         return pages.empty() ? behind(index) : box(index, std::move(pages), 0);
     }
     ui::Transition box(std::size_t index, std::vector<std::string> pages, std::size_t page) {
-        auto shown = std::make_unique<ui::TitledBoxScreen>(art_, fonts_, render::utf8_to_font_text(items_[index].title),
-                                                           pages[page], ui::kNoticeTextBaseMap, place_);
+        auto shown = std::make_unique<ui::TitledBoxScreen>(art_, fonts_, title_of(items_[index]), pages[page],
+                                                           ui::kNoticeTextBaseMap, place_);
         ui::TalkHooks go = hooks(index);
         shown->set_leave(std::move(go.leave));
         if (page + 1 < pages.size()) {
@@ -268,9 +273,8 @@ private:
         if (!art) {
             return {.error = art.error()};
         }
-        return {.screen =
-                    std::make_unique<ui::PortraitBoxScreen>(std::move(*art), render::utf8_to_font_text(item.title),
-                                                            in_codes(item.lines), hooks(index), place_)};
+        return {.screen = std::make_unique<ui::PortraitBoxScreen>(std::move(*art), title_of(item), in_codes(item.lines),
+                                                                  hooks(index), place_)};
     }
     // A clip closes itself; the chain around it knows what follows.
     std::unique_ptr<ui::Screen> chain_of(std::unique_ptr<ui::Screen> clip, std::size_t index) {

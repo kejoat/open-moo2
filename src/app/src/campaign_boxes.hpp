@@ -116,7 +116,8 @@ struct TalkPlace {
                                                 const campaign::Run& run, const CampaignSeat& seat,
                                                 ui::ChoiceBoxScreen::Hooks hooks);
 // What the end of a turn told, as boxes in the codes of the game's fonts (Session::pending_reports). Goals are left out
-// when the map has ended: its result names them.
+// when the map has ended: its result names them. Where the player is asked whether he stays only those of the victory
+// are.
 [[nodiscard]] std::vector<std::string> news_reports(const Session& session, const CampaignGame& game,
                                                     const std::vector<sim::MissionNews>& news);
 
