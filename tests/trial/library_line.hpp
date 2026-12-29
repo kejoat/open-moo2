@@ -41,14 +41,15 @@ struct Facts {
 
 struct Door;
 
+struct LibraryWay {
+    std::uint16_t port = 0;  // where listen() listens
+    int cut_after = 0;       // every connection breaks after so many packets, 0 = never
+    int first_packets = 0;   // bytes that a packet may have until take_large(), 0 = any
+};
+
 class LibraryConnector final : public openmoo2::net::Connector {
 public:
-    struct Way {
-        std::uint16_t port = 0;  // where listen() listens
-        int cut_after = 0;       // every connection breaks after so many packets, 0 = never
-        int first_packets = 0;   // bytes that a packet may have until take_large(), 0 = any
-    };
-    explicit LibraryConnector(Way way = {});
+    explicit LibraryConnector(LibraryWay way = {});
     ~LibraryConnector() override;
     LibraryConnector(const LibraryConnector&) = delete;
     LibraryConnector& operator=(const LibraryConnector&) = delete;
@@ -61,7 +62,7 @@ public:
     std::unique_ptr<openmoo2::net::Connection> connect(const std::string& place) override;
 
 private:
-    Way way_;
+    LibraryWay way_;
     std::shared_ptr<Door> door_{};  // lives as long as somebody who came through it
 };
 
