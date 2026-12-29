@@ -111,6 +111,36 @@ TEST_CASE("turn state: changed tables, stardate, generator and globals reach the
     CHECK(one->spy_reports.size() == 1);
 }
 
+// The writer compares blocks of bytes: nothing at their edges or in a last short one is lost (#2122).
+TEST_CASE("turn state: a changed byte reaches the save wherever it stands in its table", "[save][turn]") {
+    const save::SaveFile game = valid_save();
+    auto state = save::to_turn_state(game);
+    REQUIRE(state.has_value());
+    const auto change = [](sim::RecordTable& table) {
+        auto& bytes = table.bytes();
+        REQUIRE(bytes.size() > 600);
+        for (const std::size_t at : {std::size_t{0}, std::size_t{255}, std::size_t{256}, std::size_t{511},
+                                     bytes.size() - 257, bytes.size() - 1}) {
+            bytes[at] ^= 0x01;
+        }
+    };
+    for (sim::RecordTable* table : {&state->players, &state->colonies, &state->planets, &state->stars, &state->leaders,
+                                    &state->events, &state->ships}) {
+        change(*table);
+    }
+    save::SaveFile written = game;
+    REQUIRE_FALSE(save::apply_turn_state(written, *state).has_value());
+    const auto read = save::to_economy_state(written);
+    REQUIRE(read.has_value());
+    CHECK((read->players.bytes() == state->players.bytes()));
+    CHECK((read->colonies.bytes() == state->colonies.bytes()));
+    CHECK((read->planets.bytes() == state->planets.bytes()));
+    CHECK((read->stars.bytes() == state->stars.bytes()));
+    CHECK((read->leaders.bytes() == state->leaders.bytes()));
+    CHECK((read->events.bytes() == state->events.bytes()));
+    CHECK((read->ships.bytes() == state->ships.bytes()));
+}
+
 TEST_CASE("turn state: a bad count or stardate leaves the save unchanged", "[save][turn]") {
     save::SaveFile s = valid_save();
     const auto before = save::serialize_save(s);
