@@ -4,6 +4,7 @@
 #include "openmoo2/sim/leaders.hpp"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -362,7 +363,7 @@ TEST_CASE("rules pages: two leaders wait at the most advanced start, one for a r
     std::array<int, 2> waiting{};
     for (int l = 0; l < kLeaderSlotCount; ++l) {
         if (s.leaders.u8(l, 0x39) == 4) {
-            ++waiting.at(s.leaders.u8(l, 0x3A));
+            ++waiting.at(static_cast<std::size_t>(s.leaders.u8(l, 0x3A)));
         }
     }
     CHECK(waiting[0] == 2);
