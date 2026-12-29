@@ -4,10 +4,13 @@
 #include "openmoo2/save/economy_state.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <format>
+#include <span>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "table_bytes.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -101,20 +104,28 @@ void put_u16(Bytes& bytes, std::size_t offset, std::uint32_t value) {
     bytes[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
 }
 
-// Copies the bytes of `after` that differ from `before` to the file image at `offset`.
+// Copies the bytes of `after` that differ from `before` to the file image at `offset`. Nearly all records are equal.
 void patch_table(Bytes& image, std::size_t offset, const sim::RecordTable& before, const sim::RecordTable& after) {
-    const auto b = before.bytes();
-    const auto a = after.bytes();
-    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i) {
-        if (a[i] != b[i]) {
-            image[offset + i] = a[i];
+    const std::span<const std::uint8_t> b{before.bytes()};
+    const std::span<const std::uint8_t> a{after.bytes()};
+    const std::size_t size = std::min(a.size(), b.size());
+    constexpr std::size_t kBlock = 256;
+    for (std::size_t at = 0; at < size; at += kBlock) {
+        const std::size_t end = std::min(at + kBlock, size);
+        if (std::memcmp(a.data() + at, b.data() + at, end - at) == 0) {
+            continue;
+        }
+        for (std::size_t i = at; i < end; ++i) {
+            if (a[i] != b[i]) {
+                image[offset + i] = a[i];
+            }
         }
     }
 }
 
-}  // namespace
-
-std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after, std::string_view name) {
+// See write_tables: the tables and counts have the same names in both states.
+template <class State>
+std::optional<SaveError> write_state(SaveFile& save, const State& before, const State& after, std::string_view name) {
     if (after.num_colonies < 0 || after.num_players < 0 || after.num_ships < 0 ||
         static_cast<std::size_t>(after.num_colonies) > save.colonies.size() ||
         static_cast<std::size_t>(after.num_players) > save.players.size() ||
@@ -125,46 +136,42 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
                                  save.players.size(), save.ships.size()));
     }
     // Patch the changed bytes and counts into the file image, then parse it again.
-    auto before = to_economy_state(save, name);
-    if (!before) {
-        return before.error();
-    }
     auto image = serialize_save(save, name);
     if (!image) {
         return image.error();
     }
     Bytes& b = *image;
     const SaveLayout l = SaveLayout::of(save);
-    if (after.planets.count() != before->planets.count() || after.stars.count() != before->stars.count()) {
+    if (after.planets.count() != before.planets.count() || after.stars.count() != before.stars.count()) {
         return error(
             SaveErrorCode::bad_table_size, name, l.star_count_offset(),
             std::format("the turn changed the table sizes: {} planet and {} star slots, the save has {} and {}",
-                        after.planets.count(), after.stars.count(), before->planets.count(), before->stars.count()));
+                        after.planets.count(), after.stars.count(), before.planets.count(), before.stars.count()));
     }
-    if (after.players.bytes().size() != before->players.bytes().size() ||
-        after.stars.record_size() != before->stars.record_size() ||
-        after.colonies.record_size() != before->colonies.record_size()) {
+    if (after.players.bytes().size() != before.players.bytes().size() ||
+        after.stars.record_size() != before.stars.record_size() ||
+        after.colonies.record_size() != before.colonies.record_size()) {
         return error(SaveErrorCode::bad_table_size, name, l.at(kPlayerOffset),
                      std::format("the turn changed the number of player slots: {}, the save has {}",
-                                 after.players.count(), before->players.count()));
+                                 after.players.count(), before.players.count()));
     }
-    patch_table(b, kColonyOffset, before->colonies, after.colonies);
-    patch_table(b, l.at(kPlanetOffset), before->planets, after.planets);
-    patch_table(b, l.star_offset(), before->stars, after.stars);
-    patch_table(b, l.at(kLeaderOffset), before->leaders, after.leaders);
-    patch_table(b, l.at(kPlayerOffset), before->players, after.players);
-    patch_table(b, l.at(kShipOffset), before->ships, after.ships);
-    patch_table(b, l.at(kEventOffset), before->events, after.events);
-    if (after.num_colonies != before->num_colonies) {
+    patch_table(b, kColonyOffset, before.colonies, after.colonies);
+    patch_table(b, l.at(kPlanetOffset), before.planets, after.planets);
+    patch_table(b, l.star_offset(), before.stars, after.stars);
+    patch_table(b, l.at(kLeaderOffset), before.leaders, after.leaders);
+    patch_table(b, l.at(kPlayerOffset), before.players, after.players);
+    patch_table(b, l.at(kShipOffset), before.ships, after.ships);
+    patch_table(b, l.at(kEventOffset), before.events, after.events);
+    if (after.num_colonies != before.num_colonies) {
         put_u16(b, 0x25B, static_cast<std::uint32_t>(after.num_colonies));
     }
-    if (after.num_players != before->num_players) {
+    if (after.num_players != before.num_players) {
         put_u16(b, l.at(kPlayerCountOffset), static_cast<std::uint32_t>(after.num_players));
     }
-    if (after.num_ships != before->num_ships) {
+    if (after.num_ships != before.num_ships) {
         put_u16(b, l.at(kShipCountOffset), static_cast<std::uint32_t>(after.num_ships));
     }
-    if (after.rng.seed() != before->rng.seed()) {
+    if (after.rng.seed() != before.rng.seed()) {
         const std::uint32_t seed = after.rng.seed();
         put_u16(b, kRngSeedOffset, seed & 0xFFFF);
         put_u16(b, kRngSeedOffset + 2, seed >> 16);
@@ -179,6 +186,22 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
     OPENMOO2_LOG_TRACE("save", "{}: economy state written back: {} colonies, {} empires, {} ships",
                        log::untrusted(name), after.num_colonies, after.num_players, after.num_ships);
     return std::nullopt;
+}
+
+}  // namespace
+
+std::optional<SaveError> detail::write_tables(SaveFile& save, const sim::EconomyState& before,
+                                              const sim::EconomyState& after, std::string_view name) {
+    return write_state(save, before, after, name);
+}
+std::optional<SaveError> detail::write_tables(SaveFile& save, const sim::TurnState& before, const sim::TurnState& after,
+                                              std::string_view name) {
+    return write_state(save, before, after, name);
+}
+
+std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after, std::string_view name) {
+    const auto before = to_economy_state(save, name);
+    return before ? detail::write_tables(save, *before, after, name) : std::optional{before.error()};
 }
 
 void apply_load_fixups(SaveFile& save) {

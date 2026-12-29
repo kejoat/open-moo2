@@ -23,15 +23,19 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/game_inputs.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/scouts.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -318,7 +322,8 @@ TEST_CASE("full tables: the time of exploring ships in a kept game (#2122)", "[.
         g.options.data_dir = data;
         g.options.load = file;
         s.rules = rules;
-        s.game_mode = s.program_mode = save::SidecarMode::modern;
+        s.game_mode = save::SidecarMode::modern;
+        s.program_mode = save::SidecarMode::modern;
         s.comforts = ComfortFeatures{};
         REQUIRE(app::open_galaxy_map(g.options, s));
         std::vector<std::uint16_t> ships;
@@ -349,6 +354,10 @@ TEST_CASE("full tables: the time of exploring ships in a kept game (#2122)", "[.
         time("plan-together", [&] { (void)sim::plan_moves(*state, *play, viewer, {ships[0]}); });
         auto next = std::make_shared<save::SaveFile>(*s.save);
         time("copy", [&] { next = std::make_shared<save::SaveFile>(*s.save); });
+        save::Bytes bytes;
+        time("write", [&] { bytes = *save::serialize_save(*s.save, "time"); });
+        time("read", [&] { REQUIRE(save::parse_save(bytes, "time", save::SaveLayout::of(*s.save))); });
+        time("tables", [&] { REQUIRE(save::to_economy_state(*s.save, "time")); });
         time("store", [&] { REQUIRE_FALSE(save::apply_turn_state(*next, *state, "time")); });
         time("image", [&] { (void)app::replay_image(*s.save); });
         app::ScoutReport report;
