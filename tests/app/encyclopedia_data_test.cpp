@@ -718,6 +718,8 @@ TEST_CASE("encyclopedia: the names of its list have no blanks at an end and a cu
     const auto drawn = [&art](const std::string& name) {
         auto two = std::make_shared<ui::Book>();
         two->pages = {{.name = "Aaa", .key = "Aaa", .text = "a"}, {.name = name, .key = "Www", .text = "b"}};
+        // The longest name of all areas makes the list's width (#2411): this one keeps it the same.
+        two->pages.push_back({.area = ui::BookArea::races, .name = std::string(90, 'W'), .key = "Long", .text = "c"});
         ui::EncyclopediaScreen list(*art, two, Language::english);
         ui::Surface shown;
         shown.set_palette((*art)->palette);  // else every colour is the background's
