@@ -286,8 +286,8 @@ public:
     // `small`: a technology that counts less (small_technology), its worth for the mood is a quarter.
     int gift_thanks(int giver, int taker, int kind, I amount, I star_population = 0, bool small = false);
     // opt.diplomacy.small_technologies_less (#2433): a technology worth `value` to the computer empire `taker` is a
-    // small one when that is less than a quarter of the best it could begin to research now, by its own rating. Always
-    // false without the option, for a person, and when nothing is left to research.
+    // small one when that is less than a quarter of the middle one of those it could begin to research now, by its own
+    // rating. Always false without the option, for a person, and when nothing is left to research.
     [[nodiscard]] bool small_technology(int taker, I value) const;
     // An accepted "remove fleet" demand (0x1B55C): the partner's counter for the human gets 10 + rnd(50) + rnd(50).
     void start_leave_timer(int ai, int human);

@@ -1488,13 +1488,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.diplomacy.small_technologies_less", O, false, true, "Small technologies count less",
      "Kleine Technologien zählen weniger",
      "1.31: a computer player remembers every technology you give as a whole gift, also one it hardly needs. Option: "
-     "a technology worth less to it than a quarter of the best it could begin to research now is a small one. As a "
+     "one worth less to it than a quarter of an ordinary technology it could begin to research now is small. As a "
      "gift it makes up for refusals, but any number of them counts as one gift at most, and in a gift or an exchange "
      "the mood gains only a quarter. What an empire asks for itself counts whole.",
      "1.31: Ein Computergegner merkt sich jede geschenkte Technologie als ganzes Geschenk, auch eine, die er kaum "
-     "braucht. Option: Eine, die ihm weniger wert ist als ein Viertel der besten, die er gerade erforschen könnte, ist "
-     "klein. Geschenkt macht sie Ablehnungen wieder gut, aber beliebig viele zählen höchstens wie ein Geschenk, und "
-     "bei Geschenk oder Tausch steigt die Stimmung nur ein Viertel so stark. Worum ein Reich selbst bittet, zählt "
+     "braucht. Option: Eine, die ihm weniger wert ist als ein Viertel einer mittleren, die er jetzt erforschen kann, "
+     "ist klein. Geschenkt macht sie Ablehnungen wieder gut, aber beliebig viele zählen höchstens wie ein Geschenk, "
+     "und bei Geschenk oder Tausch steigt die Stimmung nur ein Viertel so stark. Worum ein Reich selbst bittet, zählt "
      "ganz."},
     {"opt.events.come_again", O, true, true, "Events can come again", "Ereignisse kommen wieder",
      "1.31: every kind of random event comes at most once in a game. So long games grow quiet, and a lucky race runs "
