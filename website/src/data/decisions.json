@@ -2,6 +2,25 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q145",
+			"when": "now",
+			"issue": 2426,
+			"title": "Which new boarding figures do you like?",
+			"asked": "2026-12-29",
+			"about": "The boarding figures of seven races were drawn again after your comments, three variants from each of three AI models. Pick one per race in the chooser file on your PC (local/tmp/cursors/race/choose.html), press Copy and paste the line into the note here. For the Remake only.",
+			"pictures": [
+				{ "title": "Six of the seven races", "note": "In each row first your two earlier attempts, then the nine new variants. The seventh race is only in the chooser file until you have picked.", "images": [
+					{ "file": "q145-1.webp", "label": "Boarding variants", "alt": "Six rows of eleven pixel art boarding figures", "width": 1290, "height": 1010 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "My picks, one per race", "means": "The line in the note says which figure each race gets." },
+				{ "key": "B", "name": "My suggestion", "means": "Row 1: Opus 1. Row 2: Astra 2. Row 3: Opus 1. Row 4: Opus 2. Row 5: Astra 1. Row 6: Opus 1. The seventh race, only in the chooser: Astra 2." }
+			],
+			"recommend": "A",
+			"why": "This is a matter of taste; the suggestion is only a quick start."
+		},
+		{
 			"id": "Q141",
 			"when": "now",
 			"issue": 2426,

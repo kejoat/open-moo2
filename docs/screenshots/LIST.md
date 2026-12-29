@@ -37,3 +37,4 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q141-1.webp | The 13 sets: All sets, for question Q141 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
+| decisions/q145-1.webp | Six of the seven races: Boarding variants, for question Q145 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
