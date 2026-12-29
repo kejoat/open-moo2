@@ -1,0 +1,60 @@
+# The record of an empire: two own pages of the information screen (#2416)
+
+Status 2026-12-29: **built** (decision S182). Remake only; Classic keeps the five pages of the original and notes nothing.
+
+The information screen of the Remake has two more pages:
+
+- **Your empire over time:** six curves of the own empire: income, production, research, food left over, population, command points.
+- **This game and your wars:** the turn, the difficulty, the galaxy, the rules, the mods and the last save; colonies founded, conquered and lost, ships built and scrapped; a table of battles and ships against each opponent.
+
+Both show only the own empire and what its player knows anyway. An empire he has not met has no name there, and how many empires there are is never told.
+
+## What is noted
+
+`sim/empire_record.*` keeps one `EmpireRecord` for each **person** of a game (nothing for the computer players). It reads the game after a turn and changes nothing in it; no rule asks for it.
+
+| What | From where |
+|---|---|
+| six numbers of every turn | the sums in the player's record, the same the galaxy map shows |
+| battles, ships destroyed and lost, colonies conquered | the reports of the turn that the map of a campaign counts, too (`sim/map_counts.hpp`, `TurnState::counts_for_campaign`); they are switched on for every game of the Remake |
+| colonies founded and lost | the planets the empire holds, compared with those of the turn before. Outposts count, and so do natives that join and systems given to the empire |
+| ships built | the reports of the economy step |
+| ships scrapped | the orders of this turn in the journal, so an order that is taken back does not count |
+
+- **Whom a loss is told of:** a ship lost to an empire without a battle (unarmed ships that were caught) stands under "Others", because the window of the turn names no attacker either.
+- **A game that was running before** begins its record with its next turn. The page says so, the curves are empty, and the table names the turn from which it counts.
+- **An older program that plays on** keeps the section and notes nothing: those turns are missing, and the curves have a gap there.
+- **A turn that fails or is given up** adds nothing. A turn saved in the middle is noted once, when it has ended (`app::RecordedTurn`).
+- At most 2,000 turns of an empire are kept; then the oldest go.
+
+## In the save
+
+Section `stat` of the Remake save ([`remake-save.md`](remake-save.md)), printable ASCII. For each person a line `@<empire>`, then
+
+| Line | Meaning |
+|---|---|
+| `since <turn>` | the turn the record began with (0 = the start of a game) |
+| `<turn> <income> <production> <research> <food> <population> <command used> <command points>` | a turn |
+| `colonies <founded> <conquered> <lost>` | |
+| `ships <built> <scrapped>` | |
+| `war <opponent> <won> <lost> <undecided> <destroyed> <lost ships>` | the opponent: an empire 0 to 12, 100 = monsters, 101 = invaders, 102 = others |
+| `planets <planet> ...` | those the empire held at the last turn end, 40 in a line |
+
+A line that is none of these is left out, and the log says how many. A person at another computer gets the lines of his own empire without `planets`: these are the numbers of the game, which he must not see ([`one-door.md`](one-door.md)).
+A recording plays the same as before; the record is no part of it.
+
+SIZE_LINE
+
+## On the screen
+
+- **Menu** (`ui::info_menu`, the only list of what it has): five places. The second and the fifth hold two pages each until the technologies and the reference are in the encyclopedia (#2415); a click on the lit place turns to its other page.
+- **A save keeps only the pages of the original** (`kept_page`), so every program finds a page it knows. A kept page that is not in the menu opens the page of the same place (`page_in_menu`), also with `--info N` (5 and 6 are the new ones).
+- **The two buttons** are the painted ones of their places without the word, with ours on them (`own_menu_button`); no picture of the game is in the repository.
+- **Curves:** one colour, one curve in each plate, so nothing hangs on telling colours apart. The scale begins at 0, or below when a value was. Three plates in a row where the window has room, else two.
+- **A turn looked at:** the pointer on a curve, or the keys on the line below the plates: left and right a turn, Page Up and Page Down ten, Home the first, End now. All six plates show that turn.
+- The numbers are those of this moment: orders given since the last turn end count already.
+
+## Tests
+
+`tests/sim/empire_record_test.cpp` (numbers, reports, lines, damaged lines, size), `tests/ui/info_own_pages_test.cpp` (menu, Classic, places, pointer, keys), `tests/app/empire_records_test.cpp` (hot seat, another computer, save, Classic, undo),
+`tests/save/remake_save_log_test.cpp` (the section, an older program), `tests/save/player_copy_test.cpp` (what a copy has).
