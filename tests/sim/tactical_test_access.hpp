@@ -75,6 +75,42 @@ public:
         return n;
     }
     static void turn_start(TacticalBattle& tb, int i) { tb.turn_start(i); }
+    // TacticalBattle::play without ship initiative, but `before(owner)` is told whose ship acts next. Returns the
+    // winner check of the last round, 0 when there was none after max_rounds.
+    template <class F>
+    static int play(TacticalBattle& tb, int max_rounds, F before) {
+        using Stage = TacticalBattle::Stage;
+        tb.s_.auto_attacker = tb.s_.auto_defender = 1;
+        for (int rounds = 0; rounds < max_rounds && !tb.stopped();) {
+            if (tb.stage_ == Stage::round_start) {
+                tb.round_result_ = 0;
+                tb.round_begin();
+            } else if (tb.stage_ == Stage::ships) {
+                before(tb.ships().u8(tb.s_.current, sf::owner));
+                (void)tb.step();  // one ship, or the end of the side's turn
+            } else if (tb.part_ == 4) {
+                tb.round_finish();
+                ++rounds;
+                if (tb.round_result_ != 0) {
+                    return tb.round_result_;
+                }
+            } else if (tb.part_ > 0 && tb.winner() != 0) {
+                if (tb.part_ == 1) {
+                    tb.after_part();
+                } else {
+                    tb.part_ = 4;
+                }
+            } else {
+                tb.s_.fleet_aim = -1;
+                if (tb.side_begin(tb.part_ % 2 == 0 ? tb.first_side() : tb.second_side(), tb.part_ / 2)) {
+                    tb.stage_ = Stage::ships;
+                } else if (!tb.stopped()) {
+                    tb.after_part();
+                }
+            }
+        }
+        return 0;
+    }
     // 1 = the computer would blow ship i up now.
     static int self_destruct(TacticalBattle& tb, int i) { return tb.self_destruct(i); }
     static int turn_direction(int from, int to) { return TacticalBattle::turn_direction(from, to); }

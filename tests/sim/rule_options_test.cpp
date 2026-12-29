@@ -151,6 +151,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.combat.initiative_fraction",
                                                      "fix.combat.jump_breaks_beam",
                                                      "fix.combat.jump_reach",
+                                                     "fix.combat.keep_target",
                                                      "fix.combat.last_ship_ends_turn",
                                                      "fix.combat.lost_colony_retreat",
                                                      "fix.combat.minefield_winner",
@@ -304,6 +305,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.colony.garrison_limit"));
     std::erase(remake_recommended, "fix.combat.bombing_loads");
     CHECK(held_back("fix.combat.bombing_loads"));
+    std::erase(remake_recommended, "fix.combat.keep_target");  // strong computer ships shoot better (#2299)
+    CHECK(held_back("fix.combat.keep_target"));
+    CHECK_FALSE(find_rule_option(reg, "fix.combat.keep_target")->recommended);
     std::erase(remake_recommended, "fix.events.monster_leaves_once");
     CHECK(held_back("fix.events.monster_leaves_once"));
     std::erase(remake_recommended, "fix.invaders.home_fighters");  // the last battle gets harder (#739, S136)

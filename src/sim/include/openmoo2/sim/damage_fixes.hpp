@@ -22,6 +22,7 @@ struct DamageFixes {
     bool fighter_aim_point = false;          // fighters aim at the middle of the target
     bool defence_range_at_moment = false;    // defensive fire uses the place where the moving ship is at that moment
     bool strong_volleys = false;             // the computer's plans add up damage above 32,767 in full
+    bool keep_target = false;                // the target a ship had counts tenfold also above a worth of 60,000
 };
 // The switches from the enabled rule ids.
 [[nodiscard]] DamageFixes damage_fixes_from(std::span<const std::string> enabled);
