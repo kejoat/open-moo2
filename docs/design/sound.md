@@ -43,7 +43,10 @@ full path when the settings of the Remake first ask for places, so never in the 
   stream of the Remake's device, so SDL fits them to the sound card, and the limiter comes after the sum. The library's own limiter is off.
 - **Two speakers:** exactly the two sides of `audio::gains_at`; the mixer works out the angle and the loudness from which the library makes them. A test compares both.
 - **Headphones** (`speakers = headphones`): `audio::head_place` gives the direction. The edge of the picture is 50 degrees to the side; far beyond it a sound goes on to at
-  most 110, a little to the back. What is only above or below the picture stays in front. As loud as with two speakers within 1.5 dB.
+  most 110, a little to the back. What is only above or below the picture stays in front.
+  The head data weaken deep tones by 11 dB more than those of 500 Hz (measured, below 60 Hz). So the mixer lifts them again behind the library (`lift_deep`: up to 3.4 times below about 80 Hz), the same for both ears, so the
+  direction stays (#2293). A battle is as loud as with two speakers within 1.5 dB, its tones below 500 Hz too; from 500 Hz on the head gives a sound a colour of its own, up to 3 dB. Measured with
+  whole battles and with noise that has their tones (`tests/platform/tone_bands.hpp`): white noise is nearly all high and hid that the deep tones were missing.
 - **A change** of the setting counts at once, also for what plays: the stream leaves the device for that moment, the music goes on.
 - **No file, a broken or a wrong one:** one line in the log, `open_at` says no, and `audio::placed_sound` makes the two sides as in step 1. It is not tried again until the next start. The same when
   the loaded library refuses a sound or a change of the setting: what it plays ends, and the next sound gets our own two sides. It never comes from the current folder.
@@ -82,6 +85,8 @@ The echo of the room (#1880, `room_sound`), Remake only, off at first.
 | none | films | - |
 
 - `audio::room_of_screen` decides, `GameAudio` tells the backend when the room changes; a box over a screen leaves it as it is. `audio::shape_of` holds the values, our own. Subtle is 0.4 of full.
+- **Deep tones hardly come back** (a fifth below 100 Hz, `RoomShape::bass`): the first walls of the library's echo answer them in step with the sound on the right and against it on the left, so a whole battle leaned to the
+  right by 2.5 dB (#2294). Now both sides change alike within half a dB.
 - **What has an echo** (`audio::echoes`): effects everywhere. Clicks only in the hall: there is hardly another sound there, and on the bridge every click would ring. Music and films never.
 - **The sound itself does not change.** A sound with a place goes to the library anyway and is sent to the room as well. One without a place (a click, the landers) plays in its own stream as always, and a voice of the
   library that is silent itself gives only its echo (`Voice::play_echo`). So there is an echo with `sound_places` off, too.
