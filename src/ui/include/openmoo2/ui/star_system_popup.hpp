@@ -373,7 +373,10 @@ public:
     PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick, Close close);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planet-choice"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
+    // Remake: none while the notice about a leader is open, whose right click explains a skill (#1872).
+    [[nodiscard]] ScreenHelp help() const override {
+        return !original_ && first_ ? ScreenHelp{} : help::whole_screen(help::kPlanetChoice, HelpLook::map);
+    }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
@@ -383,8 +386,11 @@ public:
         }
     }
     Transition tick() override;
-    // A planet picked here is settled.
-    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
+    // A planet picked here is settled. Not asked yet while a find or the notice about a leader lies over it: the click
+    // that closes that has not seen the choice.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return first_ || find_ ? std::nullopt : std::optional<std::int64_t>{0};
+    }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
