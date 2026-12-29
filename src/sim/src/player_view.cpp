@@ -42,11 +42,25 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
     return best;
 }
 
-// The small things of a star on the map (docs/re/galaxy-map.md "Star names" and "Marks at a star").
-void add_star_marks(StarSight& sight, const Star& star, const GameState& state, PlayerId viewer, bool all_seeing,
-                    bool unmet_hidden) {
-    const bool foreign = visible_owner(star, state.empires[viewer], viewer) != viewer;
-    if (all_seeing && foreign && !sight.explored) {
+// The same behind the windows of a turn: the owner noted for the star, but his colour needs a colony there of the
+// viewer or of an empire he knows by now, whichever it is.
+std::uint8_t held_owner(std::uint8_t noted, const Star& star, const Empire& viewer_empire, PlayerId viewer) noexcept {
+    if (viewer_empire.sees_everything()) {
+        return noted;
+    }
+    for (std::size_t empire = 0; empire < star.colonies.size(); ++empire) {
+        if (star.colonies[empire] > 0 && (empire == viewer || ((viewer_empire.known >> empire) & 1U) != 0)) {
+            return noted;
+        }
+    }
+    return kNoOwner;
+}
+
+// The small things of a star on the map (docs/re/galaxy-map.md "Star names" and "Marks at a star"). `owner`: the empire
+// the star shows as its owner.
+void add_star_marks(StarSight& sight, const Star& star, const GameState& state, PlayerId viewer, std::uint8_t owner,
+                    bool all_seeing, bool unmet_hidden) {
+    if (all_seeing && owner != viewer && !sight.explored) {
         sight.foreign_unexplored = true;
         if (sight.name_tone == NameTone::hidden) {
             sight.name_tone = NameTone::plain;
@@ -69,7 +83,8 @@ void add_star_marks(StarSight& sight, const Star& star, const GameState& state, 
             sight.shares.push_back({.colour = state.empires[n].colour, .colonies = star.colonies[n]});
         }
     }
-    if (sight.shares.size() < 2) {
+    // A plain name behind the windows of a turn stays plain, whoever has met the viewer meanwhile.
+    if (sight.shares.size() < 2 || (sight.name_tone != NameTone::owner && !all_seeing)) {
         sight.shares.clear();
     }
     if (star.promised_to[viewer] < state.empires.size()) {
@@ -434,6 +449,12 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             if (g.ships.front()->owner == viewer) {
                 continue;
             }
+            if (options.held && options.held->ships) {
+                std::erase_if(g.ships, [&seen = *options.held->ships](const Ship* s) {
+                    return !std::ranges::binary_search(seen, s->slot);
+                });
+                continue;
+            }
             const int best = best_scan_value(state, me, viewer, *g.ships.front());
             std::erase_if(g.ships, [&](const Ship* s) { return !ship_seen(state, viewer, *s, best, options); });
         }
@@ -639,7 +660,10 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         if (is_empire && s.relocation[viewer] < state.galaxy.stars.size()) {
             sight.relocation_to = s.relocation[viewer];
         }
-        const std::uint8_t owner = visible_owner(s, me, viewer);
+        const std::size_t number = v.stars.size();
+        const std::uint8_t owner = options.held && number < options.held->owners.size()
+                                       ? held_owner(options.held->owners[number], s, me, viewer)
+                                       : visible_owner(s, me, viewer);
         if (owner < state.empires.size()) {
             sight.name_tone = NameTone::owner;
             sight.owner_colour = state.empires[owner].colour;
@@ -648,7 +672,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         }
         if (is_empire && viewer < state.empires.size()) {
             // A hired officer with the lore skill (+0xE75) sees as much as the all-seeing byte (+0x8BA), #286.
-            add_star_marks(sight, s, state, viewer, me.sees_everything(), options.unmet_hidden);
+            add_star_marks(sight, s, state, viewer, owner, me.sees_everything(), options.unmet_hidden);
         }
         v.stars.push_back(std::move(sight));
     }

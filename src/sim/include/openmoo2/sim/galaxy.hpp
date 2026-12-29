@@ -114,6 +114,7 @@ struct Ship {
     std::uint8_t parsecs = 0;  // a turn, of the design: 0 = it stands still (decides how monsters are seen)
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
     std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
+    std::uint16_t slot = 0xFFFF;                         // its place in the ship table of the game
 };
 
 // How many ships of one owner are at one position (modes 0..2), by kind: the fleet tooltip of the star system popup
