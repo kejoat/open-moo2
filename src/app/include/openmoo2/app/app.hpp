@@ -291,8 +291,12 @@ struct Session {
             std::uint16_t order = 0;  // its star word (ship +0x65) since it was sent
         };
         std::vector<Leaving> leaving{};
+        // Classic: owners of the stars and foreign fleets as the map shows them until then (#1780); null = as they are.
+        std::shared_ptr<const sim::HeldMap> map{};
     };
     NewShipsCount new_ships_unread{};
+    // The last window of the battles of the running turn was the ground combat screen: Classic holds no map then.
+    bool ground_combat_last = false;
     // The job values of the colony calculated last (sim::JobMemory, #718), for the save it belongs to: another save (a
     // load) starts as after a load. An order taken back brings those from before it (UndoHistory).
     struct RememberedJobs {

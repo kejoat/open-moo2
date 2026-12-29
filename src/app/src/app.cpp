@@ -1561,7 +1561,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return Unexpected<std::string>{block.error().message};
     }
     const std::uint16_t scale = block->whole_galaxy_scale;
-    sim::GalaxyView view = sim::galaxy_view(*state, state->current_player, session_view_options(session));
+    sim::GalaxyView view = sim::galaxy_view(*state, state->current_player, map_view_options(session));
     auto art = ui::load_galaxy_map_art(*session.assets, view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -2278,9 +2278,10 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
-    // A click between two windows of a turn, while the map still shows new ships in orbit that have left (#1082): from
-    // here on it shows the game the panel gives orders in, and the clicked fleet has another number there.
-    if (!session.new_ships_unread.leaving.empty()) {
+    // A click between two windows of a turn, while the map still shows new ships in orbit that have left (#1082) or
+    // fewer fleets than there are (#1780): from here on it shows the game the panel gives orders in, and the clicked
+    // fleet has another number there.
+    if (!session.new_ships_unread.leaving.empty() || session.new_ships_unread.map) {
         const auto ship =
             icon < map.view().fleets.size() ? ship_of_shown_fleet(session, map.view().fleets[icon]) : std::nullopt;
         show_ships_leaving(session);
@@ -2775,9 +2776,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     }
     OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
     map.show_movement();
-    const bool ships_leave = !session.new_ships_unread.leaving.empty();
+    const bool changes = !session.new_ships_unread.leaving.empty() || session.new_ships_unread.map;
     finish_turn_windows(session);
-    if (ships_leave) {
+    if (changes) {
         refresh_map(session, map);  // the turn box opens over it
     }
     if (windows_stop(session)) {
@@ -2793,7 +2794,7 @@ void refresh_map(Session& session, ui::GalaxyMapScreen& map) {
         return;
     }
     if (auto now = map_game_state(session, *session.save, session.save_name)) {
-        sim::GalaxyView view = sim::galaxy_view(*now, now->current_player, session_view_options(session));
+        sim::GalaxyView view = sim::galaxy_view(*now, now->current_player, map_view_options(session));
         sim::MapOverlayView overlay_data = sim::map_overlay_view(*now, view);
         if (session.assets && map.lacks_icons(view)) {
             if (auto art = ui::load_galaxy_map_art(*session.assets, view)) {
@@ -3001,6 +3002,9 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
     auto settle = [&session, &map, q, base](std::int16_t planet) -> ui::Transition {
         const auto r = issue_command(session, sim::Command{.player = session.viewer,
                                                            .order = sim::SettleStar{.star = q.star, .planet = planet}});
+        if (r.ok() && planet >= 0) {
+            release_held_map(session);  // the original looks at stars and fleets anew when somebody has settled
+        }
         refresh_map(session, map);
         if (r.ok()) {
             if (planet >= 0 && r.bc > 0 && rule_option_on(session, "fix.colony.base_needs_place")) {
@@ -3068,6 +3072,9 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
                            q.outpost, yes);
         const auto r = issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = q.ship, .accept = yes}});
+        if (r.ok() && yes) {
+            release_held_map(session);  // as in star_choice
+        }
         refresh_map(session, map);
         if (no_room_to_settle(session, r)) {
             tell_no_room(session, q.star, false);
@@ -3754,6 +3761,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (script) {
         script->listen(watched);
     }
+    session.ground_combat_last = false;
+    const std::shared_ptr<sim::HeldMap> held = watch_held_map(session, watched);
     state->council.winner = session.council_winner;
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
@@ -3960,6 +3969,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         if (waiting_windows(session) || turn_windows_wait(session)) {
             hold_new_ships(session, {report.players_before_reports, report.ships_before_reports},
                            {state->players, state->ships});
+            if (held && !session.ground_combat_last) {
+                held->owners = report.marks_before_reports;
+                session.new_ships_unread.map = held;
+            }
         }
     }
     record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below
