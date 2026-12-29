@@ -25,6 +25,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -183,16 +184,44 @@ TEST_CASE("build time: the build screen says the turns of the colonies list and 
                 REQUIRE(list.has_value());
                 const auto row = std::ranges::find(list->rows, colony, &sim::ColoniesListRow::colony);
                 REQUIRE(row != list->rows.end());
-                CHECK(told == row->turns);
+                // The list and the panel keep a mark of their own for "never" in the Remake (#2205).
+                const auto shown = [](int turns) { return turns == sim::kStalledTurns ? int{sim::kNoTurns} : turns; };
+                CHECK(told == shown(row->turns));
                 const auto panel = save::to_colony_panel_view(*s.save, rules->economy, colony, s.viewer, "test",
                                                               app::session_view_options(s));
                 REQUIRE(panel.has_value());
-                CHECK(told == panel->head.turns);
+                CHECK(told == shown(panel->head.turns));
                 even += industry > upkeep && facts->cost % (industry - upkeep) == 0 ? 1 : 0;
             }
         }
     }
     CHECK(even > 10);
+}
+
+TEST_CASE("blackout and long counts reach the screens only as their switch and mode say (#2204, #2205)",
+          "[app][rules]") {
+    app::Session s = made_up_game();
+    const std::uint16_t colony = own_colony(s);
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    // Event 25, the production blackout, runs at the star of the colony.
+    const std::size_t event = save::kEventOffset - save::kTailOffset + std::size_t{25} * 9;
+    game->tail[event + 1] = 4;
+    game->tail[event + 3] = game->planets[game->colonies[colony].planet].star;
+    game->tail[event + 4] = 0;
+    s.save = game;
+    choose(s, {"fix.ui.build_time"});
+    CHECK(build_view(s).blackout);
+    CHECK(app::session_view_options(s).blackout_stops_turns);
+    CHECK(app::session_view_options(s).long_turns);
+    choose(s, {});
+    CHECK_FALSE(build_view(s).blackout);
+    CHECK_FALSE(app::session_view_options(s).blackout_stops_turns);
+    s.game_mode = save::SidecarMode::classic;
+    s.program_mode = save::SidecarMode::classic;
+    s.sidecar.reset();
+    CHECK_FALSE(build_view(s).blackout);
+    CHECK_FALSE(app::session_view_options(s).blackout_stops_turns);
+    CHECK_FALSE(app::session_view_options(s).long_turns);
 }
 
 TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_DIR)", "[app][rules][data]") {

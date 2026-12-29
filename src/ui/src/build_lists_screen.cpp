@@ -291,6 +291,7 @@ Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
 
 // Buttons: USE (or forget), NEW, EDIT, DELETE (twice to confirm) and CLOSE.
 Transition BuildListsScreen::press(std::size_t button) {
+    clicked_.reset();
     const bool sure = std::exchange(sure_, false);
     if (button == 4) {
         OPENMOO2_LOG_DEBUG("ui", "build lists close");
@@ -347,6 +348,7 @@ std::optional<std::size_t> BuildListsScreen::row_at(render::Point at) const noex
 
 // Escape or q close, Enter uses, arrows select, space cycles, Del deletes, n new, e edit.
 Transition BuildListsScreen::key(const InputEvent& e) {
+    clicked_.reset();
     switch (e.key) {
         case Key::escape:
             return Transition::pop();
@@ -411,9 +413,14 @@ Transition BuildListsScreen::handle(const InputEvent& e) {
         if (const auto row = row_at(e.pos)) {
             select(row);
             if (!forget_row(*row) && build_lists_start_rect(*row - scroller_.first()).contains(e.pos)) {
+                clicked_.reset();
                 next_start(*row);
-            } else if (e.clicks == 2 && !forget_row(*row)) {
-                return press(0);  // a double click on a list is USE (#2203)
+            } else if (!forget_row(*row)) {
+                const bool again = e.clicks == 2 && clicked_ == row;
+                clicked_ = row;
+                if (again) {
+                    return press(0);  // a double click on a list is USE (#2203)
+                }
             }
         }
     }
