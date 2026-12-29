@@ -11547,7 +11547,7 @@
 			},
 			"play": "only_then",
 			"default": {
-				"remake": "off",
+				"remake": "on",
 				"classic": "off"
 			},
 			"evidence": {
@@ -11573,6 +11573,16 @@
 					"event": "built",
 					"issue": 2299,
 					"commit": null
+				},
+				{
+					"date": "2026-12-29",
+					"event": "default",
+					"issue": 2299,
+					"decision": "S180",
+					"note": {
+						"en": "On in new games of the Remake, by the owner's decision. In 600 whole test games the computer players got neither stronger nor weaker.",
+						"de": "In neuen Partien des Remakes an, so hat es der Besitzer entschieden. In 600 ganzen Testspielen wurden die Computergegner weder stärker noch schwächer."
+					}
 				}
 			]
 		},
