@@ -404,7 +404,7 @@ Ein Fehler sieht so aus: `campaign.json, Zeile 31, Station valley: ...`. Der Win
 | `Den Weg zu "siege" geht niemand` | ein Weg davor passt schon: Setz ihn ans Ende |
 
 Solange die Kampagne einen Fehler hat, steht sie grau in der Liste des Spiels, und die Liste sagt, welchen. Wovor die Prüfung nur warnt, das ist spielbar; das Spiel schreibt es in
-seine [Logdatei](logging.md).
+seine ausführliche [Logdatei](logging.md), die du mit `--log-file campaign.log` hinter dem Startbefehl bekommst.
 
 ## Weiter
 
