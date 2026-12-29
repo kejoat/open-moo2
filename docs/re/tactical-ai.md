@@ -147,7 +147,7 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
       slot is armed (state 1) and the **fire target** is chosen (`tactical_ai_fire_target` 0x2b09e): the best enemy
       ship by the target value **with range** (only ships that a working, loaded slot of the ship can reach in its arc
       and range; the previous target x 10 and the fleet target x 5, both at most 60000, so above that the previous
-      target loses: [`original-bugs.md`](original-bugs.md) Q39; the fleet target is never set) and the best enemy stack
+      target loses: [`original-bugs.md`](original-bugs.md) Q40; the fleet target is never set) and the best enemy stack
       (`tactical_ai_stack_target_value`: expected kills x (damage - shield), only stacks that would harm the ship). Side
       mode 1 or 3 takes the ship unless it is worth less than half the stack; modes 0 and 2 take the stack unless it is worth
       less than half the ship, and there the previous target has no factor. A boarding pass (`tactical_ai_board_kind`, `tactical_ai_board`) may come
