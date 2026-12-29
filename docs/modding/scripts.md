@@ -139,7 +139,7 @@ Ships, colonies and groups of ships are not among the orders. Let a script set a
 ## From Lua itself
 
 `assert error ipairs next pairs pcall xpcall select type tostring tonumber rawequal rawget rawset rawlen getmetatable setmetatable print`, and most of
-`string`, `table`, `utf8` and `math`. `print` writes into the log of the program.
+`string`, `table`, `utf8` and `math`. `print` writes into the detailed log ([below](#when-something-goes-wrong)).
 
 - There is **no** `require`, `load`, `io`, `os`, `debug`, no coroutines and no random numbers. A script reaches no file, no network and no other program.
 - **Whole numbers only** go to the game. Divide with `//`: `7 // 2` is 3. `7 / 2` is 3.5 and is refused, and so is `6 / 2`, which is 3.0.
@@ -160,7 +160,7 @@ They are far away from what a story needs. A script of 19 KB with 65 steps uses 
 ## When something goes wrong
 
 - `openmoo2-tool campaign check` first.
-- The log of the program (`openmoo2.log`) has the mistake with its line (`main.lua:12:`), the reason of every order that was refused, and what `print` writes.
+- The log of the program (`openmoo2.log`) has the mistake with its line (`main.lua:12:`). The reason of every order that was refused, and what `print` writes, stand only in the detailed one: start with `--log-file campaign.log`.
 - **You change the script while somebody is in the middle of your campaign:** the save goes on with the script it began with. The new one counts from the next
   start on.
 - **A save of another version of the program:** when that version counts the work of a script in another way, the game goes on without the script and says so.

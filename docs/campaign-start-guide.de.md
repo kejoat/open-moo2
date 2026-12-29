@@ -274,7 +274,7 @@ In den Räumen des Spiels: auf einer Karte mit einem Ereignis, zwischen zwei Kar
 - **Jede Taste und ein Klick blättern weiter,** Escape verlässt das Gespräch, zwischen zwei Karten die ganze Folge. Ihr `then` geschieht trotzdem. Kommt noch eine Frage, führt Escape zu dieser Frage.
 - **Zwischen zwei Karten kann kein Reich sprechen,** denn es gibt keines: Nimm einen Namen oder einen Anführer. Die Prüfung sagt das, und auch, wenn ein Reich aus `by` nicht auf der Karte ist, die die Szene zeigt.
 - **Ein Reich, das es nicht mehr gibt, kann noch sprechen:** seine letzten Worte zum Beispiel. Ein Gespräch mit einer Frage entfällt, wenn alle Reiche, die darin sprechen, vernichtet sind.
-- **Lange Texte** verteilen sich von selbst auf mehrere Seiten; ein Raum hat Platz für vier Zeilen, die mit dem Namen mitgezählt. Eine Zeile `---` beginnt eine neue Seite. Kurze Sätze sehen am besten aus.
+- **Lange Texte** verteilen sich von selbst auf mehrere Seiten; ein Raum hat Platz für vier Zeilen, die Zeile mit dem Namen eingeschlossen. Eine Zeile `---` beginnt eine neue Seite. Kurze Sätze sehen am besten aus.
 - **Bilder, Filme, Musik** kommen aus den Spieldaten des Spielers. Fehlt ein Raum oder ist er beschädigt, stehen seine Worte im gewöhnlichen Fenster, und der Spieler liest einmal, warum. Ein Film, der fehlt, wird ausgelassen, sein Text bleibt. Die Geschichte geht in jedem Fall weiter.
 - **Ein Name** in `by` sollte in eine Zeile passen, etwa 35 Buchstaben. Ein längerer steht vor den Worten statt darüber; die ausführliche Logdatei ([`logging.md`](logging.md), englisch) sagt, welcher es ist.
 
