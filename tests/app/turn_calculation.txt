@@ -182,6 +182,7 @@ recommended fix.ui.troop_numbers
 recommended fix.ui.unexplored_star_name
 recommended fix.ui.unseen_guard
 recommended fix.ui.values_in_sentences
+recommended opt.colony.repeat_settlement_base
 recommended opt.combat.special_destroys_with_initiative
 recommended opt.council.as_early_as_usual
 recommended opt.events.come_again
@@ -367,6 +368,7 @@ none -fix.ui.troop_numbers
 none -fix.ui.unexplored_star_name
 none -fix.ui.unseen_guard
 none -fix.ui.values_in_sentences
+none -opt.colony.repeat_settlement_base
 none -opt.combat.special_destroys_with_initiative
 none -opt.council.as_early_as_usual
 none -opt.events.come_again
