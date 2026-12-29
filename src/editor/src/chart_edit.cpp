@@ -758,6 +758,30 @@ ChartResult ChartEdit::set_victory(std::string_view station, bool victory) const
     return out;
 }
 
+ChartResult ChartEdit::set_play_on(std::string_view station, bool allowed) const {
+    const ChartStation* s = station.empty() ? nullptr : chart_.find(station);
+    if (!station.empty() && (s == nullptr || s->kind != StationKind::map)) {
+        return not_there();
+    }
+    ChartChange out{.chosen = std::string{station}};
+    const bool usual = s != nullptr ? chart_.play_on : true;
+    Path at =
+        s != nullptr ? node_path(s->node, {std::string{"play_on"}}) : Path{std::string{kMain}, std::string{"play_on"}};
+    const bool there = document_.find(at) != nullptr;
+    if (allowed == usual) {
+        if (there) {
+            out.commands.push_back(erase_value(std::move(at)));
+        }
+    } else if (there) {
+        out.commands.push_back(set_value(std::move(at), truth_value(allowed)));
+    } else {
+        constexpr std::size_t kBehindStart = 4, kBehindTitle = 3;
+        out.commands.push_back(
+            insert_value(std::move(at), truth_value(allowed), s != nullptr ? kBehindTitle : kBehindStart));
+    }
+    return out;
+}
+
 ChartEdit::OwnTitle ChartEdit::own_title(std::string_view station) const {
     const ChartStation* s = chart_.find(station);
     const JsonValue* file = document_.find({std::string{kMain}});
