@@ -69,7 +69,7 @@ public:
     Transition handle(const InputEvent& event) override;
     // DELETE asks for a second press; a double click is not one (#2272).
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
-        return sure_ ? std::optional<std::int64_t>{0} : std::nullopt;
+        return sure_ ? std::optional{asked_} : std::nullopt;
     }
     void press_lost() override {
         scroller_.let_go();
@@ -107,6 +107,7 @@ private:
     std::optional<std::size_t> hover_{};
     bool sure_ = false;                     // DELETE was pressed once: the next press deletes
     std::optional<std::size_t> clicked_{};  // the row of the last click on a name: a double click is two on one row
+    std::int64_t asked_ = 0;                // each request is a question of its own
 };
 
 // The editor of one list: all items left, the list's order right.

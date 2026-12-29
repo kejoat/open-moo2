@@ -164,14 +164,15 @@ TEST_CASE("a button of the beaten colony that comes under the pointer is not cli
 TEST_CASE("a double click on a page line of an audience's list chooses nothing on the next page (#2272)",
           "[ui][audience][clicks]") {
     const bool classic = GENERATE(false, true);
-    CAPTURE(classic);
+    const int technologies = GENERATE(13, 30);  // two pages, three pages
+    CAPTURE(classic, technologies);
     sim::AudienceView v;
     v.viewer = 0;
     v.empire = 2;
     v.enabled = {true, false, true, true, false, true, true, true};
     v.offers.demand.fill(true);
     v.messages = {31, 32, 33, 34, 35, 36, 37, 38};
-    for (std::uint16_t k = 0; k < 13; ++k) {
+    for (std::uint16_t k = 0; k < technologies; ++k) {
         v.offers.demand_techs.push_back(static_cast<std::uint16_t>(k + 1));
     }
     auto art = std::make_shared<ui::AudienceArt>();
@@ -206,6 +207,19 @@ TEST_CASE("a double click on a page line of an audience's list chooses nothing o
     REQUIRE(screen.state().pick.entries.size() == 13);
     one(11);  // the next page
     REQUIRE(screen.state().pick.entries.front() == "previous");
+    if (technologies == 30) {
+        one(12);  // the last page
+        REQUIRE(screen.state().pick.entries.size() == 10);
+        walk.wait(60);
+        // "previous" comes to the same line again: two quick clicks turn two pages, the third chooses nothing.
+        const render::Point back = line(0);
+        click(walk.stack, back, 1);
+        click(walk.stack, back, 2);
+        REQUIRE(screen.state().pick.entries.size() == 13);
+        click(walk.stack, back, 3);
+        CHECK(sent.size() == (classic ? 1U : 0U));
+        return;
+    }
     walk.wait(60);
     const render::Point first = line(0);
     click(walk.stack, first, 1);
@@ -241,6 +255,25 @@ TEST_CASE("a double click on DELETE does not delete a build list (#2272)", "[ui]
         click(stack, at, 1);
         CHECK(screen.lists().empty());
     }
+}
+
+TEST_CASE("a triple click on DELETE does not delete the next build list too (#2272)", "[ui][build-lists][clicks]") {
+    auto made = std::make_unique<ui::BuildListsScreen>(
+        ui::BuildListsArt{},
+        std::vector<BuildList>{{"one", BuildListStart::none, {1}}, {"two", BuildListStart::none, {2}}},
+        ui::BuildListsScreen::Place{}, ui::BuildListsScreen::Hooks{});
+    const ui::BuildListsScreen& screen = *made;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return false; });
+    stack.push(std::move(made));
+    wait(stack, 1);
+    const render::Point at = middle(ui::build_lists_button_rect(3));
+    click(stack, at, 1);  // asks
+    wait(stack, 60);
+    for (const int clicks : {1, 2, 3}) {  // deletes the first, asks for the second, must not delete it
+        click(stack, at, clicks);
+    }
+    CHECK(screen.lists().size() == 1);
 }
 
 TEST_CASE("Enter with a held mouse button does not agree to a question that weighs (#2272)",

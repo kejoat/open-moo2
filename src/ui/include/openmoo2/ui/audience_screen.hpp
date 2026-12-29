@@ -420,6 +420,7 @@ private:
     std::vector<std::string> pick_labels_{};
     std::string pick_heading_{};
     std::size_t pick_page_ = 0;
+    std::int64_t other_line_ = 0;  // turned pages that have put another entry under the click
     enum class Request : std::uint8_t { greeting, asked, answered } request_ = Request::greeting;
     std::vector<std::int32_t> page_values_{};  // per shown entry: the value, or -1 / -2 previous / next page, -3 cancel
 };
