@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,6 +30,7 @@
 #include "openmoo2/core/scouts.hpp"
 #include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
@@ -106,6 +108,7 @@ fs::path saved_game(const fs::path& data, DataLanguage language, const std::stri
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     parsed->header.colony_slot_high_water = 10;
+    save::set_full_stardate(*parsed, 35000);
     for (save::Colony& c : parsed->colonies) {
         c.owner = c.raw[0] = save::kColonyFreeOwner;
     }
@@ -114,6 +117,9 @@ fs::path saved_game(const fs::path& data, DataLanguage language, const std::stri
     const fs::path original = data / "SAVE1.GAM";
     REQUIRE(save::write_original_save_file(original, *parsed).has_value());
     const auto g = open(data, original, language);
+    CHECK(g->session.names_unknown);  // a save of the original; from here on it counts as a game begun in the Remake
+    g->session.names_unknown = false;
+    g->session.origin = save::kOriginNewGame;
     auto next = std::make_shared<save::SaveFile>(*g->session.save);
     next->header.description = codes;
     next->stars[0].name = next->players[0].leader = next->players[0].race = codes;
@@ -233,6 +239,137 @@ TEST_CASE("name letters: a save that does not say its language is asked by its r
     CHECK(open(data, file, english)->session.save->stars[0].name == "M#ll");
 }
 
+// Whoever opens such a game with other data and saves it must not lose the right letters for good.
+TEST_CASE("name letters: a game whose language nobody knows never gets one by itself (#2149)", "[app][saves][names]") {
+    using enum DataLanguage;
+    const fs::path data = data_folder("openmoo2-name-letters-unknown");
+    const fs::path known = saved_game(data, german, "M#ll");
+    // The recording as somebody else would have written it.
+    const auto recorded_as = [](save::RemakeSave& s, const std::function<void(app::ReplayRecord&)>& change) {
+        auto read = app::parse_replay(s.replay);
+        REQUIRE(read.has_value());
+        change(read->record);
+        s.replay = app::encode_replay(read->record, read->end);
+    };
+    const auto starts_with_names_of_nobody = [](save::RemakeSave& s) { s.names_language.reset(); };
+    struct Way {
+        std::string what;
+        std::function<void(save::RemakeSave&)> change;
+    };
+    const std::vector<Way> ways{
+        {"no recording", [](save::RemakeSave& s) { s.replay.clear(); }},
+        {"taken over from the original by an older version with English data",
+         [&](save::RemakeSave& s) {
+             s.meta.origin = save::kOriginOriginal131;
+             recorded_as(s, [](app::ReplayRecord& r) { r.language = static_cast<std::uint32_t>(english); });
+         }},
+        {"two languages",
+         [&](save::RemakeSave& s) {
+             recorded_as(s, [](app::ReplayRecord& r) {
+                 const app::ReplayPart part{
+                     .version = r.version, .rules_hash = r.rules_hash, .language = static_cast<std::uint32_t>(english)};
+                 r.entries.push_back({.kind = app::ReplayEntry::Kind::program, .data = app::encode_replay_part(part)});
+             });
+         }},
+        {"recorded with English data from a later day on",
+         [&](save::RemakeSave& s) {
+             recorded_as(s, [](app::ReplayRecord& r) {
+                 r.language = static_cast<std::uint32_t>(english);
+                 app::ReplayBytes image(r.tables.image_size, 0);
+                 REQUIRE(app::apply_replay_patch(image, r.start));
+                 auto game = save::parse_save(image, "start", r.tables.layout());
+                 REQUIRE(game.has_value());
+                 save::set_full_stardate(*game, 35100);
+                 r.start = app::replay_patch(app::ReplayBytes(image.size(), 0), app::replay_image(*game));
+             });
+         }},
+        {"said to be unknown", [](save::RemakeSave& s) { s.names_unknown = true; }},
+    };
+    std::vector<std::pair<std::string, fs::path>> games;
+    for (std::size_t n = 0; n < ways.size(); ++n) {
+        const fs::path file = data / std::format("WAY{}.omsave", n);
+        fs::copy_file(known, file);
+        change_file(file, starts_with_names_of_nobody);
+        change_file(file, ways[n].change);
+        games.emplace_back(ways[n].what, file);
+    }
+    const auto read = save::load_save_with_sidecar(known);
+    REQUIRE(read.has_value());
+    const fs::path original = data / "SAVE3.GAM";
+    REQUIRE(save::write_original_save_file(original, read->save).has_value());
+    games.emplace_back("a save of the original", original);
+    const fs::path converted = data / "CONVERTED.omsave";
+    const auto made = save::from_original_save(read->save, std::nullopt, save::kOriginOriginal131, "", "converted");
+    REQUIRE(made.has_value());
+    REQUIRE(save::write_remake_save_file(converted, *made).has_value());
+    games.emplace_back("converted by the tool", converted);
+
+    const auto star = [](const Game& g) { return app::data_name(g.session, g.session.save->stars[0].name); };
+    for (const auto& [what, file] : games) {
+        INFO(what);
+        fs::path last = file;
+        // Opened with other data and saved, three times: each save could be the one that says something wrong.
+        for (const DataLanguage other : {english, french, english}) {
+            const auto g = open(data, last, other);
+            CHECK(g->session.save->stars[0].name == "M#ll");
+            CHECK(g->session.names_unknown);
+            last = data / "AGAIN.omsave";
+            REQUIRE(app::write_game_save(g->session, *g->session.save, last).empty());
+            const auto saved = save::read_remake_save_file(last);
+            REQUIRE(saved.has_value());
+            CHECK_FALSE(saved->names_language.has_value());
+            CHECK(saved->names_unknown);
+        }
+        const auto right = open(data, last, german);
+        CHECK(star(*right) == "Müll");
+        CHECK(names_of(*right->session.save) == std::vector<std::string>(7, "M#ll"));
+    }
+}
+
+TEST_CASE("name letters: names as long as their fields are turned whole, and nothing beside them (#2149)",
+          "[app][save][names]") {
+    using enum DataLanguage;
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
+    // Every field of a name filled to its last byte, without an end.
+    struct Field {
+        std::size_t at, size;
+    };
+    const std::size_t player = save::kPlayerOffset, ship = save::kShipOffset + kShip * save::kShipSize;
+    const std::vector<Field> fields{{0x04, 37},          {save::kStarOffset, 15},    {player + 0x01, 20},
+                                    {player + 0x15, 15}, {player + 0x326, 16},       {player + 0x326 + 5 * 99, 16},
+                                    {ship, 16},          {save::kStarGapOffset, 15}, {save::kStarGapOffset + 0x0F, 20}};
+    for (const Field& f : fields) {
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(f.at), f.size, std::uint8_t{'#'});
+    }
+    bytes[ship + 0x64] = 0;  // a ship there is
+    auto game = save::parse_save(bytes, "full");
+    REQUIRE(game.has_value());
+    app::turn_names(*game, german, english);
+    const auto turned = save::serialize_save(*game, "full");
+    INFO((turned ? std::string{} : turned.error().message));
+    REQUIRE(turned.has_value());
+    for (const Field& f : fields) {
+        INFO("field at " << f.at);
+        CHECK(std::all_of(turned->begin() + static_cast<std::ptrdiff_t>(f.at),
+                          turned->begin() + static_cast<std::ptrdiff_t>(f.at + f.size),
+                          [](std::uint8_t c) { return c == 0xFC; }));
+    }
+    CHECK(turned->size() == bytes.size());
+    app::turn_names(*game, english, german);
+    const auto back = save::serialize_save(*game, "full");
+    REQUIRE(back.has_value());
+    for (const Field& f : fields) {
+        CHECK(std::equal(back->begin() + static_cast<std::ptrdiff_t>(f.at),
+                         back->begin() + static_cast<std::ptrdiff_t>(f.at + f.size),
+                         bytes.begin() + static_cast<std::ptrdiff_t>(f.at)));
+    }
+    // What stands right behind a full field is as before: the place of the star, the marks behind the ship's name.
+    CHECK((*back)[save::kStarOffset + 15] == bytes[save::kStarOffset + 15]);
+    CHECK((*turned)[save::kStarOffset + 15] == bytes[save::kStarOffset + 15]);
+    CHECK((*turned)[ship + 16] == bytes[ship + 16]);
+    CHECK((*turned)[player + 0x326 + 16] == bytes[player + 0x326 + 16]);
+}
+
 TEST_CASE("name letters: the recording goes on in a part with the turned names (#2149)", "[app][names][replay]") {
     using enum DataLanguage;
     const fs::path data = data_folder("openmoo2-name-letters-replay");
@@ -275,6 +412,15 @@ TEST_CASE("name letters: Classic and the saves of the original keep every byte (
         CHECK(g->session.save->stars[0].name == "M#ll");
         CHECK(app::read_save_slot(file, 1, app::names_shown(g->session)).name == "M#ll");
         CHECK(app::make_sidecar(g->session).names_language == german);
+        // Its recording goes on with the names as they are, so its next turn is played again as it was.
+        const app::ReplayRecord* record = g->session.replay.record();
+        REQUIRE(record != nullptr);
+        REQUIRE_FALSE(record->entries.empty());
+        const auto part = app::parse_replay_part(record->entries.back().data);
+        REQUIRE(part.has_value());
+        app::ReplayBytes image(record->tables.image_size, 0);
+        REQUIRE(app::apply_replay_patch(image, part->start));
+        CHECK(save::parse_save(image, "part", record->tables.layout()).value().stars[0].name == "M#ll");
     }
     // A save of the original does not say its language, in neither mode.
     auto read = save::load_save_with_sidecar(file);
@@ -284,7 +430,7 @@ TEST_CASE("name letters: Classic and the saves of the original keep every byte (
     for (const save::SidecarMode mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         const auto g = open(data, original, english, mode);
         CHECK(names_of(*g->session.save) == std::vector<std::string>(7, "M#ll"));
-        CHECK(app::make_sidecar(g->session).names_language ==
-              (mode == save::SidecarMode::classic ? std::nullopt : std::optional{english}));
+        CHECK_FALSE(app::make_sidecar(g->session).names_language.has_value());
+        CHECK(g->session.names_unknown);
     }
 }

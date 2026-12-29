@@ -156,6 +156,8 @@ struct Sidecar {
     // Remake save only: the language of the data in whose signs the names of this game are written (`names`, #2149);
     // nothing = the save does not say it.
     std::optional<DataLanguage> names_language{};
+    // Nobody knows it, and nobody will: `names unknown`. Then nothing is ever turned over.
+    bool names_unknown = false;
     std::shared_ptr<const KeptParts> kept{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
