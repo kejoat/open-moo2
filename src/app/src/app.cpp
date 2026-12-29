@@ -2088,7 +2088,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (hotseat_game(session)) {
         save::note_before_orders(*next, *session.save, command);  // the others see nothing of it before the turn runs
         if (session.game_is_remake()) {  // it changes the stored game and its recording, so the game decides
-            save::hold_back_orders(*next, *session.save, command);
+            save::hold_back_orders(*next, *session.save, command, *state, *rules);
         }
     }
     session.replay.catch_up(session);
