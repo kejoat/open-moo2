@@ -3,7 +3,10 @@
 // Text drawing with a synthetic font (no game data): advance, colour slots, outline passes, clipping, string ends.
 #include "openmoo2/render/text.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 #include <string_view>
 
 #include "../formats/gfx_builder.hpp"
@@ -260,6 +263,62 @@ TEST_CASE("text: our own signs keep their picture in fonts that show letters the
     }
     CHECK(fonts.faces[2].advance['<'] == 9);  // the letter of the data stays
     CHECK(render::font_text_to_utf8(own, DataLanguage::french) == "#$&<=>[]`{|} ä");
+}
+
+TEST_CASE("text: a name goes to the fonts of every other language and back without a loss (#2149)", "[render][text]") {
+    constexpr std::array kAll{DataLanguage::english, DataLanguage::german, DataLanguage::french, DataLanguage::spanish,
+                              DataLanguage::italian};
+    for (const DataLanguage from : kAll) {
+        std::string codes;
+        for (char c = ' '; c < '~'; ++c) {
+            codes += from == DataLanguage::spanish && c == '&' ? 'x' : c;  // the one sign its fields do not take
+        }
+        const std::string words = render::font_text_to_utf8(codes, from);
+        for (const DataLanguage to : kAll) {
+            INFO("from " << data_language_word(from).code << " to " << data_language_word(to).code);
+            const std::string there = render::turned_name(codes, from, to);
+            CHECK(there.size() == codes.size());
+            CHECK(render::font_text_to_utf8(there, to) == words);
+            CHECK(render::turned_name(there, to, from) == codes);
+            // Over a third language, too.
+            for (const DataLanguage third : kAll) {
+                CHECK(render::turned_name(there, to, third) == render::turned_name(codes, from, third));
+            }
+            // The original gets only what its fonts have.
+            const std::string given = render::name_for_original(there, to);
+            CHECK(given.size() == there.size());
+            CHECK(std::ranges::all_of(given, [](unsigned char c) { return c >= ' ' && c <= '~'; }));
+            CHECK((from != to || given == codes));
+        }
+    }
+    CHECK(render::turned_name("M#ll", DataLanguage::german, DataLanguage::english) == "M\xFCll");
+    CHECK(render::turned_name("M\xFCll", DataLanguage::english, DataLanguage::german) == "M#ll");
+    CHECK(render::name_for_original("M\xFCll", DataLanguage::english) == "Mull");
+    CHECK(render::name_for_original("M\xFCll", DataLanguage::german) == "M#ll");
+    CHECK(render::name_for_original(render::turned_name("B]te #1$", DataLanguage::french, DataLanguage::english),
+                                    DataLanguage::english) == "Bite e1a");
+    CHECK(render::name_for_original(render::turned_name("$Q#", DataLanguage::spanish, DataLanguage::english),
+                                    DataLanguage::english) == "?Q!");
+}
+
+TEST_CASE("text: fonts draw the plain letter for one of another language (#2149)", "[render][text]") {
+    render::FontSet plain;
+    for (render::FontFace& face : plain.faces) {
+        face.glyphs['e'] = {{0, 2, 1}};
+        face.advance['e'] = 5;
+        face.glyphs['?'] = {{0, 0, 1}, {0, 1, 1}};
+        face.advance['?'] = 4;
+        face.glyphs[0xEA] = {{3, 3, 1}};
+        face.advance[0xEA] = 7;
+    }
+    const render::FontSet fonts = render::with_plain_letters(plain);
+    const auto code = [](std::string_view name, DataLanguage from) {
+        return static_cast<std::uint8_t>(render::turned_name(name, from, DataLanguage::english).at(0));
+    };
+    CHECK(fonts.faces[1].advance[code("#", DataLanguage::french)] == 5);
+    CHECK(fonts.faces[1].glyphs[code("#", DataLanguage::french)].size() == 1);
+    CHECK(fonts.faces[1].advance[code("$", DataLanguage::spanish)] == 4);
+    CHECK(fonts.faces[1].advance[0xEA] == 7);  // a picture that is there stays
 }
 
 TEST_CASE("text: every letter of a language's own goes there and back (#1839)", "[render][text]") {

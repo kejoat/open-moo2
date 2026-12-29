@@ -155,12 +155,14 @@ struct SaveList {
 [[nodiscard]] std::string script_close_problem(const Options& options);
 
 // What the file holds; never an error, `state` and `problem` tell what is wrong.
+// `names`: the language its names are shown in (names_shown), nothing = as they stand there.
 // `whole` (when given) gets the save itself, nothing when it cannot be read.
 [[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number,
+                                      std::optional<DataLanguage> names = std::nullopt,
                                       std::optional<save::LoadedSave>* whole = nullptr);
 // The same slot read once more when it was held (SaveTrouble::held) as the list was made; any other stays as it is.
 // "Try again in a moment" (held_save_text) is a click on the same row.
-[[nodiscard]] SaveSlot look_again(SaveSlot slot);
+[[nodiscard]] SaveSlot look_again(SaveSlot slot, std::optional<DataLanguage> names = std::nullopt);
 // The files of the ten slots of a folder. Each may hold a save of both formats: `first` is the newer one, at the same
 // time that of the mode. `original_only`: the original's own folder. On a case-sensitive disk a name can be there twice
 // (SAVE1.GAM, save1.gam): the one written last stands in the slot, and the lists show the other one too (#2237).
