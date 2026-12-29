@@ -286,7 +286,9 @@ std::vector<std::pair<NetKind, Bytes>> all_messages() {
     std::vector<std::pair<NetKind, Bytes>> out;
     out.emplace_back(NetKind::hello, made(app::write_hello({.version = "1.2.3", .build = "3f2a91c04d"})));
     out.emplace_back(NetKind::list, made(app::write_list(some_list())));
-    out.emplace_back(NetKind::seat, made(app::write_seat({.empire = sim::PlayerId{4}, .secret = {1, 2, 3}})));
+    out.emplace_back(
+        NetKind::seat,
+        made(app::write_seat({.empire = sim::PlayerId{4}, .secret = {1, 2, 3}, .played = {35010, 35020}})));
     out.emplace_back(NetKind::reply, made(app::write_reply({.number = 3, .answer = {-1, 249}})));
     out.emplace_back(NetKind::turn,
                      made(app::write_turn({.stardate = 35010, .running = true, .missing = {1, 2}, .seconds = 90})));
@@ -329,11 +331,18 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
     REQUIRE(list.has_value());
     CHECK(*list == some_list());
     CHECK(app::read_list(made(app::write_list({}))).has_value());
-    const app::SeatWord seat{.empire = sim::PlayerId{4}, .secret = {1, 2, 3}};
+    const app::SeatWord seat{.empire = sim::PlayerId{4}, .secret = {1, 2, 3}, .played = {35010, 35030}};
     const auto sat = app::read_seat(made(app::write_seat(seat)));
     REQUIRE(sat.has_value());
     CHECK(*sat == seat);
-    const app::TurnWord turn{.stardate = 35010, .running = true, .missing = {1, 2}, .seconds = 90};
+    const app::TurnWord turn{.game = 7,
+                             .stardate = 35010,
+                             .running = true,
+                             .missing = {1, 2},
+                             .playing = std::uint8_t{1},
+                             .asked = std::uint8_t{2},
+                             .stand_in = {3},
+                             .seconds = 90};
     const auto told = app::read_turn(made(app::write_turn(turn)));
     REQUIRE(told.has_value());
     CHECK(*told == turn);

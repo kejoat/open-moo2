@@ -140,6 +140,10 @@ NetHost::NetHost(HostTable& table, GameList list, NetWait wait, std::function<Mi
         questions_ = questions_ << 8U | start[n];
     }
     questions_ &= 0x7FFFFFFFU;  // room to count
+    // So do the games: what a guest has not read yet of the program before is of another state of the game.
+    for (std::size_t n = 4; n < 8; ++n) {
+        first_game_ = first_game_ << 8U | start[n];
+    }
 }
 
 NetHost::~NetHost() {
@@ -148,6 +152,11 @@ NetHost::~NetHost() {
 
 void NetHost::give_away(sim::PlayerId empire) {
     seats_[empire] = {};
+    give_to_line(empire);
+}
+
+// The table asks this host for him from now on.
+void NetHost::give_to_line(sim::PlayerId empire) {
     // The table may live longer than this host.
     table_.give_away(empire, [host = std::weak_ptr<NetHost*>(self_), empire](const TurnQuestion& question) {
         const auto alive = host.lock();
@@ -168,6 +177,36 @@ void NetHost::take_back(sim::PlayerId empire) {
     table_.take_back(empire);
 }
 
+bool NetHost::play_here(sim::PlayerId empire) {
+    const auto it = seats_.find(empire);
+    if (it == seats_.end() || !it->second.taken || line_of(empire) != nullptr) {
+        return false;
+    }
+    if (it->second.stand_in) {
+        return true;
+    }
+    OPENMOO2_LOG_INFO("app", "empire {} is gone: somebody here plays for them", empire);
+    it->second.stand_in = true;
+    in_turn_.erase(empire);
+    if (open_ && open_->empire == empire) {
+        open_.reset();  // the turn puts the question anew, here
+    }
+    table_.take_back(empire);  // his numbers, notes and log stay with the game
+    if (running_) {
+        note_stand_in(it->second, word_.stardate);
+    }
+    return true;
+}
+
+void NetHost::note_stand_in(Seat& seat, std::uint32_t stardate) {
+    if (seat.played.empty() || seat.played.back() != stardate) {
+        seat.played.push_back(stardate);
+    }
+    if (seat.played.size() > kMostPlayedTurns) {
+        seat.played.erase(seat.played.begin());
+    }
+}
+
 NetHost::Line* NetHost::line_of(sim::PlayerId empire) const {
     for (const auto& line : lines_) {
         if (line->empire == empire && line->channel->ended() == Ended::no && !line->channel->finishing()) {
@@ -180,7 +219,7 @@ NetHost::Line* NetHost::line_of(sim::PlayerId empire) const {
 std::map<sim::PlayerId, NetHost::Guest> NetHost::guests() const {
     std::map<sim::PlayerId, Guest> out;
     for (const auto& [empire, seat] : seats_) {
-        out[empire] = {.here = line_of(empire) != nullptr, .ended = seat.ended};
+        out[empire] = {.here = line_of(empire) != nullptr, .stand_in = seat.stand_in, .ended = seat.ended};
     }
     return out;
 }
@@ -366,7 +405,7 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     line.stage = Line::Stage::playing;
     in_turn_[empire].silent = false;  // he is back
     OPENMOO2_LOG_INFO("app", "a guest sits down as empire {}{}", empire, is_new ? "" : " again");
-    send(line, NetKind::seat, write_seat({.empire = empire, .secret = seat.secret}), now);
+    send(line, NetKind::seat, write_seat({.empire = empire, .secret = seat.secret, .played = seat.played}), now);
     send(line, NetKind::turn, write_turn(word_), now);
 }
 
@@ -392,6 +431,9 @@ void NetHost::answer_held(Line& line, Millis now) {
     line.held.reset();
     in_turn_.clear();  // somebody plays, so no turn runs
     const Answer answer = table_.answer(*line.empire, request);
+    if (Seat& seat = seats_[*line.empire]; !seat.stand_in && answer.code == Answer::Code::ok) {
+        seat.played.clear();  // he sits at the game again, and has heard of them
+    }
     send(line, NetKind::answer, write_answer(answer, line.copies), now);
 }
 
@@ -409,10 +451,29 @@ void NetHost::tell_stand(Millis now) {
         word.stardate = stand.stardate;
         word.missing = std::move(stand.missing);
         word.playing = stand.playing;
+        for (auto& [empire, seat] : seats_) {
+            if (!seat.stand_in) {
+                continue;
+            }
+            if (stand.playing && *stand.playing == empire) {
+                note_stand_in(seat, word.stardate);
+            } else if (line_of(empire) != nullptr && !open_) {
+                OPENMOO2_LOG_INFO("app", "empire {} is back and plays again", empire);
+                seat.stand_in = false;
+                give_to_line(empire);
+            }
+        }
     }
+    word.game = first_game_ + static_cast<std::uint32_t>(games_);
     word.running = running_ || open_ != nullptr;
-    word.asked =
-        open_ && open_->question.number != 0 ? std::optional{static_cast<std::uint8_t>(open_->empire)} : std::nullopt;
+    const auto asked = open_ && open_->question.number != 0 ? std::optional{open_->empire} : waits_here_;
+    word.asked = asked ? std::optional{static_cast<std::uint8_t>(*asked)} : std::nullopt;
+    word.stand_in.clear();
+    for (const auto& [empire, seat] : seats_) {
+        if (seat.stand_in) {
+            word.stand_in.push_back(static_cast<std::uint8_t>(empire));
+        }
+    }
     if (word == word_) {
         return;
     }
@@ -425,10 +486,17 @@ void NetHost::tell_stand(Millis now) {
 }
 
 // One after the other, each when the one before has arrived: a turn can have more of them than a line keeps. What has
-// not arrived when the line breaks goes over the next one.
+// not arrived when the line breaks goes over the next one. Never more than a guest takes.
 void NetHost::send_waiting(Line& line, Millis now) {
     if (!line.empire || line.channel->ended() != Ended::no || line.channel->finishing() ||
         !line.channel->all_arrived()) {
+        return;
+    }
+    Room& room = rooms_[*line.empire];
+    const Millis passed = (now - room.since) / kWindowEvery;
+    room.left = static_cast<int>(std::min<Millis>(kMostAtOnce, room.left + passed));
+    room.since += passed * kWindowEvery;
+    if (room.left <= 0) {
         return;
     }
     if (const auto row = windows_.find(*line.empire); row != windows_.end()) {
@@ -439,6 +507,7 @@ void NetHost::send_waiting(Line& line, Millis now) {
             line.last_sent = row->second.front().number;
             NetBytes bytes = write_question(row->second.front(), line.copies);
             if (bytes) {
+                --room.left;
                 return send(line, NetKind::question, std::move(bytes), now);
             }
             OPENMOO2_LOG_ERROR("app", "a window for empire {} is left out: {}", *line.empire, bytes.error());
@@ -450,6 +519,7 @@ void NetHost::send_waiting(Line& line, Millis now) {
         line.last_sent = open_->question.number;
         NetBytes bytes = write_question(open_->question, line.copies);
         if (bytes) {
+            --room.left;
             return send(line, NetKind::question, std::move(bytes), now);
         }
         OPENMOO2_LOG_ERROR("app", "empire {} cannot be asked: {}", *line.empire, bytes.error());
@@ -458,6 +528,8 @@ void NetHost::send_waiting(Line& line, Millis now) {
 }
 
 void NetHost::close() {
+    next_ = {};
+    do_not_wait();
     for (const auto& line : lines_) {
         line->channel->end(Ended::left);
     }
@@ -466,20 +538,35 @@ void NetHost::close() {
 
 // ---- the questions of a turn ----
 
-void NetHost::turn_begins() {
+int NetHost::turn_begins() {
     tell_stand(now_);  // the last look at the game
     running_ = true;
     in_turn_.clear();
+    for (auto& [empire, seat] : seats_) {
+        if (seat.stand_in) {
+            note_stand_in(seat, word_.stardate);
+        }
+    }
     tell_stand(now_);
+    return ++turns_;
 }
 
-void NetHost::turn_over() {
+void NetHost::turn_over(int turn) {
+    if (turn != turns_) {
+        return;
+    }
     running_ = false;
     open_.reset();
     told_.reset();
+    waits_here_.reset();
+}
+
+void NetHost::waits_here(std::optional<sim::PlayerId> person) {
+    waits_here_ = person;
 }
 
 void NetHost::look_after() noexcept {
+    waits_here_.reset();  // the turn's thread works again
     try {
         pump(clock_());
     } catch (const std::exception& e) {  // the turn's thread is writing the game: no error may leave from here
@@ -489,17 +576,26 @@ void NetHost::look_after() noexcept {
 
 bool NetHost::takes(const BattleQuestion& q) {
     const HostTable::Goes goes = table_.goes_to(q);
+    fault_.clear();
+    waits_here_ = goes.here ? goes.person : std::nullopt;
     if (goes.to.empty()) {
         return false;
     }
     if (only_tells(q.kind)) {
+        const auto then = table_.after_telling(q);
+        if (!then) {
+            // As a window here whose texts are missing: it is left out, or the turn is given up.
+            fault_ = then.error();
+            told_ = kNoBattleAnswer;
+            return true;
+        }
         for (const sim::PlayerId empire : goes.to) {
             if (auto question = table_.question_for(empire, q)) {
                 show(empire, std::move(*question));
             }
         }
         if (!goes.here) {
-            told_ = table_.after_telling(q);
+            told_ = *then;
         }
         return !goes.here;
     }
@@ -517,7 +613,10 @@ std::optional<std::pair<int, int>> NetHost::said() {
     if (!open_) {
         return std::nullopt;
     }
-    now_ = std::max(now_, clock_());
+    pump(clock_());  // an answer that has arrived counts, also when this program has stood still
+    if (!open_) {
+        return std::nullopt;
+    }
     const auto reply = look();
     if (!reply) {
         return std::nullopt;
@@ -792,6 +891,7 @@ void NetGuest::take(const net::Message& message, Millis now) {
             }
             empire_ = word->empire;
             secret_ = word->secret;
+            std::ranges::for_each(word->played, [this](std::uint32_t date) { note_played(date); });
             stage_ = Stage::playing;
             return;
         }
@@ -803,10 +903,6 @@ void NetGuest::take(const net::Message& message, Millis now) {
             open_requests_ -= open_requests_ > 0 ? 1 : 0;
             if (answer->code == Answer::Code::ok) {
                 forget_question();  // the turn that asked is over
-            }
-            if (answer->first_time) {  // that computer was started anew: its questions are others
-                mark_ = {};
-                replied_.reset();
             }
             answer_ = std::move(*answer);
             return;
@@ -823,14 +919,37 @@ void NetGuest::take(const net::Message& message, Millis now) {
             if (!turn) {
                 return broken(turn.error());
             }
-            turn_ = std::move(*turn);
-            if (!turn_->running || turn_->asked != empire_) {
-                forget_question();  // the turn does not wait for him any more
-            }
-            return;
+            return take_turn(std::move(*turn));
         }
         default:
             return broken("a message only a guest sends");
+    }
+}
+
+// Where the game stands now.
+void NetGuest::take_turn(TurnWord turn) {
+    if (turn_ && turn_->game != turn.game) {
+        // Another game: nothing of the one before is read, asked or answered any more.
+        row_.clear();
+        known_.clear();
+        mark_ = {};
+        replied_.reset();
+    }
+    turn_ = std::move(turn);
+    if (!turn_->running || turn_->asked != empire_) {
+        forget_question();  // the turn does not wait for him any more
+    }
+    if (empire_ && std::ranges::find(turn_->stand_in, *empire_) != turn_->stand_in.end()) {
+        note_played(turn_->stardate);
+    }
+}
+
+void NetGuest::note_played(std::uint32_t stardate) {
+    if (std::ranges::find(played_, stardate) == played_.end()) {
+        played_.push_back(stardate);
+    }
+    if (played_.size() > kMostPlayedTurns) {
+        played_.erase(played_.begin());
     }
 }
 
@@ -839,7 +958,7 @@ void NetGuest::take_question(NetQuestion question, Millis now) {
     const auto broken = [this](const std::string& why) { channel_->end(Ended::broken_message, why); };
     if (const Millis passed = (now - room_since_) / kQuestionEvery; passed > 0) {
         room_ = static_cast<int>(std::min<Millis>(kMostQuestions, room_ + passed));
-        room_since_ = now;
+        room_since_ += passed * kQuestionEvery;
     }
     if (--room_ < 0) {
         room_ = 0;

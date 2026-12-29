@@ -45,6 +45,7 @@ constexpr std::size_t kMostSentence = 512;  // of a refusal, a box of the turn
 constexpr std::size_t kMostId = 80, kMostVersion = 32, kHash = 64;
 constexpr std::size_t kMostMods = 200, kMostSwitches = 512;  // as many mods as the window lists
 constexpr std::size_t kMostTechs = 1000, kMostOffers = 512;
+constexpr std::size_t kMostPlayed = kMostPlayedTurns;
 constexpr std::size_t kMostOwnLines = 8192;  // of each kind, as HostTable takes them
 
 constexpr std::int64_t kIntMin = std::numeric_limits<std::int32_t>::min();
@@ -148,6 +149,8 @@ void seat_fields(Wire& w, Ref<Wire, SeatWord> seat) {
     w.maybe(seat.empire, "empire",
             [](Wire& in, Ref<Wire, sim::PlayerId> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
     w.block(seat.secret, "secret");
+    w.list(seat.played, kMostPlayed, "turns played for him",
+           [](Wire& in, Ref<Wire, std::uint32_t> date) { in.whole(date, "date"); });
 }
 
 template <class Wire>
@@ -159,13 +162,14 @@ void reply_fields(Wire& w, Ref<Wire, NetReply> reply) {
 
 template <class Wire>
 void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
+    const auto one = [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); };
+    w.whole(turn.game, "game");
     w.whole(turn.stardate, "date");
     w.flag(turn.running, "running");
-    w.list(turn.missing, sim::kMostEmpires, "missing",
-           [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); });
-    const auto one = [](Wire& in, Ref<Wire, std::uint8_t> empire) { in.whole(empire, 0, kMostEmpire, "empire"); };
+    w.list(turn.missing, sim::kMostEmpires, "missing", one);
     w.maybe(turn.playing, "playing", one);
     w.maybe(turn.asked, "asked", one);
+    w.list(turn.stand_in, sim::kMostEmpires, "played for", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
 }
 

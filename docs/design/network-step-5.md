@@ -7,7 +7,7 @@ In short:
 
 - One computer opens a game and calculates it. The others join it by its address and play one after the other, each with their own screens, language and settings.
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
-- Nobody can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait with a click.
+- No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person can hold up the others themselves until pieces 3 and 4 are built (section 2, "The person at the deciding computer"); the others see that they wait for them.
 - **The library is not in the game yet.** Step 4 has tried it out (#2457); whether it comes in is the owner's decision. Lines between two computers have to be encrypted (S53), so until then a line only goes from one program to another **inside one computer**, for tests.
   Pieces 1 to 5 need no library; piece 6 opens the home network.
 
@@ -140,6 +140,27 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 **When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats. The secrets of the seats are not in it: both ends need them for the proof, so each program keeps its own in a file beside its settings. A save that is passed on gives nobody a seat; when it goes on at another computer, the seats get new codes. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a
 question by itself.
 
+**The person at the deciding computer** is a person like the others, and must not hold them up either.
+
+| What holds up the turn today | How it ends | Piece |
+|---|---|---|
+| windows there that only tell something | they come after the turn, as for a guest: the same row, the same windows made from a copy. A window then has one way to open, wherever the person sits | 3 |
+| a question of a battle there | the same 2 and 5 minutes as for a guest; then "nothing", and the window closes | 4 |
+| a menu or box that is open over it | the time goes on behind it, because the lines and the clock are looked after in every frame | 4 |
+| a battle on the screen there | there is none: in a network game all battles are calculated | 4 |
+| their own orders between two turns | no limit before the time of the group (step 7), as for everybody | |
+
+Built already: "turn" names whoever the turn waits for, also when it is the person at the deciding computer. So the console of the others can say "Anna reads about a battle".
+
+**Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. "turn" names the empires that are
+played for others, so everybody sees it, and the one who comes back hears the turns.
+
+**Battles are calculated** as with "Tactical Combat" off in the rules, by the short calculation of the original, not by AUTO on the battle screen. Both can end differently. A new network game has that rule off for everybody. A saved game in which it is on keeps its rule, but every battle with a person at another computer is
+calculated the short way. The waiting room says so in one line: "Battles are calculated without the battle screen." The battle screen follows with step 9.
+
+**What a person has not read yet when the game is saved** is not in the save as a window: each needs a copy of its moment, about 200 KB. The lines of the battle go into the log of that person at the deciding computer when the window is sent, and the log is in the save. So after a crash, or "save and stop" while somebody is gone,
+they read in their log what happened, without the picture. Piece 4.
+
 ## 3. Open points of the other pages
 
 | Point | Answer | Piece |
@@ -193,7 +214,8 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 
 | # | Piece | Afterwards | Tests |
 |---|---|---|---|
-| 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; every kind of question answered, late, never, over a cut; the same bytes as the hotseat game; a save while the turn waits for a guest; two threads under the sanitizer |
+| 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; a question answered, late, never, over a cut; a bombing, the council, windows that only tell; the same bytes as the hotseat game; a save while the turn waits for a guest, also as a file with real windows; the memory checks. **Not tried:** the other kinds of question one by one
+through the turn's screen (their form is tested in steps 2 and 3), and a tool that looks for races between threads: the project has none, the two threads were only read |
 | 2 | **A line between two programs of one computer,** the start options, the secrets | two real programs play a whole game | sockets on 127.0.0.1; two `--headless` programs, their game compared with the hotseat one; other addresses refused |
 | 3 | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit |
 | 4 | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close; seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |

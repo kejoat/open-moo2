@@ -58,13 +58,13 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build, both with the signs of the list (section 4). This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes) and the secret | 1 KiB |
+| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, and the turns in which somebody played for him (at most 200) | 1 KiB |
 | request (4) | guest | number, which one, its fields; an order as text | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
-| turn (9) | host | date, whether the turn runs, who has not finished, who plays, whom the turn asks, seconds left | 1 KiB |
+| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who is played for by somebody else, seconds left | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
@@ -126,7 +126,9 @@ His program knows such a question by its number, fields and copy. So the numbers
 after, and newcomers are let in; nothing of the game is touched, and requests wait until the turn is over. At a question the turn's thread stands still as before a window of this computer. The question is put, looked at in every frame, and answered or given up.
 A record of the turn holds the same steps wherever a person sits, so a game that was saved while the turn waited for somebody elsewhere goes on at the same place.
 
-**Where the game stands** goes to everybody who sits there as soon as it has changed: the host's program does not have to say it.
+**Where the game stands** goes to everybody who sits there as soon as it has changed: the host's program does not have to say it. The **number of the game** is another one after every load, new game or start of the host's program: the guest then forgets the windows and the question of the game before.
+
+**Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs. `take_back` is something else: it ends the seat.
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
 **Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
@@ -137,7 +139,7 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 again in this turn, unless he comes back over a new line. The council has 15 minutes for itself, because its statements and votes are read before (#2388); without a line 2. `NetHost::do_not_wait()` ends a wait by hand.
 
 **Limits of a guest:** 50 requests in a second, the others wait; sitting down counts as ten and lines of his own as 25, by what they cost. At most eight lines without a seat: when one more comes, the oldest without a right hello goes. And those of a turn, 2000 orders and 10,000 requests, as in step 2.
-**Limits of a host:** 128 questions and windows at once, then two in a second.
+**Limits of a host:** 128 questions and windows at once, then two in a second. An honest host stays below that by itself: 100, then one each 0.6 s.
 
 **Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines. After "another version", "other rules", "no seat" and "came back" his program does not
 try again.

@@ -208,7 +208,8 @@ TEST_CASE("network turn: windows that only tell something hold up nobody (#2455)
         return app::kNoBattleAnswer;
     });
     app::NetHost& host = *r.net.host;
-    host.turn_begins();
+    int turn = 0;
+    turn = host.turn_begins();
     const Millis begin = r.net.now;
     reads = false;
     // His battles go to him alone; the turn goes on in the same moment.
@@ -234,13 +235,14 @@ TEST_CASE("network turn: windows that only tell something hold up nobody (#2455)
     CHECK(r.decide() == app::kNoBattleAnswer);
     CHECK(seen == std::vector<Kind>{Kind::report, Kind::report, Kind::report, Kind::report, Kind::report, Kind::report,
                                     Kind::target});
-    host.turn_over();
+    host.turn_over(turn);
 }
 
 TEST_CASE("network turn: whoever is gone or silent costs the others one question, not all of them (#2455)",
           "[app][net]") {
     Ready r("openmoo2-net-silent");
     app::NetHost& host = *r.net.host;
+    int turn = 0;
     const auto took = [&r] {
         const Millis begin = r.net.now;
         const auto said = r.decide();
@@ -248,7 +250,7 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
     };
     SECTION("he looks and says nothing") {
         r.joins(kSilent);
-        host.turn_begins();
+        turn = host.turn_begins();
         CHECK(r.net.guests.at(1)->question() == nullptr);
         auto [time, said] = took();
         CHECK(said == app::kNoBattleAnswer);
@@ -265,7 +267,7 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
         CHECK(took().second.second >= 0);
     }
     SECTION("he was never there") {
-        host.turn_begins();
+        turn = host.turn_begins();
         const auto [time, said] = took();
         CHECK(said == app::kNoBattleAnswer);
         CHECK(time <= 121'000);
@@ -282,7 +284,7 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
             }
             return r.net.now - since < 115'000 ? std::nullopt : std::optional{app::kNoBattleAnswer};
         });
-        host.turn_begins();
+        turn = host.turn_begins();
         const Millis begin = r.net.now;
         for (int n = 0; n < 20; ++n) {
             (void)r.decide();
@@ -290,13 +292,13 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
         CHECK(r.net.now - begin >= 290'000);
         CHECK(r.net.now - begin <= 302'000);  // all of them together
         // The next turn is a new one.
-        host.turn_over();
-        host.turn_begins();
+        host.turn_over(turn);
+        turn = host.turn_begins();
         CHECK(took().first >= 115'000);
     }
     SECTION("the person at the host does not want to wait") {
         r.joins(kSilent);
-        host.turn_begins();
+        turn = host.turn_begins();
         REQUIRE(host.takes(r.target()));
         r.net.steps(30'000);
         REQUIRE(host.asked().has_value());
@@ -307,14 +309,15 @@ TEST_CASE("network turn: whoever is gone or silent costs the others one question
         CHECK(host.said() == std::optional{app::kNoBattleAnswer});
         CHECK_FALSE(host.waits());
     }
-    host.turn_over();
+    host.turn_over(turn);
 }
 
 TEST_CASE("network turn: more windows before a question give more time for it (#2455)", "[app][net]") {
     Ready r("openmoo2-net-more-time");
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
-    host.turn_begins();
+    int turn = 0;
+    turn = host.turn_begins();
     for (int n = 0; n < 4; ++n) {
         REQUIRE(host.takes(r.report(2, 1)));
         REQUIRE(host.said().has_value());
@@ -332,14 +335,15 @@ TEST_CASE("network turn: more windows before a question give more time for it (#
         CHECK(r.net.guests.at(1)->reply(q->number, {-1, -1}));
     }
     CHECK(r.net.guests.at(1)->question() == nullptr);
-    host.turn_over();
+    host.turn_over(turn);
 }
 
 TEST_CASE("network turn: a seat that is taken back in the middle is asked at this computer (#2455)", "[app][net]") {
     Ready r("openmoo2-net-taken-back");
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
-    host.turn_begins();
+    int turn = 0;
+    turn = host.turn_begins();
     REQUIRE(host.takes(r.target()));
     r.net.steps(1000);
     CHECK(host.waits());
@@ -349,7 +353,7 @@ TEST_CASE("network turn: a seat that is taken back in the middle is asked at thi
     CHECK_FALSE(host.takes(r.target()));  // its window opens here now
     r.net.steps(1000);
     CHECK(r.net.guests.at(1)->ended() == Ended::no_seat);
-    host.turn_over();
+    host.turn_over(turn);
 }
 
 TEST_CASE("network turn: what a guest asks during a turn is answered after it, and a question comes first (#2455)",
@@ -357,14 +361,15 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
     Ready r("openmoo2-net-held");
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
+    int turn = 0;
     app::NetGuest& guest = *r.net.guests.at(1);
     app::Door door(guest.line(), 1);
-    host.turn_begins();
+    turn = host.turn_begins();
     const Millis begin = r.net.now;
     SECTION("a long turn") {
         r.net.each_step = [&] {
             if (r.net.now - begin == 70'000) {
-                host.turn_over();
+                host.turn_over(turn);
             }
         };
         const auto sat = door.sit();
@@ -380,7 +385,7 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
                 CHECK(host.takes(r.target()));
             }
             if (r.net.now - begin == 60'000) {  // both wait for each other: the test ends and fails below
-                host.turn_over();
+                host.turn_over(turn);
             }
         };
         CHECK_FALSE(door.sit().has_value());
@@ -391,7 +396,7 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
         const auto said = host.said();
         REQUIRE(said.has_value());
         CHECK(said->second >= 0);
-        host.turn_over();
+        host.turn_over(turn);
         CHECK(door.sit().has_value());
     }
     r.net.each_step = {};
@@ -401,22 +406,55 @@ TEST_CASE("network turn: what a guest asks during a turn is answered after it, a
 TEST_CASE("network turn: what waits to be read goes with the game it belongs to (#2455)", "[app][net]") {
     Ready r("openmoo2-net-other-game");
     app::NetHost& host = *r.net.host;
+    int turn = 0;
     r.joins(kSilent);
-    r.net.comes_back = false;
-    r.net.guests.at(1)->leave();
-    r.net.steps(100);
-    host.turn_begins();
-    REQUIRE(host.takes(r.report(2, 1)));
-    REQUIRE(host.said().has_value());
-    host.turn_over();
+    const bool arrived = GENERATE(false, true);  // at his computer, or still at the host
     const bool another = GENERATE(false, true);
+    CAPTURE(arrived, another);
+    if (!arrived) {
+        r.net.comes_back = false;
+        r.net.guests.at(1)->leave();
+        r.net.steps(100);
+    }
+    turn = host.turn_begins();
+    for (int n = 0; n < 5; ++n) {
+        REQUIRE(host.takes(r.report(2, 1)));
+        REQUIRE(host.said().has_value());
+    }
+    r.net.steps(1000);
+    host.turn_over(turn);
     if (another) {
         r.t.host->far_people.clear();  // as a load does (Session::forget_game)
     }
     r.net.steps(100);
-    r.joins(kSilent);
+    if (!arrived) {
+        r.joins(kSilent);
+    }
     r.net.steps(1000);
     CHECK((r.net.guests.at(1)->question() != nullptr) == !another);
+    // The next question of the turn is the first thing he sees in the other game.
+    turn = host.turn_begins();
+    REQUIRE(host.takes(r.target()));
+    r.net.steps(1000);
+    REQUIRE(r.net.guests.at(1)->question() != nullptr);
+    CHECK((r.net.guests.at(1)->question()->asked.question->kind == Kind::target) == another);
+    host.turn_over(turn);
+}
+
+// So a guest whose program stayed open reads nothing any more that came before (the test above).
+TEST_CASE("network turn: a host that was started anew names another game (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-host-anew");
+    r.joins(kSilent);
+    r.net.steps(100);
+    REQUIRE(r.net.guests.at(1)->turn().has_value());
+    const std::uint32_t before = r.net.guests.at(1)->turn()->game;
+    r.net.guests.clear();
+    r.t.host->guests.reset();
+    r.net.open(r.t);
+    r.net.host->give_away(1);
+    r.joins(kSilent);
+    r.net.steps(100);
+    CHECK(r.net.guests.at(1)->turn()->game != before);
 }
 
 TEST_CASE("network turn: whoever comes back finds a way past those who only knock (#2455)", "[app][net]") {
@@ -446,4 +484,218 @@ TEST_CASE("network turn: whoever comes back finds a way past those who only knoc
     };
     CHECK(std::ranges::none_of(knocking, stands));
     CHECK(back->here());
+}
+
+// ---- what the reader of this piece found missing ----
+
+TEST_CASE("network turn: a guest's bombs all fall, then he is asked what comes next (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-bombs");
+    app::NetHost& host = *r.net.host;
+    std::vector<app::BattleQuestion> asked;
+    r.joins([&asked](const app::TurnQuestion& q) {
+        asked.push_back(*q.question);
+        return std::optional{app::kNoBattleAnswer};
+    });
+    int colony = -1;
+    for (int c = 0; c < r.tables->num_colonies; ++c) {
+        colony = r.tables->colonies.i8(c, 0) > 1 ? c : colony;
+    }
+    REQUIRE(colony >= 0);
+    int fallen = 0;
+    app::BattleQuestion q{.kind = Kind::bombing, .turn = &r.turn, .tables = r.tables.get()};
+    q.choice.colony = colony;
+    q.choice.attacker = 1;
+    q.choice.stage = 1;
+    q.choice.bombs = 3;
+    q.bombing.hits = 3;
+    q.bombing.drop = [&fallen] { return 3 - ++fallen; };
+    const int turn = host.turn_begins();
+    REQUIRE(host.takes(q));
+    CHECK(fallen == 3);
+    for (int n = 0; n < 1000 && host.waits() && !host.said(); ++n) {
+        r.net.step();
+    }
+    CHECK_FALSE(host.waits());
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0].kind == Kind::choice);
+    CHECK(asked[0].choice.stage == 2);
+    CHECK(asked[0].choice.bombs < 0);
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: the end of an old turn does not end the one that runs (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-old-turn");
+    r.joins(kSilent);
+    app::NetHost& host = *r.net.host;
+    const int old = host.turn_begins();
+    host.turn_over(old);
+    const int turn = host.turn_begins();
+    REQUIRE(turn != old);
+    REQUIRE(host.takes(r.target()));
+    host.turn_over(old);  // a window has held its worker for longer
+    CHECK(host.waits());
+    r.net.steps(100);
+    CHECK(r.net.guests.at(1)->turn()->running);
+    host.turn_over(turn);
+    CHECK_FALSE(host.waits());
+}
+
+TEST_CASE("network turn: everybody hears for whom the turn waits, also at the host (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-whom");
+    r.joins(kSilent);
+    app::NetHost& host = *r.net.host;
+    const auto asked = [&r] {
+        r.net.steps(200);
+        return r.net.guests.at(1)->turn()->asked;
+    };
+    const int turn = host.turn_begins();
+    CHECK(asked() == std::nullopt);
+    REQUIRE(host.takes(r.target()));
+    CHECK(asked() == std::uint8_t{1});
+    host.do_not_wait();
+    REQUIRE(host.said().has_value());
+    CHECK(asked() == std::nullopt);
+    // He let it run out, so he is not asked, and nobody says that he is.
+    REQUIRE(host.takes(r.target()));
+    CHECK(asked() == std::nullopt);
+    REQUIRE(host.said().has_value());
+    // A window at the host: the others see why they wait. The turn goes on when its thread works again.
+    CHECK_FALSE(host.takes(r.report(0, 2)));
+    CHECK(asked() == std::uint8_t{0});
+    host.look_after();
+    CHECK(asked() == std::nullopt);
+    host.waits_here(sim::PlayerId{0});  // a battle on the screen of the host
+    CHECK(asked() == std::uint8_t{0});
+    host.turn_over(turn);
+    CHECK(asked() == std::nullopt);
+}
+
+TEST_CASE("network turn: a speech whose texts are missing does not go on as if there were none (#541, #2455)",
+          "[app][net]") {
+    Ready r("openmoo2-net-no-texts");
+    r.joins(kSilent);
+    app::NetHost& host = *r.net.host;
+    const int turn = host.turn_begins();
+    app::BattleQuestion q{.kind = Kind::speech, .turn = &r.turn, .tables = r.tables.get()};
+    q.attacker = 2;
+    q.defender = 1;
+    q.message = 5;
+    REQUIRE(host.takes(q));  // the made-up data have no such file
+    CHECK_FALSE(host.fault().empty());
+    REQUIRE(host.said().has_value());
+    r.net.steps(500);
+    CHECK(r.net.guests.at(1)->question() == nullptr);
+    REQUIRE(host.takes(r.report(2, 1)));
+    CHECK(host.fault().empty());
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: an answer that has arrived counts when the host's program stood still (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-asleep");
+    r.joins([](const app::TurnQuestion& q) { return std::optional{Asked::attack(q)}; });
+    app::NetHost& host = *r.net.host;
+    const int turn = host.turn_begins();
+    REQUIRE(host.takes(r.target()));
+    // He answers, and then this computer sleeps before it has looked at its lines.
+    for (int n = 0; n < 200; ++n) {
+        r.net.step_of_guests();
+    }
+    CHECK(r.net.guests.at(1)->question() == nullptr);
+    r.net.now += 200'000;
+    const auto said = host.said();
+    REQUIRE(said.has_value());
+    CHECK(said->second >= 0);
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: a very large war does not break the line of a guest (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-large-war");
+    int read = 0;
+    r.joins([&read](const app::TurnQuestion&) {
+        ++read;
+        return std::optional{app::kNoBattleAnswer};
+    });
+    app::NetHost& host = *r.net.host;
+    const int connections = r.net.connections;
+    const int turn = host.turn_begins();
+    constexpr int kWindows = 220;
+    for (int n = 0; n < kWindows; ++n) {
+        REQUIRE(host.takes(r.report(2, 1)));
+        REQUIRE(host.said().has_value());
+        r.net.steps(50);  // the turn goes on meanwhile, and what was sent arrives
+    }
+    r.net.steps(120'000);
+    CHECK(r.net.connections == connections);
+    CHECK(r.net.guests.at(1)->here());
+    CHECK(read > app::NetHost::kMostAtOnce);  // the oldest of a very long row may go, the line stays
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: nobody gets in after the host has closed the game (#2455)", "[app][net]") {
+    Ready r("openmoo2-net-closed");
+    r.joins(kSilent);
+    app::NetHost& host = *r.net.host;
+    const int turn = host.turn_begins();
+    REQUIRE(host.takes(r.target()));
+    r.net.steps(100);
+    host.close();
+    CHECK(host.said() == std::optional{app::kNoBattleAnswer});  // and nobody waits for him
+    r.net.steps(40'000);                                        // his program tries again and again
+    CHECK_FALSE(r.net.guests.at(1)->here());
+    CHECK_FALSE(host.guests().at(1).here);
+    host.turn_over(turn);
+}
+
+TEST_CASE("network turn: somebody here plays for a person who is gone, and he gets his seat back (#2455, S186)",
+          "[app][net]") {
+    Ready r("openmoo2-net-stand-in");
+    app::NetHost& host = *r.net.host;
+    app::HostTable& table = r.t.table;
+    CHECK_FALSE(host.play_here(1));  // nobody has ever sat there
+    r.joins(kSilent);
+    r.net.steps(100);
+    app::Door door(r.net.guests.at(1)->line(), 1);
+    REQUIRE(door.sit().has_value());
+    CHECK_FALSE(host.play_here(1));  // he is there
+    CHECK_FALSE(host.play_here(0));  // that is no seat of a guest
+    r.net.comes_back = false;
+    r.net.guests.at(1)->leave();
+    app::leave_computer(*r.t.host);
+    r.net.steps(100);
+
+    // He goes in the middle of a turn: the question opens here.
+    const std::uint32_t date = static_cast<std::uint32_t>(save::full_stardate(*r.t.host->save));
+    int turn = host.turn_begins();
+    REQUIRE(host.takes(r.target()));
+    CHECK(host.play_here(1));
+    CHECK_FALSE(host.waits());
+    CHECK_FALSE(host.takes(r.target()));
+    CHECK_FALSE(table.far(1));
+    CHECK(host.guests().at(1).stand_in);
+    // He is back before the turn is over: he waits for its end.
+    r.joins(kSilent);
+    r.net.steps(100);
+    CHECK_FALSE(table.far(1));
+    CHECK(r.net.guests.at(1)->turn()->stand_in == std::vector<std::uint8_t>{1});
+    host.turn_over(turn);
+    // Then somebody sits at the game for him: he gets the seat when they are through.
+    REQUIRE(app::take_seat(*r.t.host, 1, "one door").has_value());
+    r.net.steps(1000);
+    CHECK_FALSE(table.far(1));
+    CHECK(r.net.guests.at(1)->turn()->playing == std::uint8_t{1});
+    app::leave_computer(*r.t.host);
+    r.net.steps(100);
+    CHECK(table.far(1));
+    CHECK_FALSE(host.guests().at(1).stand_in);
+    CHECK(r.net.guests.at(1)->turn()->stand_in.empty());
+    CHECK(r.net.guests.at(1)->played() == std::vector{date});  // what he is told
+    // He plays as before, and asks for his seat by the same secret.
+    app::Door again(r.net.guests.at(1)->line(), 1);
+    CHECK(again.sit().has_value());
+    r.net.guests.at(1)->forget_played();
+    r.joins(kSilent);
+    CHECK(r.net.guests.at(1)->played().empty());  // told once
+    turn = host.turn_begins();
+    CHECK(host.takes(r.target()));
+    host.turn_over(turn);
 }
