@@ -134,9 +134,10 @@ render::Rect log_row_rect(std::size_t visible_row) noexcept {
 render::Rect log_chip_rect(std::size_t kind) noexcept {
     const std::size_t row = kind < kChipsFirstRow ? 0 : 1;
     const std::size_t column = kind < kChipsFirstRow ? kind : kind - kChipsFirstRow;
-    return {kLogPanel.at.x + kChipLeft + static_cast<std::int32_t>(column) * kChipPitch,
-            kLogPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(row) * kMetalRowPitch, kChipPitch,
-            kMetalRowPitch};
+    const render::Rect list = kLogPanel.list();
+    const std::int32_t x = kLogPanel.at.x + kChipLeft + static_cast<std::int32_t>(column) * kChipPitch;
+    return {x, kLogPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(row) * kMetalRowPitch,
+            std::min(kChipPitch, list.x + list.w - x), kMetalRowPitch};  // the last one ends with the dark field
 }
 
 render::Rect log_button_rect(std::size_t index) noexcept {
