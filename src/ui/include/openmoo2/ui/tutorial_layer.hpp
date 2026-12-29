@@ -155,6 +155,8 @@ public:
     // An Enter that answers the box without a mark: whether it came too soon to be meant for this text.
     [[nodiscard]] bool too_soon() noexcept { return rest_.too_soon(clock_); }
     void draw(Surface& surface);
+    // How many widths were measured to make headings fit, over all drawings: the work a test holds the box to (#2295).
+    [[nodiscard]] std::size_t title_measures() const noexcept { return title_measures_; }
 
 private:
     void draw_box(Surface& surface, const TutorialLayout& layout) const;
@@ -186,6 +188,7 @@ private:
     mutable std::string title_of_{};
     mutable std::string title_shown_{};
     mutable std::int32_t title_room_ = -1;
+    mutable std::size_t title_measures_ = 0;       // widths measured to work headings out, so far
     std::optional<std::size_t> pressed_{};         // the button held down
     bool holds_ = false;                           // the press was ours: so is the release
     MouseButton held_button_ = MouseButton::left;  // of that press
