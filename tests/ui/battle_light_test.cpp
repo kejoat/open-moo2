@@ -519,6 +519,11 @@ TEST_CASE("battle light: weapons that are switched off are named, one and many",
     CHECK(f.screen->light_words().find("fire: 1 weapon reaches") == 0);
     ships.w8(ship, sf::weapon(0, sf::w_shots), 0);  // on, but empty
     CHECK(f.screen->light_words() == "no shot left");
+    for (const int state : {0, 0xFF, 0xFE}) {  // held or off, and empty: its switch would not help
+        INFO(state);
+        set(0, state);
+        CHECK(f.screen->light_words() == "no shot left");
+    }
 }
 
 TEST_CASE("battle light: BOARD counts one marine as one", "[ui][tactical][mark]") {

@@ -588,10 +588,14 @@ Window message_window(Session& session) {
             if (message->message == kExchangeRequest) {
                 auto techs = techs_to_choose(session, *state, message->empire);
                 if (!techs) {
-                    // Without the list he could only refuse: the request waits until TURN (sit_down_again).
+                    // Without the list he could only refuse: the request waits until TURN (sit_down_again). An answer
+                    // without a list (more requests than anybody has in a turn) holds nothing: it would come again
+                    // and again, and TURN never reached the end of the turn, which always works.
                     OPENMOO2_LOG_WARN("app", "{} not shown: no answer about the exchange with empire {}", kWhat,
                                       message->empire);
-                    tell_no_answer(session);
+                    if (!session.door || session.door->lost()) {
+                        tell_no_answer(session);
+                    }
                     return std::nullopt;
                 }
                 view->request.techs = std::move(*techs);
