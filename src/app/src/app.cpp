@@ -825,8 +825,13 @@ TypingKey key_while_typing(std::string_view screen, const ui::InputEvent& key, c
     }
     const auto meant = ui::apply_key_bindings(screen, key, comfort.keys);
     const auto action = meant ? ui::comfort_action(screen, *meant, comfort.comforts) : std::nullopt;
-    return action == ui::ComfortAction::help || action == ui::ComfortAction::quick_save ? TypingKey::program
-                                                                                        : TypingKey::nobody;
+    if (action == ui::ComfortAction::help || action == ui::ComfortAction::quick_save) {
+        return TypingKey::program;
+    }
+    // F5 and F8 are the campaign editor's own keys, also while a text field is open there (#2446).
+    const bool of_editor =
+        screen == ui::kEditorName && meant && !meant->ctrl && !meant->alt && (meant->number == 5 || meant->number == 8);
+    return of_editor ? TypingKey::program : TypingKey::nobody;
 }
 
 ui::InputEvent as_key(ui::InputEvent typed) noexcept {

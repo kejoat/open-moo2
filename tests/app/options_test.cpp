@@ -17,6 +17,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 
 using namespace openmoo2;
@@ -447,9 +448,10 @@ TEST_CASE("keys while somebody types: the field's, but for the list of keys and 
           "[app][input][text-edit]") {
     using app::TypingKey;
     ComfortSettings comfort;
-    const auto whose = [&comfort](std::uint32_t code, std::uint8_t mods = 0) {
-        return app::key_while_typing("note-edit", app::key_event(code, mods), comfort);
+    const auto on = [&comfort](std::string_view screen, std::uint32_t code, std::uint8_t mods = 0) {
+        return app::key_while_typing(screen, app::key_event(code, mods), comfort);
     };
+    const auto whose = [&on](std::uint32_t code, std::uint8_t mods = 0) { return on("note-edit", code, mods); };
     const auto f = [](int number) { return platform::keys::f1 + static_cast<std::uint32_t>(number - 1); };
     // Puts an action on other keys.
     const auto bind = [&comfort](std::string_view action, KeyChord first) {
@@ -472,6 +474,12 @@ TEST_CASE("keys while somebody types: the field's, but for the list of keys and 
     CHECK(whose(f(9)) == TypingKey::nobody);   // loading would lose it
     CHECK(whose(f(2)) == TypingKey::nobody);
     CHECK(whose(f(4), platform::kModAlt) == TypingKey::nobody);
+    // The campaign editor plays with F5 and goes to what is missing with F8, also from a text field (#2446).
+    CHECK(whose(f(8)) == TypingKey::nobody);
+    CHECK(on(ui::kEditorName, f(5)) == TypingKey::program);
+    CHECK(on(ui::kEditorName, f(8)) == TypingKey::program);
+    CHECK(on(ui::kEditorName, f(5), platform::kModCtrl) == TypingKey::nobody);
+    CHECK(on(ui::kEditorName, f(9)) == TypingKey::nobody);
     // The player's own keys.
     bind("help", key_f(2));
     CHECK(whose(f(2)) == TypingKey::program);
