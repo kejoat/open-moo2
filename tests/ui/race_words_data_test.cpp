@@ -352,8 +352,29 @@ TEST_CASE("race words: the metal of other buttons with a word of ours (needs MOO
         const auto top = assets.sprite(m.archive, m.entry, m.frame);
         REQUIRE(rest);
         REQUIRE(top);
-        const auto made = ui::respelled(*rest, m.over ? *top : nullptr, ui::button_word(m.word));
+        const ui::ButtonWord word = ui::button_word(m.word);
+        const formats::Vga6Palette colours = sheet.palette();
+        const auto made = ui::respelled(*rest, m.over ? *top : nullptr, word, &colours);
         REQUIRE(made);
+        // Beside the new word nothing of the old one is left, and no row is much lighter than the one above it.
+        const ui::PixelImage face = ui::to_pixels(*made);
+        const auto colour = [&](std::int32_t x, std::int32_t y) {
+            return colours[static_cast<std::size_t>(std::max<std::int16_t>(face.at(x, y), 0))];
+        };
+        std::int32_t ink = 0, steepest = 0;
+        for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
+            if (std::ranges::any_of(word.pieces,
+                                    [&](const ui::LetterPiece& p) { return x >= p.to.x && x < p.to.x + p.from.w; })) {
+                continue;
+            }
+            for (std::int32_t y = word.letters.y; y < word.letters.y + word.letters.h; ++y) {
+                const formats::Vga6 c = colour(x, y), up = colour(x, y - 1);
+                ink += c.r > c.b + 15 ? 1 : 0;
+                steepest = std::max(steepest, std::abs(c.r + c.g + c.b - up.r - up.g - up.b));
+            }
+        }
+        CHECK(ink == 0);
+        CHECK(steepest <= 30);  // of 189
         sheet.draw(**rest, {2, 2});
         sheet.draw(**top, {2, 2});
         sheet.draw(*made, {110, 2});

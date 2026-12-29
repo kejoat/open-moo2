@@ -47,18 +47,73 @@ constexpr std::array<LetterPiece, N> moved_pieces(std::array<LetterPiece, N> pie
 }
 constexpr auto kRunHeld = moved_pieces(kRun, {1, 1});
 constexpr auto kDesignFillHeld = moved_pieces(kDesignFill, {1, 3});
-constexpr auto kBuildFillHeld = moved_pieces(kBuildFill, {2, 2});
+// The held word of the build screen is a row higher than the one at rest: its lower edge.
+constexpr std::int32_t kBuildHeldRows = 9;
+constexpr auto kBuildFillHeld = [] {
+    auto out = moved_pieces(kBuildFill, {2, 2});
+    for (LetterPiece& p : out) {
+        const bool to_the_foot = p.from.y + p.from.h == 7 + kBuildHeldRows - 1;
+        p.from.h += to_the_foot ? 1 : 0;
+    }
+    return out;
+}();
+
+// The metal under the word: every column goes evenly from the row above to the row below, in colours the button has
+// elsewhere. Repeated rows would meet in the middle, a hard edge where the ends of the button shine (#2431).
+PixelImage even_face(const PixelImage& image, render::Rect letters, const formats::Vga6Palette& palette) {
+    std::array<bool, 256> metal{};
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
+            const bool word =
+                x >= letters.x && x < letters.x + letters.w && y >= letters.y && y < letters.y + letters.h;
+            if (const std::int16_t v = image.at(x, y); v >= 0 && !word) {
+                metal.at(static_cast<std::size_t>(v)) = true;
+            }
+        }
+    }
+    const auto nearest = [&](std::int32_t r, std::int32_t g, std::int32_t b) {
+        std::int16_t best = 0;
+        std::int32_t least = 1 << 30;
+        for (std::size_t i = 0; i < metal.size(); ++i) {
+            const formats::Vga6& c = palette[i];
+            const std::int32_t off = (c.r - r) * (c.r - r) + (c.g - g) * (c.g - g) + (c.b - b) * (c.b - b);
+            if (metal.at(i) && off < least) {
+                least = off;
+                best = static_cast<std::int16_t>(i);
+            }
+        }
+        return best;
+    };
+    PixelImage out = image;
+    const std::int32_t way = letters.h + 1;
+    for (std::int32_t x = letters.x; x < letters.x + letters.w; ++x) {
+        const std::int16_t above = image.at(x, letters.y - 1);
+        const std::int16_t below = image.at(x, letters.y + letters.h);
+        if (above < 0 || below < 0) {
+            continue;
+        }
+        const formats::Vga6& a = palette[static_cast<std::size_t>(above)];
+        const formats::Vga6& b = palette[static_cast<std::size_t>(below)];
+        for (std::int32_t k = 1; k < way; ++k) {
+            const auto mixed = [&](std::int32_t from, std::int32_t to) {
+                return (from * (way - k) + to * k + way / 2) / way;
+            };
+            out.set(x, letters.y + k - 1, nearest(mixed(a.r, b.r), mixed(a.g, b.g), mixed(a.b, b.b)));
+        }
+    }
+    return out;
+}
 
 // The picture with the old word wiped off and the pieces of its letters at their new places: only what is letter moves,
 // the shine of the metal stays where it is.
-PixelImage with_word(PixelImage image, const ButtonWord& word) {
+PixelImage with_word(PixelImage image, const ButtonWord& word, const formats::Vga6Palette* palette = nullptr) {
     // On the build screen the letters are holes over black: at another place something else would show through.
     for (std::int32_t y = word.letters.y; y < word.letters.y + word.letters.h; ++y) {
         for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
             image.set(x, y, std::max(image.at(x, y), std::int16_t{0}));
         }
     }
-    PixelImage blank = blank_face(image, word.letters);
+    PixelImage blank = palette != nullptr ? even_face(image, word.letters, *palette) : blank_face(image, word.letters);
     for (std::int32_t y = word.letters.y; word.from_above && y < word.letters.y + word.letters.h; ++y) {
         for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
             blank.set(x, y, image.at(x, word.letters.y - 1));
@@ -112,7 +167,7 @@ ButtonWord button_word(ButtonWordKind kind) noexcept {
         case ButtonWordKind::build_fill:
             return {{5, 5, 52, 8}, kBuildFill, {}};
         case ButtonWordKind::build_fill_held:
-            return {{7, 7, 52, 8}, kBuildFillHeld, {}};
+            return {{7, 7, 52, kBuildHeldRows}, kBuildFillHeld, {}};
         case ButtonWordKind::design_fill:
             return {{12, 7, 45, 8}, kDesignFill, {}, true};
         case ButtonWordKind::design_fill_held:
@@ -123,7 +178,7 @@ ButtonWord button_word(ButtonWordKind kind) noexcept {
 
 std::shared_ptr<const render::Sprite> respelled(const std::shared_ptr<const render::Sprite>& button,
                                                 const std::shared_ptr<const render::Sprite>& over,
-                                                const ButtonWord& word) {
+                                                const ButtonWord& word, const formats::Vga6Palette* palette) {
     if (!button || !has_room(button->size, word.letters)) {
         return nullptr;
     }
@@ -138,7 +193,7 @@ std::shared_ptr<const render::Sprite> respelled(const std::shared_ptr<const rend
             }
         }
     }
-    return to_sprite(with_word(std::move(image), word));
+    return to_sprite(with_word(std::move(image), word, palette));
 }
 
 std::shared_ptr<const render::Sprite> respelled_part(const render::Sprite& picture, render::Rect part,
