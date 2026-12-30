@@ -397,7 +397,7 @@ Nichts, solange du nichts sagst: Jede Karte beginnt wie ein neues Spiel. `bring`
 | Was | Felder, alle dürfen fehlen | Was kommt |
 |---|---|---|
 | `money` | `percent` (0 bis 100, sonst 100), `max`, `at_least` | so viel vom Geld, aber nicht mehr als `max` und nicht weniger als `at_least`, auch wenn nichts übrig ist. Es kommt zu dem dazu, was jedes neue Spiel gibt |
-| `technologies` | `max_cost` | alle, deren Forschung höchstens so viele Punkte kostet; ohne das alle |
+| `technologies` | `max_cost`, `progress` | alle, deren Forschung höchstens so viele Punkte kostet; ohne `max_cost` alle. Mit ihnen der Fortschritt der Forschung, außer du schreibst `"progress": "reset"` |
 | `leaders` | `choose` (0 bis 67) | so viele, mit ihrer Erfahrung und damit ihrer Stufe; ohne das alle, die einen Platz finden |
 
 Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts davon.
@@ -405,7 +405,9 @@ Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts d
 - **Die Tasche:** Jede Karte, die endet, legt das Geld, die bekannten Technologien und die Anführer im Dienst hinein. Die nächste Karte nimmt heraus, was ihr `bring` sagt, der Rest wartet auf eine spätere. So ist die Hälfte des Geldes, die im Beispiel am Pass zurückbleibt, an der Küste wieder da.
 - **Ein zweiter Versuch** auf einer Karte beginnt mit derselben Tasche.
 - **Anführer:** Die mit der meisten Erfahrung kommen zuerst. Vier Schiffsoffiziere und vier Kolonieführer finden Platz, wer keinen findet, wartet in der Tasche. Ein Offizier kommt ohne sein Schiff. Niemand ist zweimal da: Wer mitkommt, verschwindet aus den Angeboten und den Funden der neuen Karte. Wer gestorben ist oder entlassen wurde, kommt nicht mehr mit.
-- **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`. Die endlosen Stufen hinter dem letzten Feld eines Zweigs kommen nicht mit. Die Felder der Forschung beginnen wie in jedem neuen Spiel: Ein Volk, das sich in einem Feld für eine Technologie entscheidet, kann die anderen noch erforschen.
+- **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`.
+- **Die Forschung geht weiter, wo sie stand:** Ein Feld, das auf der Karte davor fertig war, ist es auch auf dieser, soweit `max_cost` es erlaubt, und ebenso die endlosen Stufen hinter dem letzten Feld eines Zweigs, jede mit ihrem eigenen Preis. Punkte für ein Feld, das nicht fertig ist, kommen nicht mit.
+  Mit `"progress": "reset"` kommen nur die Technologien, und die Felder beginnen wie in jedem neuen Spiel: Ein Volk, das sich in einem Feld für eine Technologie entscheidet, kann dann die anderen noch erforschen.
 - **Es ist vor `at_start` da,** deine Wirkungen, Ereignisse und Anteile vom Anfang (`of_start`) finden es also vor.
 - **Der Spieler liest es** auf einer Seite vor der Einleitung.
 - **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.

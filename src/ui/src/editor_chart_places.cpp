@@ -51,8 +51,8 @@ struct Stack {
 
 constexpr std::int32_t kLampRows = 17;  // of a line with a lamp
 constexpr Bilingual kMayStay{"May stay after the victory", "Bleiben nach dem Sieg"};
-constexpr Bilingual kBring{"Money, knowledge, leaders come along", "Geld, Wissen, Anführer kommen mit"};
-constexpr Bilingual kBringPart{"Something comes along, with limits", "Etwas kommt mit, mit Grenzen"};
+constexpr Bilingual kBring{"What he has comes along", "Was er hat, kommt mit"};
+constexpr Bilingual kBringPart{"Comes along, with limits", "Kommt mit, mit Grenzen"};
 
 struct Rows {
     std::int32_t pitch, field;  // of a line, of a field with one line

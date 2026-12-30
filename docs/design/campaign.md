@@ -947,19 +947,21 @@ The turns after the victory cost neither silver nor points; gold still asks for 
 For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json), three maps in a row.
 
 **Where it is.** `campaign/bag` has the bag and pure functions on it, `Map::bring` is what the author wrote, `Run::bag` the bag as the station was entered. `bring_along()` takes out of it what the map says and gives it to the
-human as orders of the campaign, each through `carry_out_order()`: `give_money`, `give_technology`, and `bring_leader`, which is new. `bag_after()` fills it when the map ends: what stayed behind, and what the empire has now.
+human as orders of the campaign, each through `carry_out_order()`: `give_money`, `give_technology`, and `bring_field` and `bring_leader`, which are new. `bag_after()` fills it when the map ends: what stayed behind, and what the empire has now.
 
 **When.** `prepare_campaign_map()` does it on the new game before `begin_mission()`, so `at_start`, the events, the script and the numbers of the start find it there. `after_running_map()` fills the bag, always from the game as it ended;
 a defeat that means "try again" keeps the old one. The limit of orders for one evaluation does not count here.
 
 - **Money** comes on top of what a new game gives. Percentage first, then `max`, then `at_least`. Debts count as nothing.
 - **Technologies:** the cost is that of the research field. What no branch leads to has none and is above every limit. They are given from the cheapest to the dearest, as they would be researched, so that a field of which nothing is left
-  opens the next one. The endless levels at the end of a branch are a count and no technologies. Finished fields do not come along as such.
+  opens the next one.
+- **The progress of the research** (S192) comes with the technologies unless the author writes `"progress": "reset"`: the order `bring_field` finishes a field that is open, branch by branch from its beginning, up to the first one that is not in the bag or too dear;
+  there research goes on. The endless levels at the end of a branch have their number, each with its own price. They are given before the technologies. The six fields that give all their technologies are finished whenever they come, for nothing of them is left. Collected points stay behind.
 - **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
   offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
 - **At the end** a leader who serves counts as he is now, one who came along and is gone (dead, let go) leaves the bag, one who stayed behind keeps his state unless he died on this map.
 
-**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag leader <number> <experience>` in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. Ascending, each once, inside the limits
+**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. Ascending, each once, inside the limits
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 

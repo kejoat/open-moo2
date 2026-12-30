@@ -554,6 +554,9 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
             list(along.technologies, names.technology);
         }
     }
+    if (!along.fields.empty() || !along.levels.empty()) {
+        out += std::format("\n- {}", say("Research goes on where it stood", "Die Forschung geht weiter, wo sie stand"));
+    }
     return out;
 }
 }  // namespace
