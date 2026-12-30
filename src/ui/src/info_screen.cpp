@@ -829,14 +829,15 @@ MarkFields InfoScreen::mark_fields() const {
     } else if (state_.page == InfoPage::reference) {
         out.add_button(info::reference_back(*art_, state_));
     }
-    // The plate of RETURN is white already, so the dark ring round it lights up the more.
-    constexpr double kRing = 3;
     const render::Rect back{kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w,
                             kReturnField.h};
-    constexpr std::int32_t kBefore = 1, kBehind = 3;  // of the field, so that the ring is as wide at both sides
+    // Of the button only its plate, without the frame; the plate and its word are grey, so in the light of metal
+    // (#2517).
+    constexpr render::Rect kPlate{546, 439, 65, 20};
     out.parts.push_back({.place = out.places.size(),
-                         .area = {back.x + kBefore, back.y, back.w - kBefore - kBehind, back.h},
-                         .strong = kRing});
+                         .area = {kPlate.x + state_.places.extra(), kPlate.y + down, kPlate.w, kPlate.h},
+                         .light = MarkLight::metal,
+                         .plate = true});
     out.add_button(back);
     out.first = out.areas.front().first;
     return out;

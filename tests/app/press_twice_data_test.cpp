@@ -1343,6 +1343,56 @@ void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette
     CHECK(rim * 100 > rail * 105);
 }
 
+// RETURN of the information screen under the light (#2517): its plate alone gets brighter, all of it stays grey, and
+// the word stays dark on it.
+void check_return(const render::Framebuffer8& plain, const formats::Vga6Palette& colours,
+                  const ui::MarkFields& fields) {
+    constexpr render::Rect kPlateInField{11, 5, 65, 20};
+    const render::Rect& field = fields.places.back();
+    const render::Rect plate{field.x + kPlateInField.x, field.y + kPlateInField.y, kPlateInField.w, kPlateInField.h};
+    ui::Surface surface;
+    surface.set_size({plain.width(), plain.height()});
+    surface.set_palette(colours);
+    for (std::int32_t y = 0; y < plain.height(); ++y) {
+        for (std::int32_t x = 0; x < plain.width(); ++x) {
+            surface.pixels().put({x, y}, plain.at({x, y}));
+        }
+    }
+    ui::draw_field_mark(surface, fields, field);
+    const auto spread = [](const formats::Vga6& c) {
+        return std::max({int{c.r}, int{c.g}, int{c.b}}) - std::min({int{c.r}, int{c.g}, int{c.b}});
+    };
+    constexpr int kInk = 4, kStillDark = 20, kPlate = 35, kLit = 50, kGrey = 6;
+    int beside = 0;
+    int coloured = 0;
+    int ink = 0;
+    int pale_ink = 0;
+    int metal = 0;
+    int dull_metal = 0;
+    for (std::int32_t y = 0; y < plain.height(); ++y) {
+        for (std::int32_t x = 0; x < plain.width(); ++x) {
+            const formats::Vga6& was = colours.at(plain.at({x, y}));
+            const formats::Vga6& is = colours.at(surface.pixels().at({x, y}));
+            if (!plate.contains({x, y})) {
+                beside += plain.at({x, y}) != surface.pixels().at({x, y}) ? 1 : 0;
+                continue;
+            }
+            coloured += spread(is) > kGrey ? 1 : 0;
+            ink += was.g <= kInk ? 1 : 0;
+            pale_ink += was.g <= kInk && is.g > kStillDark ? 1 : 0;
+            metal += was.g >= kPlate ? 1 : 0;
+            dull_metal += was.g >= kPlate && is.g < kLit ? 1 : 0;
+        }
+    }
+    CAPTURE(words(plate), ink, metal);
+    CHECK(beside == 0);
+    CHECK(coloured == 0);
+    CHECK(ink > 100);
+    CHECK(pale_ink == 0);
+    CHECK(metal > 500);
+    CHECK(dull_metal == 0);
+}
+
 // Writes the picture of a window and where its lights are, for looking at them (OPENMOO2_MARK_PICTURES).
 void keep_marks(const fs::path& folder, const std::string& file, const render::Framebuffer8& plain,
                 const formats::Vga6Palette& colours, const std::string& lines) {
@@ -1406,6 +1456,7 @@ TEST_CASE(
     std::set<std::string> measured;
     int kept = 0;
     int outlines = 0;  // buttons of the map's bar
+    int returns = 0;   // pictures of the information screen
     while (!open.empty()) {
         const Way way = open.front();
         open.pop_front();
@@ -1515,6 +1566,10 @@ TEST_CASE(
                     }
                 }
             }
+            if (name == "info") {
+                check_return(plain, colours, fields);
+                ++returns;
+            }
             if (!pictures.empty()) {
                 if (fields.places.empty() && fields.chosen) {
                     lines << "0 chosen " << words(top.in_picture(fields.row_of(*fields.chosen))) << " click "
@@ -1527,6 +1582,7 @@ TEST_CASE(
         }
     }
     CHECK(outlines >= 6);
+    CHECK(returns >= 3);  // one page in three sizes; RETURN is the same on every page
     // A window that is lost is named.
     for (const char* name : {"build", "colonies-list", "fleet-panel", "fleets", "galaxy-map", "info", "leader-offer",
                              "leaders", "planets-list", "report", "tactical"}) {
