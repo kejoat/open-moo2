@@ -26,6 +26,7 @@ namespace {
 struct Decoded {
     std::vector<float> samples{};
     std::optional<SoundFault> fault{};
+    std::string en{}, de{};  // its sentence
 };
 
 // Everything out of a file; the fault of its head or of the way through it.
@@ -37,6 +38,8 @@ Decoded decoded(const Bytes& bytes, bool music = false) {
         CHECK_FALSE(p.en.empty());
         CHECK_FALSE(p.de.empty());
         out.fault = p.fault;
+        out.en = p.en;
+        out.de = p.de;
     };
     if (!shape) {
         keep(shape.error());
@@ -179,6 +182,8 @@ TEST_CASE("own sounds: a FLAC file that lies about its length is refused while i
     longer.tone.seconds = 16.0;
     const Decoded got = decoded(lies(0, longer));
     CHECK(got.fault == SoundFault::too_long);
+    CHECK(got.en == "the sound is longer than 15 seconds, more is not allowed here");  // it says no length (#2475)
+    CHECK(got.de == "der Ton ist länger als 15 Sekunden, mehr ist hier nicht erlaubt");
     CHECK(got.samples.size() <= 15U * 8000U);
     CHECK_FALSE(decoded(lies(0, longer), true).fault);
     Flac shorter = f;

@@ -149,14 +149,19 @@ Unexpected<SoundProblem> sound_too_late(const ByteSource& file, std::uint64_t at
 }
 
 std::optional<Unexpected<SoundProblem>> wrong_length(const ByteSource& file, std::uint64_t frames, std::uint32_t rate,
-                                                     bool music) {
+                                                     bool music, bool whole) {
     const std::uint32_t most = longest_seconds(music);
     if (frames > std::uint64_t{most} * rate) {
-        const double seconds = static_cast<double>(frames) / static_cast<double>(rate);
-        return refuse_sound(
-            file, SoundFault::too_long,
-            std::format("the sound lasts {:.0f} seconds, at most {} are allowed here", seconds, most),
-            std::format("der Ton dauert {:.0f} Sekunden, erlaubt sind hier höchstens {}", seconds, most));
+        // Never the limit itself as the length: the file would seem to be within it (#2475).
+        const std::uint64_t seconds = (frames + (rate / 2)) / rate;
+        if (!whole || seconds <= most) {
+            return refuse_sound(file, SoundFault::too_long,
+                                std::format("the sound is longer than {} seconds, more is not allowed here", most),
+                                std::format("der Ton ist länger als {} Sekunden, mehr ist hier nicht erlaubt", most));
+        }
+        return refuse_sound(file, SoundFault::too_long,
+                            std::format("the sound lasts {} seconds, at most {} are allowed here", seconds, most),
+                            std::format("der Ton dauert {} Sekunden, erlaubt sind hier höchstens {}", seconds, most));
     }
     if (frames < (music ? std::uint64_t{kShortestMusicSeconds} * rate : std::uint64_t{1})) {
         return refuse_sound(file, SoundFault::too_short,
