@@ -34,6 +34,13 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// A value without anything in it.
+JsonValue made(JsonValue::Type type) {
+    JsonValue out;
+    out.type = type;
+    return out;
+}
+
 struct Bench {
     fs::path root = test::unique_root("text-table");
     std::unique_ptr<Work> work{};
@@ -84,8 +91,7 @@ TextTable table_of(const Document& document) {
 // The file with its German column taken into a document that has none of these words.
 Document taken_into(const Document& document, const std::string& file) {
     Document out = document;
-    REQUIRE(out.change("empty", {set_value({std::string{"text/de.json"}}, JsonValue{.type = JsonValue::Type::object})})
-                .has_value());
+    REQUIRE(out.change("empty", {set_value({std::string{"text/de.json"}}, made(JsonValue::Type::object))}).has_value());
     const auto taken = read_table_file(out, file);
     INFO((taken ? std::string{} : taken.error().en));
     REQUIRE(taken.has_value());
