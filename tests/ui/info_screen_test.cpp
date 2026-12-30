@@ -632,6 +632,23 @@ TEST_CASE("information screen: a long name ends before the sign on its right", "
     ui::set_access_look(before);
 }
 
+// RETURN: its plate alone, in the light of its own metal, wherever the page is wider and higher (#2517).
+TEST_CASE("information screen: the light of RETURN lies on its plate", "[ui][info][mark]") {
+    ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art());
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 540}}) {
+        CAPTURE(canvas.w);
+        screen.set_canvas(canvas);
+        const ui::MarkFields fields = screen.mark_fields();
+        const auto part = std::ranges::find(fields.parts, fields.places.size() - 1, &ui::LitPart::place);
+        REQUIRE(part != fields.parts.end());
+        const render::Rect& field = fields.places.back();
+        CHECK(part->area == render::Rect{field.x + 11, field.y + 5, 65, 20});
+        CHECK(part->light == ui::MarkLight::metal);
+        CHECK(part->plate);
+        CHECK(part->strong == 1);
+    }
+}
+
 // A click and the light of the keyboard take a name with its own sign, not with that of the next column (#2514).
 TEST_CASE("information screen: the place of a name holds its own sign and no other", "[ui][info][mark]") {
     const AccessSettings before = ui::access_look();

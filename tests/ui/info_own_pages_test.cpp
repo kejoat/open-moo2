@@ -224,6 +224,18 @@ TEST_CASE(
         CHECK(done == "open explain ");
         const auto own = screen->help().own;
         CHECK(std::ranges::find(own, field) != own.end());
+        // The light of both lies on their plates alone, in the light of metal (#2517).
+        const ui::MarkFields light = screen->mark_fields();
+        for (std::size_t back = 1; back <= 2; ++back) {  // RETURN is the last place, CODEX the one before
+            CAPTURE(back);
+            const auto part = std::ranges::find(light.parts, light.places.size() - back, &ui::LitPart::place);
+            REQUIRE(part != light.parts.end());
+            const std::int32_t left = back == 1 ? 546 : 472;
+            CHECK(part->area == render::Rect{left + places.extra(), 439 + places.down(), 65, 20});
+            CHECK(part->light == ui::MarkLight::metal);
+            CHECK(part->plate);
+            CHECK(part->strong == 1);
+        }
         // The two fields meet at the rim of CODEX's plate. RETURN held down is drawn without the old end of the frame.
         const render::Rect back_field{540 + places.extra(), 434 + places.down(), 86, 30};
         CHECK(field == render::Rect{461 + places.extra(), 434 + places.down(), 79, 30});
