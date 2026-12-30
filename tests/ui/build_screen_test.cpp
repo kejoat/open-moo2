@@ -1695,6 +1695,7 @@ TEST_CASE("build screen: a ship that is refused ends the pick in Classic and lea
                 {.code = why == Why::largest ? sim::kQueueLargestHull : std::int16_t{-50}, .dim = why != Why::full}};
             const bool goes_on = classic && why != Why::largest;  // that notice alone changes nothing
             v.ships_at_click = classic;
+            v.as_original = classic;
             v.lone_repeat = classic;
             ui::BuildScreen screen(v, art, nullptr);
             const render::Point entry = screen.layout().ships(1).at(0);
@@ -1926,7 +1927,7 @@ TEST_CASE("build screen: Classic squeezes only the titles the original squeezes 
     v.design_names[0] = wide;
     constexpr render::Rect kBeyond{ui::kBuildPanelX + ui::kBuildPanelTitleWidth + 4, ui::kBuildPanelTop, 14, 8};
     for (const bool classic : {true, false}) {
-        v.ships_at_click = classic;
+        v.as_original = classic;
         ui::BuildScreen screen(v, art, nullptr);
         const auto nothing = drawn(screen, {400, 250});
         // The same ship as an item of the list is a ship like any other.
@@ -2014,7 +2015,7 @@ TEST_CASE("build screen: without a free record Classic keeps the pointer of REPE
         v.queue[1] = 7;
         v.free_ship_records = 0;
         v.ships = {{-50, false}, {sim::kQueueFreighters, false}};
-        v.ships_at_click = classic;
+        v.as_original = classic;
         ui::BuildScreen screen(v, synthetic_art(), nullptr);
         const auto ship = [&](std::size_t row) {
             const render::Point at = screen.layout().ships(2).at(row);
@@ -2061,7 +2062,7 @@ TEST_CASE("build screen: what else ends the kept pointer of REPEAT BUILD in Clas
         v.queue[0] = 5;
         v.bought = 40;
         v.ships = {{-50, false}};
-        v.ships_at_click = true;
+        v.as_original = true;
         v.design_buttons = true;
         v.refit_known = true;
         auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
