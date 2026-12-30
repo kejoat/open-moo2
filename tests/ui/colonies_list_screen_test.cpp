@@ -1703,7 +1703,8 @@ TEST_CASE("colonies list sorts: a right click explains the buttons that are on s
         ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
         screen.set_extra_sorts(true);
         screen.set_canvas(canvas);
-        const std::int32_t down = canvas.h - ui::kScreenSize.h;
+        const std::int32_t down = screen.layout().down();  // the list may take fewer rows than there are
+        CHECK((down > 0) == (canvas.h > ui::kScreenSize.h));
         const auto record = [&](std::int32_t x) { return screen.help().record_at({x, ui::kListSortY + 4 + down}); };
         const auto turn = [&] { click_at(screen, ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4 + down); };
         CHECK(record(150) == std::size_t{528});
