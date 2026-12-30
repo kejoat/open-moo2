@@ -1,15 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""A stranger for the trial of #2457: sends packets that are none to a port of this computer until it is ended.
+"""A stranger at the line of network play (#2457, #2483): sends packets that are none to a port of this computer.
 
-    py -3 -I nonsense.py PORT
+    py -3 -I nonsense.py PORT                until it is ended
+    py -3 -I nonsense.py --test PROGRAM      while the test program runs its hidden test [.stranger]; its exit code
+
+The second way opens ports: ctest does it on Linux only (network_stranger), never on somebody's Windows computer.
 
 Some are random, some begin like a packet of the network library's handshake, some hold fields that can be read but make
 no sense. Only 127.0.0.1.
 """
+import os
 import random
 import signal
 import socket
+import subprocess
 import sys
 import time
 
@@ -39,8 +44,22 @@ def fields(luck: random.Random, depth: int = 0) -> bytes:
     return out
 
 
+def free_port() -> int:
+    """A port nobody uses at the moment."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as line:
+        line.bind(("127.0.0.1", 0))
+        return line.getsockname()[1]
+
+
 def main() -> int:
-    port = int(sys.argv[1])
+    test = None
+    if sys.argv[1] == "--test":
+        port = free_port()
+        os.environ["OPENMOO2_LINE_TESTS"] = "1"  # the test program gets both
+        os.environ["OPENMOO2_STRANGER_PORT"] = str(port)
+        test = subprocess.Popen([sys.argv[2], "[.stranger]"])
+    else:
+        port = int(sys.argv[1])
     luck = random.Random(2457)
     sent = 0
     line = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -69,6 +88,9 @@ def main() -> int:
             pass  # nobody listens yet
         sent += 1
         if sent % 20 == 0:
+            if test and test.poll() is not None:
+                print(f"nonsense: {sent} packets sent", flush=True)
+                return test.returncode
             time.sleep(0.002)
 
 

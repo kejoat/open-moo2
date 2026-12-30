@@ -454,4 +454,36 @@ TEST_CASE("library line: the host opens again while a guest plays", "[net][line]
     two.b->send(1, text("two"), now());
     CHECK(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 2; }));
 }
+
+// Started by nonsense.py (ctest: network_stranger), which sends to the host's port all the time and names it here.
+TEST_CASE("a stranger sends nonsense: the host lives, and his guest notices nothing", "[.stranger]") {
+    NEEDS_PORTS();
+    const std::string port = openmoo2::content::environment_variable("OPENMOO2_STRANGER_PORT");
+    REQUIRE_FALSE(port.empty());
+    const net::LineLibrary library;
+    const int proof = static_cast<int>(net::kLargestProof);
+    net::LibraryConnector lines(
+        net::LibraryWay{.port = static_cast<std::uint16_t>(std::stoi(port)), .first_packets = proof});
+    net::LibraryConnector calls(net::LibraryWay{.first_packets = proof});
+    net::WordHost host(lines, now, net::address_of, net::take_large);
+    net::WordGuest guest(calls, now, net::take_large);
+    REQUIRE(guest.use(host.offer(1)));
+    const auto place = host.listen();
+    REQUIRE(place.has_value());
+    for (int round = 0; round < 3; ++round) {  // the first time with the word, then with the secret of the seat
+        Pair two(host, guest, place.value());
+        Millis next = 0;
+        std::size_t sent = 0;
+        const auto step = [&] {
+            two.step();
+            if (now() >= next && sent < 20) {
+                next = now() + 100;
+                two.b->send(1, made_up(1000 * sent, static_cast<std::uint32_t>(sent)), now());
+                ++sent;
+            }
+        };
+        REQUIRE(until(20'000, step, [&] { return two.at_host.size() == 20; }));
+        CHECK((two.at_host.back() == made_up(19'000, 19)));
+    }
+}
 #endif

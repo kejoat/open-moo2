@@ -71,6 +71,8 @@ Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and
 | `linux-clang-sanitize` | clang++ | Debug + AddressSanitizer + UndefinedBehaviorSanitizer, `-fno-sanitize-recover`; links one program at a time (the largest takes 5.5 GB) |
 | `macos-clang-debug` | Apple clang | only for the check whether it compiles ([`ci-runners.md`](ci-runners.md)); warnings are no errors |
 
+Windows and Linux are built for x64 only: the network library refuses libsodium on ARM.
+
 Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Formatting: `.clang-format` (Google-based,
 4 spaces, 120 columns); static analysis: `.clang-tidy`.
 

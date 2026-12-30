@@ -158,6 +158,11 @@ game itself can be started as host and guest (#2482). All of it ran on GitHub's 
 | The host closes everything right after his goodbye; a line whose end nobody confirms; the host opens again while a guest plays | 50 ms; everything lost; good | the goodbye arrives; the line is gone after 3 s; it opens |
 | Nonsense at the host's port, about 150,000 packets in 20 s | good | ten guests one after the other get all their messages; on Linux also with AddressSanitizer in all libraries: no finding |
 
+The tests that stay (`tests/net`) are shorter than the trial in two places:
+
+- The very bad line loses 20 of 100 packets as before, but has 100 ms instead of 500, and messages of up to 20 KB instead of 60. It proves that everything arrives whole, once and in order when much is lost, and that a guest gets in, if need be with the word typed again. It says nothing about long delays: those were tried only in the trial.
+- Nonsense at the port runs for three guests instead of ten, about six seconds. ctest does it on Linux (`network_stranger`), not on Windows; there it ran only in the trial.
+
 A whole game: the host plays it alone first; then the two programs play it, and the SHA-256 of the game is compared after every seat and every turn. **They were equal each time.** One percent means one of a hundred packets that each program sends, the delay is for each way.
 
 | Line | Turns | Time | |
