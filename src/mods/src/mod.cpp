@@ -402,11 +402,6 @@ private:
         if (text.empty()) {
             return false;
         }
-        if (text.starts_with(' ') || text.ends_with(' ')) {
-            fields.mistake(value.line, std::format("\"{}\" must not begin or end with a blank", key),
-                           std::format("\"{}\" darf nicht mit einem Leerzeichen beginnen oder enden", key));
-            return false;
-        }
         std::string missing, turned;
         add_unshown_signs(text, missing, turned);
         const std::string signs = missing + (missing.empty() || turned.empty() ? "" : " ") + turned;
@@ -420,18 +415,23 @@ private:
                             key, signs));
             return false;
         }
-        // An ellipsis is three signs on the screen.
-        std::size_t shown = 0;
+        // As it is drawn: a blank at which no line ends is a blank, an ellipsis is three signs.
+        std::string shown;
         for (std::size_t at = 0; at < text.size(); at += utf8_sign(std::string_view{text}.substr(at))) {
             const std::string_view rest = std::string_view{text}.substr(at);
-            shown += font_sign(code_point(rest, utf8_sign(rest)))->size();
+            shown += *font_sign(code_point(rest, utf8_sign(rest)));
         }
-        if (shown > kind.longest) {
-            fields.mistake(
-                value.line,
-                std::format("\"{}\" has {} letters on the screen, at most {} are allowed", key, shown, kind.longest),
-                std::format("\"{}\" hat auf dem Bildschirm {} Buchstaben, erlaubt sind höchstens {}", key, shown,
-                            kind.longest));
+        if (shown.starts_with(' ') || shown.ends_with(' ')) {
+            fields.mistake(value.line, std::format("\"{}\" must not begin or end with a blank", key),
+                           std::format("\"{}\" darf nicht mit einem Leerzeichen beginnen oder enden", key));
+            return false;
+        }
+        if (shown.size() > kind.longest) {
+            fields.mistake(value.line,
+                           std::format("\"{}\" has {} letters on the screen, at most {} are allowed", key, shown.size(),
+                                       kind.longest),
+                           std::format("\"{}\" hat auf dem Bildschirm {} Buchstaben, erlaubt sind höchstens {}", key,
+                                       shown.size(), kind.longest));
             return false;
         }
         return true;
