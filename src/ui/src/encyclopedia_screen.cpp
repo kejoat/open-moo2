@@ -1194,8 +1194,7 @@ void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const 
             if (glowing) {
                 book_look::draw_glow(painter, {place.x - 4, place.y - 1, place.w + 8, place.h});
             }
-            const TextLook& look =
-                glowing ? book_look::kGlowing : entry_look(book_->pages[links_[row.link].page].state);
+            const TextLook& look = glowing ? book_look::kOpen : entry_look(book_->pages[links_[row.link].page].state);
             painter.line(look, {at.x + 2, at.y}, row.first);
             painter.line(look, {at.x + kLinkIndent, at.y}, row.second);
             break;
@@ -1277,7 +1276,7 @@ void EncyclopediaScreen::draw_mine(NativePainter& painter, const render::Rect& l
     if (glowing) {
         book_look::draw_glow(painter, line);
     }
-    const TextLook& look = glowing ? book_look::kGlowing : mine_ ? book_look::kHave : book_look::kLabel;
+    const TextLook& look = glowing ? book_look::kOpen : mine_ ? book_look::kHave : book_look::kSwitch;
     render::Framebuffer8& s = painter.surface().pixels();
     const render::Rect box{layout_.search.x, line.y + 4, kBox, kBox};
     s.fill_rect(box, painter.colour(look.body));
@@ -1295,7 +1294,7 @@ void EncyclopediaScreen::draw_motion(NativePainter& painter) const {
         return;
     }
     const bool glowing = place->contains(pointed());
-    const TextLook& look = glowing ? book_look::kGlowing : book_look::kEntry;
+    const TextLook& look = glowing ? book_look::kOpen : book_look::kEntry;
     render::Framebuffer8& s = painter.surface().pixels();
     s.fill_rect(*place, painter.colour(look.body));
     s.fill_rect({place->x + 1, place->y + 1, place->w - 2, place->h - 2},
@@ -1343,7 +1342,7 @@ void EncyclopediaScreen::draw_list(NativePainter& painter) {
         if (page == page_) {
             open = row.entry;
         }
-        const TextLook& look = glowing         ? book_look::kGlowing
+        const TextLook& look = glowing         ? book_look::kOpen
                                : page == page_ ? book_look::kOpen
                                                : entry_look(book_->pages[page].state);
         painter.line(look, {layout_.list.x, y + 2}, fitted(look, book_->pages[page].name, layout_.list.w));
@@ -1406,7 +1405,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
         if (glowing) {
             book_look::draw_glow(painter, {place.x + 2, place.y - 1, place.w - 4, place.h + 2});
         }
-        const TextLook& look = glowing ? book_look::kGlowing : chosen ? book_look::kOpen : book_look::kEntry;
+        const TextLook& look = glowing ? book_look::kOpen : chosen ? book_look::kOpen : book_look::kEntry;
         const std::int32_t width = painter.text(look, {place.x + place.w / 2, place.y + 2},
                                                 book_area_word(static_cast<BookArea>(a), language_), TextPlace::centre);
         if (chosen) {

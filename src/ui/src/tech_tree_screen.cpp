@@ -27,6 +27,10 @@ constexpr TextLook kField = look_of({52, 52, 55}, {20, 20, 22});
 // What the empire has is the brightest green, what it does not have the darkest one that is still easy to read.
 constexpr TextLook kKnown = look_of({46, 57, 34}, {0, 14, 0});
 constexpr TextLook kRunning = look_of({61, 56, 37}, {27, 22, 1});
+constexpr TextLook kMissing = look_of({18, 36, 14}, {0, 14, 0});
+// The line under the pointer: the brightest letters on a soft band, because known ones are as bright without it. Their
+// edge is dark: a bright one made the names hard to read (#2627).
+constexpr TextLook kPointed = kKnown;
 
 // The buttons that are asked for by their number; the order is that of button_places().
 constexpr std::size_t kLeft = 1;
@@ -58,7 +62,7 @@ Style style_of(TreeLineKind kind) noexcept {
         case TreeLineKind::locked:
             return {&book_look::kFaint, "*"};
         default:
-            return {&book_look::kNotYet, "-"};
+            return {&kMissing, "-"};
     }
 }
 
@@ -453,9 +457,9 @@ void TechTreeScreen::draw(Surface& surface) {
                 book_look::draw_glow(painter, {x - 2, y - 1, layout_.column_width - 4, kTreeLine});
             }
             if (!style.mark.empty()) {
-                painter.text(glowing ? book_look::kGlowing : *style.look, {x + 2, y}, style.mark);
+                painter.text(glowing ? kPointed : *style.look, {x + 2, y}, style.mark);
             }
-            painter.line(glowing ? book_look::kGlowing : *style.look, {x + indent, y},
+            painter.line(glowing ? kPointed : *style.look, {x + indent, y},
                          fitted(*style.look, line.text, layout_.column_width - indent - 6));
         }
     }
