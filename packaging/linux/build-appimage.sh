@@ -5,9 +5,10 @@
 #   packaging/linux/build-appimage.sh [build-dir] [out-dir]   (default: local/build/linux-gcc-release local/package/linux)
 # 1. cmake --install into <out>/AppDir/usr (programs, licences, notices, desktop entry, icons; never game data)
 # 2. the version from "openmoo2 --version" (the CMake project version), AppDir entry links, AppRun
-# 3. the symbols of both programs into <out>/symbols: a crash report of this package is read with them
-# 4. appimagetool with a pinned type-2 runtime -> <out>/OpenMOO2-<version>-x86_64.AppImage
-# 5. the source of OpenAL Soft beside it (packaging/library_source.py)
+# 3. packaging/contents.py: is everything there that a package must hold; the list goes to <out>/contents.txt
+# 4. the symbols of both programs into <out>/symbols: a crash report of this package is read with them
+# 5. appimagetool with a pinned type-2 runtime -> <out>/OpenMOO2-<version>-x86_64.AppImage
+# 6. the source of OpenAL Soft beside it (packaging/library_source.py)
 # The tools are downloaded once into local/tools/appimage and checked against pinned SHA-256 hashes. Nothing is
 # published (docs/building.md "Release packages"). VERBOSE=1 prints the steps.
 set -euo pipefail
@@ -60,18 +61,17 @@ mkdir -p "$out"
 # Stripped: the debug information of the release build does not go into the package but beside it (symbols, below).
 cmake --install "$build" --prefix "$appdir/usr" --strip
 [[ -x "$appdir/usr/bin/openmoo2" ]] || die "the install step did not produce usr/bin/openmoo2"
-ls "$appdir/usr/share/doc/OpenMOO2/licenses/"*.txt >/dev/null 2>&1 || die "the install step copied no third-party licence texts"
+mkdir -p "$appdir/usr/share/doc/OpenMOO2/licenses"
 # The runtime in front of the package is not from vcpkg: its licences are kept in this repository.
 install -m644 "$repo/packaging/licenses/linux/"*.txt "$appdir/usr/share/doc/OpenMOO2/licenses/"
-[[ -d "$appdir/usr/data/rules" ]] || die "the install step copied no rule tables (usr/data/rules)"
-[[ -f "$appdir/usr/share/doc/OpenMOO2/THIRD_PARTY_NOTICES.md" && -f "$appdir/usr/share/doc/OpenMOO2/LICENSE" ]] || die "the install step copied no licence or notices"
 icon="usr/share/icons/hicolor/256x256/apps/openmoo2.png"
-[[ -f "$appdir/$icon" && -f "$appdir/usr/share/applications/openmoo2.desktop" ]] || die "the install step copied no desktop entry or icon"
 
 # OpenAL Soft (#1878): a file of its own, which the player can exchange (LGPL)
 [[ -f "$appdir/usr/lib/libopenal.so.1" ]] || die "the install step copied no usr/lib/libopenal.so.1 (sounds with a place)"
-[[ -s "$appdir/usr/share/doc/OpenMOO2/licenses/openmoo2-openal.txt" ]] || die "the licence text of OpenAL Soft is missing"
 strip --strip-unneeded "$appdir/usr/lib/libopenal.so.1"
+# Everything a package must hold, and the list the finished one is compared with (package.yml). Behind the last change of a file.
+python3 -I "$repo/packaging/contents.py" stage "$appdir/usr" --build "$build" --system linux --list "$out/contents.txt" \
+    || die "the install step did not give everything a package must hold (named above)"
 # The oldest system that the readme promises (#2390)
 bash "$repo/packaging/linux/check-needs.sh" "$appdir/usr/bin/openmoo2" "$appdir/usr/bin/openmoo2-tool" "$appdir/usr/lib/libopenal.so.1"
 

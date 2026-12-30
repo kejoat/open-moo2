@@ -17,6 +17,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 
@@ -115,6 +116,20 @@ TEST_CASE("tutorial offer: the tutorial is found where the program or --campaign
     CHECK(app::tutorial_folder(options).filename() == "tutorial");
     options.campaign_dir = content::to_utf8(test::unique_root("no-tutorial"));
     CHECK(app::tutorial_folder(options).empty());
+    // A package without it says so in the log (#2530). A run by a machine: the player's own folder is not looked into.
+    options.campaign_dir.clear();
+    options.headless = true;
+    const std::filesystem::path rules = test::unique_root("no-campaigns") / "rules";
+    std::filesystem::create_directories(rules);
+    options.rules_dir = content::to_utf8(rules);
+    const auto said = [] {
+        return std::ranges::count_if(log::recent_lines(), [](const std::string& line) {
+            return line.find("no tutorial: campaigns/tutorial/campaign.json") != std::string::npos;
+        });
+    };
+    const auto before = said();
+    CHECK(app::tutorial_folder(options).empty());
+    CHECK(said() == before + 1);
 }
 
 TEST_CASE("tutorial offer: a settings file with the first tour of older versions is read without a warning (#1068)",

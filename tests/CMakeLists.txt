@@ -180,6 +180,13 @@ add_test(NAME smoke_openmoo2_player_folders
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/player_folders.cmake")
 # The test takes about 5 s; the limit is for a computer that is very busy (player_folders.cmake).
 set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 900)
+if(Python3_FOUND AND NOT APPLE)
+    add_test(NAME smoke_package_layout
+             COMMAND "${CMAKE_COMMAND}" "-DBUILD=${PROJECT_BINARY_DIR}" "-DSOURCES=${PROJECT_SOURCE_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
+                     "-DSYSTEM=$<IF:$<BOOL:${WIN32}>,windows,linux>" "-DCONFIG=$<CONFIG>" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/package-layout"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/package_layout.cmake")
+    set_tests_properties(smoke_package_layout PROPERTIES TIMEOUT 1800)
+endif()
 add_test(NAME smoke_openmoo2_viewer_help
          COMMAND "${CMAKE_COMMAND}" "-DEXPECT=--compose" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
                  -- $<TARGET_FILE:openmoo2-viewer> --help)
