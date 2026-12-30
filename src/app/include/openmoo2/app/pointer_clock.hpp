@@ -33,6 +33,10 @@ public:
         return screen == "galaxy-map" || screen == "turn-note" || screen == "turn-battles";
     }
 
+    // Whether the Remake's sign of a long turn (#2121) has the clock as well. The original has none in such a turn, so
+    // it is off; this is the only place to change.
+    bool with_sign = false;
+
 private:
     std::uint8_t counter_ = 0;
     int number_ = 0;
