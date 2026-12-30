@@ -884,7 +884,7 @@ ui::Transition next_turn_report(Session& session) {
     if (session.pending_reports.empty() || !session.assets) {
         return ui::Transition::stay();
     }
-    std::string text = own_text(session, session.pending_reports.front(), false);  // it may have waited in a save
+    std::string text = with_own_names(session, session.pending_reports.front(), false);  // it may have waited in a save
     session.pending_reports.erase(session.pending_reports.begin());
     OPENMOO2_LOG_INFO("app", "report box of the program shown ({} characters)", text.size());
     auto art = ui::load_notice_box_art(*session.assets);
