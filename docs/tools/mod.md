@@ -9,9 +9,9 @@ usage: openmoo2-tool [--json] mod rules [BEGINNING] [--rules DIR]
 usage: openmoo2-tool [--json] mod sounds
 ```
 
-- **`mod check`** says what the mod changes (each number with the one before) and its check numbers, or fails with every mistake, one to a line with
+- **`mod check`** says what the mod changes (each number with the one before, each own name with its language) and its check numbers, or fails with every mistake, one to a line with
   file and line. Notes do not make it fail: the files of the folder that are none of a mod (another ending or folder, a capital letter), a mod that changes
-  nothing, one of two numbers with the same meaning, numbers that do not go together in a mod that needs others (the tool does not see those).
+  nothing, one of two numbers with the same meaning, a renamed building or part whose technology keeps its name, numbers that do not go together in a mod that needs others (the tool does not see those).
 - **`mod pack`** checks the folder and writes it as one file. The same folder always gives the same bytes. Files that do not belong into a mod stay out and are named.
 - **`mod rules`** lists the numbers a mod can change: table, lowest and highest value, one line for each row. `BEGINNING` = only names that begin so.
   The limits are per table: `research.field` shows 0, but the price of a field from 1 on must be at least 1 and every branch must end in a
@@ -27,8 +27,8 @@ openmoo2-tool mod rules economy.building
 openmoo2-tool mod sounds
 ```
 
-With `--json`, `mod check` gives `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `warnings` and `left_out` (the names of files that are none
-of a mod).
+With `--json`, `mod check` gives `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `names` (`thing`, `language`, `name`), `warnings` and
+`left_out` (the names of files that are none of a mod).
 
 Error codes: `file-not-found`, `bad-mod` (the message has every mistake), `output-exists`, `io`, `no-such-rule`, `bad-rules`, `rules-not-found` (exit
 code 3).

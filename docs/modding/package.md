@@ -9,9 +9,9 @@ busy-yards.ommod
 ├── rules/yards.json             numbers; as many files as you like, any name
 ├── music/battle-1.wav           music in place of the game's, WAV, FLAC or OGG (sounds.md lists the names)
 ├── sounds/click.wav             sounds in place of the game's
+├── names/en.json, names/de.json names for things of the game ("Names" below)
 ├── readme.txt, licence.txt      for people; the game does not read them
-├── names/en.json                for later versions of the game: left out with a note
-├── pictures/any/name.png        the same; PNG only, each in a folder of its own below pictures/, never directly in it
+├── pictures/any/name.png        for later versions of the game: left out with a note; PNG only, each in a folder of its own below pictures/, never directly in it
 └── scripts/                     for later: a mod with it is refused
 ```
 
@@ -37,6 +37,33 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | `after` | | list of at most 50 ids (`needs_mods` and `not_with` too): a hint, these come before this one |
 | `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters; a full stop at its end is not needed |
 
+## Names
+
+`names/en.json` gives things of the game a name of your own, each by its kind and its number, one file for each language in `languages`:
+
+```json
+{ "building:7": "Yard of Ours", "technology:40": "Quiet Engine", "weapon:3": "Ray", "weapons:3": "Rays" }
+```
+
+| Kind | Numbers | Letters at most |
+|---|---|---|
+| `technology` | 0 to 211 | 35 |
+| `building` | 1 to 48 | 32 |
+| `weapon`, `weapons` (several of them) | 1 to 39 | 28, 31 |
+| `special`, a special system of a ship | 1 to 38 | 34 |
+| `armour` | 1 to 6 | 23 |
+| `shield`, `computer` | 0 to 5 | 25, 27 |
+| `drive` | 0 to 6 | 23 |
+| `hull`, `hulls` (several of them), a size of ship | 0 to 5 | 15, 17 |
+| `race` | 0 to 12 | 11; read and not shown yet |
+
+- **Which number is which:** `openmoo2-tool campaign numbers building` lists them with the names of your own copy of the game. They stay on your screen; a mod needs only the number.
+- A building or a part and the technology that brings it have a name each. Rename both, or the list of research says something else than the colony; the check names what you have left out.
+- Without `weapons:3` several of them are called like one, `weapon:3`. The same goes for `hulls` and `hull`.
+- The player reads the language of his copy of the game, else the default language of the mod, else the name of the game.
+- A name is one line without a blank at its ends. Letters without an accent, German umlauts, digits and ordinary signs are possible; not `$ # | [ ] { }`, which the German game shows as umlauts.
+- Names count as soon as the window Mods is closed, also in a running game. They are only shown: no save and no recording has them, and nothing in the rules changes.
+
 ## Order
 
 1. A mod counts when it is switched on, without a mistake, and everything it needs counts, too.
@@ -44,7 +71,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
    left out because of one that does not count itself: with A not with B and B not with C, only B is left out. In a circle of such mods the upper one stays.
 3. What others need comes first, then the hints in `after`, then the player's order in the window. So a mod that needs another one counts after it, also
    when the player has put it above.
-4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for sounds, file by file.
+4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number. The same goes for sounds, file by file, and for names, thing by thing.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
 
 ## Limits
@@ -52,10 +79,10 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 | | |
 |---|---|
 | the file; everything in it together | 64 MiB; 256 MiB |
-| files in it; a file of words or numbers; a sound; music or a picture | 500; 1 MiB; 4 MiB; 32 MiB |
+| files in it; a file of words, numbers or names; a sound; music or a picture | 500; 1 MiB; 4 MiB; 32 MiB |
 | mods in the folder `mods` | 200 |
 | growth when unpacked | at most 100 times (files above 64 KiB) |
-| names | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
+| names of files | small letters, digits, `_`, `-`, one ending, at most 100 characters with the folders; only the folders above |
 | texts | no signs that cannot be seen or turn the direction of the text; 5000 in one language, 4000 characters each |
 | one number | in one file only: the same number in two files of `rules/` is a mistake |
 
@@ -89,4 +116,7 @@ Each names the file and the line. The most common:
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |
 | `"..." and "..." mean the same number` | a note, not a mistake: [`rules.md`](rules.md) "Pairs" |
+| `"..." must be a kind and a number like building:7`, `there is no "building:49"` | "Names" above has the kinds and their numbers |
+| `"..." has signs that the letters of the game do not have in every language` | the message names them: write the name without them |
+| `these keep the name of the game although the thing in brackets has an own one` | a note: a building or a part and its technology have a name each; rename both |
 | `these numbers do not go together: '...'` | each is allowed, but not all of them at once, for example weights whose sum is 0. The names between the signs `'` are written as in your file, `N` = every row. A mod that needs others gets only a note, because the tool does not see them |
