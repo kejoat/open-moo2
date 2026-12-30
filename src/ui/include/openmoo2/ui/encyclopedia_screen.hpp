@@ -112,7 +112,7 @@ public:
     void set_hides(std::function<BookHide()> hides);
 
     // Where the turning pictures come from (#2471), read when their page is opened; null = the page keeps its still
-    // one. `moves` is asked at every pass: false = the animations are off. The calm pictures stop it as well.
+    // one. `moves` is asked at every look: false = every page shows its still one. The calm pictures do that as well.
     using TurningSource = std::function<std::shared_ptr<const TurningPicture>(int app)>;
     void set_turning(TurningSource source, std::function<bool()> moves);
     // The frame that is drawn now, none while the page has a still picture.
@@ -173,6 +173,8 @@ private:
     void mark_open_page();
     void look_at_language();
     void look_at_hides();
+    [[nodiscard]] bool pictures_move() const;
+    void look_at_motion();
     void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
@@ -255,7 +257,8 @@ private:
     TurningSource turning_source_{};
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page
-    std::size_t frame_ = 0;
+    bool moving_ = false;                              // at the last look: pictures may move
+    std::size_t step_ = 0;                             // of its round
     OriginalClock clock_{};
     bool stale_ = true;  // the rows need laying out again
 };

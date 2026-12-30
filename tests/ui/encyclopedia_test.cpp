@@ -6,6 +6,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <set>
 
 #include "field_stack.hpp"
 #include "key_walk.hpp"
@@ -644,7 +645,8 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     formats::PalettePart colours;
     colours.start = 149;
     colours.colours.assign(43, formats::Vga6{1, 2, 3});
-    const auto made = ui::make_turning_picture({frame(300, 100, {149, 150, 191}), frame(301, 102, {7})}, colours);
+    using Frames = std::vector<std::shared_ptr<const render::Sprite>>;
+    const auto made = ui::make_turning_picture(Frames{frame(300, 100, {149, 150, 191}), frame(301, 102, {7})}, colours);
     REQUIRE(made);
     const ui::TurningPicture& p = **made;
     REQUIRE(p.frames.size() == 2);
@@ -663,18 +665,54 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     scene.start = 192;
     scene.colours.assign(64, formats::Vga6{9, 9, 9});
     scene.colours[252 - 192] = {7, 13, 50};
-    const auto blue = ui::make_turning_picture({frame(300, 100, {149, 252, 7, 252})}, colours, scene);
+    const auto blue = ui::make_turning_picture(Frames{frame(300, 100, {149, 252, 7, 252})}, colours, scene);
     REQUIRE(blue);
     CHECK((*blue)->frames[0].at(1, 0) == 192 + 43);
     CHECK((*blue)->frames[0].at(2, 0) == 7);
     CHECK((*blue)->frames[0].at(3, 0) == 192 + 43);
     REQUIRE((*blue)->palette.colours.size() == 44);
     CHECK((*blue)->palette.colours[43] == formats::Vga6{7, 13, 50});
-    CHECK((*ui::make_turning_picture({frame(300, 100, {149, 252})}, colours))->frames[0].at(1, 0) == 252);
-    CHECK_FALSE(ui::make_turning_picture({}, colours));
-    CHECK_FALSE(ui::make_turning_picture({frame(0, 0, {})}, colours));
+    CHECK((*ui::make_turning_picture(Frames{frame(300, 100, {149, 252})}, colours))->frames[0].at(1, 0) == 252);
+    CHECK_FALSE(ui::make_turning_picture(Frames{}, colours));
+    CHECK_FALSE(ui::make_turning_picture(Frames{frame(0, 0, {})}, colours));
+    // The original's 30 frames: the 15 disturbed ones are never shown, and every step leads to a neighbour, also from
+    // the last one of a round to the first of the next. Frame n is the colour 149 + n here.
+    Frames whole;
+    for (std::uint8_t n = 0; n < 30; ++n) {
+        whole.push_back(frame(300, 100, {static_cast<std::uint8_t>(149 + n)}));
+    }
+    const auto turning = ui::make_turning_picture(whole, colours);
+    REQUIRE(turning);
+    CHECK((*turning)->turns);
+    CHECK((*turning)->frames.size() == 15);
+    CHECK((*turning)->round() == 28);
+    int before = -1;
+    std::set<int> shown;
+    for (std::size_t step = 0; step < 3 * (*turning)->round(); ++step) {
+        const int now = (*turning)->frames.at((*turning)->frame_at(step)).at(0, 0) - 192;
+        CHECK(now >= 15);
+        CHECK((before < 0 || now - before == 1 || before - now == 1));
+        shown.insert(now);
+        before = now;
+    }
+    CHECK(shown.size() == 15);
+    // One of ten dots changes in the clear part: it stands still, however wild the disturbed part is. Three of ten: it
+    // turns.
+    const auto changing = [&](std::uint8_t dots) {
+        Frames out(whole.begin(), whole.begin() + 15);
+        for (std::uint8_t n = 0; n < 15; ++n) {
+            std::vector<std::uint8_t> row(10, 149);
+            std::fill_n(row.begin(), dots, static_cast<std::uint8_t>(150 + n));
+            out.push_back(frame(300, 100, row));
+        }
+        const auto picture = ui::make_turning_picture(out, colours);
+        REQUIRE(picture);
+        return (*picture)->turns;
+    };
+    CHECK_FALSE(changing(1));
+    CHECK(changing(3));
     colours.colours.assign(65, {});
-    CHECK_FALSE(ui::make_turning_picture({frame(300, 100, {149})}, colours));
+    CHECK_FALSE(ui::make_turning_picture(Frames{frame(300, 100, {149})}, colours));
 }
 
 TEST_CASE(
@@ -718,20 +756,28 @@ TEST_CASE(
     for (int tick = 0; tick < 60; ++tick) {
         s.tick();
     }
-    CHECK(s.turning_frame() == 36 % 30);
+    CHECK(s.turning_frame() == 2 * 29 - 36);  // on the way back
+    // Without motion the page shows its still picture, at once and also while the window is open.
     moves = false;
-    CHECK(s.turning_frame() == ui::kStillFrame);
+    CHECK(shown_pixels(s, {640, 480}) == 100 * 100);
+    CHECK_FALSE(s.turning_frame());
     moves = true;
-    CHECK(s.turning_frame() == 36 % 30);
+    CHECK(shown_pixels(s, {640, 480}) == 1);
+    CHECK(s.turning_frame() == 0);  // begins anew
     ui::set_access_look({.calm = true}, Language::english);
-    CHECK(s.turning_frame() == ui::kStillFrame);
+    CHECK(shown_pixels(s, {640, 480}) == 100 * 100);
+    CHECK_FALSE(s.turning_frame());
+    s.open(1);  // nothing is read for a picture that stands still
+    s.open(0);
+    CHECK(asked == std::vector<int>{12, 12});
     ui::set_access_look({}, Language::english);
+    CHECK(shown_pixels(s, {640, 480}) == 1);
     // Another page without one: nothing turns there; back again it begins anew.
     s.open(1);
     CHECK_FALSE(s.turning_frame());
     s.open(0);
     CHECK(s.turning_frame() == 0);
-    CHECK(asked == std::vector<int>{12, 12});
+    CHECK(asked == std::vector<int>{12, 12, 12, 12});
 }
 
 TEST_CASE("encyclopedia: the list has groups with headings, the keys go through the entries only (#2469)",

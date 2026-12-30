@@ -42,6 +42,7 @@ struct ComfortFeatures {
     bool replays = true;           // the game is recorded and can be watched again (#300)
     bool tips = true;              // a tip that comes once, for a key that is switched on (#1053)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
+    bool book_still = false;       // the pictures of the encyclopedia stand still (#2471)
     bool tree_round = false;       // the tree goes round its ends and turns by one branch instead of a page (#2412)
     BookHide book_hide = BookHide::future;  // technologies the encyclopedia leaves out (#2418)
     // They show something the player did not ask for, but help everybody: on by default (#433).
@@ -104,6 +105,7 @@ struct ComfortFeatures {
                 .replays = false,
                 .tips = false,
                 .encyclopedia = false,
+                .book_still = false,
                 .tree_round = false,
                 .book_hide = BookHide::nothing,
                 .turn_warning = false,
@@ -194,6 +196,13 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Off: the information screen has Tech Review and Reference again.",
      "{encyclopedia} oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
      "Aus: Tech Review und Reference stehen wieder bei den Informationen."},
+    {"encyclopedia_still", &ComfortFeatures::book_still, "Encyclopedia: still pictures", "Enzyklopädie: Bilder stehen",
+     "The pictures of technologies stand still and do not turn. They also stand still while the animations are off or "
+     "the "
+     "pictures are calm.",
+     "Die Bilder der Technologien stehen still und drehen sich nicht. Das tun sie auch, solange die Animationen aus "
+     "oder "
+     "die Bilder ruhig sind."},
     {"tech_tree_round", &ComfortFeatures::tree_round, "Technology tree goes round", "Forschungsbaum läuft rundum",
      "The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop at "
      "the ends, < and > turn a whole page.",
