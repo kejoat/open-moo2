@@ -2729,8 +2729,16 @@ private:
         // Orion's planet and one with a find of its own stay, because their star goes on telling of them (#2634,
         // #2635). The original never has so many bodies, only the steps of the Remake do; without both it chooses as it
         // did.
-        const bool keep_finds =
-            !cfg_.limit_as_before && (cfg_.options.fix_generator_quirks || cfg_.options.planets != 0);
+        bool keep_finds = !cfg_.limit_as_before && (cfg_.options.fix_generator_quirks || cfg_.options.planets != 0);
+        if (keep_finds) {  // under a very small limit of the player's own tables they go like any other
+            int spared = 0;
+            for (int b = 0; b < bodies_used_; ++b) {
+                const int rec = b * kPlanetRec;
+                const bool stays = homes.count(copy.at(uz(rec + P_STAR))) != 0 || copy.at(uz(rec + P_SPECIAL)) != 0;
+                spared += stays && copy.at(uz(rec + P_KIND)) != KIND_GAS_GIANT ? 1 : 0;
+            }
+            keep_finds = spared < maximum;
+        }
         TableLoop loop{"galaxy.planet_limit", 5 * kDraws, "galaxy.planet_limit"};
         while (bodies_used_ - gas >= maximum) {
             loop.step();
