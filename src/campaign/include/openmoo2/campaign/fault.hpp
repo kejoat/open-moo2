@@ -50,6 +50,7 @@ enum class Fault : std::uint8_t {
     no_last_answer,        // scene; every answer has "again" or "needs"
     no_own_words,          // goal or failure; without "text" the player reads only that there is a condition
     waits_in_circle,       // goal or event; what it waits for waits for it
+    waits_for_victory,     // -; an event, a goal or a defeat waits some turns after the only required goal
     scene_not_here,        // scene; a condition of the map waits for it, and the map never shows it
     asked_for_alone,       // -; the condition stands without a turn that comes by itself
     // words
