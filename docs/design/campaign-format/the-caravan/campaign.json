@@ -1,0 +1,95 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.the-caravan",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC0-1.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "well",
+  "player": { "race": 7 },
+  "nodes": [
+    {
+      "id": "well",
+      "kind": "map",
+      "title": "well.title",
+      "at": [0, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [{ "id": "you", "control": "human" }, { "id": "stranger", "control": "computer" }],
+      "briefing": { "pages": [{ "text": "well.briefing" }] },
+      "goals": [
+        {
+          "id": "fill",
+          "need": "required",
+          "when": { "is": "treasury", "who": "you", "at_least": 300 }
+        },
+        {
+          "id": "learn",
+          "need": "optional",
+          "when": { "is": "technologies", "who": "you", "count": 5, "since": "start" }
+        }
+      ],
+      "links": [{ "on": "won", "to": "pass" }]
+    },
+    {
+      "id": "pass",
+      "kind": "map",
+      "title": "pass.title",
+      "at": [1, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [{ "id": "you", "control": "human" }, { "id": "stranger", "control": "computer" }],
+      "bring": {
+        "money": { "percent": 50, "max": { "easy": 400, "normal": 300, "hard": 200 }, "at_least": 50 },
+        "technologies": { "max_cost": 400 },
+        "leaders": { "choose": 2 }
+      },
+      "briefing": { "pages": [{ "text": "pass.briefing" }] },
+      "goals": [
+        {
+          "id": "rest",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 }
+        }
+      ],
+      "links": [{ "on": "won", "to": "coast" }]
+    },
+    {
+      "id": "coast",
+      "kind": "map",
+      "title": "coast.title",
+      "at": [2, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 1 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "stranger", "control": "computer" },
+        { "id": "guard", "control": "computer" }
+      ],
+      "bring": { "money": {}, "technologies": {}, "leaders": {} },
+      "briefing": { "pages": [{ "text": "coast.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 5 }
+        }
+      ],
+      "links": [{ "on": "won", "to": "sea" }]
+    },
+    {
+      "id": "sea",
+      "kind": "ending",
+      "title": "sea.title",
+      "at": [3, 0],
+      "result": "victory",
+      "epilogue": [{ "text": "sea.text" }]
+    }
+  ]
+}

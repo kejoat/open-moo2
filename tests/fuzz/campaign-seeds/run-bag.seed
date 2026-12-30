@@ -1,0 +1,11 @@
+campaign a.b 1.0.0 00
+seed 7
+level hard
+station second 2
+variable -3
+result x won 12 1 100 gold easy
+bag money 250
+bag technologies 3,17,40,211
+bag leader 0 0
+bag leader 12 340
+bag leader 66 30000

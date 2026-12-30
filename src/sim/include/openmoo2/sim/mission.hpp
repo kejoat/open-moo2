@@ -124,6 +124,9 @@ enum class CampaignOrderKind : std::uint8_t {
     change_relation,  // what `who` and `whom` think of each other: + `amount`
     remove_ships,     // every ship of `who` that belongs to no group leaves the game (the normal start ships)
     give_leader,      // leader `number`, whom nobody has, serves `who` (only scripts, #159)
+    // Leader `number` comes along from the map before with the experience `amount` (#2488): he serves `who`, and where
+    // this map would have offered him nobody is any more. Refused when he serves somebody here or finds no place.
+    bring_leader,
 };
 
 struct CampaignOrder {

@@ -229,6 +229,7 @@ inline constexpr int kMapPage = 350;    // who plays, the galaxy, goals, words
 inline constexpr int kReply = 360;      // + its number: the words
 inline constexpr int kWay = 370;        // + its number: where it leads
 inline constexpr int kMapPlayOn = 354;  // whether the player may stay on the map he has won
+inline constexpr int kMapBring = 355;   // whether something comes along into the map
 inline constexpr int kCampaignTitle = 400, kGuide = 401, kPlayOn = 402;  // the last: the same for every map
 inline constexpr int kStart = 410;                                       // + its number
 inline constexpr int kReadyStory = 430;                                  // + its number

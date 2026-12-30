@@ -519,10 +519,54 @@ bool guide_speaks(const CampaignGame& game) {
     return !guide.empty() && (game.guide_to_end || static_cast<std::size_t>(game.guide_step) < guide.steps.size());
 }
 
+namespace {
+// What came along into the map (#2488), one line for each kind. Only a few technologies are named, else it would be a
+// book.
+std::string along_text(const Session& session, const campaign::Bag& along, const Words& words) {
+    constexpr std::size_t kMostNamed = 12;
+    const campaign::NameSource& names = words.names;
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    std::string out = say("This comes along from the map before:", "Das kommt aus der Karte davor mit:");
+    out += "\n";
+    if (along.money > 0) {
+        out += std::format("\n- {} {}", along.money, words.context.money_unit);
+    }
+    const auto list = [&out](const auto& items, const auto& name_of) {
+        std::string_view between = ": ";
+        for (const auto& item : items) {
+            if (const std::string name = name_of(item); !name.empty()) {
+                out += std::format("{}{}", between, name);
+                between = ", ";
+            }
+        }
+    };
+    if (!along.leaders.empty()) {
+        const bool one = along.leaders.size() == 1;
+        out += std::format("\n- {} {}", along.leaders.size(),
+                           one ? say("leader", "Anführer") : say("leaders", "Anführer"));
+        list(along.leaders, [&names](const campaign::BagLeader& l) { return names.leader(l.number); });
+    }
+    if (!along.technologies.empty()) {
+        const bool one = along.technologies.size() == 1;
+        out += std::format("\n- {} {}", along.technologies.size(),
+                           one ? say("technology", "Technologie") : say("technologies", "Technologien"));
+        if (along.technologies.size() <= kMostNamed) {
+            list(along.technologies, names.technology);
+        }
+    }
+    return out;
+}
+}  // namespace
+
 std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
                                         const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
-    std::vector<CampaignBox> out = briefing_pages(game, words);
+    std::vector<CampaignBox> out;
+    if (!game.along.empty()) {
+        out.push_back(
+            {campaign_words(session, "What comes along", "Was mitkommt"), along_text(session, game.along, words)});
+    }
+    std::ranges::move(briefing_pages(game, words), std::back_inserter(out));
     if (!guide_speaks(game)) {  // a guide says itself what is to be done
         std::string goals = goals_text(session, game, words);
         if (goals_key_free(session.keys)) {

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/campaign/script.hpp"
@@ -36,6 +37,7 @@ struct CampaignGame {
     sim::Mission mission{};        // the rules of the map, from the package and the level
     sim::MissionState state{};     // where the goals and events of the map stand
     campaign::ScriptRun script{};  // where the script of the map stands (#159); empty without one
+    campaign::Bag along{};         // what came along out of the bag of the run when the map began (#2488)
     int guide_step = 0;            // where the guide of the map stands (campaign_guide.hpp); saved with the map
     bool guide_to_end = false;     // its last step ended together with the map
     bool answer_later = false;     // the player has put off a question of the story (#2101); TURN asks again

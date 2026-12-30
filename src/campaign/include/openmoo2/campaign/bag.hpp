@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The bag of a run (#2488, docs/design/campaign.md section 6; Remake only): what the player has at the end of a map and
+// can take into a later one. Every map that ends fills it, the next map says what it takes (Bring), and what is left
+// behind stays in it. A second try at a map begins with the same bag. Numbers only; ships are not in it yet.
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::campaign {
+
+struct BagLeader {
+    int number = 0;      // of his record
+    int experience = 0;  // his level follows from it
+    friend bool operator==(const BagLeader&, const BagLeader&) = default;
+};
+struct Bag {
+    std::int64_t money = 0;
+    std::vector<int> technologies{};   // ascending, each once
+    std::vector<BagLeader> leaders{};  // by their number, each once
+    [[nodiscard]] bool empty() const noexcept { return money == 0 && technologies.empty() && leaders.empty(); }
+    friend bool operator==(const Bag&, const Bag&) = default;
+};
+
+// What a technology costs in the research; none = nobody can research it, it only comes from others.
+[[nodiscard]] std::optional<std::int64_t> technology_cost(const sim::ResearchRules& rules, int technology);
+
+// The beginning of a map: takes out of the bag what the map says and gives it to the human as orders of the campaign.
+// `step` gets the orders for the journal. Of the leaders those with the most experience come first. What finds no place
+// stays in the bag. The result is what has come along; technologies the new game gives anyway are not named.
+[[nodiscard]] Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
+                              sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
+                              sim::MissionStep& step);
+
+// The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who has served again
+// counts as he is now; one who has died is gone.
+[[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire);
+
+// ---- lines of the save ----
+
+inline constexpr std::string_view kBagWord = "bag";      // of the run: "bag money 250", "bag leader 12 340" ...
+inline constexpr std::string_view kAlongWord = "along";  // of the map: what has come along into it
+[[nodiscard]] std::vector<std::string> bag_lines(std::string_view word, const Bag& bag);
+// Reads one such line, whatever its first word; false = it is not valid, or what it names is there already.
+[[nodiscard]] bool read_bag_line(std::string_view line, Bag& bag);
+// What has come along, out of the lines of a map; the other lines are passed over.
+[[nodiscard]] Expected<Bag, std::string> parse_along(std::span<const std::string> lines);
+
+}  // namespace openmoo2::campaign

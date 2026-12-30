@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-28: **steps 1, 5, most of 6, and step 3 but for its chart are built** (#620, #621, #1778, #1814, #2103; sections 18 to 24 say what works and
+Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built** (#620, #621, #1778, #1814, #2103, #2488; sections 18 to 26 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -211,7 +211,7 @@ a map is balanced in one place, whatever the way to it was.
 | Flags and counters | always |
 
 Nothing is said = nothing comes along (a fresh start). The lower bounds prevent the known trap that one bad map ruins
-the run. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
+the run. **Money, technologies and leaders are built (#2488, section 26);** ships, designs, race picks, relations and the player's choice are not. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
 the map forbids is not brought, a ship is.
 
 ## 7. Sequences
@@ -292,7 +292,7 @@ of playing on without the goals.
 |---|---|
 | `CAMP` (text) | id, version and SHA-256 of the campaign; station, way, variables, difficulty, results and statistics, seed of the run |
 | `MISN` (text) | this map: state and held turns of every goal, which events happened, places, marks of ship groups, counters, locks, forbidden things, state of the mission generator |
-| `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB), later also the bag |
+| `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB) |
 
 **Checks and saved games (for everybody who adds a check, #1410).** The files in `CDEF` go through the same checks as a campaign that is started
 (`campaign::open_package`), but the player who loads a game cannot repair them. So a new check asks first: can the game play on with it?
@@ -522,7 +522,7 @@ sentences for who writes the files stand behind DETAILS (#2035).
 **What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21, 23 and 24); every condition marked "today" in section 4;
 the effects `message`, `scene`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, `map_of`, `bring`, hand-made galaxies,
+cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, `map_of`, the ships, designs, race picks and relations of `bring` (section 26), hand-made galaxies,
 pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
 depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
@@ -941,3 +941,28 @@ player is asked. A save has the files of its campaign, so one from before goes o
 The turns after the victory cost neither silver nor points; gold still asks for the other goals within its turns. A victory of the game's own kind (council, all others destroyed) does not ask, for the game is over there.
 
 **Not built:** an answer in a script; portraits beside the answers; a talk in the campaign editor (E8).
+
+## 26. What comes along (#2488, first half of step 5 of [`campaign-next.md`](campaign-next.md))
+
+For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json), three maps in a row.
+
+**Where it is.** `campaign/bag` has the bag and pure functions on it, `Map::bring` is what the author wrote, `Run::bag` the bag as the station was entered. `bring_along()` takes out of it what the map says and gives it to the
+human as orders of the campaign, each through `carry_out_order()`: `give_money`, `give_technology`, and `bring_leader`, which is new. `bag_after()` fills it when the map ends: what stayed behind, and what the empire has now.
+
+**When.** `prepare_campaign_map()` does it on the new game before `begin_mission()`, so `at_start`, the events, the script and the numbers of the start find it there. `after_running_map()` fills the bag, always from the game as it ended;
+a defeat that means "try again" keeps the old one. The limit of orders for one evaluation does not count here.
+
+- **Money** comes on top of what a new game gives. Percentage first, then `max`, then `at_least`. Debts count as nothing.
+- **Technologies:** the cost is that of the research field. What no branch leads to has none and is above every limit. They are given from the cheapest to the dearest, as they would be researched, so that a field of which nothing is left
+  opens the next one. The endless levels at the end of a branch are a count and no technologies. Finished fields do not come along as such.
+- **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
+  offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
+- **At the end** a leader who serves counts as he is now, one who came along and is gone (dead, let go) leaves the bag, one who stayed behind keeps his state unless he died on this map.
+
+**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag leader <number> <experience>` in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. Ascending, each once, inside the limits
+of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
+such a campaign with a sentence.
+
+**The page** "What comes along" stands before the briefing, also when a save of the first turn is loaded.
+
+**Not built:** ships, designs, race picks, relations, the player's choice, a warning for a hard map without a lower bound (`campaign-next.md` step 5).

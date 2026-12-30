@@ -7,6 +7,7 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <utility>
@@ -259,7 +260,7 @@ MapResult judge_map(const Run& run, const Station& station, const sim::Mission& 
 }
 
 Run after_map(const Campaign& campaign, const Run& run, const Station& station, const sim::MissionState& state,
-              const MapResult& result) {
+              const MapResult& result, Bag bag) {
     Run out = run;
     const std::string next = next_station(campaign, station, result.result, state.variables, run.level);
     if (next.empty()) {
@@ -269,6 +270,7 @@ Run after_map(const Campaign& campaign, const Run& run, const Station& station, 
         out.station = next;
         out.attempts = 1;
         out.variables = state.variables;
+        out.bag = std::move(bag);
     }
     OPENMOO2_LOG_INFO("campaign", "map {} ended with {} after {} turns, attempt {}: on to {}", station.id,
                       result.result, result.turns, run.attempts, next.empty() ? "the same map" : next);
@@ -312,6 +314,7 @@ std::vector<std::string> run_lines(const Run& run) {
     for (const Decision& d : run.decisions) {
         out.push_back(std::format("choice {} {}", d.station, d.option));
     }
+    std::ranges::move(bag_lines(kBagWord, run.bag), std::back_inserter(out));
     if (run.again != 0) {  // the last one: a save has it in a part of its own (save/remake_save, `AGIN`)
         out.push_back(std::format("again {}", run.again));
     }
@@ -380,6 +383,8 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
             if (ok) {
                 out.decisions.push_back({.station = std::string{w[1]}, .option = std::string{w[2]}});
             }
+        } else if (key == kBagWord) {
+            ok = read_bag_line(line, out.bag);
         } else if (key == "result") {
             MapResult r;
             if (read_result(line, r)) {
@@ -667,8 +672,9 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
             ok = read_asked(line, out.asked);
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
-        } else if (key == "ship" || key == "treaty" || key == "guide" || key == "date" || key.starts_with("script")) {
-            ok = true;  // parse_marks, parse_guide_step, parse_date and parse_script read them
+        } else if (key == "ship" || key == "treaty" || key == "guide" || key == "date" || key == kAlongWord ||
+                   key.starts_with("script")) {
+            ok = true;  // parse_marks, parse_guide_step, parse_date, parse_along and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
             sim::TriggerProgress t;

@@ -48,6 +48,11 @@ constexpr std::array kWords{
           "When no condition on the ways of \"%s\" is true, the story stops: a last way without one is missing.",
           "Trifft an den Wegen von \"%s\" keine Bedingung zu, hört die Geschichte auf: Es fehlt ein letzter Weg ohne.",
           "a last one of the \"links\" without \"when\"", "ein letzter der \"links\" ohne \"when\""},
+    Words{
+        Fault::nothing_to_bring, "Nothing can come along to \"%s\": no map comes before it.",
+        "Zu \"%s\" kann nichts mitkommen: Vor dieser Karte kommt keine andere.",
+        "\"bring\" takes what the player had at the end of an earlier map; \"at_start\" gives something on any map",
+        "\"bring\" nimmt, was der Spieler am Ende einer früheren Karte hatte; \"at_start\" gibt auf jeder Karte etwas"},
     Words{Fault::no_such_result, "A way waits for the result \"%1\", but nothing on \"%s\" gives it.",
           "Ein Weg wartet auf das Ergebnis \"%1\", aber nichts auf \"%s\" führt dazu.",
           "won and lost are always there; others come from { \"do\": \"end_map\", \"outcome\": \"%1\" }",

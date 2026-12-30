@@ -4,7 +4,7 @@
 
 Eine Kampagne kann alles festlegen, einiges offen lassen oder so frei sein wie ein normales neues Spiel. Diese Seite zeigt die Formen und Beispiele; die Gründe
 stehen in [`design/campaign-start.md`](design/campaign-start.md), der Rest des Formats in [`design/campaign.md`](design/campaign.md) (beide englisch). Zum Abschreiben:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); für eine Geschichte, die sich verzweigt: [`three-endings`](design/campaign-format/three-endings/campaign.json); für Ziele, die Kämpfe, Verluste und Hunger zählen (Abschnitt 9): [`the-count`](design/campaign-format/the-count/campaign.json); für Leute, die in den Räumen des Spiels sprechen (Abschnitt 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json). **Deine erste Kampagne?** Beginne mit [`campaign-first.de.md`](campaign-first.de.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); für eine Geschichte, die sich verzweigt: [`three-endings`](design/campaign-format/three-endings/campaign.json); für Ziele, die Kämpfe, Verluste und Hunger zählen (Abschnitt 9): [`the-count`](design/campaign-format/the-count/campaign.json); für Leute, die in den Räumen des Spiels sprechen (Abschnitt 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); für Karten, in die Geld, Technologien und Anführer mitkommen (Abschnitt 13): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Deine erste Kampagne?** Beginne mit [`campaign-first.de.md`](campaign-first.de.md).
 
 **Ausprobieren:** Leg den Ordner deiner Kampagne in den Ordner `campaigns` neben deinen Spielständen, oder starte sie mit `openmoo2 --campaign ORDNER`. Einen Fehler nennt das Programm mit Datei, Zeile und Wert, in
 der Sprache des Spiels, Deutsch oder Englisch; es geht erst weiter, wenn keiner mehr da ist. `openmoo2-tool campaign check ORDNER --language de` sagt dasselbe und ändert nichts;
@@ -381,3 +381,33 @@ Schiffe, Kolonien, Gebäude, Technologien und Verträge: [`design/campaign.md`](
 | `race_pick`, `closed` | die Tabelle in Abschnitt 3 |
 
 Völker, Technologien, Gebäude, Anführer und Teile von Schiffen: `openmoo2-tool campaign numbers` nennt die Arten, `openmoo2-tool campaign numbers race` die Zahlen einer Art mit ihren Namen.
+
+## 13. Was in die nächste Karte mitkommt
+
+Nichts, solange du nichts sagst: Jede Karte beginnt wie ein neues Spiel. `bring` in einer Karte sagt, was **in sie** mitkommt. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) hat drei Karten hintereinander.
+
+```json
+"bring": {
+  "money": { "percent": 50, "max": { "easy": 400, "normal": 300, "hard": 200 }, "at_least": 50 },
+  "technologies": { "max_cost": 400 },
+  "leaders": { "choose": 2 }
+}
+```
+
+| Was | Felder, alle dürfen fehlen | Was kommt |
+|---|---|---|
+| `money` | `percent` (0 bis 100, sonst 100), `max`, `at_least` | so viel vom Geld, aber nicht mehr als `max` und nicht weniger als `at_least`, auch wenn nichts übrig ist. Es kommt zu dem dazu, was jedes neue Spiel gibt |
+| `technologies` | `max_cost` | alle, deren Forschung höchstens so viele Punkte kostet; ohne das alle |
+| `leaders` | `choose` (0 bis 67) | so viele, mit ihrer Erfahrung und damit ihrer Stufe; ohne das alle, die einen Platz finden |
+
+Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts davon.
+
+- **Die Tasche:** Jede Karte, die endet, legt das Geld, die bekannten Technologien und die Anführer im Dienst hinein. Die nächste Karte nimmt heraus, was ihr `bring` sagt, der Rest wartet auf eine spätere. So ist die Hälfte des Geldes, die im Beispiel am Pass zurückbleibt, an der Küste wieder da.
+- **Ein zweiter Versuch** auf einer Karte beginnt mit derselben Tasche.
+- **Anführer:** Die mit der meisten Erfahrung kommen zuerst. Vier Schiffsoffiziere und vier Kolonieführer finden Platz, wer keinen findet, wartet in der Tasche. Ein Offizier kommt ohne sein Schiff. Niemand ist zweimal da: Wer mitkommt, verschwindet aus den Angeboten und den Funden der neuen Karte. Wer gestorben ist oder entlassen wurde, kommt nicht mehr mit.
+- **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`. Die endlosen Stufen hinter dem letzten Feld eines Zweigs kommen nicht mit. Die Felder der Forschung beginnen wie in jedem neuen Spiel: Ein Volk, das sich in einem Feld für eine Technologie entscheidet, kann die anderen noch erforschen.
+- **Es ist vor `at_start` da,** deine Wirkungen, Ereignisse und Anteile vom Anfang (`of_start`) finden es also vor.
+- **Der Spieler liest es** auf einer Seite vor der Einleitung.
+- **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.
+
+Die Prüfung warnt, wenn vor der Karte mit `bring` keine andere kommt. `ships`, `designs`, `race_picks` und `relations` gehören zum Format, aber diese Version des Spiels kann sie noch nicht spielen und sagt das.
