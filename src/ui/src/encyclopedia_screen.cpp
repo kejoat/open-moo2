@@ -670,6 +670,13 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
                 return Transition::stay();
             }
             part_ = BookPart::list;
+            // The list has been made anew without the open page: no entry of it is open yet, so Down begins with the
+            // first one (#2487).
+            if (e.key == Key::down && focus_ == 0 && page_ != shown_.front()) {
+                show_focus();
+                open(shown_.front());
+                return Transition::stay();
+            }
             focus_ = e.key == Key::up     ? focus_ - (focus_ > 0 ? 1 : 0)
                      : e.key == Key::down ? std::min(focus_ + 1, last)
                      : e.key == Key::home ? 0
