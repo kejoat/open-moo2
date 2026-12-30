@@ -321,7 +321,8 @@ bool WordGuest::try_again() {
     if (!secret()) {
         return false;
     }
-    told_->why = End::no;
+    const Known mine = *told_->known;
+    start_with(mine);  // the line that was refused has no say any more
     return true;
 }
 bool WordGuest::use(std::string_view typed) {
