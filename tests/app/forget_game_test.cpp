@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/turn_windows.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -16,6 +17,23 @@
 #include "openmoo2/app/turn_record.hpp"
 
 using namespace openmoo2;
+
+// The map behind the windows of a turn stays as the original has it noted: Classic only, by the mode of the program.
+TEST_CASE("held map: the Remake never notes the map behind the windows of a turn (#1780)", "[app][turn]") {
+    for (const bool classic : {true, false}) {
+        for (const auto game : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+            CAPTURE(classic, game == save::SidecarMode::classic);
+            app::Session s;
+            s.program_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+            s.game_mode = game;
+            sim::TurnHooks hooks;
+            CHECK(app::watch_held_map(s, hooks) == nullptr);  // without a game there is nothing to note
+            s.save = std::make_shared<save::SaveFile>();
+            CHECK((app::watch_held_map(s, hooks) != nullptr) == classic);
+            CHECK(static_cast<bool>(hooks.after_step) == classic);
+        }
+    }
+}
 
 TEST_CASE("another game: nothing of the last one stays in the program", "[app][saves]") {
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {

@@ -829,8 +829,8 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
                          : art.texts.item_name(view, code);
     // 1.31 squeezes only some titles: a long name of these runs into the frame (0xB3328, #2423). Classic does the same.
     const bool runs_on =
-        view.ships_at_click && (fresh != nullptr || code <= kDesignSlotFirst || code == sim::kQueueTransport ||
-                                code == sim::kQueueFreighters || code == sim::kQueueSpy);
+        view.as_original && (fresh != nullptr || code <= kDesignSlotFirst || code == sim::kQueueTransport ||
+                             code == sim::kQueueFreighters || code == sim::kQueueSpy);
     if (runs_on) {
         render::draw_text(surface.pixels(), fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, nullptr);
     } else {
@@ -1744,9 +1744,9 @@ Transition BuildScreen::click_ship_list(const sim::BuildListEntry& entry) {
                        view_.colony, code, static_cast<int>(n), editor_.queue()[0], editor_.queue()[1],
                        editor_.queue()[2], editor_.queue()[3], editor_.queue()[4], editor_.queue()[5],
                        editor_.queue()[6]);
-    pointer_stays_ = pointer_stays_ || (view_.ships_at_click && asked && n == BuildNotice::no_free_ship);
+    pointer_stays_ = pointer_stays_ || (view_.as_original && asked && n == BuildNotice::no_free_ship);
     // The notice about the largest hull class leaves the pick and REPEAT BUILD alone (0xB1715).
-    let_go_ = view_.ships_at_click &&
+    let_go_ = view_.as_original &&
               (n == BuildNotice::no_free_ship || (n == BuildNotice::not_buildable && code != sim::kQueueLargestHull));
     if (n == BuildNotice::not_buildable && art_->notice) {
         return open_over(std::make_unique<NoticeBoxScreen>(art_->notice, art_->fonts,
