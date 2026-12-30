@@ -344,6 +344,43 @@ private:
         return c.kind == any || c.kind == some ? !c.parts.empty() && std::ranges::all_of(c.parts, waits_for_talk)
                                                : c.asks == Asks::game && c.kind == asked_for;
     }
+    // The only required goal of a map: with it the map is won. Null = there is none, or more than one.
+    static const Goal* winning_goal(const Map& m) {
+        const auto first = std::ranges::find_if(m.goals, &Goal::required);
+        return first != m.goals.end() && std::ranges::count_if(m.goals, &Goal::required) == 1 ? &*first : nullptr;
+    }
+    // Whether it comes true only some turns after this goal.
+    static bool waits_for_goal(const Condition& c, std::string_view id) {
+        using enum ConditionKind;
+        const auto part = [id](const Condition& p) { return waits_for_goal(p, id); };
+        if (c.asks != Asks::game) {
+            return false;
+        }
+        switch (c.kind) {
+            case all:
+                return std::ranges::any_of(c.parts, part);
+            case any:
+                return !c.parts.empty() && std::ranges::all_of(c.parts, part);
+            case some:  // too few are left without them
+                return std::ssize(c.parts) - std::ranges::count_if(c.parts, part) < std::ranges::min(c.amount.values);
+            default:
+                return c.kind == since_goal && c.ref == id && std::ranges::max(c.amount.values) > 0;
+        }
+    }
+    // Only a warning: who plays on after the victory sees it (#2436).
+    void after_victory(const Map& m) {
+        const Goal* const wins = winning_goal(m);
+        const auto look = [&](const auto& list) {
+            for (const auto& part : list) {
+                if (wins != nullptr && part.id != wins->id && waits_for_goal(part.when, wins->id)) {
+                    problem(part.line, Fault::waits_for_victory, {}, true);
+                }
+            }
+        };
+        look(m.goals);
+        look(m.failures);
+        look(m.triggers);
+    }
     // Only a warning: nothing is wrong with the game then.
     void never_shown() {
         std::set<std::size_t> shown;
@@ -645,6 +682,7 @@ private:
             }
         }
         circles(m);
+        after_victory(m);
         if (!m.first_scene.empty() && c_.scene(m.first_scene) == nullptr) {
             problem(m.first_scene_line, Fault::no_such_scene, {m.first_scene});
         }

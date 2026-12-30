@@ -423,14 +423,23 @@ public:
         }
         return seen.contains(here);
     }
-    // What a new "after" waits for: the first event, goal or scene of this map that does not wait for it in turn.
+    // Whether the map is won with this goal, so that what waits for it would come too late (#2436).
+    [[nodiscard]] bool wins_alone(std::string_view goal) const {
+        const std::vector<JsonValue>& goals = list_in(map, "goals");
+        const auto must = [](const JsonValue& g) { return text_in(g, "need") != "optional"; };
+        const std::size_t at = index_of(goals, goal);
+        return !new_required && at != kNoIndex && must(goals[at]) && std::ranges::count_if(goals, must) == 1;
+    }
+    // What a new "after" waits for: the first event, goal or scene of this map that does not wait for it in turn, and
+    // not the goal that wins the map.
     [[nodiscard]] std::pair<std::string_view, std::string> any_past() const {
         for (const auto& [member, list] : {std::pair{std::string_view{"event"}, std::string_view{"triggers"}},
                                            std::pair{std::string_view{"goal"}, std::string_view{"goals"}}}) {
             const std::vector<JsonValue>& all = list_in(map, list);
             for (std::size_t i = 0; i < all.size(); ++i) {
-                if (std::string id = text_in(all[i], "id");
-                    !id.empty() && !waits_in(within, list, i) && !waits_back(member, id)) {
+                if (std::string id = text_in(all[i], "id"); !id.empty() && !waits_in(within, list, i) &&
+                                                            !waits_back(member, id) &&
+                                                            (member != "goal" || !wins_alone(id))) {
                     return {member, std::move(id)};
                 }
             }
@@ -597,7 +606,8 @@ public:
 
     JsonValue map{};
     bool german = false;
-    Path within{};  // where a new condition goes; empty = into a new goal, defeat or event
+    Path within{};              // where a new condition goes; empty = into a new goal, defeat or event
+    bool new_required = false;  // it goes into a new goal that the map needs, too
 
 private:
     [[nodiscard]] bool levels_too_deep() const {
@@ -784,6 +794,7 @@ RuleResult RuleEdit::add_goal(const Form& condition) const {
     if (goals->items.size() >= kMostRuleGoals) {
         return too_many(kMostRuleGoals);
     }
+    step.new_required = true;
     auto when = step.fresh(condition, "is");
     if (!when) {
         return Unexpected<Words>{when.error()};
