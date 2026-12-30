@@ -260,6 +260,13 @@ void look_for_missing_file(Session& session) {
     }
 }
 
+void look_again_without_click(Session& session) {
+    if (!session.data_missing.empty()) {
+        session.data_notice.clear();
+    }
+    look_for_missing_file(session);
+}
+
 std::string repair_advice(const Session& session) {
     const bool german = session.language == Language::german;
     std::error_code ec;

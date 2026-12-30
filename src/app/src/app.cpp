@@ -82,6 +82,7 @@
 #include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
+#include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/saved_rules.hpp"
@@ -7053,10 +7054,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
     bool close_asked = false;                  // the X was clicked; waits for the end of a fade
+    // What the program has to say of its start, each once.
+    ProgramWords program_words;
+    program_words.files = !classic_mode && !run_by_machine(options);
     // A folder of the saves that is not there and cannot be made: the Remake says so once at its start.
-    std::string lost_folder = classic_mode || run_by_machine(options)
-                                  ? std::string{}
-                                  : lost_save_folder_text(session.save_dir, session.language);
+    std::string& lost_folder = program_words.lost_folder;
+    lost_folder = classic_mode || run_by_machine(options) ? std::string{}
+                                                          : lost_save_folder_text(session.save_dir, session.language);
     if (lost_folder.empty() && !classic_mode && !run_by_machine(options)) {
         lost_folder = unread_save_folder_text(session.save_dir, session.language);
     }
@@ -7069,30 +7073,32 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
     note_rules_in_part(settings_mistakes, classic_mode ? sim::RuleMode::classic : sim::RuleMode::remake,
                        classic_mode ? session.last_rules_classic : session.last_rules_remake);
-    SettingsNotice settings_lines = settings_notice_at_start(options, classic_mode, std::move(settings_mistakes),
-                                                             settings_file, session.hall_file.parent_path());
+    program_words.settings = settings_notice_at_start(options, classic_mode, std::move(settings_mistakes),
+                                                      settings_file, session.hall_file.parent_path());
     // Classic in English on older English texts says so once, wherever the data was imported (#633). A run by a
     // machine neither shows it nor marks it as shown.
-    std::filesystem::path texts_notice_dir;
     if (!run_by_machine(options) && session.assets) {
         try {
             const std::filesystem::path dir = data_folder(options);
             if (game_start_texts_notice(dir, session.program_is_classic(), session.files->language(),
                                         session.language)) {
-                texts_notice_dir = dir;
+                program_words.texts_notice_dir = dir;
             }
         } catch (const content::ImportError& e) {
             OPENMOO2_LOG_DEBUG("app", "no notice about the texts: {}", e.what());
         }
     }
     // An update may have changed the language of the game's texts: told once (#1588).
-    std::string texts_changed;
+    program_words.texts_told = [&] {
+        stored.data_language_told = comfort.data_language_told = true;
+        store_settings();
+    };
     if (!run_by_machine(options) && session.assets && !stored.data_language_told) {
-        texts_changed = changed_texts_notice(*session.files, session.data_language, classic_mode, session.language)
-                            .value_or(std::string{});
-        if (texts_changed.empty()) {  // nothing to tell, also later
-            stored.data_language_told = comfort.data_language_told = true;
-            store_settings();
+        program_words.texts_changed =
+            changed_texts_notice(*session.files, session.data_language, classic_mode, session.language)
+                .value_or(std::string{});
+        if (program_words.texts_changed.empty()) {  // nothing to tell, also later
+            program_words.texts_told();
         }
     }
     // An error leaves the loop: the last whole game is saved to a file of its own (#1179).
@@ -7632,70 +7638,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 session.undo.observe(session);
             }
         }
-        look_after_net_game(session);  // a turn that is calculated looks after the lines itself
         net_start.frame();
-        // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
-        show_data_notice(session, stack);
-        if (!session.tables_limited.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::string text = render::utf8_to_font_text(
-                limited_numbers_text(std::exchange(session.tables_limited, {}), session.language));
-            if (auto box = note_box(session, text); box.next) {
-                stack.push(std::move(box.next));
-            }
-        }
-        // The rules of a loaded game are not those it was played with (#936).
-        if (!session.rules_notice[0].empty() && !stack.empty() && !stack.fading() &&
-            !ui::is_film(stack.top()->name())) {
-            const std::string text = render::utf8_to_font_text(
-                std::exchange(session.rules_notice, {}).at(static_cast<std::size_t>(session.language)));
-            if (auto box = note_box(session, text); box.next) {
-                stack.push(std::move(box.next));
-            }
-        }
-        // Colonists for whom a colony of the loaded game had no place are gone (#1183).
-        if (!session.surplus_gone.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            if (const std::string text = surplus_text(session); !text.empty()) {
-                if (auto box = note_box(session, text); box.next) {
-                    stack.push(std::move(box.next));
-                }
-            }
-        }
-        show_settings_notice(session, stack, settings_lines);
-        if (!lost_folder.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::string words = render::utf8_to_font_text(std::exchange(lost_folder, {}));
-            if (auto told = note_box(session, words); told.next) {
-                stack.push(std::move(told.next));
-            }
-        }
-        if (const auto refused = take_refused_picture()) {
-            session.file_notices.add(
-                refused->places ? FileNotice::Kind::places_refused : FileNotice::Kind::picture_refused, refused->file,
-                refused->fault);
-        }
-        if (const auto refused = take_refused_sound()) {
-            session.file_notices.add_sound(refused->file, refused->fault);
-        }
-        show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
-        if (!texts_changed.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::string words = render::utf8_to_font_text(std::exchange(texts_changed, {}));
-            if (auto told = note_box(session, words); told.next) {
-                stack.push(std::move(told.next));
-                stored.data_language_told = comfort.data_language_told = true;
-                store_settings();
-            }
-        }
-        // The notice about older English texts waits for the start videos.
-        if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::filesystem::path dir = std::exchange(texts_notice_dir, {});
-            if (auto text = game_start_texts_notice(dir, true, session.files->language(), session.language)) {
-                if (auto box = note_box(session, render::utf8_to_font_text(*text)); box.next) {
-                    stack.push(std::move(box.next));
-                    (void)content::take_classic_texts_warning(dir, content::UiLanguage::en,
-                                                              DataLanguage::english);  // shown: never again
-                }
-            }
-        }
-        nobody_clicks(session, stack);  // behind everything that may have opened a window
+        windows_of_the_round(session, stack, program_words);
         last_save.game_is_whole();
         if (std::exchange(system_waits, false)) {  // the turn stands or is over
             window.show_wait_pointer(false);

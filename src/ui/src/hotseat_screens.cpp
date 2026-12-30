@@ -595,8 +595,8 @@ Transition HandOverScreen::tick() {
 
 namespace {
 
-// What the program has to say on a screen that waits for others, from `y` to the console's lower edge: in smaller
-// letters when it is long, and never beyond the edge.
+// What the program has to say while others play, from `y` to the console's lower edge: in smaller letters when it is
+// long, and never beyond the edge.
 void draw_notice(Surface& surface, const render::FontSet& fonts, const std::string& told, std::int32_t y) {
     if (told.empty()) {
         return;
@@ -805,8 +805,6 @@ void NextPlayerScreen::draw(Surface& surface) {
         render::draw_text(surface.pixels(), *art_->base.fonts, style, {kSeatTextX, kSeatTextDown + down}, row.text,
                           nullptr);
     }
-    constexpr std::int32_t kGap = 8, kLowest = 374;  // one line always has its place
-    draw_notice(surface, *art_->base.fonts, noticed(), std::min(y + art_->bottom->size.h + kGap, kLowest));
 }
 
 }  // namespace openmoo2::ui

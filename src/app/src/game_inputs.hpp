@@ -44,6 +44,9 @@ namespace openmoo2::app {
 
 // Before the next try: looks whether the file the last notice was about has come back into the folder.
 void look_for_missing_file(Session& session);
+// The same for a try that no click on the notice has come before, as at a console: the notice about that file goes, and
+// comes again when it is still missing. Every other notice stays until somebody has read it.
+void look_again_without_click(Session& session);
 
 // What did not happen because of the file.
 enum class DataStop : std::uint8_t { turn, order, question, research, start, end };

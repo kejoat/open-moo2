@@ -134,8 +134,26 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 - **The news belong to the turn that ran.** It gave them out, or left them for whoever sits down (`SeatMemory::news_wait`). A seat that changes hands in between loses none, and a save says it, too.
 - **A seat changes hands between two turns only.** The last person of a game never gets up from it. Who comes back while somebody plays for them gets the seat when that turn begins to run; its questions go to them already.
 - **After a load or a new game** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
-- **Nobody waits for a click at a computer where nobody plays.** One place in the main loop sees to it, `nobody_clicks()`, whatever has opened a window: the words of a box over a screen that waits for others stand on that screen, and come as a box when somebody sits there again; a map or a turn that is over gives way to the console. The screens that wait have one base with those words (`ui::WaitsForOthers`), so none can forget them. A menu that somebody opens at that computer still stops the others until it is closed; piece 4 changes that.
+- **Nobody waits for a click at a computer where nobody plays,** and nobody loses a window that is for them. Which window stays is in the table "Who has to click" below.
 - **When the game is over,** or the deciding computer is in its main menu, everybody hears it with "turn", and nothing a guest asks for is carried out any more. What a guest sees then belongs to piece 3.
+
+**Who has to click**
+
+The question for every window: who else waits while it is open? A person who has to play is waited for anyway, so a box over their list or map stops nobody. Whoever is through, or not there at all, must stop nobody.
+
+| What lies there | A box of the program (a file, a setting, a save that failed) | A window of the turn that only tells | A question | A menu opened by hand, and boxes over it |
+|---|---|---|---|---|
+| **Host, somebody plays here:** their map or a window over it | stays | - | - | stays |
+| **Host, the list of the players:** somebody here still has to play | stays, over the list | - | - | stays |
+| **Host, the console:** whoever sits here is through, or is called while the others play | its words go onto the console | its words go onto the console (what is left of a turn) | - | stays, and stops the others until piece 4 |
+| **Host, the turn runs** | waits until the turn is over | stays: it opens only for somebody who sits here | stays | - |
+| **Host, nobody plays here:** the console, or a map or a turn that is over by mistake | its words go onto the console, and that takes the place of the map or the turn | goes to the others; what is left goes onto the console | goes to the others | stays, and stops the others until piece 4 |
+| **Guest, their map or a window of the turn** | stays | stays, the turn goes on | stays, as long as the time for it lasts | stays |
+| **Guest, the console, or between two windows of the turn** | waits until their map is there | opens | opens | stays |
+
+- One step of the main loop does all of it (`windows_of_the_round()`): it opens what the program has to say where the table says "stays", and looks at the end what lies on top (`nobody_clicks()`). The tests call the same step.
+- Words on the console stay there, each sentence once, and come as a box when somebody sits down at the host again.
+- `Screen::waits_for_others()` says that a screen goes on by itself when others have done something: the console, the running turn, the windows of a turn at a guest. The list of the players does not: it waits for a person here.
 
 **What a guest may do, and what comes of it**
 

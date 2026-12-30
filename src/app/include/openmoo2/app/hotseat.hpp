@@ -161,11 +161,12 @@ void restore_seat_logs(Session& session);
 // What the program has to say about the turn's end waits for the human who sits down next.
 void keep_notices(Session& session, std::vector<std::string> notices);
 // Who has to click when nobody sits at the computer that decides? Nobody: the others would wait for that click. This is
-// the one place for it, a step of the main loop after everything that may open a window. The words of a box over a
-// screen that waits for others go onto that screen; and while nobody plays here, the console takes the place of a map
-// or of a turn that is over. What somebody has opened by hand (a menu, the list of saves) stays.
+// the one place for it, a step of the main loop after everything that may open a window (windows_of_the_round). The
+// words of a box over the console go onto the console; and while nobody plays here, it takes the place of a map or of a
+// turn that is over. A window of the turn for somebody who sits here stays, and what is opened by hand (a menu, the
+// list of saves). The table: docs/design/network-step-5.md section 2, "Who has to click".
 void nobody_clicks(Session& session, ui::ScreenStack& screens);
-// What the screens that wait for others have to say now, in the codes of the fonts.
+// What the console has to say now, in the codes of the fonts.
 [[nodiscard]] std::string console_notice(const Session& session);
 // The call to `empire`; in a network game it also looks what comes meanwhile, because he may be back at his own
 // computer.
