@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q150",
-			"when": "later",
-			"issue": 292,
-			"title": "May the two install packages be built and tried now?",
-			"asked": "2026-12-30",
-			"about": "In December you said: no package run for now (S40). Since then the setup for Windows got six repairs and the package for Linux one, and nobody has ever installed either of them on a fresh computer. With network play two more libraries come in. Building publishes nothing: the files lie with the run on GitHub for some days and are deleted. One thing you should know: this night three package runs were started all the same, to measure how much larger the libraries make the download. That was a mistake of the leading thread, who had overlooked your answer. The third run was stopped and all files are deleted.",
-			"options": [
-				{ "key": "A", "name": "Build and try both", "means": "After batch 162 both packages are built, and an agent tries them. The Windows one is tried in Windows Sandbox on your PC at a time you name, because it opens a window." },
-				{ "key": "B", "name": "Build both, try them without a window", "means": "They are tried only on GitHub's fresh computers and on Linux without a screen. Start menu, icon and the warning of Windows stay untried." },
-				{ "key": "C", "name": "Still not", "means": "No package run. The repairs stay unproven until you say so." }
-			],
-			"recommend": "A",
-			"why": "A fault in the setup is the first thing every player would meet, and there is time to repair it before 1.0."
-		},
-		{
 			"id": "Q149",
 			"when": "later",
 			"issue": 2480,
@@ -59,6 +44,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S195", "issue": 292, "date": "2026-12-30", "title": "The two install packages are built and tried", "decision": "Yes, build both and try them. This replaces S40.", "effect": "After batch 162 the Windows setup and the Linux package are built. Nothing is released. The Windows one is tried in Windows Sandbox at a time the owner names." },
 		{ "id": "S194", "issue": 23, "date": "2026-12-30", "title": "Network play in 1.0: everything", "decision": "Everything belongs to 1.0: home network, internet, all at the same time, live battles, one turn a day and the server that calculates.", "effect": "Version 1.0 waits for all steps of network play." },
 		{ "id": "S193", "issue": 159, "date": "2026-12-30", "title": "Mods may bring scripts in 1.0", "decision": "In 1.0, as decided before.", "effect": "Scripts in mods are built before 1.0, with a security check of their own." },
 		{ "id": "S192", "issue": 2488, "date": "2026-12-30", "title": "Campaign: the author decides what research may do", "decision": "The author of a campaign decides: endless research or research up to a certain point; single technologies locked, also locked or unlocked by the course of the campaign; technologies known or unknown at the start of a campaign or a map; and whether the progress of the map before is kept or begins anew.", "effect": "These become settings of a campaign and of each map, in the file and in the editor. What the author does not set goes on as in an ordinary game." },
