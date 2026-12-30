@@ -1227,10 +1227,12 @@ std::string unread_run_text(const Session& session, UnreadRun::Why why) {
 // still do with them (#2429).
 void tell_of_runs(const Session& session, ui::CampaignRow& row, const std::vector<StoredRun>& runs) {
     bool opens = false, goes_on = false;
+    bool refused = false;  // one that is not at its end does not open: "Go on" is offered for it and says why (#2476)
     row.title = runs.front().file.last().campaign;
     for (const StoredRun& run : runs) {
         const auto package = campaign_of_run(run.file);
         if (!package) {
+            refused = refused || can_go_on(run);
             continue;
         }
         if (!std::exchange(opens, true)) {
@@ -1255,6 +1257,13 @@ void tell_of_runs(const Session& session, ui::CampaignRow& row, const std::vecto
                              "stays as it is.",
                              "Diese Version des Spiels kann die Kampagne dieses Laufs nicht mehr spielen. Die Datei "
                              "bleibt, wie sie ist.");
+    if (opens && !goes_on && refused) {
+        row.summary += campaign_words(session,
+                                      " What else you have begun cannot be played any more by this version of the "
+                                      "game.",
+                                      " Was du sonst noch begonnen hast, kann diese Version des Spiels nicht mehr "
+                                      "spielen.");
+    }
 }
 
 // What the player has begun, for each row of the list (#2103). A campaign whose folder is gone gets a row, for it can
