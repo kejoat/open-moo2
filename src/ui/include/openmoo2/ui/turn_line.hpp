@@ -13,9 +13,8 @@
 
 namespace openmoo2::ui {
 
+// Under GAME (S200); above ZOOM only while something else stands at the upper edge.
 enum class LineSide : std::uint8_t { top, bottom };
-// Where the line stands: under GAME (top) or above ZOOM (bottom). The only place to change.
-inline constexpr LineSide kTurnLineSide = LineSide::top;
 
 // The middle of the line's upper edge, at the bottom that of its lower edge.
 struct TurnLinePlace {

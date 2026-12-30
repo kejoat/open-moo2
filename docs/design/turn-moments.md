@@ -16,8 +16,8 @@ The program takes no input while a turn is worked out. Keys and clicks of that t
 may have had a tick already.
 
 **The sign (Remake, #2121, #2506).** A turn that takes longer than half a second (`kBusySignAfter`) gets a quiet line of text, "Calculating the turn ...", and a waiting
-pointer. Shorter turns look as ever. The line has no box: grey letters with a dark rim (`ui::lay_turn_line`), under GAME and centred on it. `ui::kTurnLineSide` is the one place that
-moves it above ZOOM; there it stands also while a message is at the upper edge. In a picture without the map (a battle, a scene) it stands in the middle of the upper edge.
+pointer. Shorter turns look as ever. The line has no box: grey letters with a dark rim (`ui::lay_turn_line`), under GAME and centred on it (S200),
+while a message is at the upper edge above ZOOM. In a picture without the map (a battle, a scene) it stands in the middle of the upper edge.
 
 - **Nothing can be clicked meanwhile**, neither GAME nor anything else: the screens get no input until the turn is over or asks something. So no place keeps the hand.
 - **The pointer:** where the game draws the original's pointer it becomes the original's clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"), one step further
