@@ -206,7 +206,8 @@ movement (their direction is the course), the roll of names in the main menu and
 
 **Held still must not mean lost.** Something held is held at a step that stands out. Where a blink alone says which one is
 meant (fleets, the star of a row), four white corners stand round it: `draw_held_mark`. The star a step of the tutorial speaks of has a steady ring of light
-(`draw_star_ring`, #2463), for the map neither moves to it nor lets it blink.
+(`draw_star_ring`, #2463), for the map neither moves to it nor lets it blink. Light round every marked place is a switch of its own
+(`tutorial_light`, #2501, [`tutorial.md`](tutorial.md)); it stands still here.
 
 `tests/app/calm_data_test.cpp` opens screens with the player's data, goes over each with the pointer and compares the pictures
 of a second. Only the places its table names may change: turning planets, a black hole. It covers the map, star box, fleet

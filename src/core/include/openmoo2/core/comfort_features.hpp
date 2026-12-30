@@ -41,6 +41,7 @@ struct ComfortFeatures {
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
     bool replays = true;           // the game is recorded and can be watched again (#300)
     bool tips = true;              // a tip that comes once, for a key that is switched on (#1053)
+    bool tutorial_light = false;   // a guide marks its places with light instead of brackets (#2501)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     bool book_still = false;       // the pictures of the encyclopedia stand still (#2471)
     bool book_stop_still = false;  // TRIAL (#2499, Q155): stop shows the still picture, not the held one
@@ -105,6 +106,7 @@ struct ComfortFeatures {
                 .undo_orders = false,
                 .replays = false,
                 .tips = false,
+                .tutorial_light = false,
                 .encyclopedia = false,
                 .book_still = false,
                 .book_stop_still = false,
@@ -249,6 +251,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
     {"show_tips", &ComfortFeatures::tips, "Tips", "Tipps",
      "A tip in a small window, once, where a key that you have switched on would help.",
      "Ein Tipp in einem kleinen Fenster, einmal, wo eine eingeschaltete Taste helfen würde."},
+    {"tutorial_light", &ComfortFeatures::tutorial_light, "Tutorial: frames of light", "Einführung: Rahmen aus Licht",
+     "The tutorial and the guides of campaigns mark the place to click with light: a ring round a star, a frame with "
+     "round corners round everything else. Off: white corners.",
+     "Die Einführung und die Führungen in Kampagnen zeigen mit Licht, wohin du klickst: ein Ring um einen Stern, um "
+     "alles andere ein Rahmen mit runden Ecken. Aus: weiße Ecken."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende eines Spielzugs nach, wenn eine Kolonie nichts baut oder keine Forschung gewählt ist."},

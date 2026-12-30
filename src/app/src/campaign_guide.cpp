@@ -520,7 +520,8 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
                           .number = place.number,
                           .empire = place.who.empty() ? -1 : campaign::empire_number(*map_, place.who),
                           .job = place.job,
-                          .ships = ships};
+                          .ships = ships,
+                          .light = settings_.comforts.tutorial_light};
     if (const sim::TurnState* state = ships.empty() ? nullptr : game()) {
         constexpr int kOwner = 0x63, kX = 0x67, kY = 0x69;
         const int first = ships.front();
@@ -546,6 +547,9 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
             answer.mark->lit_at = of.in_boxes(answer.mark->lit_at);
             if (answer.mark->ring_in) {
                 drawn(*answer.mark->ring_in);
+            }
+            if (answer.mark->light_in) {
+                drawn(*answer.mark->light_in);
             }
             answer.mark->on_boxes = of.on_boxes();
         }
@@ -1056,7 +1060,9 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
     out.screen = std::string{stack_.top()->name()};
     if (last_page()) {
         for (const ui::GuideAnswer& a : now.answers) {
-            (out.mark ? out.more_marks.emplace_back() : out.mark.emplace()) = *a.mark;
+            ui::TutorialMark& mark = out.mark ? out.more_marks.emplace_back() : out.mark.emplace();
+            mark = *a.mark;
+            mark.light = settings_.comforts.tutorial_light;  // off in Classic (#2501)
         }
     } else {
         for (const ui::GuideAnswer& a : now.answers) {

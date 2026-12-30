@@ -367,6 +367,15 @@ TEST_CASE(
     CHECK_FALSE(effective_comfort_settings(trial.settings, true).comforts.book_stop_still);
 }
 
+TEST_CASE("comfort settings: the tutorial marks with light only when the player says so, never in Classic (#2501)",
+          "[core][settings][comforts]") {
+    CHECK_FALSE(default_comfort_settings().comforts.tutorial_light);
+    const ComfortParse on = parse_comfort_settings("tutorial_light = true\n");
+    CHECK(on.warnings.empty());
+    CHECK(effective_comfort_settings(on.settings, false).comforts.tutorial_light);
+    CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.tutorial_light);
+}
+
 TEST_CASE("comfort settings: the encyclopedia hides future technology at first and nothing in Classic (#2418)",
           "[core][settings][comforts]") {
     CHECK(default_comfort_settings().comforts.book_hide == BookHide::future);

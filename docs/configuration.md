@@ -846,6 +846,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #show_tips = true
 
+## The tutorial and the guides of campaigns mark the place to click with light: a ring round a star, a frame
+## with round corners round everything else. Off: white corners.
+## Values: true or false. Default: false. Example: tutorial_light = true
+## Only in the Remake.
+#tutorial_light = false
+
 ## --- Recording ---
 
 ## Records the game in its save; V on the map plays it again, only to watch. Off: no new recording begins, one

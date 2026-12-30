@@ -30,12 +30,38 @@ double ring_radius(const render::Rect& place) noexcept {
     return std::hypot(place.w, place.h) / 2.0 + kRingAway;
 }
 
+// The light of the ring and of the frame, how far from its middle it is full, and the part it keeps at its darkest:
+// like the brackets it never goes out.
+constexpr formats::Vga6 kLight{44, 54, 63};
+constexpr double kLightFull = 1.0;
+constexpr std::int32_t kLightLeast = 3;
+
+// How strong the light is `off` pixels from its middle, 0 .. kMarkLevels.
+std::int32_t light_part(double off) noexcept {
+    const double share = std::clamp((kRingSoft - off) / (kRingSoft - kLightFull), 0.0, 1.0);
+    return static_cast<std::int32_t>(share * share * kMarkLevels + 0.5);
+}
+
+// The frame of light (#2501): from the edge of the place to its middle, close round a line between other lines.
+std::int32_t frame_away(const TutorialMark& mark) noexcept {
+    return mark.kind == TutorialMarkKind::line && mark.parts.size() < 2 ? 1 : 4;
+}
+
+render::Rect grown(const render::Rect& r, std::int32_t by) noexcept {
+    return {r.x - by, r.y - by, r.w + 2 * by, r.h + 2 * by};
+}
+
 // A colour between two, `part` of `whole` of the way.
 formats::Vga6 between(const formats::Vga6& from, const formats::Vga6& to, std::int32_t part, std::int32_t whole) {
     const auto mix = [part, whole](std::int32_t a, std::int32_t b) {
         return static_cast<std::uint8_t>(a + (b - a) * part / whole);
     };
     return {mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b)};
+}
+
+// A colour with `part` of the light on it, for a mark that is `level` strong.
+formats::Vga6 lit_up(const formats::Vga6& c, std::int32_t part, std::int32_t level) {
+    return between(c, kLight, part * (level + kLightLeast), kMarkLevels * (kMarkLevels + kLightLeast));
 }
 
 // The part of the picture a mark changes, kept on the picture.
@@ -210,6 +236,117 @@ void draw_brackets_round(NativePainter& painter, const TutorialMarkArt& art, ren
     }
 }
 
+// Finds the letters and small pictures the light must leave readable: what is clearly brighter than a dark ground round
+// it. The long thin lines between the cells of a list are none, the light covers them.
+class Letters {
+public:
+    Letters(const render::Framebuffer8& picture, const formats::Vga6Palette& colours, render::Rect area)
+        : picture_(picture),
+          colours_(colours),
+          area_(area),
+          known_(static_cast<std::size_t>(area.w) * static_cast<std::size_t>(area.h), Known::open) {}
+
+    // A letter is here, or so near that its dark gap is.
+    [[nodiscard]] bool near(render::Point p) {
+        constexpr int kDots = 2;
+        if (letter(p)) {
+            return true;
+        }
+        int dots = 0;
+        for (std::int32_t y = p.y - 1; y <= p.y + 1; ++y) {
+            for (std::int32_t x = p.x - 1; x <= p.x + 1; ++x) {
+                dots += letter({x, y}) ? 1 : 0;
+            }
+        }
+        return dots >= kDots;
+    }
+
+private:
+    enum class Known : std::uint8_t { open, no, yes };
+
+    // In tenths of the palette's 0 .. 63.
+    [[nodiscard]] std::int32_t light(render::Point p) const {
+        const formats::Vga6& c = colours_[picture_.at(p)];
+        return c.r * 3 + c.g * 6 + c.b;
+    }
+    // Clearly brighter than more than half of what is round it, and that is dark.
+    [[nodiscard]] bool stands_out(render::Point p) {
+        constexpr std::int32_t kClear = 110, kGround = 150, kRound = 3;
+        if (!area_.contains(p)) {
+            return false;
+        }
+        Known& known = known_[static_cast<std::size_t>(p.y - area_.y) * static_cast<std::size_t>(area_.w) +
+                              static_cast<std::size_t>(p.x - area_.x)];
+        if (known == Known::open) {
+            const std::int32_t limit = std::min(light(p) - kClear, kGround);
+            std::int32_t darker = 0, all = 0;
+            if (limit > 0) {
+                const render::Rect round = render::intersect(area_, grown({p.x, p.y, 1, 1}, kRound));
+                for (std::int32_t y = round.y; y < round.y + round.h; ++y) {
+                    for (std::int32_t x = round.x; x < round.x + round.w; ++x) {
+                        darker += light({x, y}) < limit ? 1 : 0;
+                        ++all;
+                    }
+                }
+            }
+            known = darker * 2 > all ? Known::yes : Known::no;
+        }
+        return known == Known::yes;
+    }
+    [[nodiscard]] bool letter(render::Point p) {
+        constexpr std::int32_t kLongest = 14;  // no stroke of a letter is as long
+        if (!stands_out(p)) {
+            return false;
+        }
+        const auto run = [&](std::int32_t dx, std::int32_t dy) {
+            std::int32_t n = 1;
+            for (const std::int32_t way : {-1, 1}) {
+                for (std::int32_t k = 1; n < kLongest && stands_out({p.x + way * k * dx, p.y + way * k * dy}); ++k) {
+                    ++n;
+                }
+            }
+            return n;
+        };
+        return run(1, 0) < kLongest && run(0, 1) < kLongest;
+    }
+
+    const render::Framebuffer8& picture_;
+    const formats::Vga6Palette& colours_;
+    render::Rect area_;
+    std::vector<Known> known_;
+};
+
+// The frame of light round a place (#2501): the ring's light along a rectangle with round corners. `before`: the
+// picture without the mark. It stays in the window of the place and moves inwards where that ends.
+void draw_light_frame(NativePainter& painter, const TutorialMark& mark, const render::Framebuffer8& before,
+                      std::int32_t level) {
+    constexpr double kCorner = 9.0;
+    const auto soft = static_cast<std::int32_t>(kRingSoft);
+    const Surface& surface = painter.surface();
+    const render::Rect window =
+        on_picture(surface, mark.light_in.value_or(render::Rect{0, 0, surface.width(), surface.height()}));
+    const render::Rect line = render::intersect(grown(mark.place, frame_away(mark)), grown(window, -1));
+    if (line.empty()) {
+        return;
+    }
+    const render::Rect area = render::intersect(grown(line, soft), window);
+    const double half_w = (line.w - 1) / 2.0, half_h = (line.h - 1) / 2.0;
+    const double corner = std::min({kCorner, half_w, half_h});
+    Letters letters(before, surface.palette(), render::intersect(grown(area, 2 * soft), window));
+    recolour(painter, area, [&](render::Point p, std::uint8_t now) -> Change {
+        const double dx = std::abs(p.x - line.x - half_w) - (half_w - corner);
+        const double dy = std::abs(p.y - line.y - half_h) - (half_h - corner);
+        const double off =
+            std::abs(std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0) - corner);
+        const std::int32_t part = light_part(off);
+        const auto key = static_cast<std::uint8_t>(part);  // as in the ring
+        if (part == 0 || letters.near(p)) {
+            return {key, std::nullopt};
+        }
+        return {key, lit_up(painter.surface().palette()[now], part, level)};
+    });
+}
+
 }  // namespace
 
 Expected<std::shared_ptr<const TutorialMarkArt>, std::string> load_tutorial_mark_art(Assets& assets) {
@@ -252,13 +389,20 @@ render::Rect star_ring_area(const render::Rect& place) noexcept {
     return {place.x + (place.w - 1) / 2 - reach, place.y + (place.h - 1) / 2 - reach, 2 * reach + 2, 2 * reach + 2};
 }
 
-void draw_star_ring(NativePainter& painter, const TutorialMark& mark) {
-    if (!access_look().calm || !mark.ring_in) {
+render::Rect mark_light_area(const TutorialMark& mark) noexcept {
+    if (!mark.light) {
+        return {};
+    }
+    return mark.ring_in ? star_ring_area(mark.place)
+                        : grown(mark.place, frame_away(mark) + static_cast<std::int32_t>(kRingSoft));
+}
+
+void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint32_t tick) {
+    if ((!access_look().calm && !mark.light) || !mark.ring_in) {
         return;
     }
+    const std::int32_t level = mark_level(tick);
     const render::Rect& place = mark.place;
-    constexpr double kFull = 1.0;  // so far from its middle it is full
-    constexpr formats::Vga6 kLight{44, 54, 63};
     const double middle_x = place.x + (place.w - 1) / 2.0, middle_y = place.y + (place.h - 1) / 2.0;
     const double radius = ring_radius(place);
     const render::Rect area = render::intersect(on_picture(painter.surface(), star_ring_area(place)), *mark.ring_in);
@@ -284,8 +428,7 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark) {
     };
     recolour(painter, area, [&](render::Point p, std::uint8_t now) -> Change {
         const double off = std::abs(std::hypot(p.x - middle_x, p.y - middle_y) - radius);
-        const double share = std::clamp((kRingSoft - off) / (kRingSoft - kFull), 0.0, 1.0);
-        const auto part = static_cast<std::int32_t>(share * share * kMarkLevels + 0.5);
+        const std::int32_t part = light_part(off);
         const formats::Vga6& c = colours[now];
         // The part goes into the key: the same dot gets another colour nearer to the middle of the ring.
         const auto key = static_cast<std::uint8_t>(part);
@@ -293,7 +436,7 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark) {
         if (part == 0 || under || kept(p)) {
             return {key, std::nullopt};
         }
-        return {key, between(c, kLight, part, kMarkLevels)};
+        return {key, lit_up(c, part, level)};
     });
 }
 
@@ -306,6 +449,8 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
     if (area.empty()) {
         return;
     }
+    const std::optional<render::Framebuffer8> before =
+        mark.light && !mark.ring_in ? std::optional{painter.surface().pixels()} : std::nullopt;
     if (!chosen && level > 0) {
         if (mark.kind == Kind::button && mark.lit != nullptr) {
             if (!mark.sinks) {
@@ -320,6 +465,12 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
                 draw_bright(painter, on_picture(painter.surface(), part), level);
             }
         }
+    }
+    if (mark.light) {  // instead of the brackets, round every kind of place; a star of the map has its ring
+        if (before) {
+            draw_light_frame(painter, mark, *before, level);
+        }
+        return;
     }
     // Without motion, or for eyes that miss the brighter colour, the shape says it; a button that has no lit picture of
     // its own only gets a little brighter, so it has the brackets always (#532).

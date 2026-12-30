@@ -124,6 +124,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Helpers", "game_drop_endless_items"},
     {"gameplay", "Helpers", "show_tips"},
     {"gameplay", "Helpers", "open:tips"},
+    {"gameplay", "Helpers", "tutorial_light"},
 
     {"gameplay", "Recording", "replays"},
     {"gameplay", "Recording", "open:replay"},

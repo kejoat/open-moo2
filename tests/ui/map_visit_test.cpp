@@ -232,6 +232,10 @@ TEST_CASE("map visit: with calm pictures the box of a step leaves the star's rin
     const auto area = ui::MapLayout::for_canvas(canvas).area();
     const ui::GuideAnswer lively = asked();
     CHECK(lively.rather.empty());
+    ui::GuideAnswer light;  // the player's choice of light brings the ring as well (#2501)
+    m.screen->guide_place({.part = ui::GuidePart::star, .star = static_cast<int>(kStar), .light = true}, light);
+    REQUIRE(light.rather.size() == 1);
+    CHECK(light.rather.front() == ui::star_ring_area(lively.mark->place));
     AccessSettings calm;
     calm.calm = true;
     ui::set_access_look(calm);

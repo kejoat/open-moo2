@@ -164,6 +164,7 @@ private:
     [[nodiscard]] render::Rect in_boxes(const TutorialMark& mark) const;
     [[nodiscard]] std::optional<render::Rect> place_in_boxes() const;
     [[nodiscard]] TutorialKeep keep_in_boxes() const;
+    [[nodiscard]] std::vector<render::Rect> light_in_boxes() const;
 
     std::shared_ptr<const MetalArt> art_{};
     std::shared_ptr<const TutorialMarkArt> marks_{};

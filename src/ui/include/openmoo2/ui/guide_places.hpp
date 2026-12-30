@@ -68,6 +68,7 @@ struct GuideAsk {
     std::span<const std::uint16_t> ships{};  // slots of the ship table
     render::Point ships_at{-1, -1};          // where the first of them is in the galaxy
     int ships_owner = -1;
+    bool light = false;  // the mark is light instead of brackets (#2501)
 };
 
 // In the coordinates of Screen::handle().

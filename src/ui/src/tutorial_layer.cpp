@@ -320,6 +320,22 @@ TutorialKeep TutorialLayer::keep_in_boxes() const {
     return keep;
 }
 
+// The frames of light round the marks (#2501), in the dots of the box; the ring of a star is in `rather` already.
+std::vector<render::Rect> TutorialLayer::light_in_boxes() const {
+    std::vector<render::Rect> out;
+    const auto add = [&](const TutorialMark& mark) {
+        if (mark.light && !mark.ring_in) {
+            const render::Rect area = mark_light_area(mark);
+            out.push_back(mark.on_boxes ? area : boxes_.to_box(area));
+        }
+    };
+    if (box_->mark) {
+        add(*box_->mark);
+    }
+    std::ranges::for_each(box_->more_marks, add);
+    return out;
+}
+
 // Where the box covers nothing it must keep free.
 std::optional<TutorialLayout> TutorialLayer::free_layout() const {
     if (!box_) {
@@ -330,11 +346,23 @@ std::optional<TutorialLayout> TutorialLayer::free_layout() const {
         return tutorial_layout(place_in_boxes(), free, boxes_.picture, box_->buttons.size(), turn_, sizes_,
                                box_->close_fit ? corner_ : 0);
     };
-    if (!keep.rather.empty()) {
-        TutorialKeep more = keep;
-        more.box.insert(more.box.end(), keep.rather.begin(), keep.rather.end());
-        if (auto at = within(more)) {
-            return at;
+    // What it rather leaves free, first with the light round the marks, then without, then that light alone.
+    const std::vector<render::Rect> light = light_in_boxes();
+    for (const bool rather : {true, false}) {
+        for (const bool lit : {true, false}) {
+            if ((rather && keep.rather.empty()) || (lit && light.empty()) || (!rather && !lit)) {
+                continue;
+            }
+            TutorialKeep more = keep;
+            if (rather) {
+                more.box.insert(more.box.end(), keep.rather.begin(), keep.rather.end());
+            }
+            if (lit) {
+                more.box.insert(more.box.end(), light.begin(), light.end());
+            }
+            if (auto at = within(more)) {
+                return at;
+            }
         }
     }
     return within(keep);
@@ -602,7 +630,7 @@ void TutorialLayer::draw_marks(Surface& surface, bool on_boxes) const {
     }
     NativePainter painter(surface, art_->palette, art_->fonts.get());
     for (const TutorialMark* mark : here) {
-        draw_star_ring(painter, *mark);
+        draw_star_ring(painter, *mark, ticks_);
         draw_tutorial_mark(painter, marks_.get(), *mark, ticks_);
     }
 }

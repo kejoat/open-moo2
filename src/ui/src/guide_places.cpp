@@ -84,6 +84,16 @@ render::Rect report_box() {
     return {kArrivalReportOrigin.x, kArrivalReportOrigin.y + kRim, kPopupSize.w, kPopupSize.h - 2 * kRim};
 }
 
+// The mark lies in this window, so its light goes no further (#2501).
+void keep_light_in(GuideAnswer& out, render::Rect window) {
+    if (out.mark) {
+        out.mark->light_in = window;
+    }
+}
+
+// The whole box of a star in the middle of the picture.
+constexpr render::Rect kReportWindow{kArrivalReportOrigin.x, kArrivalReportOrigin.y, kPopupSize.w, kPopupSize.h};
+
 bool asks(const GuideAsk& ask, GuideButton button) {
     return ask.part == GuidePart::button && ask.button == button;
 }
@@ -209,7 +219,7 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             give(out, TutorialMarkKind::star, {drawn.x - half, drawn.y - half, 2 * half + 1, 2 * half + 1});
             const render::ClipRect map = map_area();
             out.mark->ring_in = render::Rect{map.x1, map.y1, map.x2 - map.x1 + 1, map.y2 - map.y1 + 1};
-            if (access_look().calm) {
+            if (access_look().calm || ask.light) {
                 out.rather.push_back(star_ring_area(out.mark->place));
             }
             // The box leaves some room round the star, and its name.
@@ -233,6 +243,8 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
                 if (in_sight(*icon)) {
                     give(out, TutorialMarkKind::fleet, {icon->x - 4, icon->y - 4, size.w + 8, size.h + 8});
                     out.field = {icon->x, icon->y, size.w, size.h};
+                    const render::ClipRect map = map_area();
+                    keep_light_in(out, {map.x1, map.y1, map.x2 - map.x1 + 1, map.y2 - map.y1 + 1});
                 }
                 return;
             }
@@ -307,19 +319,24 @@ void StarSystemPopup::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (asks(ask, GuideButton::back)) {
         give(out, held_buttons(), 0);
     }
-    out.keep.push_back({origin_.x, origin_.y, kPopupSize.w, kPopupSize.h});
+    const render::Rect window{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+    keep_light_in(out, window);
+    out.keep.push_back(window);
 }
 
 void PlanetChoiceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (asks(ask, GuideButton::back)) {
         give(out, close_of(*art_, origin_));
     }
-    out.keep.push_back({origin_.x, origin_.y, kPopupSize.w, kPopupSize.h});
+    const render::Rect window{origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+    keep_light_in(out, window);
+    out.keep.push_back(window);
 }
 
 void ArrivalReportScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (asks(ask, GuideButton::back) && !find_ && popup_art_) {
         give(out, close_of(*popup_art_, kArrivalReportOrigin));
+        keep_light_in(out, kReportWindow);
     }
     out.keep.push_back(report_box());
 }
@@ -328,6 +345,7 @@ void FleetPanel::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     out.keep.push_back(layout_.box);
     if (asks(ask, GuideButton::back)) {
         give(out, held_buttons(), 0);
+        keep_light_in(out, layout_.box);
         return;
     }
     if (ask.part != GuidePart::ships || !takes_orders()) {
@@ -343,6 +361,7 @@ void FleetPanel::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         if (row >= 0 && (!layout_.large || row < kPanelRows)) {
             const render::Point cell = layout_.cell(static_cast<std::int32_t>(i) - state_.first_row * kPanelColumns);
             give(out, TutorialMarkKind::planet, {cell.x, cell.y, kPanelCellPitchX, kPanelCellPitchY});
+            keep_light_in(out, layout_.box);
             return;
         }
     }
@@ -594,6 +613,9 @@ void LandingScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         moved(out.mark->place);
         std::ranges::for_each(out.mark->parts, moved);
         out.mark->lit_at = overlay_->in_picture(out.mark->lit_at);
+        if (out.mark->light_in) {
+            moved(*out.mark->light_in);
+        }
     }
 }
 
@@ -617,6 +639,7 @@ void TargetDialog::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         }
         // The brackets lie on those the box itself draws under the pointer (#1807); its field is what reacts.
         give(out, TutorialMarkKind::planet, popup_planet_brackets(planet, kArrivalReportOrigin));
+        keep_light_in(out, kReportWindow);
         const render::Rect field = popup_planet_field(*art_, planet);
         out.field = {kArrivalReportOrigin.x + field.x, kArrivalReportOrigin.y + field.y, field.w, field.h};
         out.click = middle(out.field);
@@ -641,6 +664,7 @@ void ColonyPopup::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             give(out, held_buttons(), static_cast<std::size_t>(k));
         }
     }
+    keep_light_in(out, kColonyPopupBox);
 }
 
 // The numbers of both sides at the top, and the ground the troops walk and fall on (#1811).
@@ -688,6 +712,7 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     const bool gone = target < 0 && !ask.ships.empty();
     if (ask.part == GuidePart::current && s.current > 0 && s.current < s.combat.count) {
         give(out, TutorialMarkKind::fleet, grown(place_of(s.current), 8));
+        keep_light_in(out, map);
         out.field = {};  // only to look at: a click on its rim would move it
         return;
     }
@@ -745,6 +770,7 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             return;
         }
         give(out, TutorialMarkKind::fleet, grown(enemy, 8));
+        keep_light_in(out, map);
         out.field = {enemy.x - from_mouse + 1, enemy.y - from_mouse + 1, enemy.w - 2, enemy.h - 2};
         out.click = middle(out.field);
         return;
@@ -778,6 +804,7 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (best) {
         const render::Rect cell = cell_place(best->x, best->y, size);
         give(out, TutorialMarkKind::planet, cell);
+        keep_light_in(out, map);
         out.field = {cell.x - from_mouse + 1, cell.y - from_mouse + 1, cell.w - 2, cell.h - 2};
         out.click = middle(out.field);
     } else {
