@@ -194,7 +194,16 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
     Words words;
     const auto place = words.host.listen();
     REQUIRE(place.has_value());
-    Pair two(words.host, words.guest, place.value());
+    // On a very bad line the time for the proof can run out: then the person types the word again.
+    const std::string word = words.host.word(1).value();
+    std::unique_ptr<Pair> pair;
+    for (int tries = 0; tries < 5 && (!pair || !pair->a); ++tries) {
+        REQUIRE((tries == 0 || words.guest.use(word)));
+        pair = std::make_unique<Pair>(words.host, words.guest, place.value());
+        (void)until(20'000, [&] { pair->step(); }, [&] { return pair->a || pair->b->ended() != net::Ended::no; });
+    }
+    REQUIRE(pair->a);
+    Pair& two = *pair;
     std::vector<Bytes> to_host;
     std::vector<Bytes> to_guest;
     for (std::uint32_t n = 0; n < 12; ++n) {

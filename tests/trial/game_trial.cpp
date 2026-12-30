@@ -282,9 +282,14 @@ TEST_CASE("the guest", "[guest]") {
     };
     app::NetGuest guest(
         connect, app::make_game_list(*session, {}, false), [] { return tick(); }, {}, patience_of_both());
+    int typed = 0;
     for (const Millis end = now() + 240'000; !guest.join() && now() < end;) {
         INFO(net::to_string(guest.ended()));
         REQUIRE_FALSE(guest.final());
+        if (door.why() == trial::End::wrong_word) {  // on a very bad line the proof can come too late: typed again
+            REQUIRE(++typed < 4);
+            REQUIRE(door.use(word));
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
     REQUIRE(guest.here());
