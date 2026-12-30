@@ -242,23 +242,12 @@ struct SavedState {
     std::optional<std::vector<std::string>> rules{};
 };
 
-// The companion file of a save; of a backup the backup of it.
-static fs::path companion_of(const fs::path& file) {
-    const std::string end = content::to_utf8(file.extension());
-    if (!end.starts_with(kBackupSuffix)) {
-        return save::sidecar_path(file);
-    }
-    fs::path out = save::sidecar_path(file.parent_path() / file.stem());
-    out += end;
-    return out;
-}
-
 // Whether a program of ours has written the save, by its names alone: an original one may be older than we are.
 static bool is_ours(const fs::path& file) {
     std::error_code ec;
     const std::string name = content::to_upper_ascii(content::to_utf8(file.filename()));
     return name.find(content::to_upper_ascii(save::kRemakeSuffix)) != std::string::npos ||
-           name.ends_with(content::to_upper_ascii(campaign::kRunSuffix)) || fs::exists(companion_of(file), ec);
+           name.ends_with(content::to_upper_ascii(campaign::kRunSuffix)) || fs::exists(save::sidecar_path(file), ec);
 }
 
 WrittenAt written_at(const fs::path& file, fs::file_time_type now) {
@@ -609,12 +598,13 @@ std::string copy_to(const save::SaveContent& content, const fs::path& from, cons
 // Takes a kept game away; false when it had to stay.
 bool remove_kept(const fs::path& file) {
     std::error_code ec;
+    const fs::path companion = save::sidecar_path(file);
     if (fs::remove(file, ec); ec) {
         OPENMOO2_LOG_INFO("app", "{} is not needed any more and cannot be removed now: {}", log::path_str(file),
                           ec.message());
         return false;
     }
-    fs::remove(save::sidecar_path(file), ec);
+    fs::remove(companion, ec);
     OPENMOO2_LOG_INFO("app", "kept state {} removed, another one has its place", log::path_str(file));
     return true;
 }
@@ -970,12 +960,11 @@ bool keep_as_backup(const fs::path& file, const fs::path& spared) {
         OPENMOO2_LOG_WARN("app", "{} cannot be read, so no backup of it is made", log::path_str(file));
         return false;
     }
-    const auto backup = [](const fs::path& of, int n) {
-        fs::path out = of;
+    const auto backup_of = [&file](int n) {
+        fs::path out = file;
         out += n == 1 ? std::string{kBackupSuffix} : std::format("{}-{}", kBackupSuffix, n);
-        return out;
+        return std::pair{out, save::sidecar_path(out)};  // the companion as the writer names it (#2244)
     };
-    const auto backup_of = [&](int n) { return std::pair{backup(file, n), backup(save::sidecar_path(file), n)}; };
     const auto keep_as = [&](const fs::path& place) {
         // `place` may be an older backup: it stays whole with its companion file when this one cannot be made (#1532).
         if (const std::string problem = save::replace_save_files(place, *content, sidecar ? &*sidecar : nullptr);
@@ -1025,9 +1014,8 @@ std::vector<fs::path> kept_files(const fs::path& dir) {
         std::error_code ec;
         if (is_kept_game(file)) {
             kept.emplace_back(fs::last_write_time(file, ec), file);
-        } else if (const std::string end = content::to_utf8(file.extension());
-                   (end == kBackupSuffix || end.starts_with(std::string{kBackupSuffix} + "-")) &&
-                   file.stem().extension() != save::kSidecarSuffix) {
+        } else if (save::is_backup(file) && content::to_upper_ascii(content::to_utf8(file.stem().extension())) !=
+                                                content::to_upper_ascii(save::kSidecarSuffix)) {
             backups.emplace_back(fs::last_write_time(file, ec), file);
         }
     }
