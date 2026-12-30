@@ -892,6 +892,11 @@ TEST_CASE("answer to another human: over the map of a demanded system the answer
     CHECK(chosen(129, false) == -5);
     CHECK(chosen(150, false) == 0);
     CHECK(chosen(170, false) == 1);
+    // The pointer still rests on the map, where the second answer would stand without it: the first one is lit.
+    ui::HumanAnswerScreen screen({}, art, "give it", {40, 170}, ui::HumanAnswer{});
+    CHECK(screen.lit_line() == 1);
+    screen.show_system({.name = "star"});
+    CHECK(screen.lit_line() == 0);
 }
 
 TEST_CASE("answer to another human: after a page is turned the line under the pointer is lit (#2060)",

@@ -805,11 +805,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "jeder Abzug, und nur echte Niederlagen. Eines, das kein Reich zerstört hat, wird als verschwunden gemeldet. Für "
      "das "
      "Ende der Hydra gibt es einen eigenen Schalter."},
-    {"fix.events.new_owner", F, false, true, "News name a colony's new owner", "Meldungen nennen den neuen Besitzer",
-     "1.31: when a colony with a plague, a comet or a population boom is conquered, the news about it go on naming the "
-     "empire that lost it. That empire also draws no other disaster as long. Fix: the event belongs to whoever owns "
-     "the "
-     "colony now, in the news and when the next disaster is drawn.",
+    {"fix.events.new_owner", F, false, true, "News names a colony's new owner", "Meldungen nennen den neuen Besitzer",
+     "1.31: when a colony with a plague, a comet or a population boom is conquered, the news about it goes on naming "
+     "the empire that lost it. That empire also draws no other disaster as long. Fix: the event belongs to whoever "
+     "owns the colony now, in the news and when the next disaster is drawn.",
      "1.31: Wird eine Kolonie mit einer Seuche, einem Kometen oder einem Bevölkerungsboom erobert, nennen die "
      "Nachrichten darüber weiter das Reich, das sie verloren hat. Dieses Reich trifft so lange auch kein anderes "
      "Unglück. Behoben: Das Ereignis gehört dem, der die Kolonie jetzt besitzt, in den Nachrichten und beim nächsten "

@@ -347,7 +347,8 @@ TEST_CASE("rules: what waits for the only goal of a map comes after the victory 
     // The page does not pick it by itself: there is nothing else yet.
     step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
     const auto did = work->change_rules("s", kMap, [&](const RuleEdit& e) { return e.add_condition(when, after); });
-    CHECK(did.fault.en.find("can come before this") != std::string::npos);
+    CHECK(did.fault.en.find("then you can choose the goal") != std::string::npos);
+    CHECK(did.fault.de.find("auch das Ziel") != std::string::npos);
     // A second event is taken, not the goal; the author can choose the goal, and is told.
     step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::money); });
     step(*work, [&](const RuleEdit& e) { return e.add_condition(when, after); });
