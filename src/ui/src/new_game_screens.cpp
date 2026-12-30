@@ -985,6 +985,9 @@ void NewGameOptionsScreen::fit_limited() {
     // The plate of a random number shows the campaign's limits only, never a number that is known already.
     state_.by_lot = limits_->drawn.value_or(std::pair{0, 0});
     auto& [low, high] = state_.by_lot;
+    if (limits_->drawn) {  // only what fits into the galaxy is drawn
+        high = std::max(low, std::min(high, int{sim::most_empires(state_.settings.galaxy_size, limits_->galaxy)}));
+    }
     for (const int n : fits) {
         low = n > 0 && (low == 0 || n < low) ? n : low;
         high = std::max(high, n);
@@ -1123,7 +1126,7 @@ std::string NewGameOptionsScreen::limited_tooltip(render::Point at) const {
         }
         const bool players = static_cast<sim::OptionKind>(k) == sim::OptionKind::players;
         if (players && limits_->drawn) {
-            const auto [low, high] = *limits_->drawn;
+            const auto [low, high] = state_.by_lot;
             return de ? std::format("{} bis {} Reiche, deines mitgezählt. Die Anzahl bleibt geheim.\n{}.", low, high,
                                     kSetByCampaign.de)
                       : std::format("{} to {} empires, you included. The number stays secret.\n{}.", low, high,

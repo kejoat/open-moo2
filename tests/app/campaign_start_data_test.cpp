@@ -1207,3 +1207,28 @@ TEST_CASE("campaign start: nothing names the number of empires that was drawn (#
     CHECK(least < most);  // they are drawn
     fs::remove_all(folder);
 }
+
+// The same page with a guide that locks it and nothing to choose: its plate has the campaign's numbers, too.
+TEST_CASE("campaign start: a guided page shows the limits of a drawn number (#2636, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Changes guided{
+        {R"("banner": 2)", R"("banner": 2, "screens": "new_game")"},
+        {R"("rules": { "preset": "recommended" })",
+         R"("rules": { "preset": "recommended" }, "choices": { "players": { "from": 3, "to": 10, "drawn": true } })"},
+        {R"("seed": 1207)", R"("seed": "random")"},
+        {R"("briefing": {)", R"("others": "as_chosen", "guide": { "steps": [
+            { "id": "look", "pages": [{ "text": "colony.reminder" }], "way": [{ "on": "new-game-options" }] }] },
+            "briefing": {)"}};
+    Program p{dir};
+    const std::string error = p.start_with("one-map", guided);
+    INFO(error);
+    REQUIRE(error.empty());
+    const auto& page = p.screen<ui::NewGameOptionsScreen>();
+    CHECK(page.state().settings.random_players);
+    CHECK(page.tooltip({ui::kOptionPictureAt[3].x + 20, ui::kOptionPictureAt[3].y + 20}).empty());  // guided: no limits
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 8});  // the smallest galaxy holds eight
+}
