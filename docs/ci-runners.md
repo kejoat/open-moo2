@@ -118,7 +118,7 @@ by side (#2496): part k takes every third test by its number (`ctest -I k,,3`). 
 start **no run at all** (owner rule 2026-12-16 as in a4 #381; run the game-data and game-text checks and the Python tests
 locally before such a push). Documents that tests of the game read are the exception (#2508): the examples and pages in
 `scripts/ci/tested_documents.txt` count as code, go to `main` with a batch and start a run. `scripts/ci/test_documents_list.py` finds
-in the tests which documents they read and is red when the list misses one or holds an old one; the paths at the top of `ci.yml` repeat it.
+in the tests which documents they read and is red when the list misses one or holds an old one (a line with `!` takes out one file that no test reads); the paths at the top of `ci.yml` repeat it.
 The jobs: `changes` (a push that changes only documents skips the tests and builds), `guard` (rejects
 game files, the owner's original media folders, `local/`, AI/workflow files, provenance words and, in every commit up to the pushed one, files whose names say passwords or keys (the first part of `.gitignore`);
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check

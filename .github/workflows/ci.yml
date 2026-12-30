@@ -25,6 +25,7 @@ on:
       - "docs/design/scripting.md"
       - "docs/modding/**"
       - "docs/tools/**"
+      - "!docs/tools/balance.json"
       - "examples/mods/**"
   workflow_dispatch:
 
