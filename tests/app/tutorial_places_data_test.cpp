@@ -381,7 +381,7 @@ TEST_CASE(
         play.session.language = size.german ? Language::german : Language::english;
         play.settings.comforts.tutorial_light = true;
         play.stack.set_canvas(size.canvas);
-        int rings = 0, frames = 0, broken = 0, under_words = 0, lines = 0, framed = 0, named = 0;
+        int rings = 0, frames = 0, broken = 0, under_words = 0, lines = 0, framed = 0, named = 0, chosen = 0;
         play_all(play, [&](const ui::TutorialBox& /*seen*/, const ui::Screen& top) {
             const ui::Surface bare = plain(play);
             ui::Surface again = bare;
@@ -451,6 +451,7 @@ TEST_CASE(
                     ++lines;
                 }
                 named += mark.frame && top.name() == "colonies-list" ? 1 : 0;
+                chosen += mark.frame && top.name() == "colony-popup" ? 1 : 0;
                 under_words += hidden > 0 ? 1 : 0;
                 ++(mark.ring_in ? rings : frames);
                 // Two sides of the frame cross every column and row of its middle part; letters may take some away.
@@ -469,6 +470,7 @@ TEST_CASE(
         CHECK(framed == 1);  // the sentence that says how a place is marked (#2501)
         CHECK(lines == 2);   // the project and the freighters
         CHECK(named == 1);   // the whole field of the colony's name (#2613)
+        CHECK(chosen == 1);  // one frame round INVADE and BOMBARD (#2617)
         CHECK(rings == 3);
         CHECK(frames > 35);
         CHECK(broken == 0);
@@ -540,6 +542,79 @@ TEST_CASE(
             }
         }
         CHECK(seen > (light ? 100 : 15));
+    }
+}
+
+TEST_CASE(
+    "tutorial places: the colony's whole name field and both buttons of the choice have one frame, in every look "
+    "(#2613, #2617, needs MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    struct Look {
+        bool light, calm;
+        Size size;
+    };
+    // Every look once, and every size: a whole play each.
+    for (const Look& look : {Look{false, false, kSizes[0]}, Look{true, false, kSizes[1]}, Look{false, true, kSizes[2]},
+                             Look{true, true, kSizes[0]}}) {
+        const Size& size = look.size;
+        CAPTURE(size.name, look.light, look.calm);
+        Play play(data_dir(), folder("tutorial-one-frame"), 0, 40);
+        play.session.language = size.german ? Language::german : Language::english;
+        play.settings.comforts.tutorial_light = look.light;
+        play.stack.set_canvas(size.canvas);
+        AccessSettings access;
+        access.calm = look.calm;
+        ui::set_access_look(access);
+        int names = 0, choices = 0;
+        play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            if (!box.mark || (top.name() != "colonies-list" && top.name() != "colony-popup")) {
+                return;
+            }
+            if (top.name() == "colony-popup" && box.more_marks.empty()) {
+                CHECK_FALSE(box.mark->frame);  // CANCEL alone is one button: marked as every other
+                return;
+            }
+            const ui::Surface bare = plain(play);
+            // The rows and columns of the frame's line where the picture is another one than without the mark.
+            const auto round = [&](const render::Rect& line) {
+                ui::Surface drawn = bare;
+                play.guide->draw(drawn);
+                int corners = 0;
+                for (const std::int32_t x : {line.x + 1, line.x + line.w - 2}) {
+                    for (const std::int32_t y : {line.y + 1, line.y + line.h - 2}) {
+                        corners += changed(bare, drawn, {x - 3, y - 3, 7, 7}).empty() ? 0 : 1;
+                    }
+                }
+                return corners;
+            };
+            REQUIRE(box.mark->frame);
+            const render::Rect line = *box.mark->frame;
+            CAPTURE(line.x, line.y, line.w, line.h);
+            CHECK(round(line) == 4);
+            if (top.name() == "colonies-list") {
+                CHECK(box.more_marks.empty());
+                CHECK(line.w > box.mark->place.w - 4);  // not only the words
+                CHECK((line.h > 24 && line.h < 31));    // and in this row alone
+                ++names;
+            } else {
+                REQUIRE(box.more_marks.size() == 1);
+                const ui::TutorialMark& other = box.more_marks.front();
+                CHECK((other.framed && !other.frame && !box.mark->framed));
+                for (const render::Rect& button : {box.mark->place, other.place}) {
+                    CHECK(render::intersect(line, button) == button);
+                }
+                // CANCEL, the lowest button, stays outside but for the edge it shares.
+                const render::Rect cancel = top.in_boxes(top.held_buttons().front().field);
+                CHECK(render::intersect(line, cancel).h <= 1);
+                ++choices;
+            }
+        });
+        ui::set_access_look({});
+        CHECK(names == 1);
+        CHECK(choices >= 1);
     }
 }
 

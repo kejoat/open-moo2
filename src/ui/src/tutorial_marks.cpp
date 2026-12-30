@@ -410,6 +410,51 @@ render::Rect mark_light_area(const TutorialMark& mark) noexcept {
     return mark.ring_in ? star_ring_area(mark.place) : grown(frame_line(mark), static_cast<std::int32_t>(kRingSoft));
 }
 
+std::optional<render::Rect> common_frame(std::vector<render::Rect> places, std::span<const render::Rect> others) {
+    constexpr std::int32_t kShared = 2;  // rows or columns two neighbours may have in common
+    if (places.size() < 2) {
+        return std::nullopt;
+    }
+    // From above to below and from left to right: a campaign may name the buttons in any order.
+    std::ranges::sort(places, {}, [](const render::Rect& r) { return std::pair{r.y, r.x}; });
+    std::int32_t left = places.front().x, top = places.front().y;
+    std::int32_t right = left + places.front().w - 1, low = top + places.front().h - 1;
+    for (const render::Rect& r : places) {
+        const render::Rect all{left, top, right - left + 1, low - top + 1};
+        if (render::intersect(grown(all, kAway), grown(r, kAway)).empty()) {
+            return std::nullopt;
+        }
+        left = std::min(left, r.x);
+        top = std::min(top, r.y);
+        right = std::max(right, r.x + r.w - 1);
+        low = std::max(low, r.y + r.h - 1);
+    }
+    const render::Rect all{left, top, right - left + 1, low - top + 1}, wide = grown(all, kAway);
+    render::Rect line = wide;
+    for (const render::Rect& o : others) {
+        if (render::intersect(o, wide).empty()) {
+            continue;
+        }
+        if (!render::intersect(o, grown(all, -kShared)).empty()) {
+            return std::nullopt;
+        }
+        // The side towards the neighbour goes along the edge between them.
+        const std::int32_t line_right = line.x + line.w - 1, line_low = line.y + line.h - 1;
+        if (o.y > low - kShared) {
+            line.h = std::min(line_low, o.y) - line.y + 1;
+        } else if (o.y + o.h - 1 < top + kShared) {
+            line.y = std::max(line.y, o.y + o.h - 1);
+            line.h = line_low - line.y + 1;
+        } else if (o.x > right - kShared) {
+            line.w = std::min(line_right, o.x) - line.x + 1;
+        } else {
+            line.x = std::max(line.x, o.x + o.w - 1);
+            line.w = line_right - line.x + 1;
+        }
+    }
+    return line;
+}
+
 void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint32_t tick) {
     if ((!access_look().calm && !mark.light) || !mark.ring_in) {
         return;
@@ -481,6 +526,9 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
             }
         }
     }
+    if (mark.framed) {
+        return;
+    }
     if (mark.light) {  // instead of the brackets, round every kind of place; a star of the map has its ring
         if (before) {
             draw_light_frame(painter, mark, *before, level);
@@ -490,6 +538,10 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
     // Without motion, or for eyes that miss the brighter colour, the shape says it; a button that has no lit picture of
     // its own only gets a little brighter, so it has the brackets always (#532).
     const bool faint = mark.kind == Kind::button && mark.lit == nullptr;
+    if (art != nullptr && mark.frame) {
+        draw_brackets_round(painter, *art, *mark.frame, level);
+        return;
+    }
     if (art != nullptr && (chosen || faint || access_look().calm || access_signs())) {
         const std::int32_t out = chosen ? 0 : 3;
         draw_brackets_round(painter, *art,
@@ -499,10 +551,3 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
 }
 
 }  // namespace openmoo2::ui
-    if (mark.framed) {
-        return;
-    }
-    if (art != nullptr && mark.frame) {
-        draw_brackets_round(painter, *art, *mark.frame, level);
-        return;
-    }

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -53,12 +54,12 @@ struct TutorialMark {
     // Of a line in a list: the place its letters fill. The frame of light stands close round them, for what can be
     // clicked is often larger than what one sees.
     std::optional<render::Rect> words{};
-    // The window the place lies in, when others stand beside it: the light goes no further.
     // Where the frame stands when that is not close round `place`: the line it follows, round the whole cell of a list
     // (#2613) or round several buttons (#2617). Such a mark has it in every look, as corners or as light.
     std::optional<render::Rect> frame{};
     // It stands in the frame of the mark beside it and has none of its own.
     bool framed = false;
+    // The window the place lies in, when others stand beside it: the light goes no further.
     std::optional<render::Rect> light_in{};
 };
 
@@ -83,6 +84,12 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint3
 [[nodiscard]] render::Rect star_ring_area(const render::Rect& place) noexcept;
 // All the light round a mark can touch, be it the ring or the frame; empty for a mark without light.
 [[nodiscard]] render::Rect mark_light_area(const TutorialMark& mark) noexcept;
+
+// The line of one frame round places that stand side by side, whose own frames would overlap (#2617). It keeps out of
+// `others`, the buttons beside them. In any order. None for a single place, for places apart, or with another button
+// between them.
+[[nodiscard]] std::optional<render::Rect> common_frame(std::vector<render::Rect> places,
+                                                       std::span<const render::Rect> others);
 
 // Draws the mark over the finished picture. `art` null: without brackets.
 void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, const TutorialMark& mark,

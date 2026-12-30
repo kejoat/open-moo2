@@ -590,6 +590,32 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
     return own;
 }
 
+// Buttons of one choice that stand side by side get one frame round all of them, not one each (#2617).
+void CampaignGuide::frame_together(const ui::Screen& screen, std::vector<ui::GuideAnswer>& answers) {
+    std::vector<render::Rect> places, others;
+    for (const ui::GuideAnswer& a : answers) {
+        places.push_back(a.mark->place);
+    }
+    if (places.size() < 2) {
+        return;
+    }
+    const auto holds = [](const render::Rect& r, const render::Rect& in) { return render::intersect(r, in) == in; };
+    for (const ui::HeldButton& button : screen.held_buttons()) {
+        const render::Rect field = screen.in_boxes(button.field);
+        // Not the marked ones themselves, and not the field over the whole picture.
+        if (std::ranges::none_of(places, [&](const render::Rect& place) { return holds(field, place); })) {
+            others.push_back(field);
+        }
+    }
+    if (const auto line = ui::common_frame(places, others)) {
+        for (ui::GuideAnswer& a : answers) {
+            a.mark->framed = true;
+        }
+        answers.front().mark->framed = false;
+        answers.front().mark->frame = line;
+    }
+}
+
 CampaignGuide::Now CampaignGuide::look() {
     Now now;
     const campaign::GuideStep* step = current();
@@ -629,6 +655,7 @@ CampaignGuide::Now CampaignGuide::look() {
                 ready = ready || answer.done;
                 put(std::move(answer));
             }
+            frame_together(top, now.answers);
         } else {
             ui::GuideAnswer answer = ask(place, campaign::GuideButton::none);
             ready = answer.done;
