@@ -1794,18 +1794,20 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "and there are no points.",
               "Startet deine Kampagne von vorn. Eine Leiste über der Karte führt hierher zurück. Davon wird nichts "
               "gespeichert, und es gibt keine Punkte."}},
-        Help{
-            kShowMe,
-            kShowMe,
-            {"Show me", "Zeigen"},
-            {"Goes to the place the line at the bottom is about: the way, the text or the goal. F8 tells the next one.",
-             "Geht zu der Stelle, um die es in der Zeile unten geht: zum Weg, zum Text oder zum Ziel. F8 nennt die "
-             "nächste."}},
+        Help{kShowMe,
+             kShowMe,
+             {"Show me", "Zeigen"},
+             {"Goes to the place the line at the bottom is about: the way, the text or the goal. "
+              "F8 goes to the next one.",
+              "Geht zu der Stelle, um die es in der Zeile unten geht: zum Weg, zum Text oder zum Ziel. "
+              "F8 geht zur nächsten."}},
         Help{kListAll,
              kListAll,
              {"The list", "Die Liste"},
-             {"Shows everything that is wrong or missing at once. F7 does the same.",
-              "Zeigt alles auf einmal, was falsch ist oder fehlt. F7 tut dasselbe."}},
+             {"Shows everything that is wrong or missing at once. "
+              "F7 does the same.",
+              "Zeigt alles auf einmal, was falsch ist oder fehlt. "
+              "F7 tut dasselbe."}},
         Help{kUndo,
              kUndo,
              {"Undo", "Rückgängig"},
