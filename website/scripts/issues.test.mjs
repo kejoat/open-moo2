@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { faults, milestoneState, planState, rowState, withoutText } from '../src/lib/issue-rules.ts';
-import { problems } from './check-plans.mjs';
+import { feminineMods } from './check-i18n.mjs';
+import { problems, stale } from './check-plans.mjs';
 import { asText, convert, nextPage, readIssues, toList } from './issue-source.mjs';
 
 const NOW = '2026-12-24T12:00Z';
@@ -114,6 +115,25 @@ test('faults of the tables are found', () => {
 	for (const part of [/theme 'b'/, /text 'de'/, /two lines/, /left_out/, /list of numbers/]) assert.match(bad, part);
 	const rows = { groups: [{ rows: [{ n: 1, state: 'open', issue: 7 }] }], ideas: [{ n: 2, state: 'menu' }] };
 	assert.match(problems(table([]), rows).join('\n'), /row 1: has issue #7[^]*idea 2: the state 'menu'/);
+});
+
+test('finished work that still stands as open is named (#2522)', () => {
+	const table = (row, idea) => ({ reviewed: '2026-12-01', groups: [{ rows: [{ n: 1, state: 'part', ...row }] }], ideas: [{ n: 2, state: 'open', ...idea }] });
+	const fixes = [{ id: 'fix.x', state: 'switch', evidence: { ref: 'P1' } }];
+	const list = [issue(5, 'done'), issue(6), issue(7, 'dropped')];
+	const of = (row, idea, line = '', day = '2026-12-20') => stale(table(row, idea), fixes, line, list, day);
+	const menu = { state: 'menu' };
+	assert.match(of({}, {}).join(), /^comparison\.json, row 1 says 'part'.*fix\.x$/);
+	for (const row of [{ issue: 9 }, menu, { n: 3 }]) assert.deepEqual(of(row, {}), []);
+	assert.match(of(menu, {}, '', '2027-01-20').join(), /ideas 2: not looked at/);
+	for (const idea of [{ checked: '2027-01-10' }, { issue: 9 }, { state: 'have' }]) assert.deepEqual(of(menu, idea, '', '2027-01-20'), []);
+	assert.deepEqual(of(menu, {}, 'x\r\n| M1 | done (#5); open: a (#5, #6), b (#7) |'), ['docs/roadmap/README.md, line 2: closed, but named as open: #5, #7']);
+	assert.deepEqual(of(menu, {}, '| M1 | done (#5); open: a (#6) |'), []);
+});
+
+test('German texts say "der Mod" (#2522)', () => {
+	assert.deepEqual(feminineMods('Der Titel einer Mod\r\nund Eine Mod.'), ['1: einer Mod', '2: Eine Mod']);
+	assert.deepEqual(feminineMods('ein Mod, der Mod, dieser Mod, jeder Mod, einen Mod, die Mods, eine Mod-Liste'), []);
 });
 
 test('every text of the comparison page needs a German one', () => {

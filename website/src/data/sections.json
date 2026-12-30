@@ -45,8 +45,8 @@
     },
     {
       "slot": "md", "ring": 3,
-      "en": { "title": "Modding", "blurb": "Mods and scripting for the remake." },
-      "de": { "title": "Modding", "blurb": "Mods und Skripte für das Remake." },
+      "en": { "title": "Modding", "blurb": "Mods work already: see the page Mods in the player wiki. Pages for authors follow." },
+      "de": { "title": "Modding", "blurb": "Mods gehen schon: siehe die Seite Mods im Spieler-Wiki. Seiten für Autoren folgen." },
       "pages": []
     },
     {
