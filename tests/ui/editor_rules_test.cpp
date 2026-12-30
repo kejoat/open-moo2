@@ -593,9 +593,10 @@ TEST_CASE(
     "[ui][editor][rules]") {
     RulesDesk d({1280, 720});
     auto& work = *d.desk->work;
-    REQUIRE(
-        work.change_rules("e", "map", [](const editor::RuleEdit& e) { return e.add_event(editor::EventCard::message); })
-            .fault.en.empty());
+    for (const auto card : {editor::EventCard::message, editor::EventCard::money}) {
+        REQUIRE(work.change_rules("e", "map", [&](const editor::RuleEdit& e) { return e.add_event(card); })
+                    .fault.en.empty());
+    }
     d.take(d.short_of(1));
     // In the simple view.
     d.hit(kAddCondition);
@@ -612,17 +613,21 @@ TEST_CASE(
         return std::string{};
     };
     CHECK(d.rules()[1].simple);
-    CHECK(word("event").starts_with("the goal was reached: "));  // the only thing there is but the event itself
+    // The other event: the map's only goal wins it, so the page does not take that by itself (#2436).
+    CHECK_FALSE(word("event").starts_with("the goal was reached: "));
     CHECK(word("turns") == "5 turns");
     d.hit(d.field("5 turns"));
     d.hit(kLess);
     CHECK(word("turns") == "4 turns");
     d.hit(d.field(word("event")));
     CHECK(d.page->where().open == RulesPlace::Open::value);
-    CHECK(d.page->rows().size() == 1);
-    CHECK(d.page->rows().front().on);
-    d.take(word("event"));
+    REQUIRE(d.page->rows().size() == 2);
+    CHECK(d.page->rows()[0].on);
+    const std::string goal = d.page->rows()[1].text;
+    CHECK(goal.starts_with("the goal was reached: "));
+    d.take(goal);  // the author can
     CHECK(d.page->where().open == RulesPlace::Open::none);
+    CHECK(word("event") == goal);
     playable(d);
     // The talk only in the extended one.
     d.hit(kAddCondition);
