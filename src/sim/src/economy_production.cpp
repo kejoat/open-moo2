@@ -996,6 +996,15 @@ void Economy::apply_production(int c, bool spy_added) {
     }
     OPENMOO2_LOG_TRACE("sim", "colony {} of empire {}: item {} has {} of {} production", c, own, col.i16(c, cQueue0),
                        progress, cost);
+    // A finished settlement base still waits for its planet: the next one would be built over it and lost, so it waits
+    // with its production (#2474). Computer empires keep the original's way.
+    constexpr int kBaseReady = 0x136 + kColonyBaseBuilding;
+    if (r_.repeat_settlement_base && cost <= progress && q == kColonyBaseBuilding && col.u8(c, kBaseReady) != 0 &&
+        !is_ai(own)) {
+        OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: its next base waits for the one that is finished", c, own);
+        col.w16(c, cProgress, progress < 0x7FFF ? progress : 0x7FFF);
+        return;
+    }
     if (cost <= progress) {
         const int qs = col.i16(c, cQueue0);
         Message done = colony_message(ColonyNote::produced, planet_of(c)).w(4, qs);
