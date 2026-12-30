@@ -111,6 +111,7 @@
 {"theme": "mods", "issues": [159, 636], "en": "Scripts for mods and campaigns, in a sandbox for safety", "de": "Skripte für Mods und Kampagnen, zur Sicherheit in einem abgeschlossenen Raum"},
 {"theme": "mods", "issues": [160], "en": "Example mods and a guide in English and German", "de": "Beispiel-Mods und eine Anleitung auf Deutsch und Englisch"},
 {"theme": "mods", "issues": [1883, 2091, 2123], "en": "Your own music and sounds through mods", "de": "Eigene Musik und eigene Klänge durch Mods"},
+{"theme": "mods", "issues": [2490], "en": "Your own names for buildings, technologies and ships through mods", "de": "Eigene Namen für Gebäude, Technologien und Schiffe durch Mods"},
 {"theme": "mods", "issues": [310], "en": "More languages", "de": "Weitere Sprachen"},
 {"theme": "mods", "issues": [31], "en": "Tools for fans who want to look into the game's files", "de": "Werkzeuge für Fans, die in die Spieldateien schauen wollen"},
 {"theme": "import", "issues": [292], "en": "First start with an import screen, a Windows setup and a Linux package", "de": "Erster Start mit Importbildschirm, Windows-Installation und Linux-Paket"},
