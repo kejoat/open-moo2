@@ -44,6 +44,10 @@ const sim::TurnRules& all_rules() {
         REQUIRE(file.has_value());
         auto rules = sim::TurnRules::from_rule_file(*file);
         REQUIRE(rules.has_value());
+        // On in the Remake by default, and campaigns exist only there: a lucky event can finish the research of an
+        // empire that has chosen no field, and in the original that never ends (R140).
+        rules->events.fix_no_research_field = true;
+        rules->research.fix_chain_self_loop = true;
         return *rules;
     }();
     return r;
@@ -549,7 +553,9 @@ TEST_CASE("campaign research: allow brings back what was passed over, too, in a 
 TEST_CASE("campaign research: a rival does not wait for a start field that locks hold shut (#2502)",
           "[save][campaign][research]") {
     // The six fields a computer player finishes before all others. On a pre-warp map none of them is known yet.
-    constexpr std::array<int, 6> kFirst{0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39};
+    // Static, because the Windows compiler makes two tables of a local constexpr one inside a lambda: find() looks
+    // in the one and end() belongs to the other, so nothing is ever "not found" (#2592).
+    static constexpr std::array<int, 6> kFirst{0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39};
     constexpr int kRival = 1;
     int tried = 0;
     for (const int locked : kFirst) {
@@ -615,7 +621,8 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
             INFO("turn " << turn << " empire " << who << " researches field " << target << " with "
                          << game.game->players.i16(who, 0xAC) << " points a turn, "
                          << static_cast<std::int32_t>(game.game->players.u32(who, 0x1EB)) << " collected");
-            // It never stands still. One turn without a target is possible: what it researched came by trade.
+            // It never stands still. One turn without a target is possible: what it researched came by trade or by
+            // luck.
             int& idle = without_target[static_cast<std::size_t>(who - 1)];
             idle = target == 0 ? idle + 1 : 0;
             REQUIRE((turn < 5 || idle < 2));
@@ -833,7 +840,9 @@ TEST_CASE("campaign research: whole games with locks that come and go (#2502)", 
                 for (int k = 0; k < 6; ++k) {
                     const int t = 1 + draw(sim::kResearchApps - 1);
                     if (!sim::start_technology(t)) {
-                        map.lock(t, draw(3) != 0, draw(2) == 0 ? -1 : draw(5));
+                        const bool locked = draw(3) != 0;  // apart: compilers order the arguments of a call differently
+                        const int who = draw(2) == 0 ? -1 : draw(5);
+                        map.lock(t, locked, who);
                     }
                 }
                 std::vector<std::pair<int, int>> closed;  // empire, technology: locked and not known
