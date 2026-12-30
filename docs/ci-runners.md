@@ -40,7 +40,7 @@ builds of the branches (they stand still while a CI job runs there).
 
 | Job | Machine | Why |
 |---|---|---|
-| `linux-clang-sanitize` | Linux VM | the slowest: 25 to 62 min there, 81 to 132 on GitHub |
+| `linux-clang-sanitize` | Linux VM | the slowest: 25 to 62 min there, 81 to 132 on GitHub in one job; in three parts when `USE_SELF_HOSTED` is off ([below](#sanitizer-tests-in-three-parts)) |
 | `windows-debug` | Windows VM | 41 to 66 min there, 50 to 86 on GitHub |
 | `linux-gcc-debug`, `linux-gcc-release` | GitHub | 37 and 45 min there, beside the two above |
 | light jobs, macOS, packages, branch builds, filling the cache | GitHub | nobody waits for them, or many run side by side |
@@ -87,6 +87,21 @@ No test may depend on how fast the machine is: up to 18 run side by side, and a 
 
 The Windows job builds with 16 compilers (`CMAKE_BUILD_PARALLEL_LEVEL`, was 10): one job of ours runs there at a time, and one compiler
 takes 0.25 GB, the largest seen 0.53 GB, with 24 GB free during a run. The Linux machine has its own setting.
+
+## Sanitizer tests in three parts
+
+On GitHub's machines (4 cores) the tests of `linux-clang-sanitize` take about 100 minutes in one job. There they run in three jobs side
+by side (#2496): part k takes every third test by its number (`ctest -I k,,3`). It holds for `build-branch.yml` and, when
+`USE_SELF_HOSTED` is off, for `ci.yml`. On our own machine it stays one job, because parts would share its cores.
+
+- **None is left out and none runs twice.** Every part writes down the names in the result file of ctest and the whole list of tests of
+  its build (`scripts/ci/test_parts.py record`). The job "every test once" (`compare`) is red when a part or its list is missing or
+  empty, when the parts differ in their commit or their list, or when the names of all parts together are not that list. The gate
+  of `ci.yml` needs it.
+- **Every part builds for itself.** Handing on one build would save machine time, which costs nothing, but nobody would be done sooner.
+- **Every third is even enough.** With the times of three runs of 2026-12-29 and 30 the slowest part takes 38 to 48 minutes; a choice by the listed
+  costs would take 38 to 42. No test needs another one before it (no `DEPENDS`, no fixtures); keep it so.
+- One job, as before, when only some tests are wanted (`tests`) or none.
 
 ## Switch on / off
 
@@ -150,7 +165,8 @@ of CI, holds nothing up and does not replace the run of an integration batch.
 - **Costs:** standard runners are
   [free of charge in public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read
   2026-12-27); larger ones are billed, never use them. The jobs are skipped in forks and when the repository is private.
-- **Limits:** 20 jobs at the same time for the whole account, CI included; 6 hours for a job.
+- **Limits:** 20 jobs at the same time for the whole account, CI included; 6 hours for a job. `linux-clang-sanitize` with all its tests
+  takes three of them.
 
 ## macOS: only whether it compiles
 
