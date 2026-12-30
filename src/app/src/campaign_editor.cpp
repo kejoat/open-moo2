@@ -113,9 +113,11 @@ Expected<editor::GalaxyFacts, editor::Words> look_at_galaxy(const Options& optio
             }
             return std::string{};
         });
-    if (!fault.empty() || !found) {
-        return Unexpected<editor::Words>{{std::format("The galaxy of this map cannot be made: {}", fault),
-                                          std::format("Die Galaxie dieser Karte lässt sich nicht machen: {}", fault)}};
+    if (!fault.empty() || !found) {  // the cause has one language only, often that of the programmers
+        OPENMOO2_LOG_WARN("app", "campaign editor: the galaxy of a map cannot be made: {}", log::untrusted(fault, 200));
+        return Unexpected<editor::Words>{
+            {"The galaxy of this map cannot be made. The log file of the program says why.",
+             "Die Galaxie dieser Karte lässt sich nicht machen. Warum, steht in der Protokolldatei des Programms."}};
     }
     return std::move(*found);
 }
