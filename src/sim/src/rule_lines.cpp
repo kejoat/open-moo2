@@ -229,6 +229,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Drei Arten wandernder Monster bleiben länger und ziehen weiter: mehr Gefahr."},
     {"fix.events.monster_news", "The news reports every attack, every defeat and every departure of a monster.",
      "Die Nachrichten melden jeden Angriff, jede Niederlage und jeden Abzug eines Monsters."},
+    {"fix.events.new_owner", "Plague, comet and population boom go to whoever conquers the colony.",
+     "Seuche, Komet und Bevölkerungsboom gehen auf den über, der die Kolonie erobert."},
     {"fix.events.no_research_field", "Random events about research only come to an empire that is researching a field.",
      "Zufallsereignisse zur Forschung treffen nur ein Reich, das ein Gebiet erforscht."},
     {"fix.events.pirate_loot", "Pirates always take 30 to 50 % of your money, also when you are very rich.",
