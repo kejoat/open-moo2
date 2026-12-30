@@ -4,6 +4,7 @@
 
 The paths are found in the tests themselves: every piece of text that begins with docs or examples, with the pieces that a "/" puts behind it."""
 import ast
+import functools
 import re
 import subprocess
 import sys
@@ -15,66 +16,117 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import documents  # noqa: E402
 
-TOP = r"/?(?:docs|examples)(?=/|\Z)"  # how a path into these folders begins
+TOP = re.compile(r"(?:^|/)((?:docs|examples)(?:/[^:]*)?)$")  # a text that is a path into these folders, whatever stands before them
+WORDS = re.compile(r"[\w./+-]+")
 CPP = re.compile(r'R"(?P<mark>[^(\s]*)\((?P<raw>.*?)\)(?P=mark)"|"(?P<text>(?:\\.|[^"\\\n])*)"|\'(?:\\.|[^\'\\\n])\'|//[^\n]*|/\*.*?\*/', re.S)
 NEXT = re.compile(r'\s*/\s*"((?:\\.|[^"\\\n])*)"')
-VARIABLE = re.compile(r"\s*/\s*[A-Za-z_]\w*")
+VARIABLE = re.compile(r"\s*/\s*([A-Za-z_]\w*)")
 
 
 def without_comments(source: str) -> str:
     return CPP.sub(lambda m: "" if m[0].startswith(("//", "/*")) else m[0], source)
 
 
+def document_in(text: str) -> str | None:
+    """The document that one piece of text names, or None. '?' at the end = it cannot be told which files are meant."""
+    if not any(x in text for x in ("docs", "examples", ".md")):
+        return None
+    text = text.strip("/")
+    if (ROOT / text).is_file() and (text.endswith(".md") or TOP.search(text)):
+        return text
+    if re.search(r"\s", text):
+        return None  # a sentence
+    top = TOP.search(text)
+    if top and WORDS.fullmatch(top[1]):
+        return top[1]
+    if re.search(r"[{%*$]", text) and (top or text.endswith(".md")):
+        return text + "?"  # put together when the program runs
+    if text.endswith(".md") and "/" in text and WORDS.fullmatch(text) and (ROOT / text).parent.is_dir():
+        return text  # a page beside other files of ours, not there yet or not any more
+    return None
+
+
+def names_in_the_loop(code: str, at: int, name: str) -> list[str] | None:
+    """The texts that a loop before this place gives to the variable: for (... name ... : {"a", "b"}). None = there is no such loop."""
+    loops = [m for m in re.finditer(rf"\bfor\s*\([^;{{}}]*\b{name}\b[^;{{}}]*:\s*(?=\{{)", code[:at])]
+    if not loops:
+        return None
+    depth, start = 0, loops[-1].end()
+    for m in re.finditer(r'"(?:\\.|[^"\\\n])*"|[{}]', code[start:]):
+        depth += {"{": 1, "}": -1}.get(m[0], 0)
+        if not depth:
+            return re.findall(r'"((?:\\.|[^"\\\n])*)"', code[start:start + m.end()])
+    return None
+
+
 def paths_in_cpp(source: str) -> set[str]:
-    """The documents a C++ file names. '?' at the end = it cannot be told which files below that are meant."""
+    """The documents a C++ file names, with the pieces that a "/" puts behind them."""
     code, found = without_comments(source), set()
     texts = [(m, m["text"] if m["text"] is not None else m["raw"]) for m in CPP.finditer(code) if m["text"] is not None or m["raw"] is not None]
 
-    def follow(path: str, at: int) -> tuple[str, int]:
+    def follow(path: str, at: int) -> None:
+        """Adds the path that begins here."""
         while m := NEXT.match(code, at):
             path, at = f"{path}/{m[1].strip('/')}", m.end()
-        return path, at
-
-    def add(path: str, at: int) -> None:
         if path not in ("docs", "examples"):
             found.add(path)
-            return
-        # Only the top folder: it has a name, and the rest of the path stands where that name is used.
-        named = re.search(r"(\w+)\s*(?:=|\{)[^;=]*\Z", code[:at])
-        uses = [follow(path, m.end()) for m in re.finditer(rf"(?<![\w\"/.]){named[1]}(?=\s*/)", code)] if named else []
-        for deeper, end in uses:
-            if deeper != path:
-                found.add(deeper)
-            elif VARIABLE.match(code, end):  # a list of names: those that are files there
-                files = {f"{path}/{x}" for _, x in texts if x and re.fullmatch(r"[\w./-]+", x) and (ROOT / path / x).is_file()}
-                found.update(files or {path + "/?"})
-        if not uses:
-            found.add(path + "/?")
+        elif m := VARIABLE.match(code, at):
+            files = [x for x in names_in_the_loop(code, at, m[1]) or [] if "." in x]
+            found.update({f"{path}/{x}" if (ROOT / path / x).is_file() else f"{path}/{x}?" for x in files} or {path + "/?"})
+        else:
+            # Only the top folder: it has a name, and every place with that name says what is read.
+            named = re.search(r"(\w+)\s*(?:=|\{)[^;=]*\Z", code[:at])
+            uses = [m for m in re.finditer(rf'(?<![\w"/.>:]){named[1]}\b(?!\s*(?:=[^=]|\{{))', code[at:])] if named else []
+            if not uses:
+                found.add(path + "/?")
+            for m in uses:
+                if re.match(r"\s*/", code[at + m.end():]):
+                    follow(path, at + m.end())
+                else:
+                    found.add(path + "/?")
 
     end = -1
     for m, text in texts:
-        if m.start() < end or not re.match(TOP, text):
+        path = document_in(text) if m.start() >= end else None
+        if path is None:
             continue
-        if not re.fullmatch(r"[\w./-]+", text):
-            if re.search(r"[{%*]", text):  # put together at run time; any other sign = a sentence that names a document
-                found.add(text.strip("/") + "?")
-            continue
-        path, end = follow(text.strip("/"), m.end())
-        add(path, end)
+        if path in ("docs", "examples") or TOP.fullmatch(path) and not path.endswith((".md", "?")):
+            chain = m.end()
+            while n := NEXT.match(code, chain):
+                chain = n.end()
+            end = chain
+            follow(path, m.end())
+        elif not re.search(r"\)\s*/\s*$", code[:m.start()]) or "/" in path:  # folder() / "README.md" is another file than ours
+            found.add(path)
     return found
 
 
 def paths_in_python(source: str) -> set[str]:
     """The same for a Python file; a path put together with "/" is not followed but told as '?'."""
-    texts = {n.value for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.match(TOP, n.value)}
-    return {x.strip("/") + ("/?" if x.strip("/") in ("docs", "examples") else "") for x in texts if re.fullmatch(r"[\w./-]+", x)}
+    tree, found = ast.parse(source), set()
+    sentences = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}  # docstrings
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (str, bytes)) and id(n) not in sentences:
+            path = document_in(n.value if isinstance(n.value, str) else n.value.decode("utf-8", "replace"))
+            if path:
+                found.add(path + "/?" if path in ("docs", "examples") else path)
+    return found
 
 
 def paths_in_cmake(source: str) -> set[str]:
-    code = re.sub(r"#[^\n]*", "", source)
-    return {m[1].rstrip("/") for m in re.finditer(r'(?<![\w-])((?:docs|examples)/[\w./-]*)', code)}
+    found = set()
+    for word in re.findall(r"""[^\s"'();]+""", re.sub(r"#[^\n]*", "", source)):
+        path = document_in(re.sub(r"^\$\{(?:PROJECT|CMAKE)_SOURCE_DIR\}/", "", word)) if "/" in word or word.endswith(".md") else None
+        if path:
+            found.add(path + "/?" if path in ("docs", "examples") else path)
+    return found
 
 
+# The recipe of the packages only copies these; no test of the game reads them, and the Python tests look after what they say.
+SHIPPED = {"cmake/OpenMOO2Install.cmake": {"COMMERCIAL.md", "THIRD_PARTY_NOTICES.md"}}
+
+
+@functools.cache
 def read_by_the_tests() -> dict[str, list[str]]:
     """Every document that the build or a test of the game names -> the files that name it."""
     found: dict[str, list[str]] = {}
@@ -90,13 +142,14 @@ def read_by_the_tests() -> dict[str, list[str]]:
     cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
     started = {ROOT / x for x in re.findall(r"(?:scripts|original/tools)/[\w/]+\.py", cmake)} | {ROOT / "scripts/ci" / x for x in re.findall(r"-p (test_\w+\.py)", cmake)}
     # Of test_packaging.py ctest runs one class only, which reads the build script (test_tested_before.py watches over that).
-    for f in [*(f for f in tests if f.suffix == ".py"), *(started - {ROOT / "scripts/ci/test_packaging.py"})]:
+    compared = (ROOT / "original/tools/turncmp").glob("*.py")  # what the comparison with the original starts for recorded games
+    for f in [*(f for f in tests if f.suffix == ".py"), *(started - {ROOT / "scripts/ci/test_packaging.py"}), *compared]:
         note(f, paths_in_python(f.read_text(encoding="utf-8")))
     recipes = [ROOT / "CMakeLists.txt", *(f for d in ("cmake", "src", "tests") for f in (ROOT / d).rglob("*") if f.name == "CMakeLists.txt" or f.suffix == ".cmake")]
     for f in recipes:
         if "vcpkg-ports" in f.parts:  # recipes for libraries of others: a docs/ there is the library's own
             continue
-        note(f, paths_in_cmake(f.read_text(encoding="utf-8", errors="replace")))
+        note(f, paths_in_cmake(f.read_text(encoding="utf-8", errors="replace")) - SHIPPED.get(f.relative_to(ROOT).as_posix(), set()))
     return found
 
 
@@ -121,7 +174,9 @@ class List(unittest.TestCase):
     def test_ci_starts_for_the_same_files(self):
         """ci.yml cannot read a file for its paths; so they are written there again and compared here, for every file we have."""
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        patterns = re.findall(r'^      - "([^"]+)"$', text.partition("    paths:\n")[2].partition("  workflow_dispatch:")[0], re.M)
+        lines = [x for x in text.partition("    paths:\n")[2].partition("  workflow_dispatch:")[0].splitlines() if not x.strip().startswith("#")]
+        self.assertEqual([], [x for x in lines if not re.fullmatch(r'      - "[^"]+"', x)], "write every path as '      - \"path\"' without a remark behind it")
+        patterns = [x[9:-1] for x in lines]
         self.assertEqual("**", patterns[0])
         self.assertEqual([x + "**" if x.endswith("/") else x for x in documents.tested()], [x for x in patterns[1:] if not x.startswith("!")])
 
@@ -149,10 +204,18 @@ class Finder(unittest.TestCase):
                 ('std::ifstream in(DIR "/docs/a.md");', {"docs/a.md"}),
                 ('const auto docs = fs::path{DIR} / "docs";\nread(docs / "design" / "x" / "y");\nread(docs / "b.md");', {"docs/design/x/y", "docs/b.md"}),
                 ('const auto docs = root / "docs";\nfor (auto n : {"campaign-first.md", "de"}) { read(docs / n); }', {"docs/campaign-first.md"}),
-                ('const auto docs = root / "docs";\nfor (auto n : {"nothing.md"}) { read(docs / n); }', {"docs/?"}),
+                ('const auto docs = root / "docs";\nfor (auto n : {"nothing.md"}) { read(docs / n); }', {"docs/nothing.md?"}),
                 ('const auto docs = root / "docs";\nread("docs/design/x");\nread(docs / "b.md");', {"docs/design/x", "docs/b.md"}),
                 ('walk(root / "docs");', {"docs/?"}),
+                ('const auto docs = root / "docs";\nread(docs / "b.md");\nwalk(docs);', {"docs/b.md", "docs/?"}),
+                ('const auto docs = root / "docs";\nread(docs / "b.md");\nread_page(docs, "design/new.md");', {"docs/b.md", "docs/?"}),
+                ('const auto docs = root / "docs";\nfor (auto n : {"campaign-first.md", "gone.md"}) { read(docs / n); }', {"docs/campaign-first.md", "docs/gone.md?"}),
+                ('void f(const char* n) { read(root / "docs" / n); }', {"docs/?"}),
                 ('format("docs/{}.md", x)', {"docs/{}.md?"}),
+                ('format("{}/docs/design/new.md", DIR)', {"docs/design/new.md"}),
+                ('open("../docs/design/new+old.md")', {"docs/design/new+old.md"}),
+                ('read(DIR "/THIRD_PARTY_NOTICES.md"); read("tests/campaign/notes.md");', {"THIRD_PARTY_NOTICES.md", "tests/campaign/notes.md"}),
+                ('read(tools_docs() / "README.md"); write("no/folder/of/ours.md"); write("notes.md");', set()),
                 ('R"(docs/raw.md)"', {"docs/raw.md"}),
                 ('// see "docs/a.md"\n/* "docs/b.md" */ int x; // docs/c.md', set()),
                 ('CHECK(has(text, "docs/design/replay.md).\\n"));', set()),
@@ -163,7 +226,9 @@ class Finder(unittest.TestCase):
 
     def test_python_and_cmake(self):
         self.assertEqual({"docs/a.md", "docs/?"}, paths_in_python('"""docs/no.md is named."""\nread(ROOT / "docs/a.md")\nread(ROOT / "docs" / "b.md")\n'))
+        self.assertEqual({"docs/x", "docs/**/*.md?", "docs/b", "*.md?"}, paths_in_python('a("../docs/x")\nglob("docs/**/*.md")\nc(b"docs/b")\nrglob("*.md")\n'))
         self.assertEqual({"docs/a.md"}, paths_in_cmake('# docs/no.md\nset(X "${PROJECT_SOURCE_DIR}/docs/a.md")\n'))
+        self.assertEqual({"docs/?", "${DOCS}/design/new.md?"}, paths_in_cmake('set(DOCS "${PROJECT_SOURCE_DIR}/docs")\nfile(READ "${DOCS}/design/new.md" X)\n'))
 
 
 class Documents(unittest.TestCase):

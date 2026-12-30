@@ -40,7 +40,9 @@ there), and removes the scratch folder at the end.
 
 `ran N, passed N, failed N, skipped N`, one line per run, every failure with its first lines and then every red check of
 that test with its case, for each run by itself (at most 500), and every skip with its
-reason. A test counts as ran when at least one run executed it; a skip in one run (the test needs other variables) is
+reason. The parts of a test (sections) stand under names of their own, `test/part`. When a run ends without a result (a crash, the time limit), the red checks
+until then stand below its `PROBLEM`. Whenever not every red check is known, the report says so.
+A test counts as ran when at least one run executed it; a skip in one run (the test needs other variables) is
 covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, a test skipped that
 is not on the table's `allowed_skips` (each with a reason), or a reference has fewer cases than noted (below); 2 setup
 error (no test program, a reference missing, bad arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
