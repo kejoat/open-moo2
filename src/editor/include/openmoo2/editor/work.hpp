@@ -28,12 +28,15 @@
 #include "openmoo2/editor/show_me.hpp"
 #include "openmoo2/editor/storage.hpp"
 #include "openmoo2/editor/story.hpp"
+#include "openmoo2/editor/text_table.hpp"
 
 namespace openmoo2::editor {
 
 // Where the campaigns made here lie, and their older states, in the player's folder of campaigns.
 [[nodiscard]] std::filesystem::path work_folder(const std::filesystem::path& campaigns);
 [[nodiscard]] std::filesystem::path copies_folder(const std::filesystem::path& campaigns);
+// Where the tables of their texts lie that somebody else translates (text_table.hpp).
+[[nodiscard]] std::filesystem::path tables_folder(const std::filesystem::path& campaigns);
 
 class Work {
 public:
@@ -130,6 +133,23 @@ public:
     // The mistakes of a map, its worst first.
     [[nodiscard]] std::vector<Point> points_of_map(std::string_view station) const;
 
+    // ---- two languages (text_table.hpp) ----
+    [[nodiscard]] TextTable text_table(std::string_view other = {}) const {
+        return read_text_table(document_, chart_, other);
+    }
+    Did begin_language(std::string step, std::string_view language);
+    // What stands in a text while it is typed, in the main language and in another one. An empty one gets back what it
+    // said, and in another language it is no version any more.
+    std::string type_row(std::string step, const TextRow& row, const std::string& words);
+    std::string type_translation(std::string step, const std::string& key, std::string_view language,
+                                 const std::string& words);
+    // The file with the table of this campaign; empty = it was never saved.
+    [[nodiscard]] std::filesystem::path table_path() const;
+    // Writes the table; what somebody else has put into the file is kept beside it. The error: why it cannot be.
+    [[nodiscard]] Expected<std::filesystem::path, Words> write_table(std::string_view other, bool german);
+    // Takes what the file has, as one step.
+    [[nodiscard]] Expected<TableTaken, Words> take_table(std::string step);
+
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
     // why nothing was changed, empty = done.
@@ -219,6 +239,8 @@ private:
     bool words_typed_ = false;                        // the words before or after that map were typed
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
+    Path translated_{};                               // the text of another language that is typed
+    std::vector<std::uint8_t> table_{};               // the file of the table as this program knows it
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;

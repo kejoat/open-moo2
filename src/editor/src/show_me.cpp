@@ -180,6 +180,9 @@ Target target_of(const Document& document, const Chart& chart, const Guided& gui
     if (point.way && find_way(chart, *point.way) != nullptr) {
         return {.where = Where::way, .station = point.way->station, .number = point.way->way};
     }
+    if (!point.language.empty()) {
+        return {.where = Where::texts, .member = point.language};
+    }
     Target out;
     // The words of another language are wrong: the field of the main one is right, and its text would be changed.
     const bool other =
