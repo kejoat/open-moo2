@@ -242,6 +242,10 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
     line->since = line->second = now_;
     line->channel = std::make_unique<net::Channel>(
         std::move(connection), [self = line.get()](std::uint8_t kind) { return self->room(kind); }, now_);
+    if (closed_) {
+        line->channel->end(Ended::left);  // he hears at once that there is no game any more
+        return;
+    }
     if (at_the_door >= kMostAtTheDoor) {
         // The one who has waited longest without a right first word goes, so there is always a way in for a guest who
         // comes back.
@@ -528,7 +532,7 @@ void NetHost::send_waiting(Line& line, Millis now) {
 }
 
 void NetHost::close() {
-    next_ = {};
+    closed_ = true;
     do_not_wait();
     for (const auto& line : lines_) {
         line->channel->end(Ended::left);
