@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built** (#620, #621, #1778, #1814, #2103, #2488; sections 18 to 27 say what works and
+Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2502, #465; sections 18 to 28 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -955,8 +955,8 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
 - **Money** comes on top of what a new game gives. Percentage first, then `max`, then `at_least`. Debts count as nothing.
 - **Technologies:** the cost is that of the research field. What no branch leads to has none and is above every limit. They are given from the cheapest to the dearest, as they would be researched, so that a field of which nothing is left
   opens the next one. What the settings of the new map leave out of the game (`left_out_of_game()`: the way to the invaders, what only battles by hand need) is not brought and stays in the bag.
-- **The progress of the research** (S192) comes with the technologies unless the author writes `"progress": "reset"`: the order `bring_field` finishes a field that is open, branch by branch from its beginning, up to the first one that is not in the bag or too dear;
-  there research goes on. The endless levels at the end of a branch have their number, each with its own price. They are given before the technologies. The six fields that give all their technologies are finished whenever they come, for nothing of them is left. Collected points stay behind.
+- **The progress of the research** (S192) comes with the technologies unless the author writes `"progress": "reset"`: the order `bring_field` finishes a field that is open, branch by branch from its beginning, up to the first one that is too dear;
+  there research goes on. A field that did not come stays open, and those behind it that did come are finished all the same (`hold` of the order): on the map before, a lock may have held it shut while research went on behind it. The endless levels at the end of a branch have their number, each with its own price. They are given before the technologies. The six fields that give all their technologies are finished whenever they come, for nothing of them is left. Collected points stay behind.
   An empire that gets every technology of a field has it finished only when all that is on offer there comes; else it could never research what the map before did not have.
 - **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
   offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
@@ -977,7 +977,7 @@ such a campaign with a sentence.
 **Decided (S192, 2026-12-30):** the author decides whether research is endless or ends at a point, which technologies are locked, also by the course of the story, what is known or unknown at the start of a map, and whether the progress of the map before is
 kept (section 26). For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 14. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json).
 
-**One kind of lock.** No endless levels and a highest cost are nothing but many locks: `limit_research` locks what costs too much and the technologies of the eight endless fields, `lock_technology` a single one or frees it, `take_technology` makes an empire
+**One kind of lock.** No endless levels and a highest cost are nothing but many locks: `limit_research` locks what costs too much (an endless field by the price of its first level, so later levels stay open) and, without endless levels, the technologies of the eight endless fields, `lock_technology` a single one or frees it, `take_technology` makes an empire
 forget one. All three are orders of the campaign (`sim/campaign_orders`), and events give them as `allow` and `forbid`. `campaign/research` gives those of the start: first of all the locks, then what comes along, then `lacks` and `knows` of each empire, then `at_start`.
 
 **Where a lock lives.** In the marks of the player table (`sim/campaign_marks.hpp`), behind those of the treaties: 16 for each empire, a bit for each technology that is locked, a bit for each of them that was on offer before, and one mark that says that
@@ -991,12 +991,14 @@ something was noted at all. So the locks go with the table through every part of
 | the state "on offer" of a technology | taken away, so neither the window nor a computer player can choose it |
 | `Research::reveal_app` | never draws a locked one for a race that cannot choose |
 | the event that gives a weapon or a shield | leaves it out |
+| a captured ship that is scrapped | teaches nothing locked; the draws of an ordinary game are the same |
+| the first choice of a computer player | it finishes six fields before all others; one of them that locks hold shut is not waited for |
 | the last choice of a computer player, an endless level | only those that are open; with none its people do other work (as when everything is known) |
 
 `give_technology` and `knows` go past the locks on purpose: one empire can have what nobody else gets.
 
 **The branches.** The original knows a branch as a chain: a field is finished, the next one opens. With locks `settle_branch()` works out the state of the whole branch each time something in it changes: finished fields stay finished; the first one with something on offer is
-open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open.
+open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open. What the empire once passed over there stays passed over, and the tree says so (`never_offered()` tells it from what its race never gets).
 
 **In the tree** (`sim/tech_tree`, `app/encyclopedia`): the sign `*`, which is itself in the fonts of every language, and the word "locked" in the legend, only where something is locked. A player who hides future technology sees no name of it:
 there the "..." of a branch has the sign when locks alone hold it (`held_by_locks`).
