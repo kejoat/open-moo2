@@ -580,6 +580,10 @@ void EditorScreen::text_is_another() {
 void EditorScreen::tell(std::string text) {
     note_ = std::move(text);
     note_ticks_ = note_.empty() ? 0 : kNoteTicks;
+    // A message stands in the place of the line's buttons, whatever has brought it: a key such as Ctrl+Z, too.
+    if (!note_.empty() && place_->focus == kRepair) {
+        keep_in_sight();
+    }
 }
 
 void EditorScreen::change(Bilingual step, editor::Plan to, std::string of_places) {
