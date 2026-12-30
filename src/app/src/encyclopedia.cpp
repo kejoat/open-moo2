@@ -958,9 +958,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
                     OPENMOO2_LOG_DEBUG("app", "encyclopedia: the picture stays still: {}", picture.error());
                     return nullptr;
                 }
-                return std::move(*picture);
+                return (*picture)->turns ? std::move(*picture) : nullptr;
             },
-            [&session] { return session.options.animations; });
+            [&session] { return session.options.animations && !session.comforts.book_still; });
     };
     auto tree = [&session, now, dress, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.

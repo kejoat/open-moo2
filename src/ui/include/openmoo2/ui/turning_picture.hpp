@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -17,19 +18,30 @@
 namespace openmoo2::ui {
 
 struct TurningPicture {
-    std::vector<PixelImage> frames{};  // all of one size, so that nothing jumps while it turns
+    std::vector<PixelImage> frames{};  // all of one size, so that nothing jumps while it turns; none is disturbed
     formats::PalettePart palette{};    // from colour kTurningColours on
+    bool turns = true;                 // false: without the disturbance nothing moves in it
+
+    // One round goes through the frames and back, so that every step leads to a neighbour.
+    [[nodiscard]] std::size_t round() const noexcept { return frames.size() < 2 ? 1 : 2 * frames.size() - 2; }
+    [[nodiscard]] std::size_t frame_at(std::size_t step) const noexcept {
+        const std::size_t at = step % round();
+        return at < frames.size() ? at : round() - at;
+    }
 };
+// The original's round is a whole turn of 30 frames, and its first half is disturbed like a hologram: stripes, noise
+// and jumps of brightness. The encyclopedia leaves that half out (S190); the scene keeps it.
+inline constexpr std::size_t kDisturbedFrames = 15;
 inline constexpr std::uint16_t kTurningColours = 192;  // here the still pictures have theirs, too
-inline constexpr std::size_t kStillFrame = 18;         // the original's picture while the animations are off
 
 // The picture of technology `app`; nothing of its archive stays in memory. The error names the archive.
 [[nodiscard]] Expected<std::shared_ptr<const TurningPicture>, std::string> load_turning_picture(Assets& assets,
                                                                                                 int app);
-// Makes the pictures out of the frames of an archive: cuts them to what is seen in any of them, moves their colours.
-// Five pictures also use colours outside their own part; `scene` has these as the original's scene shows them.
+// Makes the pictures out of the frames of an archive: leaves out the disturbed ones at the beginning, cuts the others
+// to what is seen in any of them, moves their colours. Five pictures also use colours outside their own part; `scene`
+// has these as the original's scene shows them.
 [[nodiscard]] Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_picture(
-    const std::vector<std::shared_ptr<const render::Sprite>>& frames, const formats::PalettePart& palette,
+    std::span<const std::shared_ptr<const render::Sprite>> frames, const formats::PalettePart& palette,
     const formats::PalettePart& scene = {});
 
 // The original's clock of 18.2 passes a second, from a screen clock of 60: true when a pass is due.
