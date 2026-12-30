@@ -30,6 +30,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
@@ -76,7 +77,8 @@ const std::vector<std::string>& switches() {
                                                "fix.ui.system_question_side",
                                                "fix.ui.trip_report",
                                                "fix.leaders.discovery_first",
-                                               "opt.research.keep_surplus"};
+                                               "opt.research.keep_surplus",
+                                               "opt.colony.repeat_settlement_base"};
     return kIds;
 }
 
@@ -198,6 +200,30 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"fix.ui.trip_report", [](app::Session& g) { return app::trip_report_fixed(g); }},
          {"fix.leaders.discovery_first", [](app::Session& g) { return app::heroes_join_first(g); }},
          {"opt.research.keep_surplus", [](app::Session& g) { return app::surplus_kept(g); }}});
+}
+
+TEST_CASE("switches of screens: the notice about a full colony table names the build list that waits (#2474)",
+          "[app][rules]") {
+    constexpr std::size_t kQueue = 0x115, kBaseReady = 0x136 + sim::kColonyBaseBuilding;
+    app::Session s = made_up_game();
+    const std::uint16_t colony = own_colony(s);
+    // A finished settlement base waits, and `next` is the first item of the list.
+    const auto base_and = [&s, colony](int next) {
+        auto game = std::make_shared<save::SaveFile>(*s.save);
+        auto& raw = game->colonies[colony].raw;
+        raw[kBaseReady] = 1;
+        raw[kQueue] = static_cast<std::uint8_t>(next);
+        raw[kQueue + 1] = 0;
+        s.save = std::move(game);
+    };
+    const std::uint8_t star = s.save->planets[s.save->colonies[colony].planet].star;
+    base_and(sim::kColonyBaseBuilding);
+    check_each(s, {{"opt.colony.repeat_settlement_base",
+                    [star](app::Session& g) { return app::list_waits_with_base(g, star); }}});
+    choose(s, {"opt.colony.repeat_settlement_base"});
+    CHECK_FALSE(app::list_waits_with_base(s, static_cast<std::uint8_t>(star == 0 ? 1 : 0)));
+    base_and(7);  // another building: the list goes on
+    CHECK_FALSE(app::list_waits_with_base(s, star));
 }
 
 TEST_CASE("switches of screens: a new game's choices, and the two that the build screen asks together",
