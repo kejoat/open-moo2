@@ -74,6 +74,9 @@ public:
     [[nodiscard]] const std::vector<Point>& points() const noexcept { return points_; }
     // How many more the reader has found: a list tells fifty mistakes and fifty warnings.
     [[nodiscard]] std::size_t untold() const noexcept { return untold_; }
+    // Whether the reader has stopped before it was through: it looks at the ways and names once every part can be
+    // read, and at the texts once those are right.
+    [[nodiscard]] bool more_behind() const noexcept { return more_behind_; }
     // Where the author changes what a point is about.
     [[nodiscard]] Target target_of(const Point& point) const;
     // Whether plan() is that of a map: without one the pages of the guide have nothing to show.
@@ -209,6 +212,7 @@ private:
     std::vector<Plan> plans_{};  // of all maps the guide can show
     std::vector<Point> points_{};
     std::size_t untold_ = 0;
+    bool more_behind_ = false;
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
     bool naming_ = false;                             // the name of a star is being typed on that map

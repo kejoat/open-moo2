@@ -258,6 +258,8 @@ std::string CheckScreen::status() const {
     if (const std::size_t more = work().untold(); more > 0) {
         out += std::format(" {} {}", more,
                            say({"more come up when these are gone.", "weitere kommen dran, wenn diese weg sind."}));
+    } else if (work().more_behind()) {
+        out += say({" More may come up after that.", " Danach kann noch mehr auftauchen."});
     }
     return out;
 }
