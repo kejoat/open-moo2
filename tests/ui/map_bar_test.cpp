@@ -286,8 +286,10 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
         REQUIRE(s.plate);
         CHECK(s.area.y == ui::kBarButtonTop + l.extra_rows());
         CHECK(s.plate->size.w == s.area.w);
-        // From joint to joint in every row, and the dark line of a joint alone between two buttons. Behind the last
+        // From joint to joint in every row, and only the few dark dots of a joint between two buttons. Behind the last
         // one of the left side ZOOM stands.
+        std::int32_t top_first = 0;
+        std::int32_t top_last = 0;
         for (std::int32_t y = 0; y < s.area.h; ++y) {
             const auto inside = [&](const MapLayout::BarShape& b, std::int32_t x) {
                 return x >= b.area.x && x < b.area.x + b.area.w &&
@@ -301,11 +303,23 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
             while (first < last && !inside(s, first)) {
                 ++first;
             }
-            CHECK(last - first + 1 >= 68);
+            CAPTURE(k, y, first, last);
+            CHECK(last - first + 1 >= 66);
             if (k > 0 && k != count / 2) {
-                CAPTURE(k, y, first);
-                CHECK_FALSE(inside(shapes[k - 1], first - 1));
-                CHECK(inside(shapes[k - 1], first - 2));
+                std::int32_t joint = 0;
+                while (joint < 9 && !inside(shapes[k - 1], first - 1 - joint)) {
+                    ++joint;
+                }
+                CHECK(joint >= 1);
+                CHECK(joint <= (y == 0 ? 5 : 4));
+            }
+            // The upper corners are round (#2513): the first row is shorter than the second at both ends.
+            if (y == 0) {
+                top_first = first;
+                top_last = last;
+            } else if (y == 1) {
+                CHECK(top_first > first);
+                CHECK(top_last < last);
             }
         }
     }
@@ -324,6 +338,18 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
         CHECK(field.w < part.area.w);
     }
     CHECK(lit == (l.long_bar ? 4 : 2));  // FLEETS and INFO, DESIGN and CODEX: what this map has
+}
+
+// The word stands in the columns 258 to 300 of the painted frame, measured in the picture (#2513).
+TEST_CASE("map: the light of GAME reaches as far to the left of the word as to the right", "[ui][galaxy][mark]") {
+    const render::Size canvas = GENERATE(render::Size{640, 480}, render::Size{1280, 540}, render::Size{1708, 720});
+    CAPTURE(canvas.w);
+    const MapLayout l = MapLayout::for_canvas(canvas);
+    const render::Rect light = l.place(ui::kGameLight);
+    const render::Rect word = l.place({258, 8, 43, 10});
+    CHECK(word.x - light.x == light.x + light.w - word.x - word.w);
+    CHECK(word.x - light.x == 9);
+    CHECK(render::intersect(l.place(ui::kGameButton), light) == l.place(ui::kGameButton));
 }
 
 TEST_CASE("long bar: the words about the new buttons", "[ui][galaxy][map_bar]") {

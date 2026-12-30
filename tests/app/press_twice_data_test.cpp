@@ -1308,6 +1308,41 @@ render::Rect painted_button(const ui::Screen& top, const render::Framebuffer8& p
     return {};
 }
 
+// The light of a button of the map's bar ends where the painted button does (#2513): below the rail, whose dots are
+// darker than the rim, and at both ends before the dark dots of the joint.
+void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette& colours, const ui::LitPart& part) {
+    const auto light = [&](std::int32_t x, std::int32_t y) { return int{colours.at(plain.at({x, y})).g}; };
+    const render::Rect& a = part.area;
+    int rim = 0;
+    int rail = 0;
+    for (std::int32_t y = 0; y < a.h; ++y) {
+        const auto inside = [&](std::int32_t x) {
+            return part.keeps->bytes.at(static_cast<std::size_t>(y * a.w + x)) != 0;
+        };
+        std::int32_t first = 0;
+        std::int32_t last = a.w - 1;
+        while (first < last && !inside(first)) {
+            ++first;
+        }
+        while (last > first && !inside(last)) {
+            --last;
+        }
+        for (std::int32_t x = first; y == 0 && x <= last; ++x) {
+            rim += light(a.x + x, a.y);
+            rail += light(a.x + x, a.y - 1);
+        }
+        for (const auto& [end, way] : {std::pair{first, -1}, std::pair{last, 1}}) {
+            const std::int32_t x = a.x + end;
+            const int joint =
+                std::min({light(x + way, a.y + y), light(x + 2 * way, a.y + y), light(x + 3 * way, a.y + y)});
+            INFO("row " << a.y + y << ", column " << x << ", joint " << joint);
+            CHECK(light(x, a.y + y) >= joint);
+        }
+    }
+    CAPTURE(a.x, rim, rail);
+    CHECK(rim * 100 > rail * 105);
+}
+
 // Writes the picture of a window and where its lights are, for looking at them (OPENMOO2_MARK_PICTURES).
 void keep_marks(const fs::path& folder, const std::string& file, const render::Framebuffer8& plain,
                 const formats::Vga6Palette& colours, const std::string& lines) {
@@ -1370,6 +1405,7 @@ TEST_CASE(
     std::set<std::string> queued;
     std::set<std::string> measured;
     int kept = 0;
+    int outlines = 0;  // buttons of the map's bar
     while (!open.empty()) {
         const Way way = open.front();
         open.pop_front();
@@ -1455,20 +1491,29 @@ TEST_CASE(
                 CHECK(std::max(above, below) <= kRound);
                 CHECK(std::abs(above - below) <= kUneven);
             }
-            if (name == "galaxy-map") {  // GAME: as much of its dark plate on both sides of the word
-                const render::Rect plate = lit_area(fields, 0);
+            if (name == "galaxy-map") {
+                // GAME: as much light on both sides of the word (#2513). Its letters stand on a dark plate, beside it
+                // is brighter metal again.
+                constexpr std::int32_t kMetal = 6, kAbove = 3;
+                constexpr int kLetters = 20;
+                const render::Rect light = lit_area(fields, 0);
                 Bounds word;
-                for (std::int32_t y = plate.y; y < plate.y + plate.h; ++y) {
-                    for (std::int32_t x = plate.x; x < plate.x + plate.w; ++x) {
-                        constexpr int kLetters = 20;
+                for (std::int32_t y = light.y + kAbove; y < light.y + light.h - kAbove; ++y) {
+                    for (std::int32_t x = light.x + kMetal; x < light.x + light.w - kMetal; ++x) {
                         if (colours.at(plain.at({x, y})).g >= kLetters) {
                             word.add(render::Point{x, y});
                         }
                     }
                 }
-                CAPTURE(canvas.w, words(plate), words(word.rect()));
-                CHECK(word.x1 > plate.x);
-                CHECK(std::abs((word.x1 - plate.x) - (plate.x + plate.w - 1 - word.x2)) <= 1);
+                CAPTURE(canvas.w, words(light), words(word.rect()));
+                CHECK(word.x1 - light.x > kMetal);
+                CHECK(word.x1 - light.x == light.x + light.w - 1 - word.x2);
+                for (const ui::LitPart& part : fields.parts) {
+                    if (part.only && part.keeps && part.area.h == ui::kBarButtonRows) {
+                        check_outline(plain, colours, part);
+                        ++outlines;
+                    }
+                }
             }
             if (!pictures.empty()) {
                 if (fields.places.empty() && fields.chosen) {
@@ -1481,6 +1526,7 @@ TEST_CASE(
             }
         }
     }
+    CHECK(outlines >= 6);
     // A window that is lost is named.
     for (const char* name : {"build", "colonies-list", "fleet-panel", "fleets", "galaxy-map", "info", "leader-offer",
                              "leaders", "planets-list", "report", "tactical"}) {
