@@ -770,7 +770,9 @@ bool ScreenStack::takes_bar(const InputEvent& moved) {
 bool ScreenStack::right_waits(const InputEvent& event) {
     const Screen* const top = screens_.back().get();
     if (event.type == InputEvent::Type::mouse_down) {
-        right_from_ = top->press_use(event.pos, MouseButton::right) == PressUse::waits ? top : nullptr;
+        const bool waits =
+            !top->stops_at_any_press() && top->press_use(event.pos, MouseButton::right) == PressUse::waits;
+        right_from_ = waits ? top : nullptr;
         return right_from_ != nullptr;
     }
     if (std::exchange(right_from_, nullptr) != top) {
@@ -1172,8 +1174,10 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
             return below;
         }
     }
-    // Classic: every other place is a field as well, as in the original (#2437).
-    if (original() && top.press_use(top.in_frame(at), MouseButton::left) == PressUse::waits) {
+    // Classic: every other place is a field as well, as in the original (#2437); but not in the note between turns that
+    // go on by themselves, which stands too short for a release.
+    if (original() && !top.stops_at_any_press() &&
+        top.press_use(top.in_frame(at), MouseButton::left) == PressUse::waits) {
         return Held{&top, held_everywhere()};
     }
     return std::nullopt;
