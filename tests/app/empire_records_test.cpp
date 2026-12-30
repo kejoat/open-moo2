@@ -18,6 +18,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/empire_record.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "running_game.hpp"
 #include "two_tables.hpp"
 
@@ -194,6 +195,34 @@ TEST_CASE("empire records: a load that fails leaves the running game its records
     REQUIRE_FALSE(loaded.has_value());
     CHECK(g.session.records == before);
     CHECK_FALSE(app::make_sidecar(g.session).statistics.empty());  // the next save still has them
+}
+
+// The recommended rules grow with the versions, and an old game goes on without the new ones: nobody has changed them.
+TEST_CASE("empire records: a game with other rules than today's recommended ones says different, not changed (#2416)",
+          "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-rules");
+    std::vector<std::string> rules =
+        sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+    std::erase_if(rules, [](const std::string& id) {
+        return id == "fix.diplomacy.council_memory" || id == "fix.combat.keep_target";
+    });
+    sim::EmpireRecords some;
+    some[0].since = 0;
+    g->records = std::make_shared<const sim::EmpireRecords>(some);
+    const auto shown = [&](const std::vector<std::string>& options, Language language) {
+        g->sidecar->options = options;
+        g->language = language;
+        const auto pages = app::own_info_pages(*g, two_tables::state_of(*g->save));
+        REQUIRE(pages);
+        const auto line =
+            std::ranges::find(pages->game, language == Language::german ? "Regeln" : "Rules", &ui::OwnFact::label);
+        REQUIRE(line != pages->game.end());
+        return line->value;
+    };
+    CHECK(shown(rules, Language::english) == "Recommended, 2 different");
+    CHECK(shown(rules, Language::german) == "Empfohlen, 2 anders");
+    rules.insert(rules.end(), {"fix.diplomacy.council_memory", "fix.combat.keep_target"});
+    CHECK(shown(rules, Language::english) == "Recommended");
 }
 
 TEST_CASE("empire records: an opponent has the name of the other pages, in the letters of the fonts (#2416)",
