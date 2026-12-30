@@ -7,7 +7,7 @@
 			"issue": 2463,
 			"title": "Tutorial with \"Calm pictures\" on: how shall it show where the home star is?",
 			"asked": "2026-12-30",
-			"about": "One step of the tutorial shows your home star: the map moves there and the star blinks (your wish, #1010). \"Calm pictures\" is a switch of the Remake that is off at first and promises that nothing blinks. With it on, the step shows only the small corner brackets that every marked place has, so the star is easy to miss. An agent has built a steady ring of light for this case. Nobody had ordered it, so it waits for your answer. Without \"Calm pictures\" nothing changes: the star blinks.",
+			"about": "One step of the tutorial shows your home star: the map moves there and the star blinks (your wish, #1010; for less movement you had named only the blinking). \"Calm pictures\" is a switch of the Remake that is off at first and promises that nothing blinks. So with it on, the star does not blink today and has only the small corner brackets that every marked place has: it is easy to miss. An agent has built a steady ring of light for this case. Nobody had ordered it, so it waits for your answer. Without \"Calm pictures\" nothing changes: the star blinks.",
 			"pictures": [
 				{ "title": "The step with \"Calm pictures\" on", "note": "Test pictures of the running program, 1280x540, the shape of your screen.", "images": [
 					{ "file": "q148-1.webp", "label": "A: with the steady ring", "alt": "The map with a ring of light round one star", "width": 1280, "height": 540 },
