@@ -49,9 +49,12 @@ public:
     [[nodiscard]] std::vector<DataLanguage> languages() const;
     // Looks for an archive that was missing when the folder was opened; true = it is known now.
     bool look_again(std::string_view name);
-    // Bytes of one entry; valid as long as this object lives.
+    // Bytes of one entry; valid as long as this object lives, or until its archive is let go.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> entry(std::string_view archive,
                                                                              std::size_t index);
+    // Whether an archive is in memory, and letting go of one that is needed only for a moment.
+    [[nodiscard]] bool is_open(std::string_view name) const;
+    void let_go(std::string_view name);
 
 private:
     [[nodiscard]] const LanguageAnswer& language_answer() const;

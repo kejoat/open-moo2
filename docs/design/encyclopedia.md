@@ -30,7 +30,8 @@ where a list holds such things, and works with every choice of what is hidden; a
 
 **The picture turns (#2471):** the open page shows the technology's picture of the scene after a finished research field
 ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)), 30 frames at the original's 18.2 passes a second (`ui/turning_picture`). With the animations off, or with the calm
-pictures, it stands still at the picture the original shows then. Only the open page has its frames in memory.
+pictures, it stands still at the picture the original shows then. Only the open page has its frames in memory, and its archive is closed
+again at once. Five pictures have glass, whose colour is mixed with the dark ground of the window.
 
 Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
 scrolls with its third column; the picture moves along.
@@ -41,7 +42,7 @@ in the room beside it. The middle button stands in the exact middle of both, Bac
 **Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts, all of them shades the palette of the metal dialogs
 has. The line under the pointer glows, as in the original's technology review: bright letters on a soft band. It is dark while the keys are used, which have their own light, and
 while the mouse holds a button, a scroll bar or a marked text, because letting go there presses no line. All these lines have the same spacing between their
-letters, so nothing moves. The open page is bright and has a bar beside it, the open area a line below it, so nobody needs the colours. In the tree what the
+letters, so nothing moves. The open page is bright and has an arrow to it, the open area a line below it, so nobody needs the colours. In the tree what the
 empire has is the brightest green and what it does not have the dark one; the signs stay. The darkest green still has a contrast of 4 to 1.
 
 ## Pages
