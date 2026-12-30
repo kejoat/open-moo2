@@ -286,11 +286,11 @@ void TextsScreen::store(const Typed& t) {
     tell({});
     editor::Work& desk = *desk_->work;
     const editor::TextRow now = *r;  // the table is read anew by the change
-    std::string fault =
+    const editor::Words fault =
         t.main ? desk.type_row(say({"the words", "der Text"}), now, t.text)
                : desk.type_translation(say({"a translation", "eine Übersetzung"}), now.key, table().other, t.text);
     if (!fault.empty()) {
-        tell(std::move(fault));
+        tell(said(fault));
     }
 }
 
@@ -629,14 +629,14 @@ Transition TextsScreen::press(int id) {
         case kTake:
             return take_table();
         case kTakeIt:
-            if (std::string fault = desk.take_outside(); !fault.empty()) {
-                tell(std::move(fault));
+            if (const editor::Words fault = desk.take_outside(); !fault.empty()) {
+                tell(said(fault));
             }
             keep_in_sight();
             show_row();
             return Transition::stay();
         case kRepair:
-            tell(desk.keep_mine());
+            tell(said(desk.keep_mine()));
             keep_in_sight();
             return Transition::stay();
         case kPlay:

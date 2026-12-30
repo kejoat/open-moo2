@@ -609,8 +609,8 @@ void EditorScreen::change(Bilingual step, editor::Plan to, std::string of_places
     tell({});
     const std::vector<editor::Task> before = plan().tasks;
     const std::vector<editor::Site> places_before = plan().places;
-    if (std::string fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
-        tell(std::move(fault));
+    if (const editor::Words fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
+        tell(said(fault));
         return;
     }
     // A place of an event that is at another star now is said on every page: its map may be out of sight.
@@ -681,9 +681,10 @@ void EditorScreen::store(const Typed& t) {
                            : t.what == Text::place ? Bilingual{"the name of a star", "der Name eines Sterns"}
                                                    : Bilingual{"the words", "der Text"};
     const editor::Task* task = chosen_task();
-    if (std::string fault = desk_->work->type(t.what, say(step), t.text, task != nullptr ? task->place : std::string{});
+    if (const editor::Words fault =
+            desk_->work->type(t.what, say(step), t.text, task != nullptr ? task->place : std::string{});
         !fault.empty()) {
-        tell(std::move(fault));
+        tell(said(fault));
     }
 }
 
@@ -730,8 +731,8 @@ bool EditorScreen::text_key(const InputEvent& e) {
 void EditorScreen::set_field(const editor::Task& value, FieldKind field) {
     leave_anyway_ = play_anyway_ = false;
     tell({});
-    if (std::string fault = desk_->work->set_field(say({"a goal", "ein Ziel"}), value, field); !fault.empty()) {
-        tell(std::move(fault));
+    if (const editor::Words fault = desk_->work->set_field(say({"a goal", "ein Ziel"}), value, field); !fault.empty()) {
+        tell(said(fault));
     }
 }
 
@@ -955,24 +956,24 @@ Transition EditorScreen::press(int id) {
             go(static_cast<EditorPage>(static_cast<int>(place_->page) + 1));
             return Transition::stay();
         case kTakeIt:
-            if (std::string fault = desk.take_outside(); !fault.empty()) {
-                tell(std::move(fault));
+            if (const editor::Words fault = desk.take_outside(); !fault.empty()) {
+                tell(said(fault));
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), plan().title);
         case kRepair:
             if (desk.lamp() == Lamp::outside) {
-                tell(desk.keep_mine());
+                tell(said(desk.keep_mine()));
             } else if (const auto repaired = desk.advice().repaired) {
                 change({"a repair", "eine Reparatur"}, *repaired);
             }
             return Transition::stay();
         case kNewGalaxy:
-            tell(desk.another_galaxy(say({"another galaxy", "eine andere Galaxie"}),
-                                     host_.new_seed ? host_.new_seed() : plan().seed + 1));
+            tell(said(desk.another_galaxy(say({"another galaxy", "eine andere Galaxie"}),
+                                          host_.new_seed ? host_.new_seed() : plan().seed + 1)));
             return Transition::stay();
         case kGalaxyBefore:
-            tell(desk.galaxy_before(say({"the galaxy before", "die Galaxie davor"})));
+            tell(said(desk.galaxy_before(say({"the galaxy before", "die Galaxie davor"}))));
             return Transition::stay();
         case kShow:
             desk.finish_typing();

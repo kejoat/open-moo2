@@ -86,13 +86,13 @@ struct Plan {
 
 // A document with this plan and nothing else, without a step to undo. `id` = "own.something", which nobody sees and
 // which never changes. The error: why the plan makes no campaign.
-[[nodiscard]] Expected<Document, std::string> new_document(const Plan& plan, std::string_view id = "own.campaign");
+[[nodiscard]] Expected<Document, Words> new_document(const Plan& plan, std::string_view id = "own.campaign");
 
 // The plan of the map with this id, "" = of the only one. The error says, for its author, why the guide cannot show it:
 // there is more than one map to choose from, or something the guide would lose.
 [[nodiscard]] Expected<Plan, Words> read_plan(const Document& document, std::string_view station = {});
 // What makes the map say what `to` says; the map is the one `to` names.
-[[nodiscard]] Expected<std::vector<Command>, std::string> plan_changes(const Document& document, const Plan& to);
+[[nodiscard]] Expected<std::vector<Command>, Words> plan_changes(const Document& document, const Plan& to);
 // Makes the document say what `to` says, as one step with this name; nothing happens when it does already.
 [[nodiscard]] ChangeResult change_plan(Document& document, std::string step, const Plan& to);
 

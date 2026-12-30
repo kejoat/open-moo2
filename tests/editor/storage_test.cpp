@@ -784,15 +784,12 @@ struct Linked {
         const SaveResult saved = opened.storage.save(opened.document, kMorning);
         CHECK(saved.state == State::failed);
         says(saved.why.en, saved.why.de);
-        const auto take_en = opened.storage.take_outside(opened.document, kMorning);
-        const auto take_de = opened.storage.take_outside(opened.document, kMorning, true);
-        REQUIRE_FALSE(take_en);
-        REQUIRE_FALSE(take_de);
-        says(take_en.error(), take_de.error());
-        const auto keep_en = opened.storage.keep_mine(kMorning), keep_de = opened.storage.keep_mine(kMorning, true);
-        REQUIRE_FALSE(keep_en);
-        REQUIRE_FALSE(keep_de);
-        says(keep_en.error(), keep_de.error());
+        const auto taken = opened.storage.take_outside(opened.document, kMorning);
+        REQUIRE_FALSE(taken);
+        says(taken.error().en, taken.error().de);
+        const auto kept = opened.storage.keep_mine(kMorning);
+        REQUIRE_FALSE(kept);
+        says(kept.error().en, kept.error().de);
         CHECK(on_disk(other) == as_disk(test::small_files()));  // nothing was written behind the link
     }
     Place place;

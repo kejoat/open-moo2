@@ -70,7 +70,7 @@ struct Bench {
             }
         }
         const auto done = out.change("texts", std::move(commands));
-        INFO((done ? std::string{} : done.error()));
+        INFO((done ? std::string{} : done.error().en));
         REQUIRE(done.has_value());
         return out;
     }

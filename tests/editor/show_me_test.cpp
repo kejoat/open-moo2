@@ -59,7 +59,7 @@ Path text_at(const std::string& key, const std::string& language = "en") {
 std::unique_ptr<Work> by_hand(const Work& work, std::vector<Command> commands) {
     Document document = work.document();
     const auto done = document.change("by hand", std::move(commands));
-    INFO((done ? std::string{} : done.error()));
+    INFO((done ? std::string{} : done.error().en));
     REQUIRE(done.has_value());
     const fs::path root = test::unique_root("show-me-hand"), folder = work_folder(root) / "hand";
     for (const auto& [name, text] : document.files().files) {

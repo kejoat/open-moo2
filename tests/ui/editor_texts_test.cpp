@@ -405,7 +405,7 @@ TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") 
     }
     commands.push_back(editor::set_value({std::string{"text/en.json"}}, std::move(english)));
     const auto done = document.change("by hand", std::move(commands));
-    INFO((done ? std::string{} : done.error()));
+    INFO((done ? std::string{} : done.error().en));
     REQUIRE(done.has_value());
     REQUIRE(t.work().save_now());
     const fs::path folder = editor::work_folder(t.root) / "large";

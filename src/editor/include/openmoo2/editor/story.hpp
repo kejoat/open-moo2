@@ -26,7 +26,7 @@ enum class Story : std::uint8_t {
 inline constexpr std::size_t kStories = 5;
 
 // Makes a campaign with a new map that has a goal of this card.
-using NewMap = std::function<Expected<Document, std::string>(Card card)>;
+using NewMap = std::function<Expected<Document, Words>(Card card)>;
 
 // The campaign with this story in place of its own. `first` = the id of the map that stays, "" = none does.
 [[nodiscard]] Expected<Document, Words> make_story(Document from, Story story, std::string_view first,

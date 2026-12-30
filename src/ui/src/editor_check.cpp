@@ -405,7 +405,7 @@ Transition CheckScreen::show_me() {
 
 void CheckScreen::repair() {
     if (desk_->work->lamp() == Lamp::outside) {
-        tell(desk_->work->keep_mine());
+        tell(said(desk_->work->keep_mine()));
         return;
     }
     if (work().points().empty()) {
@@ -486,8 +486,8 @@ Transition CheckScreen::press(int id) {
             }
             return Transition::stay();
         case kTakeIt:
-            if (std::string fault = desk.take_outside(); !fault.empty()) {
-                tell(std::move(fault));
+            if (const editor::Words fault = desk.take_outside(); !fault.empty()) {
+                tell(said(fault));
             }
             keep_in_sight();
             show_row();

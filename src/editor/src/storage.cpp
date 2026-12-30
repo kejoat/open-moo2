@@ -10,6 +10,7 @@
 #include <system_error>
 #include <utility>
 
+#include "file_words.hpp"
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -44,38 +45,24 @@ std::vector<std::string> differing(const PackageFiles& a, const PackageFiles& b)
     return out;
 }
 
-Words why(std::string_view name, FileProblem problem, std::size_t bytes) {
-    const bool full = problem == FileProblem::write;
-    return {.en = std::format("{}: {}", name, file_problem_text(problem, bytes)),
-            .de = full ? std::format("{}: {} Bytes lassen sich nicht schreiben. Ist der Datenträger voll, oder ist der "
-                                     "Ordner gesperrt?",
-                                     name, bytes)
-                       : std::format("{}: Die Datei lässt sich nicht ersetzen. Ist sie schreibgeschützt, oder hat ein "
-                                     "anderes Programm sie offen?",
-                                     name)};
-}
-
 // Whether the file holds what we know of it (nullptr = it is not there). Looked at right before it is replaced: what
 // another program has written in this very moment is not written over.
 std::optional<Words> as_known(const fs::path& folder, const std::string& name, const std::string* known) {
     const fs::path file = folder / path_from_text(name);
     if (campaign::is_link(file) || (file.parent_path() != folder && campaign::is_link(file.parent_path()))) {
-        return Words{
-            .en = std::format("{} is a link to another file; nothing is written there", name),
-            .de = std::format("{} ist eine Verknüpfung zu einer anderen Datei; dort wird nichts geschrieben", name)};
+        return Words{std::format("{} is a link to another file; nothing is written there", name),
+                     std::format("{} ist eine Verknüpfung zu einer anderen Datei; dort wird nichts geschrieben", name)};
     }
     const auto there = read_file_text(file, campaign::kMaxTextFile, kPatience);
     if (there ? known != nullptr && *there == *known
               : known == nullptr && there.error().why == ReadError::Why::missing) {
         return std::nullopt;
     }
-    return there ? Words{.en = std::format("{} was changed by another program just now; nothing is written over it",
-                                           name),
-                         .de = std::format(
-                             "{} wurde gerade von einem anderen Programm geändert; nichts wird überschrieben", name)}
-                 : Words{.en = std::format("{} is missing or cannot be read just now; nothing was written", name),
-                         .de = std::format("{} fehlt oder lässt sich gerade nicht lesen; es wurde nichts geschrieben",
-                                           name)};
+    return there ? Words{std::format("{} was changed by another program just now; nothing is written over it", name),
+                         std::format("{} wurde gerade von einem anderen Programm geändert; nichts wird überschrieben",
+                                     name)}
+                 : Words{std::format("{} is missing or cannot be read just now; nothing was written", name),
+                         std::format("{} fehlt oder lässt sich gerade nicht lesen; es wurde nichts geschrieben", name)};
 }
 
 // Writes the new content beside the file.
@@ -85,7 +72,7 @@ std::optional<Words> prepare(const fs::path& folder, const std::string& name, co
     BeforeEachStep::now();
     fs::create_directories(file.parent_path(), ec);
     const auto problem = write_beside(file, bytes_of(text));
-    return problem ? std::optional{why(name, *problem, text.size())} : std::nullopt;
+    return problem ? std::optional{file_words(name, *problem, text.size())} : std::nullopt;
 }
 
 // Puts what stands beside the file into its place, or takes the file away (`text` = nullptr).
@@ -99,17 +86,17 @@ std::optional<Words> put(const fs::path& folder, const std::string& name, const 
     if (text == nullptr) {
         std::error_code ec;
         fs::remove(file, ec);
-        return fs::exists(file, ec) ? std::optional{why(name, FileProblem::replace, 0)} : std::nullopt;
+        return fs::exists(file, ec) ? std::optional{file_words(name, FileProblem::replace, 0)} : std::nullopt;
     }
     const auto problem = take_place(file);
-    return problem ? std::optional{why(name, *problem, text->size())} : std::nullopt;
+    return problem ? std::optional{file_words(name, *problem, text->size())} : std::nullopt;
 }
 
 // Why the files of the folder are not read, in both languages: `en` was said just now, for the German words it is asked
-// again. When it can be read by then, the English ones stay.
+// again. When it can be read by then, a sentence without the cause stands there.
 Words not_read(const fs::path& folder, const std::string& en) {
     const auto again = campaign::read_parts(folder, true);
-    return {.en = en, .de = again ? en : again.error()};
+    return {en, again ? std::string{"Eine Datei der Kampagne war gerade nicht lesbar."} : again.error()};
 }
 
 // Notes what a file holds now.
@@ -186,7 +173,7 @@ Words Storage::finish_writing() {
         }
         OPENMOO2_LOG_INFO("editor", "an unfinished writing of '{}' is finished", log::path_str(folder_));
     } else if (const auto kept = copies_->keep(writing->after, CopyKind::outside, now()); !kept) {
-        return {.en = kept.error(), .de = kept.error()};  // the note is the only place that has it
+        return kept.error();  // the note is the only place that has it
     }
     copies_->finished();
     return {};
@@ -247,8 +234,8 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
         return {.state = SaveResult::State::failed, .why = std::move(fault)};
     } else if (!differing(known_, *there).empty()) {
         return {.state = SaveResult::State::changed,
-                .why = {.en = "The files were changed by another program.",
-                        .de = "Die Dateien wurden von einem anderen Programm geändert."}};
+                .why = {"The files were changed by another program.",
+                        "Die Dateien wurden von einem anderen Programm geändert."}};
     }
     std::vector<std::string> names = differing(known_, after);
     if (names.empty()) {
@@ -258,10 +245,9 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
         OPENMOO2_LOG_WARN("editor", "not saved: {}", words.en);
         return SaveResult{.state = SaveResult::State::failed, .why = std::move(words)};
     };
-    const auto no_copy = [](const std::string& reason) {
-        return Words{
-            .en = reason,
-            .de = std::format("Es ließ sich keine Kopie anlegen ({}), darum wurde nichts geschrieben.", reason)};
+    const auto no_copy = [](const Words& reason) {
+        return Words{std::format("No copy could be kept ({}), so nothing was written.", reason.en),
+                     std::format("Es ließ sich keine Kopie anlegen ({}), darum wurde nichts geschrieben.", reason.de)};
     };
     if (copies_ && copied_day_ != when.date() && !known_.files.empty()) {
         if (const auto kept = copies_->keep(complete(known_), CopyKind::day, when); !kept) {
@@ -277,7 +263,7 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
         for (const auto& [name, text] : known_.files) {
             writing.before[name] = sha256_hex(text);
         }
-        if (const std::string fault = copies_->begin(writing, when); !fault.empty()) {
+        if (const Words fault = copies_->begin(writing, when); !fault.empty()) {
             return failed(no_copy(fault));
         }
     }
@@ -308,14 +294,14 @@ PackageFiles Storage::complete(PackageFiles files) const {
     return files;
 }
 
-ChangeResult Storage::take_outside(Document& document, const Moment& when, bool german) {
-    auto there = campaign::read_parts(folder_, german);
+ChangeResult Storage::take_outside(Document& document, const Moment& when) {
+    auto there = campaign::read_parts(folder_);
     if (!there) {
-        return Unexpected{there.error()};
+        return Unexpected{not_read(folder_, there.error())};
     }
     // Is it a campaign at all? Asked before anything is kept or changed.
     if (const auto other = Document::open(*there); !other) {
-        return Unexpected{campaign::sentences_of(other.error(), german)};
+        return Unexpected<Words>{{campaign::sentences_of(other.error()), campaign::sentences_of(other.error(), true)}};
     }
     if (copies_) {
         if (const auto kept = copies_->keep(document.files(), CopyKind::outside, when); !kept) {
@@ -329,10 +315,11 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when, bool 
     return std::monostate{};
 }
 
-ChangeResult Storage::keep_mine(const Moment& when, bool german) {
-    auto there = campaign::read_parts(folder_, german);
+ChangeResult Storage::keep_mine(const Moment& when) {
+    auto there = campaign::read_parts(folder_);
     if (!there) {
-        return Unexpected{there.error()};  // it is there and cannot be kept, so it is not written over
+        return Unexpected{
+            not_read(folder_, there.error())};  // it is there and cannot be kept, so it is not written over
     }
     if (const std::string* main = known_.find(kMain)) {
         main_ = *main;
@@ -343,8 +330,8 @@ ChangeResult Storage::keep_mine(const Moment& when, bool german) {
         return mine == nullptr || *mine != f.second;
     });
     if (theirs && !copies_) {
-        return Unexpected<std::string>{german ? "es gibt keinen Ordner für eine Kopie der anderen Dateien"
-                                              : "there is no folder for a copy of the other files"};
+        return Unexpected<Words>{{"There is no folder for a copy of the other files.",
+                                  "Es gibt keinen Ordner für eine Kopie der anderen Dateien."}};
     }
     if (theirs) {
         if (const auto kept = copies_->keep(complete(*there), CopyKind::outside, when); !kept) {
