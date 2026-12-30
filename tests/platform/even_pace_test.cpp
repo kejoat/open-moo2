@@ -34,13 +34,15 @@ TEST_CASE("the last picture is shown again before the monitor waits for one", "[
     CHECK_FALSE(pace.by_clock());
 }
 
-TEST_CASE("a game that needs nearly the whole turn still has a new picture for each", "[platform][pace]") {
-    EvenPace pace;
-    pace.set(60, true);
-    EvenPace::Clock::time_point now{1h};
-    pace.shown(now);
-    CHECK(pace.due() > now + 16ms);
-    CHECK(pace.due() < now + pace.turn());
+TEST_CASE("the last picture has room to be drawn again before the turn, on a slow monitor too", "[platform][pace]") {
+    for (const double refresh : {48.0, 60.0, 82.5, 100.0, 165.0}) {
+        CAPTURE(refresh);
+        EvenPace pace;
+        pace.set(refresh, true);
+        EvenPace::Clock::time_point now{1h};
+        pace.shown(now);
+        CHECK(now + pace.turn() - pace.due() == 3ms);  // measured: up to 3 ms with a window of 5120x2160
+    }
 }
 
 TEST_CASE("the time in which the system gives the pace says nothing about the graphics card", "[platform][pace]") {
