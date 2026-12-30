@@ -573,6 +573,36 @@ TEST_CASE("editor, list of mistakes: F1 has its keys", "[ui][editor][showme][com
     }
 }
 
+TEST_CASE("editor, list of mistakes: a mistake in the second language is mended in the table",
+          "[ui][editor][showme][texts]") {
+    Hands h([](editor::Work& work) {
+        editor::Plan plan = work.plan();
+        plan.tasks.push_back(*editor::new_task(editor::Card::settle, plan, work.galaxy(), false));
+        plan.tasks.back().name = "Lantern";
+        REQUIRE(work.change("s", plan).empty());
+        const Path star = editor::name_named(work.document(), work.plan().tasks.back().place, "map");
+        JsonValue german = json("{}");
+        for (const editor::NamedText& text : editor::named_texts(work.document())) {
+            german.members.push_back({text.key, editor::text_value(text.named == star ? "Viel zu lang hier" : "Wort")});
+        }
+        return std::vector{
+            editor::set_value(in_file({std::string{"package"}, std::string{"languages"}}), json(R"(["en", "de"])")),
+            editor::set_value({std::string{"text/de.json"}}, std::move(german))};
+    });
+    h.open_list();
+    REQUIRE(h.list().rows().size() == 1);
+    CHECK(h.list().rows().front().file == "In the language German");
+    h.fields.key(Key::enter);
+    TextsScreen& texts = h.page<TextsScreen>();
+    CHECK(texts.table().rows[texts.chosen()].words == "Lantern");
+    CHECK(texts.focus() == texts_spot::kOtherText);
+    h.fields.type("Laterne");  // all of it was marked
+    CHECK(h.work().points().empty());
+    CHECK(texts.table().rows[texts.chosen()].words == "Lantern");  // the English name is as it was
+    h.function(7);
+    CHECK(h.on_list());
+}
+
 // ---- what the review of #2491 found ---------------------------------------------------------------------------------
 
 TEST_CASE("editor, list of mistakes review: opening it, SHOW ME and BACK change nothing in the campaign",

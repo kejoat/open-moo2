@@ -66,8 +66,15 @@ TextsScreen::TextsScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<c
     }
     keep_in_sight();
     show_row();
-    if (aim) {  // the first text without a version, ready to be written
-        next_missing(true);
+    if (aim) {  // the text that is meant, else the first without a version: ready to be written
+        const auto& rows = table().rows;
+        const auto meant = std::ranges::find(rows, aim->text_key, &editor::TextRow::key);
+        if (!aim->text_key.empty() && meant != rows.end()) {
+            choose(static_cast<std::size_t>(meant - rows.begin()));
+            put_focus(kOtherText);
+        } else {
+            next_missing(true);
+        }
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: the table of {} texts", table().rows.size());
 }
@@ -700,7 +707,10 @@ Transition TextsScreen::key(const InputEvent& e) {
         if (e.number == kNextKey) {
             next_missing();
         } else if (e.number == kListKey) {
-            place_->check.from = EditorPage::chart;
+            // From the check it is the way back; else the check leads to the page this one was opened from.
+            if (!place_->from_check && place_->texts.from != EditorPage::check) {
+                open_check(*desk_, place_->texts.from);
+            }
             return change_screen(EditorPage::check);
         }
         return e.number == kHelpKey ? press(kHelp) : e.number == kPlayKey ? press(kPlay) : Transition::stay();
