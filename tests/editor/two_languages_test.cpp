@@ -111,6 +111,24 @@ std::vector<std::string> single(std::string_view source) {
     }
     return out;
 }
+// A cause that is one text inside of a sentence: "format("It cannot be made: {}", fault)".
+std::vector<std::string> mixed(std::string_view source) {
+    std::vector<std::string> out;
+    constexpr std::string_view kWord = "std::format(";
+    for (std::size_t at = source.find(kWord); at != std::string_view::npos; at = source.find(kWord, at + 1)) {
+        int depth = 1;
+        std::size_t end = at + kWord.size();
+        for (bool quoted = false; end < source.size() && depth > 0; ++end) {
+            quoted = quoted != (source[end] == '"' && source[end - 1] != '\\');
+            depth += quoted ? 0 : source[end] == '(' ? 1 : source[end] == ')' ? -1 : 0;
+        }
+        const std::string whole = squeezed(source.substr(at, end - at));
+        if (whole.ends_with(",fault)") || whole.ends_with(",error)") || whole.ends_with(".error().message)")) {
+            out.push_back(whole);
+        }
+    }
+    return out;
+}
 // A fault that is one text, and a sentence that goes to the author without its other language.
 std::vector<std::string> loose(std::string_view source) {
     std::vector<std::string> out;
@@ -270,6 +288,8 @@ TEST_CASE("editor refusals: no source of the editor has one with a single langua
         doubled("std::array a{1, 1}; Words{\"a\", \"a b\"}; size{canvas.w, canvas.h}; return {false, false};").empty());
     CHECK(single("Expected<std::vector<Command>, std::string> made();").size() == 1);
     CHECK(single("Expected<std::vector<std::string>, Words> made();").empty());
+    CHECK(mixed("Words{std::format(\"No (not) made: {}\",\n    fault), std::string{}}").size() == 1);
+    CHECK(mixed("std::format(\"{}: {}\", name, fault.de); std::format(\"{}\", (n + 1))").empty());
     CHECK(loose("    std::string fault = put(x);\n").size() == 1);
     CHECK(loose("std::string Work::rename(std::string step, int n) {\n").size() == 1);
     CHECK(loose("        tell(\"This is not possible.\");\n").size() == 1);
@@ -283,6 +303,7 @@ TEST_CASE("editor refusals: no source of the editor has one with a single langua
         ++files;
         std::vector<std::string> found = doubled(source);
         std::ranges::copy(loose(source), std::back_inserter(found));
+        std::ranges::copy(mixed(source), std::back_inserter(found));
         if (errors) {
             std::ranges::copy(single(source), std::back_inserter(found));
         }
@@ -304,4 +325,9 @@ TEST_CASE("editor refusals: no source of the editor has one with a single langua
         }
     }
     CHECK(files > 50);
+    // Where the galaxies come from: the rest of that file speaks the language of the program anyway.
+    std::ifstream in(root / "src" / "app" / "src" / "campaign_editor.cpp", std::ios::binary);
+    const std::string source{std::istreambuf_iterator<char>(in), {}};
+    REQUIRE_FALSE(source.empty());
+    CHECK(mixed(source).empty());
 }
