@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy AI initiative (issue #128): the C++ port against the generated cases of diplomacy_ai.py.
+#include <catch2/generators/catch_generators.hpp>
 #include <set>
 #include <string>
 
@@ -156,7 +157,11 @@ TEST_CASE("secret plans: the wish of a computer empire turns into a plan against
           "[diplomacy][fixes]") {
     const DipRules classic = classic_diplomacy_rules();
     DipRules repaired = classic;
-    repaired.dip.fix_secret_attacks = true;
+    // Either switch: a plan of revenge that has noted B must not leave B in a later plan against A (#2583).
+    const bool revenge = GENERATE(false, true);
+    CAPTURE(revenge);
+    repaired.dip.fix_secret_attacks = !revenge;
+    repaired.dip.fix_revenge_plan = revenge;
     std::set<int> victims;
     for (const auto& c : dip_cases::ai_cases()) {
         DiplomacyState start = make_dip_state(c);
@@ -198,4 +203,69 @@ TEST_CASE("secret plans: the wish of a computer empire turns into a plan against
         }
     }
     CHECK(victims.size() >= 2);
+}
+
+TEST_CASE("secret plans: a plan of revenge lasts into the next turns with the repair only (#2583)",
+          "[diplomacy][fixes]") {
+    const DipRules classic = classic_diplomacy_rules();
+    DipRules repaired = classic;
+    repaired.dip.fix_revenge_plan = true;
+    int plans = 0;
+    for (const auto& c : dip_cases::ai_cases()) {
+        for (const auto& op : c.ops) {
+            if (op.code != 7 || op.error) {
+                continue;
+            }
+            const int a = static_cast<int>(op.args.at(0));
+            const int b = static_cast<int>(op.args.at(1));
+            for (const int timer : {0, 1, 5, 28}) {
+                DiplomacyState off = make_dip_state(c);
+                off.core.players.w8(a, dip::kCtl, 3);
+                off.core.players.w8(a, dip::kElim, 0);
+                off.core.players.w16(a, dip::kPlan, 0xFFFF);
+                off.core.players.w8(a, dip::kV816, timer);
+                off.core.players.w8(a, dip::kPlanAgainst, 0xFF);  // as after the first secret attack
+                DiplomacyState on = off;
+                Diplomacy(off, classic.dip, classic.research).war_counter_message(a, b, op.args.at(2));
+                Diplomacy(on, repaired.dip, repaired.research).war_counter_message(a, b, op.args.at(2));
+                const int plan = off.core.players.i16(a, dip::kPlan);
+                INFO("case " << c.name << ", empire " << a << " against " << b << ", timer " << timer << ", plan "
+                             << plan);
+                // The wait changes and whom the plan is against, only where a plan was made; nothing is drawn for it.
+                // Without that number a fleet's arrival would declare war on nobody and break a pact with another.
+                CHECK(off.core.players.i8(a, dip::kPlanAgainst) == -1);
+                CHECK(on.core.players.i8(a, dip::kPlanAgainst) == (plan == -1 ? -1 : b));
+                CHECK(off.core.players.u8(a, dip::kV816) == timer);
+                CHECK(on.core.players.u8(a, dip::kV816) == (plan == -1 ? timer : std::max(timer, 21)));
+                CHECK(on.core.rng.seed() == off.core.rng.seed());
+                DiplomacyState same = on;
+                same.core.players.w8(a, dip::kV816, timer);
+                same.core.players.w8(a, dip::kPlanAgainst, 0xFF);
+                CHECK(same.core.players.bytes() == off.core.players.bytes());
+                if (plan == -1) {
+                    continue;
+                }
+                ++plans;
+                // The next turn: the waits count down, then the planners begin. A fleet leaves only after that.
+                Diplomacy next_off(off, classic.dip, classic.research);
+                next_off.turn_start();
+                next_off.ai_ask_human();
+                Diplomacy next_on(on, repaired.dip, repaired.research);
+                next_on.turn_start();
+                next_on.ai_ask_human();
+                CHECK(off.core.players.i16(a, dip::kPlan) == (timer <= 1 ? -1 : plan));
+                CHECK(on.core.players.i16(a, dip::kPlan) == plan);
+                // Turn after turn: 20 of them are left for a fleet, or as many as an earlier wait gives.
+                int turns = 0;
+                for (; turns < 60 && on.core.players.i16(a, dip::kPlan) == plan; ++turns) {
+                    on.core.players.w8(a, dip::kElim, 0);
+                    Diplomacy later(on, repaired.dip, repaired.research);
+                    later.turn_start();
+                    later.ai_ask_human();
+                }
+                CHECK(turns == std::max(timer, 21) - 1);
+            }
+        }
+    }
+    CHECK(plans > 0);
 }

@@ -247,7 +247,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
-|  | 2 | bug fixes: opens the list, 192 today, 191 in the Remake | (opens a window) | R |
+|  | 2 | bug fixes: opens the list, 193 today, 192 in the Remake | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 40 lines today (ship initiative since #940, one line for each setting of the galaxy since #1693) | (opens a window) | R |
 |  | 4 | galaxy: opens the Galaxy window, which leads to the rules | (opens a window) | new (#1691) |
 | Battles | 5 | fast animations: off, half, on (#2427) | `battle_fast` | B |
