@@ -28,6 +28,11 @@ namespace openmoo2::sim {
 // (Research::bring_field).
 [[nodiscard]] std::string run_field_brought(TurnState& state, const TurnRules& rules, int empire, int field,
                                             int levels);
+// A technology is locked for the empire or free again, or the empire does not know it any more, with everything that
+// hangs on it (Research::lock_app, take_app).
+[[nodiscard]] std::string run_technology_lock(TurnState& state, const TurnRules& rules, int empire, int technology,
+                                              bool locked);
+[[nodiscard]] std::string run_technology_loss(TurnState& state, const TurnRules& rules, int empire, int technology);
 // The stored designs of every human get the price these rules give them, without a draw. Computer players keep theirs
 // until their next technology: they make their designs with draws (#1982).
 [[nodiscard]] std::string run_design_prices(TurnState& state, const TurnRules& rules);

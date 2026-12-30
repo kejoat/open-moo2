@@ -127,6 +127,13 @@ enum class CampaignOrderKind : std::uint8_t {
     // Leader `number` comes along from the map before with the experience `amount` (#2488): he serves `who`, and where
     // this map would have offered him nobody is any more. Refused when he serves somebody here or finds no place.
     bring_leader,
+    // What research may do (#2502). `who` = -1 means every empire. Technology `number` is locked (`hold`) or free
+    // again: nobody can research it, trade it, steal it or find it; whoever knows it keeps it.
+    lock_technology,
+    // Every technology whose research costs more than `amount` points is locked (-1 = none), with `hold` all endless
+    // levels as well.
+    limit_research,
+    take_technology,  // `who` does not know technology `number` any more
     // Field `number` of the research, finished on the map before, is finished here for `who`, too, and the next one
     // opens; a repeatable field has `amount` levels (#2488). Only a field that is open now.
     bring_field,
