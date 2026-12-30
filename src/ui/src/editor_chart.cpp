@@ -1818,7 +1818,7 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "F8 geht zur nächsten."}},
         Help{kListAll,
              kListAll,
-             {"The list", "Die Liste"},
+             {"Check", "Prüfen"},
              {"Shows everything that is wrong or missing at once. "
               "F7 does the same.",
               "Zeigt alles auf einmal, was falsch ist oder fehlt. "
