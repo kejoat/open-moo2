@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, step E5, the chart (#1948), section 3.13, step E6, goals and events (#2100), section 3.14, and of step E7 the list of mistakes and gaps (#2491), section 3.15.** What it is, looks like and offers is decided and written in
+Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, step E5, the chart (#1948), section 3.13, step E6, goals and events (#2100), section 3.14, and step E7, the list of mistakes and gaps (#2491), section 3.15, and the texts in two languages (#2515), section 3.16.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -313,12 +313,37 @@ have no list: they are about one map and tell its worst mistake.
 - **What stops the campaign comes first** (red), then the hints (yellow), each with its station and its sentence in full. A repair is a button at the bottom, one step to undo.
 - **SHOW ME leads to the place itself:** a way asks for its target, a text gets the cursor, a goal or event is chosen with the field that is wrong, and a star whose name does not fit gets the cursor in its name. BACK from there leads to the list again, to the
   same line, and from the list to the page it was opened from, with the map it was about. SHOW ME in the line at the bottom of the other pages does the same (it chose only the station before).
-- **What no page can change** (scenes, conditions on ways, a map made by hand, the description of the campaign, words of another language) stands there with its file and line. The line is that of the saved file.
-- **Another language is one line,** with the number of texts it lacks: fifty sentences would hide everything else. It is never a duty. SHOW ME leads to the first of them.
+- **What no page can change** (scenes, conditions on ways, a map made by hand, the description of the campaign) stands there with its file and line. The line is that of the saved file. A mistake in the words of another language leads to that text in the table of all texts.
+- **Another language is one line,** with the number of texts it lacks: fifty sentences would hide everything else. It is never a duty. SHOW ME leads to the first of them in the table of all texts (3.16).
 - **Looking changes nothing:** no page writes anything because it is opened or left; a text that is missing in a file by hand is told, not filled.
 - **Nothing hides anything else:** a way that is missing no longer keeps other mistakes of its station out of the list, and the guide says everything it knows about a map, not only the first. The reader tells at most fifty mistakes and fifty hints; how many more there are is said below the list. **It works in three stages,**
   the file, the ways and names, the texts, and a later one begins when the one before is right: then the line says that more may come up.
 - **Keys:** the arrows walk through the list, Page Up and Page Down, Home and End, Enter = SHOW ME, F8 the next one, F5 plays, F1 lists the keys of the page. A double click on a line is SHOW ME, too.
+
+### 3.16 What the second half of step E7 has built (#2515)
+
+**All texts of a campaign with two languages side by side.** TEXTS on the page of the check, F6 on every large page, and the check's line about a language open it; BACK leads where it was opened from.
+
+| Part | Where |
+|---|---|
+| The table: every text once, at its first place, in the order of the way; which language a campaign can begin; how long a text may be | `editor/text_table` |
+| The file: writing and reading it | `editor/text_table` (`table_file`, `read_table_file`) |
+| Typing in both languages, writing the file and taking it, each as one step to undo | `editor/work` |
+| The page: places, input, drawing | `ui/editor_texts`, `editor_texts_draw` |
+| The attack on the reader | `tests/fuzz/text_table_fuzz.cpp` |
+
+- **A second language is an offer.** The page offers German to a campaign that is not German, and English to a German one; other languages are begun in the files, and then the page shows them, too (a button goes from one to the next). A text without a version is
+  shown to the player in the first language, so nothing has to be complete. A translation that is emptied is none any more.
+- **Typing:** below the list stand the two texts of the chosen line. Tab goes from one translation to the next, Enter does the same where a text has one line only, F8 goes to the next text that is missing, Escape leads back to the list. A new translation stands in
+  its file where the first language has it. The first language can be changed here as on the other pages; left empty it gets back what it said.
+- **The table as a file** lies in `campaigns/tables/`, with the name of the campaign's folder: `key`, `where`, and a column for each of the two languages. It is CSV (RFC 4180) in UTF-8 with its mark. A German program writes a semicolon between the cells, an English one a
+  comma, because their spreadsheet programs expect that; reading takes both, and a tab. The editor opens no window for files: it says where the table lies, and reads it from the same place.
+- **Out and in again changes no letter.** Every cell stands between quotation marks. A text that a spreadsheet program would run (it begins with `=`, `+`, `-` or `@`) gets an apostrophe in front, and reading takes exactly that one off.
+- **The file comes from a stranger.** Refused as a whole, with a sentence: more than 8 MB, not UTF-8, a quotation mark that is never closed, no column `key`, a column twice, more lines than a campaign may have texts. A single line is left out and told with its number: a text the
+  campaign does not have, one that is there twice, one that is too long or has a sign no text may have, a star whose name does not fit. Nothing else of the campaign can be changed by it.
+- **The first language stays as it is,** also when the file has other words there. How many of the translations belong to words that have changed since is said. An empty cell changes nothing.
+- **What somebody has put into the file is not lost:** before it is written over, a copy is kept beside it, unless this program has written or read it just so.
+- **Not in it:** notes for translators, a mark at translations whose first language has changed later, a table with more than two languages, and the same for the command line.
 
 ## 4. Windows that were not drawn yet
 
@@ -370,7 +395,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 | E4 | **The size** (built, #1726): a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
 | E5 | **The chart** (built, #1948) in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
 | E6 | **Goals and events on the star map** (built, #2100), extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
-| E7 | **Checks and texts**: the list with *show me* (built, #2491), the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
+| E7 | **Checks and texts** (built, #2491 and #2515): the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
 | E8 | **Scenes and talks** with the real rooms as preview (11) | somebody speaks, the player answers | M | steps 3 and 4 |
 | E9 | **Play from here** at every station: flags, what came along | test the end without playing the beginning | S to M | steps 2 and 5 |
 | E10 | **Pack, open a copy**, the button in the list | give it to others | S | step 8 |
