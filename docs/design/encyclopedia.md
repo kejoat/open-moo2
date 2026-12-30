@@ -31,7 +31,7 @@ where a list holds such things, and works with every choice of what is hidden; a
 **The picture turns (#2471):** the open page shows the technology's picture of the scene after a finished research field
 ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)), 30 frames at the original's 18.2 passes a second (`ui/turning_picture`). With the animations off, or with the calm
 pictures, it stands still at the picture the original shows then. Only the open page has its frames in memory, and its archive is closed
-again at once. Five pictures have glass, whose colour is mixed with the dark ground of the window.
+again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
 Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
 scrolls with its third column; the picture moves along.

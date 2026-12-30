@@ -657,19 +657,20 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     CHECK(p.frames[1].at(1, 2) == 7);  // no colour of its own
     CHECK(p.palette.start == 192);
     CHECK(p.palette.colours.size() == 43);
-    // Glass: half of a white pane over the dark field gets a colour of its own behind the 43 of the picture. Only a
-    // translucent frame has any, and the same value in another one is a colour.
-    ui::GlassColours glass{};
-    glass[12] = {.percent = 50, .r = 60, .g = 40, .b = 20};
-    auto pane = std::make_shared<render::Sprite>(*frame(300, 100, {149, 252, 252}));
-    pane->translucent = true;
-    const auto clear = ui::make_turning_picture({pane}, colours, &glass);
-    REQUIRE(clear);
-    CHECK((*clear)->frames[0].at(1, 0) == 192 + 43);
-    CHECK((*clear)->frames[0].at(2, 0) == 192 + 43);
-    REQUIRE((*clear)->palette.colours.size() == 44);
-    CHECK((*clear)->palette.colours[43] == formats::Vga6{33, 23, 14});
-    CHECK((*ui::make_turning_picture({frame(300, 100, {149, 252})}, colours, &glass))->frames[0].at(1, 0) == 252);
+    // A colour outside the picture's part is the scene's: it gets one place behind the 43 own ones. One that the scene
+    // does not have either stays.
+    formats::PalettePart scene;
+    scene.start = 192;
+    scene.colours.assign(64, formats::Vga6{9, 9, 9});
+    scene.colours[252 - 192] = {7, 13, 50};
+    const auto blue = ui::make_turning_picture({frame(300, 100, {149, 252, 7, 252})}, colours, scene);
+    REQUIRE(blue);
+    CHECK((*blue)->frames[0].at(1, 0) == 192 + 43);
+    CHECK((*blue)->frames[0].at(2, 0) == 7);
+    CHECK((*blue)->frames[0].at(3, 0) == 192 + 43);
+    REQUIRE((*blue)->palette.colours.size() == 44);
+    CHECK((*blue)->palette.colours[43] == formats::Vga6{7, 13, 50});
+    CHECK((*ui::make_turning_picture({frame(300, 100, {149, 252})}, colours))->frames[0].at(1, 0) == 252);
     CHECK_FALSE(ui::make_turning_picture({}, colours));
     CHECK_FALSE(ui::make_turning_picture({frame(0, 0, {})}, colours));
     colours.colours.assign(65, {});
