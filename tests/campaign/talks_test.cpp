@@ -459,7 +459,8 @@ std::string shared_scenes(std::size_t count, std::size_t scenes, std::size_t mos
         const std::string id = "\"s" + std::to_string(n) + "\"";
         talk += (n == 0 ? "" : ",\n") + std::string{R"({ "id": )"} + id +
                 R"(, "talk": [{ "text": "word" }], "answers": [{ "id": "a", "text": "title", )" + needs +
-                R"("then": [)" + effects + "] }] }";
+                R"("then": [)" + effects + "] }" + (needs.empty() ? "" : R"(, { "id": "b", "text": "title" })") +
+                "] }";  // one is always open
         show += std::string{n == 0 ? "" : ", "} + (shows == Shows::maps ? "{ \"do\"" : "{ \"show\"") +
                 R"(: "scene", "scene": )" + id + " }";
     }
