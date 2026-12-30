@@ -691,7 +691,7 @@ std::string default_save_name(Session& session) {
     if (!session.save || session.viewer >= session.save->players.size()) {
         return {};
     }
-    if (session.program_is_remake() && (hotseat_game(session) || human_empires(session) > 1)) {
+    if (session.program_is_remake() && (played_by_seats(session) || human_empires(session) > 1)) {
         // Everybody at this computer reads the list: nothing about the empire of the one who saves (#572).
         constexpr int kFirstStardate = 35000;
         const int date = static_cast<int>(save::full_stardate(*session.save));
@@ -1008,7 +1008,7 @@ std::string write_auto_save(const Session& session, const fs::path& spared) {
     }
     if (session.door) {
         OPENMOO2_LOG_INFO("app", "the copy of a network game is not saved: the computer that decides saves it");
-        return {};
+        return saved_elsewhere_text(session);  // whoever takes "" for saved would name a file that is not there
     }
     if (campaign_forbids_saving(session)) {
         return campaign_saving_text(session);

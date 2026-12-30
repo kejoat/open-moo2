@@ -280,7 +280,7 @@ std::string load_words(const Session& session, const fs::path& next) {
 // Writes the auto-save of a game that is left by a button of the menu. The error text; empty also when there was
 // nothing to save. `next`: the save that is loaded then; it stays as it is.
 std::string save_the_game_left(const Options& options, Session& session, const fs::path& next = {}) {
-    if (!session.in_game || campaign_forbids_saving(session) ||
+    if (!session.in_game || session.door || campaign_forbids_saving(session) ||  // `door`: the other computer has it
         (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return {};
     }
@@ -462,7 +462,7 @@ namespace {
 std::unique_ptr<ui::Screen> close_running_game(const Options& options, Session& session, bool may_ask,
                                                std::shared_ptr<void> standing) {
     // A campaign that allows no saving (#620) loses nothing the player did not know: no second place and no question.
-    if (!session.in_game || campaign_forbids_saving(session)) {
+    if (!session.in_game || session.door || campaign_forbids_saving(session)) {
         return nullptr;
     }
     if (nothing_played(session)) {  // as in leave_program

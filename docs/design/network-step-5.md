@@ -125,6 +125,16 @@ deciding computer only. Whoever falls in between is told so and leaves the list 
 
 So a person who is gone costs the others at most 2 minutes in a turn. The time the group sets for a whole turn is step 7.
 
+**Who plays here, who elsewhere, and what the rules see.** Three facts. Each has one place that answers, and none is worked out from another:
+
+1. **Who plays, and where.** Only people whose empire lives count; `far_people` may still name one who has fallen. `person_elsewhere()` says whether one of the living sits elsewhere. Only `send_elsewhere()` and `bring_back()` change where somebody sits, and they take the view with them (map, message log).
+2. **Whether people sit down one after the other.** `played_by_seats()`: a hotseat game, or one with a living person elsewhere. The program asks this and nothing else: before a map opens, whose log a line belongs to, who gets the news, what a save holds.
+3. **What the rules see.** The mode in the save, `hotseat_game()`. With one person left it is "single", wherever they sit, because only such a game has a council. `one_person_left()` sets it when the next one is called after a turn, the same moment as at one computer. Only the rules ask for it, and what one person hides from another within a turn.
+
+- **The news belong to the turn that ran.** It gave them out, or left them for whoever sits down (`SeatMemory::news_wait`). A seat that changes hands in between loses none, and a save says it, too.
+- **A seat changes hands between two turns only.** The last person of a game never gets up from it. Who comes back while somebody plays for them gets the seat when that turn begins to run; its questions go to them already.
+- **After a load** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
+
 **What a guest may do, and what comes of it**
 
 | The guest | Here |
@@ -153,7 +163,7 @@ question by itself.
 
 Built already: "turn" names whoever the turn waits for, also when it is the person at the deciding computer. So the console of the others can say "Anna reads about a battle".
 
-**Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. The last person of a game gets it at once, because the game cannot tell there whether somebody sits at it: the map that is open here has to close then (piece 4). "turn" names the empires that are
+**Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. The last person of a game gets it when the turn begins to run that somebody plays for them (section 2, "Who plays here"). "turn" names the empires that are
 played for others, so everybody sees it, and the one who comes back hears the turns.
 
 **Battles are calculated** as with "Tactical Combat" off in the rules, by the short calculation of the original, not by AUTO on the battle screen. Both can end differently. A new network game has that rule off for everybody. A saved game in which it is on keeps its rule, but every battle with a person at another computer is
@@ -181,7 +191,7 @@ they read in their log what happened, without the picture. Piece 4.
 | windows of the questions at the guest, their numbers checked before they are shown; the console while waiting | troops, record and sides are compared with the copy; what does not fit is left out and logged | 3 |
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
 | the land behind it draws buildings of a colony that is not theirs | the kinds that window can draw, as yes or no, for this one colony | 3 |
-| the last person of a game sits elsewhere | the deciding computer goes on collecting their news as for several, until the game ends | 3 |
+| the last person of a game sits elsewhere | built: for the rules a game of one, for everything else a person who has to sit down (section 2, "Who plays here") | 2 |
 | the deciding computer crashes while somebody sits at their turn | the news of the turn go into the save and come again | 4 |
 | the secrets for the next start | at both ends in a file of its own beside the settings, readable for the own account only; never in the save, the log, a crash report or a recording; deleted with the game. An entry that is damaged is not used: the seat then needs a new code. The rules stand on the page of the library (#2457) | 4 |
 | two values that live only in memory (row 8 of `network-steps.md`) | the switch for the first is on in every network game; the second goes into the save | 4 |

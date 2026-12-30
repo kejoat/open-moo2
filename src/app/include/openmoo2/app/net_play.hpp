@@ -85,6 +85,7 @@ public:
     void pump(net::Millis now);
 
     // A turn with windows. Requests wait until it is over.
+    void turn_comes() override;
     [[nodiscard]] int turn_begins() override;
     void turn_over(int turn) override;
     void look_after() noexcept override;

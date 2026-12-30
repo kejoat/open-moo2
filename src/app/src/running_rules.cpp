@@ -30,7 +30,7 @@ constexpr int kFirstStardate = 35000;
 
 // Several people at this computer, and one of them has ended this turn already.
 bool somebody_is_done(const Session& session) {
-    return hotseat_game(session) && std::ranges::any_of(save::living_seats(*session.save), &save::Seat::done);
+    return played_by_seats(session) && std::ranges::any_of(save::living_seats(*session.save), &save::Seat::done);
 }
 
 // Not what a newer program has written into the list: "fix.of.tomorrow" is on, "-fix.of.tomorrow" left out (#936).
@@ -60,7 +60,7 @@ void tell_in_log(Session& session, const sim::RuleChanges& changes, const std::s
         TurnEvent event{.kind = EventKind::event, .text = std::move(text)};
         event.turn = static_cast<int>(save::full_stardate(*session.save)) - kFirstStardate;
         session.log.add(event);
-        if (session.seats && hotseat_game(session)) {
+        if (session.seats && played_by_seats(session)) {
             for (std::size_t e = 0; e < session.seats->views.size(); ++e) {
                 if (session.seats->at_computer != e) {  // his own log is the session's
                     session.seats->views[e].log.add(event);

@@ -1049,12 +1049,16 @@ static std::string written(const Session& session, const save::SaveFile& save, c
     return error;
 }
 
+std::string saved_elsewhere_text(const Session& session) {
+    return session.language == Language::german
+               ? "Dieses Spiel wird auf dem anderen Computer gespeichert, der es berechnet."
+               : "This game is saved by the other computer, the one that runs it.";
+}
+
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
     if (session.door) {
         OPENMOO2_LOG_DEBUG("app", "save refused, the game is at another computer: {}", log::path_str(path));
-        return session.language == Language::german
-                   ? "Dieses Spiel wird auf dem anderen Computer gespeichert, der es berechnet."
-                   : "This game is saved by the other computer, the one that runs it.";
+        return saved_elsewhere_text(session);
     }
     if (campaign_forbids_saving(session)) {
         OPENMOO2_LOG_DEBUG("app", "save refused, the campaign allows none: {}", log::path_str(path));
@@ -1545,6 +1549,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         session.sidecar->replay = {};  // the recorder has it now
     }
     session.save = save;
+    note_news(session, hotseat_game(session) || std::ranges::any_of(session.loaded_windows, &WaitingWindows::unheard));
+    if (session.net_game) {
+        session.net_game->game_changed();  // before anything asks who sits where
+    }
     forget_lost_waits(session, nullptr);  // a save from before #2073 may hold plans of lost colonies
     forget_lost_scouts(session);
     session.names_in = names_now;
@@ -1580,7 +1588,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     // Somebody whose empire fell in Classic is still to be told, also when one person is left of several.
     const bool to_tell = session.program_is_remake() &&
                          std::ranges::any_of(session.loaded_windows, [](const auto& w) { return !w.fallen.empty(); });
-    if (hotseat_game(session) || to_tell) {
+    if (played_by_seats(session) || news_wait(session) || to_tell) {
         remember_loaded_state(session, load_path);  // who only looks and leaves writes nothing (#1451)
         return open_next_player(session, options.load);
     }
@@ -1864,7 +1872,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // screens (#207). Hot seat: the button ends this player's seat.
     const auto run_turn = [&session, name]() -> ui::Transition {
         // At another computer always the seat, also when he is the last person of the game: the turn does not run here.
-        return session.door || hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
+        return session.door || played_by_seats(session) ? end_seat(session, name) : turn_button(session, name);
     };
     // The vote byte of a player is 0xFF unless they surrendered.
     const auto surrendered = [&session] {
@@ -4038,6 +4046,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         prepare_end_of_game(session, *state, end);
     }
     const bool seats = played_by_seats(session);
+    note_news(session, seats);
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
         collect_turn_reports(session, *state, sim::empires_ended(*state), sim::colonies_gone(*state));
     }

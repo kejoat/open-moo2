@@ -1603,7 +1603,9 @@ TEST_CASE("one door: no other place changes the game (#1722)", "[app][one-door]"
         {"campaign_talk.cpp", 1},    // an answer in a talk: a copy at another computer has no campaign
         {"door_far.cpp", 2},         // the copy arrives
         {"home_star.cpp", 1},
-        {"hotseat.cpp", 7},          // looking whether a map can be shown, sitting down, the end of a seat
+        // Looking whether a map can be shown, sitting down, the end of a seat, and one person who is left, at another
+        // computer: only the one that decides opens the seats.
+        {"hotseat.cpp", 8},
         {"last_save.cpp", 2},        // the end of the program: a save is written, and there is none at another computer
         {"new_game.cpp", 1},         // another game
         {"running_rules.cpp", 1},    // refused at another computer

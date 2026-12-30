@@ -39,8 +39,11 @@ struct WaitingWindows {
     std::vector<sim::GoneColony> gone{};
     // What the program has to say to whoever sits down next (SeatMemory::notices), of any empire.
     std::vector<std::string> notices{};
+    // One person is left and sat at another computer: the turn left its news to him, and he has not heard them. With
+    // several people it always does.
+    bool unheard = false;
     [[nodiscard]] bool empty() const noexcept {
-        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty() &&
+        return !unheard && !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty() &&
                ended.empty() && gone.empty() && notices.empty();
     }
 };

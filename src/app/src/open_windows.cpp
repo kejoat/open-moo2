@@ -138,6 +138,10 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         }
         return empire && master;
     }
+    if (word == "unheard") {
+        out.unheard = true;
+        return true;
+    }
     if (word == "gone") {
         const auto colony = number(take(line, ' '), kMostPlanet);
         const auto planet = number(line, kMostPlanet);
@@ -193,6 +197,9 @@ void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     }
     if (w.landing) {
         lines.push_back(std::format("landing {}", *w.landing));
+    }
+    if (w.unheard) {
+        lines.emplace_back("unheard");
     }
     for (const std::uint16_t empire : w.fallen) {
         lines.push_back(std::format("fallen {}", empire));
@@ -293,6 +300,12 @@ std::vector<std::string> waiting_window_lines(const Session& session) {
         own->fallen.insert(own->fallen.end(), fallen.begin(), fallen.end());
         const std::vector<std::string>& notices = session.seats->notices;
         own->notices.insert(own->notices.end(), notices.begin(), notices.end());
+    }
+    for (WaitingWindows& w : all) {
+        w.unheard = false;  // of the turn before
+    }
+    if (news_wait(session) && !hotseat_game(session)) {
+        own->unheard = true;
     }
     return format_waiting_windows(all);
 }

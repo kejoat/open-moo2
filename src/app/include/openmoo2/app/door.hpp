@@ -246,8 +246,7 @@ public:
     struct Stand {
         std::uint32_t stardate = 0;             // x 10
         std::vector<std::uint8_t> missing{};    // whose people have not ended their turn
-        std::optional<std::uint8_t> playing{};  // whose person sits at the game; the last one always does
-        bool alone = false;                     // one person is left
+        std::optional<std::uint8_t> playing{};  // whose person sits at the game; the last one here always does
     };
     [[nodiscard]] Stand stand();
     // Counts the games that this table has seen: another number, and nothing of before belongs to the game any more.
@@ -303,6 +302,9 @@ public:
     TurnGuests& operator=(const TurnGuests&) = delete;
     virtual ~TurnGuests() = default;
 
+    // A turn is about to be run, nothing of it is there yet: who is back gets his seat now, because the last person of
+    // a game never gets up from it.
+    virtual void turn_comes() {}
     // Gives the number of the turn. Its end is told with it, also when the turn was dropped: that of a turn that is
     // over already ends no other one.
     [[nodiscard]] virtual int turn_begins() = 0;

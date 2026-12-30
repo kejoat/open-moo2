@@ -108,7 +108,8 @@ bool LastSave::put_back() {
     // Everybody at this computer is done, also when the turn is over since: loading would run it at once, with the same
     // error. One of them can go on and end his turn again.
     const std::vector<save::Seat> humans = save::living_seats(*session_.save);
-    if (!session_.turn && hotseat_game(session_) && !humans.empty() && std::ranges::all_of(humans, &save::Seat::done)) {
+    if (!session_.turn && played_by_seats(session_) && !humans.empty() &&
+        std::ranges::all_of(humans, &save::Seat::done)) {
         const bool lives = std::ranges::find(humans, session_.viewer, &save::Seat::empire) != humans.end();
         auto open = std::make_shared<save::SaveFile>(*session_.save);
         save::set_turn_done(*open, lives ? session_.viewer : humans.front().empire, false);
@@ -157,7 +158,7 @@ void LastSave::take_for_closing(TurnStands turn) {
     if (turn == TurnStands::paused) {
         return;  // saved as with the window of the question open
     }
-    if (turn == TurnStands::happened && !session_.game_end && !hotseat_game(session_) && session_.far_people.empty()) {
+    if (turn == TurnStands::happened && !session_.game_end && !played_by_seats(session_)) {
         session_.turn.reset();  // over: its record belongs into no save; the thread of the turn has its own pointer
         return;
     }

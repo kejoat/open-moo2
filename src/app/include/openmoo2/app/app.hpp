@@ -725,6 +725,8 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // Writes `save` in the format of the game's mode (#157, docs/design/remake-save.md): Classic as the original's save
 // file `path` and its sidecar `<path>.openmoo2` (make_sidecar), Modern as a Remake save (settings of make_sidecar,
 // origin of the session). Returns the error text (file and values), empty on success.
+// That includes the refusal for a person at another computer (Session::door), whose game is not here:
+[[nodiscard]] std::string saved_elsewhere_text(const Session& session);
 [[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,
                                           const std::filesystem::path& path);
 

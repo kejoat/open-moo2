@@ -55,6 +55,10 @@ struct SeatMemory {
     // (#569); a save keeps the second list (WaitingWindows::fallen).
     std::vector<std::uint16_t> before_turn{};
     std::vector<std::uint16_t> fallen{};
+    // The only person of the game sat at another computer and has not sat down here since: his view is in his drawer.
+    bool vacant = false;
+    // The last turn left its news to whoever sits down; false = it gave them out itself, to the only person here.
+    bool news_wait = false;
 };
 
 // The human who answers in a talk sits at the computer while this lives (#596): from the change of sides until the talk
@@ -76,11 +80,24 @@ private:
 // is gone here as well. Without a journal (an original save) the number stays `now`.
 [[nodiscard]] std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now);
 
-// The session's game is one of several humans at one computer.
+// Who plays here, who elsewhere, and what the rules see (docs/design/network-step-5.md section 2): three facts, and
+// none is worked out from another.
+// What the rules see: the mode of the game. With one person left it is that of a single one, wherever he sits, because
+// only such a game has a council. For the rules, and for what one person hides from another within a turn.
 [[nodiscard]] bool hotseat_game(const Session& session);
-// Whether people sit down one after the other: several at one computer, or somebody at another one. That can be the
-// last person of a game, too, which counts as one of a single person then, because only such a game has a council.
+// Whether a person whose empire lives sits at another computer; the session may still name one who has fallen.
+[[nodiscard]] bool person_elsewhere(const Session& session);
+// Whether everybody who lives sits at other computers: this one only calculates and shows the console.
+[[nodiscard]] bool all_elsewhere(const Session& session);
+// Whether somebody has to sit down before a map may open, a log get a line or the news be told: several people, one at
+// another computer, or one who came back from there and has not sat down here. Everything but the rules asks this.
 [[nodiscard]] bool played_by_seats(const Session& session);
+// The person of `empire` sits at another computer from now on, or here again. Nothing else changes where people sit.
+void send_elsewhere(Session& session, std::uint16_t empire);
+void bring_back(Session& session, std::uint16_t empire);
+// Whether the last turn left its news to whoever sits down (SeatMemory::news_wait), and the note of the turn on that.
+[[nodiscard]] bool news_wait(const Session& session);
+void note_news(Session& session, bool wait);
 
 // Whether the human has not looked yet at what this turn has for him. His log hears of new fleets at that look (#1170).
 [[nodiscard]] bool first_look_open(const save::SaveFile& game, std::uint16_t empire);
