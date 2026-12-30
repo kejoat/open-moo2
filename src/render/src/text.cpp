@@ -391,6 +391,9 @@ std::string font_text_to_utf8(std::string_view codes, DataLanguage language) {
             out += codes[++i];
             continue;
         }
+        if (c == '\b') {
+            continue;  // where a long German word may be parted: a blank would tear it in two (#2643)
+        }
         const auto letter = std::ranges::find(letters, c, &FontLetter::sign);
         const char own = own_sign_of(b);
         if (letter != letters.end()) {

@@ -162,6 +162,9 @@ once. **Given names** never change: those of ships, rulers, stars, leaders and r
 In a line that keeps a name, every place with this word stays, also one that means the thing. A line written before has no line `names`: a ship in it that is called
 like a thing is shown with the thing's own name.
 
+**Long German words** have a mark (0x08) in the data where they may be parted. It is left out of every line (`font_text_to_utf8`, #2643); programs of before wrote a blank for it. In
+such an older line the window closes the gap where the words with the blank are just a name of the data (`Assets::closed_gaps`); the saved line stays as it is.
+
 **Not covered:** `inflected_text`, which puts the dative of a people into talks and the report of a bombing (natural German names only), knows no given names: a
 star or a ruler called like the natural German name of a people would get the dative behind "von" or "mit".
 

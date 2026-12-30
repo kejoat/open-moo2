@@ -22,7 +22,8 @@ namespace openmoo2::test::own_names {
 namespace fs = std::filesystem;
 
 inline constexpr std::size_t kTechnology40 = 83 + 40, kBuilding7 = 295 + 7, kBuilding8 = 295 + 8, kBuilding9 = 295 + 9,
-                             kBuilding10 = 295 + 10, kRaceName = 645;
+                             kBuilding10 = 295 + 10, kBuilding12 = 295 + 12, kBuilding13 = 295 + 13,
+                             kBuilding14 = 295 + 14, kRaceName = 645;
 // R strings of the turn summary: a building is done, a ship is done, peace, a ship is given up on its way.
 inline constexpr int kBuiltText = 82, kShipText = 83, kTreatyText = 71, kGoneText = 76;
 inline constexpr std::size_t kRaceByte = 0x25, kHelpRecord = 1403, kHelpText = 103;
@@ -57,6 +58,9 @@ struct Data {
                       : n == 20            ? std::string{"Drum "}
                       : n == kBuilding10   ? std::string{"Vat "}
                       : n == 21            ? std::string{"Vat"}
+                      : n == kBuilding12   ? std::string{"Wind\bmill"}  // may be parted there
+                      : n == kBuilding13   ? std::string{"Water\bwheel"}
+                      : n == kBuilding14   ? std::string{"Water wheel"}
                                            : "n" + std::to_string(n)) +
                      '\0';
         }

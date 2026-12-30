@@ -219,7 +219,8 @@ TEST_CASE("text: a name of the data becomes UTF-8, with the German fonts' own le
     CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", DataLanguage::german) == "Güntär ÄÖÜöß");
     CHECK(render::font_text_to_utf8("G#nt[r ]{$}|", DataLanguage::english) ==
           "G#nt[r ]{$}|");  // the English fonts show symbols
-    CHECK(render::font_text_to_utf8("a\x08\x80\xC3", DataLanguage::english) == "a ??");
+    CHECK(render::font_text_to_utf8("a\x07\x80\xC3", DataLanguage::english) == "a ??");
+    CHECK(render::font_text_to_utf8("Wind\bm#hle", DataLanguage::german) == "Windmühle");  // may be parted here (#2643)
     const std::string once = render::font_text_to_utf8("B\xE4r", DataLanguage::german);
     CHECK(render::font_text_to_utf8(once, DataLanguage::german) == once);
 }

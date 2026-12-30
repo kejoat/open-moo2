@@ -97,7 +97,8 @@ void use_data_letters(DataLanguage language) noexcept;
 
 // The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with the
 // letters that the fonts of this language of the data keep on ASCII signs. A code that is no letter becomes '?', a
-// control code a blank; text that is UTF-8 already (C3 and a second byte) stays, so converting twice is harmless.
+// control code a blank, the mark 0x08 where a long word may be parted nothing; text that is UTF-8 already (C3 and a
+// second byte) stays, so converting twice is harmless.
 [[nodiscard]] std::string font_text_to_utf8(std::string_view codes, DataLanguage language);
 
 struct TextStyle {

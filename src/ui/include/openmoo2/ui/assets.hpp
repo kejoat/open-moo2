@@ -133,6 +133,10 @@ public:
     // Whether a mod or the option for natural names could change something in a given name: a thing or a people is
     // called like it or like a word in it. With or without a mod: what a save keeps must not depend on it.
     [[nodiscard]] bool names_something(std::string_view codes);
+    // A line of a message log (UTF-8) that a program of before has saved: it wrote a blank where the data have the mark
+    // for parting a long word (#2643). Closed where the words with the blank are just such a name of the data, and no
+    // other name is written so.
+    [[nodiscard]] std::string closed_gaps(std::string_view text);
     // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
     // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here
     // they come from the texts of the data that say the same.
@@ -205,6 +209,7 @@ private:
     OwnNames own_names_;
     std::vector<std::string> race_names_;  // of the data, while there are own names
     std::optional<OwnWords> all_names_;    // for names_something(), made at the first question
+    std::optional<OwnWords> gaps_;         // for closed_gaps(), the same
     OwnWords own_codes_, own_utf8_;        // for own_text(), empty without own names
     std::shared_ptr<const std::vector<std::string>> shown_tech_names_;  // tech_names_ with own_names_, made once
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
