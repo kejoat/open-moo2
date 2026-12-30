@@ -571,10 +571,16 @@ void InfoScreen::make_frame() {
     InfoPlaces& places = state_.places;
     places.codex = codex_.open && state_.own && state_.own->book;
     state_.wide_background = nullptr;
-    return_pressed_ = places.codex && art_->return_pressed
-                          ? std::make_shared<const render::Sprite>(return_beside_codex(*art_->return_pressed))
-                          : nullptr;
-    if (!art_->background || (places.original_size() && !places.codex)) {
+    codex_look_ = nullptr;
+    return_look_at_ = {kInfoReturn.x + places.extra() + kOldFrameEnd, kInfoReturn.y + places.down()};
+    return_look_ = places.codex && art_->return_pressed
+                       ? std::make_shared<const render::Sprite>(return_beside_codex(*art_->return_pressed))
+                       : nullptr;
+    if (!art_->background) {
+        return;
+    }
+    if (places.original_size() && !places.codex) {
+        press_plates(*art_->background);
         return;  // the original's own picture
     }
     render::Sprite frame =
@@ -584,7 +590,33 @@ void InfoScreen::make_frame() {
     if (places.codex && art_->palette) {
         frame = with_codex(frame, places, *art_->palette);
     }
+    press_plates(frame);
     state_.wide_background = std::make_shared<const render::Sprite>(std::move(frame));
+}
+
+// Remake: how RETURN and CODEX look held down, made of the finished frame (#2621). A picture of a mod that shows
+// something stays; Classic keeps the original's, in which nothing is seen.
+void InfoScreen::press_plates(const render::Sprite& frame) {
+    const InfoPlaces& places = state_.places;
+    if (!state_.own || !art_->palette || frame.size != render::Size{places.width, places.height}) {
+        return;  // a background of another size (a mod) has no plate where ours is looked for
+    }
+    const render::Point plate{kInfoPlate.x + places.extra(), kInfoPlate.y + places.down()};
+    const auto pressed = [&](render::Point at) {
+        return std::make_shared<const render::Sprite>(pressed_plate(frame, at, *art_->palette));
+    };
+    // Beside CODEX a part of the data's picture is left out; what counts is what is left.
+    const bool shown =
+        return_look_ ? shows_press(*art_->background, *return_look_, {kInfoReturn.x + kOldFrameEnd, kInfoReturn.y})
+                     : art_->return_pressed &&
+                           shows_press(*art_->background, *art_->return_pressed, {kInfoReturn.x, kInfoReturn.y});
+    if (!shown) {
+        return_look_ = pressed(plate);
+        return_look_at_ = plate;
+    }
+    if (places.codex) {
+        codex_look_ = pressed({plate.x - kCodexColumns, plate.y});
+    }
 }
 
 // Another switch since the last look: the menu with or without the two lists that the encyclopedia holds, too. A page
@@ -663,10 +695,8 @@ Transition InfoScreen::leave() {
 std::vector<HeldButton> InfoScreen::held_buttons() const {
     const render::Point plate{kInfoReturn.x + state_.places.extra(), kInfoReturn.y + state_.places.down()};
     std::vector<HeldButton> out{held_button(art_->return_pressed, plate)};
-    if (state_.places.codex && return_pressed_) {
-        out.front() = {.field = return_field(state_.places),
-                       .picture = return_pressed_.get(),
-                       .at = {plate.x + kOldFrameEnd, plate.y}};
+    if (return_look_) {
+        out.front() = {.field = return_field(state_.places), .picture = return_look_.get(), .at = return_look_at_};
     }
     const auto page = static_cast<std::size_t>(state_.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
@@ -676,7 +706,10 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
         out.back().stays = false;  // let go beside them the page stays (the original lights the first button then)
     }
     if (state_.places.codex) {
-        out.push_back({.field = codex_field(state_.places)});  // it looks the same while it is held, as RETURN does
+        out.push_back(
+            {.field = codex_field(state_.places),
+             .picture = codex_look_.get(),
+             .at = {kInfoPlate.x - kCodexColumns + state_.places.extra(), kInfoPlate.y + state_.places.down()}});
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
@@ -859,7 +892,8 @@ MarkFields InfoScreen::mark_fields() const {
     }
     // Of RETURN and CODEX only the plate, without the frame; the plate and its word are grey, so in the light of metal
     // (#2517). CODEX has RETURN's plate, only further left (#2480).
-    const render::Rect plate{546 + state_.places.extra(), 439 + state_.places.down(), 65, 20};
+    const render::Rect plate{kInfoPlate.x + state_.places.extra(), kInfoPlate.y + state_.places.down(), kInfoPlate.w,
+                             kInfoPlate.h};
     if (state_.places.codex) {
         out.parts.push_back({.place = out.places.size(),
                              .area = {plate.x - kCodexColumns, plate.y, plate.w, plate.h},

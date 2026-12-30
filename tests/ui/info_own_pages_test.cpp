@@ -243,8 +243,8 @@ TEST_CASE(
         const auto held = screen->held_buttons();
         CHECK(held.front().field == back_field);
         REQUIRE(held.front().picture != nullptr);
-        CHECK(held.front().picture->size == render::Size{80, 30});
-        CHECK(held.front().at == render::Point{546 + places.extra(), 434 + places.down()});
+        CHECK(held.front().picture->size == render::Size{86, 30});
+        CHECK(held.front().at == render::Point{540 + places.extra(), 434 + places.down()});
         CHECK(screen->codex_at({field.x + field.w - 1, middle.y}));
         // The second half of a double click on what lay here before presses nothing.
         done.clear();
@@ -315,6 +315,166 @@ TEST_CASE(
     classic->set_codex(does);
     classic->set_canvas(kWide);
     CHECK_FALSE(classic->codex_at(middle));
+}
+
+namespace {
+
+// A frame of the screen drawn here: every dot around the plate has another grey than its neighbours, the plate is
+// light with a black bar for the word. Colours 1 .. 63 are greys, 100 is orange, 191 a lighter orange that pulses.
+std::shared_ptr<ui::InfoArt> art_with_plate() {
+    auto art = std::make_shared<ui::InfoArt>(*hand_made_art());
+    formats::PalettePart colours;
+    colours.colours.assign(256, formats::Vga6{0, 63, 0});
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        colours.colours[i] = {v, v, v};
+    }
+    colours.colours[100] = {60, 32, 2};
+    colours.colours[191] = {63, 34, 0};
+    art->palette = colours;
+    render::Framebuffer8 frame(ui::kScreenSize, 5);
+    for (std::int32_t y = 418; y < 480; ++y) {
+        for (std::int32_t x = 442; x < 640; ++x) {
+            frame.put({x, y}, static_cast<std::uint8_t>(8 + ((x * 3) + (y * 5)) % 23));
+        }
+    }
+    const render::Rect plate = ui::kInfoPlate;
+    for (std::int32_t y = plate.y; y < plate.y + plate.h; ++y) {
+        for (std::int32_t x = plate.x; x < plate.x + plate.w; ++x) {
+            frame.put({x, y}, static_cast<std::uint8_t>(50 + (x % 3)));
+        }
+    }
+    frame.fill_rect({560, 444, 30, 9}, 2);
+    art->background = std::make_shared<const render::Sprite>(ui::make_holed_sprite(frame, frame));
+    // RETURN held down as the original has it: the same dots once more.
+    render::Framebuffer8 same({ui::kInfoReturn.w, ui::kInfoReturn.h});
+    for (std::int32_t y = 0; y < ui::kInfoReturn.h; ++y) {
+        for (std::int32_t x = 0; x < ui::kInfoReturn.w; ++x) {
+            same.put({x, y}, frame.at({x + ui::kInfoReturn.x, y + ui::kInfoReturn.y}));
+        }
+    }
+    art->return_pressed = std::make_shared<const render::Sprite>(ui::make_holed_sprite(same, same));
+    return art;
+}
+
+std::unique_ptr<ui::InfoScreen> screen_with(const std::shared_ptr<const ui::InfoArt>& art, bool remake, bool codex) {
+    sim::InfoView view;
+    view.page = 3;
+    auto out = std::make_unique<ui::InfoScreen>(view, art);
+    if (remake) {
+        auto own = std::make_shared<ui::OwnPages>(*pages(5));
+        own->book = codex;
+        out->set_own_pages(own);
+        out->set_codex({.open = [] { return ui::Transition::stay(); }});
+    }
+    return out;
+}
+
+// The button whose field has the point.
+ui::HeldButton held_at(const ui::InfoScreen& screen, render::Point at) {
+    for (const ui::HeldButton& b : screen.held_buttons()) {
+        if (b.field.contains(at)) {
+            return b;
+        }
+    }
+    return {};
+}
+
+}  // namespace
+
+TEST_CASE("information screen: RETURN and CODEX look pressed while they are held, in Classic RETURN as ever (#2621)",
+          "[ui][info][classic]") {
+    const auto art = art_with_plate();
+    REQUIRE_FALSE(ui::shows_press(*art->background, *art->return_pressed, {535, 434}));
+    for (const render::Size size : {render::Size{640, 480}, {854, 480}, {1280, 540}, {640, 512}}) {
+        for (const bool codex : {false, true}) {
+            CAPTURE(size.w, size.h, codex);
+            const auto screen = screen_with(art, true, codex);
+            screen->set_canvas(size);
+            const render::Point moved{size.w - 640, size.h - 480};
+            const auto& shown = screen->state().wide_background ? screen->state().wide_background : art->background;
+            const ui::PixelImage frame = ui::to_pixels(*shown);
+            for (const std::int32_t left : {546, 472}) {
+                if (left == 472 && !codex) {
+                    continue;
+                }
+                CAPTURE(left);
+                const render::Point plate{left + moved.x, 439 + moved.y};
+                const ui::HeldButton held = held_at(*screen, {plate.x + 30, plate.y + 10});
+                REQUIRE(held.picture != nullptr);
+                CHECK(held.at == plate);
+                REQUIRE(held.picture->size == render::Size{65, 20});
+                const ui::PixelImage look = ui::to_pixels(*held.picture);
+                int ink = 0;
+                int lit = 0;
+                for (std::int32_t y = 1; y < 20; ++y) {
+                    for (std::int32_t x = 1; x < 65; ++x) {
+                        const std::int16_t was = frame.at(plate.x + x - 1, plate.y + y - 1);
+                        const std::int16_t is = look.at(x, y);
+                        CHECK(is != 191);  // a colour that pulses
+                        ink += was == 2 ? 1 : 0;
+                        lit += is == 100 ? 1 : 0;
+                        if (was == 2) {
+                            CHECK(is == 100);  // the word is orange, one dot farther to the right and down
+                        } else if (y < 6 || y > 14) {
+                            CHECK(is == was);  // so is the metal
+                        }
+                    }
+                }
+                CHECK(ink > 100);
+                CHECK(lit >= ink);
+                for (std::int32_t x = 1; x < 65; ++x) {
+                    CHECK(look.at(x, 0) == frame.at(plate.x + x, plate.y + 20));  // the dark line above it
+                }
+            }
+        }
+    }
+    // Classic: the picture of the data at its place, whatever it shows.
+    const auto classic = screen_with(art, false, false);
+    const ui::HeldButton held = held_at(*classic, {578, 449});
+    CHECK(held.picture == art->return_pressed.get());
+    CHECK(held.at == render::Point{535, 434});
+    CHECK(held.field == ui::kInfoReturn);
+    CHECK_FALSE(classic->state().wide_background);
+    // A picture of a mod that shows something stays in the Remake, too.
+    const auto other = std::make_shared<ui::InfoArt>(*art);
+    render::Framebuffer8 red({ui::kInfoReturn.w, ui::kInfoReturn.h}, 100);
+    other->return_pressed = std::make_shared<const render::Sprite>(ui::make_holed_sprite(red, red));
+    CHECK(held_at(*screen_with(other, true, false), {578, 449}).picture == other->return_pressed.get());
+    CHECK(held_at(*screen_with(other, true, true), {578, 449}).picture->size == render::Size{86, 30});
+    // Beside CODEX the picture of a mod keeps RETURN's rim. One that only shows something left of it, where CODEX's
+    // frame is now, would show nothing: ours takes its place.
+    const auto changed_at = [&art](std::int32_t from, std::int32_t to) {
+        auto out = std::make_shared<ui::InfoArt>(*art);
+        render::Framebuffer8 look({ui::kInfoReturn.w, ui::kInfoReturn.h});
+        render::draw_sprite(look, *art->return_pressed, {0, 0}, nullptr);
+        look.fill_rect({from - ui::kInfoReturn.x, 5, to - from, 20}, 100);
+        out->return_pressed = std::make_shared<const render::Sprite>(ui::make_holed_sprite(look, look));
+        return out;
+    };
+    const auto rim_screen = screen_with(changed_at(540, 546), true, true);
+    const ui::HeldButton rim = held_at(*rim_screen, {578, 449});
+    CHECK(rim.at == render::Point{540, 434});
+    CHECK(ui::to_pixels(*rim.picture).at(0, 10) == 100);
+    const auto hidden_screen = screen_with(changed_at(535, 540), true, true);
+    CHECK(held_at(*hidden_screen, {578, 449}).at == render::Point{546, 439});
+}
+
+TEST_CASE("information screen: a mod's background of another size opens, and RETURN is held as in the data (#2621)",
+          "[ui][info]") {
+    const auto art = art_with_plate();
+    for (const render::Size size : {render::Size{640, 450}, {600, 480}, {320, 200}, {640, 500}}) {
+        const auto other = std::make_shared<ui::InfoArt>(*art);
+        const render::Framebuffer8 picture(size, 7);
+        other->background = std::make_shared<const render::Sprite>(ui::make_holed_sprite(picture, picture));
+        for (const bool codex : {false, true}) {
+            CAPTURE(size.w, size.h, codex);
+            const auto screen = screen_with(other, true, codex);
+            const ui::HeldButton held = held_at(*screen, {578, 449});
+            REQUIRE(held.picture != nullptr);
+            CHECK(held.picture->size.h == ui::kInfoReturn.h);
+        }
+    }
 }
 
 TEST_CASE("own pages: a scale is round, has 0 in it and holds every value (#2416)", "[ui][info]") {

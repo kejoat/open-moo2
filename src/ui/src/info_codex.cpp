@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -30,6 +31,8 @@ constexpr std::int32_t kPlainFrom = 564, kPlainColumns = 31;  // the plain colum
 constexpr std::int32_t kWordRow = 444, kWordRows = 9;     // RETURN's letters; the rows above and below are free of them
 constexpr std::int32_t kPlateFrom = 547, kPlateTo = 611;  // the shining part of the plate
 constexpr formats::Vga6 kInk{2, 2, 2};                    // of the painted letters
+constexpr formats::Vga6 kHeldInk{63, 34, 0};              // of the letters of a held button, as on the leaders screen
+constexpr std::int32_t kPulsing = 191;                    // the colour of the chosen entry changes all the time
 
 // The word, drawn after the measures of RETURN's letters: 9 rows, a letter every 9 columns, uprights of two and a half
 // columns, level strokes of little more than a row. A digit is the strength of the ink in ninths.
@@ -158,6 +161,87 @@ render::Sprite return_beside_codex(const render::Sprite& pressed) {
         return out;
     };
     return make_holed_sprite(over(0), over(1));
+}
+
+bool shows_press(const render::Sprite& background, const render::Sprite& pressed, render::Point at) {
+    const PixelImage under = to_pixels(background);
+    const PixelImage over = to_pixels(pressed);
+    for (std::int32_t y = 0; y < pressed.size.h; ++y) {
+        for (std::int32_t x = 0; x < pressed.size.w; ++x) {
+            const std::int16_t dot = over.at(x, y);
+            if (dot != PixelImage::kClear && dot != under.at(x + at.x, y + at.y)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+render::Sprite pressed_plate(const render::Sprite& frame, render::Point at, const formats::PalettePart& colours) {
+    render::Framebuffer8 picture(frame.size, 0);
+    render::draw_sprite(picture, frame, {0, 0}, nullptr);
+    const auto rgb = [&colours](std::int32_t index) {
+        const std::int32_t place = index - static_cast<std::int32_t>(colours.start);
+        return place >= 0 && place < static_cast<std::int32_t>(colours.colours.size())
+                   ? colours.colours[static_cast<std::size_t>(place)]
+                   : formats::Vga6{};
+    };
+    // Colours that change while the screen is open are not used.
+    const auto changes = [](std::int32_t index) {
+        return index == kPulsing ||
+               std::ranges::any_of(kInfoEmpires.spare, [index](const auto& s) { return s.entry == index; });
+    };
+    const auto nearest = [&](const std::array<std::int32_t, 3>& wanted) {
+        std::int32_t least = std::numeric_limits<std::int32_t>::max();
+        std::uint8_t out = 0;
+        for (std::int32_t index = 1; index < 256; ++index) {
+            const formats::Vga6 c = rgb(index);
+            const std::int32_t r = c.r - wanted[0], g = c.g - wanted[1], b = c.b - wanted[2];
+            if (const std::int32_t far = r * r + g * g + b * b; far < least && !changes(index)) {
+                least = far;
+                out = static_cast<std::uint8_t>(index);
+            }
+        }
+        return out;
+    };
+    const auto light = [](const formats::Vga6& c) { return c.r + c.g + c.b; };
+    // A dot of the plate; where there is ink, the word is lit. The metal under it lies evenly between the free rows
+    // above and below the letters.
+    constexpr std::int32_t kFirst = kWordRow - kInfoPlate.y;
+    constexpr std::int32_t kFaint = 15;  // percent: less ink is grain of the metal
+    const auto lit = [&](std::int32_t x, std::int32_t y) {
+        const std::uint8_t dot = picture.at({at.x + x, at.y + y});
+        const std::int32_t row = y - kFirst;
+        if (row < 0 || row >= kWordRows) {
+            return dot;
+        }
+        const formats::Vga6 above = rgb(picture.at({at.x + x, at.y + kFirst - 1}));
+        const formats::Vga6 below = rgb(picture.at({at.x + x, at.y + kFirst + kWordRows}));
+        const auto metal = [&](std::int32_t a, std::int32_t b) {
+            return (a * (kWordRows - row) + b * (row + 1)) / (kWordRows + 1);
+        };
+        const std::array<std::int32_t, 3> ground{metal(above.r, below.r), metal(above.g, below.g),
+                                                 metal(above.b, below.b)};
+        const std::int32_t bright = ground[0] + ground[1] + ground[2];
+        const std::int32_t range = std::max(bright - light(kInk), 1);
+        const std::int32_t ink = std::clamp((bright - light(rgb(dot))) * 100 / range, 0, 100);
+        if (ink < kFaint) {
+            return dot;
+        }
+        const auto mixed = [ink](std::int32_t from, std::int32_t to) { return from + (to - from) * ink / 100; };
+        return nearest({mixed(ground[0], kHeldInk.r), mixed(ground[1], kHeldInk.g), mixed(ground[2], kHeldInk.b)});
+    };
+    // The face goes one dot to the right and down; above it lies the dark line from below the plate, left of it the
+    // rim.
+    render::Framebuffer8 out({kInfoPlate.w, kInfoPlate.h}, 0);
+    for (std::int32_t y = 0; y < kInfoPlate.h; ++y) {
+        for (std::int32_t x = 0; x < kInfoPlate.w; ++x) {
+            out.put({x, y}, y == 0   ? picture.at({at.x + x, at.y + kInfoPlate.h})
+                            : x == 0 ? picture.at({at.x - 1, at.y + y})
+                                     : lit(x - 1, y - 1));
+        }
+    }
+    return make_holed_sprite(out, out);
 }
 
 render::Point graph_button_at(const InfoPlaces& places, std::size_t graph) noexcept {

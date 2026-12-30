@@ -17,7 +17,7 @@ message numbers, meanings are in own words.
 | Page buttons | entries 3 .. 7 at x 21, y 50, 77, 102, 128, 154 (the chosen page shows the lit frame) |
 | Stardate | at the top, from the save; a comma in every language but English (*read*, 0x106EAA; seen in German). The map differs: a comma in German and French only ([`galaxy-map.md`](galaxy-map.md) "Stardate readout") |
 | Income chart | x 20 .. 190, y 190 .. 460, the same on every page |
-| RETURN | click field (535, 434), 91 x 30 |
+| RETURN | click field (535, 434), 91 x 30; entry 2 has two pictures of it, released and held down, but both are the same as the background to the dot, so holding it shows nothing (*compared* in the data 2026-12-30) |
 | Pointer | entry 1 is the mouse pointer of this screen; its palette is the screen's |
 
 Other entries of `INFO.LBX`: 8 .. 11 the four graph buttons, 12 and 13 the outlined arrows, 14 and 15 the filled arrows, 16 .. 19 the tabs of the
