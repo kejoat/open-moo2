@@ -119,6 +119,10 @@ public:
     }
     // The pointer has left the window, or the window has lost the focus: no event comes until it is back.
     void pointer_left();
+    // The screen right below the top one, null when there is none.
+    [[nodiscard]] const Screen* below_top() const {
+        return screens_.size() < 2 ? nullptr : screens_[screens_.size() - 2].get();
+    }
     // Every open screen is told that sound is possible again.
     void sound_device_came() {
         for (const auto& screen : screens_) {

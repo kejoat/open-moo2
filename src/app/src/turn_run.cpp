@@ -777,9 +777,8 @@ bool take_back(Session& session, const std::string& err, const BeforeTurn& befor
 ui::Transition next_map(Session& session, const std::string& name, const std::string& err, bool replace) {
     if (!err.empty() && !replace) {
         if (session.far_people.contains(session.viewer)) {  // his seat went back to him when the turn began
-            if (auto console = open_next_player(session, name)) {
-                return ui::Transition::replace(std::move(*console));
-            }
+            auto console = open_next_player(session, name);
+            return ui::Transition::replace(console ? std::move(*console) : others_play_screen(session, name));
         }
         return ui::Transition::stay();
     }
@@ -1007,20 +1006,28 @@ public:
 private:
     // The turn is over, with `failed_` it did not happen: what comes after it takes this screen's place.
     ui::Transition leave() {
+        if (!failed_.empty() && session_.far_people.contains(session_.viewer)) {
+            // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map, so none is
+            // made. A turn out of a save that waits for a file is tried again from the console, after a while
+            // (HostedGame::goes_on).
+            if (session_.turn) {
+                return ui::Transition::replace(others_play_screen(session_, name_));
+            }
+            auto console = open_next_player(session_, name_);
+            return ui::Transition::replace(console ? std::move(*console) : others_play_screen(session_, name_));
+        }
         const bool again = private_seats_ && at_computer_ == static_cast<int>(session_.viewer);
         auto next = next_map(session_, name_, failed_, true);
         if (failed_.empty() || !next.next) {
             return next;
         }
-        if (session_.far_people.contains(session_.viewer)) {
-            // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map. A turn out of a
-            // save that waits for a file is tried again from the console, after a while (HostedGame::goes_on).
-            if (session_.turn) {
-                return ui::Transition::replace(others_play_screen(session_, name_));
-            }
-            if (auto console = open_next_player(session_, name_)) {
-                return ui::Transition::replace(std::move(*console));
-            }
+        if (private_seats_ && !again && session_.net_game) {
+            // As below, but he may come back at his own computer before he clicks here: then this map opens for nobody.
+            auto map = std::make_shared<std::unique_ptr<ui::Screen>>(std::move(next.next));
+            return ui::Transition::replace(call_to_seat(session_, name_, session_.viewer, [&session = session_, map] {
+                sit_down_at_map(session);
+                return ui::Transition::replace(std::move(*map));
+            }));
         }
         if (private_seats_ && !again) {
             // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.
@@ -1366,8 +1373,8 @@ void begin_turn_for_test(Session& session) {
 std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
     note_humans(session);
     BeforeTurn before{session.save, session.log, session.viewer};
-    if (all_elsewhere(session)) {
-        session.data_notice.clear();  // nobody has clicked it away; it comes again when the file is still missing
+    if (session.guests) {
+        session.data_notice.clear();  // no click has closed it; it comes again when the file is still missing
         look_for_missing_file(session);
     }
     return std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::make_shared<TurnWorker>(session));

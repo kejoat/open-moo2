@@ -712,6 +712,10 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 [[nodiscard]] Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(
     content::DataFiles& files, std::span<const save::NebulaRecord> nebulae, bool true_place = false);
 
+// Session::data_notice as a box: a step of the main loop. Not during a fade or a film, and not over a screen that waits
+// for people at other computers, which shows the notice itself (ui::WaitsForOthers).
+void show_data_notice(Session& session, ui::ScreenStack& screens);
+
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
 // `written` is the save it belongs to, when that is not the running game itself (its name and slot differ).
@@ -725,11 +729,6 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // Writes `save` in the format of the game's mode (#157, docs/design/remake-save.md): Classic as the original's save
 // file `path` and its sidecar `<path>.openmoo2` (make_sidecar), Modern as a Remake save (settings of make_sidecar,
 // origin of the session). Returns the error text (file and values), empty on success.
-// Whether a box of the program may come over what `screens` show now: not during a fade or a film, and not over a
-// screen that goes on by itself when people at other computers have done something (ui::Screen::waits_for_others).
-[[nodiscard]] bool box_may_come(ui::ScreenStack& screens);
-// Session::data_notice as a box, when one may come: a step of the main loop.
-void show_data_notice(Session& session, ui::ScreenStack& screens);
 // That includes the refusal for a person at another computer (Session::door), whose game is not here:
 [[nodiscard]] std::string saved_elsewhere_text(const Session& session);
 [[nodiscard]] std::string write_game_save(const Session& session, const save::SaveFile& save,

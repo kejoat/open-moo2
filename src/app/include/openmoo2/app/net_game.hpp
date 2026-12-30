@@ -20,6 +20,10 @@
 #include "openmoo2/net/connection.hpp"
 #include "openmoo2/ui/screen.hpp"
 
+namespace openmoo2::ui {
+class ScreenStack;
+}
+
 namespace openmoo2::app {
 
 // Everything here is called by the thread of the window.
@@ -46,6 +50,9 @@ public:
 
 // What the main loop does for it in every round.
 void look_after_net_game(Session& session);
+// The screen of a game whose seats were just given to people elsewhere, in the place of all that is open: that one does
+// not know them yet.
+void show_net_game(Session& session, ui::ScreenStack& screens, const std::string& name);
 
 using NetClock = std::function<net::Millis()>;
 // A clock that only goes forward.

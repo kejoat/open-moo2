@@ -13,6 +13,8 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "turn_run.hpp"
 
 namespace openmoo2::app {
 
@@ -41,6 +43,24 @@ void look_after_net_game(Session& session) {
     if (session.net_game->over()) {
         session.net_game.reset();
     }
+}
+
+void show_net_game(Session& session, ui::ScreenStack& screens, const std::string& name) {
+    // A game saved in the middle of a turn: its screen has the record and takes it along when it closes. So it closes
+    // first, and the turn begins anew with the same record.
+    const auto turn = std::exchange(session.turn, nullptr);
+    screens.reset(others_play_screen(session, name));
+    session.turn = turn;
+    if (turn) {
+        screens.request(ui::Transition::restart(turn_screen(session, name)));
+        return;
+    }
+    auto next = open_next_player(session, name);
+    if (!next) {
+        OPENMOO2_LOG_ERROR("app", "the network game waits at the console: {}", next.error());
+        return;
+    }
+    screens.request(ui::Transition::restart(std::move(*next)));
 }
 
 // ---- the computer that decides ----
@@ -132,7 +152,8 @@ ui::Transition HostedGame::goes_on(const std::string& name) {
     if (!session_.save || (host_ && human_at_computer(session_))) {
         return ui::Transition::stay();
     }
-    if (session_.far_people == shown_ && !std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
+    if (session_.far_people == shown_ && !session_.turn &&
+        !std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
         return ui::Transition::stay();
     }
     if (session_.turn) {
