@@ -570,8 +570,8 @@ TEST_CASE("information screen: thirteen curves at one spot show thirteen shapes"
         }
         return true;
     };
-    // Four turns of value 0 end in column 268, with the shadow 269. Then come three empty dots, and the shape is seven
-    // wide (#2514).
+    // Four turns of value 0 end in column 268, with the shadow 269. Then come three dots, the last one the black rim,
+    // and the shape is seven wide (#2514).
     constexpr std::int32_t kEnd = 269 + 3 + 4, kAxis = 390;
     ui::Surface all;
     ui::draw_info(all, *art, view, state);
@@ -588,6 +588,47 @@ TEST_CASE("information screen: thirteen curves at one spot show thirteen shapes"
     ui::Surface lit;
     ui::draw_info(lit, *art, view, state);
     CHECK(shape_at(lit, 11, kEnd + 3 * ui::kSignBox, kAxis));
+    ui::set_access_look(before);
+}
+
+// An own race may have a name of 152 dots (kCustomNameMaxWidth); the sign of the next column begins earlier.
+TEST_CASE("information screen: a long name ends before the sign on its right", "[ui][info]") {
+    const AccessSettings before = ui::access_look();
+    const auto art = hand_made_art();
+    auto fonts = std::make_shared<render::FontSet>();
+    constexpr std::array<std::uint8_t, 6> kAdvance{4, 5, 6, 8, 10, 12};
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        fonts->faces[f].advance.fill(kAdvance.at(f));
+    }
+    art->fonts = fonts;
+    sim::InfoView view = view_on(ui::InfoPage::history, 7);
+    view.graph_empires.resize(7);
+    for (std::size_t k = 0; k < view.graph_empires.size(); ++k) {
+        view.graph_empires[k].colour = static_cast<std::uint8_t>(k);
+        view.graph_empires[k].race = "ABCDEFGHIJKLMN";
+    }
+    // Where the frame round the lit name ends, two columns behind its last letter.
+    const auto end_of = [&](std::size_t k, bool signs) {
+        ui::set_access_look({.signs = signs});
+        ui::InfoState state = ui::initial_info_state(view);
+        ui::Surface plain;
+        ui::draw_info(plain, *art, view, state);
+        state.lit = static_cast<int>(k);
+        ui::Surface lit;
+        ui::draw_info(lit, *art, view, state);
+        std::int32_t last = 0;
+        const std::int32_t row = 63 + static_cast<std::int32_t>(k % 3) * 19;  // the frame's upper line
+        for (std::int32_t x = 0; x < 640; ++x) {
+            last = plain.pixels().at({x, row}) != lit.pixels().at({x, row}) ? x : last;
+        }
+        return last;
+    };
+    constexpr std::int32_t kFirst = 233, kStep = 122, kWide = 140 + 2;
+    CHECK(end_of(0, false) == kFirst + kWide);         // without signs as in the original
+    CHECK(end_of(0, true) == kFirst + 84 + 2);         // smaller letters
+    CHECK(end_of(0, true) < kFirst + kStep - 11);      // the black rim of the next sign
+    CHECK(end_of(5, true) == kFirst + kStep + kWide);  // middle column, third row: no name on its right
+    CHECK(end_of(6, true) == kFirst + 2 * kStep + kWide);
     ui::set_access_look(before);
 }
 
