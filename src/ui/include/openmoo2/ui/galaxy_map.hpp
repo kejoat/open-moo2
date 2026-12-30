@@ -277,7 +277,7 @@ public:
     void centre_on(render::Point galaxy);
     // True while the seamless zoom moves the map.
     [[nodiscard]] bool gliding() const noexcept { return seamless_shown_ && glide_.moving(); }
-    // Remake (#1010): the map comes closer to a star, the star blinks, the map goes back to where it was (to the whole
+    // Remake (#1010): the map comes closer to a star, the star pulses, the map goes back to where it was (to the whole
     // galaxy, if the star was not in the window). Without the setting for the seamless zoom, too. False when there is
     // no such thing: in Classic, with calm pictures, for an unknown star.
     bool visit(std::size_t star);

@@ -720,7 +720,7 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 - **The way** says for every screen (`on`: its name in the program) what is marked there, and with `text` what the box says there instead of the last
   page. Of several entries for one screen the first that is not done yet counts, so a step may ask for three clicks on one screen.
 - **`look_at`** (a place of the map, may be missing): before the box of the step appears, the star map shows where that place is (#1010, S110). The map comes
-  closer until the star stands large in the middle, the star blinks three times, and the map goes back to exactly where it was, about three seconds in
+  closer until the star stands large in the middle, the star gets a little smaller and larger again three times (to 80 % of its size, #2614), and the map goes back to exactly where it was, about three seconds in
   all; the eye follows the star to its place. `ui::MapVisit` has the clock and the way; the views and sizes are those of the seamless zoom, also when that
   setting is off. A click or a key ends it at once and does nothing else. With "Calm pictures" nothing moves or blinks: the step marks
   the star at once with its still brackets, and a steady ring of light round them says where it is (#2463). A star outside the window: it ends with the whole galaxy. Never in Classic (it has no campaigns, and its map refuses it).
