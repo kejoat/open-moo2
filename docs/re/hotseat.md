@@ -166,7 +166,7 @@ human's race, and a line at the top names him by his number and ruler (font 4, c
 changes sides**: the picture fades out, the first human's ambassador appears, and the second human answers at once at the same computer: accept, reject, or,
 when the **proposer** can give a system, a technology or more than 100 BC, "a better offer" (0x1B35A; *verified* 2026-12-28 with a proposer who had none of them: two answers). **A demand has
 two answers** and a heading of its own (JIMTEXT2 0; *verified* the same day with a tribute). **The demand of a system shows the system** (0x1B3B5; *verified* 2026-12-30, #2068, accepted and
-refused): the ambassador and the name of the one who demands, the sentence of the demand, and under the two answers the map of the stars with the star's name, the colonists there and the planets, laid out as for a
+refused): the ambassador and the name of the one who demands, the sentence of the demand, the heading of an offered system (JIMTEXT 75), not that of the other demands, and under the two answers the map of the stars with the star's name, the colonists there and the planets, laid out as for a
 system that is part of a better offer (below), here with the right picture. The stars have the colours of the map the first human chose from. The map does not react to the pointer. After the answer the scene changes back.
 The fields of the answers are those of every audience, x 10 .. 255, y 138 + 21 i .. 159 + 21 i (*verified* 2026-12-28). Then the scene changes back with the answer. A treaty is in force
 at once. The other entries work the same way: demands and exchanges are answered by the other human; gifts, a declaration of war, a broken treaty and a

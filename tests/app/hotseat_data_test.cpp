@@ -455,6 +455,7 @@ TEST_CASE("hotseat: who is asked for a system sees it on the map (#2068, needs M
     REQUIRE(rules.has_value());
     const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
     constexpr std::size_t kStar = 13, kPromised = 0x68;
+    std::string system_heading;
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         for (const bool of_system : {true, false}) {
             CAPTURE(static_cast<int>(mode), of_system);
@@ -493,8 +494,13 @@ TEST_CASE("hotseat: who is asked for a system sees it on the map (#2068, needs M
                 CHECK(asked->system()->planets.size() == 1);
                 CHECK(asked->view().star_dots.size() == of_asker);
                 CHECK(asked->lit_line() == 0);
+                system_heading = asked->answers().heading;
+                CHECK_FALSE(system_heading.empty());
+                CHECK(system_heading == asked->system()->heading);
                 run_step(stack, "click:40,129");  // yes: the star is promised to the one who asked
                 CHECK(session.save->stars[kStar].raw[kPromised] == 0);
+            } else {
+                CHECK(asked->answers().heading != system_heading);  // the other demands have one of their own
             }
         }
     }
