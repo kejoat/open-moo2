@@ -193,13 +193,14 @@ public:
     // ---- per turn ----
     [[nodiscard]] std::vector<std::uint8_t> damage_request(int which, int colony);  // 0 impact, 1 accident, 2 quake
     void turn_effects();
+    // fix.events.new_owner: the events of colonies go to their owners of now; without the switch nothing happens.
+    void follow_owners();
 
 private:
     // Starting an event, its effects and damage.
     void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                    const std::array<int, 3>& fleet);
     void effect_of(int k);
-    void follow_owners();
     void set_work_left(int k, int left, int second);
     void free_slot(int k);
     void count_waiting(const std::array<bool, kEventKinds>& told);

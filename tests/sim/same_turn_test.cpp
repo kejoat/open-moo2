@@ -209,6 +209,40 @@ TEST_CASE("same turn: who loses the last colony to a rising is out at once (#200
     CHECK(risen > 0);
 }
 
+TEST_CASE("same turn: the plague of a colony that a rising takes is that of its new owner (#2125)",
+          "[sim][turn][fixes]") {
+    constexpr int kPlague = 16;
+    const auto original = rules_with({});
+    const auto repaired = rules_with({"fix.events.new_owner"});
+    const TurnHooks hooks = only({kStepEventTurnEffects, kStepColonyGroundPass});
+    int risen = 0;
+    for (std::uint32_t seed = 1; seed <= 400 && risen < 3; ++seed) {
+        CAPTURE(seed);
+        const auto after = [&](const TurnRules& rules) {
+            auto s = two_stars();
+            s->rng.set_seed(seed * 2654435761U);
+            s->num_players = 2;
+            for (int pop = 0; pop < 8; ++pop) {
+                s->colonies.w32(0, 0x0C + 4 * pop, 0x401);  // conquered people of the other empire
+            }
+            s->events.w8(kPlague, 0, kPlayer);
+            s->events.w8(kPlague, kState, ev_running);
+            s->events.w16(kPlague, kTarget, 0);
+            s->events.w16(kPlague, kValue, 5000);
+            s->events.w16(kPlague, kRest, 5000);
+            REQUIRE(run_turn(*s, rules, hooks).ok);
+            return s;
+        };
+        const auto before = after(*original);
+        CHECK(before->events.u8(kPlague, 0) == kPlayer);
+        const auto now = after(*repaired);
+        CHECK(now->events.u8(kPlague, 0) == now->colonies.u8(0, 0));
+        CHECK(now->rng.seed() == before->rng.seed());
+        risen += now->colonies.i8(0, 0) == kOther ? 1 : 0;
+    }
+    CHECK(risen > 0);
+}
+
 namespace {
 
 constexpr int kFreePlanet = 2;
