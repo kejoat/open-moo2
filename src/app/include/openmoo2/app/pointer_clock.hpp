@@ -4,7 +4,7 @@
 // The original's small clock at the pointer (#2477, docs/re/mouse-pointer.md "The clock"): four pictures, and one
 // counter for the whole run of the program. A game read or written and a turn that starts by itself each move it one of
 // 16 steps, so the picture changes with every fourth. It does not move while one of them lasts. In the Remake a long
-// turn that the player ends has it as well, and moves it as one that starts by itself (#2506).
+// turn that the player ends has it as well: one step each time its sign comes (#2506).
 #include <cstdint>
 #include <string_view>
 

@@ -18,12 +18,14 @@ may have had a tick already.
 **The sign (Remake, #2121, #2506).** A turn that takes longer than half a second (`kBusySignAfter`) gets a quiet line of text, "Calculating the turn ...", and a waiting
 pointer. Shorter turns look as ever. The line has no box: grey letters with a dark rim (`ui::lay_turn_line`), under GAME and centred on it (S200),
 while a message is at the upper edge above ZOOM. In a picture without the map (a battle, a scene) it stands in the middle of the upper edge.
+Where a pause of the turn shows nothing the picture with the line stays, and the waiting pointer comes again.
 
 - **Nothing can be clicked meanwhile**, neither GAME nor anything else: the screens get no input until the turn is over or asks something. So no place keeps the hand.
 - **The pointer:** where the game draws the original's pointer it becomes the original's clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"), one step further
-  with each such turn. Its picture is laid before the turn's thread goes on (`Session::before_turn_runs`), because afterwards no screen may be asked. The system's pointer becomes the
+  each time the sign comes (more than once in a turn with questions or battles). Its picture is laid before the turn's thread goes on (`Session::before_turn_runs`), because afterwards no screen may be asked. The system's pointer becomes the
   system's own waiting pointer (`Window::show_wait_pointer`), in the system's size, and is back with the next round of the main loop. Over a scene in the player's own picture the
-  game's own pointer stays the hand, and so it does where the pointer set of a screen has no clock (palette 2).
+  game's own pointer stays the hand, and so it does where the pointer set of a screen has no clock (palette 2) and after a
+  battle that stood at another size than the map (a size of the picture chosen by the player).
 - The screen thread waits for the turn as before, only in steps: every 50 ms `Session::while_turn_runs` (set by `run()`) lets the system hear of the
   program, so it is never called hanging. The calculation, its random numbers and its result know nothing of it.
 - **No screen is asked meanwhile**, for the turn may be writing what it reads: the line is laid over a copy of the finished picture.
@@ -34,7 +36,8 @@ while a message is at the upper edge above ZOOM. In a picture without the map (a
   when it failed, ended the game or several people play, the save holds the game before it (`LastSave::take_for_closing`).
 - A sign that cannot be drawn is left out with a line in the log: no error may leave the wait while the turn's thread writes.
 - **Classic has none of it:** `TurnWorker` waits in one piece, as the original stands still.
-- To see it: `--headless --test-slow-turn 900 --busy-shot sign.png` with a script that presses T (hidden test options).
+- To see it: `--headless --test-slow-turn 900 --busy-shot sign.png` with a script that presses T (hidden test options). Every part of the turn takes so much longer: before and
+  after each question or battle.
 
 **One rule for all early presses (Remake, #1504): a press counts only for what the player can have seen.**
 
