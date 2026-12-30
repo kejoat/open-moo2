@@ -36,6 +36,12 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
         return own && have == kNotOffered &&
                (!hides || field == kGovernmentField || left_out_of_game(state->options, rules, app));
     };
+    // A field that a campaign has opened again for one technology does not offer those the empire once passed over
+    // (#2502): they look as if never offered, but its race and this game would have them.
+    const auto passed = [&](int field, int app) {
+        return !hides && field != kGovernmentField && research_noted(state->players, player) &&
+               !never_offered(*state, rules, player, app);
+    };
     std::array<std::vector<TreeStep>, kResearchColumns> out{};
     for (std::size_t place = 0; place < out.size(); ++place) {
         const auto column = static_cast<std::size_t>(std::clamp(rules.column_order[place], 1, kResearchColumns) - 1);
@@ -69,7 +75,7 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
                 } else if (step.finished) {
                     entry.state = TreeAppState::passed_over;
                 } else if (!step.repeatable && never(field, app, have)) {
-                    entry.state = TreeAppState::never;
+                    entry.state = passed(field, app) ? TreeAppState::passed_over : TreeAppState::never;
                 }
                 step.apps.push_back(entry);
             }

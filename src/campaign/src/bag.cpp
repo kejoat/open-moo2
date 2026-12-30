@@ -92,29 +92,34 @@ bool read_numbers(std::string_view text, int end, std::vector<int>& out) {
     return true;
 }
 
-// The finished fields, branch by branch: the first one that does not come along is where research goes on.
-// `finish(field, levels)` gives the order and says whether it was carried out.
+// The finished fields, branch by branch. On the map before a lock may have held one shut while research went on behind
+// it (#2502): it is open here, and those behind it that come along are finished all the same.
+// `finish(field, levels, behind)` gives the order and says whether it was carried out.
 template <class Finish>
 void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules& rules, const Bag& bag,
                   std::int64_t limit, bool progress, const Finish& finish) {
     const auto state = [&](int field) { return game.players.u8(who, kFieldState + field); };
     for (const int start : rules.column_chain_start) {
         int field = start;
+        bool behind = false;  // an earlier field of the branch stays open
         for (int steps = 0; steps < sim::kResearchFields && field > 0 && field < sim::kResearchFields; ++steps) {
             if (field >= sim::kFirstRepeatField) {
                 const auto had = std::ranges::find(bag.levels, field, &BagLevels::field);
-                int count = progress && had != bag.levels.end() && state(field) == kOpen ? had->count : 0;
+                const int technology = rules.field_apps[static_cast<std::size_t>(field)][0];
+                const bool can =
+                    state(field) == kOpen || (behind && !sim::technology_locked(game.players, who, technology));
+                int count = progress && had != bag.levels.end() && can ? had->count : 0;
                 while (count > 0 && rules.cost_of(field, count - 1) > limit) {
                     --count;
                 }
                 if (count > game.players.u8(who, kFieldLevels + field)) {
-                    (void)finish(field, count);
+                    (void)finish(field, count, behind);
                 }
                 break;
             }
             // A field that only locks hold shut is passed over (#2502); of one with locks something must come along.
             const bool noted = sim::research_noted(game.players, who);
-            if (noted && state(field) < kOpen) {
+            if (noted && !behind && state(field) < kOpen) {
                 field = rules.field_next[static_cast<std::size_t>(field)];
                 continue;
             }
@@ -134,8 +139,11 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
                 });
             const bool wanted = something && whole && std::ranges::binary_search(bag.fields, field) &&
                                 rules.cost_of(field) <= limit && (progress || sim::field_gives_all(field));
-            if (state(field) != kFinished && (!wanted || !finish(field, 0))) {
-                break;
+            if (state(field) != kFinished && (!wanted || !finish(field, 0, behind))) {
+                if (!progress || rules.cost_of(field) > limit) {  // too dear here: research goes on at this one
+                    break;
+                }
+                behind = true;
             }
             field = rules.field_next[static_cast<std::size_t>(field)];
         }
@@ -163,8 +171,9 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
     Bag along;
     const int who = mission.human;
     const auto order = [&](CampaignOrderKind kind, int number, std::int64_t amount,
-                           std::array<std::uint32_t, 2> skills = {}) {
-        const CampaignOrder given{.kind = kind, .who = who, .number = number, .amount = amount, .skills = skills};
+                           std::array<std::uint32_t, 2> skills = {}, bool behind = false) {
+        const CampaignOrder given{
+            .kind = kind, .who = who, .number = number, .amount = amount, .skills = skills, .hold = behind};
         const std::string why = sim::carry_out_order(game, mission, state, given, step, &rules);
         if (!why.empty()) {
             OPENMOO2_LOG_WARN("campaign", "does not come along: {}: {}", sim::campaign_order_text(given), why);
@@ -195,8 +204,8 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         }
         // The fields first, so that a technology of a field that is still open finds it open.
         const bool progress = bring.technologies->progress;
-        bring_fields(game, who, rules.research, bag, limit, progress, [&](int field, int levels) {
-            const bool done = order(CampaignOrderKind::bring_field, field, levels);
+        bring_fields(game, who, rules.research, bag, limit, progress, [&](int field, int levels, bool behind) {
+            const bool done = order(CampaignOrderKind::bring_field, field, levels, {}, behind);
             if (done && progress && levels > 0) {
                 along.levels.push_back({.field = field, .count = levels});
             } else if (done && progress) {

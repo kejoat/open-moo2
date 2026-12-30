@@ -14,6 +14,7 @@
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -215,7 +216,8 @@ std::vector<int> plunder_ship(TurnState& ts, const TurnRules& rules, int ship, i
     };
     std::vector<int> found;
     const auto look = [&](int app) {
-        if (ts.players.u8(player, kAppState + app) != kKnown) {
+        // What a campaign has locked nobody learns, not even from a ship (#2502).
+        if (ts.players.u8(player, kAppState + app) != kKnown && !technology_locked(ts.players, player, app)) {
             found.push_back(app);
         }
     };

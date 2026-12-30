@@ -196,15 +196,27 @@ bool Research::gives_one_by_one(int player, int f) const {
            !is_special_field(f);
 }
 
+namespace {
 // The rows of newgame.excluded_apps: what the start of a game never offers this empire.
-bool Research::race_excludes(int player, int a) const {
+bool race_has_no_use(const RecordTable& players, const ResearchRules& rules, int player, int a) {
     const auto listed = [&](std::size_t row) {
-        const auto& ids = r_.excluded_apps[row];
+        const auto& ids = rules.excluded_apps[row];
         return std::find(ids.begin(), ids.end(), a) != ids.end();
     };
     constexpr int kUnited = 3;  // governments 6 and 7
-    return (u8(player, kOffGovernment) / 2 == kUnited && listed(0)) ||
-           (u8(player, kOffPollutionProof) != 0 && listed(1)) || (u8(player, kOffNoFood) != 0 && listed(2));
+    return (players.u8(player, kOffGovernment) / 2 == kUnited && listed(0)) ||
+           (players.u8(player, kOffPollutionProof) != 0 && listed(1)) ||
+           (players.u8(player, kOffNoFood) != 0 && listed(2));
+}
+}  // namespace
+
+bool Research::race_excludes(int player, int a) const {
+    return race_has_no_use(s_.players, r_, player, a);
+}
+
+bool never_offered(const ResearchState& state, const ResearchRules& rules, int player, int app) {
+    return left_out_of_game(state.options, rules, app) || race_has_no_use(state.players, rules, player, app) ||
+           (app == kRepairApp && state.players.u8(player, kOffSelfRepair) != 0);
 }
 
 bool Research::advance_chain(int player, int field, int keep) {
@@ -478,8 +490,12 @@ bool Research::complete_field(int player, int f, int every_in) {
     return gain_app(player, u8(player, kOffTargetApp));
 }
 
-bool Research::bring_field(int player, int f, int levels) {
-    OPENMOO2_LOG_DEBUG("sim", "empire {} brings field {} along, {} levels", player, f, levels);
+bool Research::bring_field(int player, int f, int levels, bool behind) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {} brings field {} along, {} levels{}", player, f, levels,
+                       behind ? ", behind an open one" : "");
+    if (behind) {  // the branch is no plain chain any more: settle_branch() keeps the open one open
+        s_.players.set_mark(research_mark(player, kResearchNoted), 1);
+    }
     if (f >= kFirstRepeatField) {
         const int now = u8(player, kOffHyper + f), kept = std::clamp(levels, now, 0xFF);
         set_u8(player, kOffHyper + f, kept);
@@ -1066,8 +1082,18 @@ std::uint32_t Research::tech_value(int p, int a, const std::array<int, 12>& g) c
 std::optional<int> Research::ai_choose_target_app(int p) {
     const auto rival = rival_tiers(p);
     bool all_done = true;
+    // A field that a campaign's locks hold shut is never finished (#2502): the empire must not wait for it. Nothing in
+    // it is on offer, and for a race that cannot choose nothing is hidden there that could still be drawn.
+    const auto shut = [&](int f) {
+        return research_noted(s_.players, p) &&
+               std::ranges::none_of(r_.field_apps[static_cast<std::size_t>(f)], [&](int a) {
+                   const bool hidden = u8(p, kOffRandomResearch) != 0 && a > 0 && app_state(p, a) == 0 &&
+                                       !technology_locked(s_.players, p, a) && !left_out_of_game(s_.options, r_, a);
+                   return a > 0 && (app_state(p, a) == 1 || hidden);
+               });
+    };
     for (const int f : {0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39}) {
-        all_done = all_done && field_state(p, f) == 3;
+        all_done = all_done && (field_state(p, f) == 3 || shut(f));
     }
     // The value of every selectable app; once the special fields are done, some are pushed up.
     std::array<std::uint64_t, kResearchApps> base{};

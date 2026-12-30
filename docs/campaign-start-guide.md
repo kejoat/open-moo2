@@ -425,7 +425,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 | Word | Values | What it does |
 |---|---|---|
 | `endless` | `true`, `false` | `false`: the levels behind the last field of a branch are not there, research ends with that field |
-| `max_cost` | research points | everything that costs more is locked, the endless levels, too |
+| `max_cost` | research points | everything that costs more is locked, the endless levels, too, when the first one costs more. Later levels cost more and more and stay open: write `"endless": false` to end them |
 | `locked` | numbers of technologies | nobody can get these: not by research, trade, theft, finds or gifts, and they do not come along from the map before. Whoever knows one keeps it |
 
 **An empire that is different at the start** says so in `empires`:
@@ -449,7 +449,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 - **`allow` always helps:** also when the field of the technology was finished long ago, it opens again for this one. What the player passed over there stays passed over.
 - **`forbid` takes nothing away.** A running project for a technology that is locked now ends, its points wait for the next one.
 - Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch that ends there because of a lock.
-- **A field in which everything is locked** is passed over, and the branch goes on behind it. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.
+- **A field in which everything is locked** is passed over, and the branch goes on behind it. What was finished behind it is finished on the next map as well, also when that one locks nothing: the passed-over field is open there. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.
 
 The numbers: `openmoo2-tool campaign numbers technology`. The check warns when a required goal waits for a technology that is locked and that nothing frees or gives. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) locks one and frees it on its last map. Buildings and classes of ships (`"kind": "building"`, `"hull"`) belong to the format, but this version of the game cannot lock them yet and says so.
 
