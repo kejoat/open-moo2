@@ -202,6 +202,22 @@ struct NextPlayerArt {
 [[nodiscard]] Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(
     Assets& assets, const std::vector<SeatRow>& rows);
 
+// What the console says while somebody waits for people at other computers (network play). The texts are in the codes
+// of the game's fonts.
+struct OthersView {
+    struct Row {
+        std::uint8_t banner = 0;
+        std::string name{};
+        std::string state{};
+        bool strong = false;  // the one the others wait for
+        friend bool operator==(const Row&, const Row&) = default;
+    };
+    std::string title{};
+    std::string line{};
+    std::vector<Row> rows{};
+    friend bool operator==(const OthersView&, const OthersView&) = default;
+};
+
 // So many ticks the call to the next human takes no input: what comes then was meant for the screen before it. Every
 // press in that time starts them again.
 inline constexpr int kCallDeafTicks = 45;  // three quarters of a second
@@ -238,12 +254,21 @@ public:
     // What the program has to say meanwhile, in the codes of the fonts, "" = nothing; it stands below the name.
     void notice(std::function<std::string()> notice) { notice_ = std::move(notice); }
     [[nodiscard]] std::string noticed() const { return notice_ ? notice_() : std::string{}; }
+    // What the others do; asked in every tick and drawn while nobody is called.
+    void tell(std::function<OthersView()> others) {
+        tell_ = std::move(others);
+        others_ = tell_();
+    }
+    [[nodiscard]] const OthersView& others() const noexcept { return others_; }
 
 private:
+    void draw_others(Surface& surface) const;
     MultiplayerArt art_;
     std::function<Transition()> follow_;
     std::function<Transition()> watch_{};
     std::function<std::string()> notice_{};
+    std::function<OthersView()> tell_{};
+    OthersView others_{};
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;

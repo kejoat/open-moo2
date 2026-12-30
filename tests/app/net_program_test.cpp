@@ -682,6 +682,108 @@ TEST_CASE("network program: he does not ask again and again while somebody plays
 
 namespace {
 
+// What the console of this program says about the others.
+const ui::OthersView& says(Program& program) {
+    const auto* console = dynamic_cast<const ui::HandOverScreen*>(program.screens->top());
+    REQUIRE(console != nullptr);
+    return console->others();
+}
+
+}  // namespace
+
+TEST_CASE("network program: the console says at every computer what each person does (#2493)", "[app][net]") {
+    Programs p("openmoo2-net-program-console", {0, 1}, {.least = 1, .most = 10});
+    const auto map_of = [&](std::uint16_t e) {
+        until(p, "his map", [&] { return p.of(e).shown() == "galaxy-map" && !p.of(e).screens->fading(); });
+        for (int n = 0; n < 60; ++n) {
+            p.round();  // everybody hears of it
+        }
+    };
+    map_of(0);
+    const auto leader = [&](std::uint16_t e) { return p.t.host->save->players[e].leader; };
+    CHECK(says(p.host).line == leader(0) + " is playing");
+    REQUIRE(says(p.host).rows.size() == 2);
+    CHECK(says(p.host).rows[0] ==
+          ui::OthersView::Row{p.t.host->save->players[0].raw[0x26], leader(0), "is playing", true});
+    CHECK(says(p.host).rows[1].state == "waits");
+    CHECK(says(p.of(1)).rows.empty());  // he has not sat down yet and knows nobody
+    CHECK(says(p.of(1)).line == "Somebody else is playing");
+    ends_turn(p.of(0));
+    map_of(1);
+    for (Program* program : {&p.host, &p.of(0)}) {
+        CHECK(says(*program).line == leader(1) + " is playing");
+        REQUIRE(says(*program).rows.size() == 2);
+        CHECK(says(*program).rows[0].state == "done");
+        CHECK_FALSE(says(*program).rows[0].strong);
+        CHECK(says(*program).rows[1].state == "is playing");
+        CHECK(says(*program).title.starts_with("Stardate 3500."));
+    }
+    // A broken line: the host says who is gone, the guest that he tries again, and for how long.
+    CHECK(p.joined(0).sign().empty());
+    p.connector->stop_listening();
+    p.connector->weather().cut = 10'000;
+    until(p, "the cut", [&] { return !p.joined(0).guest().here() && !p.joined(1).guest().here(); });
+    for (int n = 0; n < 400; ++n) {
+        p.round();
+    }
+    CHECK(says(p.host).rows[0].state == "gone");
+    CHECK(says(p.host).rows[1].state == "gone");
+    CHECK(p.joined(1).sign().starts_with("No connection, trying again ("));
+    CHECK(says(p.of(0)).line == p.joined(0).sign());
+    p.of(0).session->language = Language::german;
+    CHECK(p.joined(0).sign().starts_with("Keine Verbindung, neuer Versuch"));
+    // Back again: it is gone.
+    p.connector->weather().cut = 0;
+    REQUIRE(p.connector->listen().has_value());
+    until(p, "the line", [&] { return p.joined(0).guest().here() && p.joined(1).guest().here(); });
+    p.round();
+    CHECK(p.joined(0).sign().empty());
+    CHECK(p.joined(1).sign().empty());
+}
+
+TEST_CASE("network program: without the pictures of the box a guest goes on trying (#2493)", "[app][net]") {
+    Programs p("openmoo2-net-program-tries", {1}, {.least = 1, .most = 10});
+    p.connector->stop_listening();
+    p.connector->weather().cut = 10'000;
+    until(p, "the cut", [&] { return !p.joined(1).guest().here(); });
+    Program& guest = p.of(1);
+    const Millis begin = p.now;
+    while (p.now - begin < 2 * app::JoinedGame::kTriesFor) {
+        p.round();
+        app::look_after_net_game(*guest.session, guest.screens.get());
+    }
+    CHECK(guest.shown() == "hand-over");
+    p.connector->weather().cut = 0;
+    REQUIRE(p.connector->listen().has_value());
+    until(p, "the line", [&] { return p.joined(1).guest().here(); });
+}
+
+TEST_CASE("network program: a guest who leaves is back where no game is (#2493)", "[app][net]") {
+    Programs p("openmoo2-net-program-leaves", {1}, {.least = 1, .most = 10});
+    until(p, "the line", [&] { return p.joined(1).guest().here(); });
+    app::Session& guest = *p.of(1).session;
+    int menus = 0;
+    guest.main_menu = [&menus] {
+        ++menus;
+        return ui::Transition::quit();
+    };
+    (void)p.joined(1).leave();
+    CHECK(menus == 1);
+    CHECK_FALSE(guest.save);
+    CHECK_FALSE(guest.door);
+    CHECK_FALSE(guest.in_game);
+    CHECK(guest.net_game->over());
+    app::look_after_net_game(guest);
+    CHECK_FALSE(guest.net_game);
+    for (int n = 0; n < 60; ++n) {
+        p.pass_round_of_host();
+    }
+    CHECK_FALSE(p.game().host()->guests().at(1).here);  // his seat stays his
+    p.guests.clear();
+}
+
+namespace {
+
 // Counts what the program does with a network game.
 struct Counted final : app::NetGame {
     struct Seen {
@@ -696,6 +798,7 @@ struct Counted final : app::NetGame {
     void begins_waiting() override {}
     ui::Transition goes_on(const std::string&) override { return ui::Transition::stay(); }
     [[nodiscard]] bool may_sit(sim::PlayerId) const override { return true; }
+    [[nodiscard]] ui::OthersView others() const override { return {}; }
     [[nodiscard]] bool over() const override { return seen->frames >= rounds; }
     std::shared_ptr<Seen> seen;
     int rounds;

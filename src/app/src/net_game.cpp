@@ -5,13 +5,16 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <random>
 #include <thread>
 #include <utility>
 
-#include "battle_questions.hpp"
+#include "door_seat.hpp"
+#include "net_windows.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "turn_run.hpp"
@@ -35,13 +38,19 @@ SeatSecret random_secret() {
     return out;
 }
 
-void look_after_net_game(Session& session) {
+void look_after_net_game(Session& session, ui::ScreenStack* screens) {
     if (!session.net_game) {
         return;
     }
     session.net_game->frame();
     if (session.net_game->over()) {
         session.net_game.reset();
+        return;
+    }
+    if (screens != nullptr && !screens->fading()) {  // it would not take the call then: in one of the next rounds
+        if (auto next = session.net_game->calls()) {
+            screens->request(std::move(*next));
+        }
     }
 }
 
@@ -178,6 +187,10 @@ bool HostedGame::may_sit(sim::PlayerId empire) const {
     return !table_.far(empire) && !human_at_computer(session_) && next_in_row(host_->told()) == empire;
 }
 
+ui::OthersView HostedGame::others() const {
+    return host_ ? others_view(session_, &host_->told(), {}) : others_view(session_, nullptr, {});
+}
+
 // ---- the computer of a guest ----
 
 JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
@@ -209,7 +222,7 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
     if (!guest_->here()) {
         const net::Millis since = gone_.value_or(clock_());
         gone_ = since;
-        while (!guest_->here() && !guest_->final() && clock_() < since + kShortBreak) {
+        while (!guest_->here() && !guest_->final() && !guest_->closed() && clock_() < since + kShortBreak) {
             if (!guest_->joining()) {
                 guest_->start();
             }
@@ -241,6 +254,7 @@ void JoinedGame::frame() {
     guest_->pump(now);
     if (guest_->here()) {
         gone_.reset();
+        asked_ = false;
         if (!session_.door && guest_->empire()) {
             session_.door =
                 std::make_shared<Door>([this](const Request& request) { return ask(request); }, *guest_->empire());
@@ -248,7 +262,7 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
-    if (!guest_->joining() && !guest_->final() && now >= again_at_) {
+    if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now >= again_at_) {
         again_at_ = now + kAgainEvery;
         guest_->start();
     }
@@ -261,9 +275,9 @@ void JoinedGame::begins_waiting() {
 }
 
 ui::Transition JoinedGame::goes_on(const std::string& name) {
-    if (const NetQuestion* question = guest_->question()) {
-        (void)guest_->reply(question->number, kNoBattleAnswer);
-        return ui::Transition::stay();
+    name_ = name;
+    if (!over_ && guest_->question() != nullptr) {
+        return ui::Transition::replace(guest_windows_screen(session_, name)).fading(true, false);
     }
     const net::Millis now = clock_();
     const auto& turn = guest_->turn();
@@ -279,6 +293,9 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
     if (!next || *next != guest_->empire()) {
         return ui::Transition::stay();
     }
+    if (std::exchange(borrowed_, false)) {
+        session_.save.reset();  // he sits down as with a program that knows nothing of the game
+    }
     auto map = take_far_seat(session_, name);
     if (!map) {
         constexpr net::Millis kAgain = 500;
@@ -287,6 +304,114 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
         return ui::Transition::stay();
     }
     return ui::Transition::replace(std::move(*map)).fading(true, true);
+}
+
+std::string JoinedGame::sign() const {
+    if (over_ || guest_->here() || !gone_) {
+        return {};
+    }
+    const bool german = session_.language == Language::german;
+    if (!guest_->empire()) {
+        return german ? "Die Verbindung wird aufgebaut" : "Connecting";
+    }
+    if (asked_ || guest_->final() || guest_->closed()) {
+        return german ? "Keine Verbindung" : "No connection";
+    }
+    const net::Millis seconds = (clock_() - *gone_) / 1000;
+    return german ? std::format("Keine Verbindung, neuer Versuch läuft ({} s)", seconds)
+                  : std::format("No connection, trying again ({} s)", seconds);
+}
+
+ui::OthersView JoinedGame::others() const {
+    return others_view(session_, guest_->turn() ? &*guest_->turn() : nullptr, sign());
+}
+
+std::optional<ui::Transition> JoinedGame::calls() {
+    if (over_) {
+        return std::nullopt;
+    }
+    if (gone_ && !asked_ && !guest_->joining() &&
+        (guest_->final() || guest_->closed() || clock_() - *gone_ >= kTriesFor)) {
+        asked_ = true;
+        auto box = no_connection_box(session_, *guest_);
+        if (box) {
+            return ui::Transition::push(std::move(*box));
+        }
+        OPENMOO2_LOG_WARN("app", "the box about the lost connection is not shown: {}", box.error());
+        if (!guest_->final()) {
+            try_again();
+        }
+    }
+    const bool ended = guest_->here() && guest_->turn() && guest_->turn()->over;
+    if (ended && !std::exchange(heard_end_, true)) {
+        if (auto box = game_over_box(session_)) {
+            return ui::Transition::push(std::move(*box));
+        }
+        return waits_for_next_game();  // without the pictures of the box the console says it
+    }
+    heard_end_ = heard_end_ && (ended || !guest_->here());
+    const NetQuestion* question = guest_->question();
+    if (!window_ || (question != nullptr && question->number == *window_)) {
+        return std::nullopt;
+    }
+    OPENMOO2_LOG_INFO("app", "question {} of the turn closes, nobody waits for its answer any more", *window_);
+    window_.reset();
+    session_.data_notice =
+        render::utf8_to_font_text(session_.language == Language::german ? "Das Spiel ging ohne deine Antwort weiter."
+                                                                        : "The game went on without your answer.");
+    return ui::Transition::restart(guest_windows_screen(session_, name_));
+}
+
+void JoinedGame::try_again() {
+    asked_ = false;
+    gone_ = clock_();
+    guest_->start();
+    again_at_ = clock_() + kAgainEvery;
+}
+
+ui::Transition JoinedGame::waits_for_next_game() {
+    if (session_.seats) {
+        leave_computer(session_);  // he may have sat at his turn when the other computer went to its main menu
+    }
+    return ui::Transition::restart(others_play_screen(session_, name_));
+}
+
+ui::Transition JoinedGame::leave() {
+    OPENMOO2_LOG_INFO("app", "the player leaves the network game");
+    guest_->leave();
+    over_ = true;
+    Session& session = session_;
+    session.forget_game();
+    session.save.reset();
+    session.in_game = false;
+    return session.main_menu ? session.main_menu() : ui::Transition::quit();
+}
+
+void JoinedGame::shows(std::uint32_t number, const std::shared_ptr<const save::SaveFile>& copy) {
+    window_ = number;
+    if (!session_.save || borrowed_) {
+        borrowed_ = true;
+        session_.save = copy;
+        session_.viewer = guest_->empire().value_or(sim::PlayerId{0});
+        session_.game_mode = save::SidecarMode::modern;
+    }
+}
+
+void JoinedGame::answer(std::uint32_t number, std::pair<int, int> said) {
+    if (window_ == number) {
+        window_.reset();
+    }
+    (void)guest_->reply(number, said);
+}
+
+const std::shared_ptr<JoinedGame::Attacks>& JoinedGame::confirmed() {
+    const auto& turn = guest_->turn();
+    const std::pair now{turn ? turn->game : 0U, turn ? turn->stardate : 0U};
+    if (now != confirmed_in_) {
+        confirmed_in_ = now;
+        confirmed_ = std::make_shared<Attacks>();
+    }
+    return confirmed_;
 }
 
 }  // namespace openmoo2::app

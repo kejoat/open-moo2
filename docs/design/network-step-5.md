@@ -84,7 +84,7 @@ Then the same room without the buttons of the other side. When it does not work,
 
 The order is that of the rows; whoever is gone is passed over and comes at the end (`next_in_row`). At the deciding computer nobody sits down for a guest or while somebody plays, and the turn begins by itself when the last person is through, wherever they sit. When a person's turn comes, their map opens by itself. While the turn runs, the line under the title says "The turn is calculated" or "Ben decides about a battle".
 
-**A question of a turn** opens at the computer of the person it is for, as at one computer. Windows that only tell something come one after the other and hold up nobody: the turn goes on.
+**A question of a turn** opens at the computer of the person it is for, as at one computer. Windows that only tell something come one after the other and hold up nobody: the turn goes on. One thing can look different: the fleets at a star may stand in another order, because the copy of a guest numbers the ships anew, so that the numbers tell nobody how many the others have built.
 
 **A broken line.** The guest keeps the open screen, with one line at the top: "No connection, trying again (12 s)". An order waits at most two seconds for the line, so a short break costs nobody his place; after that orders are refused at once until it is back. When the other computer goes off without a word, that takes up to 15 seconds longer: so long nobody can know it. The program tries again by itself for a minute, then the box asks TRY AGAIN or MAIN MENU.
 The other side sees "gone" in the row.

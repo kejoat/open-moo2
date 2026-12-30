@@ -539,6 +539,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         return question(
             session,
             for_good                   ? campaign_leave_text(session, false)
+            : session.door             ? own_text(session, "Leave this network game and start a new one?",
+                                                  "Dieses Netzwerkspiel verlassen und ein neues beginnen?")
             : as_the_original(session) ? h_text(session, kHNewGame)
                                        : own_text(session, "Save this game and start a new one?",
                                                   "Dieses Spiel speichern und ein neues beginnen?"),
@@ -560,7 +562,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         return question(session, h_text(session, kHLeave),
                         [&options, &session] { return leave_program(options, session); });
     };
-    actions.no_save = [&session] { return notice(session, render::utf8_to_font_text(campaign_saving_text(session))); };
+    actions.no_save = [&session] {
+        return notice(session, render::utf8_to_font_text(session.door ? saved_elsewhere_text(session)
+                                                                      : campaign_saving_text(session)));
+    };
     actions.options = [&session](const GameOptions& values) {
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
@@ -581,7 +586,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.volume = std::move(host.set_volume);
     actions.keep_volumes = std::move(host.keep_volumes);
     ui::GameMenuState start;
-    start.save_shut = campaign_forbids_saving(session);
+    start.save_shut = campaign_forbids_saving(session) || session.door != nullptr;
     start.options = session.options;
     start.fresh_names = session.program_is_remake();
     if (host.remake_settings) {

@@ -46,6 +46,7 @@
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "net_start.hpp"
+#include "net_windows.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -6696,6 +6697,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.undo.observe(session);
         },
         options.headless ? options.guide_play : 0, options.guide_choice);
+    NetSign net_sign;                        // over everything while a guest has no connection (#2493)
     EditorTestBar test_bar(session, stack);  // over the map while a campaign of the editor is tested (#1638)
     // Keys go through here: F10 opens the menu of the settings (also from an input script), the comforts take their
     // keys (Remake only), everything else goes to the stack.
@@ -7661,6 +7663,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             tutorial.draw(surface);
             guide.draw(surface);
             test_bar.draw(surface);
+            net_sign.draw(surface, session, stack.top());
             // Dots of the boxes over the window's height: a tooltip begins below our own arrow (#2425).
             const std::int32_t dots = p.logical.h / std::max(stack.box_scale().factor, 1);
             comforts.draw(surface, own_pointer()   ? 0

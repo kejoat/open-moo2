@@ -229,6 +229,8 @@ public:
     [[nodiscard]] net::Ended ended() const noexcept { return ended_; }
     // Another try would end alike: other programs, other rules, no seat, or he sits at another computer now.
     [[nodiscard]] bool final() const noexcept;
+    // The other side has said goodbye: the game was closed there. Until the next start().
+    [[nodiscard]] bool closed() const noexcept { return closed_; }
     [[nodiscard]] const std::optional<Hello>& host() const noexcept { return host_; }  // the program at the other end
     [[nodiscard]] const std::vector<ListDifference>& differences() const noexcept { return differences_; }
     [[nodiscard]] const std::optional<TurnWord>& turn() const noexcept { return turn_; }
@@ -275,6 +277,7 @@ private:
     std::vector<std::uint32_t> played_{};
     std::vector<ListDifference> differences_{};
     net::Ended ended_ = net::Ended::no;
+    bool closed_ = false;
     net::Millis now_ = 0;
 };
 
