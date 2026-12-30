@@ -15,6 +15,7 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/core/version.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -1001,6 +1002,29 @@ std::shared_ptr<const ui::MainMenuArt> credits_art(bool stars = false) {
 }
 
 }  // namespace
+
+TEST_CASE("main menu: the Remake shows the number of this program, Classic the original's version (#2642)",
+          "[ui][newgame]") {
+    CHECK(ui::main_menu_version(false) == "Version 1.31");
+    const std::string own{version_string()};  // "OpenMOO2 0.165.0"
+    CHECK(ui::main_menu_version(true) == "Version " + own.substr(own.find(' ') + 1));
+    CHECK(ui::MainMenuArt{}.version_text == "Version 1.31");
+    // The menu draws the text it was given, at the original's place and in its colour.
+    auto art = std::make_shared<ui::MainMenuArt>(*credits_art());
+    auto fonts = std::make_shared<render::FontSet>();
+    render::FontFace& face = fonts->faces[1];
+    face.height = 1;
+    face.advance.fill(2);
+    face.glyphs['A'].push_back({.x = 0, .y = 0, .slot = 0});
+    art->fonts = fonts;
+    art->version_text = "A";
+    ui::Surface shown;
+    ui::draw_main_menu(shown, *art, {});
+    CHECK(shown.pixels().at({492, 433}) == 208);
+    art->version_text.clear();
+    ui::draw_main_menu(shown, *art, {});
+    CHECK(shown.pixels().at({492, 433}) != 208);
+}
 
 TEST_CASE("main menu: the Remake's credits come out from behind the frame and fade at the top", "[ui][newgame]") {
     const auto art = credits_art();

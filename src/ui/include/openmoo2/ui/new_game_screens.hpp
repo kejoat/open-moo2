@@ -93,7 +93,12 @@ struct MainMenuArt {
     std::vector<std::pair<std::string, std::string>> credit_rows{};
     CreditStyle credit_style{};
     std::shared_ptr<const RemakeMainMenu> remake{};  // null = Classic: the original's six buttons
+    std::string version_text{"Version 1.31"};        // main_menu_version() for the mode
 };
+
+// The text at the lower right of the main menu, the same in both languages: Classic has the original's, the Remake the
+// number of this program (#2642).
+[[nodiscard]] std::string main_menu_version(bool remake);
 
 // `remake`: the language of the Remake's menu; unset = Classic. Pictures of another size than the original's (a mod)
 // keep the six buttons.

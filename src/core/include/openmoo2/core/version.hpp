@@ -7,7 +7,8 @@
 
 namespace openmoo2 {
 
-// Version of this build (semantic versioning, ADR 0013), set from the CMake project version.
+// Version of this build, set from the CMake project version. Until 1.0: 0, our count of builds, a further fix within
+// one of them (docs/building.md "Version number", #2642).
 struct Version {
     int major;
     int minor;

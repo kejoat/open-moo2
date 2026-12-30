@@ -13,6 +13,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -90,6 +91,15 @@ int different(const ui::Surface& a, const ui::Surface& b, std::int32_t rows) {
 
 constexpr std::int32_t kVersionRow = 430;  // of the main menu: below stands a text
 
+// The version text of the main menu by hand: font 1, two colours, at the original's place (docs/re/new-game.md).
+void draw_version(ui::Surface& surface, const render::FontSet& fonts, const std::string& text, std::int32_t extra = 0) {
+    render::TextStyle style;
+    style.font = 1;
+    style.colours[0] = 208;
+    style.colours[1] = 215;
+    render::draw_text(surface.pixels(), fonts, style, {492 + extra, 433}, text, nullptr);
+}
+
 }  // namespace
 
 TEST_CASE("Classic menus: the original's pictures and nothing else (needs MOO2_LBX_DIR)", "[ui][menus][data]") {
@@ -122,7 +132,8 @@ TEST_CASE("Classic menus: the original's pictures and nothing else (needs MOO2_L
     for (std::size_t b = 0; b < kRows.size(); ++b) {
         by_hand.draw(*sprite("MAINMENU.LBX", 3 + 3 * b + (b < 2 ? 2 : 0)), {415, kRows[b]});
     }
-    CHECK(different(drawn, by_hand, kVersionRow) == 0);
+    draw_version(by_hand, *(*menu)->fonts, "Version 1.31");  // Classic keeps the original's number (#2642)
+    CHECK(different(drawn, by_hand, 480) == 0);
     CHECK(std::ranges::equal(drawn.palette(), by_hand.palette()));
 
     // The game menu: the panel of the data; the volumes at nothing.
@@ -219,6 +230,40 @@ TEST_CASE("Remake menus: buttons and panels from the player's pictures (needs MO
             console.row((*options)->buttons[b], 5);
         }
         console.write("options-" + name, 4);
+    }
+}
+
+TEST_CASE("Remake main menu: the program's own number stands where Classic has 1.31 (needs MOO2_LBX_DIR, #2642)",
+          "[ui][menus][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(data_dir())};
+    ui::Assets assets(files);
+    const Version own = version();
+    const std::string text =
+        "Version " + std::to_string(own.major) + "." + std::to_string(own.minor) + "." + std::to_string(own.patch);
+    for (const Language language : {Language::english, Language::german}) {
+        const auto menu = ui::load_main_menu_art(assets, language);
+        REQUIRE(menu);
+        auto bare_art = std::make_shared<ui::MainMenuArt>(**menu);
+        bare_art->version_text.clear();
+        for (const std::int32_t width : {640, 854, 1280}) {
+            INFO("language " << static_cast<int>(language) << ", width " << width);
+            const auto draw = [width](const std::shared_ptr<const ui::MainMenuArt>& art) {
+                ui::MainMenuScreen screen(art, nullptr);
+                screen.set_canvas_width(width);
+                ui::Surface out;
+                out.set_width(width);
+                screen.draw(out);
+                return out;
+            };
+            const ui::Surface shown = draw(*menu);
+            ui::Surface expected = draw(bare_art);
+            CHECK(different(shown, expected, 480) > 100);
+            draw_version(expected, *(*menu)->fonts, text, width - 640);  // it moves with the monitor to the right edge
+            CHECK(different(shown, expected, 480) == 0);
+        }
     }
 }
 

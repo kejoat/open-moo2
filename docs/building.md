@@ -161,6 +161,16 @@ program's sources (`src`), its rule tables (`data/rules`) and what its libraries
 carriage returns, so the same sources have the same number on every system. `cmake/BuildNumber.cmake` makes it at every build, without git, and writes its file only when the number changed. The log, the
 crash report, `openmoo2 --version` and recordings show it (`full_version()`); saves, the setup and `openmoo2-tool` show the version alone.
 
+## Version number
+
+Until 1.0 the version is `0.N.F` (#2642): 0 is the major version, N counts our builds, F counts a further fix within the same build (rare). A build is a batch
+of changes that brings a new program to `main`, and N is the number of that batch: batch 165 is `0.165.0`. Every such batch raises it, in the one place
+`project(VERSION)` in `CMakeLists.txt`; changes of documents or the website alone do not. The Remake shows it at the lower right of the main menu, where Classic
+keeps the original's "Version 1.31". The number of the build (above) tells two programs of one version apart.
+
+A higher version only says "newer": saves and recordings of older versions still load. A mod or campaign that names a version (`needs_game`) needs that one or
+a later one, so a package made for 1.0.0 is still refused before 1.0.
+
 ## Release packages
 
 The Windows setup (Inno Setup 7, per user, portable option, unattended mode, start menu entries for Remake and Classic)
