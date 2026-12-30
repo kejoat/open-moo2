@@ -24,7 +24,8 @@ Both show only the own empire and what its player knows anyway. An empire he has
 - **Whom a loss is told of:** a ship lost to an empire without a battle (unarmed ships that were caught) stands under "Others", because the window of the turn names no attacker either.
 - **Everything is taken from the moment it happens,** never asked of the tables after the turn: a colony or a contact may be another one by then. Whom the empire knows says the mark of the first meeting (+0x60F), which stays when an empire falls and the contact ends.
 - **A game that was running before** begins its record with its next turn. The page says so, the curves are empty, and the table names the turn from which it counts.
-- **An older program that plays on** keeps the section and notes nothing: those turns are missing, and the curves have a gap there. How planets changed hands in them is not known, so nothing of it is counted: the count of colonies goes on from the planets the empire holds then (#2485). A colony founded by hand before the first turn end after such a load is not counted either.
+- **An older program that plays on** keeps the section and notes nothing: those turns are missing, and the curves have a gap there. How planets changed hands in them is not known, so nothing of it is counted: the count of colonies goes on from the planets the empire holds then (#2485).
+- **A colony founded by order before the record's first turn end** (the first turn of a game) counts: the journal of the turn names its planet, and it is not taken for one the empire had before (#2541).
 - **A turn that fails or is given up** adds nothing. A turn saved in the middle is noted once, when it has ended (`app::RecordedTurn`).
 - At most 2,000 turns of an empire are kept; then the oldest go.
 
