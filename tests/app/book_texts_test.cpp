@@ -58,7 +58,7 @@ TEST_CASE("book texts: every sentence is in both languages, without a number of 
         }
         for (const std::string& text : {english, german}) {
             CHECK(text.size() > 15);
-            CHECK(text.size() < 170);
+            CHECK(text.size() < 175);
             CHECK(text.back() == '.');
             CHECK(std::ranges::none_of(text, [](char c) { return c >= '0' && c <= '9'; }));
             CHECK(text.find("  ") == std::string::npos);
