@@ -34,6 +34,9 @@ The notice box of `TEXTBOX.LBX` ([`build-screen.md`](build-screen.md) "The notic
 - **Layout** from the box's corner: the first title at y 11; titles in font 4, texts in font 2, both at x 20, 339 wide. After a title come 4 rows,
   the first text starts at y 42 at the earliest; after a text come 8 rows. The height of a text block is
   `lines x (font height + spacing) - spacing + 1`. Total height = (end of the last block - 42) + 85.
+- **Higher than the screen:** nothing shortens the box. In the French data two are (records 310 and 660): over a screen (660) the heading and the CLOSE button are cut (*verified* 2026-12-30, 1.31 French, headless,
+  the box of the freighters), over the map the box starts at y 5 and loses its lower end (*static*). Classic does the same. **Remake only (#2481):** such a box gets fewer empty rows after its texts and titles, and only if
+  that is not enough the smaller font, until it is whole; all other boxes stay as they are.
 - **Tables:** a text can set the column of the words that follow (code 7, `X`, number, full stop); such a text is printed line by line,
   13 rows per line, and never wrapped. A line of such a text that uses no column (a sentence above or below the table) is
   one line as well and may run out of the box (*verified* 2026-12-20, ship design screen, hull sizes, English and German).
