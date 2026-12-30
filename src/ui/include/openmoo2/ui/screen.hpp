@@ -393,7 +393,7 @@ public:
     }
     // Classic only: whether the original has a field there. A key pressed while the left button is held waits as long
     // as the pointer is on one. Most windows have a field over the whole screen (docs/re/input-fields.md, #2473).
-    [[nodiscard]] virtual bool field_at(render::Point /*at*/) const { return true; }
+    [[nodiscard]] virtual bool has_field_at(render::Point /*at*/) const { return true; }
     // For the windows without that field: whether a field of held_buttons() is there.
     [[nodiscard]] bool button_field_at(render::Point at) const {
         return std::ranges::any_of(held_buttons(), [at](const HeldButton& b) { return b.field.contains(at); });
