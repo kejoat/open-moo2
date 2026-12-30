@@ -23,6 +23,17 @@ inline void mouse_part(ui::ScreenStack& stack, MouseType type, render::Point at,
     stack.handle(e);
 }
 
+// Types letters, one after the other.
+inline void type_letters(ui::ScreenStack& stack, std::string_view letters) {
+    for (const char c : letters) {
+        ui::InputEvent e;
+        e.type = MouseType::key_down;
+        e.key = ui::Key::character;
+        e.character = c;
+        stack.handle(e);
+    }
+}
+
 // Opens the window anew on the stack and gives back what it shows or has done so far, as a text that changes when the
 // click at the place counts.
 using ClickWindow = std::function<std::function<std::string()>(ui::ScreenStack&)>;

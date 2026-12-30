@@ -391,6 +391,15 @@ public:
     [[nodiscard]] virtual PressUse press_use(render::Point /*at*/, MouseButton /*button*/) const {
         return PressUse::waits;
     }
+    // Classic only: whether the original has a field there. A key pressed while the left button is held waits as long
+    // as the pointer is on one. Most windows have a field over the whole screen (docs/re/input-fields.md, #2473).
+    [[nodiscard]] virtual bool field_at(render::Point /*at*/) const { return true; }
+    // For the windows without that field: whether a field of held_buttons() is there.
+    [[nodiscard]] bool button_field_at(render::Point at) const {
+        return std::ranges::any_of(held_buttons(), [at](const HeldButton& b) { return b.field.contains(at); });
+    }
+    // Shows only what the program is working on and takes no input: Classic keeps a key for the window after it.
+    [[nodiscard]] virtual bool only_works() const { return false; }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

@@ -1195,6 +1195,13 @@ TEST_CASE("planets list: Classic's stars and bar with the button held", "[ui][pl
         return [&s] { return std::to_string(s.state().first); };
     };
     test::counts_at_release("star of the small map", open, ui::map_star_at(view, 3), {500, 420});
+    // A key waits over these only (the table of the original, read on 2026-12-30, #2473).
+    const ui::PlanetsListScreen list(view, art);
+    CHECK(list.field_at(ui::map_star_at(view, 3)));
+    CHECK(list.field_at({18, 36}));
+    CHECK(list.field_at({425, 200}));
+    CHECK_FALSE(list.field_at({437, 120}));
+    CHECK_FALSE(list.field_at({200, 88}));
     for (const bool classic : {true, false}) {
         CAPTURE(classic);
         ui::ScreenStack stack;
