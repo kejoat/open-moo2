@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q162",
+			"when": "now",
+			"issue": 2583,
+			"title": "Shall computer players keep their plans of revenge?",
+			"asked": "2026-12-31",
+			"about": "If you anger a computer player again and again, for example with spies, it plans an attack on one of your planets. In the original it has mostly forgotten that plan one turn later (55 of 88 times), so nothing happens. We have a repair for it, with a switch of its own. We measured 1000 pairs of games with a person who sabotages every empire: 320 instead of 309 colonies lost to secret attacks (3.6 percent more), less than 1 percent more colonies lost in all, and the person is beaten as often as before (790 instead of 789). The computer empires do not get stronger, and who leaves the others in peace notices nothing. Classic stays as the original either way.",
+			"options": [
+				{ "key": "A", "name": "On in new Remake games", "means": "Whoever provokes has to reckon with revenge, as it was meant. Games already begun keep their rule." },
+				{ "key": "B", "name": "Off, everybody can switch it on", "means": "As it is built now: computer players mostly forget their plan." }
+			],
+			"recommend": "A",
+			"why": "The repair makes provoking count, and the game gets hardly harder. It is asked only because one of the numbers, the colonies lost to secret attacks, rises by more than your limit of 1 to 2 percent."
+		},
+		{
 			"id": "Q161",
 			"when": "now",
 			"issue": 2626,
