@@ -284,6 +284,7 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const InfoState& state() const noexcept { return state_; }
+    [[nodiscard]] const InfoArt& art() const noexcept { return *art_; }
 
 protected:
     void canvas_changed() override;

@@ -27,6 +27,14 @@ DataLanguage names_language(const Session& session) {
     return session.assets ? static_cast<DataLanguage>(session.assets->language()) : DataLanguage::english;
 }
 
+// Our own lines between texts of the data; the messages of the turn choose the same way (ui::summary_texts).
+Language list_language(const Session& session) {
+    if (!session.assets) {
+        return session.language;
+    }
+    return names_language(session) == DataLanguage::german ? Language::german : Language::english;
+}
+
 // A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
     return render::font_text_to_utf8(codes, names_language(session));
