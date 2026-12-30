@@ -564,3 +564,36 @@ TEST_CASE("editor, list of mistakes: F1 has its keys", "[ui][editor][showme][com
         CHECK(std::ranges::any_of(lines, [](const KeyHelp& l) { return l.keys_english == "F7"; }));
     }
 }
+
+// ---- what the review of #2491 found ---------------------------------------------------------------------------------
+
+TEST_CASE("editor, list of mistakes review: opening it, SHOW ME and BACK change nothing in the campaign",
+          "[ui][editor][showme][review]") {
+    for (const EditorPage from : {EditorPage::chart, EditorPage::console, EditorPage::rules}) {
+        INFO("page " << static_cast<int>(from));
+        Hands h(
+            [](editor::Work& work) {
+                const Path briefing = node(
+                    work, "map", {std::string{"briefing"}, std::string{"pages"}, std::size_t{0}, std::string{"text"}});
+                return std::vector{
+                    editor::erase_value({std::string{"text/en.json"}, work.document().find(briefing)->string})};
+            },
+            {1280, 720}, Language::english, from);
+        const auto files = h.work().document().files().files;
+        const std::size_t points = h.work().points().size();
+        REQUIRE(points > 0);
+        h.open_list();
+        for (std::size_t n = 0; n < points; ++n) {
+            h.fields.key(Key::enter);
+            for (int back = 0; back < 3 && !h.on_list(); ++back) {
+                h.fields.key(Key::escape);
+            }
+            REQUIRE(h.on_list());
+            h.fields.key(Key::down);
+        }
+        h.fields.key(Key::escape);
+        CHECK(h.work().document().files().files == files);
+        CHECK(h.work().undo_name().empty());
+        CHECK(h.work().points().size() == points);
+    }
+}
