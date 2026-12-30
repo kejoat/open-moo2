@@ -526,6 +526,7 @@ TEST_CASE("side loop: the events do not come in while the sound starts or stops"
         if (ok) {
             platform::detail::give_back_sound();
         }
+        SDL_CleanupTLS();  // no thread of SDL: what it keeps for it has to be given back
     });
     std::this_thread::sleep_for(50ms);
     CHECK_FALSE(started);
