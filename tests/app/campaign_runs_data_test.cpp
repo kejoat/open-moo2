@@ -1258,6 +1258,16 @@ TEST_CASE("campaign runs: a run that is refused is not promised an end in the li
     std::ofstream(other, std::ios::binary) << std::string(ended.begin(), ended.end());
     CHECK(summary(Language::english).find("You have played it to its end") != std::string::npos);
     CHECK(summary(Language::german).find("Du hast sie zu Ende gespielt") != std::string::npos);
+    CHECK(summary(Language::english).find("What else you have begun") == std::string::npos);
+    // Beside it one that is not at its end and does not open: "Go on" is offered for it, so the text names it (#2476).
+    std::ofstream(files.front(), std::ios::binary) << std::string(refused.begin(), refused.end());
+    CHECK(summary(Language::english).find("You have played it to its end") != std::string::npos);
+    CHECK(summary(Language::english).find("What else you have begun cannot be played any more") != std::string::npos);
+    CHECK(summary(Language::german).find("Was du sonst noch begonnen hast, kann diese Version") != std::string::npos);
+    {
+        StoryProgram p{dir, folder.saves()};
+        CHECK_FALSE(list_of(p).rows().front().stands.empty());
+    }
 }
 
 TEST_CASE("campaign runs: whether a won map offers to stay is what its author says (#2444, needs MOO2_LBX_DIR)",
