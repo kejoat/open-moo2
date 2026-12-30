@@ -5,6 +5,11 @@
 #include <sodium.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <format>
+#include <span>
+#include <string>
 #include <utility>
 
 #include "code_word.hpp"
@@ -14,7 +19,7 @@ namespace openmoo2::net {
 // ---- the host ----
 
 struct WordHost::Visitor {
-    std::string address{};
+    Origin from{};
     std::unique_ptr<ProvenConnection> line{};
 };
 
@@ -37,6 +42,26 @@ private:
 };
 
 }  // namespace
+
+Origin origin_of(std::span<const std::uint8_t, 16> address) {
+    constexpr std::array<std::uint8_t, 12> kFour{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF};
+    if (std::ranges::equal(address.first<kFour.size()>(), kFour)) {
+        return std::format("{}.{}.{}.{}", address[12], address[13], address[14], address[15]);
+    }
+    const auto hex = [](std::span<const std::uint8_t> bytes) {
+        std::string out;
+        for (const std::uint8_t b : bytes) {
+            out += std::format("{:02x}", b);
+        }
+        return out;
+    };
+    Origin out(hex(address.first<8>()));
+    // fe80::/10 and fc00::/7: no address of these comes from outside.
+    if ((address[0] == 0xFE && (address[1] & 0xC0) == 0x80) || (address[0] & 0xFE) == 0xFC) {
+        out.device = hex(address);
+    }
+    return out;
+}
 
 WordHost::WordHost(Connector& below, LineClock clock, Address address, LineGrows grow)
     : below_(below), clock_(std::move(clock)), address_(std::move(address)), grow_(std::move(grow)) {}
@@ -125,11 +150,11 @@ std::optional<int> WordHost::seat_with(const Known& known) const {
     return std::nullopt;
 }
 
-void WordHost::count_wrong(const std::string& address, const Known& used) {
-    if (!wrong_.contains(address) && wrong_.size() >= kMostAddresses) {
+void WordHost::count_wrong(const std::string& device, const Known& used) {
+    if (!wrong_.contains(device) && wrong_.size() >= kMostAddresses) {
         wrong_.erase(std::ranges::min_element(wrong_, {}, [](const auto& w) { return w.second.last; }));
     }
-    Wrong& his = wrong_[address];
+    Wrong& his = wrong_[device];
     ++his.times;
     his.last = clock_();
     // Nobody can guess the secret of a seat; only a word is worth less with every try.
@@ -141,8 +166,8 @@ void WordHost::count_wrong(const std::string& address, const Known& used) {
         }
     }
 }
-bool WordHost::shut_out(const std::string& address) {
-    const auto found = wrong_.find(address);
+bool WordHost::shut_out(const std::string& device) {
+    const auto found = wrong_.find(device);
     if (found == wrong_.end()) {
         return false;
     }
@@ -166,7 +191,7 @@ bool WordHost::make_room() {
         if (seat && ++sure[*seat] <= kSureOfSeat) {
             continue;
         }
-        auto& his = from[v.address];
+        auto& his = from[v.from.home];
         his.push_back(n);
         most = std::max(most, his.size());
     }
@@ -195,12 +220,12 @@ void WordHost::let_visitors_in() {
             return;
         }
         auto visitor = std::make_unique<Visitor>();
-        visitor->address = address_(*line);
+        visitor->from = address_(*line);
         // After too many wrong words no word is heard from an address. The secret of a seat cannot be guessed: whoever
         // has one comes back, whatever others at his address have typed.
         const auto finds = [this, his = visitor.get()](const KnownName& name) {
             const auto known = find(name);
-            if ((!known || known->word()) && shut_out(his->address)) {  // asked at the name and at the proof
+            if ((!known || known->word()) && shut_out(his->from.device)) {  // asked at the name and at the proof
                 his->line->refuse(WordEnd::busy);
             }
             return known;
@@ -227,7 +252,7 @@ std::unique_ptr<Connection> WordHost::give_on(Visitor& visitor) {
         seat.secret = visitor.line->follows();
         // Only a word clears the address, because it works once: whoever comes back with his secret again and again
         // could go on guessing at the words of others in between.
-        wrong_.erase(visitor.address);
+        wrong_.erase(visitor.from.device);
     }
     seat.word.reset();  // it has done its work
     seat.wrong = 0;
@@ -254,7 +279,7 @@ std::unique_ptr<Connection> WordHost::accept() {
         const auto visitor = std::move(visitors_[n]);
         visitors_.erase(visitors_.begin() + static_cast<std::ptrdiff_t>(n));
         if (line.why() == WordEnd::wrong_word) {
-            count_wrong(visitor->address, line.used());
+            count_wrong(visitor->from.device, line.used());
         }
         if (line.proven()) {
             if (auto out = give_on(*visitor)) {

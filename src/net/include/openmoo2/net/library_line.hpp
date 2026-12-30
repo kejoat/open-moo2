@@ -11,6 +11,7 @@
 #include <string>
 
 #include "openmoo2/net/connection.hpp"
+#include "openmoo2/net/word_door.hpp"
 
 namespace openmoo2::net {
 
@@ -79,8 +80,8 @@ private:
 
 // Nothing for a connection that is not one of this Connector, or not made yet.
 [[nodiscard]] std::optional<LineFacts> facts_of(const Connection& line);
-// The address of the other end without its port; of an IPv6 address the first half, which names the home.
-[[nodiscard]] std::string address_of(const Connection& line);
+// Where the other end is, without its port.
+[[nodiscard]] Origin address_of(const Connection& line);
 // From now on this connection takes packets of any size the Connector allows.
 void take_large(Connection& line);
 
