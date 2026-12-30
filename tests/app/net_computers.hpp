@@ -45,7 +45,9 @@ public:
     void open(app::HostTable& table, const app::Session& session, app::NetPatience patience = {},
               std::vector<std::string> options = {}) {
         list = app::make_game_list(session, {}, true);
-        list.options = options.empty() ? std::move(list.options) : std::move(options);
+        if (!options.empty()) {
+            list.options = std::move(options);
+        }
         host = std::make_shared<app::NetHost>(
             table, list,
             [this] {
