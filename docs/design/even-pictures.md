@@ -28,7 +28,12 @@ They meet in three places only (`platform/side_loop.hpp`):
   saves when it does.
 
 Focus, Shift and the like are noted by the window's thread in every round and read without a call; the window's size the game takes over with its events, so a whole
-round works with one size. The sound starts and stops on the game's thread, and never while the window's thread takes the events in (`sound_share.hpp`). An error of the graphics card ends the
+round works with one size. The sound starts and stops on the game's thread, and never while the window's thread takes the events in (`sound_share.hpp`).
+
+SDL's header allows `SDL_InitSubSystem` on the main thread only. For the sound alone that is harmless in the version used, 3.4.22 (its source read on 2026-12-30): the
+video part and the events were started on the main thread before, so which thread counts as the main one stays, and of the events only a counter changes that nobody else touches
+meanwhile. On Windows the sound part (WASAPI) does its work with the system on a thread of its own, on Linux the message bus is opened only once. What is not protected is what the
+event pump reads of the sound part, and that is what the lock above is for. With another version of SDL this has to be looked at again. An error of the graphics card ends the
 showing and comes out of the game's next picture, as if it had drawn itself; the last whole game is saved as before.
 
 Runs without a window (`--headless`) have one thread and one picture for every tick, as before. So has the import screen of the first start.
@@ -36,11 +41,11 @@ Runs without a window (`--headless`) have one thread and one picture for every t
 ## The pace
 
 `platform/even_pace.hpp`. A new picture goes out at once, and the monitor makes it wait for its turn. When none has come shortly before the turn, the last one is
-shown again. Where nothing makes the program wait (`vsync = false`, or a system that does not do it, as for a covered window) the clock keeps the same pace; in front again the monitor is asked anew.
+shown again: 3 ms before it, and only half a millisecond where there are 12 ms or more between two pictures, for a round of the game may need nearly all of them. Where nothing makes the program wait (`vsync = false`, or a system that does not do it, as for a covered window) the clock keeps the same pace; in front again the monitor is asked anew.
 
 - **A still screen has the same pace as a moving one.** A change of the pace is what is seen. Showing the same picture again costs one textured rectangle; the game itself draws only after a tick or an input.
 - **A graphics card that cannot keep up** (a fifth of 240 pictures late) gets every second or third turn: slower, but even, and never below 48 pictures a second. That is chosen once and
-  stays until the window has another size or the look of an old monitor changes.
+  stays until the window has another size or the look of an old monitor changes. The time while the player moves or drags the window does not count, for there Windows gives the pace.
 - A window nobody sees gets no picture.
 - The window's thread has a higher priority than the rest: it needs little, and a busy computer must not hold it up.
 
@@ -48,7 +53,8 @@ shown again. Where nothing makes the program wait (`vsync = false`, or a system 
 
 The picture of a film or of a scene in the player's own picture has the window's own pixels, 44 MB at 5120x2160. `platform/changed_parts.hpp` finds what differs from the last one, and only
 that is sent, at most 6 MB between two pictures, and a megabyte for each millisecond where the monitor's turn is longer (16 MB at 60 Hz). It goes to the one of two textures that is not shown; when it is whole they change places. A fade
-sends nothing at all: the graphics card shows less of the picture's light, so every step is seen in any window.
+sends nothing at all, also not to the other texture: the graphics card shows less of the picture's light, so every step is seen in any window. The first picture that
+moves after it is then sent whole.
 
 ## No dark picture in between
 
