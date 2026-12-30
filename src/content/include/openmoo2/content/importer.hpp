@@ -30,6 +30,7 @@
 // with our manifest or the mark; or what an older version left half finished (see check_target in importer.cpp).
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,10 @@ inline constexpr std::string_view kUnfinishedName = "import-unfinished.txt";
 // Below the data folder while an import replaces an earlier one: the new files, and the old ones during the exchange.
 inline constexpr std::string_view kStagedFolder = "import-new";
 inline constexpr std::string_view kReplacedFolder = "import-old";
+// In the folder of the new files during an exchange: which of them the earlier game never had. Under the second name it
+// says that the exchange goes back (exchange.hpp, docs/design/first-start.md).
+inline constexpr std::string_view kExchangeName = "exchange.txt";
+inline constexpr std::string_view kWayBackName = "way-back.txt";
 // The Classic texts warning was shown for this data folder (warnings.hpp).
 inline constexpr std::string_view kTextsWarningName = "classic-texts-warning.shown";
 
@@ -141,10 +146,31 @@ struct ImportResult {
 // Throws ImportError (codes in error.hpp).
 [[nodiscard]] ImportResult import_data(const ImportOptions& options, const EditionTable& table);
 
-// Ends an exchange of the data that was broken off in the middle (the program was killed): the new files that were
-// complete and checked take their places. True when there was one. Called before the data folder is used. Throws
-// ImportError("io-error") when a file cannot be moved; the earlier import is whole again then.
+// Ends what an import over an earlier one has left, before the data folder is used: an exchange that was broken off
+// in the middle (the program was killed) goes to its end, one that has failed goes back. True when new files took their
+// places. While another program holds a file or changes the folder it waits for the next call (earlier_files_wait).
 bool finish_staged_import(const std::filesystem::path& data_dir);
+
+// Files of the game imported earlier are not in their places: what the folder holds is a mixture of two games. Nothing
+// is lost; the next start or import goes on. False in a folder where nothing was exchanged.
+[[nodiscard]] bool earlier_files_wait(const std::filesystem::path& data_dir);
+
+// For tests only: as long as one lives, `may` is asked before every step of an import that renames or removes a file
+// (`to` is empty then). False = as if another program held the file, without any waiting. What it throws goes through
+// like the end of the program, as long as it is no std::exception.
+class ExchangeSteps {
+public:
+    using May = std::function<bool(const std::filesystem::path& from, const std::filesystem::path& to)>;
+    explicit ExchangeSteps(May may);
+    ~ExchangeSteps();
+    ExchangeSteps(const ExchangeSteps&) = delete;
+    ExchangeSteps& operator=(const ExchangeSteps&) = delete;
+    ExchangeSteps(ExchangeSteps&&) = delete;
+    ExchangeSteps& operator=(ExchangeSteps&&) = delete;
+
+private:
+    May may_;
+};
 
 // Result of checking the data folder against its manifest.
 struct VerifyResult {

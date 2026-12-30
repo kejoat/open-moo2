@@ -59,8 +59,8 @@ DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage ch
     }
     std::error_code ec;
     // The mark of a stopped import counts also beside the manifest of the import before it, and in a folder that the
-    // settings file names.
-    const bool stopped = fs::exists(dir / kUnfinishedName, ec);
+    // settings file names; so does a mixture of two imports.
+    const bool stopped = fs::exists(dir / kUnfinishedName, ec) || earlier_files_wait(dir);
     if (!stopped && (!require_manifest || fs::is_regular_file(dir / kManifestName, ec))) {
         // Only an imported game can be given the patch on the import screen; an installed game that the settings name
         // is told so instead of a menu (#1799).
@@ -71,7 +71,7 @@ DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage ch
         const std::size_t missing = needed_files_missing(files).size();
         return missing == 0 || missing * 2 > needed_files().size() ? DataState::usable : DataState::incomplete;
     }
-    OPENMOO2_LOG_DEBUG("content", "{}: no manifest or the mark of a stopped import: unfinished", log::path_str(dir));
+    OPENMOO2_LOG_DEBUG("content", "{}: no manifest, the mark of a stopped import or a mixture: unfinished", log::path_str(dir));
     return DataState::unfinished;
 }
 
@@ -170,8 +170,8 @@ std::vector<std::string> missing_files(const EditionTable& table, const Detectio
 
 std::optional<Candidate> earlier_import(const fs::path& data_dir, const EditionTable& table) {
     std::error_code ec;
-    if (!fs::is_regular_file(data_dir / std::string(kManifestName), ec)) {
-        return std::nullopt;
+    if (!fs::is_regular_file(data_dir / std::string(kManifestName), ec) || earlier_files_wait(data_dir)) {
+        return std::nullopt;  // a mixture of two is no game to lay a patch over
     }
     try {
         Detection d;

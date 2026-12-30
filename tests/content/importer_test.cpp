@@ -350,6 +350,12 @@ TEST_CASE("import: an exchange that fails puts the earlier files back, or the ne
             return lets_go && first->let_go();
         });
         CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
+        if (!lets_go) {  // a further try begins with the way back, and writes nothing while a file is held
+            opt.progress = {};
+            CHECK(c::data_state(data) == c::DataState::unfinished);
+            CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
+            CHECK(read_file(data / c::kReplacedFolder / "FONTS.LBX") == dummy("FONTS.LBX", 0));
+        }
     }
     CHECK(waits >= 2);  // the way back waits, too
     second.reset();

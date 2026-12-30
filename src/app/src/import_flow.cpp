@@ -354,14 +354,13 @@ void ImportFlow::Room::select_for_patch(const content::SourceCheck& patch) {
     }
 }
 
-// After an import that was stopped or has failed: what is with the game imported earlier. As a rule it is as it was;
-// the mark of an unfinished import beside its list says that some of its files could not go back. With the lock.
+// After an import that was stopped or has failed: what is with the game imported earlier. As a rule it is as it was,
+// but some of its files may wait for another program to let go. With the lock.
 void ImportFlow::Room::look_at_earlier() {
     std::error_code ec;
     const bool there = fs::is_regular_file(config.data_dir / std::string(content::kManifestName), ec);
-    const bool mark = fs::exists(config.data_dir / std::string(content::kUnfinishedName), ec);
-    state.earlier_whole = there && !mark;
-    state.earlier_mixed = there && mark;
+    state.earlier_mixed = there && content::earlier_files_wait(config.data_dir);
+    state.earlier_whole = there && !state.earlier_mixed;
 }
 
 // Imports the selected copy with the lock open; nobody gives this work up, so what it says at its end counts.
