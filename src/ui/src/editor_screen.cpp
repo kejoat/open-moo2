@@ -935,7 +935,7 @@ Transition EditorScreen::press(int id) {
             }
             return change_screen(EditorPage::chart);
         case chart_spot::kListAll:
-            place_->check.from = EditorPage::console;
+            editor_parts::open_check(*desk_, EditorPage::console);
             return change_screen(EditorPage::check);
         case kNext:
             if (place_->page == EditorPage::words) {

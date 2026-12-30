@@ -234,7 +234,16 @@ TEST_CASE("show me: goals, events and the name of a star", "[editor][showme]") {
         two->points(), [](const Point& p) { return p.kind == Advice::Kind::stop && p.file == "text/de.json"; });
     INFO(all_of(*two));
     REQUIRE(long_name != two->points().end());
-    const Target named = two->target_of(*long_name);
+    // The German name is wrong: the field on the page of goals has the English one, which is right.
+    const Target german = two->target_of(*long_name);
+    CHECK(german.where == Where::file);
+    CHECK(german.file == "text/de.json");
+    CHECK(german.line > 1);
+    // The same mistake in the main language leads there.
+    const auto one = by_hand(*base, {set_value(text_at(key_at(*base, star)), text_value("Much too long a name"))});
+    INFO(all_of(*one));
+    REQUIRE(std::ranges::count(one->points(), Advice::Kind::stop, &Point::kind) == 1);
+    const Target named = one->target_of(one->points().front());
     CHECK(named.where == Where::rule);
     CHECK(named.member == "place");
     REQUIRE(named.at.size() >= 2);
@@ -393,4 +402,140 @@ TEST_CASE("check list review: looking at a campaign changes nothing in it", "[ed
     REQUIRE_FALSE(redo.empty());
     work->finish_typing();
     CHECK(work->redo_name() == redo);
+}
+
+TEST_CASE("check list review: the guide's advice is all there, and what stops the map comes first",
+          "[editor][showme][review]") {
+    const auto work = new_work();
+    // Too many systems (a hint), then a star nobody can settle (a stop).
+    Plan plan = work->plan();
+    plan.tasks.clear();
+    plan.tasks.push_back(*new_task(Card::hold, plan, work->galaxy(), false));
+    plan.tasks.back().count = kMostSystems;
+    plan.tasks.push_back(*new_task(Card::settle, plan, work->galaxy(), false));
+    plan.tasks.back().star = 7;  // the black hole of the made-up galaxy
+    const std::vector<Advice> all = all_advice(plan, work->galaxy());
+    REQUIRE(all.size() >= 2);
+    CHECK(all.front().kind == Advice::Kind::look);
+    CHECK(advice_for(plan, work->galaxy()).kind == Advice::Kind::stop);
+    REQUIRE(work->change("c", plan).empty());
+    INFO(all_of(*work));
+    CHECK(stops(*work));
+    CHECK(work->points().front().kind == Advice::Kind::stop);
+    CHECK(target(*work, "cannot be settled").at == Path{std::string{"goals"}, std::size_t{1}});
+    CHECK(target(*work, "Systems you can settle").at == Path{std::string{"goals"}, std::size_t{0}});
+    CHECK(work->advice().kind == Advice::Kind::stop);  // PLAY of the guide is dim, too
+    // Each repair takes its own away, and at last nothing is left.
+    for (std::size_t left = work->points().size(); left > 0; --left) {
+        REQUIRE(work->points().size() == left);
+        REQUIRE(work->points().front().repair == Point::Repair::plan);
+        REQUIRE(work->repair("r", work->points().front()).fault.en.empty());
+    }
+    CHECK(work->points().empty());
+    // Two goals about one star are one mistake.
+    Plan twice = work->plan();
+    twice.tasks.clear();
+    for (int n = 0; n < 2; ++n) {
+        twice.tasks.push_back(*new_task(Card::settle, twice, work->galaxy(), false));
+    }
+    REQUIRE(twice.tasks[0].place != twice.tasks[1].place);
+    twice.tasks[1].star = twice.tasks[0].star;
+    REQUIRE(work->change("c", twice).empty());
+    INFO(all_of(*work));
+    CHECK(std::ranges::count(work->points(), Advice::Kind::stop, &Point::kind) == 1);
+    REQUIRE(work->repair("r", work->points().front()).fault.en.empty());
+    CHECK_FALSE(stops(*work));
+}
+
+TEST_CASE("check list review: a mistake that stops the map hides no other one of it", "[editor][showme][review]") {
+    // Two stars with names that do not fit.
+    const auto base = new_work();
+    Plan plan = base->plan();
+    for (const char* name : {"Lantern", "Harbour"}) {
+        plan.tasks.push_back(*new_task(Card::settle, plan, base->galaxy(), false));
+        plan.tasks.back().name = name;
+    }
+    REQUIRE(base->change("s", plan).empty());
+    std::vector<Command> damage;
+    for (const char* place :
+         {base->plan().tasks[base->plan().tasks.size() - 2].place.c_str(), base->plan().tasks.back().place.c_str()}) {
+        damage.push_back(set_value(text_at(key_at(*base, name_named(base->document(), place, "map"))),
+                                   text_value("A name that is far too long")));
+    }
+    const auto stars = by_hand(*base, std::move(damage));
+    INFO(all_of(*stars));
+    REQUIRE(std::ranges::count(stars->points(), Advice::Kind::stop, &Point::kind) == 2);
+    CHECK(stars->target_of(stars->points()[0]).at != stars->target_of(stars->points()[1]).at);
+
+    // A map by hand: only its defeat leads on, and nobody can win it.
+    const auto lost = by_hand(
+        *new_work(), {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}),
+                                json(R"([{ "on": "lost", "to": "end" }])")),
+                      set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"game"}}),
+                                json(R"({ "random_events": false })")),
+                      set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}}), json("[]"))});
+    REQUIRE(lost->plan_of("map") == nullptr);
+    INFO(all_of(*lost));
+    CHECK(target(*lost, "a way or an ending is missing").where == Where::way);
+    (void)target(*lost, "cannot be won");
+
+    // A mistake about the whole map beside a way that is missing in the file.
+    const auto both =
+        by_hand(*new_work(), {erase_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}})),
+                              erase_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"galaxy"}}))});
+    INFO(all_of(*both));
+    CHECK(std::ranges::count(both->points(), Advice::Kind::stop, &Point::kind) == 2);
+    CHECK(target(*both, "a way or an ending is missing").where == Where::way);
+    (void)target(*both, "galaxy");
+}
+
+TEST_CASE("check list review: many stations nobody comes to push nothing out", "[editor][showme][review]") {
+    const auto base = new_work();
+    std::string last = "map";
+    constexpr std::size_t kAlone = 60;
+    for (std::size_t n = 0; n < kAlone; ++n) {
+        last = added(*base, StationKind::scene, last);
+    }
+    // The map leads past all of them.
+    const auto work = by_hand(
+        *base, {set_value(node_at(*base, "map", {std::string{"links"}}), json(R"([{ "on": "won", "to": "end" }])")),
+                set_value(text_at("title"), text_value(std::string(70, 'a')))});
+    CHECK(std::ranges::count_if(work->points(), [](const Point& p) {
+              return p.text.en.starts_with("Nobody ever gets to");
+          }) == static_cast<std::ptrdiff_t>(kAlone));
+    CHECK(target(*work, "one line of at most").where == Where::campaign);
+    CHECK(work->untold() == 0);
+    CHECK_FALSE(stops(*work));
+}
+
+TEST_CASE("check list review: a file of texts with a mistake says that more may come up", "[editor][showme][review]") {
+    const auto base = new_work();
+    const auto wrong = by_hand(*base, {set_value(text_at("Wrong.Name"), text_value("x"))});
+    REQUIRE(stops(*wrong));
+    CHECK(wrong->more_behind());
+    const auto lengthy = by_hand(*base, {set_value(text_at("title"), text_value(std::string(5000, 'a')))});
+    REQUIRE(stops(*lengthy));
+    CHECK(lengthy->more_behind());
+    // A star's name is wrong after all texts were read: nothing is behind that.
+    Plan plan = base->plan();
+    plan.tasks.push_back(*new_task(Card::settle, plan, base->galaxy(), false));
+    plan.tasks.back().name = "Lantern";
+    REQUIRE(base->change("s", plan).empty());
+    const Path star = name_named(base->document(), base->plan().tasks.back().place, "map");
+    const auto name = by_hand(*base, {set_value(text_at(key_at(*base, star)), text_value("Much too long a name"))});
+    REQUIRE(stops(*name));
+    CHECK_FALSE(name->more_behind());
+}
+
+TEST_CASE("check list review: a list that is too short is mended on its station", "[editor][showme][review]") {
+    const auto base = new_work();
+    const std::string choice = added(*base, StationKind::choice, "map");
+    const Path options = node_at(*base, choice, {std::string{"options"}});
+    const auto one = by_hand(*base, {erase_value(node_at(*base, choice, {std::string{"options"}, std::size_t{1}}))});
+    REQUIRE(one->document().find(options)->items.size() == 1);
+    REQUIRE(stops(*one));
+    INFO(all_of(*one));
+    const Target few = one->target_of(one->points().front());
+    CHECK(few.where == Where::station);
+    CHECK(few.station == choice);
 }
