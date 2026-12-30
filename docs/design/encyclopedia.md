@@ -29,8 +29,10 @@ entry under the pointer: it grows out of the dark, turns round a corner and ends
 where a list holds such things, and works with every choice of what is hidden; a search always finds everything.
 
 **The picture turns (#2471):** the open page shows the technology's picture of the scene after a finished research field
-([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)), 30 frames at the original's 18.2 passes a second (`ui/turning_picture`). With the animations off, or with the calm
-pictures, it stands still at the picture the original shows then. Only the open page has its frames in memory, and its archive is closed
+([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)) at the original's 18.2 passes a second (`ui/turning_picture`). The first 15 of the 30 frames are disturbed like a
+hologram, with stripes and jumps of brightness. The encyclopedia leaves them out (S190) and goes through the other 15 and back; the scene itself stays as it is.
+39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They show the still picture.
+So does every page with the switch `encyclopedia_still` (page Interface, off at first), with the animations off, or with the calm pictures. Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
 Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
