@@ -20,6 +20,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
+#include "openmoo2/app/pointer_clock.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/run_state.hpp"
@@ -200,6 +201,12 @@ struct Session {
     // wait is one long one.
     std::function<void(const std::function<TurnStands()>& until_it_stands)> while_turn_runs{};
     std::chrono::milliseconds test_turn_time{};  // --test-slow-turn: so much longer takes every turn
+    // The original's clock at the pointer (#2477). Touched by the screen thread only.
+    PointerClock clock{};
+    // Set by run(). A game is read now: the picture that is seen gets the clock. And: the turn's thread goes on now, so
+    // the picture for its sign is laid while everything stands still. Neither may throw.
+    std::function<void()> before_load{};
+    std::function<void()> before_turn_runs{};
     bool turn_rests = false;  // a new turn: its map takes no TURN for as long (ScreenStack::rest_turn)
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
@@ -880,6 +887,8 @@ void begin_start() noexcept;
 void note_picture_shown(bool worked_out = true) noexcept;
 // How many pictures the main loop has worked out since begin_start() (#1852).
 [[nodiscard]] std::int64_t pictures_worked_out() noexcept;
+// How often a picture with the original's clock at the pointer has gone to the window since then (#2477).
+[[nodiscard]] std::int64_t clocks_shown() noexcept;
 // How often the sign that a turn is being worked out has come since then (#2121).
 [[nodiscard]] std::int64_t busy_signs_shown() noexcept;
 void note_start_failure(const std::string& text, bool by_options = false);

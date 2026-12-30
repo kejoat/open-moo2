@@ -29,6 +29,8 @@ namespace openmoo2::app {
 // often.
 inline constexpr std::chrono::milliseconds kBusySignAfter{500};
 inline constexpr std::chrono::milliseconds kBusyStep{50};
+// Whether the turn that starts now writes the original's automatic save first (app.cpp, end_turn).
+[[nodiscard]] bool saves_before_turn(const Session& session);
 
 // The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses, a screen that shows the
 // turn's battles and questions one after the other and then the next map.
