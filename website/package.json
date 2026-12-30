@@ -13,7 +13,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "issues": "node scripts/fetch-issues.mjs",
-    "check": "astro check && node scripts/check-i18n.mjs && node scripts/check-plans.mjs && node --test scripts/issues.test.mjs scripts/counting.test.mjs",
+    "check": "astro check && node scripts/check-i18n.mjs && node scripts/check-plans.mjs && node --test scripts/issues.test.mjs scripts/counting.test.mjs scripts/day-stats.test.mjs",
     "test:counting": "node scripts/counting-browser.mjs"
   },
   "dependencies": {

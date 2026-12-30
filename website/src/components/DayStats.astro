@@ -1,0 +1,279 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* The numbers of the last 24 hours on one screen (#2505): issues, git, machines, builds. Data: src/data/day-stats.ts. */
+import { langOf } from '../data/site';
+import { STATS } from '../data/day-stats';
+
+const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
+const t = (en: string, ger: string) => (de ? ger : en);
+const locale = de ? 'de-AT' : 'en-GB';
+const ZONE = 'Europe/Vienna';
+const n = (v: number | null | undefined) => (v === null || v === undefined ? '–' : v.toLocaleString(locale));
+const unit = (v: number | null | undefined, u: string) => (v === null || v === undefined ? '–' : `${n(v)} ${u}`);
+
+const end = new Date(STATS.at).getTime();
+const HOUR = 3_600_000;
+const when = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: ZONE }).format(end);
+const hourOf = (ms: number) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: ZONE }).format(ms));
+const dayOf = (ms: number) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: ZONE }).format(ms);
+const hours = Array.from({ length: 24 }, (_, i) => hourOf(end - (24 - i) * HOUR));
+
+const { git, issues, builds, own, machines } = STATS;
+const done = issues ? Math.floor((100 * issues.goal.done) / Math.max(1, issues.goal.done + issues.goal.open)) : null;
+const tiles = [
+	{ name: t('Bugs solved', 'Fehler behoben'), value: n(issues?.solved.bug), more: `${n(issues?.new.bug)} ${t('new found', 'neu gefunden')}` },
+	{ name: t('Features finished', 'Funktionen fertig'), value: n(issues?.solved.feature), more: `${n(issues?.new.feature)} ${t('new added', 'neu dazu')}` },
+	{ name: t('Other tasks done', 'Andere Aufgaben'), value: n(issues?.solved.other), more: `${n(issues?.new.other)} ${t('new', 'neu')}` },
+	{ name: t('Commits on main', 'Commits auf main'), value: n(git?.main), more: `${n(git?.written)} ${t('written in all', 'insgesamt geschrieben')}` },
+	{ name: t('Active branches', 'Aktive Branches'), value: n(git?.branches), more: t('with new commits', 'mit neuen Commits') },
+	{ name: t('Lines on main', 'Zeilen auf main'), value: git ? `+${n(git.added)}` : '–', more: `−${n(git?.removed)}, ${n(git?.files)} ${t('files', 'Dateien')}` },
+	{ name: t('Batches passed', 'Pakete bestanden'), value: n(builds?.landed), more: `${n(builds?.failed)} ${t('failed the final test', 'im Schlusstest gescheitert')}` },
+	{ name: t('Done for 1.0', 'Fertig für 1.0'), value: unit(done, '%'), more: `${n(issues?.goal.open)} ${t('tasks open', 'Aufgaben offen')}`, bar: done },
+];
+
+type Part = { name: string; value: number };
+const bars: { name: string; parts: Part[] }[] = builds
+	? [
+			{
+				name: t('For what', 'Wofür'),
+				parts: [
+					{ name: t('single branches', 'einzelne Branches'), value: builds.kinds.branch },
+					{ name: t('joined batches', 'gebündelte Pakete'), value: builds.kinds.joined },
+					{ name: t('final tests', 'Schlusstests'), value: builds.kinds.landing },
+					{ name: t('proof of new tests', 'Nachweis neuer Tests'), value: builds.kinds.proof },
+					{ name: t('other', 'anderes'), value: builds.kinds.other },
+				],
+			},
+			{
+				name: t('Which step', 'Welcher Schritt'),
+				parts: [
+					{ name: t('compile, Windows', 'Übersetzen, Windows'), value: builds.steps.windows },
+					{ name: t('compile, Linux', 'Übersetzen, Linux'), value: builds.steps.linux },
+					{ name: t('tests', 'Tests'), value: builds.steps.test },
+					{ name: t('other', 'anderes'), value: builds.steps.other },
+				],
+			},
+		]
+	: [];
+const share = (p: Part, all: Part[]) => Math.round((100 * p.value) / Math.max(1, all.reduce((s, x) => s + x.value, 0)));
+const facts = [
+	{ name: t('Windows build with tests', 'Windows-Build mit Tests'), value: unit(builds?.windows_minutes, 'min') },
+	{ name: t('Final test of a batch', 'Schlusstest eines Pakets'), value: unit(builds?.landing_minutes, 'min') },
+	{ name: t('Own machines: wait / build', 'Eigene Rechner: warten / bauen'), value: `${n(own?.wait_minutes)} / ${unit(own?.build_minutes, 'min')}` },
+	{ name: t('Branch builds: passed / failed / stopped', 'Branch-Builds: bestanden / rot / gestoppt'), value: `${n(builds?.result.green)} / ${n(builds?.result.red)} / ${n(builds?.result.stopped)}` },
+];
+
+const DAYS = 14;
+const dayName = (i: number) => dayOf(end - (DAYS - 1 - i) * 24 * HOUR);
+const trends = [
+	{
+		title: t('Tasks per day', 'Aufgaben pro Tag'),
+		series: [
+			{ name: t('solved', 'erledigt'), values: issues?.trend_solved ?? [] },
+			{ name: t('new', 'neu'), values: issues?.trend_new ?? [] },
+		],
+	},
+	{ title: t('Commits on main per day', 'Commits auf main pro Tag'), series: [{ name: 'Commits', values: git?.trend ?? [] }] },
+].map((c) => ({ ...c, top: Math.max(1, ...c.series.flatMap((s) => s.values)) }));
+---
+
+<div class="ds not-content">
+	<p class="ds-when">
+		{t('The 24 hours to', 'Die 24 Stunden bis')} <time datetime={STATS.at}>{when}</time> {t('(Vienna time). Measured once a day.', '(Wiener Zeit). Einmal am Tag gemessen.')}
+	</p>
+
+	<ul class="ds-tiles">
+		{
+			tiles.map((x) => (
+				<li>
+					<span class="ds-name">{x.name}</span>
+					<strong>{x.value}</strong>
+					<span class="ds-more">{x.more}</span>
+					{x.bar !== undefined && x.bar !== null && <i class="ds-goal" style={`--w:${x.bar}%`} />}
+				</li>
+			))
+		}
+	</ul>
+
+	<section class="ds-box ds-machines">
+		<h2>
+			{t('Machines: processor use by hour', 'Rechner: Auslastung pro Stunde')}
+			<span class="ds-scale" aria-hidden="true">0 % <i /> 100 %</span>
+		</h2>
+		<table>
+			<thead>
+				<tr>
+					<th scope="col"><span class="sr-only">{t('Machine', 'Rechner')}</span></th>
+					{hours.map((h, i) => <th scope="col" class:list={['ds-h', i % 3 !== 0 && 'ds-thin']}>{h}</th>)}
+					<th scope="col" class="ds-num">{t('Average', 'Mittel')}</th>
+					<th scope="col" class="ds-num">{t('Memory, peak', 'Speicher, Spitze')}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{
+					machines.map((m) => (
+						<tr>
+							<th scope="row">{m.name}</th>
+							{m.hours.map((v, i) => (
+								<td class="ds-cell" style={`--v:${v ?? 0}%`} title={`${m.name}, ${hours[i]}:00: ${unit(v, '%')}`}>
+									<span class="sr-only">{unit(v, '%')}</span>
+								</td>
+							))}
+							<td class="ds-num">{unit(m.cpu, '%')}</td>
+							<td class="ds-num">
+								{n(m.memory)} / {unit(m.memory_all, 'GB')}
+							</td>
+						</tr>
+					))
+				}
+			</tbody>
+		</table>
+	</section>
+
+	<section class="ds-box ds-builds">
+		<h2>
+			{t('Builds on servers', 'Builds auf Servern')}: {unit(builds?.hours, t('machine hours', 'Rechnerstunden'))}, {unit(builds?.jobs, t('jobs', 'Jobs'))}
+		</h2>
+		{
+			bars.map((b) => (
+				<div class="ds-split">
+					<h3>{b.name}</h3>
+					<div class="ds-bar" aria-hidden="true">
+						{b.parts.map((p, i) => (
+							<i class={`c${i + 1}`} style={`flex-grow:${p.value}`} title={`${p.name}: ${unit(Math.round(p.value), 'h')} (${share(p, b.parts)} %)`} />
+						))}
+					</div>
+					<ul>
+						{b.parts.map((p, i) => (
+							<li>
+								<i class={`c${i + 1}`} />
+								{p.name} <b>{share(p, b.parts)} %</b>
+							</li>
+						))}
+					</ul>
+				</div>
+			))
+		}
+		<dl>
+			{
+				facts.map((f) => (
+					<div>
+						<dt>{f.name}</dt>
+						<dd>{f.value}</dd>
+					</div>
+				))
+			}
+		</dl>
+	</section>
+
+	{
+		trends.map((c) => (
+			<section class="ds-box ds-trend">
+				<h2>
+					{c.title}
+					{c.series.length > 1 && (
+						<span class="ds-key">
+							{c.series.map((s, i) => (
+								<span>
+									<i class={`c${i + 1}`} /> {s.name}
+								</span>
+							))}
+						</span>
+					)}
+					<span class="ds-top">{t('highest', 'höchster Wert')} {n(c.top)}</span>
+				</h2>
+				<ol>
+					{Array.from({ length: DAYS }, (_, d) => (
+						<li title={`${dayName(d)}: ${c.series.map((s) => `${n(s.values[d])} ${s.name}`).join(', ')}`}>
+							<span class="ds-cols">
+								{c.series.map((s, i) => (
+									<i class={`c${i + 1}`} style={`height:${(100 * (s.values[d] ?? 0)) / c.top}%`} />
+								))}
+							</span>
+							<span class="ds-day" aria-hidden="true">{d % 3 === 1 ? dayName(d) : ''}</span>
+							<span class="sr-only">
+								{dayName(d)}: {c.series.map((s) => `${n(s.values[d])} ${s.name}`).join(', ')}
+							</span>
+						</li>
+					))}
+				</ol>
+			</section>
+		))
+	}
+</div>
+
+<style is:global>
+	/* this page only: wide, with little air above, so that everything stands on one 16:9 screen */
+	:root:has(.ds) { --sl-content-width: 100rem; --sl-content-pad-x: clamp(0.75rem, 1.6vw, 2rem); }
+	:root:has(.ds) .content-panel { padding-block: 0.4rem; border: 0; }
+	:root:has(.ds) h1#_top { font-size: 1.35rem; margin: 0; }
+	:root:has(.ds) .sl-markdown-content { margin: 0; }
+</style>
+<style>
+	.ds {
+		--c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b;
+		display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.6rem; font-size: 0.8rem; line-height: 1.35;
+	}
+	:global(:root[data-theme='light']) .ds { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; }
+	.ds :is(ul, ol, dl, dd, p, h2, h3) { margin: 0; padding: 0; list-style: none; }
+	.ds-when { grid-column: 1 / -1; color: var(--mo-muted); }
+	.ds-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; }
+	.ds-tiles li, .ds-box { background: var(--mo-surface); border: 1px solid var(--mo-line); border-radius: var(--mo-r); }
+	.ds-tiles li { padding: 0.45rem 0.6rem; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+	.ds-tiles strong { font: 600 1.45rem/1.2 var(--mo-fh); color: var(--mo-text); }
+	.ds-name, .ds-more { color: var(--mo-muted); font-size: 0.75rem; }
+	.ds-name { color: var(--mo-text); }
+	.ds-goal { position: absolute; inset: auto 0 0 0; height: 4px; background: var(--mo-line); }
+	.ds-goal::before { content: ''; display: block; height: 100%; width: var(--w); background: var(--c1); }
+	.ds-box { padding: 0.5rem 0.7rem; min-width: 0; }
+	.ds h2 { font: 600 0.85rem/1.4 var(--mo-fh); color: var(--mo-text); margin-bottom: 0.35rem; display: flex; flex-wrap: wrap; gap: 0 0.8rem; align-items: center; }
+	.ds h2::before { margin: 0; }
+	.ds h3 { font: 500 0.75rem/1.4 var(--mo-fb); color: var(--mo-muted); }
+
+	.ds table { width: 100%; border: 0; border-collapse: separate; border-spacing: 2px; display: table; margin: 0; table-layout: fixed; }
+	.ds :is(th, td) { padding: 0; border: 0; font: 400 0.78rem/1.35 var(--mo-fb); letter-spacing: 0; text-transform: none; background: none; }
+	.ds thead th { color: var(--mo-muted); font-size: 0.7rem; }
+	.ds thead th:first-child { width: 4rem; }
+	.ds th[scope='row'] { text-align: left; color: var(--mo-text); }
+	.ds .ds-h { text-align: center; overflow: visible; white-space: nowrap; }
+	.ds .ds-num { width: 4rem; text-align: right; color: var(--mo-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.ds thead .ds-num { color: var(--mo-muted); }
+	.ds .ds-num:last-child { width: 6.6rem; }
+	.ds .ds-cell { height: 1.55rem; border-radius: 2px; background: color-mix(in srgb, var(--c1) var(--v), var(--mo-surface2)); }
+	.ds-scale, .ds-key, .ds-top { font: 400 0.7rem/1.4 var(--mo-fb); color: var(--mo-muted); }
+	.ds-scale { margin-left: auto; }
+	.ds-scale i { display: inline-block; width: 4rem; height: 0.5rem; border-radius: 2px; background: linear-gradient(90deg, var(--mo-surface2), var(--c1)); }
+
+	.ds-split { margin-bottom: 0.4rem; }
+	.ds-bar { display: flex; gap: 2px; height: 0.75rem; margin: 0.1rem 0 0.2rem; }
+	.ds-bar i { min-width: 2px; border-radius: 2px; flex-basis: 0; }
+	.ds-split ul { display: flex; flex-wrap: wrap; gap: 0 0.8rem; font-size: 0.72rem; color: var(--mo-muted); }
+	.ds-split b { color: var(--mo-text); font-weight: 600; }
+	.ds-split li i, .ds-key i { display: inline-block; margin-right: 0.3rem; width: 0.55rem; height: 0.55rem; border-radius: 2px; }
+	.ds dl { display: grid; grid-template-columns: 1fr; gap: 0.05rem; font-size: 0.75rem; border-top: 1px solid var(--mo-line); padding-top: 0.3rem; }
+	.ds dl div { display: flex; justify-content: space-between; gap: 0.6rem; }
+	.ds dt { color: var(--mo-muted); font-weight: 400; }
+	.ds dd { color: var(--mo-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+	.ds-key { display: flex; gap: 0.7rem; }
+	.ds-top { margin-left: auto; }
+	.ds-trend ol { display: flex; gap: 0.4rem; }
+	.ds-trend li { flex: 1 1 0; min-width: 0; }
+	.ds-cols { display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: clamp(3.5rem, 11vh, 9rem); border-bottom: 1px solid var(--mo-line2); }
+	.ds-cols i { flex: 1 1 0; max-width: 1.4rem; border-radius: 3px 3px 0 0; }
+	.ds-trend li:last-child .ds-day { display: flex; justify-content: flex-end; }
+	.ds-day { display: block; height: 1rem; text-align: center; font-size: 0.68rem; color: var(--mo-muted); white-space: nowrap; }
+	.c1 { background: var(--c1); } .c2 { background: var(--c2); } .c3 { background: var(--c3); } .c4 { background: var(--c4); } .c5 { background: var(--c5); }
+
+	@media (max-width: 1450px) { .ds thead .ds-thin { font-size: 0; } }
+	@media (max-width: 1100px) { .ds-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+	@media (max-width: 900px) { .ds { grid-template-columns: minmax(0, 1fr); } }
+	@media (max-width: 600px) {
+		.ds-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.ds table { border-spacing: 1px; }
+		.ds thead th:first-child { width: 3.2rem; }
+		.ds .ds-num, .ds .ds-num:last-child { width: 2.6rem; }
+		.ds .ds-num:last-child { display: none; }
+	}
+</style>
