@@ -610,9 +610,12 @@ TEST_CASE("own sounds: a packed piece is unpacked bit by bit, once, and comes up
     entry->is_ready(sound);
     CHECK(entry->open().sound == sound);  // not once more
     CHECK(app::find_own_sounds(p.options, p.session).sounds->find(true, 1)->open().sound == sound);
-    // The click is made ready before anybody clicks.
+    // The click is made ready before anybody clicks. Each pass works for a few milliseconds and does one piece at
+    // least, so a slow machine (the sanitizers' one) needs several.
     p.out->set_own_sounds(list);
-    p.out->pass(16ms);
+    for (int n = 0; n < 200; ++n) {
+        p.out->pass(16ms);
+    }
     CHECK(p.effect(kClick).format.kind == kOwn);
     CHECK_FALSE(app::take_refused_sound());
 }
