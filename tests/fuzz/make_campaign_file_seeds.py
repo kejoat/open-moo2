@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
-SAMPLES = HERE.parent.parent / "docs" / "design" / "campaign-format"
+SAMPLES = HERE.parent.parent / "docs/design/campaign-format"  # in one piece: test_documents_list.py looks for it
 SPEC = importlib.util.spec_from_file_location("make_mod_seeds", HERE / "make_mod_seeds.py")
 assert SPEC is not None and SPEC.loader is not None
 MODS = importlib.util.module_from_spec(SPEC)
