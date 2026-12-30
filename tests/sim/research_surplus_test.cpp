@@ -200,3 +200,57 @@ TEST_CASE("research surplus: what an event that completes a field leaves over (#
         CHECK(research.surplus_after(0, field, cost - 1) == 0);
     }
 }
+
+TEST_CASE("research surplus: a computer empire counts what it has kept when it chooses (#2585)", "[research]") {
+    const ResearchRules plain = rules(false);
+    const ResearchRules kept = rules(true);
+    // A cheap field and one that takes 20 turns, more than the 15 a computer empire looks ahead.
+    int cheap = 0;
+    int dear = 0;
+    for (int f = 1; f < kFirstRepeatField; ++f) {
+        const int app = plain.field_apps[static_cast<std::size_t>(f)][0];
+        const int cost = plain.field_cost[static_cast<std::size_t>(f)];
+        if (app == 0 || f == 22 || f == 23 || f == 28 || f == 29 || f == 55 || f == 57) {
+            continue;
+        }
+        if (cheap == 0 || cost < plain.field_cost[static_cast<std::size_t>(cheap)]) {
+            cheap = f;
+        }
+        if (dear == 0 || cost > plain.field_cost[static_cast<std::size_t>(dear)]) {
+            dear = f;
+        }
+    }
+    const int price = plain.field_cost[static_cast<std::size_t>(dear)];
+    REQUIRE(price > 40 * plain.field_cost[static_cast<std::size_t>(cheap)]);
+    const int dear_app = plain.field_apps[static_cast<std::size_t>(dear)][0];
+    // How often the dear one is chosen, and where the generator stands afterwards.
+    const auto choose = [&](const ResearchRules& r, int points) {
+        std::vector<std::pair<int, std::uint32_t>> picks;
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            ResearchState s;
+            s.num_players = 2;
+            s.rng.set_seed(seed * 2654435761U);
+            for (const int f : {22, 23, 28, 29, 55, 57}) {
+                s.players.w8(0, kFieldState + f, 3);
+            }
+            for (const int f : {cheap, dear}) {
+                s.players.w8(0, kFieldState + f, 2);
+                s.players.w8(0, kAppState + r.field_apps[static_cast<std::size_t>(f)][0], 1);
+            }
+            s.players.w16(0, kIncome, price / 20);
+            s.players.w32(0, kPoints, points);
+            const auto got = Research(s, r).ai_choose_target_app(0);
+            REQUIRE(got.has_value());
+            picks.emplace_back(*got, s.rng.seed());
+        }
+        return picks;
+    };
+    const auto dear_ones = [&](const std::vector<std::pair<int, std::uint32_t>>& picks) {
+        return std::ranges::count_if(picks, [&](const auto& p) { return p.first == dear_app; });
+    };
+    const auto original = choose(plain, 0);
+    CHECK(dear_ones(original) == 0);
+    CHECK(choose(plain, price / 2) == original);  // without the option nothing looks at the points
+    CHECK(choose(kept, 0) == original);           // and with it nothing changes while nothing is kept
+    CHECK(dear_ones(choose(kept, price / 2)) > 0);
+}

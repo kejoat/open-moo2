@@ -1139,6 +1139,8 @@ std::optional<int> Research::ai_choose_target_app(int p) {
         if (rp == 0) {
             rp = 1;
         }
+        // opt.research.keep_surplus: what the last field left over pays a part of the next one (#2585).
+        const std::int64_t kept = r_.keep_surplus ? std::max<std::int64_t>(accumulated(p), 0) : 0;
         // Only apps finishable within `limit` turns get a weight; the limit grows by half until one has.
         std::int64_t limit = 15;
         core::LoopGuard passes{"research.ai_pick_limit", 80};
@@ -1163,7 +1165,8 @@ std::optional<int> Research::ai_choose_target_app(int p) {
                 const int field = r_.app_field[k];
                 const std::int64_t price = r_.half_further ? next_field_cost(s_.players, p, field, r_)
                                                            : r_.field_cost[static_cast<std::size_t>(field)];
-                std::uint64_t turns = (static_cast<std::uint64_t>(price) / rp) & kMask;
+                std::uint64_t turns =
+                    (static_cast<std::uint64_t>(std::max<std::int64_t>(price - kept, 0)) / rp) & kMask;
                 if (turns == 0) {
                     turns = 1;
                 }
