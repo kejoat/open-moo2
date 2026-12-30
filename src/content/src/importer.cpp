@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <chrono>
 #include <format>
 #include <fstream>
 #include <map>
@@ -16,13 +15,14 @@
 #include <span>
 #include <sstream>
 
+#include "exchange.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
-#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/lbx.hpp"
@@ -118,44 +118,6 @@ std::string manifest_text(const Manifest& m) {
     return t;
 }
 
-// The name a file has until it is complete.
-fs::path with_part(fs::path target) {
-    target += ".part";
-    return target;
-}
-
-// Renames; a file that another program holds for a moment (a virus scanner) gets some more tries.
-void move_file(const fs::path& from, const fs::path& to,
-               std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + kPatience) {
-    std::error_code ec;
-    do {
-        ec.clear();
-        fs::rename(from, to, ec);
-        if (!ec) {
-            return;
-        }
-    } while (wait_for_next_try(until));
-    throw ImportError("io-error",
-                      std::format("cannot rename '{}' to '{}': {}", to_utf8(from), to_utf8(to), ec.message()),
-                      "cannot-rename", {to_utf8(from), to_utf8(to), ec.message()});
-}
-
-// Writes `text` to a *.part file and renames it over `target`.
-void write_atomically(const fs::path& target, const std::string& text) {
-    const fs::path tmp = with_part(target);
-    {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        out << text;
-        out.flush();
-        if (!out) {
-            throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(tmp)), "cannot-write",
-                              {to_utf8(tmp)});
-        }
-    }
-    move_file(tmp, target);
-    OPENMOO2_LOG_DEBUG("content", "wrote {} ({} bytes)", log::path_str(target), text.size());
-}
-
 // `inner` is `outer` or lies below it.
 bool inside(const fs::path& inner, const fs::path& outer) {
     std::error_code ec;
@@ -231,15 +193,6 @@ std::string join_names(const std::set<std::string>& names) {
 // The table knows a file of this name with this hash (in any edition).
 bool known_file(const EditionTable& table, std::string_view name, std::string_view sha) {
     return std::ranges::any_of(table.files, [&](const KnownFile& k) { return k.name == name && k.sha256 == sha; });
-}
-
-// The file exists with this size and hash.
-bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
-    std::error_code ec;
-    if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
-        return false;
-    }
-    return hash_file(p) == sha;
 }
 
 }  // namespace
@@ -399,6 +352,19 @@ Target check_target(const fs::path& dir) {
                           "folder-unreadable", {to_utf8(dir), ec.message()});
     }
     return empty ? Target::fresh : Target::unfinished;
+}
+
+// The folder has a list that can be read. One that another program holds is no reason to write over the files.
+bool has_list(const fs::path& dir) {
+    try {
+        (void)read_manifest(dir);
+        return true;
+    } catch (const ImportError& e) {
+        if (e.key() == "manifest-held") {
+            throw;
+        }
+        return false;
+    }
 }
 
 // A file of the import: what it is called, where it comes from, what it is.
@@ -608,221 +574,32 @@ PatchRun lay_patches(const ImportOptions& options, const EditionTable& table, st
     return run;
 }
 
-// The files the manifest of `dir` lists; names that would leave the folder are left out.
-std::set<std::string> listed_files(const Manifest& m) {
-    std::set<std::string> out;
-    for (const ManifestFile& f : m.files) {
-        if (f.name.find_first_of("/\\:") == std::string::npos && f.name.ends_with(".LBX")) {
-            out.insert(f.name);
-        }
-    }
-    return out;
-}
-
-// Some files of the earlier import are not back in their places: until they are, its list must not count (data_state).
-void mark_as_mixed(const fs::path& dir) {
-    OPENMOO2_LOG_WARN("content", "the data in {} are a mixture of two imports", log::path_str(dir));
-    try {
-        write_atomically(
-            dir / std::string(kUnfinishedName),
-            "Some files of the game imported here could not be put back after an import that failed, because "
-            "another program held them. The next start puts them back and removes this file, or import again.\n");
-    } catch (const ImportError& e) {
-        OPENMOO2_LOG_WARN("content", "no mark, so the list goes: {}", log::untrusted(e.what()));
-        std::error_code ec;
-        fs::remove(dir / std::string(kManifestName), ec);
-    }
-}
-
-// Exchanges the data: the staged files (complete and checked: their manifest is there) take the places of the old ones,
-// files the new import does not have go, the new manifest last. Anything that fails puts the old import back. Works
-// also when an earlier exchange stopped in the middle. Returns how many old files went without a new one.
-std::size_t exchange_data(const fs::path& dir) {
-    const fs::path stage = dir / std::string(kStagedFolder);
-    const fs::path old = dir / std::string(kReplacedFolder);
-    const std::string manifest{kManifestName};
-    const std::set<std::string> now = listed_files(read_manifest(stage));
-    std::set<std::string> before;
-    bool before_known = false;
-    try {
-        before = listed_files(read_manifest(dir));
-        before_known = true;
-    } catch (const ImportError& e) {
-        if (e.key() == "manifest-held") {
-            throw;  // nothing has moved in this call, and without the list nothing could go back (#1529)
-        }
-        OPENMOO2_LOG_DEBUG("content", "exchange without an earlier manifest: {}", log::untrusted(e.what()));
-    }
-    std::error_code ec;
-    std::size_t gone = 0;
-    try {
-        fs::create_directories(old, ec);
-        for (const std::string& name : now) {
-            if (!fs::exists(stage / name)) {
-                continue;  // it was right already, or it has its place
-            }
-            if (fs::exists(dir / name)) {
-                move_file(dir / name, old / name);
-            }
-            move_file(stage / name, dir / name);
-        }
-        for (const std::string& name : before) {
-            if (!now.contains(name) && fs::exists(dir / name)) {
-                move_file(dir / name, old / name);
-                ++gone;
-            }
-        }
-        move_file(stage / manifest, dir / manifest);
-    } catch (const std::exception& e) {
-        OPENMOO2_LOG_WARN("content", "the new data could not take its place, the old one goes back: {}",
-                          log::untrusted(e.what()));
-        // Whoever held one file may hold others, so the way back is patient, too: once for all files (#2544).
-        const auto until = std::chrono::steady_clock::now() + 5 * kPatience;
-        const auto back = [until](const fs::path& from, const fs::path& to) {
-            try {
-                move_file(from, to, until);
-            } catch (const ImportError& fault) {
-                OPENMOO2_LOG_WARN("content", "a file did not go back: {}", log::untrusted(fault.what()));
-            }
-        };
-        const auto is_new = [&before](const std::string& name) { return !before.contains(name); };
-        for (const std::string& name : now) {
-            const bool replaced = fs::is_regular_file(old / name, ec);
-            if (!fs::exists(stage / name, ec) && (replaced || (before_known && is_new(name)))) {
-                back(dir / name, stage / name);
-            }
-        }
-        for (const std::string& name : before) {
-            if (fs::is_regular_file(old / name, ec)) {
-                back(old / name, dir / name);
-            }
-        }
-        const auto still_away = [&](const std::string& name) { return fs::is_regular_file(old / name, ec); };
-        const auto still_there = [&](const std::string& name) {
-            return is_new(name) && fs::exists(dir / name, ec) && !fs::exists(stage / name, ec);
-        };
-        if (before_known && (std::ranges::any_of(before, still_away) || std::ranges::any_of(now, still_there))) {
-            mark_as_mixed(dir);
-        }
-        fs::remove(stage / manifest, ec);  // a new import goes on with the staged files, nothing does it by itself
-        fs::remove(old, ec);               // only when it is empty: nothing of the old import is lost
-        throw;
-    }
-    fs::remove_all(old, ec);
-    if (ec) {  // drop_replaced takes it away later
-        OPENMOO2_LOG_WARN("content", "cannot remove '{}': {}", log::path_str(old), ec.message());
-    }
-    fs::remove_all(stage, ec);
-    if (ec) {
-        OPENMOO2_LOG_WARN("content", "cannot remove '{}': {}", log::path_str(stage), ec.message());
-    }
-    return gone;
-}
-
-// Files that an ended exchange could not remove (#1530): a later one that fails would take them for its own and put
-// them back. Only those go whose successor is in its place and right; anything else may be the last copy.
-void drop_replaced(const fs::path& dir) {
-    const fs::path old = dir / std::string(kReplacedFolder);
-    std::error_code ec;
-    if (!fs::is_directory(old, ec)) {
-        return;
-    }
-    try {
-        for (const ManifestFile& f : read_manifest(dir).files) {
-            if (f.name.find_first_of("/\\:") == std::string::npos && fs::is_regular_file(old / f.name, ec) &&
-                file_is(dir / f.name, f.size, f.sha256)) {
-                fs::remove(old / f.name, ec);
-            }
-        }
-    } catch (const std::exception& e) {
-        OPENMOO2_LOG_WARN("content", "the replaced files stay: {}", log::untrusted(e.what()));
-    }
-    fs::remove(old, ec);  // only when it is empty
-}
-
-// Files of the import in `dir` that a failed exchange could not put back (#2544): those that its list wants go to their
-// places now. When everything is as the list says, the mark goes, too.
-void put_back(const fs::path& dir) {
-    const fs::path old = dir / std::string(kReplacedFolder);
-    std::error_code ec;
-    if (!fs::is_directory(old, ec)) {
-        return;
-    }
-    try {
-        const Manifest list = read_manifest(dir);
-        const std::set<std::string> names = listed_files(list);
-        for (const ManifestFile& f : list.files) {
-            if (names.contains(f.name) && fs::is_regular_file(old / f.name, ec) &&
-                !file_is(dir / f.name, f.size, f.sha256) && file_is(old / f.name, f.size, f.sha256)) {
-                move_file(old / f.name, dir / f.name);
-                OPENMOO2_LOG_INFO("content", "{} of the earlier import is back in its place", f.name);
-            }
-        }
-        const fs::path mark = dir / std::string(kUnfinishedName);
-        if (!fs::exists(mark, ec)) {
-            return;
-        }
-        bool whole = std::ranges::all_of(
-            list.files, [&](const ManifestFile& f) { return file_is(dir / f.name, f.size, f.sha256); });
-        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string name = to_upper_ascii(to_utf8(it->path().filename()));
-            whole = whole && (!name.ends_with(".LBX") || names.contains(name));  // one of the other import
-        }
-        if (whole && !ec) {
-            fs::remove(mark, ec);
-        }
-    } catch (const ImportError& e) {
-        OPENMOO2_LOG_WARN("content", "the earlier import is not whole yet: {}", log::untrusted(e.what()));
-    }
-}
-
 }  // namespace
 
-bool finish_staged_import(const fs::path& data_dir) {
-    std::error_code ec;
-    const fs::path stage = data_dir / std::string(kStagedFolder);
-    if (!fs::is_regular_file(stage / std::string(kManifestName), ec)) {
-        put_back(data_dir);
-        drop_replaced(data_dir);
-        return false;
-    }
-    try {
-        (void)read_manifest(stage);
-    } catch (const ImportError& e) {
-        if (e.key() == "manifest-held") {  // another program holds the list: the next start goes on with it (#1113)
-            OPENMOO2_LOG_WARN("content", "the exchange of the data waits: {}", log::untrusted(e.what()));
-            return false;
+// One program at a time changes the data folder, from the first look at it to the end of the import (#2544).
+class DataLock {
+public:
+    // Also called again when the folder was not there before. Throws when another program does not let go.
+    void take(const fs::path& dir) {
+        if (lock_ && lock_->held()) {
+            return;
         }
-        // Not written by an import that got this far: the old data stays.
-        OPENMOO2_LOG_WARN("content", "the waiting import is not usable: {}", log::untrusted(e.what()));
-        fs::remove(stage / std::string(kManifestName), ec);
-        return false;
-    }
-    OPENMOO2_LOG_INFO("content", "an exchange of the data in {} was broken off: finishing it", log::path_str(data_dir));
-    try {
-        (void)exchange_data(data_dir);
-    } catch (const ImportError& e) {
-        if (e.key() != "manifest-held") {
-            throw;
+        lock_.reset();
+        lock_.emplace(dir);
+        if (lock_->busy()) {
+            throw ImportError("io-error",
+                              std::format("another OpenMOO2 is changing the data folder '{}' at the moment; wait until "
+                                          "it is ready or close it",
+                                          to_utf8(dir)),
+                              "data-folder-busy", {to_utf8(dir)});
         }
-        OPENMOO2_LOG_WARN("content", "the exchange of the data waits: {}", log::untrusted(e.what()));  // as above
-        return false;
     }
-    return true;
-}
 
-// Before an import: an exchange that still waits for a held list must end first, else the new files mix with its
-// (#1529).
-static void finish_or_stop(const fs::path& data_dir) {
-    std::error_code ec;
-    const fs::path waiting = data_dir / std::string(kStagedFolder) / std::string(kManifestName);
-    if (!finish_staged_import(data_dir) && fs::is_regular_file(waiting, ec)) {
-        throw ImportError("io-error", std::format("'{}': the exchange of an earlier import waits", to_utf8(waiting)),
-                          "manifest-held", {to_utf8(waiting)});
-    }
-}
+private:
+    std::optional<FolderLock> lock_{};
+};
 
-ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
+static ImportResult import_locked(const ImportOptions& options, const EditionTable& table, DataLock& lock) {
     OPENMOO2_LOG_SCOPE("content::import_data", "dry_run={} source={}", options.dry_run, to_utf8(options.source));
     ImportResult r;
     r.dry_run = options.dry_run;
@@ -881,9 +658,6 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             throw *unreadable;
         }
         if (!game && !check_patches(table, r.detection).empty()) {
-            if (!options.dry_run) {
-                finish_or_stop(r.data_dir);
-            }
             std::error_code have_ec;
             if (fs::is_regular_file(r.data_dir / std::string(kManifestName), have_ec)) {
                 game = r.data_dir;
@@ -904,7 +678,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     turned.text_sources.push_back(other);
                 }
             }
-            return import_data(turned, table);
+            return import_locked(turned, table, lock);
         }
     }
     const Detection d = r.detection;  // of the main source; r.detection changes when a patch is laid over it
@@ -948,9 +722,6 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                                       "contain each other",
                                       to_utf8(r.data_dir), to_utf8(root)),
                           "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
-    }
-    if (!options.dry_run) {
-        finish_or_stop(r.data_dir);
     }
     const Target target = check_target(r.data_dir);
     OPENMOO2_LOG_DEBUG("content", "data folder {}: {}", log::path_str(r.data_dir),
@@ -1354,6 +1125,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                               std::format("cannot create the data folder '{}': {}", to_utf8(r.data_dir), ec.message()),
                               "cannot-create-data", {to_utf8(r.data_dir), ec.message()});
         }
+        lock.take(r.data_dir);
         if (target != Target::ours) {
             write_atomically(mark,
                              "OpenMOO2 is importing game data into this folder, or an import was stopped. "
@@ -1361,9 +1133,8 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         }
     }
     // Over an earlier import the new files are staged first: the old data stays whole until all of them are checked.
-    std::error_code had_ec;
-    const bool replaces =
-        target == Target::ours && fs::is_regular_file(r.manifest_path, had_ec) && !fs::is_regular_file(mark, had_ec);
+    // Only the list says so, whatever mark lies beside it: it is written when the last file is there.
+    const bool replaces = target == Target::ours && has_list(r.data_dir);
     const fs::path stage = r.data_dir / std::string(kStagedFolder);
     if (replaces && !options.dry_run) {
         fs::create_directories(stage, ec);
@@ -1455,16 +1226,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             for (const fs::path& p : strangers) {
                 fs::remove_all(p, ec);
             }
-            write_atomically(stage / std::string(kManifestName), manifest_text(m));
-            try {
-                r.removed = exchange_data(r.data_dir);
-            } catch (const ImportError& e) {
-                if (e.key() ==
-                    "manifest-held") {  // nothing has moved: as after every failure nothing goes on by itself
-                    fs::remove(stage / std::string(kManifestName), ec);
-                }
-                throw;
-            }
+            r.removed = exchange_data(r.data_dir, manifest_text(m));
             // An older version could leave files of another copy that no list names. The new data is in place already.
             try {
                 r.removed += remove_leftovers(r.data_dir, table, plan);
@@ -1479,6 +1241,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         } else {
             r.removed = remove_leftovers(r.data_dir, table, plan);
             write_atomically(r.manifest_path, manifest_text(m));
+            fs::remove_all(stage, ec);  // what an import over a game that is gone now had there
         }
         fs::remove(mark, ec);
     }
@@ -1486,6 +1249,17 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                       options.dry_run ? "planned" : "done", r.files, r.copied, r.skipped, r.removed,
                       to_utf8(r.data_dir));
     return r;
+}
+
+ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
+    DataLock lock;
+    if (!options.dry_run) {
+        // Nothing is read from the folder or written into it while files of the game imported earlier wait (#2544).
+        const fs::path dir = options.data_dir.empty() ? default_data_dir() : options.data_dir;
+        lock.take(dir);
+        settle_data(dir);
+    }
+    return import_locked(options, table, lock);
 }
 
 VerifyResult verify_data(const fs::path& data_dir, const ProgressFn& progress) {

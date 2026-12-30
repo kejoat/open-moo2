@@ -10,6 +10,7 @@ openmoo2_add_module(content
         src/data_language.cpp
         src/edition.cpp
         src/error.cpp
+        src/exchange.cpp
         src/first_start.cpp
         src/computer_places.cpp
         src/galaxy_inputs.cpp

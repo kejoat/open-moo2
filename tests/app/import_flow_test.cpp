@@ -361,10 +361,16 @@ TEST_CASE("import flow: an earlier import that is a mixture is not called unchan
             first.wait_idle();
             REQUIRE(first.snapshot().phase == app::FlowPhase::done);
         }
-        fs::remove(root / "data" / "FONTS.LBX");  // something is left to copy
-        if (mixed) {
-            fx::write_file(root / "data" / c::kUnfinishedName, "some files could not go back");
+        if (mixed) {  // the exchange goes back, and another program still holds the new file
+            fs::create_directories(root / "data" / c::kReplacedFolder);
+            fs::rename(root / "data" / "FONTS.LBX", root / "data" / c::kReplacedFolder / "FONTS.LBX");
+            fx::write_file(root / "data" / "FONTS.LBX", "of another copy");
+            fx::write_file(root / "data" / c::kStagedFolder / c::kWayBackName, "");
+        } else {
+            fs::remove(root / "data" / "FONTS.LBX");  // something is left to copy
         }
+        const c::ExchangeSteps steps(
+            [](const fs::path& from, const fs::path&) { return from.filename() != "FONTS.LBX"; });
         cfg.simulated_free_bytes = 0;
         app::ImportFlow flow(cfg);
         flow.add_source(root / "game");

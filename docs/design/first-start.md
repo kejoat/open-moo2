@@ -59,10 +59,7 @@ picture and rules, and before the import there is none; the Classic flag only de
   finds something else than before (repaired, another disc in the drive); otherwise the notice says that it is listed.
 - **No file dialog** (Linux without xdg-desktop-portal and zenity, #1307): `FlowNotice::dialog_failed` names the way
   through the start options.
-- **All or nothing over an earlier import** (#584): new files wait in `import-new`; `exchange_data` moves them when all
-  are checked, `finish_staged_import` (called at the start of the program) ends an exchange that was broken off.
-  When an exchange fails, the old files go back, with patience for whoever holds them. Those that cannot (#2544) leave the mark of an unfinished import beside the
-  list: the page says that the earlier game is not complete, and the next start puts them back (`put_back`) and takes the mark away once all is as the list says.
+- **All or nothing over an earlier import** (#584, #2544): new files wait in `import-new` until all are checked; then `content/src/exchange.cpp` moves them. See the table below.
 - **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
   archive (a few KB per file) and compares the table's last offset with the real size, for a film the length that its
   header and its table of frames give (#1308): cut off, truncated table, not an archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
@@ -104,6 +101,30 @@ picture and rules, and before the import there is none; the Classic flag only de
 - **The language of the game's texts** (#1588): a copy with several languages gets a button for it on the page after the import, on the first start and from the settings, in Classic too. What it does and
   which language is taken: [`data-language.md`](data-language.md). Only the files of that language are needed; `ImportedLanguages` in the snapshot holds what the page says.
 - **The player's copy is only read** (the importer opens sources read-only; the tests compare hashes before and after).
+
+## An import over an earlier one
+
+Below the data folder lie `import-new` (the new files) and `import-old` (the ones that made room). `content/src/exchange.cpp` only moves files, never over one that somebody may still
+need, and removes nothing before the end. So at every moment one of the two games is complete: the earlier one in the folder and `import-old` together, or the new one in the folder
+and `import-new` together. Before the first file moves, `import-new/exchange.txt` names the new files that the earlier game never had. What lies where is the state; no other mark is kept:
+
+| State | What lies where | The next start | A new import |
+|---|---|---|---|
+| 1 At rest | the list `import-manifest.json` and its files; perhaps loose files of a stopped import in `import-new` | nothing | goes on with the loose files that are right |
+| 2 Forward | the new list is in `import-new`; no `way-back.txt` | moves the rest, the list last | the same first, then begins |
+| 3 Back | `import-new/way-back.txt` (`exchange.txt` renamed: that turns the exchange) | the new files go to `import-new`, the old ones to their places, then both lists of names go | the same first; while a file is held it is refused and writes nothing |
+| 4 Ended | the new list and its files; leftovers in `import-old` | removes them | the same first; refused while one is held, for an exchange begins with an empty `import-old` |
+| 5 Left by a version before #2544 | the old list, files that it wants in `import-old`, no direction | those that the list names with this check number go back | the same first; refused while one is held |
+| 6 First import | the mark `import-unfinished.txt`, no list | the import screen | goes on in the folder itself. A mark beside a list goes when every file is right |
+
+- **Which way:** an exchange that cannot go on (a held file, a full disk) turns round, and stays so when the program ends. Each step can be repeated, so a kill or a held file in the
+  middle of either way changes nothing: the files say what is still to do. Only when `exchange.txt` itself cannot be renamed the next start goes forward again; both games are there then.
+- **A mixture is never played:** `earlier_files_wait` is true while old files are not in their places. Then `data_state` is `unfinished`, the page after the import says that a new start puts them back, and
+  the mixture is not offered as a game for the patch. The new file that is still held but had no predecessor harms nobody: the earlier game is whole, and the next start takes it away.
+- **One program at a time:** an import holds the folder (`core/folder_lock.hpp`) from before its first look to its end, a start only when there is something to do. A second import is refused with
+  `data-folder-busy`; a start waits up to ten seconds and then looks at the state as it is.
+- **Tests** (`tests/content/exchange_test.cpp`): the program is killed before every step and once more in the start that follows; thirteen sets of files are held from every step on, through a start, a
+  stopped and a whole further import. `ExchangeSteps` stands for the other program, so this runs on every system; `importer_test.cpp` holds real files on Windows.
 
 ## Tests
 
