@@ -909,6 +909,9 @@ void note_picture_shown(bool worked_out = true) noexcept;
 [[nodiscard]] std::int64_t clocks_shown() noexcept;
 // How often the sign that a turn is being worked out has come since then (#2121).
 [[nodiscard]] std::int64_t busy_signs_shown() noexcept;
+// How often the system's own waiting pointer has come with it, and how often it has gone again (#2506).
+[[nodiscard]] std::int64_t wait_pointers_shown() noexcept;
+[[nodiscard]] std::int64_t wait_pointers_ended() noexcept;
 void note_start_failure(const std::string& text, bool by_options = false);
 
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0

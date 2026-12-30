@@ -102,6 +102,7 @@ openmoo2_add_module(ui
         src/colony_layout.cpp
         src/comfort_keys.cpp
         src/comfort_layer.cpp
+        src/turn_line.cpp
         src/tutorial_layer.cpp
         src/tutorial_marks.cpp
         src/key_help_screen.cpp

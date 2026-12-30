@@ -397,11 +397,12 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
-    std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;  // a picture of ours; null = the system's arrow
-    bool ctrl = false;                                   // Ctrl is down, as far as the events have been read
-    bool minimised_unseen = false;                       // a test run says that the window is minimised
-    bool never_seen = false;                             // WindowOptions::unseen
-    std::int32_t wheel_rest = 0;                         // 120ths of a row that make no whole row yet
+    std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;       // a picture of ours; null = the system's arrow
+    std::unique_ptr<SDL_Cursor, CursorDeleter> wait_pointer;  // the system's, made when it is first wanted
+    bool ctrl = false;                                        // Ctrl is down, as far as the events have been read
+    bool minimised_unseen = false;                            // a test run says that the window is minimised
+    bool never_seen = false;                                  // WindowOptions::unseen
+    std::int32_t wheel_rest = 0;                              // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
     detail::MonitorPasses passes;
@@ -1866,6 +1867,25 @@ void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Poi
     OPENMOO2_LOG_DEBUG("platform", "pointer picture {}x{}, clicks at {},{}", picture.size.w, picture.size.h, hot.x,
                        hot.y);
     impl_->pointer = std::move(next);  // the one before goes only now, when it is not shown any more
+}
+
+void Window::show_wait_pointer(bool on) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { show_wait_pointer(on); });
+        return;
+    }
+    if (on && !impl_->wait_pointer) {
+        impl_->wait_pointer.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT));
+        if (!impl_->wait_pointer) {
+            detail::warn_sdl_error("SDL_CreateSystemCursor", "wait");
+            return;
+        }
+    }
+    SDL_Cursor* const usual = impl_->pointer ? impl_->pointer.get() : SDL_GetDefaultCursor();
+    if (!SDL_SetCursor(on ? impl_->wait_pointer.get() : usual)) {
+        detail::warn_sdl_error("SDL_SetCursor", on ? "wait" : "back");
+    }
+    OPENMOO2_LOG_DEBUG("platform", "waiting pointer of the system: {}", on);
 }
 
 std::int32_t Window::system_pointer_side() const {

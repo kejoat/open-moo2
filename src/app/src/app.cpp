@@ -192,6 +192,7 @@
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tick_pacer.hpp"
 #include "openmoo2/ui/tooltips.hpp"
+#include "openmoo2/ui/turn_line.hpp"
 #include "openmoo2/ui/units.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 #include "original_map_keys.hpp"
@@ -401,6 +402,8 @@ bool g_picture_shown = false;
 std::int64_t g_pictures = 0;
 std::int64_t g_busy_signs = 0;
 std::int64_t g_clocks = 0;
+std::int64_t g_waits = 0;
+std::int64_t g_waits_ended = 0;
 std::string g_start_failure;
 bool g_start_failed_by_options = false;
 
@@ -5596,6 +5599,8 @@ void begin_start() noexcept {
     g_pictures = 0;
     g_busy_signs = 0;
     g_clocks = 0;
+    g_waits = 0;
+    g_waits_ended = 0;
     g_start_failure.clear();
     g_start_failed_by_options = false;
 }
@@ -5611,6 +5616,12 @@ std::int64_t clocks_shown() noexcept {
 }
 std::int64_t busy_signs_shown() noexcept {
     return g_busy_signs;
+}
+std::int64_t wait_pointers_shown() noexcept {
+    return g_waits;
+}
+std::int64_t wait_pointers_ended() noexcept {
+    return g_waits_ended;
 }
 void note_start_failure(const std::string& text, bool by_options) {
     if (!g_picture_shown) {
@@ -6703,17 +6714,35 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                : session.clock.shown() ? session.clock.number()
                                        : stack.pointer_cursor(on_picture(*mouse));
     };
-    const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
+    // What the screens said of the picture drawn last: it is put together once more for the clock when the question
+    // over them has gone (`again`).
+    struct Look {
+        bool stars = false;
+        bool framed = false;
+        bool battle = false;  // the pointers of a battle: other pictures under the same numbers
+        std::int32_t fade = ui::ScreenStack::kFadeSteps;
+        std::int32_t pointer_factor = 1;
+    };
+    Look look_drawn;
+    const auto look_now = [&] {
+        return Look{
+            .stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround(),
+            .framed = stack.framed(),
+            .battle = stack.has("tactical"),
+            .fade = stack.fade_level(),
+            .pointer_factor = stack.pointer_factor()};
+    };
+    const auto compose = [&](bool with_pointer, bool again = false) -> const render::Rgba32Image& {
+        const Look look = again ? look_drawn : look_now();
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
             const int number = pointer_number();
             pointer = {surface.pointer_images().get(), number,
-                       pointer_place(options, *mouse), stack.pointer_factor(),
+                       pointer_place(options, *mouse), look.pointer_factor,
                        comfort.pointer_size,           stack.pointer_hot(number)};
         }
-        const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
-        return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
-                                  stack.framed());
+        return wide_stage.compose(surface, p.logical, look.stars ? &backdrop : nullptr, look.fade, pointer,
+                                  look.framed);
     };
     // The window's picture of a scene in true colours, as light as `level` says.
     const auto compose_scene = [&](bool with_pointer, std::int32_t level) {
@@ -6834,20 +6863,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     const render::Rgba32Image* laid_whole = nullptr;
     // The same picture with the clock of a wait that begins now, not shown yet. False: there is no pointer of ours.
-    // `box_has_closed`: the question over the screen went away in this round, its picture is still the one that is
-    // seen.
-    const auto lay_clock = [&](bool box_has_closed) {
-        if (drawn == Drawn::other || (!box_has_closed && drawn_screen != stack.top()) || !mouse || !own_pointer() ||
-            window.unseen()) {
+    // The screen or question that was drawn may have closed in this round: its picture is still the one that is seen.
+    const auto lay_clock = [&] {
+        if (drawn == Drawn::other || p != drawn_for || !mouse || !own_pointer() || window.unseen()) {
             return false;
         }
         laid_clock = session.clock.shown() ? session.clock.number() : session.clock.next();
-        if (stack.has("tactical")) {  // its pictures of the pointer stay under the menu and the list of saves
+        if (look_drawn.battle) {  // its pictures of the pointer stay under the menu and the list of saves
             laid_clock = PointerClock::in_battle(laid_clock);
         }
         OPENMOO2_LOG_DEBUG("app", "the clock at the pointer: picture {}", laid_clock);
         if (drawn == Drawn::whole) {
-            laid_whole = &compose(true);
+            laid_whole = &compose(true, true);
         } else {
             paint_canvas(true);
         }
@@ -6864,9 +6891,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         render::Presentation on{};
         render::Rect place{};                              // of a scene
         std::int32_t light = ui::ScreenStack::kFadeSteps;  // of a scene that the window dims
-        std::int32_t factor = 1;
-        bool top_taken = false;
+        std::int32_t factor = 1;                           // its dots per dot of a letter
+        ui::TurnLinePlace line{};                          // of the sign
         bool has_sign = false;
+        bool own_pointer = false;  // the game draws the pointer, else the system does
         std::shared_ptr<const render::FontSet> fonts{};
         bool german = false;
     };
@@ -6879,6 +6907,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     const auto note_seen = [&](Seen::Kind kind, const render::Rgba32Image* picture) {
         seen = {};
+        look_drawn = look_now();
         // The box of a run of turns and the note between two of them say it already.
         if (classic_mode || stack.empty() || stack.top()->stops_at_any_press()) {
             return;
@@ -6887,21 +6916,31 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const render::Size stands = stack.picture_size();
         const std::int32_t larger =
             ui::access_look().large_boxes ? ui::larger_hint(boxes.factor > 1 ? boxes.picture : stands) : 1;
+        const ui::MapLayout* const map = stack.shown_map();
         // A scene has the window's own pixels.
         const std::int32_t dots =
             kind == Seen::Kind::in_scene ? std::max(1, scene_place.place.h / std::max(1, stands.h)) : 1;
+        // On the map in the size of its names, elsewhere in that of the boxes.
+        const std::int32_t factor = (map != nullptr ? 1 : std::max(1, boxes.factor)) * larger * dots;
+        // A message at the upper edge would lie over the line.
+        const ui::LineSide side = comforts.layer().shown_message().empty() ? ui::kTurnLineSide : ui::LineSide::bottom;
+        ui::TurnLinePlace line = map != nullptr ? ui::turn_line_on_map(*map, side) : ui::turn_line_on(stands, side);
+        const render::Point corner = kind == Seen::Kind::in_scene ? render::Point{} : origin();
+        line.at = {corner.x + line.at.x * dots, corner.y + line.at.y * dots};
         seen = {.kind = kind,
                 .picture = picture,
                 .palette = kind == Seen::Kind::plain ? surface.rgb_palette(stack.fade_level()) : formats::Palette{},
                 .on = p,
                 .place = scene_place.place,
                 .light = kind == Seen::Kind::in_scene && beside ? stack.fade_level() : ui::ScreenStack::kFadeSteps,
-                .factor = std::max(1, boxes.factor) * larger * dots,
-                .top_taken = !comforts.layer().shown_message().empty(),
+                .factor = factor,
+                .line = line,
+                .own_pointer = own_pointer(),
                 .fonts = comforts.fonts(),
                 .german = session.language == Language::german};
     };
-    bool clock_laid = false;  // the picture for the sign has the clock at the pointer
+    bool clock_laid = false;    // the picture for the sign has the clock at the pointer
+    bool system_waits = false;  // the system's own waiting pointer is shown
     const auto show_busy_sign = [&] {
         if (seen.kind == Seen::Kind::none || seen.has_sign || !seen.fonts || window.unseen()) {
             return;
@@ -6915,9 +6954,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         } else {
             render::to_rgba32(canvas, seen.palette, picture);
         }
-        (void)ui::lay_message(picture, *seen.fonts,
-                              seen.german ? "Der Spielzug wird berechnet ..." : "Calculating the turn ...", seen.factor,
-                              seen.top_taken);
+        (void)ui::lay_turn_line(picture, *seen.fonts,
+                                seen.german ? "Der Spielzug wird berechnet ..." : "Calculating the turn ...", seen.line,
+                                seen.factor);
         if (seen.kind == Seen::Kind::in_scene) {
             window.present_scene(picture, seen.place, true, seen.on);
             scene_stage.forget();  // its picture has to be handed over anew
@@ -6931,6 +6970,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (!session.clock.shown()) {
                 session.clock.count();
             }
+        }
+        // Nothing can be clicked until the turn is over, so no place keeps the hand. The game's own pointer is in the
+        // picture already.
+        if (!seen.own_pointer) {
+            window.show_wait_pointer(true);
+            system_waits = true;
+            ++g_waits;
         }
         OPENMOO2_LOG_DEBUG("app", "the turn takes longer: the sign is shown");
         if (!options.busy_shot.empty() && !write_snapshot(picture, options.busy_shot)) {
@@ -6947,7 +6993,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.before_load = [&] {
         session.clock.hide();
         try {
-            if (ticks_done - moved_at <= kStillMoving && lay_clock(true)) {
+            if (ticks_done - moved_at <= kStillMoving && lay_clock()) {
                 if (drawn == Drawn::whole) {
                     window.present(*laid_whole, p);
                 } else {
@@ -6962,12 +7008,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.clock.count();
     };
     if (!classic_mode) {
-        // For the sign only, and off (PointerClock::with_sign): the original keeps its pointer in a turn that the
-        // player ends himself.
+        // For the sign only: the original keeps its pointer in a turn that the player ends (#2506 wants the clock).
         session.before_turn_runs = [&] {
             try {
-                clock_laid = session.clock.with_sign && seen.kind != Seen::Kind::none &&
-                             seen.kind != Seen::Kind::in_scene && lay_clock(false);
+                clock_laid = seen.kind != Seen::Kind::none && lay_clock();
             } catch (const std::exception& e) {
                 clock_laid = false;
                 laid_clock = 0;
@@ -7333,6 +7377,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         last_save.game_is_whole();
+        if (std::exchange(system_waits, false)) {  // the turn stands or is over
+            window.show_wait_pointer(false);
+            ++g_waits_ended;
+        }
         look();  // a screen may be new since the events
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
