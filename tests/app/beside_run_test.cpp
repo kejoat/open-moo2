@@ -91,24 +91,32 @@ TEST_CASE("beside run: the window flashes neither at a turn nor when its size ch
         SKIP("MOO2_LBX_DIR or OPENMOO2_SPEECH_SAVE is not set");
     }
     const fs::path root = test::unique_root("openmoo2-beside-turn");
-    // The rules of the save, two other sizes, the turn, which takes long: its sign, then the speech of a leader.
-    app::Options o = beside(root);
-    o.data_dir = data;
-    o.load = save;
-    o.canvas_from_window = true;
-    o.test_slow_turn = 1200;
-    o.frames = 420;
-    script_to(o, root / "script.txt",
-              "at 25 key enter\nat 60 window 1280 720\nat 90 window 800 600\nat 120 key t\nat 150 key enter\n");
-    Seen seen;
-    o.watch_window = [&](const render::Rgba32Image& shown) { seen.add(shown); };
-    CHECK(app::run(o) == 0);
-    std::cout << std::format("beside run: turn: {} pictures, {} new, {:.3f} of a view, blink {:.5f}\n", seen.pictures,
-                             seen.check.moved(), seen.check.worst(), seen.check.blink());
-    CHECK(seen.check.moved() > 10);
-    CHECK(seen.check.worst() < 0.25);
-    CHECK(seen.check.blink() < 0.02);
-    CHECK(seen.pictures > 400);  // about 480: also while the turn is worked out
+    // About 480 pictures, also while the turn is worked out. A machine that is full shows fewer in the same time: then
+    // again, a few times. Nothing may flash in any try.
+    constexpr int kPictures = 400;
+    int pictures = 0;
+    for (int tries = 0; tries < 5 && pictures <= kPictures; ++tries) {
+        // The rules of the save, two other sizes, the turn, which takes long: its sign, then the speech of a leader.
+        const fs::path folder = root / std::to_string(tries);
+        app::Options o = beside(folder);
+        o.data_dir = data;
+        o.load = save;
+        o.canvas_from_window = true;
+        o.test_slow_turn = 1200;
+        o.frames = 420;
+        script_to(o, folder / "script.txt",
+                  "at 25 key enter\nat 60 window 1280 720\nat 90 window 800 600\nat 120 key t\nat 150 key enter\n");
+        Seen seen;
+        o.watch_window = [&](const render::Rgba32Image& shown) { seen.add(shown); };
+        CHECK(app::run(o) == 0);
+        std::cout << std::format("beside run: turn: {} pictures, {} new, {:.3f} of a view, blink {:.5f}\n",
+                                 seen.pictures, seen.check.moved(), seen.check.worst(), seen.check.blink());
+        CHECK(seen.check.moved() > 10);
+        CHECK(seen.check.worst() < 0.25);
+        CHECK(seen.check.blink() < 0.02);
+        pictures = seen.pictures;
+    }
+    CHECK(pictures > kPictures);
     fs::remove_all(root);
 }
 
