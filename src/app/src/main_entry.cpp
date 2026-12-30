@@ -322,6 +322,9 @@ int start(std::span<const std::string_view> args, Start& known) {
     crash_options.report_dir = crash_folder(o, logs);
     crash_options.spare_dir = spare_crash_folder();  // a write-protected stick has no room for a report (#1340)
     log::hide_folder(crash_options.spare_dir.parent_path());
+    if (!o.test_crash_in.empty()) {
+        crash::plan_test_crash(o.test_crash_in, o.test_crash_overflow);
+    }
     crash_options.app_info = [kept] { return app_info(*kept); };
     if (!crash::install(crash_options, &error)) {
         OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);

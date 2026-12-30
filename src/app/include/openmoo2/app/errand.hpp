@@ -15,6 +15,7 @@
 #include <thread>
 #include <utility>
 
+#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::app {
@@ -76,8 +77,13 @@ public:
         };
         detail::errand_begins();
         try {
-            std::thread([run] {
-                run();
+            std::thread([run]() mutable {
+                const crash::ThreadCover cover;
+                crash::test_crash_here("errand");
+                {  // what the work holds goes before it counts as over
+                    const auto mine = std::move(run);
+                    mine();
+                }
                 detail::errand_ends();
             }).detach();
         } catch (const std::system_error& e) {  // the system has no thread left: then it is done here

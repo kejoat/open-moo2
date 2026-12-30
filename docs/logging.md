@@ -73,7 +73,8 @@ in the console, `--log-file FILE` writes the detailed log to that file. The comm
 
 For testers only: `openmoo2 --test-crash` starts the program and lets it crash on purpose in its first frame. Afterwards
 `logs/crash` holds a report and `openmoo2.log` says that the option was given. `--test-error` ends it with an unexpected error
-after the first picture instead. No menu, key or setting reaches it.
+after the first picture instead. `--test-crash-in errand|turn|edition|stack` crashes in that thread (`errand` with
+`--import-screen`, `stack` with `--real-time`), with `:overflow` behind it by a full stack (#2537). No menu, key or setting reaches them.
 
 For developers: which level for what is in [`coding-style.md`](coding-style.md), the design in
 [ADR 0011](decisions/0011-logging-and-crash-reports.md).

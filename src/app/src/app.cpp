@@ -658,6 +658,10 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
         OPENMOO2_LOG_DEBUG("app", "edition check of '{}' cancelled", log::path_str(dir));
     } catch (const content::ImportError& e) {
         OPENMOO2_LOG_WARN("app", "cannot tell the edition of the data folder '{}': {}", log::path_str(dir), e.what());
+    } catch (const std::exception& e) {
+        // The check is the whole work of a thread: an error that left it would end the program (#2538).
+        OPENMOO2_LOG_WARN("app", "cannot tell the edition of the data folder '{}': {}", log::path_str(dir),
+                          log::untrusted(e.what()));
     }
 }
 
@@ -666,7 +670,11 @@ struct Session::EditionCheck {
     std::atomic<bool> cancel{false};
     std::thread worker;
     EditionCheck(std::filesystem::path dir, std::filesystem::path cache)
-        : worker([this, d = std::move(dir), c = std::move(cache)] { check_data_edition(d, &cancel, c); }) {}
+        : worker([this, d = std::move(dir), c = std::move(cache)] {
+              const crash::ThreadCover cover;
+              crash::test_crash_here("edition");
+              check_data_edition(d, &cancel, c);
+          }) {}
     EditionCheck(const EditionCheck&) = delete;
     EditionCheck& operator=(const EditionCheck&) = delete;
     ~EditionCheck() {
@@ -5621,6 +5629,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (options.monitor_look) {
         comfort.monitor.preset = *options.monitor_look;  // over the file, never written back
     }
+    // Behind everything else, the import screen included: what is still being read beside the picture gets a moment to
+    // stop.
+    struct LastErrands {
+        LastErrands() = default;
+        LastErrands(const LastErrands&) = delete;
+        LastErrands& operator=(const LastErrands&) = delete;
+        LastErrands(LastErrands&&) = delete;
+        LastErrands& operator=(LastErrands&&) = delete;
+        ~LastErrands() { wait_for_errands(std::chrono::seconds(1)); }
+    };
+    const LastErrands last_errands;
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
     // Without data folder: the import screen; the access settings chosen there are saved at once.
     {
@@ -5707,16 +5726,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         frame_limit = last + 1;
     }
     std::size_t next_event = 0;
-    // Behind everything else: a folder that is still being read beside the picture gets a moment to stop.
-    struct LastErrands {
-        LastErrands() = default;
-        LastErrands(const LastErrands&) = delete;
-        LastErrands& operator=(const LastErrands&) = delete;
-        LastErrands(LastErrands&&) = delete;
-        LastErrands& operator=(LastErrands&&) = delete;
-        ~LastErrands() { wait_for_errands(std::chrono::seconds(1)); }
-    };
-    const LastErrands last_errands;
     // The session: paths, mode, settings and the callbacks the screens use to remember things.
     Session session;
     if (!settings_file.empty()) {
@@ -6888,6 +6897,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
             std::terminate();
+        }
+        // Likewise in a thread beside this one (#2537); an errand begins with the import screen.
+        if (options.test_crash_in == "turn") {
+            begin_turn_for_test(session);
+        } else if (options.test_crash_in == "edition") {
+            session.start_edition_check(content::from_utf8(options.data_dir));
+            session.finish_edition_check(true);
         }
         if (options.test_error && picture_shown()) {  // likewise, a frame later: an error of a running game (#1337)
             throw std::runtime_error("--test-error: cannot open '" + options.settings_file + "'");

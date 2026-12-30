@@ -35,6 +35,7 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/render/text.hpp"
@@ -284,6 +285,8 @@ private:
 
     // The turn thread: every hook of the turn asks the screen thread and waits.
     void run() {
+        const crash::ThreadCover cover;
+        crash::test_crash_here("turn");
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
@@ -1252,6 +1255,11 @@ void hide_lines_behind_windows(const Session& session, ui::Screen& map) {
     if (session.program_is_classic() && shown != nullptr && shown->has_start_prompt()) {
         shown->hide_movement();
     }
+}
+
+void begin_turn_for_test(Session& session) {
+    TurnWorker worker(session);
+    static_cast<void>(worker.wait());
 }
 
 // turn_screen() and turn_button(): see turn_run.hpp.
