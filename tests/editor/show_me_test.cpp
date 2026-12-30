@@ -319,7 +319,7 @@ TEST_CASE("check list: missing translations and other mistakes hide nothing", "[
     // Two mistakes at one station are two lines: a way that is missing says nothing about the goals.
     const auto both = by_hand(
         *new_work(),
-        {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}), json("[]")),
+        {erase_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}})),
          insert_value(
              main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}, std::size_t{0}}),
              json(R"({ "id": "gone", "need": "optional", "when": { "is": "eliminated", "who": "nobody" } })"))});
@@ -327,6 +327,14 @@ TEST_CASE("check list: missing translations and other mistakes hide nothing", "[
     CHECK(std::ranges::count(both->points(), Advice::Kind::stop, &Point::kind) == 2);
     CHECK(target(*both, "a way or an ending is missing").where == Where::way);
     CHECK(target(*both, "nobody").where == Where::rule);
+    CHECK(both->more_behind());  // the texts were not looked at yet
+    CHECK_FALSE(work->more_behind());
+
+    // A list without a way says the same as the way that is missing: one line, not two.
+    const auto none = by_hand(
+        *new_work(), {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}), json("[]"))});
+    INFO(all_of(*none));
+    CHECK(std::ranges::count(none->points(), Advice::Kind::stop, &Point::kind) == 1);
 }
 
 TEST_CASE("check list: more than fifty mistakes say how many are left", "[editor][showme]") {
