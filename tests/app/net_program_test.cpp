@@ -398,7 +398,7 @@ TEST_CASE("network program: a turn that fails gives the seat back to the guest, 
           "[app][net]") {
     Programs p("openmoo2-net-program-fails", {1}, {.least = 1, .most = 10});
     app::Session& host = *p.t.host;
-    // The host has data of its own, of which a file goes away later.
+    // The host has data of its own, of which the files a turn reads go away later.
     const fs::path data = test::unique_root("openmoo2-net-program-fails-host");
     fs::copy(p.t.data, data, fs::copy_options::recursive);
     host.files = std::make_unique<content::DataFiles>(data);
@@ -411,8 +411,11 @@ TEST_CASE("network program: a turn that fails gives the seat back to the guest, 
     const auto his_map = [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); };
     until(p, "his map", his_map);
     const auto before = save::full_stardate(*host.save);
-    const fs::path file = data / test::turn_files().front(), away = data / "away";
-    test::rename_when_free(file, away);
+    const fs::path away = data / "away";
+    fs::create_directories(away);
+    for (const std::string& name : test::turn_files()) {
+        test::rename_when_free(data / name, away / name);
+    }
     ends_turn(guest);
     until(p, "the notice", [&] { return !host.data_notice.empty(); });
     host.data_notice.clear();
@@ -421,8 +424,10 @@ TEST_CASE("network program: a turn that fails gives the seat back to the guest, 
     CHECK(p.host.shown() != "galaxy-map");
     CHECK(called(p.host).empty());
     CHECK(app::human_at_computer(host) == std::uint16_t{1});
-    // With the file it goes on.
-    test::rename_when_free(away, file);
+    // With the files it goes on.
+    for (const std::string& name : test::turn_files()) {
+        test::rename_when_free(away / name, data / name);
+    }
     ends_turn(guest);
     until(p, "the turn", [&] { return save::full_stardate(*host.save) != before; });
 }
@@ -463,8 +468,8 @@ TEST_CASE("network program: a seat that is played here now is called here (#2482
     if (closed) {
         p.game().close();
     } else {
-        until(p, "the line", [&] { return p.joined(1).guest().here(); });
-        p.round();
+        app::leave_computer(host);
+        until(p, "his map", [&] { return p.of(1).shown() == "galaxy-map"; });  // now the seat is his
         p.joined(1).guest().leave();
         p.connector->stop_listening();
         app::leave_computer(host);
@@ -547,14 +552,24 @@ TEST_CASE("network program: an order does not hold up a guest whose line is gone
 TEST_CASE("network program: he does not ask again and again while somebody plays for him (#2482)", "[app][net]") {
     Programs p("openmoo2-net-program-asks", {1}, {.least = 1, .most = 10});
     app::Session& host = *p.t.host;
-    until(p, "the line", [&] { return p.joined(1).guest().here(); });
-    p.round();
+    const auto person_here_is_done = [&] {
+        REQUIRE(app::take_seat(host, 0, "one door").has_value());
+        (void)app::finish_seat(host);
+        app::leave_computer(host);
+    };
+    // A whole turn, so that the seat is his and he waits at the console.
+    person_here_is_done();
+    until(p, "his map", [&] { return p.of(1).shown() == "galaxy-map" && !p.of(1).screens->fading(); });
+    const auto before = save::full_stardate(*host.save);
+    ends_turn(p.of(1));
+    until(p, "the turn", [&] { return save::full_stardate(*host.save) != before && p.host.shown() == "hand-over"; });
     p.joined(1).guest().leave();
     p.connector->stop_listening();
     for (int n = 0; n < 5; ++n) {
         p.round();
     }
     REQUIRE(p.game().host()->play_here(1));
+    person_here_is_done();
     REQUIRE(app::take_seat(host, 1, "one door").has_value());  // somebody here sits at the game for him
     REQUIRE(p.connector->listen().has_value());
     until(p, "the line", [&] { return p.joined(1).guest().here(); });
