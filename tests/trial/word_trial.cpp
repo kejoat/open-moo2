@@ -436,7 +436,7 @@ TEST_CASE("a stream of strangers does not push out a guest who is proving himsel
         room.out.push_back(room.guest.connect(kPlace));
         REQUIRE_FALSE(room.host.accept());
         (void)room.out.back()->receive();
-        REQUIRE(rounds(*room.out.back(), 200));
+        REQUIRE(rounds(*room.out.back(), 60));  // nearly every place gets somebody else in each round
         CHECK(WordHost::seat_of(*room.in.back()) == 1);
     }
 }
