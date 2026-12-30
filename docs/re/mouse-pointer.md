@@ -164,18 +164,23 @@ at every size of the window, because a screen gets positions in pixels of its pi
 
 ### The size of the pointer (#2425, Remake only)
 
-`pointer_size` (percent, 100 = as before; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
+`pointer_size` (percent, 50 to 200; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
 [`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
 - **The original's pictures** are laid over the picture in the chosen size: `app::lay_pointer` with sharp edges in a wide window and over painted scenes, `ui::draw_pointer` with whole
   dots where the canvas is 640x480. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
-- **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. With any other value than 100 the window gets a cursor picture of our own, a plain white arrow with a
+- **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. The window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
-  (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels. With 100 nothing is set, the player keeps the arrow of their system.
-- **Limits:** whose system pointer is larger than 256 pixels already gets one of that size for every value above 100. On X11 `libXcursor` is asked for its size, which
+  (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels.
+- **100 is one and a half times that base** (#2619, 2026-12-31; until then nothing was set at 100 and the player kept the arrow of their system, much smaller than all other pointers). At 5120x2160 and a
+  scale of 150 % the arrow itself is 47 pixels high, a drawn hand about 58 and the original's 76; the system's own is about 30. So an arrow theme of the player's desktop is not seen over the Remake's window.
+  Classic with `pointer = system` keeps the system's own.
+- **Not enlarged:** the system's own waiting pointer (`Window::show_wait_pointer`) and the arrow over the import screen.
+- **Limits:** whose system pointer is larger than 256 pixels already gets one of that size for every value from 100 on. A run without a screen counts with an arrow of 32, so its tooltips stand at the same
+  place on every PC. On X11 `libXcursor` is asked for its size, which
   counts real pixels and is not scaled again; without that library `XCURSOR_SIZE` counts (from its documentation, not tried). On Wayland the desktop may have a size of its own that only its
   settings know; we read `XCURSOR_SIZE` alone, so there our arrow can start from a smaller size than the system's.
 - The races screen draws the question at the pointer itself and does so in the chosen size; spies and colonists that hang at the pointer are no pointers and keep theirs.
   So does the small arrow of 5 x 5 dots that belongs to the colonists carried on the list of colonies: they stand right beside it.
-- Tooltips begin lower under a larger pointer, by what the original's 24 rows grow, and always below our own arrow (`ui::pointer_gap`). The import screen of the first start, before there are settings, has the system's arrow.
+- Tooltips begin right below a pointer that the system moves, never less than 14 rows below its tip (`Window::pointer_units` counts for screens with several pixels in each unit: tested as a sum, not seen on such a screen); under the original's lower by what its 24 rows grow (`ui::pointer_gap`). The import screen of the first start, before there are settings, has the system's arrow.
 - New designs (#2426): a picture with a point that clicks goes to `set_pointer_picture`; `app::PointerSize` decides when it has to be made anew.

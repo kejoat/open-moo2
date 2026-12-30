@@ -6857,7 +6857,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // The game runs beside the window, which goes on showing the last picture at an even pace whatever a round takes
     // (#2408). Without a window every tick has its picture, one after the other.
     const bool beside = !options.headless || options.real_time;
-    PointerSize pointer_size;  // of the system's; Classic always has 100 (effective_comfort_settings)
+    PointerSize pointer_size;  // of the system's
     PointerLook pointer_look;  // of a set (#2426), which the system moves, too
     const auto pointer_set = [&] { return pointers_of(pointer_style(options), session, own_pointer_files); };
     // The game draws one of the original's pointers itself; else the player sees the system's or that of a set.
@@ -7678,7 +7678,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const std::int32_t dots = p.logical.h / std::max(stack.box_scale().factor, 1);
             comforts.draw(surface, own_pointer()   ? 0
                                    : pointer_set() ? pointer_look.rows_below(dots, p.dest.h)
-                                                   : pointer_size.rows(dots, p.dest.h));
+                                                   : pointer_size.rows(dots, window.pointer_units(p.dest.h)));
         };
         // A window nobody sees gets no picture at all (#1852): time, music, the sound of a film and the turns went on
         // above. Only a picture a test run asks for is still drawn.
@@ -7762,7 +7762,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 pointer_size.forget();
             }
             window.set_system_pointer_visible(!original_pointer);
-            pointer_size.follow(window, comfort.pointer_size);
+            pointer_size.follow(window, comfort.pointer_size, classic_mode);
         }
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {
