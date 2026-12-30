@@ -3495,6 +3495,16 @@ std::string run_technology_gain(TurnState& ts, const TurnRules& rules, int empir
     return run_quietly(ts, rules, [=](Ctx& c) { gain_technology(c, empire, technology); });
 }
 
+std::string run_field_brought(TurnState& ts, const TurnRules& rules, int empire, int field, int levels) {
+    return run_quietly(ts, rules, [=](Ctx& c) {
+        with_research_designs(c, [&](Research& r) {
+            if (!r.bring_field(empire, field, levels)) {
+                c.fail("research", "a field that comes along and that the original would not leave");
+            }
+        });
+    });
+}
+
 std::string run_captured_technology(TurnState& ts, const TurnRules& rules, int empire, int technology) {
     return run_quietly(ts, rules, [=](Ctx& c) {
         with_ai_fleets(c, [&c, empire, technology](Ai& ai, AiFleets&, ColonyLoss& loss) {

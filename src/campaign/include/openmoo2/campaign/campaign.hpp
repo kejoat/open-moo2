@@ -199,22 +199,24 @@ struct Place {
     std::uint32_t line = 0;
 };
 
-// What comes along into a map out of the bag of the run (bag.hpp, #2488). What is not named stays in the bag.
+// What comes along into a map out of the bag of the run (bag.hpp, #2488). What is not named stays in the bag. The parts
+// stand outside of Bring: inside, clang and gcc do not know their default values yet where std::optional asks for them.
+struct BringMoney {
+    int percent = 100;                     // of what is in the bag
+    Number max = same_number(kMaxNumber);  // at most so much
+    Number at_least{};                     // and at least so much, also out of an empty bag
+};
+struct BringTechnologies {
+    std::optional<Number> max_cost{};  // up to so many research points; none = all
+    bool progress = true;  // the finished fields and the endless levels, too (S192); else research begins anew
+};
+struct BringLeaders {
+    std::optional<Number> choose{};  // so many; none = all who find a place
+};
 struct Bring {
-    struct Money {
-        int percent = 100;                     // of what is in the bag
-        Number max = same_number(kMaxNumber);  // at most so much
-        Number at_least{};                     // and at least so much, also out of an empty bag
-    };
-    struct Technologies {
-        std::optional<Number> max_cost{};  // up to so many research points; none = all
-    };
-    struct Leaders {
-        std::optional<Number> choose{};  // so many; none = all who find a place
-    };
-    std::optional<Money> money{};
-    std::optional<Technologies> technologies{};
-    std::optional<Leaders> leaders{};
+    std::optional<BringMoney> money{};
+    std::optional<BringTechnologies> technologies{};
+    std::optional<BringLeaders> leaders{};
     std::uint32_t line = 0;
     [[nodiscard]] bool nothing() const noexcept { return !money && !technologies && !leaders; }
 };

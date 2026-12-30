@@ -63,6 +63,9 @@ struct ResearchState {
     std::function<void(ResearchEffectKind kind, int player)> on_recalculation{};
 };
 
+// Whether the field gives all its technologies to everybody (the six fields a game begins with).
+[[nodiscard]] bool field_gives_all(int field) noexcept;
+
 // The research rules on one ResearchState.
 class Research {
 public:
@@ -113,6 +116,10 @@ public:
     // ordinary field gives the target app, stays open while another app of it is left, and the player has no target
     // then.
     [[nodiscard]] bool complete_field(int player, int f, int every);
+    // An open field that was finished on the map before of a campaign (#2488): it is finished here, too, and the next
+    // one of the chain opens. Its technologies come by themselves, but for the fields that give all of them. A
+    // repeatable field gets `levels` completions, never fewer than it has.
+    [[nodiscard]] bool bring_field(int player, int f, int levels);
     // What stays of `points` when field `f` is done: with ResearchRules::keep_surplus those beyond its cost, else 0.
     [[nodiscard]] std::int32_t surplus_after(int player, int f, std::int32_t points) const;
     // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
