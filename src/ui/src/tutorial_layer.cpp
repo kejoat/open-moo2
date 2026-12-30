@@ -28,6 +28,7 @@ namespace {
 // Padding and list height of the tutorial box.
 constexpr std::int32_t kTextPad = 10;
 constexpr std::int32_t kListPad = 8;
+constexpr std::array<std::int32_t, 3> kUsualWidths{kTutorialBoxWidth, kTutorialNarrowWidth, kTutorialColumnWidth};
 // What a guide's box may be where the usual widths find no room: a low, wide one.
 constexpr std::array<std::int32_t, 6> kFitWidths{
     kTutorialBoxWidth, kTutorialNarrowWidth, kTutorialColumnWidth, 440, 560, 620};
@@ -179,8 +180,7 @@ ColonyFrame colony_frame(render::Size picture) {
 std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& frame, const TutorialKeep& keep,
                                               render::Size screen, std::size_t buttons, std::size_t turn,
                                               std::span<const TutorialSize> sizes, std::size_t corner) {
-    static constexpr std::array<TutorialSize, 3> kUsual{
-        {{kTutorialBoxWidth}, {kTutorialNarrowWidth}, {kTutorialColumnWidth}}};
+    static constexpr std::array<TutorialSize, 3> kUsual{{{kUsualWidths[0]}, {kUsualWidths[1]}, {kUsualWidths[2]}}};
     for (const TutorialSize size : sizes.empty() ? std::span<const TutorialSize>{kUsual} : sizes) {
         const Shape shape = shape_of(size, buttons);
         const std::vector<Open> open = open_places(shape, screen, frame, keep, corner);
@@ -592,12 +592,18 @@ void TutorialLayer::draw(Surface& surface) {
         return;
     }
     surface.clear_clip();
-    if (box_->close_fit && sizes_.empty()) {
+    if (sizes_.empty()) {
         const NativePainter painter(surface, art_->palette, art_->fonts.get());
-        for (const std::int32_t width : kFitWidths) {
-            const std::size_t lines = lines_of(painter, box_->text, width);
-            if (lines <= kTutorialLines) {
-                sizes_.push_back({width, std::max<std::size_t>(lines, 1)});
+        if (box_->close_fit) {
+            for (const std::int32_t width : kFitWidths) {
+                const std::size_t lines = lines_of(painter, box_->text, width);
+                if (lines <= kTutorialLines) {
+                    sizes_.push_back({width, std::max<std::size_t>(lines, 1)});
+                }
+            }
+        } else {  // a question: of the usual widths, and higher when its text needs more lines (#2606)
+            for (const std::int32_t width : kUsualWidths) {
+                sizes_.push_back({width, std::max(lines_of(painter, box_->text, width), kTutorialLines)});
             }
         }
     }
@@ -653,9 +659,9 @@ void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) con
                                    : TextLook{.font = 2, .shade = {26, 27, 31}, .body = {52, 54, 58}};
     const render::Rect list = at->panel.list();
     render::Point line{list.x + kTextPad, list.y + 5};
-    std::size_t lines = 0;
+    const std::int32_t end = list.y + list.h;
     for (const std::string& text : wrap_paragraphs(painter, body, box_->text, list.w - 2 * kTextPad, true)) {
-        if (lines++ == kTutorialLines) {
+        if (line.y + kTutorialLinePitch > end) {
             break;
         }
         painter.line(body, line, text);

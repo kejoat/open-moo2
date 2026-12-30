@@ -155,6 +155,56 @@ TEST_CASE("tutorial: YES at the question of the first start opens it, NO leaves 
     }
 }
 
+// Whoever skips the start presses Escape or Enter once more than needed; the question came by itself just then (#2609).
+TEST_CASE("tutorial: no key answers the question of the first start before it can be read (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const ui::Key pressed : {ui::Key::escape, ui::Key::enter}) {
+        CAPTURE(static_cast<int>(pressed));
+        const fs::path root = test::unique_root("tutorial-early-key");
+        Play play(dir, root, 0, 0);
+        play.session.campaign_start.reset();
+        auto menu = app::open_main_menu(play.options, play.session);
+        REQUIRE(menu.has_value());
+        play.stack.request(ui::Transition::restart(std::move(*menu)));
+        std::optional<bool> answer;
+        app::TutorialOffer offer(play.session, play.stack, true, [&](bool said) { answer = said; });
+        const auto go = [&](int ticks) {
+            for (int i = 0; i < ticks; ++i) {
+                play.stack.tick();
+                offer.tick();
+                play.stack.draw(play.surface);
+                offer.draw(play.surface);
+            }
+        };
+        ui::InputEvent key;
+        key.type = ui::InputEvent::Type::key_down;
+        key.key = pressed;
+        for (int i = 0; i < 2000 && !offer.layer().shown(); ++i) {
+            go(1);
+        }
+        REQUIRE(offer.layer().shown());
+        // A click on NO that was meant for the start.
+        const render::Rect no = offer.layer().layout().value().buttons.at(1);
+        const render::Point at{no.x + no.w / 2, no.y + no.h / 2};
+        CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_down, at)));
+        CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_up, at)));
+        for (int waited = 0; waited + 30 < app::TutorialOffer::kReadTicks; waited += 30) {
+            CHECK(offer.key(key));  // nobody below gets it either
+            CHECK_FALSE(answer);
+            CHECK(offer.layer().shown());
+            go(30);
+        }
+        CHECK(answer == std::nullopt);
+        go(app::TutorialOffer::kReadTicks);
+        CHECK(offer.key(key));
+        CHECK(answer == (pressed == ui::Key::enter));
+    }
+}
+
 TEST_CASE("tutorial: a ship that has flown all its way does not hold up the battle (needs MOO2_LBX_DIR)",
           "[app][campaign][tutorial][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
