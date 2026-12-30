@@ -58,6 +58,7 @@ openmoo2_add_module(ui
         src/leader_offer_screen.cpp
         src/leader_notice_screen.cpp
         src/leaders_input.cpp
+        src/late_words.cpp
         src/leader_titles.cpp
         src/leaders_screen.cpp
         src/leader_gifts.cpp

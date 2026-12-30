@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "late_words.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
@@ -449,6 +450,11 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_
     if (!table) {
         OPENMOO2_LOG_WARN("ui", "no strings table from {}: {}", archive, table.error().message);
         return Unexpected<std::string>{table.error().message};
+    }
+    if (h) {
+        if (const std::size_t missing = add_late_words(table->strings, files_->language()); missing != 0) {
+            OPENMOO2_LOG_DEBUG("ui", "{} is an older table: {} strings are not in it", archive, missing);
+        }
     }
     return std::make_shared<const formats::StringTable>(std::move(*table));
 }

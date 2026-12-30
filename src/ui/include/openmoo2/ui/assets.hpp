@@ -75,7 +75,7 @@ public:
     // (Surface::set_blend_colours).
     [[nodiscard]] Expected<std::array<formats::BlendColour, formats::kFontBlendCount>, std::string> blend_colours();
     // The game's H strings (HESTRNGS.LBX or the data's language variant, entry 0), addressed by number like the
-    // original's message routine.
+    // original's message routine. The older tables of an edition's other languages are filled up with our own words.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> h_strings();
 
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.

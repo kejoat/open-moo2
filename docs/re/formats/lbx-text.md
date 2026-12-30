@@ -79,6 +79,9 @@ All three are loaded once at start (and on a language change) into memory; the c
 - H strings: the payload is copied to a buffer of 16,500 bytes and a table of 397 `u16` offsets is built; the
   load routine reports a too long string ("String ... Too Long") when one exceeds a per-language maximum (385 for English).
   Verified: the offset table in memory equals the offsets computed from the file for all 397 strings, buffer identical.
+  Only the language an edition was made for has all 397. The other languages' files of the German 1.31 edition have 390
+  strings, those of the other editions 393 (counted in the files 2026-12-30, #2504); what the original shows for a
+  missing one was not looked at.
 - After loading, a long routine binds several hundred strings by number to named variables (labels, month names, race
   report formats, ...); that is the interface the remake needs: **a string table by number, not by name**.
 
