@@ -15,7 +15,11 @@
 #include <vector>
 
 #include "../net/bad_line.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/app/net_game.hpp"
+#include "openmoo2/app/own_files.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "two_tables.hpp"
@@ -88,6 +92,10 @@ public:
         for (auto& [e, guest] : guests) {
             guest.round();
         }
+    }
+    void pass_round_of_host() {
+        now += 16;
+        host.round();
     }
     [[nodiscard]] Program& of(std::uint16_t e) {
         const auto guest = guests.find(e);
@@ -308,4 +316,304 @@ TEST_CASE("network program: Classic opens no network game, and secrets are never
     CHECK_FALSE(session->guests);
     CHECK(session->far_people.empty());
     CHECK(connector->connect("the next room") == nullptr);  // nothing listens
+}
+
+// ---- what the reading of this piece found ----
+
+namespace {
+
+// As after a load or a new game (Session::forget_game): the session does not know who sits elsewhere.
+void another_game(app::Session& session) {
+    session.far_people.clear();
+    session.own_files = std::make_shared<app::OwnFiles>();
+}
+
+// Whom the console of the host calls; "" = nobody, it only waits.
+std::string called(Program& host) {
+    const auto* console = dynamic_cast<const ui::HandOverScreen*>(host.screens->top());
+    REQUIRE(console != nullptr);
+    return console->ruler();
+}
+
+// The guest ends his turn without orders.
+void ends_turn(Program& guest) {
+    REQUIRE(guest.shown() == "galaxy-map");
+    guest.screens->request(app::end_seat(*guest.session, "one door"));
+}
+
+}  // namespace
+
+TEST_CASE("network program: a game of his own is the guest's alone (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-own", {1}, {.least = 1, .most = 10});
+    Program& guest = p.of(1);
+    app::HostedGame& game = p.game();
+    until(p, "the line", [&] { return p.joined(1).guest().here(); });
+    // He loads or begins one: the door goes (Session::forget_game), the game is his.
+    another_game(*guest.session);
+    guest.session->door.reset();
+    const auto own = std::make_shared<const save::SaveFile>(game_of(2));
+    guest.session->save = own;
+    guest.session->in_game = true;
+    for (int n = 0; n < 400; ++n) {
+        p.pass_round_of_host();
+        app::look_after_net_game(*guest.session);
+    }
+    CHECK_FALSE(guest.session->net_game);
+    CHECK_FALSE(guest.session->door);
+    CHECK(guest.session->save == own);
+    CHECK_FALSE(game.host()->guests().at(1).here);  // the host has heard that he is gone
+    CHECK(app::issue_command(*guest.session, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    p.guests.clear();
+}
+
+TEST_CASE("network program: only from the main menu of the Remake, and a copy is never saved (#2482)", "[app][net]") {
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    const fs::path data = test::make_galaxy_data("openmoo2-net-program-refused");
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto session = classic ? program(data, std::nullopt) : program(data, game_of(2));
+        if (classic) {
+            session->program_mode = save::SidecarMode::classic;
+        }
+        const auto save = session->save;
+        session->net_game =
+            std::make_shared<app::JoinedGame>(*session, line, "the next room", [] {}, [&now] { return now; });
+        CHECK_FALSE(dynamic_cast<app::JoinedGame&>(*session->net_game).fault().empty());
+        app::look_after_net_game(*session);
+        CHECK_FALSE(session->net_game);
+        CHECK_FALSE(session->door);
+        CHECK(session->save == save);
+    }
+    auto copy = program(data, game_of(2));
+    copy->save_dir = test::unique_root("openmoo2-net-program-copy");
+    copy->in_game = true;
+    copy->door = std::make_shared<app::Door>([](const app::Request&) { return std::nullopt; }, sim::PlayerId{1});
+    CHECK(app::write_auto_save(*copy).empty());
+    CHECK((!fs::exists(copy->save_dir) || fs::is_empty(copy->save_dir)));
+}
+
+TEST_CASE("network program: a turn that fails gives the seat back to the guest, not to the host's screen (#2482)",
+          "[app][net]") {
+    Programs p("openmoo2-net-program-fails", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    // The host has data of its own, of which a file goes away later.
+    const fs::path data = test::unique_root("openmoo2-net-program-fails-host");
+    fs::copy(p.t.data, data, fs::copy_options::recursive);
+    host.files = std::make_unique<content::DataFiles>(data);
+    REQUIRE(host.files->error().empty());
+    app::open_assets(host);
+    REQUIRE(app::take_seat(host, 0, "one door").has_value());
+    (void)app::finish_seat(host);
+    app::leave_computer(host);
+    Program& guest = p.of(1);
+    const auto his_map = [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); };
+    until(p, "his map", his_map);
+    const auto before = save::full_stardate(*host.save);
+    const fs::path file = data / test::turn_files().front(), away = data / "away";
+    test::rename_when_free(file, away);
+    ends_turn(guest);
+    until(p, "the notice", [&] { return !host.data_notice.empty(); });
+    host.data_notice.clear();
+    until(p, "his map again", his_map);
+    CHECK(save::full_stardate(*host.save) == before);
+    CHECK(p.host.shown() != "galaxy-map");
+    CHECK(called(p.host).empty());
+    CHECK(app::human_at_computer(host) == std::uint16_t{1});
+    // With the file it goes on.
+    test::rename_when_free(away, file);
+    ends_turn(guest);
+    until(p, "the turn", [&] { return save::full_stardate(*host.save) != before; });
+}
+
+TEST_CASE("network program: after a load at the host nobody is called who sits elsewhere (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-load", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    const bool last = GENERATE(false, true);
+    CAPTURE(last);
+    if (last) {
+        host.save = std::make_shared<const save::SaveFile>(with_one_person(*host.save));
+        host.viewer = 1;
+    }
+    another_game(host);
+    auto next = app::open_next_player(host, "one door");  // what a load opens
+    REQUIRE(next.has_value());
+    p.host.screens->request(ui::Transition::restart(std::move(*next)));
+    p.round();
+    p.round();
+    CHECK(host.far_people == std::set<std::uint16_t>{1});
+    CHECK(p.host.shown() == "hand-over");
+    CHECK(called(p.host).empty() == last);  // the person here is called, the one elsewhere never
+    CHECK(app::human_at_computer(host) != std::uint16_t{0});
+}
+
+TEST_CASE("network program: a seat that is played here now is called here (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-here", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    REQUIRE(app::take_seat(host, 0, "one door").has_value());
+    (void)app::finish_seat(host);
+    auto next = app::open_next_player(host, "one door");
+    REQUIRE(next.has_value());
+    p.host.screens->request(ui::Transition::restart(std::move(*next)));
+    p.round();
+    CHECK(called(p.host).empty());  // it waits for the guest
+    const bool closed = GENERATE(false, true);
+    CAPTURE(closed);
+    if (closed) {
+        p.game().close();
+    } else {
+        until(p, "the line", [&] { return p.joined(1).guest().here(); });
+        p.round();
+        p.joined(1).guest().leave();
+        p.connector->stop_listening();
+        app::leave_computer(host);
+        for (int n = 0; n < 5; ++n) {
+            p.round();
+        }
+        REQUIRE(p.game().host()->play_here(1));
+    }
+    until(p, "the call", [&] { return p.host.shown() == "hand-over" && !called(p.host).empty(); });
+    for (int n = 0; n < 200 && p.host.shown() != "galaxy-map"; ++n) {
+        p.round();
+        if (n % 60 == 59) {
+            p.host.click();
+        }
+    }
+    CHECK(p.host.shown() == "galaxy-map");
+    CHECK(host.viewer == 1);
+}
+
+TEST_CASE("network program: the last person of a game plays on from elsewhere (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-last", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    host.save = std::make_shared<const save::SaveFile>(with_one_person(*host.save));
+    host.viewer = 1;
+    auto next = app::open_next_player(host, "one door");
+    REQUIRE(next.has_value());
+    p.host.screens->request(ui::Transition::restart(std::move(*next)));
+    Program& guest = p.of(1);
+    for (int turn = 0; turn < 3; ++turn) {
+        CAPTURE(turn);
+        until(p, "his map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+        const auto before = save::full_stardate(*host.save);
+        CHECK(p.host.shown() != "galaxy-map");
+        ends_turn(guest);
+        until(p, "the turn", [&] { return save::full_stardate(*host.save) != before; });
+        CHECK(p.host.shown() != "galaxy-map");
+        // Only such a game has a council (#2388).
+        CHECK(save::game_mode(*host.save) == save::GameMode::single);
+    }
+}
+
+TEST_CASE("network program: an order does not hold up a guest whose line is gone (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-order", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    REQUIRE(app::take_seat(host, 0, "one door").has_value());
+    (void)app::finish_seat(host);
+    app::leave_computer(host);
+    Program& guest = p.of(1);
+    until(p, "his map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    const auto order = [&](std::uint8_t percent) {
+        const Millis begin = p.now;
+        const bool ok =
+            app::issue_command(*guest.session, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok();
+        return std::pair{ok, p.now - begin};
+    };
+    CHECK(order(10).first);
+    // A short break costs nothing.
+    p.connector->weather().cut = 10'000;
+    p.round();
+    until(p, "the cut", [&] { return !p.joined(1).guest().here(); });
+    p.connector->weather().cut = 0;
+    const auto [through, time] = order(20);
+    CHECK(through);
+    CHECK(time < 3000);
+    // The other computer goes off without a word: some seconds until that is known, not minutes.
+    const bool silent = GENERATE(false, true);
+    CAPTURE(silent);
+    if (silent) {
+        p.connector->weather().lost = 10'000;
+    } else {
+        p.connector->stop_listening();
+        p.connector->weather().cut = 10'000;
+    }
+    const auto [refused, long_time] = order(30);
+    CHECK_FALSE(refused);
+    CHECK(long_time < (silent ? 19'000 : 3000));
+    CHECK(order(10).second < 50);  // from then on at once
+}
+
+TEST_CASE("network program: he does not ask again and again while somebody plays for him (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-asks", {1}, {.least = 1, .most = 10});
+    app::Session& host = *p.t.host;
+    until(p, "the line", [&] { return p.joined(1).guest().here(); });
+    p.round();
+    p.joined(1).guest().leave();
+    p.connector->stop_listening();
+    for (int n = 0; n < 5; ++n) {
+        p.round();
+    }
+    REQUIRE(p.game().host()->play_here(1));
+    REQUIRE(app::take_seat(host, 1, "one door").has_value());  // somebody here sits at the game for him
+    REQUIRE(p.connector->listen().has_value());
+    until(p, "the line", [&] { return p.joined(1).guest().here(); });
+    REQUIRE(p.of(1).session->door);
+    const std::uint32_t asked = p.of(1).session->door->number();
+    for (int n = 0; n < 500; ++n) {
+        p.round();
+    }
+    CHECK(p.of(1).session->door->number() == asked);
+    CHECK(p.of(1).shown() == "hand-over");
+    app::leave_computer(host);
+    until(p, "his map", [&] { return p.of(1).shown() == "galaxy-map"; });
+}
+
+namespace {
+
+// Counts what the program does with a network game.
+struct Counted final : app::NetGame {
+    struct Seen {
+        int frames = 0;
+        bool gone = false;
+    };
+    Counted(std::shared_ptr<Seen> s, int lasts) : seen(std::move(s)), rounds(lasts) {}
+    ~Counted() override { seen->gone = true; }
+    Counted(const Counted&) = delete;
+    Counted& operator=(const Counted&) = delete;
+    void frame() override { ++seen->frames; }
+    void begins_waiting() override {}
+    ui::Transition goes_on(const std::string&) override { return ui::Transition::stay(); }
+    [[nodiscard]] bool may_sit(sim::PlayerId) const override { return true; }
+    [[nodiscard]] bool over() const override { return seen->frames >= rounds; }
+    std::shared_ptr<Seen> seen;
+    int rounds;
+};
+
+}  // namespace
+
+TEST_CASE("network program: the main loop looks after the game in every round and lets it go at the end (#2482)",
+          "[app][net]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-net-program-loop");
+    const fs::path file = data / "START.GAM";
+    REQUIRE(save::write_original_save_file(file, game_of(2)).has_value());
+    for (const int lasts : {1000, 7}) {
+        CAPTURE(lasts);
+        const auto seen = std::make_shared<Counted::Seen>();
+        app::Options o;
+        o.headless = true;
+        o.mute = true;
+        o.skip_intro = true;
+        o.window_size = {640, 480};
+        o.data_dir = content::to_utf8(data);
+        o.load = content::to_utf8(file);
+        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        o.save_dir = content::to_utf8(data / "saves");
+        o.frames = 40;
+        o.test_session = [seen, lasts](app::Session& session) {
+            session.net_game = std::make_shared<Counted>(seen, lasts);
+        };
+        REQUIRE(app::run(o) == 0);
+        CHECK(seen->frames == std::min(lasts, 40));  // one that is over goes at once
+        CHECK(seen->gone);
+    }
 }

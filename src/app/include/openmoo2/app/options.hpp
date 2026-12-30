@@ -3,6 +3,7 @@
 #pragma once
 // Command line of the game program `openmoo2` (ADR 0004: Modern is the default, --classic selects Classic).
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +15,8 @@
 #include "openmoo2/render/geometry.hpp"
 
 namespace openmoo2::app {
+
+struct Session;  // app.hpp
 
 // Classic = the original's presentation and rules, Modern = the Remake.
 enum class Presentation : std::uint8_t { modern, classic };
@@ -32,6 +35,7 @@ struct Options {
     // take so much longer, --busy-shot PATH writes the picture with the sign as PNG. Both need --headless.
     std::int32_t test_slow_turn = 0;
     std::string busy_shot{};
+    std::function<void(Session&)> test_session{};  // tests only, no option: sees the session before the main loop
     int test_busy_fails = 0;  // tests only, no option: so often the picture with the sign does not reach the window
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file

@@ -277,6 +277,10 @@ bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
+bool played_by_seats(const Session& session) {
+    return hotseat_game(session) || (session.save && !session.far_people.empty());
+}
+
 // See hotseat.hpp.
 std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now) {
     if (session.program_is_classic() || !hotseat_game(session) || empire == session.viewer) {
@@ -305,7 +309,7 @@ std::optional<std::uint16_t> human_at_computer(const Session& session) {
     if (!session.save) {
         return std::nullopt;
     }
-    if (!hotseat_game(session) && human_empires(session) <= 1) {
+    if (!played_by_seats(session) && human_empires(session) <= 1) {
         return session.viewer;
     }
     const SeatMemory* seats = session.seats.get();
@@ -587,7 +591,9 @@ namespace {
 std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, std::unique_ptr<ui::Screen> screen) {
     if (session.net_game) {
         session.net_game->begins_waiting();
-        const auto watch = [&session, name] { return session.net_game->goes_on(name); };
+        const auto watch = [&session, name] {
+            return session.net_game ? session.net_game->goes_on(name) : ui::Transition::stay();
+        };
         if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
             console->watch(watch);
         } else if (auto* choice = dynamic_cast<ui::NextPlayerScreen*>(screen.get())) {
@@ -612,6 +618,9 @@ std::unique_ptr<ui::Screen> others_play_screen(Session& session, const std::stri
 Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session, const std::string& name) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"next player: no save, data or rule tables are loaded"};
+    }
+    if (session.net_game) {
+        session.net_game->begins_waiting();  // a game that was just loaded: who sits elsewhere is known again
     }
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
     const bool remake = session.program_is_remake();
@@ -809,7 +818,7 @@ void keep_notices(Session& session, std::vector<std::string> notices) {
 // The message logs of all humans as sidecar lines: "@empire" then its lines.
 std::vector<std::string> seat_log_lines(const Session& session) {
     const SeatMemory* seats = session.seats.get();
-    if (seats == nullptr || !hotseat_game(session)) {
+    if (seats == nullptr || !played_by_seats(session)) {
         return session.log.to_lines();
     }
     std::vector<std::string> lines;

@@ -3881,7 +3881,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         // Now: the icon rows are drawn by lot, and the news of the turn, which the original never gets to, draw too.
         prepare_end_of_game(session, *state, end);
     }
-    const bool seats = hotseat_game(session);
+    const bool seats = played_by_seats(session);
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
         collect_turn_reports(session, *state, sim::empires_ended(*state), sim::colonies_gone(*state));
     }
@@ -6843,6 +6843,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             stack.rest_turn();
         }
     };
+    if (options.test_session) {
+        options.test_session(session);
+    }
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         begin_rests();
         scene = {};  // its picture belongs to a screen that may close now
@@ -7087,9 +7090,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 session.undo.observe(session);
             }
         }
-        if (session.net_game) {
-            session.net_game->frame();  // a turn that is calculated looks after the lines itself
-        }
+        look_after_net_game(session);  // a turn that is calculated looks after the lines itself
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
         if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string text = std::exchange(session.data_notice, {});

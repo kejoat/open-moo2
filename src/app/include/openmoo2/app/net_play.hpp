@@ -214,6 +214,8 @@ public:
     // cut; a newer one takes its place, and it goes when the turn does not wait for it any more: whoever shows it looks
     // again and again.
     [[nodiscard]] const NetQuestion* question() const noexcept { return row_.empty() ? nullptr : &row_.front(); }
+    // Lets the time pass that a request lets pass while it waits.
+    [[nodiscard]] net::Millis wait() { return wait_(); }
     // His answer; any number for a window that only tells something. False: that one is not the next any more. Without
     // a line it is said once he is back.
     bool reply(std::uint32_t number, std::pair<int, int> answer);

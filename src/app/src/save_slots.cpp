@@ -1001,6 +1001,10 @@ std::string write_auto_save(const Session& session, const fs::path& spared) {
     if (!session.save) {
         return "no game is running";
     }
+    if (session.door) {
+        OPENMOO2_LOG_INFO("app", "the copy of a network game is not saved: the computer that decides saves it");
+        return {};
+    }
     if (campaign_forbids_saving(session)) {
         return campaign_saving_text(session);
     }
