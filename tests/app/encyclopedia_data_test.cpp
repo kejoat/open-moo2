@@ -7,13 +7,16 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "../save/synthetic_save.hpp"
@@ -850,7 +853,9 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     const auto art = ui::load_metal_art(*session.assets);
     REQUIRE(art.has_value());
     std::set<int> apps;
-    std::set<int> with_scene;  // those that use colours of the scene
+    std::set<int> with_scene;   // those that use colours of the scene
+    std::set<int> still;        // those that do not turn
+    double largest_change = 0;  // of the brightness from one picture to the next, over all that turn
     std::chrono::steady_clock::duration loading{};
     std::chrono::steady_clock::duration drawing{};
     ui::EncyclopediaScreen screen(*art, *book, Language::english);
@@ -858,13 +863,13 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     ui::Surface surface;
     surface.set_size(ui::kBookLargest);
     screen.set_turning(
-        [&](int app) {
+        [&](int app) -> std::shared_ptr<const ui::TurningPicture> {
             const auto start = std::chrono::steady_clock::now();
             auto picture = ui::load_turning_picture(*session.assets, app);
             loading += std::chrono::steady_clock::now() - start;
             INFO("technology " << app << ": " << (picture ? std::string{} : picture.error()));
             REQUIRE(picture);
-            CHECK((*picture)->frames.size() == 30);
+            CHECK((*picture)->frames.size() == 15);
             // Every dot has a colour of the picture or of its scene, never one of the window.
             const formats::PalettePart& own = (*picture)->palette;
             const int end = own.start + static_cast<int>(own.colours.size());
@@ -887,6 +892,28 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             }
             session.files->let_go(std::format("TANM_{:03}.LBX", app));
             apps.insert(app);
+            if (!(*picture)->turns) {
+                still.insert(app);
+                return nullptr;
+            }
+            // How bright each frame is, 0 to 63 with the weights of the eye; what jumps would flicker.
+            std::vector<double> light;
+            for (const ui::PixelImage& frame : (*picture)->frames) {
+                double sum = 0;
+                double pixels = 0;
+                for (const std::int16_t pixel : frame.pixels) {
+                    if (pixel != ui::PixelImage::kClear) {
+                        const formats::Vga6& c = own.colours.at(static_cast<std::size_t>(pixel - own.start));
+                        sum += 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+                        pixels += 1;
+                    }
+                }
+                light.push_back(sum / pixels);
+            }
+            for (std::size_t step = 0; step < (*picture)->round(); ++step) {
+                largest_change = std::max(largest_change, std::abs(light.at((*picture)->frame_at(step + 1)) -
+                                                                   light.at((*picture)->frame_at(step))));
+            }
             return std::move(*picture);
         },
         nullptr);
@@ -896,7 +923,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         const auto start = std::chrono::steady_clock::now();
         screen.draw(surface);
         drawing += std::chrono::steady_clock::now() - start;
-        CHECK(screen.turning_frame().has_value() == ((*book)->pages[i].turns > 0));
+        const int of = (*book)->pages[i].turns;
+        CHECK(screen.turning_frame().has_value() == (of > 0 && !still.contains(of)));
         // Nothing of the picture stays in memory but the frames of the open page (review of #2471).
         if (const int app = (*book)->pages[i].turns; app > 0) {
             CHECK_FALSE(session.files->is_open(std::format("TANM_{:03}.LBX", app)));
@@ -904,6 +932,32 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     }
     CHECK(apps.size() > 190);
     CHECK(with_scene.size() == 5);
+    CHECK(still.size() == 39);
+    CHECK(largest_change < 5.0);  // with the disturbed frames it was 12.6
+    // The window as the game opens it: one that turns, one that does not, and the switch, also while it is open.
+    REQUIRE(still.size() < apps.size());
+    const int turns = *std::ranges::find_if(apps, [&still](int app) { return !still.contains(app); });
+    const auto frame_of = [&](int app) {
+        auto window = app::open_encyclopedia(session, static_cast<std::uint16_t>(app));
+        REQUIRE(window);
+        auto* const opened = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+        REQUIRE(opened != nullptr);
+        opened->draw(surface);
+        REQUIRE(opened->page());
+        CHECK(opened->book().pages[*opened->page()].turns == app);
+        const bool before = opened->turning_frame().has_value();
+        session.comforts.book_still = !session.comforts.book_still;
+        opened->draw(surface);
+        const bool after = opened->turning_frame().has_value();
+        session.comforts.book_still = !session.comforts.book_still;
+        return std::pair{before, after};
+    };
+    session.comforts.book_hide = BookHide::nothing;
+    session.options.animations = true;
+    CHECK(frame_of(turns) == std::pair{true, false});
+    CHECK(frame_of(*still.begin()) == std::pair{false, false});
+    session.options.animations = false;
+    CHECK(frame_of(turns) == std::pair{false, false});
     // The same page again and again, as while its picture turns: nothing is laid out anew.
     screen.open((*book)->in_area(ui::BookArea::technologies).front());
     screen.draw(surface);

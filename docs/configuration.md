@@ -1073,6 +1073,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #encyclopedia = true
 
+## The pictures of technologies stand still and do not turn. They also stand still while the animations are off
+## or the pictures are calm.
+## Values: true or false. Default: false. Example: encyclopedia_still = true
+## Only in the Remake.
+#encyclopedia_still = false
+
 ## The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop
 ## at the ends, < and > turn a whole page.
 ## Values: true or false. Default: false. Example: tech_tree_round = true

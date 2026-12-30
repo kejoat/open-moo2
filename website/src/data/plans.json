@@ -69,7 +69,7 @@
 {"theme": "comfort", "issues": [2468], "en": "Encyclopedia: more room for the word you search, and the scroll bar right beside the list", "de": "Enzyklopädie: mehr Platz für das Suchwort, und der Rollbalken rechts neben der Liste"},
 {"theme": "comfort", "issues": [2469], "en": "Encyclopedia: the list is divided into groups such as weapons and armour, and an arrow shows the entry you point at", "de": "Enzyklopädie: Die Liste ist in Gruppen wie Waffen und Panzerung geteilt, und ein Pfeil zeigt auf den Eintrag unter dem Zeiger"},
 {"theme": "comfort", "issues": [2470], "en": "Encyclopedia: more text on a page where the game has more to say", "de": "Enzyklopädie: mehr Text auf einer Seite, wenn das Spiel mehr dazu zu sagen hat"},
-{"theme": "comfort", "issues": [2471], "en": "Encyclopedia: the pictures of technologies turn, as at a breakthrough", "de": "Enzyklopädie: Die Bilder der Technologien drehen sich, wie bei einem Durchbruch"},
+{"theme": "comfort", "issues": [2471], "en": "Encyclopedia: the pictures of technologies turn, without the flicker of the breakthrough; a setting makes them stand still", "de": "Enzyklopädie: Die Bilder der Technologien drehen sich, ohne das Flackern des Durchbruchs; eine Einstellung lässt sie stehen"},
 {"theme": "comfort", "issues": [293, 294], "en": "A log of all messages, and running turns until something happens", "de": "Ein Protokoll aller Meldungen, und Spielzüge laufen lassen, bis etwas passiert"},
 {"theme": "comfort", "issues": [298, 304], "en": "Search for stars, planets and leaders, and your own notes on the map", "de": "Suche nach Sternen, Planeten und Anführern, und eigene Notizen auf der Karte"},
 {"theme": "comfort", "issues": [299], "en": "Keys can be changed", "de": "Tasten lassen sich ändern"},
