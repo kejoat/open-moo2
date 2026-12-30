@@ -34,6 +34,28 @@ TEST_CASE("the last picture is shown again before the monitor waits for one", "[
     CHECK_FALSE(pace.by_clock());
 }
 
+TEST_CASE("a game that needs nearly the whole turn still has a new picture for each", "[platform][pace]") {
+    EvenPace pace;
+    pace.set(60, true);
+    EvenPace::Clock::time_point now{1h};
+    pace.shown(now);
+    CHECK(pace.due() > now + 16ms);
+    CHECK(pace.due() < now + pace.turn());
+}
+
+TEST_CASE("the time in which the system gives the pace says nothing about the graphics card", "[platform][pace]") {
+    EvenPace pace;
+    pace.set(144, true);
+    EvenPace::Clock::time_point now{1h};
+    pace.shown(now);
+    for (int i = 0; i < 1000; ++i) {
+        show(pace, now, 1, 15ms);
+        pace.judge_anew();
+    }
+    show(pace, now, 1000, pace.turn());
+    CHECK(pace.turns() == 1);
+}
+
 TEST_CASE("a graphics card that cannot keep up gets an even slower pace, once", "[platform][pace]") {
     EvenPace pace;
     pace.set(165, true);
