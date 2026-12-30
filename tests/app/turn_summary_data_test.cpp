@@ -176,6 +176,9 @@ TEST_CASE("turn summary and invaders' room equal DOSBox captures of the original
             options.data_dir = dir;
             app::Session session;
             session.rules = shared_rules;
+            // The original's pictures: Classic. The Remake's map mends the Z of ZOOM (#2421).
+            session.game_mode = save::SidecarMode::classic;
+            session.program_mode = save::SidecarMode::classic;
             auto map = app::open_galaxy_map(options, session);
             INFO((map ? std::string{} : map.error()));
             REQUIRE(map);
