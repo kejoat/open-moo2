@@ -6923,7 +6923,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // On the map in the size of its names, elsewhere in that of the boxes.
         const std::int32_t factor = (map != nullptr ? 1 : std::max(1, boxes.factor)) * larger * dots;
         // A message at the upper edge would lie over the line.
-        const ui::LineSide side = comforts.layer().shown_message().empty() ? ui::kTurnLineSide : ui::LineSide::bottom;
+        const ui::LineSide side = comforts.layer().shown_message().empty() ? ui::LineSide::top : ui::LineSide::bottom;
         ui::TurnLinePlace line = map != nullptr ? ui::turn_line_on_map(*map, side) : ui::turn_line_on(stands, side);
         const render::Point corner = kind == Seen::Kind::in_scene ? render::Point{} : origin();
         line.at = {corner.x + line.at.x * dots, corner.y + line.at.y * dots};
