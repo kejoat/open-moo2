@@ -113,7 +113,7 @@ private:
     void next_missing(bool from_first = false);
     void begin_language();
     void other_language();
-    void write_table();
+    Transition write_table();
     Transition take_table();
     void tell(std::string text, int times = 1);
     [[nodiscard]] Transition change_screen(EditorPage page);
