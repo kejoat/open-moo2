@@ -92,6 +92,9 @@
 //     gives them (#2423). With English and Italian data every turn is as before.
 //  18 2026-12-29, under a switch which older recordings may hold (fix.diplomacy.treaty_end_penalty): whoever ends a
 //     tribute is trusted less by the other empires, too, as after trade and research (#2458).
+//  18 2026-12-30, under a switch which older recordings may hold (opt.colony.repeat_settlement_base): while a finished
+//     settlement base waits for a free colony record, the next one in the list waits with its production, and a repeat
+//     goes on behind it (#2474). Computer empires build as before.
 #include <cstdint>
 
 namespace openmoo2::sim {
