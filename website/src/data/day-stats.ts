@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The numbers of the last 24 hours (#2505) and of every single day (#2510). A daily task pushes them to the branch site-stats, which holds nothing else;
+// The numbers of the last 24 hours (#2505), of every single day (#2510) and of the AI agents (#2511). A daily task pushes them to the branch site-stats, which holds nothing else;
 // the build reads them from there, so they never wait for main. Without that branch, or when a file is missing or not as expected, the committed copies
-// day-stats.json and day-stats-days.json are shown.
+// day-stats.json, day-stats-days.json and day-stats-agents.json are shown.
 import { execFileSync } from 'node:child_process';
 import copy from './day-stats.json';
 import daysCopy from './day-stats-days.json';
-import { isDaysFile, isDayStats, type DaysFile, type DayStats } from '../lib/day-stats-rules';
+import agentsCopy from './day-stats-agents.json';
+import { isAgentsFile, isDaysFile, isDayStats, type AgentsFile, type DaysFile, type DayStats } from '../lib/day-stats-rules';
 
 /** The newest good version of a file; newer = it is not older than the committed copy. */
 function newest<T>(file: string, own: T, good: (data: unknown) => data is T, newer: (data: T) => boolean): T {
@@ -25,3 +26,4 @@ function newest<T>(file: string, own: T, good: (data: unknown) => data is T, new
 
 export const STATS: DayStats = newest('site-stats.json', copy as DayStats, isDayStats, (d) => d.at >= copy.at);
 export const DAYS: DaysFile = newest('site-days.json', daysCopy as DaysFile, isDaysFile, (d) => d.days.length >= daysCopy.days.length);
+export const AGENTS: AgentsFile = newest('site-agents.json', agentsCopy as AgentsFile, isAgentsFile, (d) => d.days.length >= agentsCopy.days.length);

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The statistics page as HTML text (#2505, #2510): the last 24 hours, one day, or many days added up. The build makes the first picture with it and the
-// browser every other one, so both always look the same. Everything in it is a number, a neutral machine name or a text of this file.
-import type { Day, DaysFile, DayStats } from './day-stats-rules';
+// The statistics page as HTML text (#2505, #2510, #2511): the last 24 hours, one day, or many days added up. The build makes the first picture with it and the
+// browser every other one, so both always look the same. Everything in it is a number, a neutral machine name, a checked
+// name of an AI model or a text of this file.
+import type { Agent, AgentsFile, Day, DaysFile, DayStats } from './day-stats-rules';
+import { SIGNS } from './maker-signs.ts';
 
 type Num = number | null;
 export type Lang = 'en' | 'de';
@@ -14,7 +16,7 @@ export type Choice = '24h' | Range | (string & {});
 interface Minutes { windows: Num; landing: Num; wait: Num; build: Num; ownDays: number }
 /** What the browser gets: the days without the lists of minutes, the typical minutes of each day and longer time, the memory of the machines. */
 export interface PageDays {
-	days: (Omit<Day, 'builds' | 'own'> & { builds: Omit<NonNullable<Day['builds']>, 'windows' | 'landing'> | null })[];
+	days: (Omit<Day, 'builds' | 'own'> & { builds: Omit<NonNullable<Day['builds']>, 'windows' | 'landing'> | null; agents: Agent[] | null })[];
 	minutes: Record<string, Minutes>;
 	memory: Record<string, Num>;
 }
@@ -43,20 +45,43 @@ export function sum<T>(parts: (T | null)[]): T | null {
 	return Object.fromEntries(Object.keys(there[0] as object).map((k) => [k, sum(there.map((x) => (x as Record<string, unknown>)[k] ?? null))])) as T;
 }
 
+/** The models of many days in one list, the most tasks first; null when none of the days was read. */
+export function sumAgents(days: (Agent[] | null)[]): Agent[] | null {
+	if (days.every((d) => d === null)) return null;
+	const out = new Map<string, Agent>();
+	for (const r of days.flatMap((d) => d ?? [])) {
+		const o = out.get(r.model);
+		out.set(r.model, o ? { ...o, tasks: o.tasks + r.tasks, hours: o.hours + r.hours, good: o.good + r.good, checked: o.checked + r.checked } : r);
+	}
+	return [...out.values()].sort((a, b) => b.tasks - a.tasks || (a.model < b.model ? -1 : 1));
+}
+
+/** The five models with the most tasks and the rest as one row, a single one under its own name; models = how many of them a row stands for. */
+export function topAgents(rows: Agent[]): (Agent & { models: number })[] {
+	const known = rows.filter((r) => r.provider !== 'other').sort((a, b) => b.tasks - a.tasks);
+	const named = known.slice(0, rows.length === 6 ? 6 : 5);
+	const rest = rows.filter((r) => !named.includes(r));
+	const top = named.map((r) => ({ ...r, models: 1 }));
+	if (rest.length) top.push({ ...sumAgents([rest.map((r) => ({ ...r, model: 'other' }))])![0]!, provider: 'other', models: rest.length });
+	return top;
+}
+
 /** The days of a longer time, newest last. */
 export const daysOf = <T>(days: T[], range: Range): T[] => (range === 'all' ? days : days.slice(range === '7d' ? -7 : -30));
 
 /** Makes the smaller file for the browser out of the file of the daily task. */
-export function pageDays(file: DaysFile, stats: DayStats): PageDays {
+export function pageDays(file: DaysFile, stats: DayStats, agents: AgentsFile): PageDays {
+	const read = new Map(agents.days.map((d) => [d.day, d.rows]));
 	const minutes = (days: Day[]): Minutes => ({
 		windows: median(days.flatMap((d) => d.builds?.windows ?? [])), landing: median(days.flatMap((d) => d.builds?.landing ?? [])),
 		wait: median(days.flatMap((d) => d.own?.wait ?? [])), build: median(days.flatMap((d) => d.own?.build ?? [])), ownDays: days.filter((d) => d.own).length,
 	});
 	return {
 		days: file.days.map(({ own: _own, builds, ...d }) => {
-			if (!builds) return { ...d, builds };
+			const more = { ...d, agents: read.get(d.day) ?? null };
+			if (!builds) return { ...more, builds };
 			const { windows: _windows, landing: _landing, ...rest } = builds;
-			return { ...d, builds: rest };
+			return { ...more, builds: rest };
 		}),
 		minutes: Object.fromEntries([...file.days.map((d) => [d.day, minutes([d])]), ...RANGES.map((r) => [r, minutes(daysOf(file.days, r))])]),
 		memory: Object.fromEntries(stats.machines.map((m) => [m.name, m.memory_all])),
@@ -104,6 +129,8 @@ interface View {
 	title: string; when: string;
 	git: PageDay['git']; perDay: boolean; issues: Omit<NonNullable<PageDay['issues']>, 'dropped'> | null; builds: PageDay['builds']; minutes: Minutes;
 	by: 'hour' | 'day' | 'week'; columns: Column[]; rows: Row[]; bars: Bar[]; barsBy: 'day' | 'week';
+	/** note: which time the counting of the agents is about, when it is not simply the time shown */
+	agents: Agent[] | null; agentsNote: string;
 	/** how many days are shown, and how many of them know the steps of the builds */
 	days: number; stepDays: number;
 }
@@ -118,7 +145,7 @@ const hourColumns = (start: number, count: number): Column[] =>
 	Array.from({ length: count }, (_, i) => hourAt(start + i * HOUR)).map((h, i) => ({ name: `${h}:00`, label: String(h), thin: i % 3 !== 0 }));
 
 /** The last 24 hours. The charts show the newest finished days, with the same numbers as the choice of such a day. */
-export function viewOfStats(s: DayStats, p: PageDays, lang: Lang): View {
+export function viewOfStats(s: DayStats, p: PageDays, agents: Agent[] | null, lang: Lang): View {
 	const t = texts(lang);
 	const end = Date.parse(s.at);
 	const when = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeStyle: 'short', timeZone: ZONE }).format(end);
@@ -130,7 +157,7 @@ export function viewOfStats(s: DayStats, p: PageDays, lang: Lang): View {
 		by: 'hour', columns: hourColumns(end - 24 * HOUR, 24),
 		rows: s.machines.map((m) => ({ name: m.name, cells: m.hours, cpu: m.cpu, memory: m.memory, memory_all: m.memory_all })),
 		bars: p.days.slice(-TREND).map((d) => barOf([d], short(d.day, lang))),
-		barsBy: 'day', days: 1, stepDays: 1,
+		barsBy: 'day', days: 1, stepDays: 1, agents, agentsNote: '',
 	};
 }
 
@@ -155,6 +182,7 @@ export function viewOfDays(p: PageDays, choice: Choice, lang: Lang): View {
 	const parts = days.filter((d) => !d.git || !d.issues || !d.builds).length;
 	const gap = parts ? ` ${t(`Some numbers are missing for ${parts} of ${days.length} days.`, `Für ${parts} von ${days.length} Tagen fehlen einzelne Zahlen.`)}` : '';
 	const span = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeZone: 'UTC' }).formatRange(Date.parse(`${first}T12:00:00Z`), Date.parse(`${last}T12:00:00Z`));
+	const read = days.filter((d) => d.agents).length;
 	const every = Math.ceil(cols.length / (weeks ? 12 : 31));
 	const start = midnight(first);
 	return {
@@ -188,6 +216,8 @@ export function viewOfDays(p: PageDays, choice: Choice, lang: Lang): View {
 			? around(p.days, first).map((d) => barOf([d], short(d.day, lang), d === single))
 			: cols.map((c) => barOf(c, weeks ? `${short(c[0]!.day, lang)} – ${short(c.at(-1)!.day, lang)}` : short(c[0]!.day, lang))),
 		barsBy: weeks ? 'week' : 'day',
+		agents: sumAgents(days.map((d) => d.agents)),
+		agentsNote: single ? t('7:05 to 7:05', '7:05 bis 7:05') : read < days.length ? t(`${read} of ${days.length} days`, `${read} von ${days.length} Tagen`) : '',
 	};
 
 	/** The machines over many days: the average of each column, the average of all days, the highest memory. */
@@ -291,6 +321,40 @@ export function html(v: View, lang: Lang): string {
 		const key = series.length > 1 ? `<span class="ds-key">${series.map((s, k) => `<span><i class="c${k + 1}"></i> ${s.name}</span>`).join('')}</span>` : '';
 		return `<section class="ds-box ds-trend"><h2>${title}${key}<span class="ds-top">${t('highest', 'höchster Wert')} ${n(top)}</span></h2><ol>${items.join('')}</ol></section>`;
 	};
+	const agents = () => {
+		const hint = t(
+			'Tasks of the AI agents that work on this project. A task that goes on for two days counts on both. Helpers that an agent starts by itself are not counted.',
+			'Aufgaben der KI-Agenten, die an diesem Projekt arbeiten. Eine Aufgabe über zwei Tage zählt an beiden. Helfer, die ein Agent selbst startet, sind nicht gezählt.',
+		);
+		const total = v.agents ? v.agents.reduce((s, r) => s + r.tasks, 0) : null;
+		const models = v.agents?.length;
+		const head = `<h2 title="${hint}">${t('AI agents', 'KI-Agenten')}: ${unit(total, t('tasks', 'Aufgaben'))}, ${unit(models, models === 1 ? t('model', 'Modell') : t('models', 'Modelle'))}${
+			v.agents && v.agentsNote ? `<span class="ds-top">${v.agentsNote}</span>` : ''
+		}</h2>`;
+		if (!v.agents) return `${head}<p class="ds-empty">${t('Not counted in this time.', 'In dieser Zeit nicht gezählt.')}</p>`;
+		const top = topAgents(v.agents);
+		const most = Math.max(1, ...top.map((r) => r.tasks));
+		const line = (r: (typeof top)[number]) => {
+			const maker = SIGNS[r.provider];
+			const sign = maker?.path
+				? `<svg class="ds-sign" viewBox="0 0 24 24" role="img" aria-label="${maker.name}"><title>${maker.name}</title><path d="${maker.path}"/></svg>`
+				: `<span class="ds-sign ds-letter" aria-hidden="true">${maker ? maker.name[0] : '+'}</span>`;
+			const name = r.provider === 'other' ? `${t('other', 'andere')}${r.models > 1 ? ` (${r.models})` : ''}` : r.model;
+			const hours = r.hours < 10 ? Math.round(r.hours * 10) / 10 : Math.round(r.hours);
+			const good = r.checked ? `${Math.round((100 * r.good) / r.checked)} %` : '–';
+			return [
+				`<tr><th scope="row">${sign}${name}</th><td class="ds-share" aria-hidden="true"><i style="--w:${(100 * r.tasks) / most}%"></i></td>`,
+				`<td class="ds-num">${n(r.tasks)}</td><td class="ds-num">${unit(hours, 'h')}</td>`,
+				`<td class="ds-num" title="${r.checked ? t(`${n(r.good)} of ${n(r.checked)} checked`, `${n(r.good)} von ${n(r.checked)} geprüften`) : t('none checked', 'keine geprüft')}">${good}</td></tr>`,
+			].join('');
+		};
+		const accepted = t('share of the checked tasks that were accepted at the first check', 'Anteil der geprüften Aufgaben, die bei der ersten Prüfung angenommen wurden');
+		return [
+			`${head}<table><thead><tr><th scope="col"><span class="sr-only">${t('Model', 'Modell')}</span></th><td></td><th scope="col" class="ds-num">${t('Tasks', 'Aufgaben')}</th>`,
+			`<th scope="col" class="ds-num">${t('Work', 'Arbeit')}</th><th scope="col" class="ds-num" title="${accepted}">${t('Accepted', 'Angenommen')}</th></tr></thead>`,
+			`<tbody>${top.map(line).join('')}</tbody></table>`,
+		].join('');
+	};
 	const per = v.barsBy === 'week' ? t('per week', 'pro Woche') : t('per day', 'pro Tag');
 
 	return [
@@ -312,10 +376,12 @@ export function html(v: View, lang: Lang): string {
 					.join('')}</div><ul>${b.parts.map((p, i) => `<li><i class="c${i + 1}"></i>${p.name} <b>${share(p.value, b.parts)} %</b></li>`).join('')}</ul></div>`,
 		),
 		`<dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl></section>`,
+		'<div class="ds-low">',
 		trend(`${t('Tasks', 'Aufgaben')} ${per}`, [
 			{ name: t('solved', 'erledigt'), values: v.bars.map((b) => b.solved) },
 			{ name: t('new', 'neu'), values: v.bars.map((b) => b.new) },
 		]),
 		trend(`${t('Commits on main', 'Commits auf main')} ${per}`, [{ name: 'Commits', values: v.bars.map((b) => b.commits) }]),
+		`<section class="ds-box ds-agents">${agents()}</section></div>`,
 	].join('');
 }
