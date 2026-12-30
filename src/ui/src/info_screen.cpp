@@ -217,10 +217,23 @@ std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_p
     return out;
 }
 
-// Curve ends that fall on one spot: four signs side by side, then rows in turn above and below, inside the graph.
-std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
-                                               std::int32_t bottom) {
+namespace {
+
+// So many signs stand side by side behind a curve that ends at `x`.
+std::int32_t signs_across(std::int32_t x, std::int32_t right) noexcept {
     constexpr std::int32_t kAcross = 4;
+    return std::clamp((right - x) / kSignBox + 1, 1, kAcross);
+}
+
+}  // namespace
+
+render::Point history_sign_place(render::Point end, std::size_t k, std::int32_t right) noexcept {
+    return {end.x + static_cast<std::int32_t>(k) % signs_across(end.x, right) * kSignBox, end.y};
+}
+
+// Curve ends that fall on one spot: signs side by side, then rows in turn above and below, inside the graph.
+std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
+                                               std::int32_t bottom, std::int32_t right) {
     std::vector<render::Point> out;
     const auto free = [&out](render::Point at) {
         return std::ranges::none_of(out, [at](render::Point other) {
@@ -228,8 +241,10 @@ std::vector<render::Point> history_sign_places(std::span<const render::Point> en
         });
     };
     for (std::size_t k = 0; k < ends.size(); ++k) {
-        const std::int32_t own = static_cast<std::int32_t>(k) % kAcross;
-        render::Point at{ends[k].x + own * kSignBox, ends[k].y};
+        const std::int32_t across = signs_across(ends[k].x, right);
+        const std::int32_t own = static_cast<std::int32_t>(k) % across;
+        const render::Point alone = history_sign_place(ends[k], k, right);
+        render::Point at = alone;
         bool found = free(at);
         for (std::int32_t n = 0; !found && n <= 2 * ((bottom - top) / kSignBox); ++n) {
             // Rows 0, 1 above, 1 below, 2 above ...
@@ -238,12 +253,12 @@ std::vector<render::Point> history_sign_places(std::span<const render::Point> en
             if (row != 0 && (y < top || y > bottom)) {
                 continue;
             }
-            for (std::int32_t c = 0; !found && c < kAcross; ++c) {
-                at = {ends[k].x + (own + c) % kAcross * kSignBox, y};
+            for (std::int32_t c = 0; !found && c < across; ++c) {
+                at = {ends[k].x + (own + c) % across * kSignBox, y};
                 found = free(at);
             }
         }
-        out.push_back(found ? at : render::Point{ends[k].x + own * kSignBox, ends[k].y});
+        out.push_back(found ? at : alone);
     }
     return out;
 }

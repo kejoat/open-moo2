@@ -117,7 +117,7 @@ struct NamePlaces {
 };
 NamePlaces name_places(std::size_t count, const InfoPlaces& places) {
     if (count > 3 * kNameRows) {
-        const std::int32_t sign = access_signs() ? kSignBox + 1 : 0;
+        const std::int32_t sign = access_signs() ? kSignBox + kSignRoom : 0;
         const auto columns = static_cast<std::int32_t>((count + kNameRows - 1) / kNameRows);
         const std::int32_t step = (386 + places.extra()) / columns;
         const bool room = step >= kWideNames;
@@ -165,7 +165,7 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
             line(surface, {left, top}, {left, bottom}, frame);
             line(surface, {right, top}, {right, bottom}, frame);
         }
-        draw_empire_sign(surface, {at.x - kSignBox / 2 - 1, at.y + 7}, e.colour);
+        draw_empire_sign(surface, {at.x - kSignRoom - kSignSize / 2 - 1, at.y + 7}, e.colour);
     }
 }
 
@@ -189,14 +189,18 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
     for (std::size_t k = view.graph_empires.size(); k-- > 0;) {
         order.push_back(k);
     }
-    // Where the signs at the curves' ends stand when none is lit.
+    // Where the signs at the curves' ends stand when none is lit. A curve's shadow, and a lit curve, take one column
+    // more than its last point.
+    constexpr std::int32_t kBehind = 2 + kSignRoom + kSignSize / 2;
+    constexpr std::int32_t kLastSign = 27;  // columns from the end of the axis to the middle of the last sign
+    const std::int32_t right = kAxisX + state.places.graph() + kLastSign;
     std::vector<render::Point> ends;
     for (const std::vector<std::uint32_t>& curve : curves.heights) {
         const auto last = static_cast<std::int32_t>(std::max<std::size_t>(curve.size(), 1) - 1);
-        ends.push_back(
-            {kAxisX + last * step * state.places.graph() / kGraphWidth + 1, row_of(curve.empty() ? 0U : curve.back())});
+        ends.push_back({kAxisX + last * step * state.places.graph() / kGraphWidth + kBehind,
+                        row_of(curve.empty() ? 0U : curve.back())});
     }
-    const std::vector<render::Point> signs = history_sign_places(ends, row_of(kGraphHeight), row_of(0));
+    const std::vector<render::Point> signs = history_sign_places(ends, row_of(kGraphHeight), row_of(0), right);
     const auto lit = state.lit < 0 ? view.graph_empires.size() : static_cast<std::size_t>(state.lit);
     std::ranges::stable_partition(order, [lit](std::size_t k) { return k != lit; });
     for (const std::size_t k : order) {
@@ -222,8 +226,8 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
         if (curves.heights[k].size() <= 1 || (lit < view.graph_empires.size() && k != lit)) {
             continue;
         }
-        const render::Point own{ends[k].x + static_cast<std::int32_t>(k % 4) * kSignBox, ends[k].y};
-        draw_empire_sign(surface, k == lit ? own : signs[k], view.graph_empires[k].colour);
+        draw_empire_sign(surface, k == lit ? history_sign_place(ends[k], k, right) : signs[k],
+                         view.graph_empires[k].colour);
     }
 }
 
@@ -360,7 +364,8 @@ bool lights_curves(const sim::InfoView& view) noexcept {
 render::Rect name_field(const sim::InfoView& view, const InfoPlaces& places, std::size_t empire) {
     const NamePlaces names = name_places(view.graph_empires.size(), places);
     const render::Point corner = name_place(names, empire);
-    return {corner.x - 3, corner.y - 1, names.step - 3, kNamePitch};
+    const std::int32_t sign = access_signs() ? kSignBox : 0;  // it belongs to its name, not to the one before
+    return {corner.x - 3 - sign, corner.y - 1, names.step - 3, kNamePitch};
 }
 
 int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at) {
