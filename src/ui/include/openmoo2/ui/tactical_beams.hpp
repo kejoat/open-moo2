@@ -59,10 +59,11 @@ struct TacticalBeamOp {
     render::Point to{};
     int entry = 0;
     int frame = 0;
-    int ship = -1;     // shield
-    int facing = 0;    // shield, field: 0..15, where the shot comes from
-    int diameter = 0;  // shield
-    int value = 0;     // number
+    int ship = -1;            // shield
+    int facing = 0;           // shield, field: 0..15, where the shot comes from
+    int diameter = 0;         // shield
+    bool under_fire = false;  // shield, field: shots keep it in the row it repeats (hit_picture)
+    int value = 0;            // number
     bool absorbed = false;
     bool killed = false;                  // number: people
     std::vector<std::uint8_t> colours{};  // line; dot: one

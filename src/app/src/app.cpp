@@ -3589,7 +3589,7 @@ void open_assets(Session& session) {
     set_own_help(session);
     // What the colour signs add (banner names, class letters) speaks the same language, from the first picture on
     // (#522).
-    ui::set_access_look(ui::access_look(), session.language);
+    ui::set_access_language(session.language);
     use_natural_names(session);
 }
 

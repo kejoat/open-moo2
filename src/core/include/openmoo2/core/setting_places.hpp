@@ -214,6 +214,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"accessibility", "Reading and rest", "access_messages_stay"},
     {"accessibility", "Reading and rest", "access_calm"},
     {"accessibility", "Reading and rest", "access_no_fades"},
+    {"accessibility", "Reading and rest", "access_epilepsy"},
 
     {"program", "", "mode"},
     {"program", "", "data_dir"},

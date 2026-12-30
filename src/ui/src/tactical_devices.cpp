@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
@@ -283,6 +284,7 @@ Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_de
         }
         art->cloak.push_back(std::move(*sprite));
     }
+    constexpr int kDimWeb = 90;  // percent; at 80 the flames lose their colour
     formats::Vga6Palette cleared = palette;
     std::fill_n(cleared.begin() + kBeamColours, 32, formats::Vga6{});
     // The tables are made one after the other while the battle loads, each from the colours the one before has left.
@@ -294,7 +296,7 @@ Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_de
     }
     const formats::Vga6Palette& webs = hole ? cleared : after_blasts;
     constexpr std::size_t kGreens = 80, kFlames = 176;
-    std::array<formats::BlendColour, formats::kFontBlendCount> tractor{}, dark{}, web{};
+    std::array<formats::BlendColour, formats::kFontBlendCount> tractor{}, dark{}, web{}, dim_web{};
     for (std::size_t k = 0; k < tractor.size(); ++k) {
         const int i = static_cast<int>(k);
         const auto glass = [](int percent, const formats::Vga6& c) {
@@ -303,12 +305,15 @@ Expected<std::shared_ptr<const TacticalDeviceArt>, std::string> load_tactical_de
         dark.at(k) = glass(60 + 2 * i, after_blasts.at(static_cast<std::size_t>(kBeamColours) + k));
         if (k > 0) {
             tractor.at(k) = glass(23 + 3 * (i - 1), after_blasts.at(kGreens + k / 2));
-            web.at(k) = glass(std::min(30 + 6 * i, 100), webs.at(kFlames + k));
+            const int percent = std::min(30 + 6 * i, 100);
+            web.at(k) = glass(percent, webs.at(kFlames + k));
+            dim_web.at(k) = glass(percent * kDimWeb / 100, webs.at(kFlames + k));
         }
     }
     art->tractor = render::make_blend_table(after_blasts, tractor);
     art->hole = render::make_blend_table(cleared, dark);
     art->web = render::make_blend_table(webs, web);
+    art->dim_web = render::make_blend_table(webs, dim_web);
     return std::shared_ptr<const TacticalDeviceArt>{std::move(art)};
 }
 
@@ -354,8 +359,8 @@ void draw_ship_and_devices(Surface& surface, const TacticalArt& art, const Tacti
             const int entry = kWeb.at(hull_of(ship)) + step;
             const auto it = devices.pictures.find(entry);
             const int frames = it == devices.pictures.end() ? 0 : static_cast<int>(it->second.size());
-            draw_glass(surface, devices.picture(entry, frames > 0 ? tick % frames : 0), middle, devices.web,
-                       quarter == 1, quarter == 3, false);
+            draw_glass(surface, devices.picture(entry, web_picture(tick, frames)), middle,
+                       access_look().epilepsy ? devices.dim_web : devices.web, quarter == 1, quarter == 3, false);
             break;
         }
         case Hold::hole:

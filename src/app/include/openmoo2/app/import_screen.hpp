@@ -79,7 +79,7 @@ inline constexpr std::int32_t kButtonPad = 8;         // space left and right of
 // Accessibility under the result of the first start: the box and its lines, 0 = the choice for colour blindness, then
 // the switches.
 inline constexpr render::Rect kAccessBox{16, 252, 608, 160};
-inline constexpr std::int32_t kAccessPitch = 19;
+inline constexpr std::int32_t kAccessPitch = 16;
 [[nodiscard]] render::Rect access_rect(std::size_t i) noexcept;
 }  // namespace import_layout
 

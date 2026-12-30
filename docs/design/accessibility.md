@@ -1,6 +1,6 @@
 # Accessibility (#297, #463)
 
-One choice for the kind of colour blindness and six switches of the Remake on one page of the settings (F10,
+One choice for the kind of colour blindness and seven switches of the Remake on one page of the settings (F10,
 "Accessibility"), all off by default, forced off in Classic. They change only what is drawn: no rule, no random draw, nothing
 a save holds. The first start offers the same lines on the page after the import. For players: the website's page
 "Colour blindness".
@@ -13,6 +13,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click; a battle on AUTO waits for it |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights; flashes in battles weaker (`CalmFlashes`); films and moving scenes go on |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
+| `access_epilepsy` | Epilepsy friendly | nothing measured flashes more than three times a second over a large part of the picture; includes `access_calm` ("Epilepsy friendly" below) |
 
 ## One choice for colour sight (#463)
 
@@ -213,6 +214,43 @@ panel, research box, game menu, the lists, colony, building, leaders, races, inf
 a warning, the window of a ship, the hall of fame and the pages of a new game. **Not covered, so a new blink there is not
 found:** the main menu, battles and what belongs to them, council, audience, news, films, score, several players, settings and
 the program's own lists. Someone who adds a screen adds it to that table.
+
+## Epilepsy friendly
+
+A switch of its own (#2498, S199), off by default, never in Classic. It draws some things slower and a little darker; no rule, random draw, sound or
+length of a battle changes. Its text promises no medical safety, and nothing here or on the website may.
+
+The measure is the guideline WCAG 2.3.1: at most three flashes a second over a quarter of a view (`tests/flash_check.hpp`). A second, smaller view stands for a
+large monitor close by; the switch keeps both. Three places were over the guideline; everything else that was measured (films, scenes, talks, ground battles, bombs, all
+other weapons, replay, quick changes of the screen) is under it and stays as it is.
+
+| Place | As the original has it | With the switch |
+|---|---|---|
+| shield of a planet under fire | repeats three pictures, six times a second | another one every 13 ticks of the 60 a second (`hit_picture`), at 80 percent of its strength |
+| burning web round a caught ship | a new picture with every picture of the battle, on AUTO up to 60 a second | another one every 13 ticks (`web_picture`), at 90 percent, for at 80 the flames lose their colour (`TacticalDeviceArt::dim_web`) |
+| the web when it opens | a wholly different flame in each picture | its last picture for the whole time (`web_opening`) |
+| game menu closed and opened again within a second | slides, its bright rows pass the same place | there and gone at once (`GameMenuScreen::slides`) |
+
+- **Slow at every speed:** the pictures follow a clock of their own (`access_slow_step`, moved by `ScreenStack::tick`), not the battle's, which runs faster on AUTO and with
+  faster animations. So they change less than five times a second; a flash needs two changes, so a shield or a web by itself flashes twice a second at most, however many ships there are. A shield
+  also comes and goes with each volley, which is why it reaches three a second at 200 percent. The
+  shields of ships and the field that throws a beam back repeat their pictures the same way and follow the same rule.
+- **Strength:** `access_flash_percent` is 80 with this switch, 55 with "Calm pictures", also when both are on. The web is dimmed only by this switch.
+- `access_look().calm` is true with this switch; the player's own `access_calm` stays as it was set.
+- The speed of the animations counts as 200 percent at most: only the settings file takes more, and there a shield comes and goes too often.
+
+**Measured on 2026-12-30** with the player's data, a picture for each of 60 ticks a second: flashes a second over more than a quarter of a view / the largest part of a view that flashed more than
+three times (limit 0.25) / the same for the near view. The worst of all cases.
+
+| What | Without, 100 % | Without, 200 % | With, 100 % | With, 200 % |
+|---|---|---|---|---|
+| shield, ten kinds of planets in five sizes, volleys of 1, 3 and 8 shots | 4 / 0.29 / 0.55 | 8 / 0.31 / 0.57 | 1 / 0.03 / 0.07 | 3 / 0.13 / 0.23 |
+| ten large ships in webs, 640 columns and 21:9 | 13 / 0.31 / 0.27 | 4 / 0.25 / 0.23 | 2 / 0.01 / 0.01 | 2 / 0.04 / 0.06 |
+| battle of 198 ships on AUTO, 21:9, 3 minutes | 1 / 0.06 / 0.12 | 1 / 0.11 / 0.24 | 1 / 0.04 / 0.08 | 1 / 0.05 / 0.11 |
+| game menu closed and opened again | 4 / 0.29 / 0.37 | 2 / 0.03 / 0.06 | 1 / 0.00 / 0.00 | |
+
+`tests/app/flash_data_test.cpp` measures the three places with the switch on, at 100 and 200 percent and in a wide picture, and that each is over the limit
+without it. `tests/ui/access_test.cpp`: without the switch every picture is the original's.
 
 ## One mouse button
 

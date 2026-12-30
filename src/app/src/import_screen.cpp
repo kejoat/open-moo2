@@ -623,20 +623,20 @@ void ImportScreen::draw(ui::Surface& surface) {
         const bool german = language_ == Language::german;
         const Rect first = access_rect(0);
         const ColourSightChoice& sight = colour_sight_choice(host_.access.sight);
-        text({first.x + 20, first.y + 6},
+        text({first.x + 20, first.y + 4},
              std::format("0  {}: {}", german ? kColourSightGerman : kColourSightEnglish,
                          german ? sight.german : sight.english),
              kBodyScale, kWhite, &first);
         for (std::size_t i = 0; i < kAccessFlags.size(); ++i) {
             const AccessFlag& f = kAccessFlags[i];
             const Rect row = access_rect(i + 1);
-            const Rect mark{row.x, row.y + 4, 11, 11};
+            const Rect mark{row.x, row.y + 2, 11, 11};
             frame(surface, mark, kButton, kBorder);
             if (host_.access.*(f.member)) {
                 fb.fill_rect({mark.x + 3, mark.y + 3, 5, 5}, kAccent);
             }
             const std::string label = std::to_string(i + 1) + "  " + std::string{german ? f.german : f.english};
-            text({row.x + 20, row.y + 6}, label, kBodyScale, kText, &row);
+            text({row.x + 20, row.y + 4}, label, kBodyScale, kText, &row);
         }
     }
 
