@@ -71,6 +71,8 @@ struct FontLetter {
 // nearly every code from 0x80 on, and they stay; the codes that only older names of the Remake hold get none either.
 [[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english, bool only_free = false);
 void use_own_signs(bool on) noexcept;
+// A text of the data without the codes that only we use: the original draws nothing on them, our fonts a sign (#2447).
+[[nodiscard]] std::string without_own_codes(std::string text);
 
 // A name of a game that went on with data of another language keeps every letter (#2149): one that the fonts lack
 // stands on its Latin-1 code. This fills the free codes of such letters with the picture of the plain one.
