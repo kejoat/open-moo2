@@ -153,6 +153,8 @@ TEST_CASE("pointer size: a tooltip begins under a larger pointer (#2425)", "[ui]
     CHECK(ui::pointer_gap(75, 0) == ui::kPointerGap);
     CHECK(ui::pointer_gap(300, 0) == 62);
     CHECK(ui::pointer_gap(200, 63) == 63);  // our own arrow, for a system pointer that is large already
+    CHECK(ui::pointer_gap(200, 32) == 32);  // a small one: right below it (#2620)
+    CHECK(ui::pointer_gap(100, 5) == ui::kPointerGap);
     CHECK(ui::hint_rect(text, at, screen, ui::pointer_gap(100, 0)) == usual);
     CHECK(ui::hint_rect(text, at, screen, ui::pointer_gap(300, 0)).y == at.y + 62);
     for (const int pointer : {100, 200, 400}) {

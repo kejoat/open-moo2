@@ -92,7 +92,7 @@ public:
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
-    // `arrow_rows`: the height of our own arrow in dots of the boxes, 0 = another pointer (PointerSize::rows).
+    // `arrow_rows`: the height of a pointer the system moves, in dots of the boxes; 0 = another one (ui::pointer_gap).
     void draw(ui::Surface& surface, std::int32_t arrow_rows = 0);
 
     [[nodiscard]] const ui::ComfortLayer& layer() const noexcept { return layer_; }

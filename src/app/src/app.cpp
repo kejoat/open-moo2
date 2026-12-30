@@ -424,7 +424,8 @@ render::PointerFilmPtr pointer_sample(PointerStyle style, Session& session, OwnP
                     row, static_cast<std::size_t>(std::min(drawn.size.w, kDots)) * 4,
                     square.bytes.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) * square.pitch()));
             }
-            return std::make_shared<const render::PointerFilm>(render::PointerFilm{.pictures = {std::move(square)}});
+            return std::make_shared<const render::PointerFilm>(
+                render::PointerFilm{.pictures = {std::move(square)}, .dots = kDots});
         }();
         return arrow;
     }

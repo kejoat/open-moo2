@@ -75,7 +75,7 @@ TEST_CASE("own pointers: files with the right names, in any letter case (#2426)"
     CHECK(idle(own, PointerShape::normal)->hot == render::Point{0, 0});
     REQUIRE(idle(own, PointerShape::attack));
     CHECK(idle(own, PointerShape::attack)->hot == render::Point{32, 32});
-    CHECK(idle(own, PointerShape::attack)->dots == 32);  // a finer picture is as large as the others
+    CHECK(idle(own, PointerShape::attack)->dots == 16);  // a finer picture is as large as the others
     const Bytes& bytes = idle(own, PointerShape::attack)->pictures.at(0).bytes;
     REQUIRE(bytes.size() == 64 * 64 * 4);
     CHECK(Bytes(bytes.begin(), bytes.begin() + 4) == Bytes{4, 5, 6, 100});

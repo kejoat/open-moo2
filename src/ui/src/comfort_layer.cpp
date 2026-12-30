@@ -127,7 +127,8 @@ private:
 
 std::int32_t pointer_gap(int percent, std::int32_t arrow_rows) noexcept {
     constexpr std::int32_t kRows = 24;
-    return std::max(kPointerGap + std::max(0, kRows * (percent - 100) / 100), arrow_rows);
+    return arrow_rows > 0 ? std::max(kPointerGap, arrow_rows)
+                          : kPointerGap + std::max(0, kRows * (percent - 100) / 100);
 }
 
 // Where the hint box goes: below the pointer, above it near the bottom edge.

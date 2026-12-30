@@ -34,7 +34,7 @@ std::int32_t pointer_side(std::int32_t dots, std::int32_t rows, std::int32_t row
     if (side > kMostPointerSide) {
         return std::max(kMostPointerSide / std::max(dots, 1), 1) * std::max(dots, 1);
     }
-    return std::max(static_cast<std::int32_t>(std::lround(side)), 8);
+    return std::max(static_cast<std::int32_t>(std::lround(side)), kFewestPointerSide);
 }
 
 Rgba32Image pointer_in_size(const Rgba32Image& picture, std::int32_t side) {
