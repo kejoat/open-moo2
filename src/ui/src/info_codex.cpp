@@ -119,7 +119,8 @@ render::Rect codex_field(const InfoPlaces& places) noexcept {
 
 render::Point graph_button_at(const InfoPlaces& places, std::size_t graph) noexcept {
     constexpr std::array<std::int32_t, 4> kColumns{233, 323, 404, 457};
-    constexpr std::int32_t kRow = 427, kUpper = 413, kLower = 434;
+    constexpr std::int32_t kRow = 427;
+    constexpr std::int32_t kUpper = 415, kLower = 436;  // the graph's plate ends at row 413, the field at 455
     constexpr std::int32_t kEnough = 60;  // the row ends at column 498, and the frame begins at 442 of 640
     if (places.codex && places.extra() < kEnough) {
         return {kColumns.at(graph % 2), (graph < 2 ? kUpper : kLower) + places.down()};
