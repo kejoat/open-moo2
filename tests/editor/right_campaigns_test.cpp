@@ -48,6 +48,10 @@ TEST_CASE("campaign check: our samples and the tutorial get no warning", "[campa
         INFO(folder.filename().string());
         auto files = campaign::read_folder(folder);
         REQUIRE(files);
+        // Far from the limits that only a file made to cost work reaches (#2519).
+        const auto package = campaign::open_package(*files);
+        REQUIRE(package);
+        CHECK(campaign::answer_conditions((*package)->campaign).together * 100 < campaign::kMaxAllAnswerConditions);
         says_nothing(std::move(*files));
     }
 }
