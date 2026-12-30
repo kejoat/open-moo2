@@ -695,8 +695,20 @@ fs::path files_folder() {
     return content::from_utf8(folder);
 }
 
-// He researches the field that costs most. A program asks for the next one with a window whose pictures the made-up
-// data do not have, and no turn ends before it is chosen.
+// The game of game_of() in which nobody has met anybody: an empire that wants something is a window whose texts the
+// made-up data do not have, and no turn ends before it is answered.
+save::SaveFile quiet_game() {
+    save::SaveFile game = game_of(2);
+    for (std::size_t p = 0; p < game.player_count; ++p) {
+        for (std::size_t other = 0; other < game.player_count; ++other) {
+            game.players[p].raw[kContact + other] = 0;
+            game.players[p].raw[kTreaty + other] = 0;
+        }
+    }
+    return game;
+}
+
+// He researches the field that costs most: the choice of the next one is such a window, too.
 void works_long_on_a_field(app::Session& session, std::uint16_t empire) {
     REQUIRE(app::take_seat(session, empire, "two programs").has_value());
     auto state = save::to_research_state(*session.save, "two programs");
@@ -719,7 +731,7 @@ TEST_CASE("network files: made-up data and a game of two people for two programs
     fs::remove_all(folder / "data");
     fs::create_directories(folder);
     fs::copy(data_with_stories("openmoo2-net-two"), folder / "data", fs::copy_options::recursive);
-    const auto session = program(folder / "data", game_of(2));
+    const auto session = program(folder / "data", quiet_game());
     for (std::uint16_t empire = 0; empire < 2; ++empire) {
         works_long_on_a_field(*session, empire);
     }
