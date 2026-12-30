@@ -99,6 +99,7 @@ private:
     void choose(std::size_t row);
     void walk(std::int64_t by);
     void show_row();
+    void look_ahead();  // at the galaxy of one more map
     void step_focus(int by);
     bool move_focus(int right, int down);
     void keep_in_sight();

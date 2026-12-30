@@ -100,7 +100,7 @@ constexpr std::array<KeyHelp, 21> kRules{{
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
 
-constexpr std::array<KeyHelp, 11> kCheck{{
+constexpr std::array<KeyHelp, 12> kCheck{{
     {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Up / Down", "Auf / Ab", "To the line above / below", "Zur Zeile darüber / darunter", nullptr, "editor"},
@@ -109,6 +109,7 @@ constexpr std::array<KeyHelp, 11> kCheck{{
     {"Enter", "Enter", "Shows where to change it", "Zeigt, wo sich das ändern lässt", nullptr, "editor"},
     {"Tab", "Tab", "To the next part, with Shift back", "Zum nächsten Teil, mit Umschalt zurück", nullptr, "editor"},
     {"F5", "F5", "Play it", "Spielen", nullptr, "editor"},
+    {"F8", "F8", "To the next line, round the end", "Zur nächsten Zeile, reihum", nullptr, "editor"},
     {"Ctrl + Z / Y", "Strg + Z / Y", "Undo / do it again", "Rückgängig / wieder tun", nullptr, "editor"},
     {"Ctrl and + / -", "Strg und + / -", "Everything larger / smaller", "Alles größer / kleiner", nullptr, "editor"},
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},

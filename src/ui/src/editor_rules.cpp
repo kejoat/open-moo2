@@ -1129,7 +1129,6 @@ void MapRulesScreen::move_line(int by) {
     }
 }
 
-// What the line at the bottom speaks of is chosen.
 // The place of the point that is told: a goal or an event of this map, else on the page that can change it.
 Transition MapRulesScreen::show_point(bool here) {
     const std::vector<Point> all = points();
@@ -1311,7 +1310,7 @@ Transition MapRulesScreen::press(int id) {
         case kShowMe:
             return show_point(false);
         case chart_spot::kListAll:
-            place_->check.from = EditorPage::rules;
+            open_check(*desk_, EditorPage::rules);
             return change_screen(EditorPage::check);
         case kRemoveTask:
             if (const Rule* rule = chosen()) {

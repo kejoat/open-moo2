@@ -123,7 +123,9 @@ void EditorScreen::draw_console_status(NativePainter& painter, const Places& at)
     status_spots(buttons);
     std::int32_t right = at.status.x + at.status.w - 8;
     for (const Spot& s : buttons) {
-        right = std::min(right, s.rect.x - 8);
+        if (s.rect.y >= at.status.y) {  // in a small window one of them stands beside the tabs
+            right = std::min(right, s.rect.x - 8);
+        }
     }
     const Kind kind = work().advice().kind;
     const bool trouble = work().lamp() == Lamp::outside || work().lamp() == Lamp::not_saved;
@@ -145,7 +147,8 @@ void EditorScreen::draw_console_status(NativePainter& painter, const Places& at)
     painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4}, lamp, TextPlace::right);
     const std::int32_t beside =
         at.tabs.empty() ? at.goals.x + 8 + painter.width(kHeading, say({"What is there to do?", "Was ist zu tun?"}))
-                        : at.tabs.back().x + at.tabs.back().w;
+        : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w
+                                      : at.tabs.back().x + at.tabs.back().w;
     heard(painter, kSaved, lamp, at.saved.x - beside - 6);
 }
 
