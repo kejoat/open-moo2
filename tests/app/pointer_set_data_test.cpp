@@ -23,6 +23,7 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -98,7 +99,7 @@ public:
     // Loads the saved game `file`, saves it on the map and loads it again as `script` says. How often the clock has
     // come at the pointer, and its last picture.
     std::pair<std::int64_t, int> read_again(const std::string& name, app::PointerStyle pointer, const fs::path& file,
-                                            const std::string& script) {
+                                            const std::string& script, const std::string& settings = {}, int slow = 0) {
         const fs::path folder = root_ / name;
         fs::create_directories(folder / "saves");
         fs::create_directories(folder / "pictures" / "pointers");
@@ -107,6 +108,11 @@ public:
         std::ofstream(folder / "script.txt", std::ios::binary) << script;
         app::Options o = options(folder);
         o.pointer = pointer;
+        o.test_slow_turn = slow;
+        if (!settings.empty()) {
+            std::ofstream(folder / "settings.ini", std::ios::binary) << settings;
+            o.settings_file = content::to_utf8(folder / "settings.ini");
+        }
         o.load = content::to_utf8(folder / "saves" / file.filename());
         REQUIRE(app::run(o) == 0);
         return {app::clocks_shown(), app::clock_picture()};
@@ -220,4 +226,19 @@ TEST_CASE("pointer sets: the waiting pointer while a game is read, also out of a
     CHECK(runs.read_again("own-battle", own, found->save, in_battle) == std::pair<std::int64_t, int>{1, 15});
     CHECK(runs.read_again("system-battle", app::PointerStyle::system, found->save, in_battle) ==
           std::pair<std::int64_t, int>{0, 0});
+    // The game's own pointer in twice its size: the clock of a battle stays at the mouse, though the question over the
+    // battle has closed, and also when the battle itself has and the rest of the turn takes long (#2506).
+    const auto original = app::PointerStyle::original;
+    const std::string twice = "pointer_size = 200\n";
+    CHECK(runs.read_again("original-battle", original, found->save, in_battle, twice) ==
+          std::pair<std::int64_t, int>{1, 15});
+    CHECK(app::clock_hot() == ui::kBattlePointerHot);
+    std::string to_the_end = start +
+                             "at 70 key t\nat 310 key enter\nat 510 key enter\nat 710 key enter\nat 910 key enter\n"
+                             "at 1160 key a\n";
+    for (int tick = 1500; tick < 4500; tick += 100) {
+        to_the_end += "at " + std::to_string(tick) + " key enter\n";
+    }
+    CHECK(runs.read_again("original-battle-over", original, found->save, to_the_end, twice, 700).second >= 15);
+    CHECK(app::clock_hot() == ui::kBattlePointerHot);
 }

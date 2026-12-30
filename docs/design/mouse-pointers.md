@@ -19,6 +19,7 @@ A file from before knows only the first three words, and they mean the same as t
 choice beside its name, half as large and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
 
 `pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
+They stand still as well while "Calm pictures" or "Epilepsy friendly" is on ([`accessibility.md`](accessibility.md)), whatever `pointer_moves` says.
 
 ## The kinds
 
