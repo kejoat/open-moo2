@@ -482,7 +482,7 @@ TEST_CASE(
         const auto german =
             std::ranges::find(changed.files, "text/de.json", &std::pair<std::string, std::string>::first);
         REQUIRE(german != changed.files.end());
-        german->second = with(german->second, "{\n", "{\n  " + std::string{line} + ",\n");
+        german->second = with(german->second, "{", "{\n  " + std::string{line} + ",");
         const auto package = open_package(changed);
         REQUIRE(package);
         return sentences_of((*package)->warnings);
