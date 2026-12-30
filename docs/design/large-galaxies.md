@@ -433,7 +433,8 @@ Other programs ran on the PC at the same time, so these times only serve to comp
 With the rule every planet has a colony record. A large game without it, or one from before, can still run out of them. YES to the question of a
 ship or base that wants to settle did nothing then, and the windows behind it did not come. Now the player reads that the galaxy holds at most 250
 colonies and outposts and that the ship waits; the order `ReadReport` "no room" keeps the star quiet for this turn, so the windows go on and new ships
-leave for their gathering stars; the next turn asks again. The button of the fleet panel and the planets list say the same. Classic says
+leave for their gathering stars; the next turn asks again. A second base in the list of that colony waits behind the first (#2474,
+[`rule-options.md`](rule-options.md) `opt.colony.repeat_settlement_base`). The button of the fleet panel and the planets list say the same. Classic says
 nothing, as before.
 
 ### Checked
