@@ -78,6 +78,9 @@ Routine 0x1171AB (*static*, the pictures *verified*):
   so a usual click over a film leaves the next box open. **A quick double click does, too** (*verified* 2026-12-30, a film of invaders and the offer of a leader, HIRE under the pointer, nothing read from the memory
   meanwhile): with 0.12, 0.18 or 0.25 s from press to press, each held for 0.06 s, the offer stays; with 0.32, 0.40, 0.50 and 0.60 s the second click hires, and so does one after 0.25 s that is held for 0.20 s. So
   what is over before the window stands is lost, and that is about 0.31 to 0.38 s after the first press. (Once, with the memory read all the time, a second click after 0.18 s hired.) Classic takes a third of a second.
+  **With the right button** (*verified* the same day, the help of HIRE as the sign): the window stands sooner after a film that the right button has ended, 0.18 to 0.24 s after the press: a second click with either
+  button does nothing after 0.12 s (tried with the right one) and counts after 0.18 s. After a film ended with the left button a right click does nothing after 0.18 s and counts after 0.25 s, near the limit, where Classic still
+  drops it. One right click does nothing when it is short (0.06 s) and counts when it is held (0.8 s). Classic takes 0.2 s there.
   Not looked at: the report of a scrapping; the last
   words of an audience (Classic treats them like a reply, *hypothesis*).
 - **Alt, Shift or Ctrl alone is no key**: pressed twice each during the opening film they do not end it, a letter does (*verified* 2026-12-27, English
@@ -98,7 +101,7 @@ information screen and the build screen, in a gap each; the colonies list as the
 |---|---|
 | Map | the buttons, the five value boxes, the map 22,22 to 527,421; with a star's box or the fleet panel open the same and the box |
 | Planets list | the buttons, SEND, the rows 18 to 414, the bar, 6x6 at each star of the small map |
-| Information | RETURN, the five pages, the buttons and lines of the page |
+| Information | RETURN, the five pages, the buttons and lines of the page, an arrow while there is a page that way; on the page of the races only RETURN and the five pages, its traits are no fields |
 | Build screen | the buttons, the lines of both lists, the seven places of the queue |
 | Tax rate; question | ACCEPT and the six rates; YES and NO |
 
@@ -139,7 +142,7 @@ M = seen in the original while the button was held, slid off and slid on; R = fo
 | Ground combat | press and release count while the fight runs, then the release | M 2026-12-27 | "ground screen: Classic's fight hears the press, its end the release" |
 | News | release of a press that was seen | M | "news: Classic turns the page when the button is let go" |
 | Research scene; films | press, either button | M | "science scene: a press goes on in Classic, not the release"; "films: a press ends them in Classic, too, not the release" |
-| Window after a film | a usual click over the film does nothing there, nor a quick second one; a button held on over a third of a second counts there when it is let go | M (offer of a leader, audience; the second click with the offer, 2026-12-30) | "film and box: the click that ends the film leaves the box open", "film and box: a quick second click does not reach the box in Classic" |
+| Window after a film | a usual click over the film does nothing there, nor a quick second one; a button held on over a third of a second counts there when it is let go | M (offer of a leader, audience; the second click with the offer, 2026-12-30) | "film and box: the click that ends the film leaves the box open", "film and box: a quick second click does not reach the box in Classic", "film and box: the right button that ends the film in Classic" |
 | Any window: a key with the button held | waits over a field, counts at once beside the fields | M | "screen stack: Classic's keys wait ..." (three tests), "galaxy map: Classic's keys do not wait on the frame" |
 | Box after the film of the Guardian | a notice after a film: as the two rows say | R | the same; "film and box: the right button closes the box in Classic only" |
 | Landing scene | release, either button | R (0xB9802) | "landing scene: Classic ends it when the button is let go" |

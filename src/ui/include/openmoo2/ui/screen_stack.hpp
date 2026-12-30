@@ -329,10 +329,14 @@ private:
     // window stands 0.3 to 0.5 s after the press; seen 2026-12-29, docs/re/input-fields.md, #2437).
     std::optional<std::int64_t> scene_press_{};
     static constexpr std::int64_t kSceneEndTicks = 20;
+    // After a press of the right button that window stands sooner, 0.18 to 0.24 s later (seen 2026-12-30, #2437).
+    static constexpr std::int64_t kSceneEndTicksRight = 12;
     void take_scene_press();
     // The tick of the press that ended the last film or scene. Another press before the window stands counts only when
     // it is held until then: a quick double click leaves the next window alone (seen 2026-12-30, #2437).
     std::optional<std::int64_t> scene_end_{};
+    std::int64_t scene_wait_ = kSceneEndTicks;  // how long after it the window stands
+    bool early_right_ = false;                  // the right button went down before that and is still held
     [[nodiscard]] bool scene_just_ended() const;
     void hold_here();  // the button held now counts in the top window, where it is let go
     // Classic: a key waits while the left button is held over a field; the click comes first, then the keys in their
