@@ -143,6 +143,37 @@ TEST_CASE("save+sidecar: a stale sidecar is ignored with a warning", "[save][sid
     CHECK(loaded->warnings[0].find("Classic") != std::string::npos);
 }
 
+TEST_CASE("save+sidecar: it is told that the numbers of mods are gone with the file (#2535)", "[save][sidecar]") {
+    for (const bool damaged : {false, true}) {
+        for (const bool numbers : {false, true}) {
+            CAPTURE(damaged, numbers);
+            const fs::path dir = test::unique_root("openmoo2-sidecar-numbers"), file = dir / "SAVE1.GAM";
+            fs::create_directories(dir);
+            SaveFile s = original_save();
+            Sidecar settings = modern_settings();
+            if (numbers) {
+                settings.rule_changes = RuleChangeLines{{"council.interval 0 0 20"}};
+            }
+            REQUIRE(write_save_with_sidecar(file, s, settings).empty());
+            CHECK_FALSE(load_save_with_sidecar(file)->mod_numbers_lost);
+            if (damaged) {
+                std::ifstream in(sidecar_path(file), std::ios::binary);
+                std::string text{std::istreambuf_iterator<char>(in), {}};
+                in.close();
+                REQUIRE((text.find("\nrule ") != std::string::npos) == numbers);
+                write_text(sidecar_path(file), text + "rubbish without an end");
+            } else {
+                s.header.description = "changed";  // the original saved over it
+                REQUIRE(write_original_save_file(file, s).has_value());
+            }
+            const auto loaded = load_save_with_sidecar(file);
+            REQUIRE(loaded.has_value());
+            CHECK(loaded->settings_lost);
+            CHECK(loaded->mod_numbers_lost == numbers);
+        }
+    }
+}
+
 TEST_CASE("save+sidecar: a broken sidecar never loses the save", "[save][sidecar]") {
     const fs::path dir = test::unique_root("openmoo2-sidecar-broken");
     fs::create_directories(dir);

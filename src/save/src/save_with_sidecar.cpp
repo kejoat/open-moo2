@@ -360,6 +360,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     }
     if (!sidecar) {
         out.settings_lost = !companion || !*companion || may_name_rules(**companion);
+        out.mod_numbers_lost = companion && *companion && (**companion).find("\nrule ") != std::string::npos;
         out.warnings.push_back(std::format("ignoring the sidecar, loading as Classic: {}", sidecar.error().message));
         OPENMOO2_LOG_DEBUG("save", "'{}' loaded as Classic: the sidecar is unreadable ({})", log::path_str(path),
                            to_string(sidecar.error().code));
@@ -368,6 +369,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     out.match = match_sidecar(*sidecar, bytes);
     if (out.match == SidecarMatch::stale) {
         out.settings_lost = !(*sidecar)->options.empty();
+        out.mod_numbers_lost = !(*sidecar)->rule_changes.empty();
         out.warnings.push_back(std::format(
             "{}: the sidecar does not belong to this save (the save changed after it was written); ignoring it, "
             "loading as Classic",

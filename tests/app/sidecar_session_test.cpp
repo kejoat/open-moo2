@@ -282,6 +282,35 @@ TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ig
     CHECK(stale.rules_notice[0].empty());  // it held no bug fixes, so nothing is missing
 }
 
+TEST_CASE("app: the Remake says that the numbers of a game's mods are gone, Classic has none (#2535)",
+          "[app][sidecar][mods]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool numbers : {false, true}) {
+            INFO((mode == save::SidecarMode::classic ? "Classic" : "Remake") << ", numbers " << numbers);
+            Fixture f = make_fixture("openmoo2-app-numbers-lost");
+            save::Sidecar settings;
+            settings.remake_version = "0.1.0";
+            settings.rules_hash = std::string(64, 'c');
+            settings.mode = save::SidecarMode::modern;
+            settings.options = {"fix.popup.colony_ship_count"};
+            if (numbers) {
+                settings.rule_changes = RuleChangeLines{{"council.interval 0 0 20"}};
+            }
+            REQUIRE(save::write_save_with_sidecar(f.save_path, f.save, settings).empty());
+            f.save.header.description = "changed";  // the original has saved the export since
+            REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+            app::Session s = session_with_rules(mode);
+            s.game_mode = mode;
+            s.program_mode = mode;
+            REQUIRE(app::open_galaxy_map(f.options, s));
+            const bool told = numbers && mode == save::SidecarMode::modern;
+            CHECK_FALSE(s.rules_notice[0].empty());
+            CHECK((s.rules_notice[0].find("The numbers its mods had changed are gone") != std::string::npos) == told);
+            CHECK((s.rules_notice[1].find("Zahlen, die seine Mods geändert hatten") != std::string::npos) == told);
+        }
+    }
+}
+
 TEST_CASE("app: when the chosen rules of a game are missing the program says so, once (#992, #1181)",
           "[app][sidecar][classic]") {
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {

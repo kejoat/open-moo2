@@ -1167,7 +1167,8 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     // Remake says so over the window that asks for them once more, Classic over the map (#1181): its game goes on
     // without the bug fixes.
     const bool remake_run = session.program_is_remake();
-    const bool choice_lost = save_read->settings_lost && remake_run;
+    const bool numbers_lost = save_read->mod_numbers_lost && remake_run;  // Classic plays with none anyway
+    const bool choice_lost = (save_read->settings_lost && remake_run) || numbers_lost;
     if (save_read->settings_lost && !remake_run) {
         if (save_read->match == save::SidecarMatch::stale) {
             rules_notice = {
@@ -1191,6 +1192,11 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
             "program has saved the game since. Please choose them once more.",
             "Die Regeln, die du für dieses Spiel gewählt hattest, fehlen: Ihre Datei neben dem Spielstand ist "
             "beschädigt, oder ein anderes Programm hat das Spiel seitdem gespeichert. Bitte wähle sie noch einmal."};
+        if (numbers_lost) {  // that window has none of them, and mods count only for new games
+            rules_notice[0] += " The numbers its mods had changed are gone, too; they cannot be chosen again.";
+            rules_notice[1] +=
+                " Auch die Zahlen, die seine Mods geändert hatten, sind weg; man kann sie nicht wieder wählen.";
+        }
     }
     // Of the file, before any fix-up and before the session takes the campaign over.
     const save::Sidecar* const read_sidecar = save_read->sidecar ? &*save_read->sidecar : nullptr;
@@ -1346,7 +1352,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         }
     }
     session.forget_game();
-    if (save_read->settings_lost || switches_added ||
+    if (save_read->settings_lost || numbers_lost || switches_added ||
         (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second)) {
         session.rules_notice = std::move(rules_notice);
     }
