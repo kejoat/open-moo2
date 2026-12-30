@@ -351,6 +351,17 @@ TEST_CASE("comfort settings: the technology tree goes round only when the player
     CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.tree_round);
 }
 
+TEST_CASE(
+    "comfort settings: the pictures of the encyclopedia stand still only when the player says so, never in Classic "
+    "(#2471)",
+    "[core][settings][comforts]") {
+    CHECK_FALSE(default_comfort_settings().comforts.book_still);
+    const ComfortParse on = parse_comfort_settings("encyclopedia_still = true\n");
+    CHECK(on.warnings.empty());
+    CHECK(effective_comfort_settings(on.settings, false).comforts.book_still);
+    CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.book_still);
+}
+
 TEST_CASE("comfort settings: the encyclopedia hides future technology at first and nothing in Classic (#2418)",
           "[core][settings][comforts]") {
     CHECK(default_comfort_settings().comforts.book_hide == BookHide::future);

@@ -432,11 +432,24 @@ void EncyclopediaScreen::set_turning(TurningSource source, std::function<bool()>
     find_turning();
 }
 
+bool EncyclopediaScreen::pictures_move() const {
+    return turning_source_ && !access_look().calm && (!moves_ || moves_());
+}
+
+// The player has switched the motion on or off since the last look.
+void EncyclopediaScreen::look_at_motion() {
+    if (moving_ != pictures_move()) {
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the pictures {}", moving_ ? "stand still now" : "may turn now");
+        find_turning();
+    }
+}
+
 // Only the open page has its frames in memory; it begins with the first one.
 void EncyclopediaScreen::find_turning() {
     const int app = page_ ? book_->pages[*page_].turns : 0;
-    turning_ = app > 0 && turning_source_ ? turning_source_(app) : nullptr;
-    frame_ = 0;
+    moving_ = pictures_move();
+    turning_ = app > 0 && moving_ ? turning_source_(app) : nullptr;
+    step_ = 0;
     stale_ = true;
 }
 
@@ -444,8 +457,7 @@ std::optional<std::size_t> EncyclopediaScreen::turning_frame() const {
     if (!turning_ || turning_->frames.empty()) {
         return std::nullopt;
     }
-    const bool still = access_look().calm || (moves_ && !moves_());
-    return still ? std::min(kStillFrame, turning_->frames.size() - 1) : frame_;
+    return turning_->frame_at(step_);
 }
 
 // Shows a page from its top and marks it in the list.
@@ -511,7 +523,7 @@ void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
 // Only the top screen ticks, so the flag reaches this window when the tree above has closed.
 Transition EncyclopediaScreen::tick() {
     if (turning_ && !turning_->frames.empty() && clock_.tick()) {
-        frame_ = (frame_ + 1) % turning_->frames.size();
+        step_ = (step_ + 1) % turning_->round();
     }
     if (over_tree_ || !*closing_) {
         return Transition::stay();
@@ -795,6 +807,7 @@ std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const n
 Transition EncyclopediaScreen::handle(const InputEvent& e) {
     look_at_language();
     look_at_hides();
+    look_at_motion();
     if (e.type == InputEvent::Type::key_down) {
         by_pointer_ = false;
         return key(e);
@@ -1199,6 +1212,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     look_at_language();
     look_at_hides();
+    look_at_motion();
     const MetalArt& art = *art_;
     surface.clear_clip();
     surface.set_palette(art.palette);
