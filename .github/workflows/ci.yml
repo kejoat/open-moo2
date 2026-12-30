@@ -8,12 +8,24 @@ on:
   push:
     branches: [main]
     # Owner rule (2026-12-16, a4 #381): pushes that change only documentation or the website start no run at all
-    # (mixed pushes still do; integration batches are dispatched manually and always run).
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "website/**"
-      - ".github/FUNDING.yml"
+    # (mixed pushes still do; integration batches are dispatched manually and always run). The last pattern that fits a file decides.
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "!website/**"
+      - "!.github/FUNDING.yml"
+      # Documents that tests of the game read are no pure documents (#2508): scripts/ci/tested_documents.txt, the same lines here.
+      - "docs/campaign-first.de.md"
+      - "docs/campaign-first.md"
+      - "docs/configuration.md"
+      - "docs/design/campaign-format/**"
+      - "docs/design/held-files.md"
+      - "docs/design/rule-options.md"
+      - "docs/design/scripting.md"
+      - "docs/modding/**"
+      - "docs/tools/**"
+      - "examples/mods/**"
   workflow_dispatch:
 
 concurrency:
@@ -58,8 +70,8 @@ jobs:
           if [ "$DUP" = true ]; then
             code=false
           elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            other="$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" | grep -v -E '(\.md$|^docs/)' || true)"
-            [ -z "$other" ] && code=false
+            # Documents that tests of the game read count as code (#2508), and so does everything when the script fails.
+            if python3 -I scripts/ci/documents.py "$BEFORE" "$GITHUB_SHA"; then code=false; fi
           fi
           echo "code changed: $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
