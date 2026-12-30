@@ -252,3 +252,23 @@ TEST_CASE("empire records: an opponent has the name of the other pages, in the l
     REQUIRE(shown->wars.size() == 1);
     CHECK(shown->wars[0].name == race);
 }
+
+TEST_CASE("empire records: the page counts no colonies of turns an older program played (#2485)", "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-gap");
+    REQUIRE(app::end_turn(*g).empty());
+    const auto whole = g->records;
+    REQUIRE_FALSE(whole->at(0).planets.empty());
+    // The page with a record noted so many turns ago, when the empire had none of its planets of now.
+    const auto founded = [&](int ago) {
+        auto some = std::make_shared<sim::EmpireRecords>(*whole);
+        some->at(0).planets.clear();
+        some->at(0).turns = {whole->at(0).turns.back()};
+        some->at(0).turns[0].turn -= ago;
+        g->records = some;
+        const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
+        REQUIRE(shown);
+        return shown->counts.front().value;
+    };
+    CHECK(founded(0) == std::to_string(whole->at(0).planets.size()));  // got in the turn that goes on
+    CHECK(founded(1) == "0");
+}
