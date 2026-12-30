@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "click_parts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -50,4 +51,23 @@ TEST_CASE("growing box: eleven steps, then the box takes its place", "[ui][setti
     ui::Transition end = screen.tick();
     REQUIRE(end.kind == ui::Transition::Kind::replace);
     CHECK(end.next->name() == "box");
+}
+
+TEST_CASE("growing box: Classic's keys wait for the box that grows (#2473)",
+          "[ui][settings-switches][classic][clicks]") {
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<test::Ground>());
+    test::mouse_part(stack, test::MouseType::mouse_down, {100, 100});
+    test::type_letters(stack, "c");
+    stack.push(std::make_unique<ui::GrowingBoxScreen>(render::Point{100, 100}, render::Rect{180, 148, 347, 273}, 1234,
+                                                      std::make_unique<Box>()));
+    test::mouse_part(stack, test::MouseType::mouse_up, {100, 100});
+    for (int k = 0; k <= ui::kGrowingSteps; ++k) {
+        CHECK(stack.top()->name() == "growing-box");
+        stack.tick();
+    }
+    CHECK(stack.top()->name() == "box");
+    stack.tick();
+    CHECK(stack.size() == 1);  // the box got the key, which closes it
 }

@@ -41,6 +41,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool disables_map() const noexcept override { return true; }  // no TURN picture while it grows
     Transition handle(const InputEvent& /*event*/) override { return Transition::stay(); }
+    [[nodiscard]] bool only_works() const override { return true; }  // Classic keeps a key for the box (#2473)
     Transition tick() override;
     void draw(Surface& surface) override { draw_growing_frame(surface, from_, box_, step_, seed_); }
     // The box without the rest of the growth; this screen is of no use afterwards.

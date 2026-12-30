@@ -620,6 +620,15 @@ void ScreenStack::pass_on(const InputEvent& event) {
             return;
         }
     }
+    // As a quick second click of the left button over a film (below): it counts only when it is held until the window
+    // after the film stands.
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && scene_just_ended()) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': a right click that comes too soon after a film",
+                           screens_.back()->name());
+        right_from_ = nullptr;
+        early_right_ = true;
+        return;
+    }
     if (help_ && e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && !dragging) {
         if (open_help(e.pos)) {
             return;
@@ -717,10 +726,12 @@ void ScreenStack::pass_on(const InputEvent& event) {
     }
     const Screen* const top = screens_.back().get();
     const bool typing = e.type == InputEvent::Type::key_down && top->takes_text();
+    const bool scene = original() && e.type == InputEvent::Type::mouse_down && !waits_everywhere();
     apply(screens_.back()->handle(e));
-    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left && scene_press_ && !finished() &&
-        waits_everywhere()) {
-        scene_end_ = scene_press_;  // this press has ended the film or scene
+    if (scene && !finished() && waits_everywhere()) {
+        scene_end_ = ticks_;  // this press has ended the film or scene
+        early_right_ = e.button == MouseButton::right;
+        scene_wait_ = early_right_ ? kSceneEndTicksRight : kSceneEndTicks;
     }
     // Remake: the wheel has moved what lies under a resting pointer.
     if (e.type == InputEvent::Type::mouse_wheel && !original() && !finished() && phase_ == Phase::none &&
@@ -1197,14 +1208,25 @@ bool ScreenStack::message_open() const {
 }
 
 bool ScreenStack::scene_just_ended() const {
-    return original() && scene_end_ && ticks_ - *scene_end_ < kSceneEndTicks && waits_everywhere();
+    return original() && scene_end_ && ticks_ - *scene_end_ < scene_wait_ && waits_everywhere();
 }
 
 void ScreenStack::take_scene_press() {
     if (!down_[static_cast<std::size_t>(MouseButton::left)]) {
         scene_press_.reset();  // let go during a fade
     }
-    if (!scene_press_ || !original() || ticks_ - *scene_press_ < kSceneEndTicks || !waits_everywhere()) {
+    early_right_ = early_right_ && original() && down_[static_cast<std::size_t>(MouseButton::right)];
+    if (early_right_ && !scene_just_ended() && waits_everywhere()) {  // still held: pressed for the window now
+        early_right_ = false;
+        InputEvent press;
+        press.type = InputEvent::Type::mouse_down;
+        press.button = MouseButton::right;
+        press.pos = raw_pointer_;
+        pass_on(press);
+        return;
+    }
+    const std::int64_t wait = scene_press_ == scene_end_ ? scene_wait_ : kSceneEndTicks;
+    if (!scene_press_ || !original() || ticks_ - *scene_press_ < wait || !waits_everywhere()) {
         return;
     }
     OPENMOO2_LOG_DEBUG("ui", "screen '{}': the button held since the scene before counts here",
@@ -1441,6 +1463,9 @@ void ScreenStack::tick() {
         return;
     }
     take_scene_press();
+    if (finished() || phase_ != Phase::none) {
+        return;
+    }
     tell_fresh();
     const std::uint64_t window = window_;
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
