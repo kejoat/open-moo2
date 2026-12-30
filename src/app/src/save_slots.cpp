@@ -726,6 +726,7 @@ std::string save_to_slot(Session& session, int number, std::string_view name, bo
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = name.empty() ? default_save_name(session) : std::string{name.substr(0, kNameLength)};
+    session.clock.count();
     std::string err = write_slot(session, session.save_dir, number, std::move(copy),
                                  confirmed ? SaveWriter::confirmed : SaveWriter::player);
     if (err.empty()) {
@@ -1518,6 +1519,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
                                                                      const fs::path& path, bool at_one_computer) {
     OPENMOO2_LOG_SCOPE("app::load_into_session", "file={}", log::path_str(path));
     RunningGame before(session);
+    if (session.before_load) {
+        session.before_load();
+    }
     session.stood_still = session.window_rests = true;  // what is pressed meanwhile is not meant for the loaded game
     // The start of the program with --load, on this session.
     Options load = options;

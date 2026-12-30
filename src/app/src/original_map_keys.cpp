@@ -83,6 +83,7 @@ ui::StarDistance star_distance(Session& session, std::size_t from, std::size_t t
 // F10: the game goes to the slot of the auto-save at once.
 ui::Transition save_at_once(Session& session) {
     OPENMOO2_LOG_DEBUG("app", "map key F10: save at once");
+    session.clock.count();
     if (const std::string error = write_auto_save(session); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "F10: {}", error);
         return map_notice(session, render::utf8_to_font_text(auto_not_saved_text(session)));
