@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/own_name.hpp"
 
 namespace openmoo2::mods {
 namespace {
@@ -387,6 +388,12 @@ NameList own_names(const std::vector<std::shared_ptr<const Mod>>& wish, const st
             if (const auto list = mod.names.find(l); list != mod.names.end()) {
                 for (const auto& [thing, name] : list->second) {
                     out.insert_or_assign(thing, name);
+                    // The word for several belongs to the name of one: without one here an older one is gone, too.
+                    const auto one = formats::named_thing(thing);
+                    const auto several = one ? formats::several_of(*one) : std::nullopt;
+                    if (several && !list->second.contains(several->written())) {
+                        out.erase(several->written());
+                    }
                 }
             }
         }

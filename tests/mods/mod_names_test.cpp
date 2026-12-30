@@ -147,3 +147,27 @@ TEST_CASE("mod names: the later mod names a thing, in the language of the data o
     CHECK(names({1, 0}, "de").at("building:7") == "Eins");
     CHECK(names({}, "en").empty());
 }
+
+TEST_CASE("mod names: the word for several comes from the same list as the name of one (#2490)", "[mods][names]") {
+    const auto mod = [](const std::string& id, const std::string& en, const std::string& de) {
+        auto files = mod_files(id, "");
+        files.emplace_back("names/en.json", en);
+        files.emplace_back("names/de.json", de);
+        return test::read_mod(files).mod;
+    };
+    const std::vector<std::shared_ptr<const mods::Mod>> all{
+        mod("test.one", R"({"weapon:3": "Ray", "weapons:3": "Rays", "hull:1": "Barge", "hulls:1": "Barges"})",
+            R"({"weapon:3": "Strahl"})"),
+        mod("test.two", R"({"weapon:3": "Beam"})", "{}")};
+    // A lower mod that names only one weapon: several of them are not called as the upper one has it.
+    const mods::NameList both = mods::own_names(all, {0, 1}, "en");
+    CHECK(both.at("weapon:3") == "Beam");
+    CHECK_FALSE(both.contains("weapons:3"));
+    CHECK(both.at("hulls:1") == "Barges");
+    // The same in one mod, whose German list has no word for several.
+    const mods::NameList german = mods::own_names(all, {0}, "de");
+    CHECK(german.at("weapon:3") == "Strahl");
+    CHECK_FALSE(german.contains("weapons:3"));
+    CHECK(mods::own_names(all, {0}, "en").at("weapons:3") == "Rays");
+    CHECK(mods::own_names(all, {1, 0}, "en").at("weapons:3") == "Rays");
+}
