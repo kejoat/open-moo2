@@ -260,6 +260,7 @@ pictures of the 70 Hz screen (0.29 s), as everywhere ([`new-game.md`](new-game.m
 | kind of game -> options; -> its list of saves | fades out | 0.4 s | at once | 40 |
 | options -> race; box -> race of the next human | fades out | 0.1 s | fades in | 40 |
 | race -> ruler's name -> banner; box -> question | stays | - | at once | 40, 41 |
+| race <-> its pictures (custom), back with Escape too | stays | - | at once (*verified* 2026-12-30, #2640: one step, no dark picture; Escape on the race screen fades) | 40 for the click |
 | banner -> box; list of saves -> kind of game | fades out | 0.1 s | fades in | 41, 40 |
 | question -> galaxy -> choice of the next player | fades out | the galaxy is made (1.5 s) | at once | 41 |
 | TURN -> choice of the next player | fades out | about 1 s, only the pointer | at once | 40 |

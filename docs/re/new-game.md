@@ -187,7 +187,7 @@ banner is chosen (0x5A9BA). In the sentence food of half a unit less reads "0", 
 home is missing (static); `fix.ui.last_race_text`. Several humans get the button too, and it asks nobody whether the picture is taken: a second person can take
 the race of the first one, change its picks, and both play with their own picks (*verified* 2026-12-25, hot seat: both race 5, different pick bytes; only a network game refuses, 0x5C510, read; #1046);
 `fix.ui.no_last_race_button_multiplayer`. **Escape** goes back a step, also for one human (custom race screen to the race
-selection, race selection to the options: seen 2026-12-24; picture choice to the race selection: read, 0x5C510). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
+selection, race selection to the options: seen 2026-12-24; picture choice to the race selection: read, 0x5C510, and seen 2026-12-30 with several people, without a fade, #2640). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
 label (0x5CAF8; seen). **Escape in the ruler's name box after a sheet goes back to the sheet**, with every pick and the points left as they were (*verified* 2026-12-25, #1109, 1.31 English: one weakness and one ability changed, accept, Escape; the pages are equal and so are the bytes of the
 picks, 0x193694, and of the points, 0x193766); after a premade race it goes to the race selection; from the banner page it goes to the name box, which proposes a new name. The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; Escape goes back a step in both modes (#900, #1109, #1178).
 
