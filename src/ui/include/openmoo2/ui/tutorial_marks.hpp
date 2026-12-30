@@ -44,6 +44,9 @@ struct TutorialMark {
     // What gets brighter, when that is not all of `place` (the people without the lines between their rows).
     std::vector<render::Rect> parts{};
     bool on_boxes = false;
+    // Of a star on the map: where its ring may be seen (the map without its frame), and the boxes that lie over it.
+    std::optional<render::Rect> ring_in{};
+    std::vector<render::Rect> ring_out{};
 };
 
 // The corner brackets of the star box: one picture a brightness, the strongest first; -1 or the step of the ramp.
@@ -59,9 +62,11 @@ inline constexpr std::uint32_t kMarkPeriod = 156;  // screen ticks from bright t
 [[nodiscard]] std::int32_t mark_level(std::uint32_t tick) noexcept;
 
 // With "calm pictures" the map does not move to a star and the star does not blink (#1010): a steady ring of light
-// round the mark at `place` says where it is (#2463). It lies behind the stars and the names. Nothing without that
-// switch.
-void draw_star_ring(NativePainter& painter, const render::Rect& place);
+// round the mark says where it is (#2463). It lies behind the stars, the names and the boxes over the map, and never on
+// the map's frame. Nothing without that switch, or without `ring_in`.
+void draw_star_ring(NativePainter& painter, const TutorialMark& mark);
+// All the ring round a mark at `place` can touch.
+[[nodiscard]] render::Rect star_ring_area(const render::Rect& place) noexcept;
 
 // Draws the mark over the finished picture. `art` null: without brackets.
 void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, const TutorialMark& mark,
