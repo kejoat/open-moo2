@@ -82,8 +82,10 @@ struct Room {
     }
     Millis now = 100'000;
     bad_line::Connector wire{now, {}, 1};
-    std::string from = "home";  // where the next one comes from
-    WordHost host{wire, [this] { return now; }, [this](const Connection&) { return from; }};
+    std::string from = "home";  // where the next one comes from; "*" = each from another address
+    int others = 0;
+    WordHost host{wire, [this] { return now; },
+                  [this](const Connection&) { return from == "*" ? "other " + std::to_string(++others) : from; }};
     WordGuest guest{wire, [this] { return now; }};
     std::vector<Line> in{}, out{};
 };
@@ -410,12 +412,11 @@ TEST_CASE("a stream of strangers does not push out a guest who is proving himsel
     Room room;
     const std::string word = room.host.offer(1);
     std::vector<Line> strangers;
-    int count = 0;
     const auto rounds = [&](Connection& line, int each) {
         const std::size_t before = room.in.size();
+        room.from = "*";
         for (int n = 0; n < 12 && room.in.size() == before; ++n) {
             for (int k = 0; k < each; ++k) {
-                room.from = "stranger " + std::to_string(++count);
                 strangers.push_back(room.wire.connect(kPlace));
             }
             while (auto in = room.host.accept()) {
