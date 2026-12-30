@@ -2,35 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q156",
-			"when": "now",
-			"issue": 2498,
-			"title": "The new switch \"Epilepsy friendly\": what shall it change?",
-			"asked": "2026-12-30",
-			"about": "You asked for this switch. It is off at first, exists only in the Remake, and changes only what is drawn. The guideline for web pages (WCAG) allows at most 3 flashes a second over a larger part of the picture. We measured films, scenes, talks, ground fights and battles against it. Three things go over it. 1: the shield of a large planet while ships fire at it, up to 4 times a second, 8 with the animation speed \"Faster\". 2: the burning web round caught ships, when several large ships hang in it, 7 times a second and more. 3: the game menu that slides in and out, but only when you close and open it again within about a second. The ten films, the council, audience, news, invaders, science room and ground fights stay under it. Two of the three are in battles. Until now battles look as in the original, even with \"Calm pictures\", so we ask first. In every choice the switch also does what \"Calm pictures\" does, and its text promises no medical safety. With the switch off nothing changes.",
-			"pictures": [
-				{ "title": "1. Shield of a planet under fire", "note": "Three moments, one after the other, within a sixth of a second. Pictures of the running program; the row \"with the switch\" is put together from them, because the switch is not built yet.", "images": [
-					{ "file": "q156-1.webp", "label": "As it is: the light jumps", "alt": "Three pictures of a planet; the bright spot of its shield has another shape and strength in each", "width": 762, "height": 200 },
-					{ "file": "q156-2.webp", "label": "With the switch (A, C): it shines steadily and weaker", "alt": "Three equal pictures of the planet with a weaker, steady shield", "width": 762, "height": 200 }
-				] },
-				{ "title": "2. Burning web round caught ships", "note": "Three moments within a sixth of a second, in a test battle with many large ships.", "images": [
-					{ "file": "q156-3.webp", "label": "As it is: the flames change all the time", "alt": "Three pictures of four burning balls; the flames differ in each", "width": 732, "height": 180 },
-					{ "file": "q156-4.webp", "label": "With the switch (A, C): the flames stand still", "alt": "Three equal pictures of four burning balls", "width": 732, "height": 180 }
-				] },
-				{ "title": "3. The game menu closes", "note": "Three moments within a fifth of a second.", "images": [
-					{ "file": "q156-5.webp", "label": "As it is: the menu slides out", "alt": "The game menu over the star map, moving up out of the picture", "width": 972, "height": 240 },
-					{ "file": "q156-6.webp", "label": "With the switch (A, B, C): it is gone at once", "alt": "The game menu, then twice the star map without it", "width": 972, "height": 240 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "All three places", "means": "Shield and web stand still while they last, and the menu comes and goes at once. Damage, sounds and the length of a battle stay the same. The films stay as they are, because they are under the limit." },
-				{ "key": "B", "name": "Only the menu, battles as they are", "means": "Battles only get the weaker flashes of \"Calm pictures\". The burning web stays over the limit, so the text of the switch must say that battles can still flash." },
-				{ "key": "C", "name": "All three, and the films small", "means": "As A, and the films are shown in their original size, not enlarged. Two of the ending films are under the limit but come close to it on a wide monitor. By a stricter measure for a large monitor seen from close by, they are just over it." }
-			],
-			"recommend": "A",
-			"why": "Then everything we measured is under the guideline's limit, and the switch does what its name says. Only players who switch it on see a difference."
-		},
-		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
@@ -51,6 +22,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S199", "issue": 2498, "date": "2026-12-30", "title": "The switch \"Epilepsy friendly\": shield and burning web a little weaker and slower", "decision": "With the switch on, the shield of a planet under fire and the burning web are dimmed a little, less than in the proposal, and their animation runs more slowly, so that nothing flickers. They do not stand still.", "effect": "Remake only, off at first; with the switch off nothing changes. The strength is chosen so that it stays under the guideline's limit. The game menu that is closed and opened again quickly was not commented on; the proposal for it is built with the same switch." },
 		{ "id": "S198", "issue": 2463, "date": "2026-12-30", "title": "Tutorial: the ring of light, and a version with it everywhere", "decision": "The ring stays for the star. In addition there is an option that shows the ring of light in the whole tutorial instead of the white corners: round for a star, an almost rectangular frame with rounded corners for everything else.", "effect": "Remake only, an option to switch on and off, off at first. It holds for the tutorial and for the guides of campaigns." },
 		{ "id": "S197", "issue": 2480, "date": "2026-12-30", "title": "CODEX beside RETURN in every window", "decision": "The button stands beside RETURN in all windows, 4:3 too, and its word has letters of the same size and width as RETURN.", "effect": "Remake only. On the one page of the 4:3 window where four small buttons are in the way, these make room; nothing is covered." },
 		{ "id": "S196", "issue": 2480, "date": "2026-12-30", "title": "CODEX stands beside RETURN on the Information screen", "decision": "The CODEX button stands beside RETURN on the Information screen.", "effect": "Remake only: in every window that is wider than 4:3 there is room for it on all pages, so it is built there. For windows of 4:3, where one page has its own buttons at this place, there is a question of its own." },

@@ -37,9 +37,3 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-1.webp | 1. Shield of a planet under fire: As it is: the light jumps, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-2.webp | 1. Shield of a planet under fire: With the switch (A, C): it shines steadily and weaker, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-3.webp | 2. Burning web round caught ships: As it is: the flames change all the time, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-4.webp | 2. Burning web round caught ships: With the switch (A, C): the flames stand still, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-5.webp | 3. The game menu closes: As it is: the menu slides out, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q156-6.webp | 3. The game menu closes: With the switch (A, B, C): it is gone at once, for question Q156 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
