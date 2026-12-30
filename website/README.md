@@ -81,6 +81,12 @@ The selector at the top right shows the last 24 hours (at first), one day, the l
 - **How far back:** commits, issues and builds since the first day; the share of finished tasks on an old day counts the issues that have the milestone 1.0 today. The steps of the builds since
   27 December (one step did everything before), pc1, pc2 and laptop since 26 December, waiting and building on our own machines since 29 December 2026.
 
+**AI agents (#2511):** a third file on the branch, `site-agents.json`, has the tasks, hours and first checks of the AI models that work on this project (committed copy:
+`day-stats-agents.json`). The daily task reads it once a day from the maintainer's agent program, for this project alone. A day is the 24 hours from 7:05 to 7:05;
+days without a reading (all before 30 December 2026) cannot be filled in later. Shown are the five models with the most tasks, the rest as "other". Accepted only: numbers, the four
+makers of `day-stats-rules.ts` and model names of small letters, digits, `.` and `-`; every other model counts as "other". No money, tokens, accounts, limits or titles.
+Signs: `src/lib/maker-signs.ts`, unchanged from Simple Icons (CC0); a new maker without a free sign gets its first letter, never a copy of its logo.
+
 ## Status pages (they update themselves, #635)
 
 "Remake status", the status card of the home page and "OpenMOO2 and orion2re" take their states from our own issues.

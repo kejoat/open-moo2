@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /*
- * The numbers of the last 24 hours, of a day or of a longer time on one screen (#2505, #2510): issues, git, machines, builds.
+ * The numbers of the last 24 hours, of a day or of a longer time on one screen (#2505, #2510): issues, git, machines, builds, AI agents (#2511).
  * Data: src/data/day-stats.ts; the look of every choice: src/lib/day-stats-view.ts. The build makes the last 24 hours; the selector stays hidden
  * without JavaScript. The other days are a file of this site (src/pages/day-stats-days.json.ts), read when a choice needs it.
  */
 import { langOf } from '../data/site';
-import { DAYS, STATS } from '../data/day-stats';
+import { AGENTS, DAYS, STATS } from '../data/day-stats';
 import { BASE } from '../lib/paths';
 import { html, pageDays, viewOfStats } from '../lib/day-stats-view';
 
 const lang = langOf(Astro.locals.starlightRoute.lang) === 'de' ? 'de' : 'en';
 const t = (en: string, de: string) => (lang === 'de' ? de : en);
-const view = viewOfStats(STATS, pageDays(DAYS, STATS), lang);
+const view = viewOfStats(STATS, pageDays(DAYS, STATS, AGENTS), AGENTS.last, lang);
 const newestDay = DAYS.days.at(-1)!.day;
 const text = (day: string, how: Intl.DateTimeFormatOptions) =>
 	new Intl.DateTimeFormat(lang === 'de' ? 'de-AT' : 'en-GB', { ...how, timeZone: 'UTC' }).format(Date.parse(`${day}T12:00:00Z`));
@@ -198,9 +198,23 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	.ds .ds-empty { color: var(--mo-muted); margin-bottom: 0.4rem; }
 	.ds .ds-key { display: flex; gap: 0.7rem; }
 	.ds .ds-top { margin-left: auto; }
+	/* the lowest row: two charts and the agents */
+	.ds .ds-low { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 0.6rem; }
+	.ds .ds-low .ds-trend { display: flex; flex-direction: column; }
+	.ds .ds-low ol { flex: 1; }
+	.ds .ds-agents table { table-layout: auto; border-spacing: 0; }
+	.ds .ds-agents :is(th, td) { font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
+	.ds .ds-agents h2 { margin-bottom: 0; }
+	.ds .ds-agents thead th { font-size: 0.7rem; }
+	.ds .ds-agents thead th:first-child { width: auto; }
+	.ds .ds-agents .ds-num, .ds .ds-agents .ds-num:last-child { width: auto; padding-left: 0.7rem; display: table-cell; }
+	.ds .ds-agents .ds-share { width: 40%; padding-left: 0.7rem; }
+	.ds .ds-share i { display: block; height: 0.5rem; min-width: 2px; width: var(--w); border-radius: 2px; background: var(--c1); }
+	.ds .ds-sign { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.4rem; vertical-align: -0.1rem; fill: currentColor; }
+	.ds .ds-letter { border: 1px solid var(--mo-line2); border-radius: 2px; font: 600 0.6rem/0.75rem var(--mo-fb); text-align: center; vertical-align: 0; }
 	.ds .ds-trend ol { display: flex; gap: 0.4rem; }
-	.ds .ds-trend li { flex: 1 1 0; min-width: 0; }
-	.ds .ds-cols { display: flex; gap: 2px; align-items: flex-end; justify-content: center; height: clamp(3.5rem, 11vh, 9rem); border-bottom: 1px solid var(--mo-line2); }
+	.ds .ds-trend li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+	.ds .ds-cols { flex: 1; display: flex; gap: 2px; align-items: flex-end; justify-content: center; min-height: clamp(3.5rem, 11vh, 9rem); border-bottom: 1px solid var(--mo-line2); }
 	.ds .ds-cols i { flex: 1 1 0; max-width: 1.4rem; border-radius: 3px 3px 0 0; }
 	.ds .ds-on .ds-cols { background: color-mix(in srgb, var(--mo-a1) 22%, transparent); border-bottom-color: var(--mo-a1); }
 	.ds .ds-on .ds-day { color: var(--mo-text); font-weight: 600; }
@@ -209,8 +223,12 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	.ds .c1 { background: var(--c1); } .ds .c2 { background: var(--c2); } .ds .c3 { background: var(--c3); } .ds .c4 { background: var(--c4); } .ds .c5 { background: var(--c5); }
 
 	@media (max-width: 1450px) { .ds thead .ds-thin { font-size: 0; } }
-	@media (max-width: 1100px) { .ds .ds-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-	@media (max-width: 900px) { .ds { grid-template-columns: minmax(0, 1fr); } }
+	/* too narrow for three boxes: the agents below the charts */
+	@media (max-width: 1250px) { .ds .ds-low { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds .ds-agents { grid-column: 1 / -1; } }
+	@media (min-width: 1181px) and (max-width: 1340px) { .ds .ds-tiles strong { font-size: 1.15rem; line-height: 1.5; } }
+	@media (max-width: 360px) { .ds .ds-agents .ds-share { display: none; } .ds .ds-agents :is(th, td), .ds .ds-agents thead th { font-size: 0.66rem; } .ds .ds-agents .ds-num, .ds .ds-agents .ds-num:last-child { padding-left: 0.3rem; } .ds .ds-agents thead td { display: none; } }
+	@media (max-width: 1180px) { .ds .ds-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+	@media (max-width: 900px) { .ds, .ds .ds-low { grid-template-columns: minmax(0, 1fr); } }
 	@media (max-width: 600px) {
 		.ds .ds-pick { position: static; grid-column: 1 / -1; }
 		.ds .ds-pick select { flex: 1; }

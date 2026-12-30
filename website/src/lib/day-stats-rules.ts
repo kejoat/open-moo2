@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// What the two files with numbers may hold, the last 24 hours (#2505) and every single day (#2510): numbers, times and the neutral machine names,
-// nothing else.
+// What the files with numbers may hold, the last 24 hours (#2505) and every single day (#2510): numbers, times and the neutral machine names,
+// nothing else. A third file has the AI agents (#2511): numbers, days, makers of a fixed list and well-formed names of models.
 // A part whose source did not answer is null and shown as a dash.
 type Num = number | null;
 type Kinds = { feature: number; bug: number; other: number };
@@ -37,6 +37,10 @@ export interface Day {
 	/** hours: 23, 24 or 25 values; null = only the average is published (always for pc1) or nothing was measured */
 	machines: { name: string; cpu: Num; hours: Num[] | null; memory: Num }[];
 }
+/** The work of one AI model; good of checked = accepted at the first check. */
+export interface Agent { provider: string; model: string; tasks: number; hours: number; good: number; checked: number }
+/** last: the 24 hours to the newest reading. A day is there only when it was read the morning after (7:05 to 7:05). */
+export interface AgentsFile { v: number; last: Agent[] | null; days: { day: string; rows: Agent[] }[] }
 export interface DaysFile { v: number; days: Day[] }
 
 const MACHINES = ['pc1', 'pc2', 'laptop', 'runner1', 'runner2', 'server'];
@@ -116,5 +120,37 @@ export function isDaysFile(v: unknown): v is DaysFile {
 			return steps !== undefined && (steps === null || fits(steps, STEPS!)) && fits(rest, s);
 		});
 		return parts && areMachines(d.machines, DAY_MACHINE) && (d.machines as Day['machines'])[0]!.hours === null;
+	});
+}
+
+const MAKERS = ['anthropic', 'openai', 'google', 'mistral'];
+const AGENT: Shape = { tasks: 'n', hours: 'n', good: 'n', checked: 'n' };
+
+/** True for a list of models: a maker of the list and a narrow name, or "other" for both; no model twice. */
+function areAgents(v: unknown): v is Agent[] {
+	if (!Array.isArray(v)) return false;
+	const names = new Set<unknown>();
+	return v.every((r: unknown) => {
+		if (typeof r !== 'object' || r === null) return false;
+		const { provider, model, ...rest } = r as Record<string, unknown>;
+		if (names.has(model)) return false;
+		names.add(model);
+		const known = MAKERS.includes(provider as string) && typeof model === 'string' && /^[a-z0-9][a-z0-9.-]{0,39}$/.test(model) && model !== 'other';
+		return (known || (provider === 'other' && model === 'other')) && fits(rest, AGENT) && (rest.good as number) <= (rest.checked as number);
+	});
+}
+
+/** True when the file of the agents holds only the known fields and names, its days in order. */
+export function isAgentsFile(v: unknown): v is AgentsFile {
+	if (typeof v !== 'object' || v === null) return false;
+	const f = v as Record<string, unknown>;
+	if (f.v !== 1 || Object.keys(f).length !== 3 || !(f.last === null || areAgents(f.last)) || !Array.isArray(f.days)) return false;
+	let before = '';
+	return f.days.every((x: unknown) => {
+		if (typeof x !== 'object' || x === null) return false;
+		const d = x as Record<string, unknown>;
+		if (Object.keys(d).length !== 2 || typeof d.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.day) || d.day <= before) return false;
+		before = d.day;
+		return areAgents(d.rows);
 	});
 }

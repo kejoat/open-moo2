@@ -61,6 +61,7 @@ signatures of all 374 packages, no package has an install script, publishers are
 | [IBM Plex Sans](https://github.com/IBM/plex) (`@fontsource-variable/ibm-plex-sans`) | 5.3.0 | body font, self-hosted | SIL OFL 1.1 |
 | [Fira Code](https://github.com/tonsky/FiraCode) (`@fontsource-variable/fira-code`) | 5.3.0 | code font, self-hosted | SIL OFL 1.1 |
 | [GoatCounter](https://github.com/arp242/goatcounter), only its counting script `count.js` | v5 (from release 2.7.0) | counting visits after a yes (#1897); no npm package, the unchanged file is `website/public/vendor/goatcounter-count.v5.js` | ISC, Copyright (c) Martin Tournoij: `website/public/licenses/goatcounter-ISC.txt` |
+| [Simple Icons](https://simpleicons.org/), only the paths of four signs | 16.42.0 | the makers of AI models on the statistics page (#2511), in `website/src/lib/maker-signs.ts`; no npm package; the marks belong to their owners | CC0 1.0: `website/public/licenses/simple-icons-CC0.txt` |
 | `@astrojs/check`, `typescript` | 0.9.12, 6.0.3 | type check (development only) | MIT, Apache-2.0 |
 
 The licence texts of the fonts and of GoatCounter's script are in `website/public/licenses/` and published with the site. Google's
