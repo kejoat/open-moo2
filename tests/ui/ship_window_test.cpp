@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "field_stack.hpp"
 #include "held_walk.hpp"
@@ -394,6 +395,81 @@ TEST_CASE("ship window: in the Remake the field behind the name stands in the wi
         const auto wide = name_columns("Olde", true, battle, 8);
         CHECK(wide.first == 307);
         CHECK(wide.second == (battle ? 336 : 335));
+    }
+}
+
+// The columns of each gap beside the dark fields for the ship, the bonuses and the officer or emblem, left to right.
+static std::vector<std::int32_t> gaps(const sim::ShipWindowView& view, bool centred) {
+    ui::Surface surface;
+    ui::draw_ship_window(surface, *art_with(5), view, std::nullopt, false, {}, centred);
+    std::vector<std::int32_t> out{0};
+    bool field = false;
+    for (std::int32_t x = 159; x <= 484; ++x) {
+        // This row has the window colour in all three fields, and the background's colour between them.
+        const bool dark = surface.pixels().at({x, 46 + 39}) == 0xC7;
+        if (!dark) {
+            if (field) {
+                out.push_back(0);
+            }
+            ++out.back();
+        }
+        field = dark;
+    }
+    return out;
+}
+
+TEST_CASE("ship window: in the Remake the four gaps beside the three dark fields are equal (#2593)",
+          "[ui][ship-window][classic]") {
+    for (const bool battle : {false, true}) {
+        CAPTURE(battle);
+        auto view = ship("Old");
+        view.battle = battle;
+        CHECK(gaps(view, false) == std::vector<std::int32_t>{10, 10, 16, 17});  // the original's
+        CHECK(gaps(view, true) == std::vector<std::int32_t>{10, 10, 10, 10});
+    }
+}
+
+TEST_CASE("ship window: in the Remake the officer or emblem stands in the middle of the wider field (#2593)",
+          "[ui][ship-window][classic]") {
+    struct Sign {
+        int officer;
+        bool battle;
+        std::int32_t first, last;  // the seen columns of a picture 73 wide
+        std::pair<std::int32_t, std::int32_t> classic, remake;
+    };
+    // The field reaches from x 389 to 474 in the Remake, from 395 to 467 in the original.
+    for (const Sign& s :
+         {Sign{3, false, 0, 72, {395, 467}, {395, 467}}, Sign{3, true, 0, 72, {394, 466}, {395, 467}},
+          Sign{-1, false, 4, 45, {409, 450}, {411, 452}}, Sign{-1, true, 4, 45, {409, 450}, {411, 452}}}) {
+        for (const bool centred : {false, true}) {
+            CAPTURE(s.officer, s.battle, centred);
+            auto art = std::make_shared<ui::ShipWindowArt>(*art_with(5));
+            auto view = ship("Old");
+            view.battle = s.battle;
+            view.officer_portrait = s.officer;
+            ui::Surface without;
+            ui::draw_ship_window(without, *art, view, std::nullopt, false, {}, centred);
+            // One row of the picture, in a colour of its own, 20 rows down.
+            const auto count = static_cast<std::uint32_t>(s.last - s.first + 1);
+            render::Sprite picture{.size = {73, 88}, .runs = {{20, 0, s.first, 0, count}}};
+            picture.bytes.assign(count, 0x33);
+            art->portrait = std::make_shared<const render::Sprite>(std::move(picture));
+            ui::Surface with;
+            // White, so that the greys of a battle are none of the window's colours.
+            formats::Vga6Palette palette = with.palette();
+            palette[0x33] = {63, 63, 63};
+            with.set_palette(palette);
+            ui::draw_ship_window(with, *art, view, std::nullopt, false, {}, centred);
+            std::pair<std::int32_t, std::int32_t> columns{640, -1};
+            for (std::int32_t y = 46 + 40; y < 46 + 62; ++y) {
+                for (std::int32_t x = 380; x < 485; ++x) {
+                    if (with.pixels().at({x, y}) != without.pixels().at({x, y})) {
+                        columns = {std::min(columns.first, x), std::max(columns.second, x)};
+                    }
+                }
+            }
+            CHECK(columns == (centred ? s.remake : s.classic));
+        }
     }
 }
 
