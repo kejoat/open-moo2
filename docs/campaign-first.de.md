@@ -410,7 +410,7 @@ seine ausführliche [Logdatei](logging.md), die du mit `--log-file campaign.log`
 ## Weiter
 
 - Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.de.md`](campaign-start-guide.de.md).
-- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (eigene Bilder, was man zur nächsten Karte mitnimmt).
+- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (eigene Bilder, Schiffe, die zur nächsten Karte mitkommen).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
 - Wenn Ziele und Ereignisse nicht reichen, kann ein Skript rechnen: [`modding/scripts.de.md`](modding/scripts.de.md).

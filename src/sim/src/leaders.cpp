@@ -10,6 +10,7 @@
 #include "economy_internal.hpp"
 #include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/kept16.hpp"
 
@@ -235,6 +236,9 @@ void Leaders::reset_experience(int lid) {
 void Leaders::release(int lid) {
     const int emp = employer(lid);
     OPENMOO2_LOG_DEBUG("sim", "leader {} is released by empire {}", lid, emp);
+    if (constexpr int kLastServing = 3; status(lid) >= 0 && status(lid) <= kLastServing) {
+        note_let_go(s_.players, emp, lid);  // a campaign (#2488)
+    }
     reset_experience(lid);
     const int k = kind(lid);
     const int asg = assigned(lid);
@@ -712,6 +716,59 @@ void Leaders::turn() {
     for (int p = 0; p < s_.num_players; ++p) {
         offer_roll(p);
     }
+}
+
+namespace {
+// Points of the 54 leader skills for the hire value (docs/re/leaders.md section 9; entries 2 and 3 depend on the kind).
+constexpr std::array<int, 54> kSkillPoints{2, 4, 3, 6, 1, 2, 3, 6, 2, 4, 2, 4, 3, 6, 3, 6, 3, 6,
+                                           2, 4, 4, 8, 1, 2, 3, 6, 2, 4, 1, 2, 1, 2, 2, 4, 3, 6,
+                                           2, 4, 3, 6, 1, 2, 4, 8, 3, 6, 2, 4, 2, 4, 2, 4, 3, 6};
+}  // namespace
+
+int leader_hire_value(const RecordTable& leaders, int record, const LeaderRules& rules, const ResearchRules& research) {
+    constexpr int kKind = 0x23, kCommon = 0x26, kSpecial = 0x2A, kGift = 0x2E;
+    const int kind = leaders.u8(record, kKind);
+    const std::uint32_t common = leaders.u32(record, kCommon);
+    const std::uint32_t special = leaders.u32(record, kSpecial);
+    int sum = 0;
+    for (std::size_t k = 0; k < kLeaderSkillCount; ++k) {
+        const auto& row = rules.skills[k];
+        const auto mask = static_cast<std::uint32_t>(row[1]);
+        const bool has = row[0] == 0
+                             ? (common & mask) != 0
+                             : ((row[0] == 1 && kind == 0) || (row[0] == 2 && kind == 1)) && (special & mask) != 0;
+        if (!has) {
+            continue;
+        }
+        int points = kSkillPoints[k];
+        if (k == 2 || k == 3) {
+            points = (k == 2 ? 3 : 6) / (kind == 0 ? 1 : 3);
+        }
+        sum += points;
+    }
+    for (int t = 0; t < 3; ++t) {
+        const int app = leaders.u8(record, kGift + t);
+        if (app == 0 || app >= kResearchApps) {
+            continue;
+        }
+        const int field = research.app_field[static_cast<std::size_t>(app)];
+        if (field < 0) {
+            sum = 1;  // quirk: a technology of no field sets the sum to 1 instead of adding 1
+            continue;
+        }
+        constexpr int kCheap = 1000, kDear = 5000;
+        const int cost = research.field_cost[static_cast<std::size_t>(field)];
+        sum += cost < kCheap ? 1 : (cost < kDear ? 3 : 4);
+    }
+    return sum;
+}
+
+std::array<std::uint32_t, 2> leader_skill_bits(const LeaderRules& rules) noexcept {
+    std::array<std::uint32_t, 2> out{};
+    for (std::size_t k = 0; k < kLeaderSkillCount; ++k) {
+        out[rules.skills[k][0] == 0 ? 0 : 1] |= static_cast<std::uint32_t>(rules.skills[k][1]);
+    }
+    return out;
 }
 
 }  // namespace openmoo2::sim
