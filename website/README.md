@@ -47,7 +47,7 @@ Deployment is automatic: `.github/workflows/pages.yml` builds on pull requests a
 | `src/styles/moo2.css`, `home.css` | the theme (tokens at the top of `moo2.css`, light and dark) and the home page |
 | `src/content/docs/`, `src/content/docs/de/` | English and German pages: same file names and folders |
 | `public/` | favicon (own drawing), the licences of fonts and GoatCounter's script (`licenses/`), that script (`vendor/`) |
-| `scripts/check-i18n.mjs` | fails if a page exists in only one language |
+| `scripts/check-i18n.mjs` | fails if a page exists in only one language, or if a German text says "eine Mod" (it is "der Mod") |
 | `scripts/fetch-issues.mjs`, `issue-source.mjs`, `check-plans.mjs`, `issues.test.mjs` | read our issues, check the tables of the status pages, tests |
 | `scripts/make_art.py` | `py -3 -I scripts/make_art.py` after changing a section title or the number of a section's pages past 5 (the build stops with that hint) |
 
@@ -131,6 +131,9 @@ Signs: `src/lib/maker-signs.ts`, unchanged from Simple Icons (CC0); a new maker 
   the page counts the rows itself (#887). Rows without an issue keep their written `state`. `fixes` = ids of the bug-fix
   register the line links to. Every English text of a row, an idea or a group (also `note` and `reason`) needs its German one in `de`;
   `check-plans.mjs` stops when one is missing (#713).
+- **Finished, but still written as open (#2522):** `check-plans.mjs` names such places and does not stop the build: a fault without an issue whose
+  repair is in the bug-fix register, ideas without an issue that nobody has looked at for 30 days (write the day into `checked` of the idea;
+  without it `reviewed` of the table counts), and closed issues behind "open:" in `docs/roadmap/README.md`. A row or idea with an issue needs none of this.
 
 ## Counting visits (#1897)
 
