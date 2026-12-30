@@ -198,7 +198,7 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "tree. "
      "Off: the information screen has Tech Review and Reference again.",
      "{encyclopedia}, CODEX oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
-     "Aus: Tech Review und Reference stehen wieder bei den Informationen."},
+     "Aus: Informationen hat wieder Tech Review und Reference."},
     {"encyclopedia_still", &ComfortFeatures::book_still, "Encyclopedia: still pictures", "Enzyklopädie: Bilder stehen",
      "The pictures of technologies stand still and do not turn. They also stand still while the animations are off or "
      "the "
