@@ -165,7 +165,9 @@ The audience is the one with a computer player ([`diplomacy-audience.md`](diplom
 human's race, and a line at the top names him by his number and ruler (font 4, centred on x 320, y 10, in his colour). After a proposal **the scene
 changes sides**: the picture fades out, the first human's ambassador appears, and the second human answers at once at the same computer: accept, reject, or,
 when the **proposer** can give a system, a technology or more than 100 BC, "a better offer" (0x1B35A; *verified* 2026-12-28 with a proposer who had none of them: two answers). **A demand has
-two answers** and a heading of its own (JIMTEXT2 0; *verified* the same day with a tribute); the demand of a system opens the question with the map of the stars below (*read*, 0x1B3B5; the remake asks it like the others, #2068).
+two answers** and a heading of its own (JIMTEXT2 0; *verified* the same day with a tribute). **The demand of a system shows the system** (0x1B3B5; *verified* 2026-12-30, #2068, accepted and
+refused): the ambassador and the name of the one who demands, the sentence of the demand, and under the two answers the map of the stars with the star's name, the colonists there and the planets, laid out as for a
+system that is part of a better offer (below), here with the right picture. The stars have the colours of the map the first human chose from. The map does not react to the pointer. After the answer the scene changes back.
 The fields of the answers are those of every audience, x 10 .. 255, y 138 + 21 i .. 159 + 21 i (*verified* 2026-12-28). Then the scene changes back with the answer. A treaty is in force
 at once. The other entries work the same way: demands and exchanges are answered by the other human; gifts, a declaration of war, a broken treaty and a
 surrender are only shown to him, a click ends it. The question or notice is a fixed text (`JIMTEXT2.LBX` 13 .. 31, 42 .. 46, 66; the header 67), the
