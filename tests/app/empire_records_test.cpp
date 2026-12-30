@@ -248,7 +248,7 @@ TEST_CASE("empire records: a colony founded by order in the first turn of a reco
     CHECK(founded() == "0");
     const auto date = std::to_string(save::full_stardate(*g->save));
     g->journal.push_back(date + " found 1 7 " + std::to_string(planet));  // another empire's order
-    g->journal.push_back("35000 found 0 7 " + std::to_string(planet));    // of an older turn
+    g->journal.push_back("34990 found 0 7 " + std::to_string(planet));    // of an older turn
     CHECK(founded() == "0");
     g->journal.push_back(date + " found 0 7 " + std::to_string(planet));
     CHECK(founded() == "1");
