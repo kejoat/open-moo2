@@ -114,12 +114,36 @@ Point at the lines below the attack window to read what was counted. A battle yo
 | Keys for idle colonies and fleets | N and Shift + N jump to the next one | on | `keys_idle` |
 | Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
 | Fill ship designs | F or FILL on the design screen [fills the rest of the ship](/open-moo2/rules/ships/#let-the-remake-fill-your-designs), Shift + D on the build screen all free designs | on | `design_fill` |
-| Mouse pointer | that of the system or of the original | the system's | `pointer` |
-| Size of the pointer | 75 to 400 percent, for both pointers; the point that clicks stays. The one of the system grows to 256 pixels at most | 100% | `pointer_size` |
+| Mouse pointer | that of the system, of the original, of your own race, of one of the 13 races, or [your own pictures](#mouse-pointers) | the system's | `pointer` |
+| Size of the pointer | 75 to 400 percent, for every pointer; the point that clicks stays. All but the original's grow to 256 pixels at most | 100% | `pointer_size` |
+| Moving pointers | the pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once | on | `pointer_moves` |
 | Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
 | Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
 | Seamless map zoom | the wheel glides to any size, nearly three times as close, and everything on the map grows | off | `seamless_zoom` |
 | Map with depth | with the seamless zoom far stars stay behind and nebulae have a faint veil | on | `map_depth` |
+
+### Mouse pointers
+
+Each race has pointers of its own: for every day, for an attack, the scanner, boarding, the way a ship would turn, a place you cannot
+reach, and waiting. The questions at the pointer (what, from, to, who) stay those of the original.
+
+- **Your race** shows the pointers of the race you play. Until a game has started you see those of the original.
+- **The name of a race** shows its pointers all the time, whoever you play.
+- **Own pictures** takes PNG files from the folder `pictures/pointers`. It lies beside the folder of your saves: on Windows
+  `%APPDATA%\OpenMOO2\pictures\pointers`, on Linux `~/.local/share/OpenMOO2/pictures/pointers`. Make the folder if it is not there.
+
+| File | Pointer |
+| --- | --- |
+| `normal.png` | for every day; its upper left corner clicks |
+| `attack.png`, `scan.png`, `boarding.png` | in a battle, over a ship |
+| `move-n.png`, `move-ne.png`, `move-e.png`, `move-se.png`, `move-s.png`, `move-sw.png`, `move-w.png`, `move-nw.png` | in a battle: where your ship would face, n = up, e = right |
+| `denied.png` | nothing to do there |
+| `waiting.png` | the game is busy |
+
+All but `normal.png` click with their middle. Each picture is a PNG, as wide as high, with 16 to 256 pixels on a side and at most 1 MB;
+transparent places are see-through. You need not make them all: the original's pointer stands in for a missing one, and for a file
+that cannot be used, which the game then names. Have you changed a file, choose **Own pictures** again. In Classic you always see
+the original's pointers.
 
 ## Page "Interface"
 

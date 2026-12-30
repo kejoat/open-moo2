@@ -28,6 +28,8 @@ The other scenes have folders beside it, need no text file, and are switched off
 | `pictures/invaders` | the invaders' speaker close up |
 | `pictures/invaders-cave` | their cave, with which that scene begins (less than 3 seconds) |
 
+`pictures/pointers` holds mouse pointers and has rules of its own: [`mouse-pointers.md`](mouse-pointers.md) "The player's own pictures".
+
 The talks of a campaign do not use these pictures yet: they show the original's rooms (`RoomScreen`, #2465).
 
 ### Kinds of files
