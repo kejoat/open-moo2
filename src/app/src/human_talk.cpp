@@ -122,7 +122,10 @@ std::string star(const Session& session, std::size_t number) {
     return number < session.save->stars.size() ? session.save->stars[number].name : std::string{};
 }
 
-// The question about the system `number` that `owner` offers (the original's 0x1CA7C, 0xE5B69, 0x1C8D9).
+constexpr std::uint8_t kSystemDemand = 7;  // sim::Demand::kind
+
+// The question about the system `number` of `owner`, which he offers or is to give (the original's 0x1CA7C, 0xE5B69,
+// 0x1C8D9).
 ui::AudienceSystem describe_system(Session& session, std::size_t owner, std::size_t number) {
     constexpr std::size_t kCapitalFlag = 0x13F;  // colony byte: the capital stands here
     const auto jim = [&](std::size_t n) {
@@ -244,6 +247,21 @@ Expected<SpokenTo, std::string> scene_of(Session& session, std::size_t other, st
     return SpokenTo{.view = std::move(*view), .art = std::move(own)};
 }
 
+// The map of the stars for a question about a system: that of the one who asks, as in the original (#2068).
+std::vector<sim::AudienceStarDot> stars_of_asker(Session& session, std::size_t speaker, std::size_t other) {
+    const auto rules = play_rules(session);
+    auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(speaker), other, *rules,
+                                       session.save_name, session_view_options(session));
+    const auto error =
+        view ? save::add_system_offers(*view, *session.save, *rules, session.save_name, session_view_options(session))
+             : std::optional{view.error()};
+    if (error) {
+        OPENMOO2_LOG_WARN("app", "talk of two humans: no stars for the map: {}", error->message);
+        return {};
+    }
+    return std::move(view->star_dots);
+}
+
 // Whether the one who proposes has anything a better offer could add (0x1B35A): a system, a technology of use to the
 // other or money. Without it the other human can only accept or reject.
 bool can_offer_more(Session& session, std::size_t speaker, std::size_t other) {
@@ -328,8 +346,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         }
         own->counter_menu.entries.push_back(*cancel);
     }
+    // The demand of a system shows it, with the map (0x1B3B5; seen in the original on 2026-12-30, #2068).
+    const auto demand = std::get_if<sim::Demand>(&command.order);
+    const bool of_system = demand != nullptr && demand->kind == kSystemDemand;
+    if (of_system) {
+        scene->view.star_dots = stars_of_asker(session, command.player, other);
+    }
     auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(scene->view), own, shown.text, pointer,
                                                           std::move(answered), exchange != nullptr);
+    if (of_system) {
+        screen->show_system(describe_system(session, other, demand->target));
+    }
     screen->hold(std::make_shared<AnswersInTalk>(session, other));
     screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
     return std::unique_ptr<ui::Screen>{std::move(screen)};

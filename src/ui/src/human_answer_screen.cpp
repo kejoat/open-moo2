@@ -16,6 +16,7 @@ constexpr std::int32_t kEntryTop = 138, kEntryPitch = 21;
 constexpr render::Rect kEntry{10, 0, 246, 22};
 constexpr std::int32_t kMarkTop = 135, kMarkHeight = 19, kMarkWidth = 180;  // the light round the letters
 constexpr std::size_t kPickPage = 11;                                       // as in the audience's lists
+constexpr std::int32_t kOverMap = 16;  // so much higher stand the answers over the map of a system
 
 }  // namespace
 
@@ -34,6 +35,17 @@ HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<con
         fill_page();
     }
     select(pointer_);
+}
+
+void HumanAnswerScreen::show_system(AudienceSystem system) {
+    OPENMOO2_LOG_DEBUG("ui", "human answer: the map shows the system, {} planets", system.planets.size());
+    state_.system = std::move(system);
+    select(pointer_);
+}
+
+// Rows by which the answers stand higher than usual.
+std::int32_t HumanAnswerScreen::moved_up() const noexcept {
+    return state_.system ? kOverMap : 0;
 }
 
 // One page of the list: "previous page" after the first page, the items, "next page", then cancel.
@@ -82,7 +94,7 @@ Transition HumanAnswerScreen::close(int entry) {
 // table.
 std::optional<std::int32_t> HumanAnswerScreen::entry_at(render::Point at) const {
     for (std::int32_t i = 0; i < entries(); ++i) {
-        if (render::Rect{kEntry.x, kEntryTop + kEntryPitch * i, kEntry.w, kEntry.h}.contains(at)) {
+        if (render::Rect{kEntry.x, kEntryTop - moved_up() + kEntryPitch * i, kEntry.w, kEntry.h}.contains(at)) {
             return i;
         }
     }
@@ -101,7 +113,7 @@ MarkFields HumanAnswerScreen::mark_fields() const {
     const std::int32_t width =
         audience_mark_width(*art_, picker_ ? state_.pick.entries : art_->counter_menu.entries, kMarkWidth);
     for (std::int32_t i = 0; i < entries(); ++i) {
-        const render::Rect line{kEntry.x, kMarkTop + kEntryPitch * i, width, kMarkHeight};
+        const render::Rect line{kEntry.x, kMarkTop - moved_up() + kEntryPitch * i, width, kMarkHeight};
         const std::int64_t value = picker_ ? page_values_[static_cast<std::size_t>(i)] : i;
         out.add(line, value + kFirstName);
         out.lit_rows.push_back(line);

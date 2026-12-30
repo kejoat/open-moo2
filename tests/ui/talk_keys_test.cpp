@@ -869,6 +869,31 @@ TEST_CASE("answer to another human: a line takes the click on its whole width (#
     CHECK(answers.size() == 6);
 }
 
+TEST_CASE("answer to another human: over the map of a demanded system the answers stand higher (#2068)",
+          "[ui][audience]") {
+    auto art = std::make_shared<ui::AudienceArt>();
+    art->counter_menu = {"well?", {"yes", "no"}};
+    // The entry a click at this row chooses, with and without a system; -5 = none. The rows are those of the original.
+    const auto chosen = [&](std::int32_t y, bool system) {
+        int got = -5;
+        ui::HumanAnswerScreen screen({}, art, "give it", {}, [&got](int entry, render::Point) { got = entry; });
+        if (system) {
+            screen.show_system({.name = "star", .planets = {"small"}});
+        }
+        (void)screen.handle(
+            {.type = ui::InputEvent::Type::mouse_down, .pos = {40, y}, .button = ui::MouseButton::left});
+        const auto lit = screen.mark_fields().places;
+        CHECK(lit.front().y == (system ? 119 : 135));
+        return got;
+    };
+    CHECK(chosen(129, true) == 0);
+    CHECK(chosen(150, true) == 1);
+    CHECK(chosen(170, true) == -5);
+    CHECK(chosen(129, false) == -5);
+    CHECK(chosen(150, false) == 0);
+    CHECK(chosen(170, false) == 1);
+}
+
 TEST_CASE("answer to another human: after a page is turned the line under the pointer is lit (#2060)",
           "[ui][audience]") {
     auto art = std::make_shared<ui::AudienceArt>();
