@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <set>
 #include <string>
@@ -847,4 +848,15 @@ TEST_CASE("access: the click that closes a box clicks nothing below it, larger o
             CHECK(below.pressed == 0);
         }
     }
+}
+
+// Each run-through leaves the look switched on; the next one must not see it (tests/look_reset.cpp).
+TEST_CASE("access: a test begins with the look of a fresh program, whatever the one before it left", "[ui][access]") {
+    const int round = GENERATE(1, 2);
+    CAPTURE(round);
+    CHECK_FALSE(ui::access_look().calm);
+    CHECK_FALSE(ui::access_look().epilepsy);
+    CHECK(ui::access_flash_percent() == 100);
+    CHECK(ui::access_language() == Language::english);
+    ui::set_access_look({.calm = true, .epilepsy = true}, Language::german);
 }
