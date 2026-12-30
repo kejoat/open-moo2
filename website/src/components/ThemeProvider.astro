@@ -3,18 +3,22 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 /*
  * Starlight's early theme script, changed so that the navy (dark) look is the default (the owner's chosen design);
- * light only when the visitor picked it with the toggle. Inlined on purpose to avoid a flash of the wrong colours.
+ * light only when the visitor picked it with the toggle. Also folds the side menu away when the visitor closed it before
+ * (src/scripts/menu.ts, #2509). Inlined on purpose: before the first paint, so that no colour flashes and nothing jumps.
  */
 ---
 
 <script is:inline>
 	(() => {
 		let stored = null;
+		let menu = null;
 		try {
 			stored = localStorage.getItem('starlight-theme');
+			menu = localStorage.getItem('openmoo2-menu');
 		} catch {
-			// storage blocked: default look
+			// storage blocked: default look, menu open
 		}
 		document.documentElement.dataset.theme = stored === 'light' ? 'light' : 'dark';
+		if (menu === 'closed') document.documentElement.dataset.moMenu = 'closed';
 	})();
 </script>

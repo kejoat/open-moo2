@@ -4,14 +4,28 @@
 /*
  * Starlight's page frame plus the starfield behind every page: three star layers (src/styles/sky.css) that scroll
  * slower than the content (far = slowest). The offset wraps where the field repeats; with prefers-reduced-motion the
- * stars stand still. Also the box that asks before a visit is counted (CountingBox.astro).
+ * stars stand still. Also the box that asks before a visit is counted (CountingBox.astro), and the side menu for pages to which
+ * Starlight gives none (home, "not found"): there it stays closed until the button in the top bar opens it over the page (#2509).
  */
 import Default from '@astrojs/starlight/components/PageFrame.astro';
 import CountingBox from './CountingBox.astro';
+import Sidebar from './Sidebar.astro';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
 ---
 
 <div class="sky" aria-hidden="true"><div class="l l1"><i></i></div><div class="l l2"><i></i></div><div class="l l3"><i></i></div></div>
 <CountingBox />
+{/* outside of the frame: its main part is out of reach while the menu is open */}
+{
+	!hasSidebar && (
+		<nav class="print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+			<div popover id="starlight__sidebar" class="mo-menu-over">
+				<Sidebar />
+			</div>
+		</nav>
+	)
+}
 <Default>
 	<slot name="header" slot="header" />
 	<slot name="sidebar" slot="sidebar" />
