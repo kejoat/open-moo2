@@ -425,12 +425,12 @@ TEST_CASE("information screen: the keys of the curves are the Remake's (#1560)",
 // A key waits over a button or a line only (the original, 2026-12-30, #2473).
 TEST_CASE("information screen: Classic's keys do not wait beside its fields", "[ui][info][classic][clicks]") {
     const ui::InfoScreen shown(view_on(ui::InfoPage::reference), hand_made_art());
-    CHECK_FALSE(shown.field_at({200, 400}));
-    CHECK_FALSE(shown.field_at({5, 5}));
+    CHECK_FALSE(shown.has_field_at({200, 400}));
+    CHECK_FALSE(shown.has_field_at({5, 5}));
     const ui::MarkFields fields = shown.mark_fields();
     const auto field = std::ranges::find_if(fields.places, [](const render::Rect& r) { return r.w > 0 && r.h > 0; });
     REQUIRE(field != fields.places.end());
-    CHECK(shown.field_at({field->x, field->y}));
+    CHECK(shown.has_field_at({field->x, field->y}));
 }
 
 TEST_CASE("information screen: the Remake's income line reads like the lines below and cuts nothing (#1890)",

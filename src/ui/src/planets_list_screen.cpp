@@ -1512,7 +1512,7 @@ ClickSound PlanetsListScreen::click_sound(render::Point at) const {
 }
 
 // Every field of the original sounds here but the bar's.
-bool PlanetsListScreen::field_at(render::Point at) const {
+bool PlanetsListScreen::has_field_at(render::Point at) const {
     return click_sound(at) != ClickSound::none || press_use(at, MouseButton::left) == PressUse::follows;
 }
 
