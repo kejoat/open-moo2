@@ -137,6 +137,14 @@ TEST_CASE("arrival report: Enter closes it and never opens the colony, the arrow
     }
     CHECK(asked == std::vector<int>{0, 2, 3});
     CHECK_FALSE(walk.stack.finished());
+    // The mouse takes the light away: the next Enter only brings it back.
+    walk.go_to(*fields.named(0));
+    walk.point({5, 5});
+    CHECK_FALSE(walk.stack.marked_place());
+    walk.press({Key::enter});
+    CHECK(opened == 0);
+    CHECK_FALSE(walk.stack.finished());
+    CHECK(walk.stack.marked_place());
     walk.choose(*fields.named(0));
     CHECK(opened == 1);
     // Classic has no light, and there Escape does nothing.

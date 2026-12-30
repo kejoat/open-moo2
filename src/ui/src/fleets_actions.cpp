@@ -385,25 +385,50 @@ std::int32_t FleetsScreen::icon_at(render::Point at) const {
     return -1;
 }
 
-// Where a click finds this fleet and no other: its icon, or a small spot of what is free of it, nearest to its middle.
-std::optional<render::Rect> FleetsScreen::icon_spot(std::size_t icon) const {
-    const render::Rect f = fleets_icon_field(view_, *art_, icon);
-    const render::Point middle{f.x + f.w / 2, f.y + f.h / 2};
-    std::optional<render::Point> best;
-    std::int32_t least = 1000;
-    for (std::int32_t y = f.y; y < f.y + f.h; ++y) {
-        for (std::int32_t x = f.x; x < f.x + f.w; ++x) {
-            const std::int32_t far = std::max(std::abs(x - middle.x), std::abs(y - middle.y));
-            if (far < least && icon_at({x, y}) == static_cast<std::int32_t>(icon)) {
-                best = {x, y};
-                least = far;
+// Where a click finds each fleet and no other: its icon, or a small spot of what is free of it, nearest to its middle.
+// As in icon_at() the first of several fleets has the point, so only the ones before it can cover an icon. Every field
+// is worked out once: this is asked several times for each picture.
+std::vector<std::optional<render::Rect>> FleetsScreen::icon_spots() const {
+    std::vector<render::Rect> fields;
+    fields.reserve(view_.icons.size());
+    for (std::size_t i = 0; i < view_.icons.size(); ++i) {
+        fields.push_back(fleets_icon_field(view_, *art_, i));
+    }
+    std::vector<std::optional<render::Rect>> out(fields.size());
+    std::vector<render::Rect> above;  // those that overlap this one
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const render::Rect& f = fields[i];
+        above.clear();
+        bool hidden = f.empty();
+        for (std::size_t k = 0; k < i && !hidden; ++k) {
+            const render::Rect both = intersect(f, fields[k]);
+            hidden = both == f;  // wholly under one other, as in a stack at one star
+            if (!both.empty()) {
+                above.push_back(fields[k]);
             }
         }
+        if (hidden) {
+            continue;
+        }
+        const render::Point middle{f.x + f.w / 2, f.y + f.h / 2};
+        std::optional<render::Point> best;
+        std::int32_t least = 1000;
+        for (std::int32_t y = f.y; y < f.y + f.h; ++y) {
+            for (std::int32_t x = f.x; x < f.x + f.w; ++x) {
+                const std::int32_t far = std::max(std::abs(x - middle.x), std::abs(y - middle.y));
+                if (far < least &&
+                    std::ranges::none_of(
+                        above, [x, y](const render::Rect& r) { return r.contains(render::Point{x, y}); })) {
+                    best = {x, y};
+                    least = far;
+                }
+            }
+        }
+        if (best) {
+            out[i] = least == 0 ? f : render::Rect{best->x - 1, best->y - 1, 3, 3};
+        }
     }
-    if (!best) {
-        return std::nullopt;
-    }
-    return least == 0 ? f : render::Rect{best->x - 1, best->y - 1, 3, 3};
+    return out;
 }
 
 // What the pointer is on stays scanned until it is on something else.
@@ -596,9 +621,10 @@ MarkFields FleetsScreen::mark_fields() const {
     if (state_.mode == FleetsMode::orders && std::ranges::find(state_.selected, true) == state_.selected.end()) {
         // No ship waits for a star: a press on a fleet shows it, also a foreign one (#2564). The shown one stays a
         // place, so that the mark stays with it.
-        for (std::size_t i = 0; i < view_.icons.size(); ++i) {
-            if (const auto spot = icon_spot(i)) {
-                out.add(*spot, kFleets + static_cast<std::int64_t>(i));
+        const std::vector<std::optional<render::Rect>> spots = icon_spots();
+        for (std::size_t i = 0; i < spots.size(); ++i) {
+            if (spots[i]) {
+                out.add(*spots[i], kFleets + static_cast<std::int64_t>(i));
             }
         }
         return out;

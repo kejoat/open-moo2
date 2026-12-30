@@ -353,6 +353,78 @@ TEST_CASE("build list editor: FROM QUEUE, CLEAR and the other buttons work with 
     CHECK(kept.front().name == "y");
 }
 
+TEST_CASE("build list editor: once the mouse has put the light out, Enter is ACCEPT and presses no button (#2559)",
+          "[ui][build-lists][mark]") {
+    using ui::Key;
+    for (const int steps : {0, 1, 2, 3}) {  // FROM QUEUE, CLEAR, ACCEPT, CANCEL
+        CAPTURE(steps);
+        std::vector<BuildList> kept;
+        test::FieldStack f(false);
+        auto& edit =
+            f.open<ui::BuildListEditScreen>(art(), BuildList{"x", {}, {2}}, Items{3, 1},
+                                            [&kept](BuildList changed) { kept.push_back(std::move(changed)); });
+        f.key(Key::tab, true);
+        for (int n = 0; n < steps; ++n) {
+            f.key(Key::right);
+        }
+        REQUIRE(edit.mark_fields().chosen ==
+                std::optional{ui::build_edit_button_rect(static_cast<std::size_t>(steps))});
+        const render::Rect row = ui::build_edit_all_rect(2);  // the first building behind the two endless items
+        f.click({row.x + 5, row.y + 5});
+        CHECK_FALSE(edit.mark_fields().chosen);
+        const Items made = edit.list().items;
+        CHECK(made != Items{2});
+        f.key(Key::enter);
+        CHECK(f.stack.finished());
+        REQUIRE(kept.size() == 1);
+        CHECK(kept.front().items == made);
+    }
+}
+
+TEST_CASE("build list editor: Space held or pressed twice on a button changes nothing after it (#2559)",
+          "[ui][build-lists][mark]") {
+    using ui::Key;
+    for (const bool clear : {false, true}) {
+        CAPTURE(clear);
+        test::FieldStack f(false);
+        auto& edit = f.open<ui::BuildListEditScreen>(art(), BuildList{"x", {}, clear ? Items{2} : Items{}}, Items{3, 1},
+                                                     [](BuildList) {});
+        f.key(Key::tab, true);
+        if (clear) {
+            f.key(Key::right);
+        }
+        const Items after = clear ? Items{} : Items{3, 1};
+        f.key(Key::space);
+        REQUIRE(edit.list().items == after);
+        for (int n = 0; n < 60; ++n) {
+            f.stack.tick();
+            f.key(Key::space, false, false, true);  // held
+        }
+        CHECK(edit.list().items == after);
+        f.key(Key::space);  // let go and pressed again at once: too soon
+        f.key(Key::escape);
+        CHECK(f.stack.finished());  // so no entry was picked up that Escape would put back
+    }
+    // After the rest time, or after an arrow, Space is a press of its own; held it is one press only.
+    test::FieldStack f(false);
+    auto& edit = f.open<ui::BuildListEditScreen>(art(), BuildList{"x", {}, {}}, Items{3, 1}, [](BuildList) {});
+    f.key(Key::tab, true);
+    f.key(Key::space);
+    for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+        f.stack.tick();
+    }
+    f.key(Key::space);
+    f.key(Key::space, false, false, true);
+    f.key(Key::down);
+    f.key(Key::space);
+    CHECK(edit.list().items == Items{1, 3});
+    f.key(Key::tab, true);
+    f.key(Key::tab, true);
+    f.key(Key::space);  // in the name a held Space writes on
+    f.key(Key::space, false, false, true);
+    CHECK(edit.list().name == "x  ");
+}
+
 TEST_CASE("build lists window: Page Up, Page Down, Home and End move the choice (#2563)", "[ui][build-lists]") {
     std::vector<BuildList> many;
     for (int i = 0; i < 40; ++i) {
@@ -371,6 +443,12 @@ TEST_CASE("build lists window: Page Up, Page Down, Home and End move the choice 
     CHECK(after(ui::Key::page_up) == 1);
     CHECK(after(ui::Key::up) == 0);
     CHECK(after(ui::Key::up) == 0);
+    // The choice stays, and is seen, when the mouse goes on: Enter uses it.
+    CHECK(after(ui::Key::end) == 39);
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_move, ui::build_lists_row_rect(2)));
+    CHECK(f.screen.selected() == 39U);
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+    CHECK(f.used == std::vector<std::string>{"list 39"});
     Lists none(std::vector<BuildList>{});
     none.screen.handle(key(ui::Key::end));
     CHECK_FALSE(none.screen.selected());

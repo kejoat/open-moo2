@@ -555,6 +555,7 @@ void BuildListEditScreen::items_changed() {
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
     if (part_ == Part::buttons && !buttons_.enabled(button_focus_)) {  // the lit button is dead: on to what it did
         part_ = list_.items.empty() ? Part::all : Part::items;
+        space_rests_ = kMarkRestTicks;
     }
 }
 
@@ -662,6 +663,13 @@ std::optional<Transition> BuildListEditScreen::button_key(const InputEvent& e) {
 // Typing the name; Tab goes on to the two lists, the buttons and back; Escape puts a picked entry back, else cancels;
 // Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
+    // Outside of the name Space presses: once for each press, and not the line the light has just jumped to by itself.
+    if (e.key != Key::space) {
+        space_rests_ = 0;
+    } else if (part_ != Part::name && (e.repeat || space_rests_ > 0)) {
+        space_rests_ = space_rests_ > 0 ? kMarkRestTicks : 0;
+        return Transition::stay();
+    }
     if (part_ == Part::buttons) {
         if (auto done = button_key(e)) {
             return std::move(*done);
@@ -703,6 +711,9 @@ Transition BuildListEditScreen::type(const InputEvent& e) {
 Transition BuildListEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return type(e);
+    }
+    if (part_ == Part::buttons && !e.rests) {
+        part_ = Part::name;  // the mouse has put the light out: Enter is ACCEPT again and presses nothing unlit
     }
     const render::FontSet* fonts = art_.metal ? art_.metal->fonts.get() : nullptr;
     const FieldPlace line = name_place(look_width(fonts, kLit));

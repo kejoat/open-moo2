@@ -737,6 +737,27 @@ TEST_CASE("keys: a window's own letters go before the player's key that closes i
     keys.keys[action("replay")] = {key_of('+'), key_of('y')};
     CHECK(seen("replay", '+') == '+');
     CHECK(seen("replay", 'y') == 'v');
+    // On an American keyboard + needs Shift; a letter with Shift is another key and still closes.
+    const auto shifted = ui::apply_key_bindings("replay", letter('+', true), keys);
+    REQUIRE(shifted);
+    CHECK(shifted->character == '+');
+    keys.keys[action("notes")] = {key_of('e', true), KeyChord{}};
+    const auto capital = ui::apply_key_bindings("notes", letter('e', true), keys);
+    REQUIRE(capital);
+    CHECK(capital->character == 'b');
+    // The space bar plays, chooses and goes to a message there; in the notes it has no use and closes them.
+    for (const char* id : {"replay", "build_lists", "messages", "notes"}) {
+        keys.keys[action(id)] = {KeyChord{.kind = KeyChord::Kind::space}, KeyChord{}};
+    }
+    for (const char* screen : {"replay", "build-lists", "message-log"}) {
+        INFO(screen);
+        const auto space = ui::apply_key_bindings(screen, press(ui::Key::space), keys);
+        REQUIRE(space);
+        CHECK(space->key == ui::Key::space);
+    }
+    const auto closed = ui::apply_key_bindings("notes", press(ui::Key::space), keys);
+    REQUIRE(closed);
+    CHECK(closed->character == 'b');
 }
 
 TEST_CASE("lost press: page of the keys (#1507)", "[ui][lost-press]") {

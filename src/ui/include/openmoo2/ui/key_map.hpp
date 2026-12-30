@@ -24,6 +24,10 @@ inline constexpr std::string_view kEditorName = "campaign-editor";
 [[nodiscard]] bool in_key_scope(KeyScope scope, std::string_view screen) noexcept;
 // The key of a press; none for keys that cannot be chosen.
 [[nodiscard]] KeyChord chord_of(const InputEvent& event) noexcept;
+// Whether the key is one of a window that an own key closes (notes, message log, build lists, replay): it keeps its
+// meaning there and goes before the player's key for closing (#2560). A new letter of such a window gets its place
+// there.
+[[nodiscard]] bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept;
 // The event the program is to see: the same, one with the action's own key, or nothing when the pressed key was moved
 // away from its action. A letter, digit or sign with Ctrl or Alt held becomes a key without a name.
 [[nodiscard]] std::optional<InputEvent> apply_key_bindings(std::string_view screen, const InputEvent& event,

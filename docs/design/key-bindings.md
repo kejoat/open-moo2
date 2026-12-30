@@ -64,7 +64,8 @@ key of the action it is bound to, before anything sees the press, and drops a ke
 A letter that was moved away does nothing with Shift either, unless Shift + letter is an action's own key (Shift + T). A letter, digit or sign
 with Ctrl or Alt held is no key (both modes, as in the original).
 The player's own key of a window (notes, message log, build lists, replay) closes it, too, but the window's own letters go first
-(`letter_of_window`, #2560): with "Notes" on E, E still changes a note there. A new letter of such a window gets its place in that function.
+(`letter_of_window`, #2560): with "Notes" on E, E still changes a note there. The same holds for + and - (with Shift, too, as on an American keyboard) and for Space where it has a use. The
+tooltip of the replay names only a key that leaves it. A new letter of such a window gets its place in that function.
 Each key works on the screens its action belongs to (`KeyScope`): a letter for the galaxy map does nothing to a name
 being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); a tooltip names the player's key where its button has one. An action without a key
 has a dash there ("- / N", #884); a line whose keys belong to one screen alone names that in `KeyHelp::action` and keeps its letters (#883).

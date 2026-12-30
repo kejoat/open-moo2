@@ -77,16 +77,6 @@ std::string_view window_action(std::string_view screen) noexcept {
     return screen == "build-lists" ? "build_lists" : "";
 }
 
-// Whether the key is a letter or sign of that window itself: it goes before an own key that closes the window (#2560).
-bool letter_of_window(std::string_view screen, const KeyChord& pressed) noexcept {
-    const std::string_view letters = screen == "message-log"                        ? "a01234567"
-                                     : screen == "notes" || screen == "build-lists" ? "en"
-                                     : screen == "replay"                           ? "+-"
-                                                                                    : "";
-    return pressed.kind == KeyChord::Kind::character && !pressed.shift &&
-           letters.find(pressed.code) != std::string_view::npos;
-}
-
 // The screens where "<" and ">" lead to the other colonies.
 bool knows_signs(std::string_view screen) noexcept {
     return screen == "colony" || screen == "build";
@@ -121,6 +111,20 @@ InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
 }
 
 }  // namespace
+
+// The space bar chooses or plays there; a sign may need Shift, a letter with it is another key.
+bool letter_of_window(std::string_view screen, const KeyChord& key) noexcept {
+    if (key.kind == KeyChord::Kind::space) {
+        return !key.shift && (screen == "message-log" || screen == "build-lists" || screen == "replay");
+    }
+    const std::string_view letters = screen == "message-log"                        ? "a01234567"
+                                     : screen == "notes" || screen == "build-lists" ? "en"
+                                     : screen == "replay"                           ? "+-"
+                                                                                    : "";
+    const bool sign = key.code == '+' || key.code == '-';
+    return key.kind == KeyChord::Kind::character && (sign || !key.shift) &&
+           letters.find(key.code) != std::string_view::npos;
+}
 
 // Whether a key of this scope works on the named screen.
 bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {

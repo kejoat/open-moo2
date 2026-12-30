@@ -17,6 +17,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "shown_names.hpp"
@@ -284,11 +285,20 @@ std::string ReplayScreen::status() const {
     return out;
 }
 
+// A key that means something else in the replay (+, Space) does not leave it.
+std::string replay_leaving_key(const KeyBindings& keys, Language language) {
+    const auto action = std::ranges::find(kKeyActions, std::string_view{"replay"}, &KeyAction::id);
+    const auto& own = keys.keys.at(static_cast<std::size_t>(action - kKeyActions.begin()));
+    const auto it =
+        std::ranges::find_if(own, [](const KeyChord& k) { return !k.none() && !ui::letter_of_window("replay", k); });
+    return it == own.end() ? std::string{} : shown_key(*it, language);
+}
+
 std::string ReplayScreen::tooltip(render::Point at, const KeyBindings& keys) const {
     const Language language = player_->session().language;
     const bool de = language == Language::german;
     const bool over = player_->game_over();
-    const std::string key = key_of_action("replay", keys, language);  // empty: the player took it away
+    const std::string key = replay_leaving_key(keys, language);  // empty: the player took it away
     if (button(ReplayButton::leave).contains(at)) {
         return std::format("{} ({})", de ? "Wiederholung verlassen" : "Leave the replay",
                            over || key.empty() ? "Esc" : std::format("{} {} Esc", key, de ? "oder" : "or"));

@@ -48,6 +48,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
@@ -1198,24 +1199,26 @@ TEST_CASE("press twice: F3 with spies in hand opens the planets at once, and - s
                       .reports = {},
                       .folder = test::unique_root("openmoo2-spies-f3")};
     fs::create_directories(files.folder);
-    bool carried = false;
-    for (std::size_t n = 0; n < files.battles.size() && !carried; ++n) {
-        World w(files, Way{.start = Start::map, .number = n, .steps = steps_of("r")});
-        const auto* races = w.stack.finished() ? nullptr : dynamic_cast<const ui::RacesScreen*>(w.stack.top());
-        if (races == nullptr || races->view().spies_home == 0) {
-            continue;
-        }
+    {
+        World w(files, Way{.start = Start::map, .number = 0});
+        auto next = *w.session.save;  // three spies at home
+        auto state = save::to_turn_state(next, "spies");
+        REQUIRE(state);
+        state->players.w8(w.session.viewer, static_cast<int>(save::kPlayerSpiesOffset) + w.session.viewer, 3);
+        REQUIRE_FALSE(save::apply_turn_state(next, *state));
+        w.session.save = std::make_shared<const save::SaveFile>(std::move(next));
+        w.press(Key::character, 'r');
+        w.run(kSettle);
+        const auto* races = dynamic_cast<const ui::RacesScreen*>(w.stack.top());
+        REQUIRE(races != nullptr);
+        REQUIRE(races->view().spies_home == 3);
         const render::Rect home = ui::races_spy_row(ui::kHomeRow, races->state().places);
         w.click({home.x + 2, home.y + home.h / 2});
-        if (!races->carrying()) {
-            continue;
-        }
-        carried = true;
+        REQUIRE(races->carrying());
         w.press(Key::function, 0, 3);
         CHECK(w.stack.top()->name() == "planets-list");
         CHECK(w.stack.size() == 2);
     }
-    CHECK(carried);
     World w(files, Way{.start = Start::map, .number = 0, .steps = steps_of("v")});
     const auto* replay = dynamic_cast<const app::ReplayScreen*>(w.stack.top());
     REQUIRE(replay != nullptr);

@@ -135,6 +135,10 @@ public:
     void draw(Surface& surface) override;
 
     void other_opens() override { edit_.end_drag(); }
+    Transition tick() override {
+        space_rests_ -= space_rests_ > 0 ? 1 : 0;
+        return Transition::stay();
+    }
     [[nodiscard]] const BuildList& list() const noexcept { return list_; }
     [[nodiscard]] const std::vector<std::int16_t>& all() const noexcept { return all_; }
 
@@ -163,6 +167,7 @@ private:
     std::size_t all_focus_ = 0;  // the marked row of each side while the keyboard is there
     std::size_t item_focus_ = 0;
     std::size_t button_focus_ = 0;  // the lit button; Tab begins on the first one that can be pressed
+    std::int32_t space_rests_ = 0;  // ticks until Space counts again: a button has sent the light to a list
 };
 
 // The choice of colonies a list is given to.

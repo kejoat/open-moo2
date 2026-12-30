@@ -335,6 +335,23 @@ TEST_CASE("a character counts once: as text while a field is open, else as a key
     down(SDLK_B, SDL_KMOD_NONE, true);
     text("b");
     CHECK(got() == Events{{'t', 'b'}, {'t', 'b'}});
+    // The program is told which of them are new presses (#2559): a held Space presses a button once.
+    const auto repeats = [&window] {
+        std::vector<bool> out;
+        for (const platform::Event& e : window.poll_events()) {
+            if (e.type == platform::EventType::text) {
+                out.push_back(e.repeat);
+            }
+        }
+        return out;
+    };
+    down(SDLK_SPACE);
+    text(" ");
+    down(SDLK_SPACE, SDL_KMOD_NONE, true);
+    text(" ");
+    up(SDLK_SPACE);
+    text("y");  // an on-screen keyboard after it
+    CHECK(repeats() == std::vector<bool>{false, true, false});
     // An on-screen keyboard sends no keys.
     up(SDLK_B);
     text("z");

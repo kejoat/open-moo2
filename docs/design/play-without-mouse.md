@@ -142,7 +142,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   planet is a place, also one a click does nothing with, because the mark names it as the pointer does. A place is only where the mouse finds
   exactly that thing (`popup_mark_fields`): for a belt some of its rocks, for a covered planet what is still free of it. It begins on an own
   colony, on a planet that can be chosen, on a target that can be attacked. The report of an arrival has the same places and begins on CLOSE, so
-  Enter alone closes it and never opens a colony; the picture of a find goes first, with any key (#2554, #2562).
+  Enter alone closes it and never opens a colony; the picture of a find goes first, with any key but Shift + Enter (#2554, #2562).
 - **The list of a research column:** its arrows, then its entries. Enter does nothing on an entry, as a click; Shift + Enter explains it (#2561).
 - **A battle:** ships are places, and so are the cells a ship can reach. The order of a turn (ship, target, shot) comes first: step 13.
 

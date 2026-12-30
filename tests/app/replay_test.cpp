@@ -106,6 +106,19 @@ TEST_CASE("replay: - goes one speed down and stops at the slowest, + is the butt
     CHECK(app::replay_slower(sign, 0) == 0);
 }
 
+TEST_CASE("replay: the tooltip names only a key that leaves it (#2560)", "[app][replay]") {
+    const auto action = std::ranges::find(kKeyActions, std::string_view{"replay"}, &KeyAction::id);
+    REQUIRE(action != kKeyActions.end());
+    KeyBindings keys;
+    CHECK(app::replay_leaving_key(keys, Language::english) == "V");
+    auto& own = keys.keys.at(static_cast<std::size_t>(action - kKeyActions.begin()));
+    const KeyChord space{.kind = KeyChord::Kind::space};
+    own = {space, KeyChord{}};
+    CHECK(app::replay_leaving_key(keys, Language::english).empty());
+    own = {space, KeyChord{.kind = KeyChord::Kind::character, .code = 'y'}};
+    CHECK(app::replay_leaving_key(keys, Language::german) == "Y");
+}
+
 TEST_CASE("replay: a patch turns one image into the other, a damaged one is refused", "[app][replay]") {
     app::ReplayBytes from(100, 1);
     app::ReplayBytes to = from;

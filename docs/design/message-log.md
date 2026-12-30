@@ -107,7 +107,7 @@ Every story of the news is a line of the log. When several empires fall or give 
 own line (#1437); the original tells only one of them. Not told are those that join the elected empire when a ruling of the council is
 refused: the council's screen tells of the refusal.
 
-Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M (or the player's own key for it, #1353), Escape or a click beside closes it.
+Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M (or the player's own key for it, #1353, unless it is A, 0 to 7 or Space, which keep their meaning here, #2560), Escape or a click beside closes it.
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 
 - Newest first: turn (`T12`, German `Z12`), a small coloured letter for the kind, centred on its line, the text, a `>`
