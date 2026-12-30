@@ -99,28 +99,10 @@
 			],
 			"recommend": "A",
 			"why": "The star is found at once, and the switch keeps its promise. Who does not use the switch never sees it."
-		},
-		{
-			"id": "Q141",
-			"when": "now",
-			"issue": 2426,
-			"title": "Which race's pointer set shall the game show?",
-			"asked": "2026-12-29",
-			"about": "Your 13 pointer sets are redrawn as pixel art, 32 by 32 pixels, with small animations. One decision is open before they are built in: which of the sets appears while you play. This is for the Remake only; Classic keeps the original pointer. If a single picture should be changed, write race and kind into the note (for example: row 7, normal pointer).",
-			"pictures": [
-				{ "title": "The 13 sets", "note": "One row for each race, Humans first. Columns: normal, attack, scan, boarding, ship direction, not possible, waiting. One still picture of the animations.", "images": [
-					{ "file": "q141-1.webp", "label": "All sets", "alt": "Thirteen rows of seven pixel art mouse pointers", "width": 728, "height": 1352 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "Your race's set, changeable", "means": "The game shows the set of the race you play. In the settings you can fix any other set, or the old system pointer." },
-				{ "key": "B", "name": "One set you pick", "means": "You choose a set in the settings and it stays, whatever race you play. It starts with the Human set." }
-			],
-			"recommend": "A",
-			"why": "Each game then looks like its race without any setting, and you can still keep a favourite."
 		}
 	],
 	"solved": [
+		{ "id": "S191", "issue": 2426, "date": "2026-12-30", "title": "Mouse pointer: system, original, own race, one fixed race, or own files", "decision": "The option offers: the system pointer; the original pointers of the game; the pointer of your own race (before a game has started, the original ones); each race's set by itself; and own pointers from picture files that a player puts into a folder.", "effect": "Remake only. The chosen race sets are built in as own work. Classic keeps the original pointer." },
 		{ "id": "S190", "issue": 2471, "date": "2026-12-30", "title": "Encyclopedia: turning pictures without flicker, and a switch for still ones", "decision": "The 39 buildings that do not turn stand still. Nothing flickers in the encyclopedia. The pictures that turn keep their animation, and a game option that is off at first shows a still picture for these, too.", "effect": "Remake only. The 172 turning pictures go through their clear part and back, without the disturbed part of the original. The scene after a finished research field stays as in the original. Classic does not change." },
 		{ "id": "S189", "issue": 2457, "date": "2026-12-30", "title": "Network play: Valve's library with libsodium", "decision": "Valve's GameNetworkingSockets becomes part of the game, with libsodium as its encryption library.", "effect": "Network play sends its messages over Valve's library. libsodium encrypts them, and a code word that the host reads out proves who is at the other end. It becomes part of the game only when the repairs of the security check are done and read once more. Network play needs a processor with AES and AVX; the rest of the game runs everywhere as before." },
 		{ "id": "S188", "issue": 2426, "date": "2026-12-29", "title": "Which new boarding figures do you like?", "decision": "Boarding figures: you picked one of the new variants for each of the seven races; the other six stay as reworked.", "effect": "These are the boarding figures of the new pointer sets. They are not in the game yet." },
