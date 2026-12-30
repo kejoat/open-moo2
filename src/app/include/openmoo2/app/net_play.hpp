@@ -110,6 +110,7 @@ public:
         net::Ended ended = net::Ended::no;  // why his last line ended
     };
     [[nodiscard]] std::map<sim::PlayerId, Guest> guests() const;
+    [[nodiscard]] const TurnWord& told() const noexcept { return word_; }  // what everybody has heard last
     // The connections that have ended without a seat, the last ones: why, and what differed.
     struct Refused {
         net::Ended why = net::Ended::no;
@@ -200,6 +201,9 @@ public:
 
     // Connects, compares, sits down; at once when that has happened. False: ended() and differences() say why.
     [[nodiscard]] bool join();
+    // The same without waiting: it only begins, and pump() goes on with it. False: there is no line at all.
+    bool start();
+    [[nodiscard]] bool joining() const noexcept;
     // For the Door: a request there, its answer back. A line that is cut is made anew.
     [[nodiscard]] Line line();
     // Signs of life, questions of the turn, news of the others. To be called often while no request is open, also while
@@ -245,6 +249,7 @@ private:
     static constexpr std::size_t kMostRow = NetHost::kMostWindows, kMostRowBytes = 2 * NetHost::kMostWindowBytes;
 
     enum class Stage : std::uint8_t { hello, list, seat, playing };
+    net::Millis join_until_ = 0;
     Connect connect_;
     GameList list_;
     NetWait wait_;

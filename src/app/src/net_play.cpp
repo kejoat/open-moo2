@@ -476,10 +476,13 @@ void NetHost::tell_stand(Millis now) {
     word.running = running_ || open_ != nullptr;
     const auto asked = open_ && open_->question.number != 0 ? std::optional{open_->empire} : waits_here_;
     word.asked = asked ? std::optional{static_cast<std::uint8_t>(*asked)} : std::nullopt;
+    word.gone.clear();
     word.stand_in.clear();
     for (const auto& [empire, seat] : seats_) {
         if (seat.stand_in) {
             word.stand_in.push_back(static_cast<std::uint8_t>(empire));
+        } else if (line_of(empire) == nullptr) {
+            word.gone.push_back(static_cast<std::uint8_t>(empire));
         }
     }
     if (word == word_) {
@@ -775,12 +778,31 @@ void NetGuest::send(NetKind kind, NetBytes bytes, Millis now) {
     channel_->send(static_cast<std::uint8_t>(kind), std::move(*bytes), now);
 }
 
+bool NetGuest::joining() const noexcept {
+    return channel_ && channel_->ended() == Ended::no && stage_ != Stage::playing;
+}
+
 bool NetGuest::join() {
     if (here()) {
         return true;
     }
+    if (!joining()) {
+        now_ = std::max(now_, wait_());
+        if (!start()) {
+            return false;
+        }
+    }
+    while (joining()) {
+        pump(wait_());
+    }
+    return here();
+}
+
+bool NetGuest::start() {
+    if (here() || joining()) {
+        return true;
+    }
     leave();
-    now_ = std::max(now_, wait_());
     auto line = connect_ ? connect_() : nullptr;
     if (!line) {
         ended_ = Ended::cut;
@@ -811,20 +833,8 @@ bool NetGuest::join() {
         },
         now_);
     send(NetKind::hello, write_hello(own_hello(list_)), now_);
-    const Millis until = now_ + patience_.join;
-    while (!here() && channel_->ended() == Ended::no) {
-        const Millis now = wait_();
-        pump(now);
-        if (now_ >= until && !here()) {
-            channel_->end(Ended::silent, "no seat within the time");
-        }
-    }
-    if (!here()) {
-        ended_ = channel_->ended();
-        OPENMOO2_LOG_INFO("app", "not in the game of the other computer: {}{}{}", net::to_string(ended_),
-                          channel_->detail().empty() ? "" : ", ", channel_->detail());
-    }
-    return here();
+    join_until_ = now_ + patience_.join;
+    return true;
 }
 
 bool NetGuest::asked() const noexcept {
@@ -852,6 +862,9 @@ void NetGuest::pump(Millis now) {
         if (answer_ || message->kind == static_cast<std::uint8_t>(NetKind::question)) {
             break;  // whoever asked for it, or is asked, looks at it before the next one comes
         }
+    }
+    if (stage_ != Stage::playing && channel_->ended() == Ended::no && now_ >= join_until_) {
+        channel_->end(Ended::silent, "no seat within the time");
     }
     if (channel_->ended() != Ended::no) {
         ended_ = channel_->ended();

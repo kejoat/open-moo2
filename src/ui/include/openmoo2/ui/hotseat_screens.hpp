@@ -231,10 +231,14 @@ public:
 
     [[nodiscard]] const std::string& line() const noexcept { return line_; }
     [[nodiscard]] const std::string& ruler() const noexcept { return ruler_; }
+    // Network play: asked in every tick what comes, because it depends on people at other computers. A click then does
+    // not close the console.
+    void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
 
 private:
     MultiplayerArt art_;
     std::function<Transition()> follow_;
+    std::function<Transition()> watch_{};
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;
@@ -267,6 +271,7 @@ public:
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
     void set_pulse(int offset) noexcept { pulse_ = offset; }
     void set_hover(std::optional<std::size_t> row) noexcept { hover_ = row; }
+    void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }  // as HandOverScreen
     // One place for every human whose turn is open.
     [[nodiscard]] MarkFields mark_fields() const override;
 
@@ -278,6 +283,7 @@ private:
     std::shared_ptr<const NextPlayerArt> art_;
     std::vector<SeatRow> rows_;
     Choose choose_;
+    std::function<Transition()> watch_{};
     std::optional<std::size_t> hover_{};
     std::optional<std::size_t> pressed_{};
     int pulse_ = 0;
