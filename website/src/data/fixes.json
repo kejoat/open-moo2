@@ -11284,6 +11284,16 @@
 					"event": "built",
 					"issue": 2111,
 					"commit": null
+				},
+				{
+					"date": "2026-12-30",
+					"event": "changed",
+					"issue": 2588,
+					"commit": null,
+					"note": {
+						"en": "When the guardian falls in the very last round of a computed battle, the page about your wars and the goals of a campaign now count a victory, too, not only the prize.",
+						"de": "Fällt der Wächter in der allerletzten Runde eines berechneten Kampfes, zählen nun auch die Seite über deine Kriege und die Ziele einer Kampagne einen Sieg, nicht nur der Preis."
+					}
 				}
 			]
 		},
@@ -13938,6 +13948,16 @@
 					"event": "built",
 					"issue": 2125,
 					"commit": null
+				},
+				{
+					"date": "2026-12-30",
+					"event": "changed",
+					"issue": 2587,
+					"commit": null,
+					"note": {
+						"en": "The event also follows when a refused council ruling hands the colony to another empire, before the news of that turn are written.",
+						"de": "Das Ereignis geht auch dann mit, wenn eine abgelehnte Wahl des Rates die Kolonie einem anderen Reich gibt, bevor die Nachrichten dieses Spielzugs entstehen."
+					}
 				}
 			]
 		},
@@ -16359,6 +16379,16 @@
 					"note": {
 						"en": "The guard of the stars no longer serves the most threatened star last: its threat stops at the largest number that fits instead of beginning again at 0.",
 						"de": "Die Bewachung der Sterne bedient den am stärksten bedrohten Stern nicht mehr zuletzt: Seine Bedrohung bleibt bei der größten Zahl stehen, die passt, statt wieder bei 0 zu beginnen."
+					}
+				},
+				{
+					"date": "2026-12-30",
+					"event": "changed",
+					"issue": 2586,
+					"commit": null,
+					"note": {
+						"en": "It also counts when a fleet at a star chooses between two colonies: a colony of enormous worth is no longer taken for the lesser one. In 400 pairs of test games no colony was worth that much.",
+						"de": "Gilt auch, wenn eine Flotte an einem Stern zwischen zwei Kolonien wählt: Eine Kolonie von riesigem Wert gilt nicht mehr als die schlechtere. In 400 Paaren von Testpartien war keine Kolonie so viel wert."
 					}
 				}
 			]
