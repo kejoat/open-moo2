@@ -192,11 +192,18 @@ Feature branches never run CI. Tested branches are merged into a side branch `in
 1. `git push origin int-batchNN`, then `gh workflow run ci.yml --ref int-batchNN` (the workflow also runs on a manual
    dispatch; there is no push trigger for side branches).
 2. When the run is green (job `gate (required jobs)`), fast-forward `main` to exactly that SHA
-   (`git push origin <green-sha>:main`); never push another commit to `main` without a green run on it.
-3. The push to `main` starts a second run on the identical SHA. Its `changes` job asks the GitHub API (default
-   `GITHUB_TOKEN`, permissions `contents: read` and `actions: read`) for earlier runs of `ci.yml` with the same
-   `head_sha` that came from `workflow_dispatch` on a branch named `int-batch*` and in which **every** job concluded
-   `success`. If one exists, `code` is set to false, so `tests`, `format`, `linux` and `windows` are skipped, and the
-   gate passes with the note "build jobs skipped on purpose" in its summary. `guard` still runs (it is cheap).
-   Anything else (different SHA, other branch or event, a failed or skipped job, an API error) runs the full matrix.
+   (`git push origin <green-sha>:main`); never push another commit to `main` without a green run on it. One exception (#2507): a commit
+   that differs from the tested one in nothing but files below `website/`. So a change of the website may go to `main` at any time, and
+   the batch is put on top of it without a second run. The checks that read the website (guard, the scripts in `scripts/ci`) are run
+   again before that push. `docs/` is no part of this: many tests of the game read files there.
+3. The push to `main` starts a run, too. Its `changes` job calls `scripts/ci/tested_before.py`, which asks the GitHub API (default
+   `GITHUB_TOKEN`, permissions `contents: read` and `actions: read`) for an earlier run of `ci.yml` that came from
+   `workflow_dispatch` on a branch named `int-batch*` and in which **every** job concluded `success`.
+   - It tested the same commit: `format`, `linux`, `linux-parts`, `windows` and `tests` are skipped; `guard` still runs (it is cheap).
+   - It tested a commit that differs from this one only below `website/` (every file compared, a renamed one under both names): the builds
+     are skipped, `guard` and `tests` run. That no file of the build and no test of the game names anything below `website/` is itself a
+     test (`scripts/ci/test_tested_before.py`).
+   - Anything else (another file differs, other branch or event, a failed or skipped job, an API error) runs the full matrix.
+
+   The gate says in its summary which of these it was.
    Manual runs never skip.

@@ -60,7 +60,7 @@ class TestedBefore(unittest.TestCase):
         if m := re.match(r"actions/runs/(\d+)/jobs", path):
             return self.jobs[int(m[1])]
         only = re.search(r"head_sha=(\w+)", path)
-        return {"workflow_runs": [r for r in self.runs if not only or r["head_sha"] == only[1]]}
+        return {"workflow_runs": [r for r in self.runs if not only or r["head_sha"] == only[1]][:100]}
 
     def outputs(self, sha, event="push", ref="refs/heads/main", ask=None):
         """What the job gets: (dup, site)."""
@@ -79,6 +79,13 @@ class TestedBefore(unittest.TestCase):
 
     def test_the_same_commit(self):
         self.run_of(self.batch)
+        self.assertEqual(("true", "false"), self.outputs(self.batch))
+
+    def test_the_same_commit_among_many_runs(self):
+        """GitHub shows 100 runs at a time; one of exactly this commit is found behind them."""
+        self.run_of(self.batch)
+        for _ in range(100):
+            self.run_of(self.tip, head_branch="join-7")
         self.assertEqual(("true", "false"), self.outputs(self.batch))
 
     def test_nothing_is_known(self):
