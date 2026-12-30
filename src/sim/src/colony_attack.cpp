@@ -249,7 +249,8 @@ bool ColonyAttack::invasion_will_succeed(int attacker, const std::vector<int>& f
 }
 
 // ---- 0xED48B with 0xECE05 ------------------------------------------------------------------------------------------
-// The winners stay as the colony's infantry up to its limit; the transports they came in are used up.
+// The winners stay as the colony's infantry up to its limit. Each four of them, without the first, keep one transport
+// with its load, from the last of the fleet on; the other transports are used up.
 void ColonyAttack::landing(const ground::Block& a, const std::vector<int>& fleet) {
     auto& col = s_.colonies;
     int troops = s16(block16(a, 0xC) - 1);
