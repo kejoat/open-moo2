@@ -343,6 +343,7 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
                              .asked = std::uint8_t{2},
                              .gone = {4},
                              .stand_in = {3},
+                             .fallen = {5},
                              .seconds = 90};
     const auto told = app::read_turn(made(app::write_turn(turn)));
     REQUIRE(told.has_value());

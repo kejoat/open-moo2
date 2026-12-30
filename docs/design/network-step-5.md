@@ -89,10 +89,10 @@ The order is that of the rows; whoever is gone is passed over and comes at the e
 **A broken line.** The guest keeps the open screen, with one line at the top: "No connection, trying again (12 s)". An order waits at most two seconds for the line, so a short break costs nobody his place; after that orders are refused at once until it is back. When the other computer goes off without a word, that takes up to 15 seconds longer: so long nobody can know it. The program tries again by itself for a minute, then the box asks TRY AGAIN or MAIN MENU.
 The other side sees "gone" in the row.
 
-**Coming back.** With one click on the last address, also after a restart of the program: the same seat, the same moment of the turn, the open question. If the deciding computer had to load an older state, one sentence says "The game went back to turn 33."
+**Coming back.** With one click on the last address, also after a restart of the program: the same seat, the same moment of the turn, the open question. If the deciding computer has loaded an older state or begun another game, one sentence says so when they sit down, with the stardate.
 
 **Ending.** The deciding computer: CLOSE THE GAME asks first, saves as every Remake game does, and tells everybody. A guest: MAIN MENU leaves, the seat stays theirs. When the game is over, everybody sees the end of their own empire; the hall of fame is written at the
-deciding computer only. Whoever falls in between is told so and leaves the list of those who are waited for.
+deciding computer only. Whoever falls in between is told so and leaves the list of those who are waited for: they can stay at the console and see whose turn it is, or go to the main menu.
 
 ## 2. What the deciding computer does at every moment
 
@@ -135,7 +135,7 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 - **A seat changes hands between two turns only.** The last person of a game never gets up from it. Who comes back while somebody plays for them gets the seat when that turn begins to run; its questions go to them already.
 - **After a load or a new game** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
 - **Nobody waits for a click at a computer where nobody plays,** and nobody loses a window that is for them. Which window stays is in the table "Who has to click" below.
-- **When the game is over,** or the deciding computer is in its main menu, everybody hears it with "turn", and nothing a guest asks for is carried out any more. What a guest sees then belongs to piece 3.
+- **When the game is over,** or the deciding computer is in its main menu, everybody hears it with "turn", and nothing a guest asks for is carried out any more. A box tells a guest, who can wait for the next game there or go to the main menu.
 
 **Who has to click**
 

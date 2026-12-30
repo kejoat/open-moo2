@@ -420,6 +420,13 @@ std::string sit_down_far(Session& session) {
             session.pending_reports.push_back(lost_planet_words(session, report));
         }
     }
+    if (previous && save::full_stardate(*session.save) < save::full_stardate(*previous)) {
+        const std::string date = stardate_text(session, save::full_stardate(*session.save));
+        session.pending_reports.push_back(render::utf8_to_font_text(
+            session.language == Language::german
+                ? std::format("Am anderen Computer wurde ein anderer Spielstand geöffnet: Sternzeit {}.", date)
+                : std::format("Another state of the game was opened at the other computer: stardate {}.", date)));
+    }
     session.pending_summary =
         news.reports_open && !save::messages_shown(*session.save, person) && summary_opens(session, *session.save);
     session.new_ships_unread = news.new_ships;

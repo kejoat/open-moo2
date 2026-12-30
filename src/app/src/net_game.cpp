@@ -352,6 +352,17 @@ std::optional<ui::Transition> JoinedGame::calls() {
         return waits_for_next_game();  // without the pictures of the box the console says it
     }
     heard_end_ = heard_end_ && (ended || !guest_->here());
+    const auto& turn = guest_->turn();
+    const bool fell = guest_->here() && turn && guest_->empire() &&
+                      std::ranges::find(turn->fallen, *guest_->empire()) != turn->fallen.end();
+    if (fell && !std::exchange(heard_fall_, true)) {
+        OPENMOO2_LOG_INFO("app", "empire {}, played here, has fallen; the others play on", *guest_->empire());
+        if (auto box = fallen_box(session_)) {
+            return ui::Transition::push(std::move(*box));
+        }
+        return waits_for_next_game();
+    }
+    heard_fall_ = heard_fall_ && (fell || !guest_->here());
     const NetQuestion* question = guest_->question();
     if (!window_ || (question != nullptr && question->number == *window_)) {
         return std::nullopt;

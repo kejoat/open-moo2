@@ -888,6 +888,9 @@ HostTable::Stand HostTable::stand() {
             out.missing.push_back(static_cast<std::uint8_t>(seat.empire));
         }
     }
+    for (const std::uint16_t empire : save::fallen_people(*session_.save)) {
+        out.fallen.push_back(static_cast<std::uint8_t>(empire));
+    }
     if (const auto here = whose_turn(session_)) {
         out.playing = static_cast<std::uint8_t>(*here);
     }

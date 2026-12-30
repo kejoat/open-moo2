@@ -457,6 +457,7 @@ void NetHost::tell_stand(Millis now) {
         }
         word.stardate = stand.stardate;
         word.missing = std::move(stand.missing);
+        word.fallen = std::move(stand.fallen);
         word.playing = stand.playing;
         word.over = stand.over;
         for (auto& [empire, seat] : seats_) {

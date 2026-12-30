@@ -36,6 +36,8 @@ struct Seat {
 };
 // The humans still in the game, and the marks of a hotseat round.
 [[nodiscard]] std::vector<Seat> living_seats(const SaveFile& save);
+// The humans whose empire is gone.
+[[nodiscard]] std::vector<std::uint16_t> fallen_people(const SaveFile& save);
 void set_turn_done(SaveFile& save, std::uint16_t empire, bool done);
 // A new turn: every mark goes, also those of the empires that are gone, as in the original.
 void clear_turn_done(SaveFile& save);
