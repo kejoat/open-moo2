@@ -17,6 +17,7 @@
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/settings_notice.hpp"
+#include "openmoo2/core/long_path.hpp"
 #include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -209,7 +210,11 @@ TEST_CASE("import screen: every text over the list fits its four lines, also wit
     using State = content::DataState;
     const std::filesystem::path empty = test::unique_root("openmoo2-warning");
     std::filesystem::create_directories(empty);
-    const std::filesystem::path deep = empty / std::string(120, 'a') / std::string(120, 'b');
+    // Fixed folders that are not there, so that every computer reads the same (#2484). The long one is cut to its end,
+    // but short enough for a Windows without long paths; the deep one is too long for that.
+    const std::filesystem::path usual = "Q:/games of mine/openmoo2/the imported data";
+    const std::filesystem::path lengthy = std::filesystem::path{"Q:/"} / std::string(100, 'a') / std::string(100, 'b');
+    const std::filesystem::path deep = std::filesystem::path{"Q:/"} / std::string(130, 'a') / std::string(130, 'b');
     for (const Language language : {Language::english, Language::german}) {
         for (const State state :
              {State::no_data, State::unfinished, State::incomplete, State::outdated, State::usable}) {
@@ -228,8 +233,27 @@ TEST_CASE("import screen: every text over the list fits its four lines, also wit
                 }
             }
         }
-        const std::string long_name = app::data_folder_import_text(deep, true, language);
-        CHECK(long_name.find(std::string(60, 'b')) != std::string::npos);
+        app::Options named;
+        named.data_dir_from_config = true;
+        for (const auto& folder : {usual, lengthy}) {
+            const std::string text = app::first_start_warning(named, folder, State::no_data, language, {});
+            INFO(text);
+            CHECK(text.find(folder == usual ? std::string{"the imported data"} : "..." + std::string(39, 'a')) !=
+                  std::string::npos);
+            CHECK(render::plain_wrap(text, 608, 1).size() <= 4);
+        }
+        // Classic's sentence for the deep one, and the Remake's where Windows refuses its length (#2150).
+        const std::string long_name = app::data_folder_import_text(deep, true, language, false);
+        INFO(long_name);
+        CHECK(long_name.find("..." + std::string(9, 'a')) != std::string::npos);
+        CHECK(long_name.find(std::string(130, 'b')) != std::string::npos);
         CHECK(render::plain_wrap(long_name, 608, 1).size() <= 4);
+        const LongPathsAssumedOff off;
+        for (const bool chosen : {true, false}) {
+            const std::string refused = app::data_folder_import_text(deep, chosen, language);
+            INFO(refused);
+            CHECK(refused.find(language == Language::german ? "zu lang" : "too long") != std::string::npos);
+            CHECK(render::plain_wrap(refused, 608, 1).size() <= 4);
+        }
     }
 }
