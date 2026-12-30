@@ -1857,3 +1857,26 @@ TEST_CASE("screen stack: every Enter and Space stops a run of turns, but for the
         }
     }
 }
+
+// The guide's box above the screens has just taken an Enter: a second quick one must not stop the turns below (#2600).
+TEST_CASE("screen stack: a run of turns goes on after a press that something above it took", "[ui][screens][mark]") {
+    int stops = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<test::Ground>());
+    stack.push(std::make_unique<ui::RunStatusScreen>(
+        nullptr, "title", "text", [] { return ui::Transition::stay(); }, [&stops] { ++stops; }));
+    for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+        stack.tick();
+    }
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::enter;
+    stack.rest_keys();
+    stack.handle(e);
+    CHECK(stops == 0);
+    for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+        stack.tick();
+    }
+    stack.handle(e);
+    CHECK(stops == 1);
+}
