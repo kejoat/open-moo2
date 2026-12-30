@@ -34,7 +34,7 @@ development.
 | **Play like 1.31 vs. changes** | Two modes: *Classic* keeps official 1.31 with every bug fix opt-in; *Remake* (default) adds switchable fixes, rule changes and comforts | 1.50 fixes, rule and balance changes on top of the original | Based on 1.31 with many repairs always on, plus 1.50 changes, settings and mods |
 | **Picture** | *Remake* fills wide and tall windows with more map, larger battles and longer lists; *Classic* stays 640x480 | Original 640x480 picture | Original picture, enlarged with a choice of filters |
 | **Multiplayer** | Hotseat at one computer; network play is planned | Original DOS network and hotseat | Network and hotseat |
-| **Extras** | Interactive tutorial, custom campaigns with a built-in guide, and accessibility options (colour-blindness, larger boxes, calm display) | Rule and balance mods, Lua scripts | Mods and scripts of its own |
+| **Extras** | Interactive tutorial, custom campaigns with a built-in guide, mods for numbers of the rules, own names, music and sounds, and accessibility options (colour-blindness, larger boxes, calm display) | Rule and balance mods, Lua scripts | Mods and scripts of its own |
 | **Systems & import** | Windows and Linux; auto-finds installed copies or reads folders, discs and disc images (versions 1.1 to 1.31, GOG, Steam, 1.50-patched installs) | Runs wherever DOSBox runs, on a 1.31 install | Windows and macOS (Linux built from source); version 1.31 from GOG, Steam or an updated disc |
 
 Full side-by-side comparison and verified fault list: [OpenMOO2 and orion2re](https://kejoat.github.io/open-moo2/about/orion2re/).
