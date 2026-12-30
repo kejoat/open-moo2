@@ -299,7 +299,7 @@ on every map, also on one made by hand.
 
 ### 3.15 What the first half of step E7 has built (#2491)
 
-**One list of everything that is wrong or missing,** for the whole campaign. LIST or F7 on the three large pages (the chart, the map with its goals and words, goals and events) opens it; BACK leads where it was opened from. The five pages of the guide
+**One list of everything that is wrong or missing,** for the whole campaign. CHECK or F7 on the three large pages (the chart, the map with its goals and words, goals and events) opens it; BACK leads where it was opened from. The five pages of the guide
 have no list: they are about one map and tell its worst mistake.
 
 | Part | Where |
@@ -311,7 +311,7 @@ have no list: they are about one map and tell its worst mistake.
 | The page: places, input, drawing | `ui/editor_check`, `editor_check_draw` |
 
 - **What stops the campaign comes first** (red), then the hints (yellow), each with its station and its sentence in full. A repair is a button at the bottom, one step to undo.
-- **SHOW ME leads to the place itself:** a way asks for its target, a text gets the cursor, a goal or event is chosen with the line that is meant, and a star whose name does not fit gets the cursor in its name. BACK from there leads to the list again, to the
+- **SHOW ME leads to the place itself:** a way asks for its target, a text gets the cursor, a goal or event is chosen with the field that is wrong, and a star whose name does not fit gets the cursor in its name. BACK from there leads to the list again, to the
   same line. SHOW ME in the line at the bottom of the other pages does the same (it chose only the station before).
 - **What no page can change** (scenes, conditions on ways, a map made by hand, the description of the campaign) stands there with its file and line. The line is that of the saved file.
 - **Another language is one line,** with the number of texts it lacks: fifty sentences would hide everything else. It is never a duty. SHOW ME leads to the first of them.

@@ -10,7 +10,7 @@ stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
 `campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three mistakes only the game itself can tell, with its data: the name of a star that
 is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers race`.
-In the campaign editor, **List** (or F7) shows every mistake and gap at once and leads to the place where you change it; what only your files can say stands there with file and line.
+In the campaign editor, **Check** (or F7) shows every mistake and gap at once and leads to the place where you change it; what only your files can say stands there with file and line.
 What goals and events cannot say, a script can: [`modding/scripts.md`](modding/scripts.md).
 
 ## 1. Fixed, a few, free

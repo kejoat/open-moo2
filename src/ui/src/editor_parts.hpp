@@ -69,11 +69,11 @@ struct TypedField {
 
 inline constexpr std::int32_t kEdge = 8;  // free pixels at the sides of a part
 inline constexpr std::int32_t kButtonHeight = 20;
-inline constexpr std::int32_t kSocket = 6;        // the metal around a button
-inline constexpr std::int32_t kHeadingRows = 24;  // rows of a heading or of the tabs
-inline constexpr std::int32_t kColumnGap = 10;    // between the two columns of the wide panel
-inline constexpr std::int32_t kListWidth = 48;    // of the button for the list of mistakes and gaps
-inline constexpr Bilingual kListWord{"List", "Liste"};
+inline constexpr std::int32_t kSocket = 6;                // the metal around a button
+inline constexpr std::int32_t kHeadingRows = 24;          // rows of a heading or of the tabs
+inline constexpr std::int32_t kColumnGap = 10;            // between the two columns of the wide panel
+inline constexpr std::int32_t kListWidth = 66;            // of the button for the list of mistakes and gaps
+inline constexpr Bilingual kListWord{"Check", "Prüfen"};  // "List" is a tab of the page "goals and events"
 
 // How high a small x is: larger letters where there is room for them, and with the switch for larger boxes.
 [[nodiscard]] std::int32_t letters_of(render::Size canvas);

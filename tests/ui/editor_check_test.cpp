@@ -22,6 +22,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
+#include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/editor_keys.hpp"
@@ -348,6 +349,7 @@ TEST_CASE("editor, list of mistakes: SHOW ME leads to the pages of a map", "[ui]
         REQUIRE(events.page<MapRulesScreen>().chosen() != nullptr);
         CHECK(events.page<MapRulesScreen>().chosen()->ref == editor::RuleRef{editor::RuleKind::event, 1});
         CHECK(events.desk->place.rules.station == "map");
+        CHECK(events.desk->place.rules.member == "who");  // the keys are at the field that is wrong
         events.fields.key(Key::escape);
         REQUIRE(events.on_list());
         CHECK(events.list().chosen() == 1);
@@ -481,6 +483,31 @@ TEST_CASE("editor, list of mistakes: everything has its place on every canvas", 
         }
     }
     set_access_look({});
+}
+
+TEST_CASE("editor, list of mistakes: texts of another language belong to the whole campaign", "[ui][editor][showme]") {
+    std::string scene;
+    Hands h([&](editor::Work& work) {
+        scene = added(work, StationKind::scene, "map");
+        // Everything has a German version but the words of the scene.
+        const Path last = node(work, scene, {std::string{"steps"}, std::size_t{0}, std::string{"text"}});
+        const std::string missing = work.document().find(last)->string;
+        JsonValue german = json("{}");
+        for (const editor::NamedText& text : editor::named_texts(work.document())) {
+            if (text.key != missing) {
+                german.members.push_back({text.key, editor::text_value("Wort")});
+            }
+        }
+        return std::vector{
+            editor::set_value(in_file({std::string{"package"}, std::string{"languages"}}), json(R"(["en", "de"])")),
+            editor::set_value({std::string{"text/de.json"}}, std::move(german))};
+    });
+    h.open_list();
+    REQUIRE(h.list().rows().size() == 1);
+    CHECK(h.list().rows().front().station == "Campaign");
+    h.fields.key(Key::enter);
+    CHECK(h.page<ChartScreen>().station() == scene);
+    CHECK(h.page<ChartScreen>().focus() == chart_spot::kPage);
 }
 
 TEST_CASE("editor, list of mistakes: the mouse alone", "[ui][editor][showme]") {

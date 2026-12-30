@@ -788,10 +788,18 @@ void MapRulesScreen::status_spots(std::vector<Spot>& out, const Places& at) cons
         out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
         return;
     }
-    if (!work().points().empty()) {  // of the whole campaign
-        out.push_back({.id = chart_spot::kListAll, .rect = at.list_all, .label = say(kListWord)});
-    }
     const std::vector<editor::Point> all = points();
+    if (!work().points().empty()) {  // of the whole campaign
+        render::Rect list = at.list_all;
+        // A narrow line keeps its room for the sentence: without a repair the button stands in the place of that one.
+        constexpr std::int32_t kNarrowLine = 300;
+        const bool repairs = note_.empty() && !all.empty() &&
+                             all[std::min(point_, all.size() - 1)].repair != editor::Point::Repair::none;
+        if (list.y >= at.status.y && list.x - at.status.x < kNarrowLine && !repairs) {
+            list.x = at.repair.x + at.repair.w - list.w;
+        }
+        out.push_back({.id = chart_spot::kListAll, .rect = list, .label = say(kListWord)});
+    }
     if (!note_.empty() || all.empty()) {
         return;
     }
