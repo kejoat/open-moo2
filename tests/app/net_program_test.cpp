@@ -1277,8 +1277,16 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     if (broken) {
         // The game goes on before that turn, at his computer, and the console says why.
         CHECK(app::console_notice(g.host()).find("saved with another version") != std::string::npos);
-        g.guest_plays();
-        g.next_turn("the turn again");
+        // His first TURN is of the game before the load: it brings him onto his new map.
+        int n = 0;
+        until(g.p, "the turn again", [&] {
+            Program& guest = g.p.of(1);
+            const bool map = guest.shown() == "galaxy-map";
+            if (++n % 60 == 0 && (map || box_open(guest))) {
+                click_at(*guest.screens, map ? kTurnButton : kSomewhere);
+            }
+            return LastPerson::date(g.host()) != date;
+        });
     } else {
         // The turn did fail, and it was tried again without a click, but not at every moment: 600 rounds are about ten
         // seconds.
