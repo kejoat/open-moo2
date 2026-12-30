@@ -23,6 +23,7 @@
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/error.hpp"
@@ -859,7 +860,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             OPENMOO2_LOG_WARN("app", "the automatic save of the new game was not written: {}", err);
         }
     }
-    if (humans.size() > 1) {
+    if (session.net_game) {
+        session.net_game->game_changed();  // before anything asks who sits where, as after a load
+    }
+    if (humans.size() > 1 || played_by_seats(session)) {
         auto next = open_next_player(session, session.save_name);
         if (!next) {
             return taken_back(next.error());

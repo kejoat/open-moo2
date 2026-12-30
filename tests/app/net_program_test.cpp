@@ -54,6 +54,7 @@ struct Program {
     void round() {
         screens->tick();
         session->net_game->frame();
+        app::show_data_notice(*session, *screens);
     }
     [[nodiscard]] std::string shown() { return screens->empty() ? "" : std::string{screens->top()->name()}; }
     void click() {
@@ -524,12 +525,12 @@ TEST_CASE("network program: a seat that is played here now is called here (#2482
     } else {
         app::leave_computer(host);
         until(p, "his map", [&] { return p.of(1).shown() == "galaxy-map"; });  // now the seat is his
-        p.joined(1).guest().leave();
+        p.joined(1).guest().leave();                                           // in the middle of his turn
         p.connector->stop_listening();
-        app::leave_computer(host);
         for (int n = 0; n < 5; ++n) {
             p.round();
         }
+        CHECK(app::human_at_computer(host) == std::uint16_t{1});
         REQUIRE(p.game().host()->play_here(1));
     }
     until(p, "the call", [&] { return p.host.shown() == "hand-over" && !called(p.host).empty(); });
@@ -780,6 +781,11 @@ void click_at(ui::ScreenStack& screens, render::Point at) {
 // everything: the first turn ends it. Nothing here sets the mode of the game, only the program does.
 struct LastPerson {
     LastPerson(const std::string& folder, std::uint16_t falls) : p(folder, {1}, {.least = 1, .most = 10}) {
+        // Pictures for the program's boxes: they open here as in the main loop.
+        const auto part = test::square_picture(1, 3);
+        const auto spot = test::RleFrame(0).run(0, {3}).done();
+        test::write_galaxy_file(p.t.data / "TEXTBOX.LBX",
+                                test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
         for (app::Session* s : {p.t.one.get(), p.t.host.get()}) {
             auto game = std::make_shared<save::SaveFile>(far_apart());
             for (save::Colony& c : game->colonies) {
@@ -813,7 +819,7 @@ struct LastPerson {
     void host_sits_down() {
         int n = 0;
         until(p, "the host's map", [&] {
-            if (p.host.shown() == "hand-over" && ++n % 60 == 0) {
+            if ((p.host.shown() == "hand-over" || p.host.shown() == "notice-box") && ++n % 60 == 0) {
                 click_at(*p.host.screens, kSomewhere);
             }
             return p.host.shown() == "galaxy-map" && !p.host.screens->fading();
@@ -823,22 +829,29 @@ struct LastPerson {
     void presses_turn(Program& program) {
         before = date(host());
         news_seen = 0;
-        for (int n = 0; n < 6000 && program.shown() == "galaxy-map" && date(host()) == before; ++n) {
-            if (n % 60 == 0) {
-                click_at(*program.screens, kTurnButton);
+        const auto plays = [&] { return program.shown() == "galaxy-map" || program.shown() == "notice-box"; };
+        for (int n = 0; n < 6000 && plays() && date(host()) == before; ++n) {
+            if (n % 60 == 0) {  // a box is read first
+                click_at(*program.screens, program.shown() == "galaxy-map" ? kTurnButton : kSomewhere);
             }
             p.round();
             news_seen = std::max(news_seen, host().pending_news.size());
         }
         INFO("notice: " << program.session->data_notice);
-        REQUIRE((program.shown() != "galaxy-map" || date(host()) != before));
+        REQUIRE((!plays() || date(host()) != before));
     }
     void host_plays() {
         host_sits_down();
         presses_turn(p.host);
     }
     void guest_sits_down() {
-        until(p, "the guest's map", [&] { return p.of(1).shown() == "galaxy-map" && !p.of(1).screens->fading(); });
+        int n = 0;
+        until(p, "the guest's map", [&] {
+            if (p.of(1).shown() == "notice-box" && ++n % 60 == 0) {
+                click_at(*p.of(1).screens, kSomewhere);
+            }
+            return p.of(1).shown() == "galaxy-map" && !p.of(1).screens->fading();
+        });
     }
     void guest_plays() {
         guest_sits_down();
@@ -980,7 +993,11 @@ TEST_CASE("network last person: the rules see a game of one, as when he sits at 
         return g.p.of(1).shown() == "galaxy-map" && !g.p.of(1).screens->fading();
     });
     CHECK_FALSE(call_here);
-    CHECK(g.host().data_notice.ends_with(": Your empire has fallen."));
+    // It stands on the console, and no box over it stops the others. The signal for a missing file is not touched.
+    const auto* console = dynamic_cast<const ui::HandOverScreen*>(g.p.host.screens->top());
+    REQUIRE(console != nullptr);
+    CHECK(console->noticed().ends_with(": Your empire has fallen."));
+    CHECK(g.host().data_notice.empty());
     g.one_sits_down();
     CHECK(save::game_mode(*g.one().save) == save::GameMode::single);
     CHECK(save::game_mode(*g.host().save) == save::GameMode::single);  // only such a game has a council
@@ -1150,20 +1167,23 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     REQUIRE(save::write_remake_save_file(file, *save).has_value());
     g.host_loads(file);
     bool map_here = false, call_here = false;
-    int notices = 0;
+    int notices = 0;  // each is a try that has failed
+    std::string said_before;
     for (int n = 0; n < 600; ++n) {
         g.p.round();
-        notices += g.host().data_notice.empty() ? 0 : 1;
+        const std::string said = g.host().data_notice;
+        notices += !said.empty() && said_before.empty() ? 1 : 0;
+        said_before = said;
         map_here = map_here || g.p.host.shown() == "galaxy-map";
         call_here = call_here || (g.p.host.shown() == "hand-over" && !called(g.p.host).empty());
         if (n % 60 == 59) {
             click_at(*g.p.host.screens, kSomewhere);
-            g.host().data_notice.clear();  // read
         }
     }
     CHECK_FALSE(map_here);
     CHECK_FALSE(call_here);
-    CHECK((broken || notices > 0));  // the turn did fail
+    // The turn did fail, and it was tried again, but not at every moment: 600 rounds are about ten seconds.
+    CHECK((broken || (notices >= 2 && notices <= 4)));
     CHECK(g.host().far_people.contains(1));
 }
 
@@ -1191,8 +1211,8 @@ TEST_CASE("network program: with everybody elsewhere the host's screen says that
         ends_turn(p.of(e));
     }
     until(p, "the turn", [&] { return save::full_stardate(*host.save) != before; });
-    CHECK_FALSE(host.data_notice.empty());
-    CHECK((!host.seats || host.seats->notices.empty()));
+    CHECK_FALSE(app::console_notice(host).empty());
+    CHECK(host.data_notice.empty());
 }
 
 // His program puts his view away when he ends his turn, as every computer does for the one who gets up.
@@ -1226,4 +1246,157 @@ TEST_CASE("network program: a guest's map and message log are the same in his ne
         CHECK(lines(p.t.host->seats->at_computer == std::uint16_t{0} ? p.t.host->log : p.t.host->seats->views[0].log) ==
               1);
     }
+}
+
+// Nobody is at the computer that decides. What it has to say must not stop the game of the others (#2489).
+TEST_CASE("network last person: whatever the host has to say, nobody waits for a click there (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-last-nobody", 0);
+    g.host().save_dir = g.p.t.data / "a-file";
+    std::ofstream(g.host().save_dir) << "no folder";  // so the automatic saves fail
+    for (int turn = 0; turn < 5; ++turn) {
+        CAPTURE(turn);
+        g.guest_plays();
+        g.next_turn("the turn, without a click at the host");
+        CHECK(g.p.host.shown() != "notice-box");
+        CHECK(g.host().data_notice.empty());
+    }
+    // Said once, however often it has happened.
+    const std::string told = app::console_notice(g.host());
+    const std::size_t first = told.find("Your empire has fallen.");
+    REQUIRE(first != std::string::npos);
+    CHECK(told.find("Your empire has fallen.", first + 1) == std::string::npos);
+    CHECK(told.size() < 600);
+}
+
+TEST_CASE("network program: a box comes when somebody sits at the host again (#2489)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-box-later", 0);
+    g.guest_sits_down();
+    REQUIRE_FALSE(app::console_notice(g.host()).empty());
+    g.p.game().close();
+    bool box = false;
+    int n = 0;
+    until(g.p, "the box", [&] {
+        if (g.p.host.shown() == "hand-over" && ++n % 60 == 0) {
+            click_at(*g.p.host.screens, kSomewhere);
+        }
+        box = g.p.host.shown() == "notice-box";
+        return box;
+    });
+    CHECK(g.host().seats->notices.empty());
+}
+
+TEST_CASE("network last person: he comes back before the click at the host (#2489, S186)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-last-early", 0);
+    g.guest_goes();
+    REQUIRE(g.p.game().host()->play_here(1));
+    until(g.p, "the call", [&] { return g.p.host.shown() == "hand-over" && !called(g.p.host).empty(); });
+    REQUIRE(g.p.connector->listen().has_value());
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    int n = 0;
+    until(g.p, "his map", [&] {
+        CHECK(g.p.host.shown() != "galaxy-map");
+        if (++n % 60 == 0) {
+            click_at(*g.p.host.screens, kSomewhere);  // too late
+        }
+        return g.p.of(1).shown() == "galaxy-map" && !g.p.of(1).screens->fading();
+    });
+    CHECK(called(g.p.host).empty());
+    g.guest_plays();
+    g.next_turn("his turn");
+    CHECK(g.p.host.shown() != "galaxy-map");
+}
+
+TEST_CASE("network last person: a turn that fails at once leaves no map of his at the host (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-last-at-once", 0);
+    g.guest_goes();
+    REQUIRE(g.p.game().host()->play_here(1));
+    // The host has data of its own, of which the files a turn reads go away.
+    const fs::path data = test::unique_root("openmoo2-net-last-at-once-host");
+    fs::copy(g.p.t.data, data, fs::copy_options::recursive);
+    g.host().files = std::make_unique<content::DataFiles>(data);
+    REQUIRE(g.host().files->error().empty());
+    app::open_assets(g.host());
+    g.host_sits_down();
+    REQUIRE(g.p.connector->listen().has_value());
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    const fs::path away = data / "away";
+    fs::create_directories(away);
+    for (const std::string& name : test::turn_files()) {
+        test::rename_when_free(data / name, away / name);
+    }
+    const auto before = LastPerson::date(g.host());
+    click_at(*g.p.host.screens, kTurnButton);
+    until(g.p, "his seat", [&] { return g.host().far_people.contains(1); });
+    until(g.p, "the console", [&] { return g.p.host.shown() == "hand-over"; });
+    CHECK(LastPerson::date(g.host()) == before);
+    // With the files it goes on, at his computer.
+    for (const std::string& name : test::turn_files()) {
+        test::rename_when_free(away / name, data / name);
+    }
+    g.guest_plays();
+    g.next_turn("the turn at last");
+}
+
+TEST_CASE("network program: the guests hear that the game is over (#2489)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-over", 0);
+    g.guest_sits_down();
+    const auto over = [&] {
+        const auto& turn = g.p.joined(1).guest().turn();
+        return turn && turn->over;
+    };
+    CHECK_FALSE(over());
+    const bool menu = GENERATE(false, true);
+    CAPTURE(menu);
+    if (menu) {
+        g.guest_plays();
+        g.next_turn("a turn");
+        g.host().in_game = false;  // the main menu at the host
+    } else {
+        // The last person's empire falls, too, and the turn ends the game.
+        for (app::Session* s : {&g.one(), &g.host()}) {
+            auto game = std::make_shared<save::SaveFile>(*s->save);
+            for (save::Colony& c : game->colonies) {
+                if (c.used() && c.owner == 1) {
+                    c.owner = 2;
+                    c.raw[0] = 2;
+                }
+            }
+            for (save::Ship& ship : game->ships) {
+                if (ship.owner == 1) {
+                    ship.mode = save::kShipFreeMode;
+                    ship.raw[kShipMode] = save::kShipFreeMode;
+                }
+            }
+            s->save = std::move(game);
+        }
+        g.presses_turn(g.p.of(1));
+    }
+    until(g.p, "the word", over);
+    const auto journal = g.host().journal.size();
+    for (int n = 0; n < 500; ++n) {
+        g.p.round();
+        CHECK(g.p.of(1).shown() != "galaxy-map");
+    }
+    CHECK(g.host().journal.size() == journal);  // nothing of him changes what stands behind the end
+    REQUIRE(g.p.of(1).session->door);
+    CHECK_FALSE(app::issue_command(*g.p.of(1).session, {.player = 1, .order = sim::SetTaxRate{.percent = 20}}).ok());
+}
+
+TEST_CASE("network program: only a person of the game can sit elsewhere, and only he can answer in a talk (#2489)",
+          "[app][net]") {
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    auto session = program(test::make_galaxy_data("openmoo2-net-program-people"), game_of(2));
+    app::HostedGame game(*session, line, [&now] { return now; });
+    CHECK_FALSE(game.open({4}).has_value());  // a computer player
+    CHECK(session->far_people.empty());
+    CHECK(line->connect("the next room") == nullptr);  // nothing listens then
+    REQUIRE(game.open({1}).has_value());
+    CHECK(app::sits_elsewhere(*session, 1));
+    CHECK_FALSE(app::sits_elsewhere(*session, 0));
+    CHECK_FALSE(app::sits_elsewhere(*session, 4));
+    game.close();
+    CHECK_FALSE(app::sits_elsewhere(*session, 1));
 }

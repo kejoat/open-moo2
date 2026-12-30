@@ -172,6 +172,7 @@ void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     w.list(turn.gone, sim::kMostEmpires, "gone", one);
     w.list(turn.stand_in, sim::kMostEmpires, "played for", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
+    w.flag(turn.over, "over");
 }
 
 // ---- requests ----

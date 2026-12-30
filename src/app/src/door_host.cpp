@@ -262,6 +262,9 @@ void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
 }
 
 void HostTable::take_back(sim::PlayerId empire) {
+    if (chairs_.contains(empire) && !session_.turn && human_at_computer(session_) == std::uint16_t{empire}) {
+        leave_computer(session_);  // his line broke in the middle of his turn: nobody sits there now
+    }
     chairs_.erase(empire);
     bring_back(session_, empire);
     OPENMOO2_LOG_INFO("app", "empire {} sits at this computer again", empire);
@@ -274,7 +277,7 @@ bool HostTable::far(int empire) const noexcept {
 Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
     look_for_other_game();
     const auto it = chairs_.find(empire);
-    if (it == chairs_.end() || !session_.save || !session_.rules) {
+    if (it == chairs_.end() || !session_.rules || !game_runs()) {
         return {.number = request.number, .code = Code::not_now};
     }
     Chair& chair = it->second;
@@ -806,10 +809,16 @@ Expected<std::pair<int, int>, std::string> HostTable::after_telling(const Battle
     return std::pair{int{text->used_slots}, -1};
 }
 
+// Not in the main menu, and not behind the screens that end a game.
+bool HostTable::game_runs() const {
+    return session_.save && session_.in_game && !session_.game_end;
+}
+
 HostTable::Stand HostTable::stand() {
     look_for_other_game();
     Stand out;
-    if (!session_.save) {
+    out.over = !game_runs();
+    if (out.over) {
         return out;
     }
     out.stardate = static_cast<std::uint32_t>(save::full_stardate(*session_.save));

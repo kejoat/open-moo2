@@ -12,6 +12,7 @@
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -609,6 +610,16 @@ void HandOverScreen::draw(Surface& surface) {
     const int base = kSeatColours + 6 * static_cast<int>(ink.row());
     centred(ruler_, 210, ink(base), ink(base + kSeatOpen));
     centred(line_, 234, kNumberShade, kNumberHuman);
+    if (const std::string told = noticed(); !told.empty()) {
+        render::TextStyle style;
+        style.font = 3;
+        style.colours.fill(kNumberHuman);
+        style.colours[0] = kNumberShade;
+        constexpr render::Rect kPlace{180, 276, 280, 110};
+        constexpr std::int32_t kPitch = 16;
+        draw_wrapped_text(surface, *art_.fonts, style, {kPlace.x, kPlace.y}, kPlace.w, kPitch, told,
+                          TextAlign::centred);
+    }
 }
 
 // One row per human seat.

@@ -1049,6 +1049,20 @@ static std::string written(const Session& session, const save::SaveFile& save, c
     return error;
 }
 
+bool box_may_come(ui::ScreenStack& screens) {
+    return !screens.empty() && !screens.fading() && !ui::is_film(screens.top()->name()) &&
+           !screens.top()->waits_for_others();
+}
+
+void show_data_notice(Session& session, ui::ScreenStack& screens) {
+    if (session.data_notice.empty() || !box_may_come(screens)) {
+        return;
+    }
+    if (auto box = note_box(session, std::exchange(session.data_notice, {})); box.next) {
+        screens.push(std::move(box.next));
+    }
+}
+
 std::string saved_elsewhere_text(const Session& session) {
     return session.language == Language::german
                ? "Dieses Spiel wird auf dem anderen Computer gespeichert, der es berechnet."
@@ -4273,6 +4287,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     }
     auto screen = std::make_unique<ui::RacesScreen>(std::move(*view), std::move(*art));
     screen->set_audience_handler([&session](const sim::RaceRow& row) -> ui::Transition {
+        if (sits_elsewhere(session, row.empire)) {  // only he himself can answer: until step 8 of network play
+            return note_box(session, render::utf8_to_font_text(
+                                         session.language == Language::german
+                                             ? "Mit jemandem an einem anderen Computer kannst du noch nicht sprechen."
+                                             : "You cannot talk to a person at another computer yet."));
+        }
         if (row.ignored) {  // talking to an empire ends the ignoring (verified 2026-12-19)
             (void)issue_command(
                 session, sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
@@ -7625,13 +7645,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         look_after_net_game(session);  // a turn that is calculated looks after the lines itself
         net_start.frame();
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
-        if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
-            const std::string text = std::exchange(session.data_notice, {});
-            if (auto box = note_box(session, text); box.next) {
-                stack.push(std::move(box.next));
-            }
-        }
-        if (!session.tables_limited.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+        show_data_notice(session, stack);
+        if (!session.tables_limited.empty() && box_may_come(stack)) {
             const std::string text = render::utf8_to_font_text(
                 limited_numbers_text(std::exchange(session.tables_limited, {}), session.language));
             if (auto box = note_box(session, text); box.next) {
@@ -7639,8 +7654,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // The rules of a loaded game are not those it was played with (#936).
-        if (!session.rules_notice[0].empty() && !stack.empty() && !stack.fading() &&
-            !ui::is_film(stack.top()->name())) {
+        if (!session.rules_notice[0].empty() && box_may_come(stack)) {
             const std::string text = render::utf8_to_font_text(
                 std::exchange(session.rules_notice, {}).at(static_cast<std::size_t>(session.language)));
             if (auto box = note_box(session, text); box.next) {
@@ -7648,15 +7662,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // Colonists for whom a colony of the loaded game had no place are gone (#1183).
-        if (!session.surplus_gone.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+        if (!session.surplus_gone.empty() && box_may_come(stack)) {
             if (const std::string text = surplus_text(session); !text.empty()) {
                 if (auto box = note_box(session, text); box.next) {
                     stack.push(std::move(box.next));
                 }
             }
         }
-        show_settings_notice(session, stack, settings_lines);
-        if (!lost_folder.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+        const bool others_go_on = !stack.empty() && stack.top()->waits_for_others();
+        if (!others_go_on) {
+            show_settings_notice(session, stack, settings_lines);
+        }
+        if (!lost_folder.empty() && box_may_come(stack)) {
             const std::string words = render::utf8_to_font_text(std::exchange(lost_folder, {}));
             if (auto told = note_box(session, words); told.next) {
                 stack.push(std::move(told.next));
@@ -7670,8 +7687,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (const auto refused = take_refused_sound()) {
             session.file_notices.add_sound(refused->file, refused->fault);
         }
-        show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
-        if (!texts_changed.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+        if (!others_go_on) {
+            show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
+        }
+        if (!texts_changed.empty() && box_may_come(stack)) {
             const std::string words = render::utf8_to_font_text(std::exchange(texts_changed, {}));
             if (auto told = note_box(session, words); told.next) {
                 stack.push(std::move(told.next));

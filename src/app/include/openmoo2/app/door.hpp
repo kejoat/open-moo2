@@ -247,8 +247,10 @@ public:
         std::uint32_t stardate = 0;             // x 10
         std::vector<std::uint8_t> missing{};    // whose people have not ended their turn
         std::optional<std::uint8_t> playing{};  // whose person sits at the game; the last one here always does
+        bool over = false;                      // no game runs here any more
     };
     [[nodiscard]] Stand stand();
+    [[nodiscard]] bool game_runs() const;
     // Counts the games that this table has seen: another number, and nothing of before belongs to the game any more.
     [[nodiscard]] int games() const noexcept { return games_; }
 

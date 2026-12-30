@@ -776,6 +776,11 @@ bool take_back(Session& session, const std::string& err, const BeforeTurn& befor
 // cannot be shown gives `stay` and a notice; the windows of the turn then wait until TURN or the next try.
 ui::Transition next_map(Session& session, const std::string& name, const std::string& err, bool replace) {
     if (!err.empty() && !replace) {
+        if (session.far_people.contains(session.viewer)) {  // his seat went back to him when the turn began
+            if (auto console = open_next_player(session, name)) {
+                return ui::Transition::replace(std::move(*console));
+            }
+        }
         return ui::Transition::stay();
     }
     if (err.empty() && played_by_seats(session) && !session.game_end) {
@@ -855,7 +860,8 @@ bool run_reads(const Session& session, const BattleQuestion& q) {
 TurnWorker::State wait_and_read(Session& session, TurnWorker& worker) {
     TurnWorker::State state = worker.wait();
     // With people at other computers each window goes to whoever it is for first.
-    while (state == TurnWorker::State::question && !session.guests && run_reads(session, worker.question())) {
+    while (state == TurnWorker::State::question && !person_elsewhere(session) &&
+           run_reads(session, worker.question())) {
         const BattleQuestion& q = worker.question();
         OPENMOO2_LOG_DEBUG("app", "run of turns: window {} of the battle step is read", static_cast<int>(q.kind));
         const auto reply = [&worker](BattleAnswer a) { worker.reply(a); };
@@ -896,6 +902,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     [[nodiscard]] bool only_works() const override { return true; }
+    [[nodiscard]] bool waits_for_others() const override { return worker_ && person_elsewhere(session_); }
     // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
         if (!worker_) {  // the turn is over, its map could not be shown: the next try follows when the notice is read
@@ -1006,7 +1013,11 @@ private:
             return next;
         }
         if (session_.far_people.contains(session_.viewer)) {
-            // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map.
+            // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map. A turn out of a
+            // save that waits for a file is tried again from the console, after a while (HostedGame::goes_on).
+            if (session_.turn) {
+                return ui::Transition::replace(others_play_screen(session_, name_));
+            }
             if (auto console = open_next_player(session_, name_)) {
                 return ui::Transition::replace(std::move(*console));
             }
@@ -1355,6 +1366,10 @@ void begin_turn_for_test(Session& session) {
 std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
     note_humans(session);
     BeforeTurn before{session.save, session.log, session.viewer};
+    if (all_elsewhere(session)) {
+        session.data_notice.clear();  // nobody has clicked it away; it comes again when the file is still missing
+        look_for_missing_file(session);
+    }
     return std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::make_shared<TurnWorker>(session));
 }
 

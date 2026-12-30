@@ -12,9 +12,11 @@
 #include <vector>
 
 #include "../../src/app/src/game_inputs.hpp"
+#include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -198,7 +200,10 @@ TEST_CASE("attack speech: a run of turns reads it and the reports away when batt
           "[app][turn][run][data]") {
     constexpr std::size_t kTacticalOff = 0x106;  // header byte: battles are calculated
     const Given given;
-    const auto run_with = [&given](bool battles, bool diplomacy, bool by_hand) {
+    // An open network game whose people all sit here, or whose only guest has fallen, changes nothing (#2489).
+    std::int64_t now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    const auto run_with = [&](bool battles, bool diplomacy, bool by_hand, bool net = false) {
         auto g = open(given.turn.save, given.data, save::SidecarMode::modern, given.rules, given.folder);
         auto game = std::make_shared<save::SaveFile>(*g->session.save);
         game->header.raw[kTacticalOff] = by_hand ? 0 : 1;
@@ -209,8 +214,14 @@ TEST_CASE("attack speech: a run of turns reads it and the reports away when batt
         g->session.run.active = true;
         g->session.run.limit = 5;
         g->until = g->session.save->header.stardate_x10 + 1;
+        if (net) {
+            auto hosted = std::make_shared<app::HostedGame>(g->session, line, [&now] { return ++now; });
+            REQUIRE(hosted->open({}).has_value());
+            g->session.net_game = hosted;
+        }
         g->end_turn(given.turn);
         run_to_window(*g);
+        g->session.net_game.reset();
         return g;
     };
     const auto noted = [](const Game& g) { return g.session.run.note_english; };
@@ -218,6 +229,7 @@ TEST_CASE("attack speech: a run of turns reads it and the reports away when batt
     auto g = run_with(true, false, false);
     CHECK(g->shown() == kScene);
     CHECK(noted(*g) == "Run stopped at a battle.");
+    CHECK(noted(*run_with(false, false, false, true)) != "Run stopped at a battle.");
     // Off: neither the speech, nor the popup, nor the report opens. What stops the run is something else.
     g = run_with(false, false, false);
     INFO("shown " << g->shown() << ", " << noted(*g));
