@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/colour_finder.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -619,6 +620,38 @@ MarkFields SettingsScreen::mark_fields() const {
 }
 
 // The dialog: rows, scroll bar, the marked row's help and the two buttons.
+// The picture's right edge and middle lie at `right_middle`.
+void SettingsScreen::draw_small_picture(Surface& surface, const render::PointerFilmPtr& film,
+                                        render::Point right_middle) {
+    if (!film || film->pictures.empty()) {
+        return;
+    }
+    if (small_.of != film || small_.palette != surface.palette()) {
+        constexpr std::int32_t kHalf = 2;  // a pointer is about twice as high as a line of the list
+        small_ = {film, surface.palette(), film->dots / kHalf, {}};
+        const render::Rgba32Image picture = render::pointer_in_size(film->pictures.front(), small_.side);
+        // The nearest colour of all: the original's own search (ColourFinder) would turn violet and green into grey.
+        const auto nearest = [&](const formats::Vga6& want) {
+            const auto first = small_.palette.begin() + 1;  // colour 0 is the empty one of the original's pictures
+            const auto best = std::ranges::min_element(
+                first, small_.palette.end(), {}, [&want](const formats::Vga6& c) { return colour_distance(c, want); });
+            return static_cast<std::int16_t>(best - small_.palette.begin());
+        };
+        for (std::size_t i = 0; i + 3 < picture.bytes.size(); i += 4) {
+            const auto part = [&](std::size_t k) { return static_cast<std::uint8_t>(picture.bytes[i + k] >> 2U); };
+            small_.dots.push_back(picture.bytes[i + 3] < 128 ? std::int16_t{-1} : nearest({part(0), part(1), part(2)}));
+        }
+    }
+    for (std::size_t i = 0; i < small_.dots.size(); ++i) {
+        const auto at = static_cast<std::int32_t>(i);
+        if (small_.dots[i] >= 0) {
+            surface.pixels().put(
+                {right_middle.x - small_.side + at % small_.side, right_middle.y - small_.side / 2 + at / small_.side},
+                static_cast<std::uint8_t>(small_.dots[i]));
+        }
+    }
+}
+
 void SettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
@@ -658,10 +691,16 @@ void SettingsScreen::draw(Surface& surface) {
                 draw_volume_bar(painter, art, {bar.x, bar.y}, row.get(values_));
                 break;
             }
-            case SettingKind::choice:
-                painter.text(look, {panel.at.x + kValueRight, text_at.y}, setting_choice_text(values_, row, lang),
-                             TextPlace::right);
+            case SettingKind::choice: {
+                const std::int32_t wide = painter.text(look, {panel.at.x + kValueRight, text_at.y},
+                                                       setting_choice_text(values_, row, lang), TextPlace::right);
+                if (row.picture) {
+                    constexpr std::int32_t kGap = 5;
+                    draw_small_picture(surface, row.picture(row.get(values_)),
+                                       {panel.at.x + kValueRight - wide - kGap, r.y + r.h / 2});
+                }
                 break;
+            }
             case SettingKind::action:
                 if (row.value) {
                     painter.text(look, {panel.at.x + kValueRight, text_at.y}, row.value(lang), TextPlace::right);

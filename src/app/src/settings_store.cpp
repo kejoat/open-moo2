@@ -634,7 +634,7 @@ void apply_program_settings(Options& o, const ProgramSettings& s, bool data_dir_
         o.vsync = s.vsync;
     }
     if (!o.pointer && s.pointer != PointerChoice::automatic) {
-        o.pointer = s.pointer == PointerChoice::original ? PointerStyle::original : PointerStyle::system;
+        o.pointer = style_of(s.pointer);
         o.pointer_from_config = true;
     }
 }

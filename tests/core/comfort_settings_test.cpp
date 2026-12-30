@@ -602,6 +602,12 @@ TEST_CASE("pointer size: kept in the file, 100 in Classic (#2425)", "[core][sett
     CHECK(parse_comfort_settings(format_comfort_settings(s)).settings.pointer_size == 200);
     CHECK(effective_comfort_settings(s, false).pointer_size == 200);
     CHECK(effective_comfort_settings(s, true).pointer_size == 100);
+    // The movements of the races' pointers (#2440): on at first, never in Classic.
+    CHECK(default_comfort_settings().pointer_moves);
+    CHECK(effective_comfort_settings(s, false).pointer_moves);
+    CHECK_FALSE(effective_comfort_settings(s, true).pointer_moves);
+    s.pointer_moves = false;
+    CHECK_FALSE(parse_comfort_settings(format_comfort_settings(s)).settings.pointer_moves);
     for (const char* wrong : {"49", "401", "large"}) {
         const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + wrong);
         CHECK(p.settings.pointer_size == 100);

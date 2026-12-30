@@ -6,6 +6,8 @@
 // come from it; the order and the sections are in setting_places.hpp (#601). A setting nobody has changed stands there
 // as `#key = default` (#1060, docs/design/settings-file.md). This is the pure part; where the file lies, reading and
 // writing it is app::settings_store.
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -18,8 +20,23 @@
 namespace openmoo2 {
 
 enum class GameMode : std::uint8_t { remake, classic };
-enum class StartAs : std::uint8_t { automatic, fullscreen, window };      // automatic: as the player left it
-enum class PointerChoice : std::uint8_t { automatic, original, system };  // automatic: by the mode
+enum class StartAs : std::uint8_t { automatic, fullscreen, window };  // automatic: as the player left it
+// automatic: by the mode. From own_race on for the Remake only (#2426): the people the player plays, always one people
+// (first_race + 0 .. 12, in the order of the race selection), or the player's own files.
+enum class PointerChoice : std::uint8_t {
+    automatic,
+    original,
+    system,
+    own_race,
+    first_race,
+    last_race = first_race + 12,
+    own_files,
+};
+// Their words in the file and behind --pointer.
+inline constexpr std::array<std::string_view, 18> kPointerWords{
+    "auto",   "original", "system", "own_race", "race_1",  "race_2",  "race_3",  "race_4",  "race_5",
+    "race_6", "race_7",   "race_8", "race_9",   "race_10", "race_11", "race_12", "race_13", "own_files"};
+static_assert(kPointerWords.size() == static_cast<std::size_t>(PointerChoice::own_files) + 1);
 
 // Section [log]; docs/logging.md. The small log is always written, the detailed one on request.
 struct LogSettings {

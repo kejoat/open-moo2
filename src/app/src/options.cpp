@@ -62,12 +62,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (!result.error.empty()) {
                 break;
             }
-            if (v == "original") {
-                o.pointer = PointerStyle::original;
-            } else if (v == "system") {
-                o.pointer = PointerStyle::system;
+            const auto word = std::ranges::find(kPointerWords, v);
+            if (word != kPointerWords.end() && word != kPointerWords.begin()) {  // the first one is `auto`
+                o.pointer = style_of(static_cast<PointerChoice>(word - kPointerWords.begin()));
             } else {
-                result.error = std::format("--pointer needs 'original' or 'system', got '{}'", v);
+                result.error = std::format(
+                    "--pointer needs 'original', 'system', 'own_race', 'race_1' to 'race_13' or 'own_files', got '{}'",
+                    v);
             }
         } else if (a == "--test-crash") {
             o.test_crash = true;
@@ -458,8 +459,8 @@ std::string option_conflict(const Options& o) {
     if (o.canvas_height > 0 && o.canvas_width == 0) {
         return "--canvas-height needs --canvas-width with a number of columns ('window' takes both from the window)";
     }
-    if (o.snap_pointer && o.snap.empty() && o.snap_at.empty()) {
-        return "--snap-pointer needs --snap or --snap-at";
+    if (o.snap_pointer && o.snap.empty() && o.snap_at.empty() && o.window_shot.empty()) {
+        return "--snap-pointer needs --snap, --snap-at or --window-shot";
     }
     if ((!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
         return "--input-script and --snap-at are test features and need --headless";
@@ -503,10 +504,11 @@ bool run_by_machine(const Options& o) {
 
 // --pointer, else the original's pictures in Classic and the system's pointer in Modern.
 PointerStyle pointer_style(const Options& options) noexcept {
+    const bool classic = options.presentation == Presentation::classic;
     if (options.pointer) {
-        return *options.pointer;
+        return classic && *options.pointer >= PointerStyle::own_race ? PointerStyle::original : *options.pointer;
     }
-    return options.presentation == Presentation::classic ? PointerStyle::original : PointerStyle::system;
+    return classic ? PointerStyle::original : PointerStyle::system;
 }
 
 // The --help text.
@@ -603,7 +605,7 @@ std::string_view usage_text() noexcept {
            "  --modern         Remake presentation (the default, unless mode = classic stands in the configuration "
            "file)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
-           "                   (the default in the Remake)\n"
+           "                   (the default in the Remake); Remake only: own_race, race_1 to race_13, own_files\n"
            "  --canvas-width N picture N columns wide (even, 640 or more) for widescreen tests; 'window' = as large "
            "as\n"
            "                   the window and the widescreen setting say. Without it, runs with --headless, --snap,\n"

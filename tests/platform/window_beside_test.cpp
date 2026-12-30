@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -213,6 +214,40 @@ TEST_CASE("side loop: the pointer's size and picture work beside the window", "[
     CHECK(before >= 16);
     CHECK(sides == std::vector<std::int32_t>{before, before});
     CHECK(found.shades == std::vector<int>{10, 20});
+}
+
+// The window's thread plays the pictures of a pointer by itself, also while the loop is busy with something long
+// (#2440).
+TEST_CASE("side loop: a pointer moves on while the loop works (#2440)", "[platform][side_loop][pointer]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
+    const auto film = [](std::size_t pictures) {
+        auto out = std::make_shared<render::PointerFilm>();
+        out->pictures.assign(pictures, picture_of(120, {32, 32}));
+        out->each = std::chrono::milliseconds{40};
+        return out;
+    };
+    SDL_Cursor* const systems = SDL_GetDefaultCursor();
+    int busy = 0, still = 0, ended = 0;
+    window.run_beside([&] {
+        window.present(picture_of(10), kPlain);
+        window.set_pointer_film(film(3), 64, film(4), 64, std::chrono::milliseconds{0});
+        std::this_thread::sleep_for(std::chrono::milliseconds{400});  // a turn is worked out
+        busy = window.pointer_pictures_unseen();
+        window.set_pointer_film(nullptr, 0, film(1), 64, std::chrono::milliseconds{0});
+        const int before = window.pointer_pictures_unseen();
+        std::this_thread::sleep_for(std::chrono::milliseconds{120});
+        still = window.pointer_pictures_unseen() - before;  // one picture is made once
+        window.set_pointer_picture({}, {0, 0});
+        const int last = window.pointer_pictures_unseen();
+        std::this_thread::sleep_for(std::chrono::milliseconds{120});
+        ended = window.pointer_pictures_unseen() - last;
+    });
+    CHECK(busy >= 5);  // ten at an even pace; a busy PC may leave some out
+    CHECK(busy <= 11);
+    CHECK(still == 0);
+    CHECK(ended == 0);
+    CHECK(SDL_GetCursor() == systems);
 }
 
 TEST_CASE("side loop: a lost driver and errors beside the window", "[platform][side_loop]") {

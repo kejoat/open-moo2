@@ -32,6 +32,9 @@ public:
         return std::exchange(side_, side) == side ? std::nullopt : std::optional{side};
     }
 
+    // The window had another picture of ours meanwhile (#2426): the next follow() sets the arrow in any case.
+    void forget() noexcept { side_ = -1; }
+
     // How many dots high the arrow shown now is, where a dot takes `pixels` / `dots` pixels of the window; 0 = it is
     // the system's own.
     [[nodiscard]] std::int32_t rows(std::int32_t dots, std::int32_t pixels) const noexcept {

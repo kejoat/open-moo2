@@ -14,5 +14,7 @@ packaging/linux/* text eol=lf
 *.patch text eol=lf
 # Scripts of campaigns: the same bytes on every system, their check number is in every save.
 *.lua text eol=lf
+# The drawings of the mouse pointers are read line by line by the program (#2426).
+src/ui/src/pointer_sets/*.inc text eol=lf
 # Script of GoatCounter, unchanged: the browser compares its check number (#1897).
 website/public/vendor/*.js -text
