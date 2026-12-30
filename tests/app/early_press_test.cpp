@@ -41,6 +41,7 @@ struct Run {
     int columns = 0;
     int fails = 0;  // so often the picture with the sign does not reach the window
     std::optional<app::PointerStyle> pointer{};
+    bool turn_wait = true;  // off: quiet turns follow each other by themselves
 };
 // The turns it ends, and the game after the last one.
 struct Played {
@@ -50,7 +51,7 @@ struct Played {
 
 // Runs the program with this script on a new game of one human, made of the synthetic data.
 Played play(const Run& how) {
-    const auto& [script, classic, slow, columns, fails, pointer] = how;
+    const auto& [script, classic, slow, columns, fails, pointer, turn_wait] = how;
     const fs::path data = test::make_galaxy_data("openmoo2-early-press", true);
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
@@ -95,6 +96,10 @@ Played play(const Run& how) {
     o.save_to = content::to_utf8(data / "AFTER.GAM");  // written at the end of every turn
     o.test_slow_turn = slow;
     o.pointer = pointer;
+    if (!turn_wait) {
+        std::ofstream(data / "wait.ini", std::ios::binary) << "game_turn_wait = false\n";
+        o.settings_file = content::to_utf8(data / "wait.ini");
+    }
     o.canvas_width = columns;
     o.test_busy_fails = fails;
     o.busy_shot = content::to_utf8(data / "busy.png");
@@ -193,6 +198,37 @@ TEST_CASE("a long turn that the player ends has no clock at the pointer, with th
     }
     CHECK(play({.script = moved, .classic = true, .slow = 900}).turns == 1);
     CHECK(app::clocks_shown() == 0);
+}
+
+// The picture itself, not only the session's word: it fails when the clock is missing in the running program.
+TEST_CASE("turns that start by themselves have the clock at the game's own pointer, in both modes (#2477)",
+          "[app][turn][input-script][classic]") {
+    const std::string quiet = "at 9 move 300 200\nat 10 key t\nat 120 move 5 5\n";
+    for (const bool classic : {false, true}) {
+        for (const int columns : {0, 1000}) {
+            if (classic && columns > 0) {
+                continue;  // Classic has one size
+            }
+            INFO((classic ? "Classic" : "Remake") << ", columns " << columns);
+            const Played own = play({.script = quiet,
+                                     .classic = classic,
+                                     .columns = columns,
+                                     .pointer = app::PointerStyle::original,
+                                     .turn_wait = false});
+            CHECK(own.turns > 2);
+            CHECK(app::clocks_shown() > 20);  // the note alone stands 20 ticks
+        }
+    }
+    // The system draws the pointer: nothing of it is ours.
+    CHECK(play({.script = quiet, .pointer = app::PointerStyle::system, .turn_wait = false}).turns > 2);
+    CHECK(app::clocks_shown() == 0);
+    // Somebody stops the row: the note's clock goes away with it.
+    CHECK(play({.script = "at 9 move 300 200\nat 10 key t\nat 20 key escape\nat 120 move 5 5\n",
+                .pointer = app::PointerStyle::original,
+                .turn_wait = false})
+              .turns == 1);
+    CHECK(app::clocks_shown() > 0);
+    CHECK(app::clocks_shown() < 15);
 }
 
 TEST_CASE("the main loop works out no picture while nobody sees the window, and the turns go on (#1852)",
