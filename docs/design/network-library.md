@@ -138,8 +138,8 @@ left for the library is the way through routers (step 10), sending again what wa
 
 ## 10. The trial
 
-It was made beside the game (#2457); since #2483 its files are in the module `net` and its tests in `tests/net`: a `net::Connector` over the library, the layer of the code word, and somebody in the middle. The two programs that play stay in `tests/trial/` (`-DOPENMOO2_NET_TRIAL=ON`) until the
-game itself can be started as host and guest (#2482). All of it ran on GitHub's machines (Ubuntu 24.04 with gcc, `windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
+It was made beside the game (#2457); since #2483 its files are in the module `net` and its tests in `tests/net`: a `net::Connector` over the library, the layer of the code word, and somebody in the middle. The two programs that played a whole game went when the game itself could be started as host and guest: the test `two_programs` does that now (#2489).
+Not in that test: the code word between two real programs. It comes back with piece 6 of step 5 (#2595), which puts it into the game. All of it ran on GitHub's machines (Ubuntu 24.04 with gcc, `windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
 
 | What | Line | Result |
 |---|---|---|

@@ -19,9 +19,17 @@ target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
 # The tests of the module net look at its libraries.
 if(NOT APPLE)
     target_link_libraries(openmoo2_tests PRIVATE GameNetworkingSockets::static unofficial-sodium::sodium)
-    option(OPENMOO2_NET_TRIAL "Build the two programs of tests/trial" OFF)
-    if(OPENMOO2_NET_TRIAL)
-        add_subdirectory(trial)
+    # The tests of the module net as a small program of their own, for tests/net/without_checks.py (#2457).
+    option(OPENMOO2_NET_ALONE "Build the tests of the module net alone, for without_checks.py" OFF)
+    if(OPENMOO2_NET_ALONE)
+        # The script takes checks out and leaves things behind that nobody uses: no reason to stop.
+        if(NOT MSVC)
+            target_compile_options(openmoo2_net PRIVATE -Wno-error)
+        endif()
+        add_executable(net_alone_tests net/word_door_test.cpp net/library_line_test.cpp)
+        target_link_libraries(net_alone_tests PRIVATE openmoo2::net openmoo2::content GameNetworkingSockets::static
+                              unofficial-sodium::sodium Catch2::Catch2WithMain)
+        openmoo2_configure_target(net_alone_tests)
     endif()
 endif()
 openmoo2_configure_target(openmoo2_tests)
