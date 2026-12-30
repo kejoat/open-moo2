@@ -415,7 +415,7 @@ seine ausführliche [Logdatei](logging.md), die du mit `--log-file campaign.log`
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
 - Wenn Ziele und Ereignisse nicht reichen, kann ein Skript rechnen: [`modding/scripts.de.md`](modding/scripts.de.md).
 - Das Werkzeug: [`tools/campaign.md`](tools/campaign.md) (englisch).
-- **Um sie weiterzugeben:** Pack den Ordner `two-roads` als Zip. Wer es bekommt, entpackt es in den Ordner `campaigns`, sodass es dort `campaigns/two-roads/campaign.json` gibt. Eine
+- **Um sie weiterzugeben:** `openmoo2-tool campaign pack two-roads two-roads.omcampaign` macht eine Datei daraus. Wer sie bekommt, legt sie so, wie sie ist, in den Ordner `campaigns` ([mehr](campaign-start-guide.de.md#15-gib-sie-weiter)). Eine
   Kampagne, die schon läuft, behält die Dateien, mit denen sie begonnen hat, auch wenn du deine änderst.
 
 ## Wie lang ein Text sein darf

@@ -135,7 +135,7 @@ TEST_CASE("run file: a newer one is called newer, a damaged one never", "[campai
         }
     };
     CHECK(newer(changed(bytes, [&](Bytes& b) {
-        b[18] = 1;  // a later minor version
+        b[18] = kRunFormatMinor + 1;  // a later minor version
         unknown_part(b);
     })));
     const auto damaged = read_run_file(changed(bytes, unknown_part));
