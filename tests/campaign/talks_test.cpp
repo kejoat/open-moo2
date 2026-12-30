@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/campaign/src/checks.hpp"
 #include "campaign_support.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
@@ -442,17 +443,19 @@ TEST_CASE("campaign talks: playing on costs no medal and no points", "[campaign]
 }
 
 namespace {
-// `maps` maps in a row that all show the same scenes: `scenes` of them, each with an answer of 64 effects.
-std::string shared_scenes(std::size_t maps, std::size_t scenes) {
+// `maps` maps in a row that all show the same scenes: `scenes` of them, each with an answer of 64 effects, or of
+// `most_effects` and with `needs`.
+std::string shared_scenes(std::size_t maps, std::size_t scenes, std::size_t most_effects = 64,
+                          const std::string& needs = {}) {
     std::string effects, talk, show, stations;
-    for (std::size_t i = 0; i < 64; ++i) {
+    for (std::size_t i = 0; i < most_effects; ++i) {
         effects += std::string{i == 0 ? "" : ","} + R"({"do":"add","variable":"trust","value":1})";
     }
     for (std::size_t n = 0; n < scenes; ++n) {
         const std::string id = "\"s" + std::to_string(n) + "\"";
         talk += (n == 0 ? "" : ",\n") + std::string{R"({ "id": )"} + id +
-                R"(, "talk": [{ "text": "word" }], "answers": [{ "id": "a", "text": "title", "then": [)" + effects +
-                "] }] }";
+                R"(, "talk": [{ "text": "word" }], "answers": [{ "id": "a", "text": "title", )" + needs +
+                R"("then": [)" + effects + "] }] }";
         show += std::string{n == 0 ? "" : ", "} + R"({ "do": "scene", "scene": )" + id + " }";
     }
     for (std::size_t n = 0; n < maps; ++n) {
@@ -485,6 +488,85 @@ TEST_CASE("campaign talks: the answers of all maps have at most 50000 effects to
     CHECK(told.find("the answers of all maps have more than 50000 effects together") != std::string::npos);
     CHECK(sentences_of(r.problems, true).find("Die Antworten aller Karten haben zusammen mehr als 50000 Wirkungen") !=
           std::string::npos);
+}
+
+TEST_CASE("campaign talks: the answers of all maps have at most 100000 conditions together (#2519)",
+          "[campaign][authors]") {
+    std::string any;
+    for (int i = 0; i < 16; ++i) {
+        any += std::string{i == 0 ? "" : ", "} + R"({ "is": "flag", "variable": "met" })";
+    }
+    any = "{ \"any\": [" + any + "] }";
+    const std::string needs = "\"needs\": { \"all\": [" + any + ", " + any + ", " + any + "] }, ";
+    constexpr std::size_t kEach = 1 + 3 * 17;  // each group and each part counts
+    const Campaign c = read(shared_scenes(20, 30, 1, needs));
+    CHECK(answer_conditions(c).together == 20 * 30 * kEach);
+    CHECK_FALSE(answer_conditions(c).over);
+    REQUIRE(100 * 30 * kEach > kMaxAllAnswerConditions);
+    const ReadResult r = read_campaign(shared_scenes(100, 30, 1, needs));
+    CHECK_FALSE(r.campaign.has_value());
+    const std::string told = sentences_of(r.problems);
+    INFO(told);
+    CHECK(r.problems.size() == 1);
+    CHECK(told.find("the answers of all maps have more than 100000 conditions together") != std::string::npos);
+    CHECK(
+        sentences_of(r.problems, true).find("Die Antworten aller Karten haben zusammen mehr als 100000 Bedingungen") !=
+        std::string::npos);
+}
+
+TEST_CASE("campaign talks: long texts that many scenes share are no long work (#2519)", "[campaign][authors]") {
+    // Texts full of names of places that nobody has: for a warning one of them is enough.
+    constexpr std::size_t kScenes = 40;
+    std::string words;
+    for (int i = 0; i < 300; ++i) {
+        words += "{place:p" + std::to_string(i) + "}";
+    }
+    PackageFiles files = test::small_files(shared_scenes(4, kScenes, 1));
+    files.files[1].second = with(files.files[1].second, "{ \"title\"", "{ \"word\": \"" + words + "\", \"title\"");
+    const std::size_t before = scene_names_gathered();
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    CHECK(scene_names_gathered() > before);
+    CHECK(scene_names_gathered() - before <= kScenes * (kMaxPlaces + kMaxEmpires + 3));
+    CHECK(std::ranges::count((*package)->warnings, Fault::unknown_placeholder, &Problem::fault) > 40);
+}
+
+TEST_CASE("campaign talks: a scene may name every place and every empire a map can have (#2519)",
+          "[campaign][authors]") {
+    std::string places, empires, words = "{date} {ruler}";
+    for (std::size_t i = 0; i < kMaxPlaces; ++i) {
+        const std::string id = i == 0 ? std::string{"gate"} : "p" + std::to_string(i);
+        places += std::string{i == 0 ? "" : ", "} + "{ \"id\": \"" + id + "\", \"star\": " + std::to_string(i) + " }";
+        words += " {place:" + id + "}";
+    }
+    for (std::size_t i = 0; i < kMaxEmpires; ++i) {
+        const std::string id = i == 0 ? std::string{"rival"} : i == 1 ? std::string{"player"} : "e" + std::to_string(i);
+        empires += std::string{i == 0 ? "" : ", "} + "{ \"id\": \"" + id + "\", \"control\": \"" +
+                   (i == 1 ? "human" : "computer") + "\" }";
+        words += " {empire:" + id + "}";
+    }
+    std::string json = with(small_campaign(), R"({ "id": "gate", "star": 3 })", places);
+    json = with(
+        std::move(json),
+        R"({ "id": "rival", "control": "computer" }, { "id": "player", "control": "human" }, { "id": "third", "control": "computer" })",
+        empires);
+    json = with(std::move(json), "\"nodes\": [", R"("scenes": [{ "id": "all", "talk": [{ "text": "word" }] }],
+"nodes": [)");
+    json = with(std::move(json), kMessage, R"({ "do": "scene", "scene": "all" })");
+    json = with(std::move(json), "[\"en\", \"de\"]", "[\"en\"]");
+    PackageFiles files = test::small_files(json);
+    files.files[1].second = with(files.files[1].second, "{ \"title\"", "{ \"word\": \"" + words + "\", \"title\"");
+    const auto package = open_package(files);
+    INFO((package ? sentences_of((*package)->warnings) : sentences_of(package.error())));
+    REQUIRE(package);
+    CHECK(std::ranges::count((*package)->warnings, Fault::unknown_placeholder, &Problem::fault) == 0);
+    // One name too many is told, by its name.
+    files.files[1].second = with(files.files[1].second, "{date} {ruler}", "{date} {ruler} {place:nowhere}");
+    const auto wrong = open_package(files);
+    REQUIRE(wrong);
+    CHECK(sentences_of((*wrong)->warnings).find("{place:nowhere}") != std::string::npos);
+    CHECK(std::ranges::count((*wrong)->warnings, Fault::unknown_placeholder, &Problem::fault) == 1);
 }
 
 TEST_CASE("campaign talks: a scene of many maps is told for each map that lacks a name in it", "[campaign][authors]") {

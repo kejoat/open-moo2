@@ -1573,6 +1573,36 @@ TooManyEffects fill_answer_effects(Campaign& campaign) {
     return over;
 }
 
+namespace {
+std::size_t with_parts(const std::vector<Condition>& list) {
+    std::size_t out = list.size();
+    for (const Condition& c : list) {
+        out += with_parts(c.parts);
+    }
+    return out;
+}
+}  // namespace
+
+AnswerConditions answer_conditions(const Campaign& campaign) {
+    std::vector<std::size_t> of_scene;  // counted once, for many maps can show the same scenes
+    for (const Scene& scene : campaign.scenes) {
+        std::size_t& n = of_scene.emplace_back(0);
+        for (const SceneAnswer& a : scene.answers) {
+            n += with_parts(a.needs);
+        }
+    }
+    AnswerConditions out;
+    for (std::size_t n = 0; n < campaign.stations.size(); ++n) {
+        for (const std::size_t scene : scenes_on(campaign, campaign.stations[n].map)) {
+            out.together += of_scene[scene];
+        }
+        if (!out.over && out.together > kMaxAllAnswerConditions) {
+            out.over = n;
+        }
+    }
+    return out;
+}
+
 std::vector<Way> ways_of(const Station& station) {
     std::vector<Way> out;
     for (const Link& l : station.links) {

@@ -25,6 +25,10 @@ struct What {
 // How many names nearest() has compared letter by letter on this thread, for the test that a stranger's file cannot
 // make it a long work.
 [[nodiscard]] std::size_t names_compared() noexcept;
+// For the same kind of test: how many names check_texts() has gathered for scenes, and how many links the checks of
+// the start have worked out, on this thread.
+[[nodiscard]] std::size_t scene_names_gathered() noexcept;
+[[nodiscard]] std::size_t links_worked_out() noexcept;
 
 // Whether one more problem of this kind is told: warnings and mistakes have a limit each, so that a file with many
 // warnings (a newer format, a language without its texts) never hides a mistake.

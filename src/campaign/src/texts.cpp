@@ -89,6 +89,8 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
+thread_local std::size_t gathered = 0;  // scene_names_gathered()
+
 // The places, the empires and the date a text can name at a station: a map knows its own, every other station those
 // that all maps right before it have, also with sequences and choices between them.
 struct Known {
@@ -580,8 +582,11 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     // The script shows its texts on any map: what no map has is a slip.
     for (const std::string& key : by_script) {
         for (const auto& [name, languages] : read[key].names) {
+            if (!room_for(problems, true)) {
+                return;  // nothing more is told, and each name costs a look at every station
+            }
             const bool somewhere = std::ranges::any_of(known, [&](const auto& k) { return k.second.has(split(name)); });
-            if (!somewhere && room_for(problems, true)) {
+            if (!somewhere) {
                 tell(key, {}, name, languages);
             }
         }
@@ -592,6 +597,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         std::vector<std::string> keys{};  // the texts that name something
         std::set<std::string, std::less<>> names{};
     };
+    // No station knows more names than its places, its empires and the date, written "date" or "date:". A scene that
+    // has more lacks one everywhere, so the rest need not be gathered: many scenes can share long texts full of names.
+    constexpr std::size_t kMostKnown = kMaxPlaces + kMaxEmpires + 2;
     std::vector<OfScene> scenes;
     for (const Scene& scene : campaign.scenes) {
         OfScene& of = scenes.emplace_back();
@@ -599,7 +607,13 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             const auto& names_here = read[use.key].names;
             if (!names_here.empty()) {
                 of.keys.push_back(use.key);
-                std::ranges::copy(names_here | std::views::keys, std::inserter(of.names, of.names.end()));
+                for (const std::string& name : names_here | std::views::keys) {
+                    if (of.names.size() > kMostKnown) {
+                        break;
+                    }
+                    ++gathered;
+                    of.names.insert(name);
+                }
             }
         }
     }
@@ -635,6 +649,10 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             return;
         }
     }
+}
+
+std::size_t scene_names_gathered() noexcept {
+    return gathered;
 }
 
 std::string fill_placeholders(std::string_view text, const TextContext& context) {

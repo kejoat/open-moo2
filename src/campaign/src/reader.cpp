@@ -2409,6 +2409,15 @@ private:
                              "jeder Karte, die sie zeigt",
                              kMaxAllAnswerEffects));
         }
+        if (const AnswerConditions conditions = answer_conditions(out); conditions.over) {
+            both(out.stations[*conditions.over].line,
+                 std::format("the answers of all maps have more than {} conditions together; a scene counts for every "
+                             "map that shows it",
+                             kMaxAllAnswerConditions),
+                 std::format("Die Antworten aller Karten haben zusammen mehr als {} Bedingungen; eine Szene zählt bei "
+                             "jeder Karte, die sie zeigt",
+                             kMaxAllAnswerConditions));
+        }
         out.unsettled = unsettled_;
     }
 

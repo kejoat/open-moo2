@@ -420,7 +420,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | The script | 64 KiB, one file |
 | Stations, variables, links per station | 200, 256, 16 |
 | Goals, failures, events, places per map | 12, 12, 200, 64 |
-| Conditions | 4 levels, 16 per group, 1000 per map |
+| Conditions | 4 levels, 16 per group, 1000 per map; of all answers 100000 for all maps together, where a scene counts for every map that shows it (#2519) |
 | Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged; of all answers 2000 for one map and 50000 for all maps together, where a scene counts for every map that shows it (#2356) |
 | PNG | 1920 x 1080, 8 bit, checked at the header |
 | Sound | WAV 16 bit, at most 48 kHz stereo, 10 minutes |
