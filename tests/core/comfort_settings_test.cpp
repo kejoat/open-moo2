@@ -360,6 +360,11 @@ TEST_CASE(
     CHECK(on.warnings.empty());
     CHECK(effective_comfort_settings(on.settings, false).comforts.book_still);
     CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.book_still);
+    // The trial of what stop shows (Q155) is off at first, too.
+    CHECK_FALSE(default_comfort_settings().comforts.book_stop_still);
+    const ComfortParse trial = parse_comfort_settings("encyclopedia_stop_still = true\n");
+    CHECK(effective_comfort_settings(trial.settings, false).comforts.book_stop_still);
+    CHECK_FALSE(effective_comfort_settings(trial.settings, true).comforts.book_stop_still);
 }
 
 TEST_CASE("comfort settings: the encyclopedia hides future technology at first and nothing in Classic (#2418)",
