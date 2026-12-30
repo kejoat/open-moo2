@@ -20,6 +20,15 @@ namespace openmoo2 {
            std::string_view{"[]{}|#$"}.find(c) != std::string_view::npos;
 }
 
+// How names are compared, everywhere and for things and given names alike (docs/design/message-log.md "Names in a
+// line"): without the blanks at their ends, which some names of the data have, and without the marks where a long word
+// may be parted. Another sign at an end belongs to the name.
+[[nodiscard]] std::string name_key(std::string_view name);
+
+// How many bytes at the start of `rest` are one of the given names in `keep` as a whole word, the longest one; 0 =
+// none. A given name may begin with any sign.
+[[nodiscard]] std::size_t given_bytes(std::string_view rest, std::span<const std::string> keep);
+
 class OwnWords {
 public:
     struct Word {
@@ -33,7 +42,8 @@ public:
     explicit OwnWords(std::vector<Word> words);
 
     [[nodiscard]] bool empty() const noexcept { return !changes_; }
-    // The names in it as whole words. A stretch that is equal to one of `keep` (names the players typed) stays.
+    // The names in it as whole words. One of `keep` (given names: rulers, ships, ...) stays; where a thing and a given
+    // name begin at one place, the longer one is meant, of two equal ones the given one.
     [[nodiscard]] std::string in_text(std::string_view text, std::span<const std::string> keep = {}) const;
 
 private:

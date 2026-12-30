@@ -5,7 +5,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,13 +13,9 @@
 #include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/shown_names.hpp"
 #include "../campaign/campaign_support.hpp"
-#include "../formats/lbx_builder.hpp"
-#include "../test_tmp.hpp"
-#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
-#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
@@ -28,102 +23,10 @@
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "own_names_data.hpp"
 
 using namespace openmoo2;
-namespace fs = std::filesystem;
-
-namespace {
-
-constexpr std::size_t kTechnology40 = 83 + 40, kBuilding7 = 295 + 7, kBuilding8 = 295 + 8, kRaceName = 645;
-constexpr int kBuiltText = 82, kTreatyText = 71;  // R strings of the turn summary
-constexpr std::size_t kRaceByte = 0x25, kHelpRecord = 1403, kHelpText = 103;
-
-const std::string kNatural9 = "Psilonier";  // our form of race 9 (#1051)
-
-// One page of the help archive: a title and a text.
-std::string help_page(const std::string& title, const std::string& text) {
-    std::string out(kHelpRecord, '\0');
-    out.replace(0, title.size(), title);
-    out.replace(kHelpText, text.size(), text);
-    return out;
-}
-
-// Data in which building 7 is the "Mill", 8 the "Lamp", technology 40 the "Wheel" and race 5 the "Reds"; every other
-// name is "n<place>", every other text "e<number>" or "h<number>".
-struct Data {
-    fs::path root;
-    app::Session session{};
-
-    // `german`: the same as German data, in which race 9 has the name that the option for natural names changes.
-    explicit Data(bool german = false)
-        : root(test::unique_root(german ? "openmoo2-own-text-de" : "openmoo2-own-text")) {
-        fs::create_directories(root);
-        std::string names;
-        for (std::size_t n = 0; n < 601; ++n) {
-            names += (n == kBuilding7      ? std::string{"Mill"}
-                      : n == kBuilding8    ? std::string{"Lamp"}
-                      : n == kTechnology40 ? std::string{"Wheel"}
-                                           : "n" + std::to_string(n)) +
-                     '\0';
-        }
-        test::write_galaxy_file(root / "TECHNAME.LBX", test::make_lbx({test::bytes_of(names), test::bytes_of(names)}));
-        std::vector<std::string> e, h;
-        for (std::size_t n = 0; n < 700; ++n) {
-            e.push_back(n >= kRaceName && n < kRaceName + 13 ? "Folk" + std::to_string(n - kRaceName)
-                                                             : "e" + std::to_string(n));
-            h.push_back("h" + std::to_string(n));
-        }
-        e[kRaceName + 5] = "Reds";
-        if (german) {
-            e[kRaceName + 9] = kNatural9.substr(0, 6) + "s";
-        }
-        e[10] = "%s has no Mill for the Reds";
-        h[11] = "a Lamp or a Mill";
-        test::write_galaxy_file(root / (german ? "ESTRGERM.LBX" : "ESTRINGS.LBX"),
-                                test::make_lbx({test::string_table(e)}));
-        test::write_galaxy_file(root / (german ? "HGSTRNGS.LBX" : "HESTRNGS.LBX"),
-                                test::make_lbx({test::string_table(h)}));
-        std::vector<std::string> r(200, "r");
-        r[kBuiltText] = "%s: a %s is built.";
-        r[kTreatyText] = "%s and %s are at peace.";
-        test::write_galaxy_file(root / (german ? "RSTRING1.LBX" : "RSTRING0.LBX"),
-                                test::make_lbx({test::string_table(r)}));
-        test::write_galaxy_file(root / "KENTEXT1.LBX",
-                                test::make_lbx(std::vector<formats::Bytes>(6 * 200, test::make_table(1, 8, "and"))));
-        std::string help(4, '\0');
-        for (int n = 0; n < 250; ++n) {
-            help += n == 40    ? help_page("Whele", "The Wheel drives a Mill.")  // the data spell it otherwise here
-                    : n == 240 ? help_page("Mill", "A Mill needs a Lamp.")
-                               : help_page("t" + std::to_string(n), "x");
-        }
-        test::write_galaxy_file(root / "HELP.LBX", test::make_lbx({test::bytes_of(help)}));
-        session.program_mode = session.game_mode = save::SidecarMode::modern;
-        session.files = std::make_unique<content::DataFiles>(root);
-        app::open_assets(session);
-        auto game = std::make_shared<save::SaveFile>();
-        game->players.resize(3);
-        game->players[0].race = "Reds";
-        game->players[0].raw[kRaceByte] = 5;
-        game->players[1].race = "Reds";  // typed for a people of one's own
-        game->players[1].raw[kRaceByte] = 6;
-        game->players[2].race = "Folk7";
-        game->players[2].raw[kRaceByte] = 7;
-        session.save = std::move(game);
-    }
-    ~Data() {
-        session.assets.reset();
-        session.files.reset();
-        std::error_code ec;
-        fs::remove_all(root, ec);
-    }
-    Data(const Data&) = delete;
-    Data& operator=(const Data&) = delete;
-
-    [[nodiscard]] std::string e(std::size_t number) { return std::string{*(*session.assets->e_strings())->at(number)}; }
-    [[nodiscard]] std::string h(std::size_t number) { return std::string{*(*session.assets->h_strings())->at(number)}; }
-};
-
-}  // namespace
+using namespace openmoo2::test::own_names;
 
 TEST_CASE("own names: the texts and help pages of the game have them, the ones for a save do not (#2503)",
           "[app][mods][names]") {
@@ -208,14 +111,16 @@ TEST_CASE("own names: a ship that is called like a thing keeps its name in the l
     CHECK(s.assets->names_something("Old Reds"));
     CHECK_FALSE(s.assets->names_something("Lampoon"));
     CHECK_FALSE(s.assets->names_something("Hope"));
-    // A box that waits: the ship is still there.
-    auto game = std::make_shared<save::SaveFile>(*s.save);
-    game->ships.resize(2);
-    game->ships[0].name = "Lamp 5";
-    game->ships[0].mode = 0;
-    game->ships[1].name = "Mill";  // a free place in the table
-    s.save = std::move(game);
-    CHECK(app::ships_named_in(s, "Lamp 5 brings a Lamp to the Mill.") == std::vector<std::string>{"Lamp 5"});
+}
+
+TEST_CASE("own names: a thing and a field of research with one name but for a blank are called alike (#2503)",
+          "[app][mods][names]") {
+    // Nobody can name the field, so it does not keep the texts from calling the building as the mod does.
+    Data d;
+    ui::Assets& a = *d.session.assets;
+    a.set_own_names({.things = {{kBuilding9, "Keg"}, {kBuilding10, "Tub"}}, .races = {}});
+    CHECK(a.own_text("a Drum burns") == "a Keg burns");
+    CHECK(a.own_text("a Vat burns") == "a Tub burns");
 }
 
 TEST_CASE("own names: the summary of a turn calls a people as the mod does, the log as the data do (#2503)",

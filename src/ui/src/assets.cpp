@@ -599,14 +599,14 @@ OwnWords Assets::words_for(bool utf8) {
                     const bool plain = place >= kFirstPlainWord && place <= kLastPlainWord;
                     add(name, plain || own == own_names_.things.end() ? name : own->second);
                     things.insert(place);
-                    known.insert(name);
+                    known.insert(name_key(name));
                 }
             }
         }
         // The names nobody can change, so that no part of one is taken for the name of a thing.
         for (std::size_t place = 0; place < (*names)->size(); ++place) {
             const std::string& name = (**names)[place];
-            if (!things.contains(place) && !known.contains(name)) {
+            if (!things.contains(place) && !known.contains(name_key(name))) {
                 add(name, name);
             }
         }
@@ -626,13 +626,16 @@ bool Assets::names_something(std::string_view codes) {
         if (const auto strings = data_e_strings()) {
             for (std::size_t race = 0; race < kRaces; ++race) {
                 if (const auto name = (*strings)->at(kFirstRaceName + race)) {
+                    const std::string natural = natural_name(*name, static_cast<int>(race));
                     add(*name);
+                    add(natural);  // the same without one
+                    add(dative_name(natural));
                 }
             }
         }
         all_names_ = OwnWords{std::move(words)};
     }
-    return all_names_->in_text(codes) != codes;
+    return all_names_->in_text(codes) != codes || natural_text(codes) != codes;  // that one knows the singular, too
 }
 
 std::optional<std::string> Assets::own_race(std::size_t race, std::string_view stored) const {

@@ -89,21 +89,17 @@ std::string rewritten(std::string_view text, std::span<const std::string> keep, 
     out.reserve(text.size() + 8);
     std::string_view last;  // the word before, with only blanks between
     for (std::size_t at = 0; at < text.size();) {
+        if (const std::size_t given = given_bytes(text.substr(at), keep); given > 0) {
+            out += text.substr(at, given);
+            at += given;
+            last = {};
+            continue;
+        }
         if (!is_word_letter(text[at])) {
             if (text[at] != ' ') {
                 last = {};
             }
             out += text[at++];
-            continue;
-        }
-        const auto kept = std::ranges::find_if(keep, [&](const std::string& k) {
-            return !k.empty() && text.substr(at).starts_with(k) &&
-                   (at + k.size() == text.size() || !is_word_letter(text[at + k.size()]));
-        });
-        if (kept != keep.end()) {
-            out += *kept;
-            at += kept->size();
-            last = {};
             continue;
         }
         std::size_t end = at;

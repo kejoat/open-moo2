@@ -130,7 +130,8 @@ public:
     // things may swap their names. `keep` = names the players typed; `utf8` = the text is none in the game's codes.
     [[nodiscard]] std::string own_text(std::string_view text, std::span<const std::string> keep = {},
                                        bool utf8 = false) const;
-    // Whether a thing or a people of the data is called like the text or like a word in it, with or without a mod.
+    // Whether a mod or the option for natural names could change something in a given name: a thing or a people is
+    // called like it or like a word in it. With or without a mod: what a save keeps must not depend on it.
     [[nodiscard]] bool names_something(std::string_view codes);
     // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
     // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here

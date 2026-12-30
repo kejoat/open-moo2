@@ -66,6 +66,10 @@ TEST_CASE("german names: typed names stay, finished sentences only get the dativ
     const std::array<std::string, 2> keep{"Alte " + kData9, ""};
     CHECK(natural_text("Die Alte " + kData9 + " treffen die " + kData9 + ".", keep) ==
           "Die Alte " + kData9 + " treffen die Psilonier.");
+    // A ship may be called like a people, with any sign around it.
+    const std::array<std::string, 2> ships{"*" + kData9 + "*", "(" + kSingle6 + ")"};
+    CHECK(natural_text("*" + kData9 + "* und (" + kSingle6 + ") der " + kData9, ships) ==
+          "*" + kData9 + "* und (" + kSingle6 + ") der Psilonier");
     CHECK(inflected_text("Bombardiert von den Psilonier.") == "Bombardiert von den Psiloniern.");
     CHECK(inflected_text("Der Botschafter der Psilonier") == "Der Botschafter der Psilonier");
     CHECK(inflected_text("vom Psilonier-Imperium, von Psilonier-Welten") ==

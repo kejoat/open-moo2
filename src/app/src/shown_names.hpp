@@ -64,18 +64,21 @@ void use_natural_names(Session& session);
 class ShownTexts {
 public:
     explicit ShownTexts(const Session& session, bool utf8 = true);
-    // As shown_text() and with_own_names(). `typed`: more names, of this text, into which no name of a mod may get.
+    // As shown_text() and with_own_names(). `typed`: more given names, those kept with this line of the log.
     [[nodiscard]] std::string text(std::string_view text, const std::vector<std::string>& typed = {}) const;
     [[nodiscard]] std::string own(std::string_view text, const std::vector<std::string>& typed = {}) const;
 
 private:
+    [[nodiscard]] std::vector<std::string> with(const std::vector<std::string>& typed) const;
+
     const Session* session_;
     bool utf8_;
     std::vector<std::string> keep_{};
 };
-// The names of ships of the running game that stand in a text (both in the codes of the data) and that a mod could
-// change, because a thing is called so, too.
-[[nodiscard]] std::vector<std::string> ships_named_in(const Session& session, std::string_view text);
+// The given names a line of the log about this message keeps, in UTF-8 (docs/design/message-log.md "Names in a line"):
+// those the message names and a mod or the natural names could change. A ship is in no save any more when it is gone;
+// every other given name is asked of the running game when a text is shown.
+[[nodiscard]] std::vector<std::string> names_to_keep(const Session& session, const sim::SummaryMessage& message);
 
 // The names in what a screen shows.
 void show_names(const Session& session, sim::FleetPanelView& view);

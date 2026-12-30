@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+using openmoo2::given_bytes;
+using openmoo2::name_key;
 using openmoo2::OwnWords;
 
 namespace {
@@ -52,6 +54,25 @@ TEST_CASE("own words: what a player typed stays, and so does everything without 
     CHECK(OwnWords{}.empty());
     CHECK(OwnWords{}.in_text("Mill") == "Mill");
     CHECK(of({{"Mill", "Mill"}, {"", "Yard"}, {" ", "Yard"}}).empty());
+}
+
+TEST_CASE("own words: a given name stays with every sign at its ends, and the longer of two names is meant (#2503)",
+          "[core][names]") {
+    const OwnWords words = of({{"Mill", "Yard"}, {"Mill House", "Hut"}});
+    using Names = std::vector<std::string>;
+    CHECK(words.in_text("*Mill* leaves the Mill", Names{"*Mill*"}) == "*Mill* leaves the Yard");
+    CHECK(words.in_text("(Mill), Mill", Names{"(Mill)"}) == "(Mill), Yard");
+    CHECK(words.in_text("a Mill! Mill", Names{"Mill!"}) == "a Mill! Yard");
+    CHECK(words.in_text("Mill is here", Names{" Mill "}) == "Mill is here");
+    // "Mill" is a star, the "Mill House" a thing; "Mill II" is a ship.
+    CHECK(words.in_text("Mill: a Mill House", Names{"Mill"}) == "Mill: a Hut");
+    CHECK(words.in_text("Mill II brings a Mill", Names{"Mill II"}) == "Mill II brings a Yard");
+    CHECK(words.in_text("Mill II, Mill II b", Names{"Mill II", "Mill II b"}) == "Mill II, Mill II b");
+    CHECK(words.in_text("Mill", Names{"", " "}) == "Yard");
+    CHECK(given_bytes("Mill II.", Names{"Mill", "Mill II"}) == 7);
+    CHECK(given_bytes("Mills", Names{"Mill"}) == 0);
+    CHECK(name_key(" Wind\bmill ") == "Windmill");
+    CHECK(name_key("  ").empty());
 }
 
 TEST_CASE("own words: a name of the data with a blank or another sign at an end (#2503)", "[core][names]") {

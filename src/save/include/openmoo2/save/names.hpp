@@ -6,6 +6,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/design_spec.hpp"
@@ -20,5 +21,8 @@ void change_names(SaveFile& save, const NameChange& change);
 
 // The same for the design of an order, which has the name of the design in its first bytes.
 void change_design_name(sim::DesignRecordBytes& record, const NameChange& change);
+
+// The names of all leaders, whoever they work for. A leader keeps the record and the name after a death, too.
+[[nodiscard]] std::vector<std::string> leader_names(const SaveFile& save);
 
 }  // namespace openmoo2::save

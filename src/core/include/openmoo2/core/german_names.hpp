@@ -20,7 +20,7 @@ inline constexpr int kAnyRace = -1;
 [[nodiscard]] std::string dative_name(std::string_view shown_name);
 
 // A whole text: the names in it as whole words, in the case and number the words before them ask for, also as the first
-// part of a word with a hyphen. A stretch that is equal to one of `keep` (names the players typed) stays as it is.
+// part of a word with a hyphen. One of `keep` (given names: rulers, ships, ...) stays as it is (given_bytes()).
 [[nodiscard]] std::string natural_text(std::string_view text, std::span<const std::string> keep = {});
 
 // A finished sentence into which natural_name() was put: only the dative.

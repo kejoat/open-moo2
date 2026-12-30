@@ -63,7 +63,8 @@ In all windows, and in the texts and help pages of the game that hold the old on
 - **Words that could mean two things.** When the game calls two things the same and only one of them has a new name, its texts keep the old one, for nobody can say which is meant.
   That happens with a building whose technology you have not renamed. The technologies 204 to 211 are called by plain words, which stay in every text; their own names stand in lists only.
 - **What a player has typed or a game was begun with:** names of rulers, stars, ships, designs and own races. A ship that the game has called after its size keeps that name, and a
-  game that was begun with another language of the original keeps the names of its races.
+  game that was begun with another language of the original keeps the names of its races. When such a ship is scrapped, the summary of the turn has your name for its size, the
+  message log the old one: its line says size and name in the same word.
 - **Painted words.** The six ship sizes to choose from on the design screen are a picture.
 - **The words of OpenMOO2 itself.** A question about saving, loading or deleting always says the truth.
 

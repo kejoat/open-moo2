@@ -4,8 +4,10 @@
 // "Run turns" (#294) and the window of the message log (#293), docs/design/message-log.md. Remake only; both only read
 // what the windows after a turn use and press the TURN button as the player would: no rule, no random draw.
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/core/message_log.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -37,6 +39,8 @@ void arm_run_turns(Session& session, ui::Screen& map);
 // Ends the run with a note (the turn stopped for a battle, a question was asked, ...).
 void stop_run(Session& session, std::string_view what, std::string_view english, std::string_view german);
 
+// The messages that window lists, newest first: the names as they are shown and the places a click leads to, both now.
+[[nodiscard]] std::vector<TurnEvent> listed_messages(Session& session);
 // The message log window over the map (nothing without a map or data, with a note).
 [[nodiscard]] ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map);
 

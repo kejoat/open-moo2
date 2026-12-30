@@ -5,13 +5,13 @@
 
 #include <algorithm>
 #include <format>
-#include <functional>
 #include <vector>
 
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -81,12 +81,13 @@ std::string own_race_name(const Session& session, const std::string& stored) {
     return stored;
 }
 
-// The names in the running game that stay as they are: races, rulers and stars a player may have named like a people or
-// a thing. Only those a sentence would change.
-std::vector<std::string> typed_names(const Session& session, bool utf8) {
+// The given names of the running game, which stay as they are in every text: rulers, stars, leaders and races of one's
+// own. Ships are not among them: the game calls many after their size, so only a message that names one says that it is
+// no thing (names_to_keep()). Only those that could change.
+std::vector<std::string> given_names(const Session& session, bool utf8) {
     std::vector<std::string> out;
     const auto keep = [&](const std::string& name) {
-        if ((natural_names(session) && natural_text(name) != name) || session.assets->own_text(name) != name) {
+        if (session.assets->names_something(name)) {
             out.push_back(utf8 ? data_name(session, name) : name);
         }
     };
@@ -100,6 +101,7 @@ std::vector<std::string> typed_names(const Session& session, bool utf8) {
         for (const save::Star& star : session.save->stars) {
             keep(star.name);
         }
+        std::ranges::for_each(save::leader_names(*session.save), keep);
     }
     return out;
 }
@@ -177,36 +179,40 @@ std::string shown_text(const Session& session, std::string_view text, bool utf8)
 
 ShownTexts::ShownTexts(const Session& session, bool utf8) : session_(&session), utf8_(utf8) {
     if (natural_names(session) || own_names_on(session)) {
-        keep_ = typed_names(session, utf8);
+        keep_ = given_names(session, utf8);
     }
+}
+
+std::vector<std::string> ShownTexts::with(const std::vector<std::string>& typed) const {
+    std::vector<std::string> keep = keep_;
+    keep.insert(keep.end(), typed.begin(), typed.end());
+    return keep;
 }
 
 std::string ShownTexts::text(std::string_view text, const std::vector<std::string>& typed) const {
     const std::string own_names = own(text, typed);
-    return natural_names(*session_) ? natural_text(own_names, keep_) : own_names;
+    if (!natural_names(*session_)) {
+        return own_names;
+    }
+    return typed.empty() ? natural_text(own_names, keep_) : natural_text(own_names, with(typed));
 }
 
 std::string ShownTexts::own(std::string_view text, const std::vector<std::string>& typed) const {
     if (!own_names_on(*session_)) {
         return std::string{text};
     }
-    if (typed.empty()) {
-        return session_->assets->own_text(text, keep_, utf8_);
-    }
-    std::vector<std::string> keep = keep_;
-    keep.insert(keep.end(), typed.begin(), typed.end());
-    // Of two names that begin alike the longer one is meant ("Lamp II", "Lamp").
-    std::ranges::stable_sort(keep, std::greater{}, &std::string::size);
-    return session_->assets->own_text(text, keep, utf8_);
+    return typed.empty() ? session_->assets->own_text(text, keep_, utf8_)
+                         : session_->assets->own_text(text, with(typed), utf8_);
 }
 
-std::vector<std::string> ships_named_in(const Session& session, std::string_view text) {
+std::vector<std::string> names_to_keep(const Session& session, const sim::SummaryMessage& message) {
     std::vector<std::string> out;
-    if (session.save && session.assets) {
-        for (const save::Ship& ship : session.save->ships) {
-            if (ship.used() && !ship.name.empty() && text.find(ship.name) != std::string_view::npos &&
-                std::ranges::find(out, ship.name) == out.end() && session.assets->names_something(ship.name)) {
-                out.push_back(ship.name);
+    for (const sim::SummaryPart& part : message.parts) {
+        for (const sim::SummaryValue& value : part.values) {
+            // A race is a name of the data, or it is in its record.
+            if (value.kind != sim::SummaryValue::Kind::race && session.assets &&
+                session.assets->names_something(value.name)) {
+                out.push_back(data_name(session, value.name));
             }
         }
     }
@@ -214,7 +220,7 @@ std::vector<std::string> ships_named_in(const Session& session, std::string_view
 }
 
 std::string waiting_text(const Session& session, std::string_view text, bool utf8) {
-    return natural_names(session) ? natural_text(text, typed_names(session, utf8)) : std::string{text};
+    return natural_names(session) ? natural_text(text, given_names(session, utf8)) : std::string{text};
 }
 
 std::string with_own_names(const Session& session, std::string_view text, bool utf8) {
