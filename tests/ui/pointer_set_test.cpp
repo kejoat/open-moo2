@@ -41,7 +41,7 @@ TEST_CASE("pointer sets: every kind of every people is there, with its movements
                 if (!film) {
                     continue;
                 }
-                CHECK(film->dots == 32);
+                CHECK(film->dots == 16);          // of the game's picture, two of the drawing for each (#2620)
                 CHECK(film->hot == l.idle->hot);  // a movement never changes what is clicked
                 CHECK(film->each.count() >= 30);
                 CHECK(std::ranges::all_of(film->pictures, [](const render::Rgba32Image& picture) {
@@ -74,6 +74,14 @@ TEST_CASE("pointer sets: every pixel is that of the approved drawings (#2426)", 
     // Worked out from the drawings themselves by another program. New drawings: a new number.
     CHECK(sha256_hex(std::span<const std::uint8_t>{all}) ==
           "6e45ead43379fcec391715ff4d7e95874689325eb6c8d3d27a1d5d59dd7f09b3");
+}
+
+TEST_CASE("pointer sets: the original's pictures keep their size beside the drawings (#2620)", "[ui][pointer]") {
+    formats::PaletteEntry images{};
+    images.cursors[0][0] = 5;
+    const auto original = ui::original_pointer_film(images, {}, ui::kPointerNormal, 0);
+    REQUIRE(original);
+    CHECK(original->dots == 24);
 }
 
 TEST_CASE("pointer sets: the shape of each of the original's numbers (#2426)", "[ui][pointer]") {

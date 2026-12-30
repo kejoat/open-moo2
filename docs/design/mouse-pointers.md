@@ -16,7 +16,7 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 | own pictures | `own_files` | the player's own files, see below |
 
 A file from before knows only the first three words, and they mean the same as then. `--pointer WORD` takes the same words for one run. The row shows the normal pointer of the
-choice beside its name, half as large and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
+choice beside its name, 16 dots high at most (the original's and the arrow half as large) and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
 
 `pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
 They stand still as well while "Calm pictures" or "Epilepsy friendly" is on ([`accessibility.md`](accessibility.md)), whatever `pointer_moves` says.
@@ -53,9 +53,12 @@ and while the game paints or works a turn out.
 - **The waiting pointer** stands where the original has its clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"): over turns that start by themselves, and while a game is read if the mouse
   was moving. Unlike there also in a turn that the player ends, once it takes longer than half a second (#2506, [`turn-moments.md`](turn-moments.md) "The sign"). Where a set has no waiting pointer the original's clock stands there; that of a battle (15 to 18, 18 pictures a second) goes to the window as one film.
 
-**Size.** At 100 % a dot of a drawing is as large as a dot of the original's pointer on the same screen, and the drawings have 32 instead of 24. Where a whole number of pixels for a dot is not more
-than an eighth away it is taken, so the drawings keep hard edges: 4 at 2160 rows (4.5 exactly), 2 at 1080. Else, in small windows, each pixel is the mean of what lies under it.
-At most 256 pixels, for larger pointers are not safe on every system; so at 2160 rows 200 % and more look the same.
+**Size.** At 100 % a drawing takes 16 dots of the game's picture on a side (`render::kPointerDots`; 32 until 2026-12-30, twice too large for the owner, #2620), where the original's pointer has 24 with
+much of it empty. Its own 32 dots are then half a dot each. Where a whole number of pixels for a dot of the game's picture is not more than an eighth away it is taken, so the drawings keep hard edges:
+4 at 2160 rows (4.5 exactly), 2 at 1080, which is 64 and 32 pixels for a drawing. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. The original's pictures that stand in
+for a missing kind keep their 24 dots.
+At least 12 pixels (`kFewestPointerSide`): looked at on 2026-12-30, a smaller hand is only a spot. That counts below 720 rows alone. At most 256, for larger pointers are not safe on every system; so at 4320 rows
+200 % is a little less than twice. A tooltip begins right below the pointer that is shown (`ui::pointer_gap`).
 
 `--snap-pointer` lays the pointer over the pictures of test runs (`PointerLook::lay_over`); in a run without a clock each tick has its time, so they are the same every time.
 

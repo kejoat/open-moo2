@@ -68,7 +68,14 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
     CHECK(side(480, 2160, 400) == 256);
     CHECK(side(480, 2160, 100, 24) == 96);   // the original's pictures beside them
     CHECK(side(480, 2160, 400, 24) == 240);  // whole dots here, too
-    CHECK(side(480, 100, 50) >= 8);
+    // Our own drawings: half as large as at first (#2620), at 1080 and 2160 rows with whole pixels for a dot.
+    constexpr std::int32_t kOurs = render::kPointerDots;
+    CHECK(render::PointerFilm{}.dots == kOurs);
+    CHECK(side(480, 2160, 100, kOurs) == 64);
+    CHECK(side(480, 1080, 100, kOurs) == 32);
+    CHECK(side(480, 480, 100, kOurs) == 16);
+    CHECK(side(480, 480, 50, kOurs) == render::kFewestPointerSide);  // smaller nobody knows what it is
+    CHECK(side(480, 100, 50) == render::kFewestPointerSide);
     // Larger settings never give a smaller pointer.
     for (const std::int32_t shown : {480, 540, 720, 900, 1080, 1440, 2160, 4320}) {
         std::int32_t last = 0;

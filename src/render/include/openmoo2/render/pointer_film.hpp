@@ -15,11 +15,15 @@
 
 namespace openmoo2::render {
 
+// How many dots of the game's picture a side of our own pointers takes at 100 percent (#2620): two dots of a drawing
+// are one of them. The original's pictures take their 24.
+inline constexpr std::int32_t kPointerDots = 16;
+
 struct PointerFilm {
     std::vector<Rgba32Image> pictures{};  // square, all of one size, at least one
     std::chrono::milliseconds each{100};  // how long one is shown
     Point hot{};                          // the dot that clicks
-    std::int32_t dots = 32;               // how many dots of the game's picture a side takes, whatever its own size is
+    std::int32_t dots = kPointerDots;     // on a side, whatever size the pictures themselves have
 
     [[nodiscard]] std::chrono::milliseconds length() const noexcept {
         return each * static_cast<std::int64_t>(pictures.size());
@@ -29,6 +33,8 @@ using PointerFilmPtr = std::shared_ptr<const PointerFilm>;
 
 // The largest side in pixels of the window: more is not safe on every system.
 inline constexpr std::int32_t kMostPointerSide = 256;
+// The smallest: below it nobody can tell what a drawing shows (#2620). Only small windows come so far down.
+inline constexpr std::int32_t kFewestPointerSide = 12;
 
 // The picture `since` the beginning: `once` from its first to its last, then `then` over and over. `once` may be null.
 struct PointerPicture {

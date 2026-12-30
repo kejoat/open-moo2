@@ -26,8 +26,9 @@ inline constexpr std::int32_t kMessageLetterTicks = 4;  // a longer one: fifteen
 inline constexpr std::int32_t kHintTextWidth = 230;     // longer lines are wrapped
 
 inline constexpr std::int32_t kPointerGap = 14;  // a hint begins this far below the pointer's tip
-// The same for a pointer of another size (#2425), in dots of the boxes: lower by what the 24 rows of the original's
-// picture grow at `percent`, and never above the end of our own arrow, which is `arrow_rows` high (0 = not shown).
+// The same for a pointer of another size (#2425), in dots of the boxes. A pointer that the system moves is `arrow_rows`
+// high, and the hint begins at its end. 0 = the original's, drawn by the game: lower by what its 24 rows grow at
+// `percent`.
 [[nodiscard]] std::int32_t pointer_gap(int percent, std::int32_t arrow_rows) noexcept;
 
 // The frame of a hint box for a text of the given size: below and right of `at`, moved so that it stays inside the
