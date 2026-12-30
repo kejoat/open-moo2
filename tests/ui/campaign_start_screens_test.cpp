@@ -169,6 +169,13 @@ TEST_CASE("campaign windows: the plate of a random number shows the limits of th
     limits.drawn = {3, 6};
     page.limit(limits);
     CHECK(page.state().by_lot == std::pair<int, int>{3, 6});
+    // Only what fits into the galaxy is drawn: the smallest one holds eight.
+    start.galaxy_size = 0;
+    page.set_settings(start);
+    limits.drawn = {3, 10};
+    page.limit(limits);
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 8});
+    CHECK(page.tooltip(option_at(sim::OptionKind::players)).starts_with("3 to 8 empires"));
 }
 
 TEST_CASE("campaign windows: a page without a campaign is the usual one", "[ui][campaign]") {

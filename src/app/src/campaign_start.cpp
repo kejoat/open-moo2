@@ -291,6 +291,11 @@ private:
         }
         settings.players = std::max(settings.players, sim::kMinPlayers);
         screen->set_settings(settings);
+        if (guided_ && players.drawn) {
+            const int low = players.values.front();
+            const int most = sim::most_empires(settings.galaxy_size, galaxy_options());
+            screen->show_lot({low, std::max(low, std::min(players.values.back(), most))});
+        }
         if (!guided_) {
             ui::OptionLimits limits{.language = session_.language, .galaxy = galaxy_options()};
             const auto by_way = campaign::set_by_the_way(c());

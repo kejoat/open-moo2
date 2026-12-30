@@ -314,6 +314,8 @@ public:
     void follow(Now now) { now_ = std::move(now); }
     // Remake, before a campaign (#994): only these values can be chosen, everything else says who has set it.
     void limit(OptionLimits limits);
+    // A page without limits, because a guide leads through it: what the plate of a random number shows.
+    void show_lot(std::pair<int, int> by_lot) { state_.by_lot = by_lot; }
     // The tooltip (comfort `tooltips`) at a screen point; "" = none.
     [[nodiscard]] std::string tooltip(render::Point at) const;
 

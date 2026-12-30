@@ -49,7 +49,7 @@ Four places in the file; three of them exist.
 | | `tactical_combat`, `random_events`, `invaders` | `true`, `false`, `"ask"` | the same |
 
 **`players` drawn by lot:** in a range or with `"ask"` the random number (#705) is one of the things a player can choose, as in the usual window. `{ "from": 3, "to": 6, "drawn": true }` leaves no choice: the window
-shows the question mark, the plate below it and the tooltip its two numbers. The number is drawn from the seed of the run when the campaign begins, among those that fit into the galaxy, and nobody is told:
+shows the question mark, the plate below it and the tooltip its two numbers, the second no larger than what the chosen galaxy holds. The number is drawn from the seed of the run when the campaign begins, among those that fit into the galaxy, and nobody is told:
 the page never holds it, and the log at its usual level says "a secret number of" (#2636, #2637). With "?" as one of several choices the plate shows the least and the most that can come, and the log names no number,
 also when the player chose one by hand, because a game keeps only the number.
 
