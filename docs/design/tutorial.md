@@ -155,7 +155,7 @@ editor keeps its corners. With the switch off no picture changes.
 - **It comes and goes with the mark,** and at its darkest a little stays, as with the corners. With calm pictures it stands still.
 - **Readable:** what is clearly brighter than a dark ground round it (letters, small pictures) stays, with a dark gap of a pixel. A straight stroke of 14 pixels or more is a line of the metal, no letter:
   the light covers it, so the frame has no holes. The same holds for the ring; there also what is as bright as a star stays. A dot with none straight beside it is no letter: the green area of an empire is
-  a pattern of such dots, and before that it took the whole ring away, a nebula a third of it (measured 2026-12-30). With calm pictures alone the ring still has these holes; there the corners stand inside of it.
+  a pattern of such dots, and before that it took the whole ring away, a nebula a third of it (measured 2026-12-30). The ring of the calm pictures follows the same rule (#2516).
 - **A star under the box of a fleet** has a frame over that box, for of a ring behind it nothing would be seen.
 - **Its own window only:** in a box over the map or in the field of a battle the light ends at the edge of that window (`TutorialMark::light_in`). Where the place lies at the edge, that side of the frame moves inwards.
 - **The words fit to it:** the sentence of step 1 that names the white corners has a second one for the light, and so may every text of a guide ([`campaign.md`](campaign.md) section 20).

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -264,7 +265,7 @@ TEST_CASE("tutorial marks: a star has a steady ring of light with calm pictures 
     constexpr render::Rect kStar{300, 200, 35, 35}, kWhole{0, 0, 640, 480};
     const auto ringed = [&] {
         ui::Surface s = screen();
-        s.pixels().fill_rect({317, 230, 1, 60}, 30);  // a letter that crosses the ring
+        s.pixels().fill_rect({317, 250, 1, 10}, 30);  // a stroke of a letter on the ring
         const formats::Vga6Palette palette = s.palette();
         ui::NativePainter painter(s, palette, nullptr);
         ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole});
@@ -280,10 +281,10 @@ TEST_CASE("tutorial marks: a star has a steady ring of light with calm pictures 
     for (std::int32_t y = 150; y < 285; ++y) {
         for (std::int32_t x = 250; x < 385; ++x) {
             const double far = std::hypot(x - 317.0, y - 217.0);
-            const bool letter = x == 317 && y >= 230;
+            const bool letter = x == 317 && y >= 250 && y < 260;
             if (letter) {
                 CHECK(light(x, y) == 30);  // it lies before the ring
-            } else if (std::abs(x - 317) <= 2 && y >= 232 && y < 288) {
+            } else if (std::abs(x - 317) <= 1 && y > 250 && y < 259) {
                 CHECK(light(x, y) == 5);  // and has a dark gap round it
             } else if (far < 31 || far > 46) {
                 CHECK(light(x, y) == 5);
@@ -433,8 +434,12 @@ TEST_CASE("tutorial marks: with light a star has its ring and neither brackets n
     CHECK(lit_dots(s, ui::star_ring_area(kStar)) > 300);
 }
 
-TEST_CASE("tutorial marks: a nebula and the dots of an empire's area do not break the ring of light (#2501)",
-          "[ui][tutorial]") {
+TEST_CASE("tutorial marks: a nebula and the dots of an empire's area do not break the ring of light (#2501, #2516)",
+          "[ui][tutorial][access]") {
+    // The ring of the player's light, and that of the calm pictures alone.
+    const bool light = GENERATE(true, false);
+    CAPTURE(light);
+    const Access access(!light, false);
     constexpr render::Rect kStar{300, 200, 35, 35}, kWhole{0, 0, 640, 480};
     // How many dots of the ring's middle line are lit, of 100.
     const auto ringed = [&](const auto& ground) {
@@ -442,7 +447,7 @@ TEST_CASE("tutorial marks: a nebula and the dots of an empire's area do not brea
         ground(s.pixels());
         const formats::Vga6Palette palette = s.palette();
         ui::NativePainter painter(s, palette, nullptr);
-        ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = true});
+        ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = light});
         int lit = 0;
         for (int i = 0; i < 100; ++i) {
             const double turn = i * 0.0628318;
@@ -473,7 +478,7 @@ TEST_CASE("tutorial marks: a nebula and the dots of an empire's area do not brea
     }
     const formats::Vga6Palette palette = s.palette();
     ui::NativePainter painter(s, palette, nullptr);
-    ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = true});
+    ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = light});
     for (std::int32_t letter = 0; letter < 4; ++letter) {
         CHECK(s.pixels().at({308 + letter * 6, 255}) == 26);
         CHECK(s.pixels().at({307 + letter * 6, 255}) == 5);
