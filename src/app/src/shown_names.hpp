@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/sim/audience_view.hpp"
@@ -23,6 +24,7 @@
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 #include "openmoo2/sim/report_view.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 
 namespace openmoo2::app {
@@ -54,6 +56,22 @@ void use_natural_names(Session& session);
 // end.
 [[nodiscard]] std::string waiting_text(const Session& session, std::string_view text, bool utf8 = true);
 [[nodiscard]] std::string with_own_names(const Session& session, std::string_view text, bool utf8 = true);
+// The same for many texts of one window: the names that players typed are looked up once.
+class ShownTexts {
+public:
+    explicit ShownTexts(const Session& session, bool utf8 = true);
+    // As shown_text() and with_own_names(). `typed`: more names, of this text, into which no name of a mod may get.
+    [[nodiscard]] std::string text(std::string_view text, const std::vector<std::string>& typed = {}) const;
+    [[nodiscard]] std::string own(std::string_view text, const std::vector<std::string>& typed = {}) const;
+
+private:
+    const Session* session_;
+    bool utf8_;
+    std::vector<std::string> keep_{};
+};
+// The names of ships of the running game that stand in a text (both in the codes of the data) and that a mod could
+// change, because a thing is called so, too.
+[[nodiscard]] std::vector<std::string> ships_named_in(const Session& session, std::string_view text);
 
 // The names in what a screen shows.
 void show_names(const Session& session, sim::FleetPanelView& view);
@@ -66,6 +84,9 @@ void show_names(const Session& session, sim::ColoniesListView& view);
 void show_names(const Session& session, sim::ColonyPanelView& view);
 void show_names(const Session& session, sim::CouncilView& view);
 void show_names(const Session& session, sim::InfoView& view);
+// The own names of a mod for the peoples in messages of the turn summary, for a window and never for the log. Without
+// such a mod these texts have the names of the data, also with the natural German names.
+void show_own_races(const Session& session, std::vector<sim::SummaryMessage>& messages);
 void show_names(const Session& session, sim::LeaderRow& row);
 void show_names(const Session& session, sim::LeadersView& view);
 void show_names(const Session& session, sim::HallOfFame& hall);

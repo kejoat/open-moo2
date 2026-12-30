@@ -28,6 +28,7 @@ struct SummaryValue {
         item,          // production item `value` (a code below 0); a ship refit carries its `name`
         ship_class,    // hull class `value`
         technologies,  // technology `value`, and `other` when it is not 0
+        race,          // `name` = the race of an empire as its record has it
     };
     Kind kind = Kind::number;
     int value = 0;

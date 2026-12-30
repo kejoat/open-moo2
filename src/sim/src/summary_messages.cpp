@@ -134,7 +134,7 @@ public:
     [[nodiscard]] bool of_an_empire(int kind) const { return layout_of(state_->players).people_of_empire(kind); }
     [[nodiscard]] SummaryValue race(int empire) const {
         note(&SummaryRecords::empires, empire);
-        return name(text_at(state_->players, empire, kEmpireRace, kEmpireNameLength));
+        return {.kind = Kind::race, .name = text_at(state_->players, empire, kEmpireRace, kEmpireNameLength)};
     }
     [[nodiscard]] SummaryValue race_or_natives(int empire) const {
         return empire < state_->num_players ? race(empire) : word(kNatives);

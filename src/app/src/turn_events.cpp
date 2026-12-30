@@ -36,6 +36,7 @@
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/info_screen.hpp"
+#include "shown_names.hpp"
 #include "turn_windows.hpp"
 
 namespace openmoo2::app {
@@ -111,15 +112,38 @@ struct Sink {
     Session& session;
     CollectedTurn out{};
     int turn = 0;
-    void add(EventKind kind, EventPlace place, int number, std::string text, StopCause cause, bool logged = true) {
+    // `typed`: names in the text that are no name of a thing, in the codes of the data.
+    void add(EventKind kind, EventPlace place, int number, std::string text, StopCause cause, bool logged = true,
+             const std::vector<std::string>& typed = {}) {
         text.erase(0, std::min(text.find_first_not_of(' '), text.size()));  // some texts of the data begin with one
-        out.events.push_back({TurnEvent{kind, turn, place, number, std::move(text)}, cause, logged});
+        TurnEvent event{kind, turn, place, number, std::move(text)};
+        for (const std::string& name : typed) {
+            // Only one that a mod could change is kept with the line.
+            if (session.assets && session.assets->names_something(name)) {
+                event.typed.push_back(data_name(session, name));
+            }
+        }
+        out.events.push_back({std::move(event), cause, logged});
     }
     // A reason to stop that is no message.
     void ask(std::string why) {
         add(EventKind::event, EventPlace::none, 0, std::move(why), StopCause::question, false);
     }
 };
+
+// The names of ships, officers, rulers and stars in a message of the summary. A race has a name of the data.
+std::vector<std::string> given_names(const sim::SummaryMessage& message) {
+    using Kind = sim::SummaryValue::Kind;
+    std::vector<std::string> out;
+    for (const sim::SummaryPart& part : message.parts) {
+        for (const sim::SummaryValue& value : part.values) {
+            if (!value.name.empty() && value.kind != Kind::race) {
+                out.push_back(value.name);
+            }
+        }
+    }
+    return out;
+}
 
 // The planet's name as the game prints it, of a colony slot of `ts`.
 std::string colony_planet(Session& s, const sim::TurnState& ts, int colony) {
@@ -510,7 +534,8 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.add(news.kind, news.place, news.number, news.text, StopCause::event);
     }
     for (const std::string& report : session.pending_reports) {
-        sink.add(EventKind::event, EventPlace::none, 0, data_name(session, report), StopCause::notice);
+        sink.add(EventKind::event, EventPlace::none, 0, data_name(session, report), StopCause::notice, true,
+                 ships_named_in(session, report));
     }
     if (question_waits(session)) {
         sink.add(EventKind::event, EventPlace::none, 0,
@@ -554,7 +579,8 @@ CollectedTurn collect_turn_events(Session& session) {
                 const sim::Message m = sim::message_from_bytes(records[i]);
                 const bool colony = messages[i].colony >= 0;
                 sink.add(record_kind(m), colony ? EventPlace::colony : EventPlace::none,
-                         colony ? messages[i].colony : 0, data_name(session, (*texts)[i]), record_cause(m));
+                         colony ? messages[i].colony : 0, data_name(session, (*texts)[i]), record_cause(m), true,
+                         given_names(messages[i]));
             }
         } else {
             OPENMOO2_LOG_WARN("app", "events of the turn: summary texts: {}", texts ? "wrong count" : texts.error());
@@ -824,7 +850,7 @@ void record_collected(Session& session) {
         if (e.logged && session.comforts.message_log && !take_known_line(known, e.event)) {
             session.log.add(e.event);
         }
-        session.run.pending.push_back({e.cause, std::move(e.event.text)});
+        session.run.pending.push_back({e.cause, std::move(e.event.text), std::move(e.event.typed)});
     }
 }
 

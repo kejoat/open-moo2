@@ -16,6 +16,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/core/message_log.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -170,6 +171,62 @@ TEST_CASE("own names: the log of a save has the names of the data, the window of
     CHECK(app::shown_text(d.session, log->front()) == window->front());
     a.set_own_names({});
     CHECK(app::shown_text(d.session, log->front()) == "Sol: a Mill is built.");
+}
+
+TEST_CASE("own names: a ship that is called like a thing keeps its name in the log, also when it is gone (#2503)",
+          "[app][mods][names]") {
+    Data d;
+    app::Session& s = d.session;
+    s.assets->set_own_names({.things = {{kBuilding7, "Yard"}, {kBuilding8, "Torch"}}, .races = {}});
+    // The line of a program from now on: the ship "Lamp 5" is in no save any more.
+    MessageLog log;
+    log.add({.kind = EventKind::fleet, .turn = 1, .text = "Lamp 5 brings a Lamp to the Mill.", .typed = {"Lamp 5"}});
+    const MessageLog read = MessageLog::from_lines(log.to_lines(), kLogLimitDefault);
+    const app::ShownTexts shown(s);
+    CHECK(shown.text(read.events()[0].text, read.events()[0].typed) == "Lamp 5 brings a Torch to the Yard.");
+    // One of before does not say what is a name: it shows as it did.
+    CHECK(shown.text(read.events()[0].text) == "Torch 5 brings a Torch to the Yard.");
+    // Only names that a thing or a people has, too, are worth a line.
+    CHECK(s.assets->names_something("Lamp 5"));
+    CHECK(s.assets->names_something("Old Reds"));
+    CHECK_FALSE(s.assets->names_something("Lampoon"));
+    CHECK_FALSE(s.assets->names_something("Hope"));
+    // A box that waits: the ship is still there.
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    game->ships.resize(2);
+    game->ships[0].name = "Lamp 5";
+    game->ships[0].mode = 0;
+    game->ships[1].name = "Mill";  // a free place in the table
+    s.save = std::move(game);
+    CHECK(app::ships_named_in(s, "Lamp 5 brings a Lamp to the Mill.") == std::vector<std::string>{"Lamp 5"});
+}
+
+TEST_CASE("own names: the summary of a turn calls a people as the mod does, the log as the data do (#2503)",
+          "[app][mods][names]") {
+    using Kind = sim::SummaryValue::Kind;
+    Data d;
+    app::Session& s = d.session;
+    const std::vector<sim::SummaryMessage> told{
+        {.parts = {{kTreatyText, {{.kind = Kind::race, .name = "Reds"}, {.kind = Kind::race, .name = "Folk7"}}}}},
+        {.parts = {{kTreatyText, {{.kind = Kind::name, .name = "Reds"}, {.kind = Kind::race, .name = "Greens"}}}}}};
+    const auto texts = [&](const std::vector<sim::SummaryMessage>& messages, bool stored) {
+        const auto out = ui::summary_texts(*s.assets, messages, stored);
+        REQUIRE(out);
+        return *out;
+    };
+    const std::vector<std::string> plain{"Reds and Folk7 are at peace.", "Reds and Greens are at peace."};
+    auto window = told;
+    app::show_own_races(s, window);
+    CHECK(texts(window, false) == plain);  // without a mod nothing changes
+    s.assets->set_own_names({.things = {}, .races = {{5, "Blues"}}});
+    app::show_own_races(s, window);
+    CHECK(texts(window, false) ==
+          std::vector<std::string>{"Blues and Folk7 are at peace.", "Reds and Greens are at peace."});  // a ruler stays
+    CHECK(texts(told, true) == plain);
+    sim::InfoView view;
+    view.messages = told;
+    app::show_names(s, view);
+    CHECK(texts(view.messages, false).front() == "Blues and Folk7 are at peace.");
 }
 
 TEST_CASE("own names: a people is called by the mod unless a player has typed its name (#2503)", "[app][mods][names]") {

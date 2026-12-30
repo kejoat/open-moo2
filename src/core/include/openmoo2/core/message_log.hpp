@@ -48,6 +48,9 @@ struct TurnEvent {
     // and the empire it belongs to. -1 = not known (a line of a save of before, any other place).
     std::int32_t anchor = -1;
     std::int32_t owner = -1;
+    // Names in the text that somebody gave (UTF-8: a ship, an officer, a star) and that a thing of the game has, too: a
+    // mod's own name for the thing must not get into them, also when the ship is long gone (#2503).
+    std::vector<std::string> typed{};
     friend bool operator==(const TurnEvent&, const TurnEvent&) = default;
 };
 
@@ -73,6 +76,9 @@ inline constexpr std::size_t kEventTextMax = 240;  // bytes kept of a text (a li
 // What stays of the place, a line of its own right after the message: `at <planet>` for a colony, `at <star> <empire>`
 // for a fleet; empty when there is nothing. A program of before skips it and keeps the message.
 [[nodiscard]] std::string anchor_to_line(const TurnEvent& event);
+// The typed names, one more line after that: `names <bytes> <name>` for each, a blank between; empty when there is
+// none. A program of before skips it, too.
+[[nodiscard]] std::string typed_to_line(const TurnEvent& event);
 
 class MessageLog {
 public:

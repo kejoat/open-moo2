@@ -31,7 +31,8 @@ enum class StopCause : std::uint8_t {
 // One reason for a run of turns to stop.
 struct PendingStop {
     StopCause cause = StopCause::question;
-    std::string text{};  // what it is about, in the language of the program's own windows (UTF-8)
+    std::string text{};                // what it is about, in the language of the program's own windows (UTF-8)
+    std::vector<std::string> typed{};  // names in it that no mod changes (TurnEvent::typed)
 };
 
 // The state of "run turns" (#294).
