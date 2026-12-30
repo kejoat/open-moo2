@@ -95,6 +95,36 @@ Expected<std::shared_ptr<const render::Sprite>, std::string> Assets::sprite(std:
     return shared;
 }
 
+Expected<Assets::Frames, std::string> Assets::frames_once(std::string_view archive, std::size_t entry) {
+    const std::string up = content::to_upper_ascii(archive);
+    const std::string name = std::format("{}:{}", up, entry);
+    const bool kept = files_->is_open(up);
+    const auto read = [&]() -> Expected<Frames, std::string> {
+        auto bytes = files_->entry(up, entry);
+        if (!bytes) {
+            return Unexpected<std::string>{bytes.error()};
+        }
+        const auto picture = formats::parse_picture(*bytes, name);
+        if (!picture) {
+            return Unexpected<std::string>{picture.error().message};
+        }
+        Frames out{.palette = picture->palette};
+        for (std::size_t f = 0; f < picture->frame_count; ++f) {
+            auto sprite = render::make_sprite(*bytes, *picture, f, name);
+            if (!sprite) {
+                return Unexpected<std::string>{sprite.error().message};
+            }
+            out.sprites.push_back(std::make_shared<const render::Sprite>(std::move(*sprite)));
+        }
+        return out;
+    };
+    auto out = read();
+    if (!kept) {
+        files_->let_go(up);
+    }
+    return out;
+}
+
 // Palette `n` of the font archive (entry n + 1).
 Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> Assets::font_palette(std::size_t n) {
     if (auto it = palettes_.find(n); it != palettes_.end()) {

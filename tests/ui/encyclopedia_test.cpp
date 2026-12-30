@@ -657,6 +657,19 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     CHECK(p.frames[1].at(1, 2) == 7);  // no colour of its own
     CHECK(p.palette.start == 192);
     CHECK(p.palette.colours.size() == 43);
+    // Glass: half of a white pane over the dark field gets a colour of its own behind the 43 of the picture. Only a
+    // translucent frame has any, and the same value in another one is a colour.
+    ui::GlassColours glass{};
+    glass[12] = {.percent = 50, .r = 60, .g = 40, .b = 20};
+    auto pane = std::make_shared<render::Sprite>(*frame(300, 100, {149, 252, 252}));
+    pane->translucent = true;
+    const auto clear = ui::make_turning_picture({pane}, colours, &glass);
+    REQUIRE(clear);
+    CHECK((*clear)->frames[0].at(1, 0) == 192 + 43);
+    CHECK((*clear)->frames[0].at(2, 0) == 192 + 43);
+    REQUIRE((*clear)->palette.colours.size() == 44);
+    CHECK((*clear)->palette.colours[43] == formats::Vga6{33, 23, 14});
+    CHECK((*ui::make_turning_picture({frame(300, 100, {149, 252})}, colours, &glass))->frames[0].at(1, 0) == 252);
     CHECK_FALSE(ui::make_turning_picture({}, colours));
     CHECK_FALSE(ui::make_turning_picture({frame(0, 0, {})}, colours));
     colours.colours.assign(65, {});
@@ -809,6 +822,89 @@ TEST_CASE("encyclopedia: the list has groups with headings, the keys go through 
     // A page without a group stands behind all groups.
     made->pages[0].group = -1;
     CHECK(made->in_area(Area::technologies).back() == 0);
+}
+
+// Review of #2415: the list went to the open page, so a second click on the same spot opened something else.
+TEST_CASE("encyclopedia: the switch stays under the pointer in a long list, and the keys never press it unseen (#2415)",
+          "[ui][book][mark]") {
+    using Part = ui::EncyclopediaScreen::BookPart;
+    auto made = std::make_shared<ui::Book>();
+    for (int i = 0; i < 80; ++i) {  // every second one is there
+        ui::BookPage page;
+        page.name = page.key = "Tech " + std::to_string(100 + i);
+        page.state = i % 2 == 0 ? ui::BookState::have : ui::BookState::reachable;
+        made->pages.push_back(page);
+    }
+    ui::BookPage planet;
+    planet.area = Area::planets;
+    planet.name = planet.key = "Planet";
+    made->pages.push_back(planet);
+    ui::EncyclopediaScreen s(plain_art(), made, Language::english, 78);
+    CHECK_FALSE(s.mine_rect());  // the open page is far down
+    const auto at_top = [&s] {
+        ui::InputEvent wheel;
+        wheel.type = ui::InputEvent::Type::mouse_wheel;
+        wheel.wheel = 1;
+        wheel.pos = {s.layout().list.x + 5, s.layout().list.y + 5};
+        for (int n = 0; n < 60; ++n) {
+            s.handle(wheel);
+        }
+    };
+    at_top();
+    REQUIRE(s.mine_rect());
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {s.mine_rect()->x + 20, s.mine_rect()->y + 4};
+    for (const bool wanted : {true, false, true, false}) {  // always the same spot
+        s.handle(click);
+        CHECK(s.only_mine() == wanted);
+        CHECK(s.page() == 78);
+        CHECK(s.mine_rect());
+    }
+    // From the planets to the technologies, on to the switch, and back again: nothing is lit there that Enter presses.
+    s.open(80);
+    s.open(0);
+    while (s.part() != Part::mine) {
+        s.handle(key(ui::Key::tab));
+    }
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.page() == 80);
+    CHECK(s.part() == Part::list);
+    s.handle(key(ui::Key::enter));
+    CHECK_FALSE(s.only_mine());
+    // The same inside one area, when the page gone back to is far down.
+    s.open(78);
+    s.open(0);
+    while (s.part() != Part::mine) {
+        s.handle(key(ui::Key::tab));
+    }
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.page() == 78);
+    s.handle(key(ui::Key::enter));
+    CHECK_FALSE(s.only_mine());
+}
+
+TEST_CASE("encyclopedia: a wide picture begins below a long name in the smallest window (review of #2471)",
+          "[ui][book]") {
+    auto art = plain_art();  // letters of 6 pixels
+    const auto top_of_picture = [&art](std::size_t letters) {
+        auto b = std::make_shared<ui::Book>(*pictured(1));
+        b->pages[0].name.assign(letters, 'A');
+        ui::EncyclopediaScreen s(art, b, Language::english, 0);
+        ui::Surface surface;
+        s.draw(surface);
+        for (std::int32_t y = 0; y < surface.height(); ++y) {
+            for (std::int32_t x = s.layout().page.x; x < surface.width(); ++x) {
+                if (surface.pixels().at({x, y}) == kPictureColour) {
+                    return y - s.layout().page.y;
+                }
+            }
+        }
+        return std::int32_t{-1};
+    };
+    CHECK(top_of_picture(10) == 0);
+    CHECK(top_of_picture(40) == 2 * ui::kBookLine);
 }
 
 TEST_CASE("encyclopedia: only what you have, by mouse and by keys, whatever is hidden (#2415)", "[ui][book][mark]") {
