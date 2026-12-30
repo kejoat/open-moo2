@@ -52,6 +52,10 @@ struct Bag {
                               sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
                               sim::MissionStep& step);
 
+// Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
+// has its field, which is open again. The bag of the run still has both for a later map.
+void drop_lost(const sim::TurnState& game, int empire, Bag& along);
+
 // Once a map has begun: while a leader waits in the bag the campaign notes who is let go (sim::watch_service).
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along);
 

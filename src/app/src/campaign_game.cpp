@@ -1621,6 +1621,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
     campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
+    campaign::drop_lost(*state, out->mission.human, out->along);  // the page and the save name what he has now
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
     } else {

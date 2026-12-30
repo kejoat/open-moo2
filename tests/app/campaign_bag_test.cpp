@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -257,6 +258,78 @@ TEST_CASE("campaign bag in the program: a page tells what has come along, before
         further.along.fields = {4};
         CHECK(app::briefing_boxes(s, further)[0].text.find(research) != std::string::npos);
     }
+}
+
+TEST_CASE("campaign bag in the program: what the next map takes away again has not come along (#2611)",
+          "[app][campaign][saves]") {
+    constexpr int kFieldState = 0xC4, kThere = 3;  // a technology that is known, a field that is finished
+    auto g = test::saves::running_game("campaign-bag-lacks", save::SidecarMode::modern);
+    app::Session& s = g.session;
+    const auto has = [](const std::vector<int>& list, int n) { return std::ranges::find(list, n) != list.end(); };
+    const auto plain = package_of(three_maps(true));
+    enter_map(s, plain, campaign::start_run(*plain, campaign::Level::normal, 5));
+
+    // Two technologies of different fields that the second map brings: it takes the first one away again.
+    const auto rules = sim::TurnRules::from_rule_file(
+        *content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet));
+    REQUIRE(rules.has_value());
+    const auto field_of = [&](int t) {
+        return static_cast<int>(rules->research.app_field[static_cast<std::size_t>(t)]);
+    };
+    std::vector<int> cheap;
+    const sim::TurnState fresh = state_of(s);
+    for (int t = 1; t < 200; ++t) {
+        const auto cost = campaign::technology_cost(rules->research, t);
+        if (cost && *cost <= 150 && fresh.players.u8(0, kTech + t) != kThere &&
+            std::ranges::none_of(cheap, [&](int other) { return field_of(other) == field_of(t); })) {
+            cheap.push_back(t);
+        }
+    }
+    REQUIRE(cheap.size() >= 2);
+    const int taken = cheap[0], kept = cheap[1];
+    std::string json = three_maps(true);
+    constexpr std::string_view kHuman = "\"control\": \"human\"";
+    const std::size_t at = json.find(kHuman, json.find("\"id\": \"second\""));
+    REQUIRE(at != std::string::npos);
+    json.insert(at + kHuman.size(), ", \"lacks\": [" + std::to_string(taken) + "]");
+    const auto package = package_of(json);
+
+    enter_map(s, package, campaign::start_run(*package, campaign::Level::normal, 5));
+    play(s);
+    change(s, [&](sim::TurnState& state) {
+        for (const int t : {taken, kept}) {
+            state.players.w8(0, kTech + t, kThere);
+            state.players.w8(0, kFieldState + field_of(t), kThere);
+        }
+    });
+    const campaign::Run second = app::after_running_map(s).next;
+    REQUIRE(has(second.bag.technologies, taken));
+    REQUIRE(has(second.bag.technologies, kept));
+    enter_map(s, package, second);
+    const Bag along = s.campaign->along;
+    CHECK(state_of(s).players.u8(0, kTech + taken) != kThere);
+    CHECK(state_of(s).players.u8(0, kTech + kept) == kThere);
+    CHECK_FALSE(has(along.technologies, taken));
+    CHECK(has(along.technologies, kept));
+    CHECK_FALSE(has(along.fields, field_of(taken)));
+    CHECK(has(along.fields, field_of(kept)));
+    const std::string page = app::briefing_boxes(s, *s.campaign).at(0).text;
+    INFO(page);
+    CHECK(page.find("\n- " + std::to_string(along.technologies.size()) + " technolog") != std::string::npos);
+
+    // In a save and out of it, and the third map brings it after all.
+    REQUIRE(app::save_to_slot(s, 3, "lacks").empty());
+    const auto map = app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(s.campaign);
+    CHECK(s.campaign->along == along);
+    play(s);
+    const campaign::Run third = app::after_running_map(s).next;
+    CHECK(has(third.bag.technologies, taken));
+    enter_map(s, package, third);
+    CHECK(has(s.campaign->along.technologies, taken));
+    CHECK(state_of(s).players.u8(0, kTech + taken) == kThere);
 }
 
 TEST_CASE("campaign bag in the program: without \"bring\" nothing comes along and nothing is saved of it (#2488)",
