@@ -79,12 +79,15 @@ bool older_than_playable(const DataFiles& files) {
     return older_than_playable([&files](std::string_view name) { return files.file_path(name).has_value(); });
 }
 
-std::vector<Candidate> drives_among(const std::vector<fs::path>& mounts) {
+std::vector<Candidate> drives_among(const std::vector<fs::path>& mounts, const FileFn& on_folder) {
     std::vector<Candidate> found;
     for (const fs::path& mount : mounts) {
         try {
-            (void)find_data_root(mount);
-        } catch (const ImportError&) {
+            (void)find_data_root(mount, on_folder);
+        } catch (const ImportError& e) {
+            if (e.code() == "cancelled") {
+                throw;
+            }
             continue;  // not a game
         }
         found.push_back({SourceKind::folder, mount, "disc or drive"});
@@ -108,7 +111,7 @@ std::vector<fs::path> mounts_below(const std::vector<fs::path>& parents) {
     return mounts;
 }
 
-std::vector<Candidate> discover_drives() {
+std::vector<Candidate> discover_drives(const FileFn& on_folder) {
     std::vector<fs::path> mounts;
 #if defined(_WIN32)
     const DWORD letters = GetLogicalDrives();
@@ -142,7 +145,7 @@ std::vector<Candidate> discover_drives() {
     mounts = mounts_below(parents);
 #endif
     OPENMOO2_LOG_DEBUG("content", "{} drives or mounts to look at", mounts.size());
-    return drives_among(mounts);
+    return drives_among(mounts, on_folder);
 }
 
 // Files of the nearest edition that the source does not have.

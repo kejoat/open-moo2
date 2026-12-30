@@ -273,7 +273,7 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     PreparedSource out;
     std::error_code ec;
     if (!(fs::is_regular_file(given, ec) && (is_disc_image_path(given) || is_patch_archive_path(given)))) {
-        out.root = find_data_root(given);
+        out.root = find_data_root(given, options.on_file);
         out.label = to_utf8(out.root);
         OPENMOO2_LOG_DEBUG("content", "source is a folder: {}", log::path_str(out.root));
         return out;
@@ -368,6 +368,9 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
                               {to_utf8(target)});
         }
         for (std::uint64_t at = 0; at < file->size; at += kChunk) {
+            if (at > 0 && options.on_file) {  // a slow disc: a stop does not wait for the whole file
+                options.on_file(file->path);
+            }
             const auto take = static_cast<std::size_t>(std::min<std::uint64_t>(kChunk, file->size - at));
             if (auto err = iso->read_file(*file, at, std::span<std::uint8_t>(buffer.data(), take))) {
                 raise(*err);

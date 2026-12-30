@@ -577,7 +577,7 @@ bool is_patch_archive_path(const fs::path& path) {
     return to_upper_ascii(to_utf8(path.extension())) == ".ZIP";
 }
 
-fs::path find_data_root(const fs::path& given) {
+fs::path find_data_root(const fs::path& given, const FileFn& on_folder) {
     std::error_code ec;
     if (fs::is_regular_file(given, ec)) {
         throw ImportError("source-not-found",
@@ -608,6 +608,9 @@ fs::path find_data_root(const fs::path& given) {
     for (int depth = 0; depth <= kMaxDepth && !level.empty(); ++depth) {
         std::vector<fs::path> next;
         for (const fs::path& dir : level) {
+            if (on_folder) {
+                on_folder(to_utf8(dir));
+            }
             const std::size_t n = count_lbx(dir);
             if (n >= kEnough) {
                 OPENMOO2_LOG_DEBUG("content", "data folder {} ({} LBX files)", log::path_str(dir), n);

@@ -114,6 +114,32 @@ TEST_CASE("drives: only mounts that hold game files are listed", "[content][firs
     CHECK(c::drives_among({}).empty());
 }
 
+TEST_CASE("disc image: a stop does not wait for the end of a large file (#2536)", "[content][first-start]") {
+    const fs::path root = fx::scratch("large-file");
+    const std::string head = fx::dummy("FONTS.LBX");
+    std::vector<openmoo2::test::DiscFile> files;
+    files.push_back({"FONTS.LBX", openmoo2::test::bytes_of(head + std::string(std::size_t{5} << 20U, 'x'))});
+    openmoo2::test::write_bytes(root / "game.iso", openmoo2::test::build_iso(files));
+    c::PrepareOptions options;
+    options.scratch_dir = root / "scratch";
+    fs::create_directories(options.scratch_dir);
+    int asked = 0;
+    options.on_file = [&asked](std::string_view) {
+        if (++asked == 3) {
+            throw c::ImportError("cancelled", "stopped");
+        }
+    };
+    std::string code = "none";
+    try {
+        (void)c::prepare_source(root / "game.iso", options);
+    } catch (const c::ImportError& e) {
+        code = e.code();
+    }
+    CHECK(code == "cancelled");
+    CHECK(asked == 3);
+    CHECK(fs::is_empty(root / "scratch"));  // nothing of it stays
+}
+
 TEST_CASE("check source: ready, incomplete, unknown and unreadable copies", "[content][first-start]") {
     const fs::path root = fx::scratch("check");
     const c::EditionTable table = fx::fake_table();

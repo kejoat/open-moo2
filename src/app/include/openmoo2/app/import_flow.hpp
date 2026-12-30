@@ -3,19 +3,18 @@
 #pragma once
 // The logic behind the import screen of the first start (issue #292, ADR 0010): finds installed copies of the game
 // with the importer's own detection, checks what the player adds (a folder, a disc image, a drive), runs the import and
-// keeps what a screen shows. Everything slow (hashing, extracting a disc image, copying) runs on one worker thread; the
-// screen asks for a snapshot once per frame. The player's copy is only read.
-#include <atomic>
-#include <condition_variable>
+// keeps what a screen shows. Everything slow (hashing, extracting a disc image, copying) runs beside the picture, one
+// thing after the other; the screen asks for a snapshot once per frame. The player's copy is only read. Nothing waits
+// for a drive (#2536): a check that was stopped or left runs out behind the flow and changes nothing any more. Only an
+// import, which writes files, is waited for.
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <filesystem>
 #include <functional>
-#include <mutex>
+#include <memory>
 #include <optional>
 #include <string>
-#include <thread>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/content/edition.hpp"
@@ -80,9 +79,13 @@ struct FlowConfig {
     std::function<std::vector<content::Candidate>()> finder{};
     // The discs in drives for the drive button; null = content::discover_drives().
     std::function<std::vector<content::Candidate>()> drives{};
-    // Tests: called with the name of every file a check or the import starts on, before the stop button is looked at
-    // (a test can hold the worker here and press stop).
+    // Tests: the folders that stand for the drives of the drive button (empty = those of this computer).
+    std::vector<std::filesystem::path> mounts{};
+    // Tests: called with the name of every file or folder a search, a check or the import starts on, before the stop
+    // button is looked at (a test can hold the worker here and press stop).
     std::function<void(std::string_view)> on_file_hook{};
+    // Tests: called before the drives of the listed copies are asked whether one of them is the new copy.
+    std::function<void()> before_compare{};
     // Tests: pretend the drive of the data folder has this much free space (a full disk without a full disk).
     std::optional<std::uint64_t> simulated_free_bytes{};
 };
@@ -123,13 +126,15 @@ struct FlowSnapshot {
     }
 };
 
-// Finds copies of the game, checks and imports them on a worker thread.
+// Finds copies of the game, checks and imports them beside the picture.
 class ImportFlow {
 public:
     explicit ImportFlow(FlowConfig config);
     ImportFlow(const ImportFlow&) = delete;
     ImportFlow& operator=(const ImportFlow&) = delete;
-    ~ImportFlow();  // stops a running import (the files copied so far stay, the next import continues)
+    // Stops a running import and waits for it (the files copied so far stay, the next import continues). A check runs
+    // out by itself: what the FlowConfig holds must live until wait_for_errands (errand.hpp) says so.
+    ~ImportFlow();
 
     // Looks for installed copies and discs by itself (once; later calls add what is not in the list yet). First in the
     // list is the game imported earlier, when a patch could still bring it to 1.31.
@@ -145,8 +150,8 @@ public:
     void select(std::size_t index);
     // Imports the selected source; the others in the list that can be imported supply the English 1.31 texts.
     void start_import();
-    // Stops a running import at the next file (the phase goes back to choose), or the check that runs now, and drops
-    // what is queued behind it.
+    // Stops a running import at the next file (the phase goes back to choose), or gives up at once the check that runs
+    // now and what is queued behind it.
     void cancel();
     // After `failed`: back to the list.
     void back_to_list();
@@ -160,32 +165,8 @@ public:
     void set_state_for_test(FlowSnapshot state);
 
 private:
-    // Work runs on the worker thread, one task after the other.
-    void post(std::function<void()> task);
-    void worker_loop();
-    void add_checked(content::SourceCheck check);
-    // After a patch was added: selects a copy it is for, when the selected one has no use for it.
-    void select_for_patch(const content::SourceCheck& patch);
-    [[nodiscard]] bool earlier_import_whole() const;
-    void run_import();
-    // The options of a check: the scratch folder, the progress shown on the screen, and the stop button.
-    // It ends when stops_ is no longer `stops`.
-    [[nodiscard]] content::PrepareOptions check_options(unsigned stops);
-    void check_all(const std::vector<content::Candidate>& places, unsigned stops);
-    [[nodiscard]] bool stopped(unsigned stops) const;
-    [[nodiscard]] bool ready_locked(std::size_t index) const;
-
-    FlowConfig config_;
-    mutable std::mutex mutex_;
-    mutable std::condition_variable wake_;
-    mutable std::condition_variable idle_;
-    std::deque<std::function<void()>> tasks_{};
-    bool stop_ = false;
-    bool running_ = false;  // a task is being executed
-    std::atomic<bool> cancel_{false};
-    std::atomic<unsigned> stops_{0};  // counts the calls of cancel()
-    FlowSnapshot state_{};
-    std::thread worker_;
+    struct Room;  // what the flow shares with its work
+    std::shared_ptr<Room> room_;
 };
 
 }  // namespace openmoo2::app

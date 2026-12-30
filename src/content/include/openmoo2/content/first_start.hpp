@@ -51,11 +51,13 @@ enum class DataState : std::uint8_t {
 
 // Discs: the roots of CD and DVD drives with a disc (Windows) or of mounted media (Linux: below /media and
 // /run/media, macOS: /Volumes) that hold game files. Only drives that look like a game are returned.
-[[nodiscard]] std::vector<Candidate> discover_drives();
+// `on_folder`: as for find_data_root; what it throws as "cancelled" ends the search.
+[[nodiscard]] std::vector<Candidate> discover_drives(const FileFn& on_folder = {});
 // The folders in `parents`, each mounted medium once: a parent that lies in another one is no medium.
 [[nodiscard]] std::vector<std::filesystem::path> mounts_below(const std::vector<std::filesystem::path>& parents);
 // The testable core of the above: `mounts` are folders to look at.
-[[nodiscard]] std::vector<Candidate> drives_among(const std::vector<std::filesystem::path>& mounts);
+[[nodiscard]] std::vector<Candidate> drives_among(const std::vector<std::filesystem::path>& mounts,
+                                                  const FileFn& on_folder = {});
 
 // The result of looking at one source (a folder, a disc image, a drive) without changing anything.
 struct SourceCheck {
