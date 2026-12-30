@@ -328,22 +328,40 @@ TEST_CASE(
 
 namespace {
 
-// All colonists of the first colony build the first building it can; its number.
+// All colonists of the first colony build the cheapest building it can; its number. A home world may have all of them
+// already: then it sells the cheapest one and builds it again. Not the settlement base: that one asks where to settle
+// when it is ready, and no line of the log tells of it.
 int build_something(app::Session& s) {
+    constexpr int kSettlementBase = 11;
     const std::uint16_t colony = largest_colony(s);
     for (std::uint8_t pop = 0; pop < 20; ++pop) {
         (void)app::issue_command(
             s, {.player = s.viewer, .order = sim::MoveColonists{.colony = colony, .pop = pop, .job = 1}});
     }
-    for (std::int16_t building = 1; building <= 48; ++building) {
-        if (app::issue_command(
-                s, {.player = s.viewer,
-                    .order = sim::SetBuildQueue{.colony = colony, .items = {building, -1, -1, -1, -1, -1, -1}}})
-                .ok()) {
-            return building;
+    const auto& costs = test::shipped_rules().numbers->tables.at("economy.building_cost").values;
+    std::vector<int> cheap_first;
+    for (int building = 1; building <= 48; ++building) {
+        if (building != kSettlementBase && costs.at(static_cast<std::size_t>(building)) > 0) {
+            cheap_first.push_back(building);
         }
     }
-    return 0;
+    std::ranges::stable_sort(cheap_first, {}, [&](int b) { return costs.at(static_cast<std::size_t>(b)); });
+    const auto builds = [&](int building) {
+        const auto item = static_cast<std::int16_t>(building);
+        return app::issue_command(
+                   s, {.player = s.viewer,
+                       .order = sim::SetBuildQueue{.colony = colony, .items = {item, -1, -1, -1, -1, -1, -1}}})
+            .ok();
+    };
+    if (const auto one = std::ranges::find_if(cheap_first, builds); one != cheap_first.end()) {
+        return *one;
+    }
+    const auto sold = std::ranges::find_if(cheap_first, [&](int building) {
+        const auto id = static_cast<std::uint8_t>(building);
+        return app::issue_command(s, {.player = s.viewer, .order = sim::SellBuilding{.colony = colony, .building = id}})
+            .ok();
+    });
+    return sold != cheap_first.end() && builds(*sold) ? *sold : 0;
 }
 // The name of a building in the data, without the marks where it may be parted.
 std::string building_name(const app::Session& s, int building) {
