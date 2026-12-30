@@ -945,19 +945,48 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         opened->draw(surface);
         REQUIRE(opened->page());
         CHECK(opened->book().pages[*opened->page()].turns == app);
-        const bool before = opened->turning_frame().has_value();
-        session.comforts.book_still = !session.comforts.book_still;
-        opened->draw(surface);
-        const bool after = opened->turning_frame().has_value();
-        session.comforts.book_still = !session.comforts.book_still;
+        // Whether time changes the frame; first as it is, then after a press on the button beside the picture.
+        const auto turns_now = [&] {
+            const auto first = opened->turning_frame();
+            for (int tick = 0; tick < 10; ++tick) {
+                opened->tick();
+            }
+            opened->draw(surface);
+            return opened->turning_frame() != first;
+        };
+        const bool before = turns_now();
+        const auto shown = opened->turning_frame();
+        if (const auto button = opened->motion_rect()) {
+            ui::InputEvent press;
+            press.type = ui::InputEvent::Type::mouse_down;
+            press.button = ui::MouseButton::left;
+            press.pos = {button->x + button->w / 2, button->y + button->h / 2};
+            opened->handle(press);
+            CHECK(session.comforts.book_still);
+        }
+        CHECK(opened->turning_frame() == shown);  // no jump
+        const bool after = turns_now();
+        session.comforts.book_still = false;
         return std::pair{before, after};
     };
+    session.remember_comforts = [&session](const ComfortFeatures& now) { session.comforts = now; };
     session.comforts.book_hide = BookHide::nothing;
     session.options.animations = true;
     CHECK(frame_of(turns) == std::pair{true, false});
     CHECK(frame_of(*still.begin()) == std::pair{false, false});
     session.options.animations = false;
     CHECK(frame_of(turns) == std::pair{false, false});
+    CHECK_FALSE(session.comforts.book_still);
+    // A page begins at the frame nearest to its still picture; these four have one that shows the same view.
+    for (const auto& [app, frame] : {std::pair{4, 23}, {35, 18}, {99, 18}, {192, 17}}) {
+        CAPTURE(app);
+        auto window = app::open_encyclopedia(session, static_cast<std::uint16_t>(app));
+        REQUIRE(window);
+        const auto* const opened = dynamic_cast<const ui::EncyclopediaScreen*>(window->get());
+        REQUIRE(opened != nullptr);
+        REQUIRE(opened->turning_frame());
+        CHECK(std::abs(static_cast<int>(*opened->turning_frame()) + 15 - frame) <= 1);
+    }
     // The same page again and again, as while its picture turns: nothing is laid out anew.
     screen.open((*book)->in_area(ui::BookArea::technologies).front());
     screen.draw(surface);

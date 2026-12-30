@@ -32,7 +32,13 @@ where a list holds such things, and works with every choice of what is hidden; a
 ([`../re/breakthrough-scene.md`](../re/breakthrough-scene.md)) at the original's 18.2 passes a second (`ui/turning_picture`). The first 15 of the 30 frames are disturbed like a
 hologram, with stripes and jumps of brightness. The encyclopedia leaves them out (S190) and goes through the other 15 and back; the scene itself stays as it is.
 39 of the 211 pictures, all of buildings, do not turn in the original either: at most 7 % of their dots change from frame to frame, in the others at least 31 %. They show the still picture.
-So does every page with the switch `encyclopedia_still` (page Interface, off at first), with the animations off, or with the calm pictures. Only the open page has its frames in memory, and its archive is closed
+
+**Held (#2499):** a small button beside the picture has the usual signs, a square to hold it and a triangle to let it go on. It is the switch `encyclopedia_still` (page Interface, off at first), so it
+counts for all pages and for the next start. A picture is held at the frame it shows, so nothing jumps; the animations off and the calm pictures hold it, too, and then there is no button. The still
+picture has another size (0.74 to 2.07 times) and in 81 of the 172 another view, which only the disturbed half has: changing to it would jump. A page begins at the frame that is nearest to its view
+(`nearest_frame`). What a held page shows is decided in one place, `EncyclopediaScreen::find_turning`.
+
+Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
 Every width is worked out from the letters of the open book (`BookMeasures`), again when the language changes. A page longer than the window
