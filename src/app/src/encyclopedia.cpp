@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "book_texts.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
@@ -179,6 +180,24 @@ private:
         return !page.name.empty() && !page.text.empty();
     }
 
+    // Below the text of the data: what the rules of this game do and that text does not say (#2470).
+    void add_own_text(BookPage& page, int tech) {
+        const std::string more =
+            own_text(tech, session_.language,
+                     {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
+                      .changed_numbers = !active_rule_changes(session_).empty(),
+                      .name = [this](int app) { return trimmed(app_name(app)); }});
+        if (!more.empty()) {
+            page.text += "\n\n" + more;
+        }
+    }
+    // Some names of the data begin or end with a blank (#1841).
+    [[nodiscard]] static std::string trimmed(std::string name) {
+        name.erase(0, std::min(name.find_first_not_of(' '), name.size()));
+        name.erase(name.find_last_not_of(' ') + 1);
+        return name;
+    }
+
     // Puts a picture of the data on a page; a missing one leaves the page without.
     void picture(BookPage& page, std::string_view archive, std::size_t entry) {
         auto header = assets_.picture(archive, entry);
@@ -241,6 +260,7 @@ private:
             if (!record_page(page, static_cast<std::uint16_t>(app))) {
                 continue;
             }
+            add_own_text(page, app);
             picture(page, "APP_PICS.LBX", static_cast<std::size_t>(app));
             page.turns = app;
             research_facts(page, app);
@@ -333,6 +353,7 @@ private:
             if (tech > 0 && tech < sim::kResearchApps) {
                 page.state = state_of(session_, rules_.research, own_, tech);
                 page.group = group_of(tech);
+                add_own_text(page, tech);
                 research_facts(page, tech);
                 picture(page, "APP_PICS.LBX", static_cast<std::size_t>(tech));
                 page.turns = tech;
@@ -376,6 +397,7 @@ private:
         if (page.name.empty() || !record_page(page, static_cast<std::uint16_t>(tech))) {
             return;
         }
+        add_own_text(page, tech);
         page.record = 0;  // the help record belongs to the technology's page
         page.group = group;
         page.state = state_of(session_, rules_.research, own_, tech);
