@@ -31,6 +31,9 @@ struct ResearchOptions {
 
 // The choices made for the game leave this app out for every empire: battles by hand off, or no attacks of race 13.
 [[nodiscard]] bool left_out_of_game(const ResearchOptions& options, const ResearchRules& rules, int app) noexcept;
+struct ResearchState;
+// Whether this empire is never offered the app: the settings of the game leave it out, or its race has no use for it.
+[[nodiscard]] bool never_offered(const ResearchState& state, const ResearchRules& rules, int player, int app);
 
 // Side effects of gaining techs that are not changes of the player record (the callers that own the colonies and the
 // ship design lists handle them). `value` is the app or field id (0 when the kind has none).
@@ -124,7 +127,7 @@ public:
     // An open field that was finished on the map before of a campaign (#2488): it is finished here, too, and the next
     // one of the chain opens. Its technologies come by themselves, but for the fields that give all of them. A
     // repeatable field gets `levels` completions, never fewer than it has.
-    [[nodiscard]] bool bring_field(int player, int f, int levels);
+    [[nodiscard]] bool bring_field(int player, int f, int levels, bool behind = false);
     // What stays of `points` when field `f` is done: with ResearchRules::keep_surplus those beyond its cost, else 0.
     [[nodiscard]] std::int32_t surplus_after(int player, int f, std::int32_t points) const;
     // ---- what a campaign locks (#2502) ----

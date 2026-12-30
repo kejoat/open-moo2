@@ -425,7 +425,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 | Wort | Werte | Was es tut |
 |---|---|---|
 | `endless` | `true`, `false` | `false`: Die Stufen hinter dem letzten Feld eines Zweigs gibt es nicht, die Forschung endet mit diesem Feld |
-| `max_cost` | Forschungspunkte | alles, was mehr kostet, ist gesperrt, auch die endlosen Stufen |
+| `max_cost` | Forschungspunkte | alles, was mehr kostet, ist gesperrt, auch die endlosen Stufen, wenn schon die erste mehr kostet. Spätere Stufen kosten immer mehr und bleiben offen: `"endless": false` beendet sie |
 | `locked` | Zahlen von Technologien | niemand bekommt sie: nicht durch Forschung, Handel, Diebstahl, Funde oder Geschenke, und sie kommen nicht aus der Karte davor mit. Wer eine kennt, behält sie |
 
 **Ein Reich, das am Anfang anders ist,** sagt es in `empires`:
@@ -449,7 +449,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 - **`allow` hilft immer:** Auch wenn das Feld der Technologie längst fertig ist, öffnet es sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen.
 - **`forbid` nimmt niemandem etwas weg.** Ein laufendes Projekt für eine Technologie, die jetzt gesperrt ist, endet, seine Punkte warten auf das nächste.
 - Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges, der wegen einer Sperre dort endet.
-- **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
+- **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Was dahinter fertig wurde, ist auch auf der nächsten Karte fertig, selbst wenn die nichts sperrt: Das übergangene Feld ist dort offen. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
 
 Die Zahlen: `openmoo2-tool campaign numbers technology`. Die Prüfung warnt, wenn ein nötiges Ziel auf eine Technologie wartet, die gesperrt ist und die nichts freigibt oder hergibt. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) sperrt eine und gibt sie auf der letzten Karte frei. Gebäude und Schiffsklassen (`"kind": "building"`, `"hull"`) gehören zum Format, aber diese Version des Spiels kann sie noch nicht sperren und sagt das.
 

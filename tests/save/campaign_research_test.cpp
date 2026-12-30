@@ -21,8 +21,10 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/research_view.hpp"
+#include "openmoo2/sim/tech_tree.hpp"
 
 using namespace openmoo2;
 using campaign::ResearchLimits;
@@ -66,10 +68,10 @@ struct NewMap {
     sim::MissionState state{};
     sim::MissionStep step{};
 
-    explicit NewMap(std::uint32_t seed = 1207, std::uint8_t players = 3) {
+    explicit NewMap(std::uint32_t seed = 1207, std::uint8_t players = 3, std::uint8_t tech_level = 1) {
         sim::NewGameSettings s;
         s.players = players;
-        s.tech_level = 1;
+        s.tech_level = tech_level;
         auto built = save::build_new_game_save(test::make_input(s, seed, test::plain_picks()), "research");
         REQUIRE(built.has_value());
         auto read = save::to_turn_state(*built, "research");
@@ -142,6 +144,24 @@ int open_field(const NewMap& map, std::ptrdiff_t least) {
         }
     }
     FAIL("no open field with " << least << " technologies");
+}
+
+// How the tree shows a technology to the human.
+sim::TreeAppState shown(const NewMap& map, int technology) {
+    sim::ResearchState rs;
+    rs.players = map.game->players;
+    rs.num_players = map.game->num_players;
+    rs.options = map.game->options;
+    for (const auto& branch : sim::tech_tree(research(), &rs, 0)) {
+        for (const sim::TreeStep& step : branch) {
+            for (const sim::TreeApp& app : step.apps) {
+                if (app.app == technology) {
+                    return app.state;
+                }
+            }
+        }
+    }
+    FAIL("technology " << technology << " is not in the tree");
 }
 
 // Every branch of the empire: finished fields and those that locks hold shut, then the open one, or none is left.
@@ -287,6 +307,9 @@ TEST_CASE("campaign research: a technology that is freed late opens its finished
     const std::vector<int> now = map.offers();
     CHECK(has(now, offered[0]));
     CHECK_FALSE(has(now, offered[2]));  // what was passed over stays passed over
+    CHECK(shown(map, offered[0]) == sim::TreeAppState::open);
+    CHECK(shown(map, offered[1]) == sim::TreeAppState::known);
+    CHECK(shown(map, offered[2]) == sim::TreeAppState::passed_over);  // and the tree says so, not "never"
     REQUIRE(map.order({.kind = Order::give_technology, .who = 0, .number = offered[0]}).empty());
     CHECK(map.field(f) == kFinished);
     CHECK(map.field(behind) == kOpen);
@@ -471,6 +494,182 @@ TEST_CASE("campaign research: a race that cannot choose always has something on 
     CHECK(map.game->rng.seed() == draws);
     map.lock(all[1], false);  // hidden before: what the author frees is on offer
     CHECK(has(map.offers(), all[1]));
+}
+
+TEST_CASE("campaign research: a rival does not wait for a start field that locks hold shut (#2502)",
+          "[save][campaign][research]") {
+    // The six fields a computer player finishes before all others. On a pre-warp map none of them is known yet.
+    constexpr std::array<int, 6> kFirst{0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39};
+    constexpr int kRival = 1;
+    int tried = 0;
+    for (const int locked : kFirst) {
+        for (const bool random : {false, true}) {
+            CAPTURE(locked, random);
+            NewMap map(1207, 3, 0);
+            if (map.field(locked, kRival) == kFinished) {
+                continue;
+            }
+            ++tried;
+            map.game->players.w8(kRival, kRandom, random ? 1 : 0);
+            for (const int t : apps_of(locked)) {
+                if (t > 0 && !sim::start_technology(t) && map.tech(t, kRival) != kKnown) {
+                    map.lock(t, true);
+                }
+            }
+            REQUIRE(map.field(locked, kRival) != kFinished);
+            for (const int f : kFirst) {  // the others come one by one
+                for (const int t : apps_of(f)) {
+                    if (f != locked && t > 0 && map.tech(t, kRival) != kKnown) {
+                        REQUIRE(map.order({.kind = Order::give_technology, .who = kRival, .number = t}).empty());
+                    }
+                }
+            }
+            sim::ResearchState rs;
+            rs.players = map.game->players;
+            rs.num_players = map.game->num_players;
+            rs.options = map.game->options;
+            const auto pick = sim::Research(rs, research()).ai_choose_target_app(kRival);
+            REQUIRE(pick.has_value());
+            CHECK(*pick > 0);
+            CHECK(map.tech(std::max(*pick, 0), kRival) == kOffered);
+            check_branches(map, kRival);
+        }
+    }
+    CHECK(tried > 0);
+    // Played: with the lock of the review the rivals still finish ordinary fields.
+    NewMap game(1207, 3, 0);
+    game.lock(58, true);
+    for (int who = 0; who < 3; ++who) {
+        game.game->players.w32(who, 0x32, 5000);
+    }
+    const auto ordinary = [&](int who) {
+        int n = 0;
+        for (int f = 1; f < sim::kFirstRepeatField; ++f) {
+            n += game.field(f, who) == kFinished && std::ranges::find(kFirst, f) == kFirst.end() ? 1 : 0;
+        }
+        return n;
+    };
+    const std::array<int, 2> before{ordinary(1), ordinary(2)};
+    for (int turn = 0; turn < 150 && (ordinary(1) == before[0] || ordinary(2) == before[1]); ++turn) {
+        game.turn();
+    }
+    CHECK(ordinary(1) > before[0]);
+    CHECK(ordinary(2) > before[1]);
+}
+
+TEST_CASE("campaign research: a captured ship teaches nothing that is locked (#2502)", "[save][campaign][research]") {
+    constexpr int kDrive = 0x13, kBuilder = 0x5D, kOwner = 0x63;
+    const auto& drives = all_rules().design.drive;
+    int learned = 0;
+    for (const bool locked : {false, true}) {
+        for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+            NewMap map;
+            int ship = -1;
+            for (int s = 0; s < map.game->num_ships && ship < 0; ++s) {
+                ship = map.game->ships.u8(s, kOwner) == 0 && map.game->ships.u8(s, 0x64) == 0 ? s : -1;
+            }
+            REQUIRE(ship >= 0);
+            int row = -1;  // a drive the human does not know
+            for (int k = 0; k < static_cast<int>(drives.size()) && row < 0; ++k) {
+                const int t = drives[static_cast<std::size_t>(k)][0];
+                row = t > 0 && map.tech(t) != kKnown ? k : -1;
+            }
+            REQUIRE(row >= 0);
+            const int technology = drives[static_cast<std::size_t>(row)][0];
+            if (locked) {
+                map.lock(technology, true);
+            }
+            map.game->ships.w8(ship, kDrive, row);
+            map.game->ships.w8(ship, kBuilder, 1);
+            map.game->rng.set_seed(seed);
+            const auto done = sim::apply_command(
+                *map.game, all_rules(),
+                {.player = 0, .order = sim::ScrapShips{.ships = {static_cast<std::uint16_t>(ship)}}});
+            INFO(done.message);
+            REQUIRE(done.ok());
+            CAPTURE(locked, seed, technology);
+            if (locked) {
+                CHECK(map.tech(technology) != kKnown);
+                CHECK(std::ranges::none_of(done.technologies, [&](const auto& t) { return t.app == technology; }));
+            }
+            learned += !locked && map.tech(technology) == kKnown ? 1 : 0;
+        }
+    }
+    CHECK(learned > 0);  // without the lock he does
+}
+
+TEST_CASE("campaign research: what was finished behind a shut field is finished on the next map, too (#2502)",
+          "[save][campaign][research][bag]") {
+    constexpr int kGetsAll = 0x8B5;
+    campaign::Bring bring;
+    bring.technologies.emplace();
+    for (const bool gets_all : {false, true}) {
+        for (const bool again : {false, true}) {  // whether the next map locks it, too
+            CAPTURE(gets_all, again);
+            // The map before: a field is shut, the next two are finished with one technology of each.
+            NewMap one;
+            one.game->players.w8(0, kGetsAll, gets_all ? 1 : 0);
+            const int shut = open_field(one, 1), second = next_of(shut), third = next_of(second),
+                      fourth = next_of(third);
+            REQUIRE(fourth < sim::kFirstRepeatField);
+            ResearchLimits limits;
+            limits.locked.emplace();
+            std::ranges::copy_if(apps_of(shut), std::back_inserter(*limits.locked),
+                                 [&](int t) { return t > 0 && one.tech(t) != kKnown; });
+            one.limit(limits);
+            REQUIRE(one.field(shut) != kOpen);
+            for (const int f : {second, third}) {
+                REQUIRE(one.field(f) == kOpen);
+                for (const int t : apps_of(f)) {
+                    if (t > 0 && one.tech(t) == kOffered &&
+                        (gets_all || one.tech(apps_of(f)[0]) != kKnown || t == apps_of(f)[0])) {
+                        REQUIRE(one.order({.kind = Order::give_technology, .who = 0, .number = t}).empty());
+                    }
+                }
+                if (one.field(f) != kFinished) {
+                    REQUIRE(one.order({.kind = Order::bring_field, .who = 0, .number = f}).empty());
+                }
+            }
+            const campaign::Bag bag = campaign::bag_after({}, {}, *one.game, 0);
+            REQUIRE(has(bag.fields, second));
+            REQUIRE(has(bag.fields, third));
+            REQUIRE_FALSE(has(bag.fields, shut));
+
+            NewMap two;
+            two.game->players.w8(0, kGetsAll, gets_all ? 1 : 0);
+            if (again) {
+                two.limit(limits);
+            }
+            const campaign::Bag along = campaign::bring_along(*two.game, all_rules(), two.mission, two.state, bag,
+                                                              bring, campaign::Level::normal, two.step);
+            CHECK(has(along.fields, second));
+            CHECK(has(along.fields, third));
+            CHECK(two.field(second) == kFinished);
+            CHECK(two.field(third) == kFinished);
+            CHECK((two.field(shut) == kOpen) == !again);
+            CHECK((two.field(fourth) == kOpen) == again);
+            check_branches(two, 0);
+            if (!again) {  // researched after all, the branch goes on behind the finished ones
+                for (const int t : apps_of(shut)) {
+                    if (t > 0 && two.tech(t) == kOffered) {
+                        REQUIRE(two.order({.kind = Order::give_technology, .who = 0, .number = t}).empty());
+                    }
+                }
+                CHECK(two.field(shut) == kFinished);
+                CHECK(two.field(fourth) == kOpen);
+                check_branches(two, 0);
+            }
+            // With the progress begun anew it is as in every new game.
+            NewMap three;
+            campaign::Bring anew = bring;
+            anew.technologies->progress = false;
+            (void)campaign::bring_along(*three.game, all_rules(), three.mission, three.state, bag, anew,
+                                        campaign::Level::normal, three.step);
+            CHECK(three.field(shut) == kOpen);
+            CHECK(three.field(second) != kFinished);
+            CHECK(three.game->players.marks().empty());
+        }
+    }
 }
 
 TEST_CASE("campaign research: what is locked does not come along, and research passes it (#2502)",
