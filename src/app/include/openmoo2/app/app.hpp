@@ -247,7 +247,8 @@ struct Session {
     // The comforts in force (#234, effective settings: all off in Classic); run() keeps them current.
     ComfortFeatures comforts = ComfortFeatures::none();
     KeyBindings keys{};  // the player's own keys, for the texts that name one (#892)
-    // Stores comforts a screen switched with a key of its own (#469); unset in Classic and in tests.
+    // Stores comforts a screen switched with a key or button of its own (#469, #2499): those of the leaders screen and
+    // the still pictures of the encyclopedia, no others. Unset in Classic and in tests.
     std::function<void(const ComfortFeatures&)> remember_comforts{};
     // The message log of the game (#293, Remake only) and the state of "run turns" (#294); both only in memory and in
     // the Remake's own save (the log), never a rule.

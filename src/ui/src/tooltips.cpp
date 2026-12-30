@@ -205,6 +205,14 @@ std::string bar_button_tooltip(BarButton button, const std::string& key, Languag
     return text + (de ? "\nRechtsklick: Erklärung" : "\nRight click: what it is for");
 }
 
+std::string book_motion_tooltip(bool moving, Language language) {
+    const bool de = language == Language::german;
+    if (moving) {
+        return de ? "Bilder anhalten, auf allen Seiten" : "Hold the pictures, on all pages";
+    }
+    return de ? "Bilder drehen lassen, auf allen Seiten" : "Let the pictures turn, on all pages";
+}
+
 BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language, bool own_ships) {
     const bool de = language == Language::german;
     BarButtonHelp out;
