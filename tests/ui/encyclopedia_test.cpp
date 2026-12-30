@@ -208,12 +208,16 @@ TEST_CASE("encyclopedia with keys: links and buttons (#1970)", "[ui][book][mark]
     test::KeyWalk walk(std::move(made));
     walk.press({Key::tab});
     CHECK(s.part() == Part::links);
+    CHECK(s.mark_fields().light == ui::MarkLight::green);
     walk.press({Key::enter});
     CHECK(s.page() == 2);
     CHECK(s.part() == Part::list);  // the links of the page before are gone
     walk.press_quickly(Key::enter);
     CHECK(s.page() == 2);
-    walk.press({Key::tab, Key::tab, Key::enter});  // chapters, then Back
+    walk.press({Key::tab, Key::tab});  // chapters, then Back
+    CHECK(s.part() == Part::buttons);
+    CHECK(s.mark_fields().light == ui::MarkLight::metal);  // a grey plate (#2546)
+    walk.press({Key::enter});
     CHECK(s.page() == 0);
     CHECK(s.part() == Part::list);  // there is nothing more to go back to
     walk.press({Key::tab, Key::tab, Key::tab, Key::enter});
@@ -1899,6 +1903,16 @@ TEST_CASE("technology tree with keys: every line with a page, the buttons (#1970
         std::make_shared<bool>(false), [] { return true; });  // round the ends
     const auto& tree = *made;
     test::KeyWalk walk(std::move(made));
+    // The buttons alone have the light of metal (#2546).
+    const ui::MarkFields fields = tree.mark_fields();
+    CHECK(fields.light == ui::MarkLight::green);
+    REQUIRE(fields.areas.size() == 2);
+    CHECK(fields.parts.size() == fields.places.size() - fields.areas[1].begin);
+    for (const ui::LitPart& part : fields.parts) {
+        CHECK(part.place >= fields.areas[1].begin);
+        CHECK(part.area == fields.places.at(part.place));
+        CHECK(part.light == ui::MarkLight::metal);
+    }
     walk.press({Key::tab, Key::enter});
     CHECK(opened == 0);
     std::vector<bool> seen(pages);
