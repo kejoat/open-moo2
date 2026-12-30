@@ -239,7 +239,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
-    [[nodiscard]] bool field_at(render::Point at) const override { return button_field_at(at); }
+    [[nodiscard]] bool has_field_at(render::Point at) const override { return button_field_at(at); }
     // The items of both lists, the build queue and the buttons; in DESIGN mode only what can be designed anew.
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

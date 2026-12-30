@@ -112,8 +112,8 @@ TEST_CASE("tax box: a rate stays chosen when the button is let go beside the gro
     stack.handle(mouse(kUp, {20, 20}));
     CHECK(ordered == std::vector<int>{30});
     CHECK(shown.percent() == 30);
-    CHECK(shown.field_at({rate.x + 2, rate.y + 2}));  // Classic: a key waits there, not beside the rates (#2473)
-    CHECK_FALSE(shown.field_at({20, 20}));
+    CHECK(shown.has_field_at({rate.x + 2, rate.y + 2}));  // Classic: a key waits there, not beside the rates (#2473)
+    CHECK_FALSE(shown.has_field_at({20, 20}));
 }
 
 TEST_CASE("freighter box: the slider, the arrows and the keys", "[ui][map-boxes]") {

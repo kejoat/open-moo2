@@ -1680,7 +1680,7 @@ public:
         return next_ ? ui::Transition::push(std::exchange(next_, Next{})()) : ui::Transition::stay();
     }
     [[nodiscard]] bool only_works() const override { return works_ > 0; }
-    [[nodiscard]] bool field_at(render::Point at) const override { return at.x >= 100; }
+    [[nodiscard]] bool has_field_at(render::Point at) const override { return at.x >= 100; }
     void draw(ui::Surface& s) override { s.fill(0); }
 
 private:
