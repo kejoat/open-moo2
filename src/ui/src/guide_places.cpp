@@ -12,6 +12,7 @@
 #include "map_star_names.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/combat.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
@@ -206,6 +207,11 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             const std::int32_t star_half = shown_star_side(viewport_, view_, number) / 2;
             const std::int32_t half = std::max(kLeast, star_half - star.size - kNameTop);
             give(out, TutorialMarkKind::star, {drawn.x - half, drawn.y - half, 2 * half + 1, 2 * half + 1});
+            const render::ClipRect map = map_area();
+            out.mark->ring_in = render::Rect{map.x1, map.y1, map.x2 - map.x1 + 1, map.y2 - map.y1 + 1};
+            if (access_look().calm) {
+                out.rather.push_back(star_ring_area(out.mark->place));
+            }
             // The box leaves some room round the star, and its name.
             constexpr std::int32_t kRoom = 17;
             out.keep.push_back({at.x - kRoom, at.y - kRoom, 2 * kRoom + 1, 2 * kRoom + 1});
