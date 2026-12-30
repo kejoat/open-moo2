@@ -312,13 +312,25 @@
    }
   },
   {
-   "id": "turn-line-de",
-   "why": "the line of a long turn in the letters of the German data (#2506); with the English data it runs with the other tests of game data",
+   "id": "turn-line",
+   "why": "the line and the waiting pointer of a long turn, also over a council in the player's own picture and after a pause that shows nothing (#2506)",
    "tests": [
-    "turn line: a long turn writes it*"
+    "turn line: *"
    ],
    "env": {
-    "MOO2_LBX_DIR": "install:1.31-de"
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COUNCIL_SAVE": "refs:council-turn/G2-o036.GAM"
+   }
+  },
+  {
+   "id": "turn-line-de",
+   "why": "the same with the German data",
+   "tests": [
+    "turn line: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_COUNCIL_SAVE": "refs:council-turn/G2-o036.GAM"
    }
   },
   {

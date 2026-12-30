@@ -7092,8 +7092,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         std::int32_t factor = 1;                           // its dots per dot of a letter
         ui::TurnLinePlace line{};                          // of the sign
         bool has_sign = false;
-        bool own_pointer = false;   // the game draws the pointer, else the system does
-        ui::PointerSetPtr looks{};  // the set the system shows; null = its own arrow
+        bool own_pointer = false;    // the game draws the pointer, else the system does
+        bool system_waited = false;  // the sign came with the system's own waiting pointer
+        ui::PointerSetPtr looks{};   // the set the system shows; null = its own arrow
         std::shared_ptr<const render::FontSet> fonts{};
         bool german = false;
     };
@@ -7118,12 +7119,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const ui::MapLayout* const map = stack.shown_map();
         // A scene has the window's own pixels.
         const std::int32_t dots =
-            kind == Seen::Kind::in_scene ? std::max(1, scene_place.place.h / std::max(1, stands.h)) : 1;
+            kind == Seen::Kind::in_scene ? std::max(1, picture->size.h / std::max(1, stands.h)) : 1;
+        const render::Size room =
+            kind == Seen::Kind::in_scene ? render::Size{picture->size.w / dots, picture->size.h / dots} : stands;
         // On the map in the size of its names, elsewhere in that of the boxes.
         const std::int32_t factor = (map != nullptr ? 1 : std::max(1, boxes.factor)) * larger * dots;
         // A message at the upper edge would lie over the line.
         const ui::LineSide side = comforts.layer().shown_message().empty() ? ui::LineSide::top : ui::LineSide::bottom;
-        ui::TurnLinePlace line = map != nullptr ? ui::turn_line_on_map(*map, side) : ui::turn_line_on(stands, side);
+        ui::TurnLinePlace line = map != nullptr ? ui::turn_line_on_map(*map, side) : ui::turn_line_on(room, side);
         const render::Point corner = kind == Seen::Kind::in_scene ? render::Point{} : origin();
         line.at = {corner.x + line.at.x * dots, corner.y + line.at.y * dots};
         seen = {.kind = kind,
@@ -7161,7 +7164,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     const auto show_busy_sign = [&] {
-        if (seen.kind == Seen::Kind::none || seen.has_sign || !seen.fonts || window.unseen()) {
+        if (seen.kind == Seen::Kind::none || !seen.fonts || window.unseen()) {
+            return;
+        }
+        if (seen.has_sign) {  // it still stands after a pause that showed nothing, but the arrow has come back
+            if (seen.system_waited && !system_waits) {
+                window.show_wait_pointer(true);
+                system_waits = true;
+                ++g_waits;
+            }
             return;
         }
         seen.has_sign = true;
@@ -7199,6 +7210,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             system_waits = true;
             ++g_waits;
         }
+        seen.system_waited = system_waits;
         OPENMOO2_LOG_DEBUG("app", "the turn takes longer: the sign is shown");
         if (!options.busy_shot.empty() && !write_snapshot(picture, options.busy_shot)) {
             report_error(std::format("cannot write the screenshot '{}'", options.busy_shot));

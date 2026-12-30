@@ -108,6 +108,7 @@ public:
         if (session.program_is_remake()) {
             meanwhile_ = session.while_turn_runs;
         }
+        test_part_time_ = session.test_turn_time;
         if (session.turn && session.turn->again) {
             record_ = session.turn;
         } else {
@@ -367,8 +368,8 @@ private:
             if (record_->broken) {
                 throw TurnLeft{.lost = "the record of the turn is not readable"};
             }
-            if (session_.test_turn_time.count() > 0) {
-                std::this_thread::sleep_for(session_.test_turn_time);
+            if (test_part_time_.count() > 0) {
+                std::this_thread::sleep_for(test_part_time_);
             }
             err = end_turn(session_, hooks);
             if (record_->missed) {
@@ -411,6 +412,14 @@ private:
         }
         if (!given_up_.empty()) {
             throw std::runtime_error(given_up_);
+        }
+        if (test_part_time_.count() > 0) {  // the screen waits meanwhile, as for a turn that has much to do
+            lock.unlock();
+            std::this_thread::sleep_for(test_part_time_);
+            lock.lock();
+            if (cancel_) {
+                throw TurnLeft{};
+            }
         }
     }
 
@@ -662,7 +671,8 @@ private:
     Session& session_;
     // A copy of Session::while_turn_runs: read while the turn works on the session.
     std::function<void(const std::function<TurnStands()>&)> meanwhile_{};
-    std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
+    std::chrono::milliseconds test_part_time_{};  // Session::test_turn_time, for the same reason
+    std::shared_ptr<const PlayRules> rules_{};    // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
     State state_ = State::running;

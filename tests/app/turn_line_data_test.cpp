@@ -13,11 +13,16 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "../made_up_hall.hpp"
 #include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/picture_windows.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -55,6 +60,48 @@ Difference difference(const render::Rgba32Image& a, const render::Rgba32Image& b
             ++out.dots;
         }
     }
+    return out;
+}
+
+// The turn of a save with a council, each part of it longer than half a second; keys answer every window.
+struct Council {
+    std::vector<std::pair<render::Size, Difference>> signs{};  // each sign's picture, against the one before it
+};
+Council play_council(const fs::path& folder, const std::string& data, const fs::path& save, render::Size window) {
+    app::Options o;
+    o.headless = o.mute = o.skip_intro = true;
+    o.window_size = window;
+    o.canvas_from_window = true;
+    o.pointer = app::PointerStyle::system;
+    o.language = Language::english;
+    o.data_dir = data;
+    o.load = content::to_utf8(save);
+    o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    o.save_dir = content::to_utf8(folder / "saves");
+    o.test_slow_turn = 700;
+    // The rules of the save, the turn, then whatever it asks.
+    std::string script = "at 25 key enter\nat 60 key t\n";
+    for (int tick = 90; tick < 1000; tick += 50) {
+        script += "at " + std::to_string(tick) + " key enter\n";
+    }
+    std::ofstream(folder / "script.txt", std::ios::binary) << script;
+    o.input_script = content::to_utf8(folder / "script.txt");
+    o.frames = 1020;
+    Council out;
+    render::Rgba32Image before;
+    render::Rgba32Image last;
+    std::int64_t counted = 0;
+    // A sign is counted right after its picture, so it is `last` when the next picture comes.
+    o.test_picture = [&](const render::Rgba32Image& picture, std::string_view) {
+        if (app::busy_signs_shown() > counted) {
+            counted = app::busy_signs_shown();
+            if (before.size == last.size) {
+                out.signs.emplace_back(last.size, difference(before, last));
+            }
+        }
+        before = std::exchange(last, picture);
+    };
+    CHECK(app::run(o) == 0);
     return out;
 }
 
@@ -138,5 +185,68 @@ TEST_CASE("turn line: a long turn writes it under GAME, without a box (#2506, ne
             CHECK(line.bottom <= button.y + button.h + 24);
         }
     }
+    fs::remove_all(root);
+}
+
+TEST_CASE("turn line: over a council in the player's own picture it stands in the middle (#2506, needs MOO2_LBX_DIR)",
+          "[app][turn][turn-line][council][input-script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string council_save = content::environment_variable("OPENMOO2_COUNCIL_SAVE");
+    if (dir.empty() || council_save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_COUNCIL_SAVE is not set");
+    }
+    const fs::path root = test::unique_root("turn-line-council", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const render::Size window{1280, 720};
+    const fs::path pictures = app::own_pictures_folder(root / "saves", app::OwnPicture::council);
+    fs::create_directories(pictures);
+    const formats::RgbImage hall = test::painted_hall(window, test::hall_windows(window));
+    const auto png = formats::encode_png_rgb(hall.width, hall.height, hall.rgb);
+    std::ofstream(pictures / "16x9.png", std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+    std::ofstream(pictures / "16x9.txt", std::ios::binary)
+        << render::write_hall_places(window, {.windows = test::hall_windows(window)});
+    const Council council = play_council(root, dir, content::from_utf8(council_save), window);
+    int scenes = 0;
+    for (const auto& [size, line] : council.signs) {
+        if (size != window) {
+            continue;  // the map has fewer dots than the window
+        }
+        ++scenes;
+        INFO("from " << line.left << "," << line.top << " to " << line.right << "," << line.bottom);
+        CHECK(line.dots > 100);
+        CHECK(std::abs((line.left + line.right) - window.w) <= 20);
+        CHECK(line.bottom < window.h / 10);
+    }
+    CHECK(scenes > 0);
+    fs::remove_all(root);
+}
+
+TEST_CASE("turn line: the waiting pointer comes again after a pause that shows nothing (#2506, needs MOO2_LBX_DIR)",
+          "[app][turn][turn-line][council][input-script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string council_save = content::environment_variable("OPENMOO2_COUNCIL_SAVE");
+    if (dir.empty() || council_save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_COUNCIL_SAVE is not set");
+    }
+    // The person is out of the game when the council meets: nobody votes for him, and no window opens.
+    auto loaded = save::load_save_with_sidecar(content::from_utf8(council_save));
+    REQUIRE(loaded.has_value());
+    constexpr std::size_t kEliminated = 0x24;
+    constexpr std::size_t kControl = 0x28;
+    constexpr std::uint8_t kPerson = 100;
+    int people = 0;
+    for (auto& player : loaded->save.players) {
+        if (player.raw[kControl] == kPerson) {
+            player.raw[kEliminated] = 1;
+            ++people;
+        }
+    }
+    REQUIRE(people == 1);
+    const fs::path root = test::unique_root("turn-line-nobody", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(root / "saves");
+    REQUIRE(save::write_original_save_file(root / "START.GAM", loaded->save).has_value());
+    (void)play_council(root, dir, root / "START.GAM", {640, 480});
+    CHECK(app::wait_pointers_shown() > app::busy_signs_shown());
+    CHECK(app::wait_pointers_ended() == app::wait_pointers_shown());
     fs::remove_all(root);
 }

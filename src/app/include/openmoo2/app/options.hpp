@@ -64,7 +64,8 @@ struct Options {
     // does.
     bool test_error = false;
     // Hidden test options for the sign that a turn is being worked out (#2121): --test-slow-turn MS lets every turn
-    // take so much longer, --busy-shot PATH writes the picture with the sign as PNG. Both need --headless.
+    // take so much longer, before and after each question or battle in it, --busy-shot PATH writes the picture with the
+    // sign as PNG. Both need --headless.
     std::int32_t test_slow_turn = 0;
     std::string busy_shot{};
     int test_busy_fails = 0;  // tests only, no option: so often the picture with the sign does not reach the window
