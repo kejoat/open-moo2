@@ -24,6 +24,10 @@ namespace openmoo2::sim {
 [[nodiscard]] std::string run_technology_gain(TurnState& state, const TurnRules& rules, int empire, int technology);
 // The same on the battle step's tables, as a technology taken with a colony or from the guardian comes.
 [[nodiscard]] std::string run_captured_technology(TurnState& state, const TurnRules& rules, int empire, int technology);
+// An open field of research that is finished on this map from the start on, or a repeatable one with its levels
+// (Research::bring_field).
+[[nodiscard]] std::string run_field_brought(TurnState& state, const TurnRules& rules, int empire, int field,
+                                            int levels);
 // The stored designs of every human get the price these rules give them, without a draw. Computer players keep theirs
 // until their next technology: they make their designs with draws (#1982).
 [[nodiscard]] std::string run_design_prices(TurnState& state, const TurnRules& rules);

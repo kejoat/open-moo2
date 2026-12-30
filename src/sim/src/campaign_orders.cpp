@@ -107,6 +107,8 @@ public:
                 return give_leader(o);
             case CampaignOrderKind::bring_leader:
                 return bring_leader(o);
+            case CampaignOrderKind::bring_field:
+                return run_field_brought(g_, r_, o.who, o.number, static_cast<int>(o.amount));
             case CampaignOrderKind::set_treaty:
             case CampaignOrderKind::declare_war:
             case CampaignOrderKind::lock_treaty:
@@ -670,6 +672,19 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             }
             return o.number >= 0 && o.number < kTechnologies ? std::string{}
                                                              : std::format("there is no technology {}", o.number);
+        case CampaignOrderKind::bring_field: {
+            constexpr int kFieldState = 0xC4, kOpen = 2, kMostLevels = 255;
+            if (!plays(game, o.who)) {
+                return std::format("empire {} is not in the game", o.who);
+            }
+            const bool repeats = o.number >= kFirstRepeatField;
+            const bool there = o.number > 0 && o.number < kResearchFields && o.number != kUnreachableField;
+            if (!there || (repeats && (o.amount < 1 || o.amount > kMostLevels))) {
+                return std::format("there is no field {} with {} levels", o.number, o.amount);
+            }
+            const int state = game.players.u8(o.who, kFieldState + o.number);
+            return state == kOpen ? std::string{} : std::format("field {} is not open (state {})", o.number, state);
+        }
         case CampaignOrderKind::give_leader:
         case CampaignOrderKind::bring_leader: {
             if (!plays(game, o.who)) {
@@ -722,11 +737,11 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 22> kNames{
+    static constexpr std::array<std::string_view, 23> kNames{
         "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",     "add",
         "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",
         "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty",
-        "change_relation", "remove_ships",  "give_leader",   "bring_leader"};
+        "change_relation", "remove_ships",  "give_leader",   "bring_leader", "bring_field"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

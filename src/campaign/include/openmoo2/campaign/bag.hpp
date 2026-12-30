@@ -23,11 +23,19 @@ struct BagLeader {
     int experience = 0;  // his level follows from it
     friend bool operator==(const BagLeader&, const BagLeader&) = default;
 };
+// The completions of a field that never ends.
+struct BagLevels {
+    int field = 0;
+    int count = 0;
+    friend bool operator==(const BagLevels&, const BagLevels&) = default;
+};
 struct Bag {
     std::int64_t money = 0;
     std::vector<int> technologies{};   // ascending, each once
+    std::vector<int> fields{};         // of the research, finished ones; the same
+    std::vector<BagLevels> levels{};   // by their field, each once
     std::vector<BagLeader> leaders{};  // by their number, each once
-    [[nodiscard]] bool empty() const noexcept { return money == 0 && technologies.empty() && leaders.empty(); }
+    [[nodiscard]] bool empty() const noexcept { return *this == Bag{}; }
     friend bool operator==(const Bag&, const Bag&) = default;
 };
 
@@ -36,7 +44,7 @@ struct Bag {
 
 // The beginning of a map: takes out of the bag what the map says and gives it to the human as orders of the campaign.
 // `step` gets the orders for the journal. Of the leaders those with the most experience come first. What finds no place
-// stays in the bag. The result is what has come along; technologies the new game gives anyway are not named.
+// stays in the bag. The result is what has come along; what the new game gives anyway is not named.
 [[nodiscard]] Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
                               sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
                               sim::MissionStep& step);

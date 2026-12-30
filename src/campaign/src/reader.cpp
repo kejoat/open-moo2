@@ -1795,7 +1795,7 @@ private:
         only(v, kBring, {"money", "technologies", "leaders", "ships", "designs", "race_picks", "relations"});
         if (const JsonValue* m = v.find("money"); m != nullptr && object(*m, kBringMoney)) {
             only(*m, kBringMoney, {"percent", "max", "at_least"});
-            Bring::Money& money = out.money.emplace();
+            BringMoney& money = out.money.emplace();
             constexpr int kAll = 100;
             money.percent = whole_in(*m, "percent", kAll, kAll);
             money.max = number_in(*m, "max", 0, kMaxNumber, money.max);
@@ -1810,15 +1810,16 @@ private:
             }
         }
         if (const JsonValue* m = v.find("technologies"); m != nullptr && object(*m, kBringTechnologies)) {
-            only(*m, kBringTechnologies, {"max_cost"});
-            Bring::Technologies& technologies = out.technologies.emplace();
+            only(*m, kBringTechnologies, {"max_cost", "progress"});
+            BringTechnologies& technologies = out.technologies.emplace();
             if (const JsonValue* cost = m->find("max_cost")) {
                 technologies.max_cost = number(*cost, "max_cost", 0, kMaxNumber);
             }
+            technologies.progress = word_in<bool>(*m, "progress", {{"kept", true}, {"reset", false}}, true);
         }
         if (const JsonValue* m = v.find("leaders"); m != nullptr && object(*m, kBringLeaders)) {
             only(*m, kBringLeaders, {"choose"});
-            Bring::Leaders& leaders = out.leaders.emplace();
+            BringLeaders& leaders = out.leaders.emplace();
             if (const JsonValue* choose = m->find("choose")) {
                 leaders.choose = number(*choose, "choose", 0, kMaxLeader + 1);
             }
