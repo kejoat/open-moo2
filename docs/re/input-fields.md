@@ -116,6 +116,7 @@ M = seen in the original while the button was held, slid off and slid on; R = fo
 |---|---|---|---|
 | Map: star, fleet, ground | release; a star slid on opens, slid off not; a star slid on GAME opens the menu alone | M | "galaxy map: Classic's clicks count when the button is let go" |
 | Map: right button | centres at the release, for the place of the pointer then | M | the same |
+| Date box between turns that go on by themselves | a key or a mouse button ends the run ([`game-menu.md`](game-menu.md), 2026-12-19); at the press: *assumed*, not measured, for the box stands only while the turn is worked out | the button M, the press assumed | "screen stack: a press stops turns that go on by themselves, in Classic, too" |
 | Map: buttons, value boxes | release | M 2026-12-23 | `held_walk.hpp`, "galaxy map: ..." |
 | Zoom frame; F9 | release; the right button leaves at its release | M | `rule`; "galaxy map: Classic's clicks count ..." |
 | Star box | release; CLOSE stands still while held | M 2026-12-24 | `star_system_popup_test.cpp` |
