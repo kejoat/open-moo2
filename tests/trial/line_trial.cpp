@@ -317,6 +317,93 @@ TEST_CASE("the library: who is there stays when nobody new comes in any more") {
     CHECK(two.a->ended() == net::Ended::no);
 }
 
+TEST_CASE("the library: the goodbye arrives although the host closes everything at once [end]", "[end]") {
+    const trial::Library library({.delay = 50});
+    auto host = std::make_unique<trial::LibraryConnector>(trial::LibraryWay{.port = kHostPort});
+    trial::LibraryConnector guest;
+    const auto place = host->listen();
+    REQUIRE(place.has_value());
+    Pair two(*host, guest, place.value());
+    REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.a != nullptr; }));
+    two.b->send(1, text("one"), now());
+    REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 1; }));
+    two.a->end(net::Ended::left);
+    two.a.reset();
+    two.accepts = [] {};
+    host.reset();
+    const Millis start = now();
+    const auto step = [&] {
+        trial::Library::look_after();
+        two.step();
+    };
+    CHECK(until(20000, step, [&] { return two.b->ended() != net::Ended::no; }));
+    CHECK(two.b->ended() == net::Ended::left);
+    CHECK(two.b->told());
+    CHECK(now() - start < 2000);
+}
+
+TEST_CASE("the library: a closed line whose end nobody confirms is gone after three seconds [end]", "[end]") {
+    const trial::Library library;
+    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
+    trial::LibraryConnector guest;
+    const auto place = host.listen();
+    REQUIRE(place.has_value());
+    Pair two(host, guest, place.value());
+    two.b->send(1, text("one"), now());
+    REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 1; }));
+    trial::Library::weather({.lost = 100});  // from now on nothing arrives
+    two.raw_host->send(text("last words"));
+    two.raw_host->close();
+    CHECK(trial::Library::leaving() == 1);
+    const Millis start = now();
+    CHECK(until(10000, [] { trial::Library::look_after(); }, [] { return trial::Library::leaving() == 0; }));
+    CHECK(now() - start > 2500);
+    CHECK(now() - start < 4000);
+    // And many of them: only the last ones are kept.
+    trial::Library::weather({});
+    std::vector<std::unique_ptr<net::Connection>> strangers;
+    std::vector<std::unique_ptr<net::Connection>> came;
+    for (int n = 0; n < 100; ++n) {
+        strangers.push_back(guest.connect(place.value()));
+    }
+    const auto take = [&] {
+        while (auto line = host.accept()) {
+            came.push_back(std::move(line));
+        }
+    };
+    REQUIRE(until(10000, take, [&] { return came.size() >= 60; }));
+    trial::Library::weather({.lost = 100});
+    for (const auto& line : came) {
+        line->send(text("no place for you"));
+        line->close();
+    }
+    for (const auto& line : strangers) {
+        line->send(text("let me in"));
+        line->close();
+    }
+    CHECK(trial::Library::leaving() == 64);
+}
+
+TEST_CASE("the library: the host opens again while a guest plays [end]", "[end]") {
+    const trial::Library library;
+    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
+    trial::LibraryConnector guest;
+    const auto place = host.listen();
+    REQUIRE(place.has_value());
+    Pair two(host, guest, place.value());
+    two.b->send(1, text("one"), now());
+    REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 1; }));
+    host.stop_listening();
+    const auto again = host.listen();
+    REQUIRE(again.has_value());
+    CHECK(again.value() == place.value());
+    std::unique_ptr<net::Connection> second;
+    const auto line = guest.connect(place.value());
+    CHECK(until(5000, [&] { second = host.accept(); }, [&] { return second != nullptr; }));
+    two.b->send(1, text("two"), now());
+    CHECK(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 2; }));
+}
+
 // Started beside nonsense.py, which sends to the host's port all the time.
 TEST_CASE("a stranger sends nonsense: the host lives, and his guest notices nothing", "[.stranger]") {
     const trial::Library library;

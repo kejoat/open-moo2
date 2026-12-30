@@ -13,6 +13,11 @@ vcpkg_from_github(
     HEAD_REF master
 )
 
+# Its own switch, off: else it writes a log file with addresses when the environment names a level for it.
+vcpkg_replace_string("${SOURCE_PATH}/src/steamnetworkingsockets/steamnetworkingsockets_internal.h"
+    "#if !IsConsole()\n\t#define STEAMNETWORKINGSOCKETS_ENABLE_SYSTEMSPEW"
+    "#if 0\n\t#define STEAMNETWORKINGSOCKETS_ENABLE_SYSTEMSPEW")
+
 if("sodium" IN_LIST FEATURES)
     set(crypto libsodium)
     # Its own search looks for the project's binary packages; vcpkg's library is found by its own file.
