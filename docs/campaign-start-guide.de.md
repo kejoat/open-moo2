@@ -360,7 +360,7 @@ Die Bedingungen aus Abschnitt 9, `after` und `asked_for` (Abschnitt 10) und `cho
 
 | Wirkung (`"do"`) | Felder | Was geschieht |
 |---|---|---|
-| `message` | `text`, (`from`) | der Text wird gezeigt, vom Autor oder von einem Reich |
+| `message` | `text`, (`from`) | der Text wird gezeigt, davor der Name des Reichs; ohne `from` der Titel deiner Kampagne |
 | `show_goal` | `goal` | ein verborgenes Ziel erscheint |
 | `end_goal` | `goal`, `state` | das Ziel endet als `reached` (erreicht) oder `failed` (verfehlt) |
 | `set_flag` | `variable`, `value` | der Schalter ist `true` oder `false` |
