@@ -63,6 +63,8 @@ struct SaveSlot {
     std::filesystem::path file{};  // empty for an empty slot
     std::string name{};            // the name the player gave it, in the codes of the game's fonts
     std::string owner{};           // ruler and race of the player, in the same codes
+    std::string ruler{}, race{};   // each alone: a window may call the race otherwise, the ruler never (#2503)
+    std::uint8_t race_picture = 0;
     std::uint32_t stardate_x10 = 0;
     int date_shift = 0;  // what the map of its campaign adds to it when it is shown
     std::optional<SaveTime> time{};

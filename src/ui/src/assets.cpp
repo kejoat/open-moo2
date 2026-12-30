@@ -569,6 +569,7 @@ OwnWords Assets::words_for(bool utf8) {
         if (const std::string natural = natural_name(name, static_cast<int>(race));
             natural != name && own != own_names_.races.end()) {
             add(natural, own->second);
+            add(dative_name(natural), own->second);  // in a waiting text of a campaign
         }
     }
     if (const auto names = tech_names()) {

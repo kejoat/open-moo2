@@ -29,6 +29,7 @@
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/own_name.hpp"
@@ -426,6 +427,12 @@ TEST_CASE("own names: turns, save and recording are the same with and without th
         CHECK((*watched)->go_to((*watched)->turns() - 1));
         INFO((*watched)->problem());
         CHECK((*watched)->problem().empty());
+        // A list of saves calls the race as the mod does and the ruler as he is.
+        const app::SaveSlot slot = app::read_save_slot(root / "SAVE1.omsave", 1, app::names_shown(s));
+        const save::Player& me = s.save->players[s.viewer];
+        CHECK(slot.owner == me.leader + ", " + me.race);
+        CHECK(app::shown_owner(s, slot) == me.leader + ", " + app::shown_race(s, me));
+        CHECK((app::shown_race(s, me) != me.race) == (mod == "all"));
         // Switched off, the log is the one of the data again.
         s.mods.clear();
         CHECK_FALSE(app::use_own_names(game.options, s));

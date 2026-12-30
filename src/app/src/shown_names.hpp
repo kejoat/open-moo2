@@ -29,6 +29,8 @@
 
 namespace openmoo2::app {
 
+struct SaveSlot;
+
 // Whether the option works now: German data, the Remake, switched on.
 [[nodiscard]] bool natural_names(const Session& session) noexcept;
 // Hands the player's choice to the texts of the data; after opening the data and after every change of the settings.
@@ -42,6 +44,8 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string waiting_race(const Session& session, const save::Player& player);
 // A stored name of race `race` that is in no record.
 [[nodiscard]] std::string shown_race(const Session& session, const std::string& stored, std::uint8_t race);
+// "Ruler, race" of a save in a list, in the codes of the fonts: only the race is called as a mod or the option has it.
+[[nodiscard]] std::string shown_owner(const Session& session, const SaveSlot& slot);
 // The race choice with the peoples' German names on its buttons (#1439): German data and the Remake only, else
 // unchanged.
 [[nodiscard]] std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,

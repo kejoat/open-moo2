@@ -417,7 +417,7 @@ private:
         const bool several = of_several(save);
         ui::LoadGame out;
         out.saves = game.saves.size();
-        const std::string owner = shown_text(session_, save.slot.owner, false);
+        const std::string owner = shown_owner(session_, save.slot);
         const std::string stars = std::format("{} {}", head.stars.size(), words("stars", "Sterne"));
         std::string date = row.stardate;
         if (save.slot.campaign) {
@@ -475,9 +475,7 @@ private:
         const std::string& map = save.map_words.at(static_cast<std::size_t>(session_.language));
         // The name of a kept file says nothing: whose game it is, or which map of a campaign.
         if (save.kind == SaveListKind::kept && slot.state != SlotState::damaged) {
-            slot.name = !map.empty()       ? codes(map)
-                        : of_several(save) ? people_words(save)
-                                           : shown_text(session_, slot.owner, false);
+            slot.name = !map.empty() ? codes(map) : of_several(save) ? people_words(save) : shown_owner(session_, slot);
         } else if (save.head.named_after_one) {
             slot.name = people_words(save);
         }
