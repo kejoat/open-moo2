@@ -32,6 +32,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "changes.",
     "# Keys, windows and helpers. Only in the Remake; no rule or result changes.",
     "# Easier to see. Only in the Remake.",
+    "# Highlights and warnings no longer blink or pulse; they stay lit.",
     "# A message such as \"Game saved\" stays until you press a key or click.",
     "# Your own keys, only in the Remake: one or two keys with a comma between them, or none. A key is a "
     "letter, a\n"
