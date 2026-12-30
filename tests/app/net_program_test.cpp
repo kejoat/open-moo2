@@ -23,10 +23,13 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/turn_run.hpp"
 #include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/own_files.hpp"
+#include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -55,11 +58,11 @@ app::SeatSecret counted_secret() {
 struct Program {
     app::Session* session = nullptr;
     std::unique_ptr<ui::ScreenStack> screens = std::make_unique<ui::ScreenStack>();
+    app::ProgramWords words{};
+    // The same step as in the main loop of the program, with everything that opens a window there.
     void round() {
         screens->tick();
-        session->net_game->frame();
-        app::show_data_notice(*session, *screens);
-        app::nobody_clicks(*session, *screens);
+        app::windows_of_the_round(*session, *screens, words);
     }
     [[nodiscard]] std::string shown() { return screens->empty() ? "" : std::string{screens->top()->name()}; }
     void click() {
@@ -1522,18 +1525,22 @@ TEST_CASE("network program: with one person at the host, what waits there says w
     OwnData data(g.host(), g.p.t.data, "openmoo2-net-says-why-host");
     until(g.p, "the list", [&] { return g.p.host.shown() == "next-player" && !g.p.host.screens->fading(); });
     const auto noticed = [&] {
-        const auto* waiting = dynamic_cast<const ui::WaitsForOthers*>(g.p.host.screens->top());
-        return waiting != nullptr ? waiting->noticed() : std::string{};
+        const auto* console = dynamic_cast<const ui::HandOverScreen*>(g.p.host.screens->top());
+        return console != nullptr ? console->noticed() : std::string{};
     };
-    CHECK(noticed().empty());
-    // He clicks his line and a file is missing: the list says so, and no box comes over it.
+    // He clicks his line and a file is missing: a box over the list says so, with all its words.
     data.take(test::turn_files());
     click_line(g.p.host);
+    std::string told;
     for (int n = 0; n < 120; ++n) {
         g.p.round();
-        CHECK(g.p.host.shown() == "next-player");
+        const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(g.p.host.screens->top());
+        told = box != nullptr ? box->text() : told;
     }
-    CHECK(noticed().find(".LBX") != std::string::npos);
+    CHECK(told.find(".LBX") != std::string::npos);
+    CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"next-player", "notice-box"});
+    click_at(*g.p.host.screens, kSomewhere);
+    CHECK(g.p.host.shown() == "next-player");
     // With the file he sits down, and the old words do not follow him.
     data.give_back();
     g.host_sits_down();
@@ -1624,6 +1631,22 @@ TEST_CASE("network program: a game loaded in the middle of a turn keeps that tur
     REQUIRE(s->turn);
     CHECK(s->turn->again);
     CHECK(s->turn->council_winner == 2);
+    const auto before = LastPerson::date(*s);
+    app::ProgramWords words;
+    for (int n = 0; n < 3000 && LastPerson::date(*s) == before; ++n) {
+        now += 16;
+        screens.tick();
+        app::windows_of_the_round(*s, screens, words);
+    }
+    CHECK(LastPerson::date(*s) == before + 1);
+    for (int n = 0; n < 200; ++n) {  // once: nobody plays, so no other turn follows
+        now += 16;
+        screens.tick();
+        app::windows_of_the_round(*s, screens, words);
+    }
+    CHECK(LastPerson::date(*s) == before + 1);
+    CHECK_FALSE(s->turn);
+    CHECK(app::console_notice(*s).find("another version") == std::string::npos);
     screens.reset(std::make_unique<Menu>());
     s->net_game.reset();
 }
@@ -1688,4 +1711,216 @@ TEST_CASE("network program: only a person of the game can sit elsewhere, and onl
     CHECK_FALSE(app::sits_elsewhere(*session, 4));
     game.close();
     CHECK_FALSE(app::sits_elsewhere(*session, 1));
+}
+
+// ---- who has to click: every row of the table in network-step-5.md section 2, through the step of the main loop ----
+
+namespace {
+
+// Something the program has to say by itself: a text of its start, an own picture that cannot be used, a line of the
+// settings file. In the program three places open a box for these.
+void has_to_say(Program& program, const std::string& words) {
+    program.words.lost_folder = words;
+}
+void refuses(Program& program, const std::string& picture) {
+    program.session->file_notices.add(app::FileNotice::Kind::picture_refused, picture);
+}
+void does_not_understand(Program& program, const std::string& line, const fs::path& folder) {
+    program.words.settings = {
+        .mistakes = {{.line = 3, .text = line}}, .file = "settings.toml", .told = folder / "told.txt", .waits = true};
+}
+// The words of the box on top, "" = there is none.
+std::string box_says(Program& program) {
+    const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(program.screens->top());
+    return box != nullptr ? box->text() : std::string{};
+}
+bool has(const std::string& words, const char* part) {
+    return words.find(part) != std::string::npos;
+}
+
+// A question with YES and NO, which only somebody who sits here can answer.
+class Question final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
+}  // namespace
+
+TEST_CASE("network clicks: whoever still has to play at the host gets a box over the list, and stops nobody (#2489)",
+          "[app][net][hotseat]") {
+    // The guest is the first in the row, person 1 sits at the host and comes after him.
+    Programs p("openmoo2-net-clicks-list", {0}, {.least = 1, .most = 10}, true);
+    Program& guest = p.of(0);
+    until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    has_to_say(p.host, "The first word.");
+    until(p, "the box", [&] { return p.host.shown() == "notice-box"; });
+    CHECK(has(box_says(p.host), "The first word."));
+    // Nobody has read it, and the guest plays and is through.
+    until(p, "the guest's map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    ends_turn(guest);
+    until(p, "his turn is over",
+          [&] { return save::living_seats(*p.t.host->save)[0].done && guest.shown() == "hand-over"; });
+    CHECK(p.host.screens->names() == std::vector<std::string_view>{"next-player", "notice-box"});
+    CHECK((!p.t.host->seats || p.t.host->seats->notices.empty()));
+    click_at(*p.host.screens, kSomewhere);
+    REQUIRE(p.host.shown() == "next-player");
+}
+
+TEST_CASE("network clicks: over the map at the host, and over what is opened by hand, a box stays (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-map", kNobodyFalls);
+    g.host_sits_down();
+    g.reads(g.p.host);
+    has_to_say(g.p.host, "The second word.");
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK(has(box_says(g.p.host), "The second word."));
+    click_at(*g.p.host.screens, kSomewhere);
+    g.p.host.screens->push(std::make_unique<Menu>());
+    has_to_say(g.p.host, "The third word.");
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"galaxy-map", "menu", "notice-box"});
+    CHECK(has(box_says(g.p.host), "The third word."));
+    CHECK((!g.host().seats || g.host().seats->notices.empty()));
+}
+
+TEST_CASE("network clicks: whoever is through at the host stops nobody, the console takes the words (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-console", kNobodyFalls);
+    g.host_plays();  // he is through, the guest plays
+    g.guest_sits_down();
+    REQUIRE(g.p.host.shown() == "hand-over");
+    refuses(g.p.host, "first.png");
+    g.p.host.screens->push(box_with(g.host(), "What is left of a turn."));
+    bool box = false;
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+        box = box || g.p.host.shown() != "hand-over";
+    }
+    CHECK_FALSE(box);
+    const std::string words = app::console_notice(g.host());
+    CHECK(has(words, "first.png"));
+    CHECK(has(words, "What is left of a turn."));
+    // The guest ends the turn, and it runs without a click at the host.
+    g.guest_plays();
+    g.next_turn("the turn");
+    // Whoever sits down there next reads both in a box.
+    g.host_sits_down();
+    std::string read;
+    int n = 0;
+    until(g.p, "both boxes", [&] {
+        read += box_says(g.p.host);
+        if (++n % 60 == 0 && box_open(g.p.host)) {
+            click_at(*g.p.host.screens, kSomewhere);
+        }
+        return has(read, "first.png") && has(read, "What is left of a turn.");
+    });
+}
+
+TEST_CASE("network clicks: a window of the turn stays for whoever sits at the host (#2489)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-turn", kNobodyFalls);
+    auto done = std::make_shared<save::SaveFile>(*g.host().save);
+    save::set_turn_done(*done, 0, true);
+    save::set_turn_done(*done, 1, true);
+    g.host().save = std::move(done);
+    const auto before = LastPerson::date(g.host());
+    // The turn stands at its first step, and what the program has to say waits for its end.
+    g.p.host.screens->request(ui::Transition::restart(app::turn_screen(g.host(), "one door")));
+    REQUIRE(g.p.host.screens->top()->waits_for_others());
+    refuses(g.p.host, "first.png");
+    has_to_say(g.p.host, "The first word.");
+    does_not_understand(g.p.host, "colour = blue", g.p.t.data / "notes");
+    app::windows_of_the_round(g.host(), *g.p.host.screens, g.p.host.words);
+    CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"turn-battles"});
+    CHECK_FALSE(g.host().file_notices.empty());
+    CHECK_FALSE(g.p.host.words.lost_folder.empty());
+    CHECK(g.p.host.words.settings.waits);
+    // A window of the turn for the person here: one that only tells, and a question. Neither goes without him.
+    const bool question = GENERATE(false, true);
+    CAPTURE(question);
+    if (question) {
+        g.p.host.screens->push(std::make_unique<Question>());
+    } else {
+        g.p.host.screens->push(box_with(g.host(), "There is news of a battle."));
+    }
+    const std::string window = g.p.host.shown();
+    for (int n = 0; n < 300; ++n) {
+        g.p.round();
+        CHECK(g.p.host.screens->names().at(1) == window);
+    }
+    CHECK(LastPerson::date(g.host()) == before);
+    CHECK((!g.host().seats || g.host().seats->notices.empty()));
+    // He has read or answered: the turn goes on to its end.
+    while (g.p.host.screens->names().size() > 1) {
+        g.p.host.screens->request(ui::Transition::pop());
+    }
+    until(g.p, "the end of the turn", [&] { return LastPerson::date(g.host()) != before; });
+}
+
+TEST_CASE("network clicks: while nobody plays at the host, no question goes away and no word stops the others (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-nobody", 0);
+    g.guest_sits_down();
+    REQUIRE(g.p.host.shown() == "hand-over");
+    refuses(g.p.host, "first.png");
+    has_to_say(g.p.host, "No folder for the saves.");
+    does_not_understand(g.p.host, "colour = blue", g.p.t.data / "notes");
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();
+        CHECK(g.p.host.shown() == "hand-over");
+    }
+    CHECK(has(app::console_notice(g.host()), "first.png"));
+    CHECK(has(app::console_notice(g.host()), "No folder for the saves."));
+    CHECK(has(app::console_notice(g.host()), "colour = blue"));
+    g.guest_plays();
+    g.next_turn("the turn");
+    // A question that somebody has called up there stays, also with a word of the program after it.
+    g.p.host.screens->push(std::make_unique<Question>());
+    has_to_say(g.p.host, "The second word.");
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();
+    }
+    CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"hand-over", "confirm-box", "notice-box"});
+}
+
+TEST_CASE("network clicks: at a guest no box stops the others, it waits for his map (#2489)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-guest", 0);
+    Program& guest = g.p.of(1);
+    g.guest_sits_down();
+    // Over his map it opens at once and stays.
+    g.reads(guest);
+    has_to_say(guest, "The first word.");
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK(has(box_says(guest), "The first word."));
+    // While he waits for the others none opens, and his next map comes without a click.
+    g.guest_plays();
+    refuses(guest, "second.png");
+    has_to_say(guest, "No folder for the saves.");
+    does_not_understand(guest, "colour = blue", g.p.t.data / "notes");
+    guest.session->data_notice = "Your folder lacks a file.";  // of the start: no file is looked for again
+    bool covered = false;
+    until(g.p, "his next map", [&] {
+        const auto names = guest.screens->names();
+        covered = covered || (names.size() > 1 && names[0] == "hand-over");
+        return std::ranges::find(names, "galaxy-map") != names.end();
+    });
+    CHECK_FALSE(covered);
+    // There he reads all of it.
+    std::string read;
+    int n = 0;
+    until(g.p, "the four boxes", [&] {
+        read += box_says(guest);
+        if (++n % 60 == 0 && box_open(guest)) {
+            click_at(*guest.screens, kSomewhere);
+        }
+        return has(read, "second.png") && has(read, "No folder for the saves.") && has(read, "colour = blue") &&
+               has(read, "Your folder lacks a file.");
+    });
 }

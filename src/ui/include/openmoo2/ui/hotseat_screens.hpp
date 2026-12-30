@@ -202,29 +202,13 @@ struct NextPlayerArt {
 [[nodiscard]] Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(
     Assets& assets, const std::vector<SeatRow>& rows);
 
-// What a screen has that waits for people at other computers (network play): it asks in every tick what comes, and it
-// says itself what the program has to say, because no box comes over it (Screen::waits_for_others).
-class WaitsForOthers {
-public:
-    void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
-    // In the codes of the fonts, "" = nothing.
-    void notice(std::function<std::string()> notice) { notice_ = std::move(notice); }
-    [[nodiscard]] std::string noticed() const { return notice_ ? notice_() : std::string{}; }
-
-protected:
-    std::function<Transition()> watch_{};
-
-private:
-    std::function<std::string()> notice_{};
-};
-
 // So many ticks the call to the next human takes no input: what comes then was meant for the screen before it. Every
 // press in that time starts them again.
 inline constexpr int kCallDeafTicks = 45;  // three quarters of a second
 // Remake: the console without anything of the game, with a line for the human who has to come to the computer (a
 // question of a battle while the turn runs); a click, Enter, Space or Escape closes it, after a moment in which it
 // takes none. Without a line it only hides the map.
-class HandOverScreen final : public Screen, public WaitsForOthers {
+class HandOverScreen final : public Screen {
 public:
     // `follow`: what closing it leads to; unset = the screen below.
     HandOverScreen(MultiplayerArt art, std::string ruler, std::uint8_t banner, std::string line,
@@ -247,12 +231,19 @@ public:
 
     [[nodiscard]] const std::string& line() const noexcept { return line_; }
     [[nodiscard]] const std::string& ruler() const noexcept { return ruler_; }
-    // While it waits for others a click does not close the console. What the program has to say stands below the name.
+    // Network play: asked in every tick what comes, because it depends on people at other computers. A click then does
+    // not close the console.
+    void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
     [[nodiscard]] bool waits_for_others() const override { return watch_ != nullptr; }
+    // What the program has to say meanwhile, in the codes of the fonts, "" = nothing; it stands below the name.
+    void notice(std::function<std::string()> notice) { notice_ = std::move(notice); }
+    [[nodiscard]] std::string noticed() const { return notice_ ? notice_() : std::string{}; }
 
 private:
     MultiplayerArt art_;
     std::function<Transition()> follow_;
+    std::function<Transition()> watch_{};
+    std::function<std::string()> notice_{};
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;
@@ -267,7 +258,7 @@ private:
 [[nodiscard]] MultiplayerArt load_hand_over_art(Assets& assets, std::uint8_t banner = 0);
 
 // The box between two turns where the next human clicks their own line.
-class NextPlayerScreen final : public Screen, public WaitsForOthers {
+class NextPlayerScreen final : public Screen {
 public:
     using Choose = std::function<Transition(std::uint16_t empire)>;
     NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose);
@@ -285,8 +276,9 @@ public:
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
     void set_pulse(int offset) noexcept { pulse_ = offset; }
     void set_hover(std::optional<std::size_t> row) noexcept { hover_ = row; }
-    // What the program has to say stands below the box.
-    [[nodiscard]] bool waits_for_others() const override { return watch_ != nullptr; }
+    // As HandOverScreen. But it stands only where somebody here still has to play, for whom the others wait anyway: so
+    // it does not count as waiting for others, and boxes open over it.
+    void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
     // One place for every human whose turn is open.
     [[nodiscard]] MarkFields mark_fields() const override;
 
@@ -298,6 +290,7 @@ private:
     std::shared_ptr<const NextPlayerArt> art_;
     std::vector<SeatRow> rows_;
     Choose choose_;
+    std::function<Transition()> watch_{};
     std::optional<std::size_t> hover_{};
     std::optional<std::size_t> pressed_{};
     int pulse_ = 0;

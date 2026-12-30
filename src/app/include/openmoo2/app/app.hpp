@@ -713,7 +713,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
     content::DataFiles& files, std::span<const save::NebulaRecord> nebulae, bool true_place = false);
 
 // Session::data_notice as a box: a step of the main loop. Not during a fade or a film, and not over a screen that waits
-// for people at other computers, which shows the notice itself (ui::WaitsForOthers).
+// for people at other computers; the console shows the notice itself.
 void show_data_notice(Session& session, ui::ScreenStack& screens);
 
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of

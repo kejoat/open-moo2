@@ -501,9 +501,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     }
     const MereLook look(session);
     if (session.net_game) {
-        session.data_notice.clear();  // no click has closed it; it comes again when the file is still missing
+        look_again_without_click(session);
+    } else {
+        look_for_missing_file(session);
     }
-    look_for_missing_file(session);
     // The news of the turn are told, and marked as told, below: not without their texts (#541).
     if (const std::string error = check_report_data(session); !error.empty()) {
         tell_data_stop(session, DataStop::start, error);
@@ -568,8 +569,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
 
 // The same at another computer.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& session, const std::string& name) {
-    session.data_notice.clear();  // as in take_seat()
-    look_for_missing_file(session);
+    look_again_without_click(session);
     if (const std::string error = check_report_data(session); !error.empty()) {
         tell_data_stop(session, DataStop::start, error);
         return Unexpected<std::string>{error};
@@ -687,9 +687,11 @@ std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, s
         const auto watch = [&session, name] {
             return session.net_game ? session.net_game->goes_on(name) : ui::Transition::stay();
         };
-        if (auto* waiting = dynamic_cast<ui::WaitsForOthers*>(screen.get())) {
-            waiting->watch(watch);
-            waiting->notice([&session] { return console_notice(session); });
+        if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
+            console->watch(watch);
+            console->notice([&session] { return console_notice(session); });
+        } else if (auto* choice = dynamic_cast<ui::NextPlayerScreen*>(screen.get())) {
+            choice->watch(watch);
         }
     }
     return screen;
@@ -928,7 +930,7 @@ void keep_notices(Session& session, std::vector<std::string> notices) {
     }
 }
 
-// What the screens that wait say to whoever comes by: a file that is missing, and at the computer that decides also
+// What the console says to whoever comes by: a file that is missing, and at the computer that decides also
 // what waits for the next one who sits down (keep_notices), the newest first. Session::data_notice is more than a text:
 // the windows wait as long as it is there.
 std::string console_notice(const Session& session) {
@@ -947,9 +949,10 @@ void nobody_clicks(Session& session, ui::ScreenStack& screens) {
     }
     const bool nobody = all_elsewhere(session);
     while (const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(screens.top())) {
-        const ui::Screen* const below = screens.below_top();
-        if (below == nullptr || (!below->waits_for_others() && !(nobody && screens.names().size() == 2))) {
-            return;  // somebody has opened what lies there
+        const auto* const console = dynamic_cast<const ui::HandOverScreen*>(screens.under());
+        const bool over_console = console != nullptr && console->waits_for_others();
+        if (!over_console && !(nobody && screens.names().size() == 2)) {
+            return;  // for somebody who sits here: a window of the turn, or what he has opened by hand
         }
         OPENMOO2_LOG_INFO("app", "a box of {} letters goes onto the console: others play on", box->text().size());
         keep_notices(session, {box->text()});

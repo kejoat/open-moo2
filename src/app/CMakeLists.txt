@@ -80,6 +80,7 @@ openmoo2_add_module(app
         src/planets_undo.cpp
         src/pointer_look.cpp
         src/pointer_size.cpp
+        src/round_windows.cpp
         src/send_here.cpp
         src/scouts.cpp
         src/empire_records.cpp

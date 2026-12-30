@@ -1374,8 +1374,7 @@ std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& nam
     note_humans(session);
     BeforeTurn before{session.save, session.log, session.viewer};
     if (session.guests) {
-        session.data_notice.clear();  // no click has closed it; it comes again when the file is still missing
-        look_for_missing_file(session);
+        look_again_without_click(session);
     }
     return std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::make_shared<TurnWorker>(session));
 }
