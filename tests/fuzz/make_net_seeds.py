@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""Writes the synthetic seed files of the two network fuzz targets (docs/design/network-messages.md, no game data):
-messages of each kind into tests/fuzz/net-message-seeds, rows of packets into tests/fuzz/net-channel-seeds.
+"""Writes the synthetic seed files of the network fuzz targets (docs/design/network-messages.md, no game data):
+messages of each kind into tests/fuzz/net-message-seeds, rows of packets into tests/fuzz/net-channel-seeds, those of the code
+word's proof (docs/design/network-library.md section 4) into tests/fuzz/net-word-seeds.
 Run: py -3 -I tests/fuzz/make_net_seeds.py"""
 import hashlib
 import struct
@@ -162,10 +163,30 @@ def rows():
             for name, packets in out.items()}
 
 
+def proofs():
+    """Rows of packets of the proof, for both sides: none of them knows the word."""
+    point = bytes.fromhex("2c3c6b8c4f3800e7aef6864025b4ed79bd599117e427c41bd47d93d654b4a51c")  # draft-irtf-cfrg-cpace-21, B.3.10
+    bad = bytes.fromhex("2b3c6b8c4f3800e7aef6864025b4ed79bd599117e427c41bd47d93d654b4a51c")  # B.3.11
+    greeting, letter = b"\x01\x01" + b"g" * 16, b"A" + b"\0" * 7
+
+    def first(name, share):
+        return b"\x02\x01" + name + b"f" * 16 + share
+    out = {
+        "greeting": [greeting], "other-version": [b"\x01\x02" + b"g" * 16, b"\x02\x02"], "refused": [b"\x00\x04\x01"],
+        "false-host": [greeting, b"\x03" + point, b"\x05" + b"p" * 64 + b"h" * 24], "bad-point-host": [greeting, b"\x03" + bad],
+        "stranger": [first(letter, point), b"\x04" + b"p" * 64, b"\x06" + b"h" * 24 + b"s" * 17],
+        "no-such-seat": [first(b"B" + b"\0" * 7, point), b"\x04" + b"p" * 64], "bad-point": [first(letter, bad)],
+        "silence": [greeting, None, None, None, None, None, None, None, None], "too-large": [b"\x01" * 1100], "empty": [b""],
+        "data-first": [b"\x07" + b"s" * 40],
+    }
+    return {name: b"".join(b"\xff\xff" if p is None else u16(len(p)) + p for p in packets) for name, packets in out.items()}
+
+
 def main():
     """Writes the seed files."""
     here = Path(__file__).resolve().parent
-    for folder, seeds in (("net-message-seeds", messages()), ("net-channel-seeds", rows())):
+    for folder, seeds in (("net-message-seeds", messages()), ("net-channel-seeds", rows()),
+                          ("net-word-seeds", proofs())):
         out = here / folder
         out.mkdir(exist_ok=True)
         for name, data in seeds.items():
