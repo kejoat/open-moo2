@@ -1,6 +1,6 @@
 # The library for the connection: check and trial (issue #2457, network play step 4)
 
-Status 2026-12-29: **read and tried out; whether it becomes part of the game is a question to the owner.** The library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
+Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189),** once the repaired code word has been read once more. Until then the library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
 tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial (section 10).
 
 ## 1. In short
@@ -170,7 +170,7 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 
 ## 11. What step 5 gets from it, and what it has to know
 
-- `library_line.*`, `code_word.*` and `word_door.*` can become part of `net` after the owner's yes and after the security reader, with an entry in `THIRD_PARTY_NOTICES.md`.
+- `library_line.*`, `code_word.*` and `word_door.*` become part of `net` after the security reader, with an entry in `THIRD_PARTY_NOTICES.md`.
 - The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
   `NetHost` has to use that seat, not the first free one.
 - The page shows a word for each free seat. It changes by itself after twenty wrong tries and is gone once it is used.
