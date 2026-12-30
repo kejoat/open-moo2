@@ -37,7 +37,3 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q157-1.webp | Your screen's shape, German: A: top, under GAME, for question Q157 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q157-2.webp | Your screen's shape, German: B: bottom, above ZOOM, for question Q157 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q157-3.webp | The smallest window, German: A: top, for question Q157 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q157-4.webp | The smallest window, German: B: bottom, for question Q157 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
