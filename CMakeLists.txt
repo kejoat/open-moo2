@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.28)
 
 # The one place of the version number: --version, logs, crash reports and saves take it from here.
 project(OpenMOO2
-    VERSION 0.1.0
+    VERSION 0.164.0
     DESCRIPTION "Open-source remake of Master of Orion II: Battle at Antares"
     LANGUAGES C CXX)  # C only for libFLAC, libvorbis and its reader (src/formats)
 
