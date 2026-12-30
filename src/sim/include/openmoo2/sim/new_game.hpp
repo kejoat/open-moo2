@@ -68,6 +68,7 @@ struct NewGameSettings {
     [[nodiscard]] std::uint8_t drawn_difficulty() const noexcept { return drawn_for.value_or(difficulty); }
     // Remake (#705): the number is drawn when the game starts and told nowhere; until then `players` is the most.
     bool random_players = false;
+    bool secret_players = false;  // a campaign has drawn `players` already: nothing the player sees names it (#2637)
 
     bool operator==(const NewGameSettings&) const = default;
 };

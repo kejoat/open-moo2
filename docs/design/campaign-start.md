@@ -49,7 +49,9 @@ Four places in the file; three of them exist.
 | | `tactical_combat`, `random_events`, `invaders` | `true`, `false`, `"ask"` | the same |
 
 **`players` drawn by lot:** in a range or with `"ask"` the random number (#705) is one of the things a player can choose, as in the usual window. `{ "from": 3, "to": 6, "drawn": true }` leaves no choice: the window
-shows the question mark, the tooltip its two numbers. The number is drawn from the seed of the run when the campaign begins, among those that fit into the galaxy, and nobody is told.
+shows the question mark, the plate below it and the tooltip its two numbers. The number is drawn from the seed of the run when the campaign begins, among those that fit into the galaxy, and nobody is told:
+the page never holds it, and the log at its usual level says "a secret number of" (#2636, #2637). With "?" as one of several choices the plate shows the least and the most that can come, and the log names no number,
+also when the player chose one by hand, because a game keeps only the number.
 
 **An own race:** `"own_race": { "picks": 10, "give_back": 10, "closed": [ { "pick": 17 }, { "pick": 3, "options": [3] } ], "pictures": [1, 4, 6] }`
 
@@ -279,7 +281,7 @@ The order of a new game stays: options, rules, race, own race, name, colour (`ap
   as that one holds. Rules that leave too little room are not taken over: a box names both numbers.
 - **Rules:** a preset changes only what is open. When most rules are fixed, the open ones carry the words "your choice", and the list begins at the first of them.
 - **An own race** has only the pictures it may have; with a single one the picture window is left out. What the campaign closes looks as if it cost too much, and a click says why. The button of the race used last is not offered, for it may not fit.
-- **BACK and Escape:** each window leads back to the one before it and keeps what was chosen, the typed name too as long as the race and the picture stay the same; behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
+- **BACK and Escape:** each window leads back to the one before it and keeps what was chosen, the typed name too as long as the race and the picture stay the same (with one allowed picture another race makes it forgotten, too, #2638); behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
 - **What was chosen is remembered** for START AGAIN (it is a part of the run), not for other campaigns and not for a normal game: neither its rules nor its options nor its last own race change.
 
 ## 7. The checks

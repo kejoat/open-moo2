@@ -751,7 +751,8 @@ constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325
 }  // namespace
 
 // The text on an option's value plate (from the player's data).
-std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKind kind) const {
+std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKind kind,
+                                    std::pair<int, int> by_lot) const {
     if (!e) {
         return {};
     }
@@ -776,6 +777,9 @@ std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKi
             return text(kAgeStrings[s.galaxy_age % kAgeStrings.size()]);
         case sim::OptionKind::players:
             // A random number shows its limits (#705, S95).
+            if (s.random_players && by_lot.second > 0) {
+                return std::format("{}-{} {}", by_lot.first, by_lot.second, text(kPlayersString));
+            }
             return s.random_players ? std::format("{}-{} {}", sim::kMinPlayers, s.players, text(kPlayersString))
                                     : std::format("{} {}", s.players, text(kPlayersString));
         case sim::OptionKind::tech_level:
@@ -894,7 +898,7 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
     style.font = 2;
     style.colours = {121, 123, 123, 123, 123, 123, 123, 123};
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
-        const std::string text = art.texts.value_text(s, static_cast<sim::OptionKind>(k));
+        const std::string text = art.texts.value_text(s, static_cast<sim::OptionKind>(k), state.by_lot);
         // Centred on the plate by the ink width: the advance sum without the spacing after the last glyph.
         const std::int32_t width = render::text_width(*art.fonts, style, text) - art.fonts->faces[style.font].hspace;
         render::draw_text(surface.pixels(), *art.fonts, style, {kOptionTextCentre[k] - width / 2, kOptionTextY[k]},
@@ -978,6 +982,13 @@ void NewGameOptionsScreen::limit(OptionLimits limits) {
 // The number the player wished, or the next smaller one for which the galaxy has room.
 void NewGameOptionsScreen::fit_limited() {
     const std::vector<int> fits = open_values(static_cast<std::size_t>(sim::OptionKind::players));
+    // The plate of a random number shows the campaign's limits only, never a number that is known already.
+    state_.by_lot = limits_->drawn.value_or(std::pair{0, 0});
+    auto& [low, high] = state_.by_lot;
+    for (const int n : fits) {
+        low = n > 0 && (low == 0 || n < low) ? n : low;
+        high = std::max(high, n);
+    }
     if (fits.empty() || fits.front() == 0 || state_.settings.random_players) {
         return;
     }

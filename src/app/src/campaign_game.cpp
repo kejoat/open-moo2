@@ -1118,6 +1118,7 @@ sim::NewGameSettings campaign_map_settings(const Session& session, const campaig
     out.galaxy_size = static_cast<std::uint8_t>(map.size);
     out.galaxy_age = static_cast<std::uint8_t>(map.age);
     out.players = static_cast<std::uint8_t>(map.empires.size());
+    out.secret_players = c.secret_players;
     out.tech_level = static_cast<std::uint8_t>(map.tech_level);
     out.tactical_combat = map.tactical_combat;
     out.random_events = map.random_events;
