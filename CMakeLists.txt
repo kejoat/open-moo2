@@ -24,6 +24,13 @@ endif()
 
 option(OPENMOO2_BUILD_TESTS "Build the test suites" ON)
 
+# The libraries of network play (src/net, #2483) are looked for here and only here: every program that links the module net
+# must see them, and the network library cannot be looked for twice. Not on macOS (docs/design/network-library.md).
+if(NOT APPLE)
+    find_package(unofficial-sodium CONFIG REQUIRED)
+    find_package(GameNetworkingSockets CONFIG REQUIRED)
+endif()
+
 add_subdirectory(src)
 
 # The release layout (`cmake --install`): input of the Windows setup and the AppImage.

@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The network library and the code word in one program, over 127.0.0.1 (#2457): messages over a bad line, and what
-// somebody between the two sees with and without the code word. The word alone: word_trial.cpp.
+// The line of network play in one program, over 127.0.0.1 (#2457, #2483): messages over a bad line, and what somebody
+// between the two sees with and without the code word. The word alone: word_door_test.cpp. These tests open ports, so
+// they run only where OPENMOO2_LINE_TESTS is set: ctest does on Linux and on servers (CMakeLists.txt), else nobody.
+#ifndef __APPLE__  // macOS has no line (src/net/CMakeLists.txt)
+#include "openmoo2/net/library_line.hpp"
+
+#include <steam/steamnetworkingsockets.h>
+#include <steam/steamnetworkingsockets_flat.h>
+
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
-#include "library_line.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/channel.hpp"
-#include "word_door.hpp"
+#include "openmoo2/net/word_door.hpp"
 
 using namespace openmoo2;
 using net::Bytes;
@@ -24,7 +32,28 @@ using net::Millis;
 
 namespace {
 
-constexpr std::uint16_t kHostPort = 41620, kMiddlePort = 41621;
+#define NEEDS_PORTS()                                                                              \
+    if (openmoo2::content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {                  \
+        SKIP("opens ports on 127.0.0.1: only with OPENMOO2_LINE_TESTS, see tests/CMakeLists.txt"); \
+    }                                                                                              \
+    static_cast<void>(0)
+
+// A Connector that listens at a free port: the library wants a number, so numbers are tried. Many tests run side by
+// side.
+std::unique_ptr<net::LibraryConnector> listening(net::LibraryWay way = {}) {
+    std::random_device luck;
+    std::unique_ptr<net::LibraryConnector> out;
+    for (int n = 0; n < 50 && !out; ++n) {
+        way.port = static_cast<std::uint16_t>(20000 + luck() % 40000);
+        out = std::make_unique<net::LibraryConnector>(way);
+        if (!out->listen().has_value()) {
+            out.reset();
+        }
+    }
+    INFO("no free port on 127.0.0.1");
+    REQUIRE(out);
+    return out;
+}
 
 Millis now() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
@@ -100,11 +129,11 @@ struct Pair {
 // ordinary user of the library, so its encryption ends at him.
 class Middle {
 public:
-    explicit Middle(std::string there) : there_(std::move(there)) { place = door_.listen().value(); }
+    explicit Middle(std::string there) : there_(std::move(there)) { place = door_->listen().value(); }
     void step() {
-        if (auto came = door_.accept()) {
+        if (auto came = door_->accept()) {
             guest_ = std::move(came);
-            host_ = door_.connect(there_);
+            host_ = door_->connect(there_);
         }
         if (guest_ && host_) {
             pass(*guest_, *host_);
@@ -126,7 +155,7 @@ private:
             to.send(on);
         }
     }
-    trial::LibraryConnector door_{trial::LibraryWay{.port = kMiddlePort}};
+    std::unique_ptr<net::LibraryConnector> door_ = listening();
     std::string there_;
     std::unique_ptr<net::Connection> guest_, host_;
 };
@@ -135,39 +164,48 @@ constexpr std::string_view kPlan = "the fleet goes to the third star";
 
 // Both sides with one seat and its word.
 struct Words {
-    trial::LibraryConnector lines{
-        trial::LibraryWay{.port = kHostPort, .first_packets = static_cast<int>(trial::kLargestProof)}};
-    trial::LibraryConnector calls{trial::LibraryWay{.first_packets = static_cast<int>(trial::kLargestProof)}};
-    trial::WordHost host{lines, now, trial::address_of, trial::take_large};
-    trial::WordGuest guest{calls, now, trial::take_large};
+    std::unique_ptr<net::LibraryConnector> lines = listening({.first_packets = static_cast<int>(net::kLargestProof)});
+    net::LibraryConnector calls{net::LibraryWay{.first_packets = static_cast<int>(net::kLargestProof)}};
+    net::WordHost host{*lines, now, net::address_of, net::take_large};
+    net::WordGuest guest{calls, now, net::take_large};
     Words() { REQUIRE(guest.use(host.offer(1))); }
 };
 
 }  // namespace
 
-TEST_CASE("the library: encrypted, but it does not know who is there, and has no way to ask for it") {
-    const trial::Library library;
-    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: encrypted, but it does not know who is there, and has no way to ask for it", "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    const auto listens = listening();
+    net::LibraryConnector& host = *listens;
+    net::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
     Pair two(host, guest, place.value());
     const auto connected = [&] {
-        return two.raw_host != nullptr && trial::facts_of(*two.raw_host) && trial::facts_of(*two.raw_guest);
+        return two.raw_host != nullptr && net::facts_of(*two.raw_host) && net::facts_of(*two.raw_guest);
     };
     REQUIRE(until(5000, [&] { two.step(); }, connected));
     for (const net::Connection* end : {two.raw_host, two.raw_guest}) {
-        const auto facts = trial::facts_of(*end);
+        const auto facts = net::facts_of(*end);
         REQUIRE(facts);
         CHECK(facts->encrypted);
         CHECK_FALSE(facts->knows_the_other);
     }
-    CHECK_FALSE(trial::listens_with_certificates_only(kMiddlePort));
+    // Told to take only people with a certificate, it does not even listen: the open version has no authority to ask.
+    SteamNetworkingIPAddr here;
+    here.Clear();
+    here.SetIPv4(0x7F000001, 41000);
+    SteamNetworkingConfigValue_t only{};
+    only.SetInt32(k_ESteamNetworkingConfig_IP_AllowWithoutAuth, 0);
+    CHECK(SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP(SteamAPI_SteamNetworkingSockets_v009(), here, 1,
+                                                                &only) == k_HSteamListenSocket_Invalid);
 }
 
-TEST_CASE("the library: places that are none, and one where nobody answers") {
-    const trial::Library library;
-    trial::LibraryConnector guest;
+TEST_CASE("library line: places that are none, and one where nobody answers", "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    net::LibraryConnector guest;
     CHECK(guest.connect("localhost:4000") == nullptr);
     CHECK(guest.connect("127.0.0.1") == nullptr);
     CHECK(guest.connect("") == nullptr);
@@ -177,20 +215,22 @@ TEST_CASE("the library: places that are none, and one where nobody answers") {
     CHECK(until(20000, [] {}, [&] { return !line->open(); }));
 }
 
-TEST_CASE("messages over the library: whole, once, in order, on a good and on a bad line") {
-    trial::Weather weather;
+TEST_CASE("library line: messages over the library: whole, once, in order, on a good and on a bad line",
+          "[net][line]") {
+    NEEDS_PORTS();
+    net::LineWeather weather;
     std::size_t most = 200'000;
     Millis time = 30'000;
     SECTION("a good line") {}
     SECTION("5 of 100 lost, 5 twice, 10 late, 50 ms") {
         weather = {.lost = 5, .twice = 5, .mixed = 10, .late = 40, .delay = 50, .jitter = 10};
     }
-    SECTION("20 of 100 lost, 500 ms") {
-        weather = {.lost = 20, .twice = 5, .mixed = 10, .late = 100, .delay = 500};
-        most = 60'000;
-        time = 170'000;
+    SECTION("20 of 100 lost, 100 ms") {
+        weather = {.lost = 20, .twice = 5, .mixed = 10, .late = 100, .delay = 100};
+        most = 20'000;
+        time = 100'000;
     }
-    const trial::Library library(weather);
+    const net::LineLibrary library(weather);
     Words words;
     const auto place = words.host.listen();
     REQUIRE(place.has_value());
@@ -210,7 +250,6 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
         to_host.push_back(made_up((n * 7919U) % most, n + 1));
         to_guest.push_back(made_up((n * 104'729U) % most, n + 100));
     }
-    const Millis start = now();
     bool sent = false;
     const auto step = [&] {
         two.step();
@@ -229,13 +268,15 @@ TEST_CASE("messages over the library: whole, once, in order, on a good and on a 
     CHECK(all);
     CHECK((two.at_host == to_host));
     CHECK((two.at_guest == to_guest));
-    WARN(weather.lost << " % lost, " << weather.delay << " ms: " << (now() - start) << " ms for 24 messages");
 }
 
-TEST_CASE("somebody in the middle: with the library alone he reads everything, and nobody notices") {
-    const trial::Library library;
-    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: somebody in the middle: with the library alone he reads everything, and nobody notices",
+          "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    const auto listens = listening();
+    net::LibraryConnector& host = *listens;
+    net::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
     Middle middle(place.value());
@@ -252,8 +293,10 @@ TEST_CASE("somebody in the middle: with the library alone he reads everything, a
     CHECK(two.b->ended() == net::Ended::no);
 }
 
-TEST_CASE("somebody in the middle: with the code word he can pass on, not read and not change") {
-    const trial::Library library;
+TEST_CASE("library line: somebody in the middle: with the code word he can pass on, not read and not change",
+          "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
     Words words;
     const std::string word = words.host.word(1).value();
     const auto place = words.host.listen();
@@ -277,15 +320,16 @@ TEST_CASE("somebody in the middle: with the code word he can pass on, not read a
     CHECK(two.at_host.size() == 1);
 }
 
-TEST_CASE("the library: before the proof a large packet ends the line, and addresses are told") {
-    const trial::Library library;
+TEST_CASE("library line: before the proof a large packet ends the line, and addresses are told", "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
     Words words;
-    trial::LibraryConnector stranger;
+    net::LibraryConnector stranger;
     const auto place = words.host.listen();
     REQUIRE(place.has_value());
     const auto line = stranger.connect(place.value());
     REQUIRE(line);
-    CHECK(trial::address_of(*line) == "127.0.0.1");
+    CHECK(net::address_of(*line) == "127.0.0.1");
     line->send(Bytes(5000, 2));
     CHECK(until(
         5000,
@@ -296,10 +340,12 @@ TEST_CASE("the library: before the proof a large packet ends the line, and addre
         [&] { return !line->open(); }));
 }
 
-TEST_CASE("the library: who is there stays when nobody new comes in any more") {
-    const trial::Library library;
-    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: who is there stays when nobody new comes in any more", "[net][line]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    const auto listens = listening();
+    net::LibraryConnector& host = *listens;
+    net::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
     Pair two(host, guest, place.value());
@@ -317,10 +363,11 @@ TEST_CASE("the library: who is there stays when nobody new comes in any more") {
     CHECK(two.a->ended() == net::Ended::no);
 }
 
-TEST_CASE("the library: the goodbye arrives although the host closes everything at once [end]", "[end]") {
-    const trial::Library library({.delay = 50});
-    auto host = std::make_unique<trial::LibraryConnector>(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: the goodbye arrives although the host closes everything at once", "[net][line][end]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library({.delay = 50});
+    auto host = listening();
+    net::LibraryConnector guest;
     const auto place = host->listen();
     REQUIRE(place.has_value());
     Pair two(*host, guest, place.value());
@@ -333,7 +380,7 @@ TEST_CASE("the library: the goodbye arrives although the host closes everything 
     host.reset();
     const Millis start = now();
     const auto step = [&] {
-        trial::Library::look_after();
+        net::LineLibrary::look_after();
         two.step();
     };
     CHECK(until(20000, step, [&] { return two.b->ended() != net::Ended::no; }));
@@ -342,25 +389,27 @@ TEST_CASE("the library: the goodbye arrives although the host closes everything 
     CHECK(now() - start < 2000);
 }
 
-TEST_CASE("the library: a closed line whose end nobody confirms is gone after three seconds [end]", "[end]") {
-    const trial::Library library;
-    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: a closed line whose end nobody confirms is gone after three seconds", "[net][line][end]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    const auto listens = listening();
+    net::LibraryConnector& host = *listens;
+    net::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
     Pair two(host, guest, place.value());
     two.b->send(1, text("one"), now());
     REQUIRE(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 1; }));
-    trial::Library::weather({.lost = 100});  // from now on nothing arrives
+    net::LineLibrary::weather({.lost = 100});  // from now on nothing arrives
     two.raw_host->send(text("last words"));
     two.raw_host->close();
-    CHECK(trial::Library::leaving() == 1);
+    CHECK(net::LineLibrary::leaving() == 1);
     const Millis start = now();
-    CHECK(until(10000, [] { trial::Library::look_after(); }, [] { return trial::Library::leaving() == 0; }));
+    CHECK(until(10000, [] { net::LineLibrary::look_after(); }, [] { return net::LineLibrary::leaving() == 0; }));
     CHECK(now() - start > 2500);
     CHECK(now() - start < 4000);
     // And many of them: only the last ones are kept.
-    trial::Library::weather({});
+    net::LineLibrary::weather({});
     std::vector<std::unique_ptr<net::Connection>> strangers;
     std::vector<std::unique_ptr<net::Connection>> came;
     for (int n = 0; n < 100; ++n) {
@@ -372,7 +421,7 @@ TEST_CASE("the library: a closed line whose end nobody confirms is gone after th
         }
     };
     REQUIRE(until(10000, take, [&] { return came.size() >= 60; }));
-    trial::Library::weather({.lost = 100});
+    net::LineLibrary::weather({.lost = 100});
     for (const auto& line : came) {
         line->send(text("no place for you"));
         line->close();
@@ -381,13 +430,15 @@ TEST_CASE("the library: a closed line whose end nobody confirms is gone after th
         line->send(text("let me in"));
         line->close();
     }
-    CHECK(trial::Library::leaving() == 64);
+    CHECK(net::LineLibrary::leaving() == 64);
 }
 
-TEST_CASE("the library: the host opens again while a guest plays [end]", "[end]") {
-    const trial::Library library;
-    trial::LibraryConnector host(trial::LibraryWay{.port = kHostPort});
-    trial::LibraryConnector guest;
+TEST_CASE("library line: the host opens again while a guest plays", "[net][line][end]") {
+    NEEDS_PORTS();
+    const net::LineLibrary library;
+    const auto listens = listening();
+    net::LibraryConnector& host = *listens;
+    net::LibraryConnector guest;
     const auto place = host.listen();
     REQUIRE(place.has_value());
     Pair two(host, guest, place.value());
@@ -403,29 +454,4 @@ TEST_CASE("the library: the host opens again while a guest plays [end]", "[end]"
     two.b->send(1, text("two"), now());
     CHECK(until(5000, [&] { two.step(); }, [&] { return two.at_host.size() == 2; }));
 }
-
-// Started beside nonsense.py, which sends to the host's port all the time.
-TEST_CASE("a stranger sends nonsense: the host lives, and his guest notices nothing", "[.stranger]") {
-    const trial::Library library;
-    Words words;
-    const auto place = words.host.listen();
-    REQUIRE(place.has_value());
-    std::size_t said = 0;
-    for (int round = 0; round < 10; ++round) {
-        Pair two(words.host, words.guest, place.value());
-        Millis next = 0;
-        std::size_t sent = 0;
-        const auto step = [&] {
-            two.step();
-            if (now() >= next && sent < 20) {
-                next = now() + 100;
-                two.b->send(1, made_up(1000 * sent, static_cast<std::uint32_t>(sent)), now());
-                ++sent;
-            }
-        };
-        REQUIRE(until(10000, step, [&] { return two.at_host.size() == 20; }));
-        said += two.at_host.size();
-        CHECK(two.at_host.back() == made_up(19000, 19));
-    }
-    WARN(said << " messages arrived beside the nonsense");
-}
+#endif

@@ -91,8 +91,7 @@ def check(root: Path) -> list[str]:
             rel = path.relative_to(root).as_posix()
             if SDL_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] != "platform":
                 problems.append(f"{rel}: only the platform tests may include SDL")
-            # tests/trial: where they were tried out (#2457); it goes when its files have moved into net.
-            if NET_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] not in ("net", "trial"):
+            if NET_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] not in ("net", "fuzz"):
                 problems.append(f"{rel}: only the net tests may include the libraries of network play")
             if BOX_RE.search(text):
                 problems.append(f"{rel}: no test may open a box of the system")

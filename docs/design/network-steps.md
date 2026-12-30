@@ -146,7 +146,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 **Order:** 0 to 3 are done, 4 is tried out and decided (S189), the library comes into the build after one more security reading. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
-**Step 4** has a `net::Connector` over the library, only in its trial (`tests/trial/`): `NetHost` and `NetGuest` (`app/net_play.hpp`) already play a whole game over any line that gives packets.
+**Step 4** has a `net::Connector` over the library (`net/library_line.hpp`, #2483), which nothing in the program uses yet: `NetHost` and `NetGuest` (`app/net_play.hpp`) already play a whole game over any line that gives packets.
 
 ## 7. The first playable step (5)
 

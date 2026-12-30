@@ -3,13 +3,14 @@
 """Do the tests of the code word notice when one of its checks is missing (#2457)? Takes the checks out one after the
 other, builds and expects red tests. The sources are put back at the end.
 
-    py -3 -I without_checks.py BUILD_FOLDER [line]        (a folder in which the tests were built; line: those of the library)
+    py -3 -I without_checks.py BUILD_FOLDER [line]        (built with -DOPENMOO2_NET_TRIAL=ON; line: those of the library)
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[2] / "src/net/src"
 # What is missing, the file, the text that stands there once, and what comes in its place.
 MISSING = [
     ("the guest does not look at the host's proof", "code_word.cpp",
@@ -24,7 +25,7 @@ MISSING = [
     ("both sides have the same role", "code_word.cpp",
      'kCaller = "openmoo2 guest", kCalled = "openmoo2 host"', 'kCaller = "openmoo2", kCalled = "openmoo2"'),
     ("another end after the guest's proof is no wrong word", "code_word.cpp",
-     "end_ = guessed ? End::wrong_word : why;", "(void)guessed;\n        end_ = why;"),
+     "end_ = guessed ? WordEnd::wrong_word : why;", "(void)guessed;\n        end_ = why;"),
     ("a new call while the proof is open", "word_door.cpp",
      "    if (told_->line != nullptr) {  // first: it may just be waiting for the answer to his proof, and that counts\n"
      "        told_->line->close();\n    }\n", ""),
@@ -38,7 +39,7 @@ MISSING = [
     ("the shut-out is not asked at the proof", "word_door.cpp",
      "(!known || known->word()) && shut_out(his->address)", "(!known || known->word()) && his->line->used().size == 0 && shut_out(his->address)"),
     ("wrong words shut out a secret, too", "word_door.cpp", "(!known || known->word()) && shut_out", "shut_out"),
-    ("an address that is shut out is heard", "word_door.cpp", "                his->line->refuse(End::busy);\n", ""),
+    ("an address that is shut out is heard", "word_door.cpp", "                his->line->refuse(WordEnd::busy);\n", ""),
     ("a closed offer looks like a used one", "word_door.cpp", "            seat.closed = true;\n", ""),
     ("any secret out of a file is taken", "code_word.cpp",
      "return size == secret.value.size() && sodium_is_zero(secret.value.data(), size) == 0 &&", "return true ||"),
@@ -49,12 +50,12 @@ MISSING = [
     ("wrong words of an address are not counted", "word_door.cpp", "++his.times;", ""),
     ("wrong tries of a word are not counted", "word_door.cpp", "++seat.wrong >= kWrongOfWord", "false"),
     ("a used word stays good", "word_door.cpp", "    seat.word.reset();  // it has done its work\n", ""),
-    ("a wrong word may be tried again and again", "word_door.cpp", "told_->why == End::wrong_word || ", ""),
+    ("a wrong word may be tried again and again", "word_door.cpp", "told_->why == WordEnd::wrong_word || ", ""),
 ]
 # The same for the library's line, with the tests [end].
 MISSING_LINE = [
     ("the end of a line has no limit", "library_line.cpp",
-     "        SteamNetworkingUtils()->GetLocalTimestamp() < l.until) {", "        l.until != 0) {"),
+     "        SteamAPI_ISteamNetworkingUtils_GetLocalTimestamp(utils()) < l.until) {", "        l.until != 0) {"),
     ("closed lines are not limited", "library_line.cpp", "if (all.size() >= kMostLeaving) {", "if (all.size() >= 100000) {"),
     ("the port closes with the last line at once", "library_line.cpp", ".door = std::move(door)", ".door = {}"),
     ("the host cannot open again", "library_line.cpp", "&& !door->takes_new) {", "&& false) {"),
@@ -65,13 +66,13 @@ def tests_pass(build: Path, target: str, which: list[str]) -> bool:
     built = subprocess.run(["cmake", "--build", str(build), "--target", target], capture_output=True, text=True)
     if built.returncode != 0:
         sys.exit(f"does not build:\n{built.stdout[-3000:]}")
-    return subprocess.run([str(build / target), *which], capture_output=True).returncode == 0
+    return subprocess.run([str(build / "tests/trial" / target), *which], capture_output=True, env={**os.environ, "OPENMOO2_LINE_TESTS": "1"}).returncode == 0
 
 
 def main() -> int:
     build = Path(sys.argv[1])
     line = sys.argv[2:] == ["line"]
-    tests = ("trial_line_tests", ["[end]"]) if line else ("trial_word_tests", [])
+    tests = ("trial_net_tests", ["[end]" if line else "[word]"])
     not_noticed = 0
     for what, name, old, new in MISSING_LINE if line else MISSING:
         path = HERE / name

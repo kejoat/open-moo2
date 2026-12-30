@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace trial {
+namespace openmoo2::net {
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;
@@ -84,6 +84,10 @@ std::array<std::uint8_t, N> cut_off(Data& data) {
 }
 
 }  // namespace
+
+void wipe(void* bytes, std::size_t size) noexcept {
+    sodium_memzero(bytes, size);
+}
 
 Data data_of(std::string_view text) noexcept {
     return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
@@ -171,21 +175,21 @@ std::optional<Known> known_from_word(std::string_view typed) {
 
 // ---- the connection: both sides ----
 
-ProvenConnection::ProvenConnection(Line line, const Known& known, Clock clock, Grow grow)
+ProvenConnection::ProvenConnection(Line line, const Known& known, LineClock clock, LineGrows grow)
     : line_(std::move(line)), clock_(std::move(clock)), grow_(std::move(grow)), calls_(true), known_(known) {
     begun_ = clock_();
     due_ = kGreeting;
     if (sodium_init() < 0 || known_.size == 0) {
-        end(End::broken);
+        end(WordEnd::broken);
     }
 }
 
-ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
+ProvenConnection::ProvenConnection(Line line, Find find, LineClock clock, LineGrows grow)
     : line_(std::move(line)), clock_(std::move(clock)), find_(std::move(find)), grow_(std::move(grow)), calls_(false) {
     begun_ = clock_();
     due_ = kFirst;
     if (sodium_init() < 0) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     randombytes_buf(session_.data(), kHalfSession);
@@ -193,19 +197,19 @@ ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
     say(kGreeting, {version, Data{session_}.first(kHalfSession)});
 }
 
-void ProvenConnection::end(End why) {
-    if (end_ == End::no) {
+void ProvenConnection::end(WordEnd why) {
+    if (end_ == WordEnd::no) {
         // The other one has seen the proof of the word. That was one guess for him, whatever he sends instead of his
         // own proof and whoever closes the line: the person decides about another try, no program.
         const bool guessed = calls_ && !proven_ && due_ == kCalledProof && known_.word();
-        end_ = guessed ? End::wrong_word : why;
+        end_ = guessed ? WordEnd::wrong_word : why;
         waiting_.clear();
         line_->close();
     }
 }
 
-void ProvenConnection::refuse(End why) {
-    if (end_ == End::no) {
+void ProvenConnection::refuse(WordEnd why) {
+    if (end_ == WordEnd::no) {
         const std::array<std::uint8_t, 2> reason{static_cast<std::uint8_t>(why), kWordVersion};
         say(kNo, {reason});
         end(why);
@@ -269,36 +273,36 @@ bool ProvenConnection::agree(const Point& his) {
 // ---- the proof ----
 
 void ProvenConnection::work() {
-    while (end_ == End::no && !proven_) {
+    while (end_ == WordEnd::no && !proven_) {
         const auto packet = line_->receive();
         if (!packet) {
             break;
         }
         take(*packet);
     }
-    if (end_ != End::no || proven_) {
+    if (end_ != WordEnd::no || proven_) {
         return;
     }
     const Millis most = due_ == kGreeting ? kAnswerTime : due_ == kFirst ? kFirstTime : kProofTime;
     const bool late = clock_() - begun_ > most;
     if (late || !line_->open()) {
-        end(late ? End::silent : End::cut);
+        end(late ? WordEnd::silent : WordEnd::cut);
     }
 }
 
 void ProvenConnection::take(Data packet) {
     if (packet.empty() || packet.size() > kLargestProof) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     const Data body = packet.subspan(1);
     if (packet[0] == kNo && calls_ && body.size() >= 2) {
-        const bool a_reason = body[0] > 0 && body[0] <= static_cast<std::uint8_t>(kLastEnd);
-        end(a_reason ? static_cast<End>(body[0]) : End::cut);
+        const bool a_reason = body[0] > 0 && body[0] <= static_cast<std::uint8_t>(kLastWordEnd);
+        end(a_reason ? static_cast<WordEnd>(body[0]) : WordEnd::cut);
         return;
     }
     if (packet[0] != due_) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     switch (due_) {
@@ -325,17 +329,17 @@ void ProvenConnection::take(Data packet) {
 
 void ProvenConnection::take_greeting(Data body) {
     if (body.empty() || body[0] != kWordVersion) {
-        end(body.empty() ? End::broken : End::other_version);
+        end(body.empty() ? WordEnd::broken : WordEnd::other_version);
         return;
     }
     if (body.size() != 1 + kHalfSession) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     std::copy_n(body.begin() + 1, kHalfSession, session_.begin());
     randombytes_buf(session_.data() + kHalfSession, kHalfSession);
     if (!make_own()) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     const std::array<std::uint8_t, 1> version{kWordVersion};
@@ -346,24 +350,24 @@ void ProvenConnection::take_greeting(Data body) {
 
 void ProvenConnection::take_first(Data body) {
     if (body.empty()) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     if (body[0] != kWordVersion) {
-        refuse(End::other_version);
+        refuse(WordEnd::other_version);
         return;
     }
-    if (body.size() != 1 + sizeof(Name) + kHalfSession + sizeof(Point)) {
-        end(End::broken);
+    if (body.size() != 1 + sizeof(KnownName) + kHalfSession + sizeof(Point)) {
+        end(WordEnd::broken);
         return;
     }
     body = body.subspan(1);
-    const Name name = cut_off<sizeof(Name)>(body);
+    const KnownName name = cut_off<sizeof(KnownName)>(body);
     const auto half = cut_off<kHalfSession>(body);
     std::ranges::copy(half, session_.begin() + kHalfSession);
     const Point his = cut_off<sizeof(Point)>(body);
     const auto known = find_(name);
-    if (end_ != End::no) {
+    if (end_ != WordEnd::no) {
         return;  // refused
     }
     if (known) {
@@ -376,7 +380,7 @@ void ProvenConnection::take_first(Data body) {
         randombytes_buf(known_.secret.value.data(), known_.size);
     }
     if (!make_own() || !agree(his)) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     say(kSecond, {own_});
@@ -385,7 +389,7 @@ void ProvenConnection::take_first(Data body) {
 
 void ProvenConnection::take_second(Data body) {
     if (body.size() != sizeof(Point) || !agree(cut_off<sizeof(Point)>(body))) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     say(kCallerProof, {own_proof_});
@@ -395,12 +399,12 @@ void ProvenConnection::take_second(Data body) {
 void ProvenConnection::take_caller_proof(Data body) {
     // It may be gone meanwhile: used by somebody else, taken back, or guessed at too often.
     const auto still = find_(known_.name);
-    if (end_ != End::no) {
+    if (end_ != WordEnd::no) {
         return;  // refused
     }
     if (body.size() != his_proof_.size() || !found_ || !still || !still->same(known_) ||
         sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0) {
-        refuse(End::wrong_word);
+        refuse(WordEnd::wrong_word);
         return;
     }
     agreed_ = true;
@@ -418,7 +422,7 @@ void ProvenConnection::take_called_proof(Data body) {
         sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0 ||
         crypto_secretstream_xchacha20poly1305_init_pull(&in_.value, body.data() + his_proof_.size(),
                                                         key_in_.value.data()) != 0) {
-        end(End::wrong_word);
+        end(WordEnd::wrong_word);
         return;
     }
     if (grow_) {
@@ -437,7 +441,7 @@ void ProvenConnection::take_got(Data body) {
     if (body.size() != kStreamHead + kSealed - 1 ||
         crypto_secretstream_xchacha20poly1305_init_pull(&in_.value, body.data(), key_in_.value.data()) != 0 ||
         !opened(body.subspan(kStreamHead))) {
-        end(End::broken);
+        end(WordEnd::broken);
         return;
     }
     proven_ = true;
@@ -475,7 +479,7 @@ std::optional<ProvenConnection::Packet> ProvenConnection::opened(Data packet) {
 }
 
 void ProvenConnection::send(std::span<const std::uint8_t> packet) {
-    if (end_ != End::no || packet.size() > largest_packet()) {
+    if (end_ != WordEnd::no || packet.size() > largest_packet()) {
         return;
     }
     if (proven_) {
@@ -483,13 +487,13 @@ void ProvenConnection::send(std::span<const std::uint8_t> packet) {
     } else if (waiting_.size() < kMostWaiting) {
         waiting_.emplace_back(packet.begin(), packet.end());
     } else {
-        end(End::broken);
+        end(WordEnd::broken);
     }
 }
 
 std::optional<std::vector<std::uint8_t>> ProvenConnection::receive() {
     work();
-    if (end_ != End::no || !proven_) {
+    if (end_ != WordEnd::no || !proven_) {
         return std::nullopt;
     }
     const auto packet = line_->receive();
@@ -501,7 +505,7 @@ std::optional<std::vector<std::uint8_t>> ProvenConnection::receive() {
         out = opened(Data{*packet}.subspan(1));
     }
     if (!out) {
-        end(End::broken);
+        end(WordEnd::broken);
     }
     return out;
 }
@@ -511,10 +515,10 @@ std::size_t ProvenConnection::largest_packet() const noexcept {
     return below > kSealed ? below - kSealed : 0;
 }
 bool ProvenConnection::open() const noexcept {
-    return end_ == End::no && line_->open();
+    return end_ == WordEnd::no && line_->open();
 }
 void ProvenConnection::close() {
-    end(End::cut);
+    end(WordEnd::cut);
 }
 
-}  // namespace trial
+}  // namespace openmoo2::net
