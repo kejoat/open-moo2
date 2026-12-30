@@ -190,9 +190,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "{find} on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
      "{find} auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
     {"encyclopedia", &ComfortFeatures::encyclopedia, "Encyclopedia", "Enzyklopädie",
-     "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.",
-     "{encyclopedia} oder ein Knopf unter einem Hilfefenster: Technologien, Gebäude, Schiffsteile, Völker, "
-     "Forschungsbaum."},
+     "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races, technology tree. "
+     "Off: the information screen has Tech Review and Reference again.",
+     "{encyclopedia} oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
+     "Aus: Tech Review und Reference stehen wieder bei den Informationen."},
     {"tech_tree_round", &ComfortFeatures::tree_round, "Technology tree goes round", "Forschungsbaum läuft rundum",
      "The arrow keys go from the last branch on to the first, and < and > move by one branch. Off: the arrows stop at "
      "the ends, < and > turn a whole page.",
