@@ -432,7 +432,7 @@
 {"The modification without range dissipation keeps only the damage up; distant targets stay harder to hit.", "Die Modifikation ohne Reichweitenverlust erhält nur den Schaden; ferne Ziele bleiben schwerer zu treffen.", "", true},
 {"Only your best rifle counts; this one ranks above \"{145}\" and below all others.", "Nur dein bestes Gewehr zählt; dieses steht über \"{145}\" und unter allen anderen.", "", true},
 {"The limit depends on the people living there now, not on the planet's maximum population.", "Die Grenze richtet sich nach den jetzigen Bewohnern, nicht nach der Höchstbevölkerung des Planeten.", "", false},
-{"It trains up to half as many units as there are colonists; only one race trait allows as many.", "Sie bildet höchstens halb so viele Einheiten aus, wie es Kolonisten gibt; nur eine Volkseigenschaft erlaubt ebenso viele.", "", false},
+{"It trains up to half as many units as there are colonists, or as many as those with a certain race trait.", "Sie bildet höchstens halb so viele Einheiten aus, wie es Kolonisten gibt, mit einer bestimmten Volkseigenschaft ebenso viele.", "", false},
 {"The effect on morale does not add up with that of \"{14}\".", "Die Wirkung auf die Moral addiert sich nicht mit der von \"{14}\".", "", false},
 {"When the colony is conquered, the barracks and all its troops are gone.", "Wird die Kolonie erobert, sind die Kaserne und alle ihre Truppen verloren.", "", false},
 {"Only the damage stays the same: distant targets are still harder to hit.", "Nur der Schaden bleibt gleich: Ferne Ziele sind trotzdem schwerer zu treffen.", "", true},
