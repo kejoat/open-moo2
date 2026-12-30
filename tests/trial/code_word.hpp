@@ -126,7 +126,8 @@ public:
     void work();
     // The other one has shown that he knows it. For the one who is called that is one step before proven().
     [[nodiscard]] bool agreed() const noexcept { return agreed_; }
-    // At the one who is called: the other one has named the secret of a seat, which no stranger can.
+    // At the one who is called: the other one has named the secret of a seat. The name goes over the line openly; only
+    // the proof says that he has it.
     [[nodiscard]] bool comes_back() const noexcept { return !calls_ && found_ && known_.size > kWordLetters; }
     // Both know it of each other.
     [[nodiscard]] bool proven() const noexcept { return proven_; }

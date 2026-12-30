@@ -21,10 +21,10 @@ namespace trial {
 
 class WordHost final : public openmoo2::net::Connector {
 public:
-    static constexpr std::size_t kMostUnproven = 64;          // when one more comes, one of them goes, any one
-    static constexpr std::size_t kMostUnprovenOfAddress = 2;  // when one more comes, a silent one of them goes
-    static constexpr int kWrongOfAddress = 5;                 // then no word is heard from there ...
-    static constexpr Millis kWrongTime = 10 * 60 * 1000;      // ... for so long after the last one
+    static constexpr std::size_t kMostUnproven = 64;      // when one more comes, one of the address with the most goes
+    static constexpr int kSureOfSeat = 2;                 // the newest lines that have named a seat's secret do not go
+    static constexpr int kWrongOfAddress = 5;             // then no word is heard from there ...
+    static constexpr Millis kWrongTime = 10 * 60 * 1000;  // ... for so long after the last one
     // A word never changes by itself, or a stranger could spoil the word an honest guest has just heard. One offer is
     // one word with so many wrong tries in all (1 in 2.3 million for a stranger), then the offer is closed.
     static constexpr int kWrongOfWord = 2000;
@@ -84,8 +84,8 @@ private:
     [[nodiscard]] bool shut_out(const std::string& address);
     [[nodiscard]] std::optional<Known> new_word() const;
     void let_visitors_in();
-    // Sends one away who has proved nothing and may be anybody; of this address, or of all. False: there is none.
-    [[nodiscard]] bool make_room(const std::string* address);
+    // Sends one away who has proved nothing. False: there is none.
+    [[nodiscard]] bool make_room();
     [[nodiscard]] std::unique_ptr<openmoo2::net::Connection> give_on(Visitor& visitor);
 
     openmoo2::net::Connector& below_;

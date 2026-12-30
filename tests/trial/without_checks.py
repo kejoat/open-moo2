@@ -32,10 +32,13 @@ MISSING = [
      "    seat.word.reset();  // it has done its work\n", "    seat.word.reset();\n    wrong_.erase(visitor.address);\n"),
     ("newcomers come in before the waiting packets are read", "word_door.cpp",
      "std::unique_ptr<Connection> WordHost::accept() {\n", "std::unique_ptr<Connection> WordHost::accept() {\n    let_visitors_in();\n"),
-    ("whoever comes back may be sent away for a stranger", "word_door.cpp", "v.line->agreed() || v.line->comes_back() ||", ""),
+    ("whoever comes back may be sent away for a stranger", "word_door.cpp", "++sure[*seat] <= kSureOfSeat", "false"),
+    ("all lines of a seat are safe", "word_door.cpp", "++sure[*seat] <= kSureOfSeat", "++sure[*seat] <= 1000"),
+    ("any address gives way", "word_door.cpp", "if (lines.size() == most) {", "if (most > 0) {"),
+    ("the shut-out is not asked at the proof", "word_door.cpp",
+     "(!known || known->word()) && shut_out(his->address)", "(!known || known->word()) && his->line->used().size == 0 && shut_out(his->address)"),
     ("wrong words shut out a secret, too", "word_door.cpp", "(!known || known->word()) && shut_out", "shut_out"),
     ("an address that is shut out is heard", "word_door.cpp", "                his->line->refuse(End::busy);\n", ""),
-    ("the newest line of an address goes", "word_door.cpp", "(two && !make_room(&visitor->address))", "two"),
     ("a closed offer looks like a used one", "word_door.cpp", "            seat.closed = true;\n", ""),
     ("any secret out of a file is taken", "code_word.cpp",
      "return size == secret.value.size() && sodium_is_zero(secret.value.data(), size) == 0 &&", "return true ||"),
@@ -46,7 +49,6 @@ MISSING = [
     ("wrong words of an address are not counted", "word_door.cpp", "++his.times;", ""),
     ("wrong tries of a word are not counted", "word_door.cpp", "++seat.wrong >= kWrongOfWord", "false"),
     ("a used word stays good", "word_door.cpp", "    seat.word.reset();  // it has done its work\n", ""),
-    ("an address may take all places", "word_door.cpp", "(two && !make_room(&visitor->address)) ||", ""),
     ("a wrong word may be tried again and again", "word_door.cpp", "told_->why == End::wrong_word || ", ""),
 ]
 # The same for the library's line, with the tests [end].
