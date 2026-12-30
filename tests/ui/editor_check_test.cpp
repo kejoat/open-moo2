@@ -306,7 +306,7 @@ TEST_CASE("editor, list of mistakes: SHOW ME leads to the chart, to the right fi
             CHECK(h.page<ChartScreen>().focus() == chart_spot::kReply + 1);
             CHECK(h.desk->place.chart.answer == 1);
         });
-        h.round("too long", [&] { CHECK(h.page<ChartScreen>().focus() == chart_spot::kCampaignTitle); });
+        h.round("one line of at most", [&] { CHECK(h.page<ChartScreen>().focus() == chart_spot::kCampaignTitle); });
     }
 }
 

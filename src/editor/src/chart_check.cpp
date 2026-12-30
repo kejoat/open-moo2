@@ -177,6 +177,8 @@ bool told_before(const std::vector<Point>& points, const Chart& chart, const Fin
     constexpr std::array kSame{Fault::no_such_station, Fault::victory_leads_nowhere, Fault::result_leads_nowhere,
                                Fault::no_way_fits,     Fault::nothing_wins,          Fault::star_name,
                                Fault::star_taken};
+    // Asked for here: MSVC gives a lambda a copy of its own of the list, and the iterators of two lists do not compare.
+    const bool same = std::ranges::find(kSame, f.problem.fault) != kSame.end();
     const auto inside = [&](const Path& at) {
         return !at.empty() && f.at.size() >= at.size() && std::equal(at.begin(), at.end(), f.at.begin());
     };
@@ -187,8 +189,7 @@ bool told_before(const std::vector<Point>& points, const Chart& chart, const Fin
             return false;
         }
         const ChartWay* way = p.way ? find_way(chart, *p.way) : nullptr;
-        return std::ranges::find(kSame, f.problem.fault) != kSame.end() ||
-               (f.problem.fault == Fault::none && f.at.size() <= (begin ? std::size_t{2} : kNode)) ||
+        return same || (f.problem.fault == Fault::none && f.at.size() <= (begin ? std::size_t{2} : kNode)) ||
                (way != nullptr && inside(way->at));
     });
 }
@@ -394,12 +395,19 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .line = f.problem.line});
             continue;
         }
+        const Words text = words_of(chart, f.problem);
+        // A text that two parts share is one text: the first map has the title of the campaign until it gets its own.
+        if (!where.empty() && std::ranges::any_of(out, [&](const Point& p) {
+                return p.where == where && p.file == f.problem.file && p.text.en == text.en;
+            })) {
+            continue;
+        }
         const auto way = last_way(chart, station, f.problem);
         if (way && ChartEdit{document, chart}.has_words()) {
             // The reader says it once for every people that has no way.
             if (std::ranges::find(out, way, &Point::way) == out.end()) {
                 out.push_back({.kind = Advice::Kind::stop,
-                               .text = words_of(chart, f.problem),
+                               .text = text,
                                .station = station,
                                .way = way,
                                .repair = Point::Repair::ending,
@@ -408,7 +416,7 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
             continue;
         }
         out.push_back({.kind = f.problem.warning ? Advice::Kind::look : Advice::Kind::stop,
-                       .text = words_of(chart, f.problem),
+                       .text = text,
                        .station = station,
                        .at = in_map(f.at),
                        .where = std::move(where),

@@ -736,8 +736,10 @@ std::optional<std::pair<std::string, std::string>> CheckScreen::help_of(int id) 
         Help{kBefore,
              kNextPoint,
              {"Up and down", "Hinauf und hinab"},
-             {"To the line above or below. The arrow keys do the same, and F8 goes on to the next one.",
-              "Zur Zeile darüber oder darunter. Die Pfeiltasten tun dasselbe, und F8 geht zur nächsten."}},
+             {"To the line above or below. The arrow keys do the same. "
+              "F8 goes to the next one.",
+              "Zur Zeile darüber oder darunter. Die Pfeiltasten tun dasselbe. "
+              "F8 geht zur nächsten."}},
         Help{kPlay,
              kPlay,
              {"Play it", "Spielen"},
