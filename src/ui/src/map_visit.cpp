@@ -49,7 +49,7 @@ double MapVisit::star_share() const noexcept {
     if (part_ != Part::blink) {
         return 1.0;
     }
-    constexpr double kGone = 0.9;  // so much of its size is missing in the middle of a blink
+    constexpr double kGone = 0.2;  // so much of its size is missing in the middle of a pulse (#2614: it was 0.9)
     const double wave = std::sin(std::numbers::pi * (ticks_ % kBlinkTicks) / kBlinkTicks);
     return 1.0 - kGone * wave * wave;
 }

@@ -89,7 +89,7 @@ struct GuideStep {
     std::string id{};
     std::vector<std::string> pages{};  // text keys
     std::vector<GuidePlace> way{};
-    std::string look_at{};  // the map first shows where this place is: it comes closer, the star blinks
+    std::string look_at{};  // the map first shows where this place is: it comes closer, the star pulses
     GuideEnd end = GuideEnd::read;
     std::string screen{}, group{}, place{}, who{};
     std::string instead{};  // GuideEnd::left: the window a setting of the player opens in the place of `screen`

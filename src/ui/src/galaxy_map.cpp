@@ -1186,7 +1186,16 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
                         surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
                         square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, view, i) * share));
                 }
-            } else if (constexpr double kSeen = 0.5; share >= kSeen) {  // the whole galaxy is as close as it gets
+            } else if (share < 1.0) {  // the whole galaxy is as close as it gets: only this star changes its size
+                constexpr std::size_t kSteady = 192;
+                const render::Sprite& sprite = *art.stars[cls][size_step];
+                const render::Point corner = centred(sprite, c);
+                const double w = sprite.size.w, h = sprite.size.h;
+                own_painter.use(surface.palette(), kSteady);
+                own_painter.picture(
+                    surface.pixels(), area, sprite, nullptr, 0.0,
+                    {corner.x + w * (1.0 - share) / 2.0, corner.y + h * (1.0 - share) / 2.0, w * share, h * share});
+            } else {
                 const render::Sprite& sprite = *art.stars[cls][size_step];
                 surface.draw(sprite, centred(sprite, c));
             }

@@ -85,12 +85,12 @@ What the campaign file prepares:
 Changed against the list the owner saw before: the scout is the only ship at first, the colony ship and the warships come when they are needed; the two guards stand
 there from the start; step 24 no longer speaks of shields, nothing in this battle needs them; the battle is one round.
 
-**Where the home star is** (#1010): when the star map appears, it comes closer until the home star stands large in the middle; the star blinks three times and the map goes
+**Where the home star is** (#1010): when the star map appears, it comes closer until the home star stands large in the middle; the star pulses gently three times and the map goes
 back to where it was. The box and its mark come after that. A click or a key ends it at once. It is `"look_at"` of the step, a part of the format
 ([`campaign.md`](campaign.md) section 20). In a first version the star stayed at its place while the map grew around it; the closer view was then mostly empty
 space with the nebula and a neighbour's star in it, because the home star stands at the edge of the galaxy.
 
-Step 21 begins with the same look at the target of the fleet (S121).
+Step 21 begins with the same look at the target of the fleet (S121). In a pulse the star shrinks to 80 % of its size and grows again; before #2614 it shrank to a tenth, which was too strong.
 
 **The texts:** a box says what to do and why, in one to three short sentences, one word for one thing (scout, warship, transport, guard). Where a window of the game leaves
 only a strip free, the text must fit on one line (steps 13, 23, 31, 32); a test plays the tutorial in both languages and fails when a box would cover what it

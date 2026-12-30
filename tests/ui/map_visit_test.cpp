@@ -48,11 +48,12 @@ struct Map {
     ui::MapCamera camera{};
     std::unique_ptr<ui::GalaxyMapScreen> screen;
 
-    Map(render::Size canvas, bool on, std::shared_ptr<const ui::GalaxyMapArt> art = nullptr, ui::MapCamera start = {})
+    Map(render::Size canvas, bool on, std::shared_ptr<const ui::GalaxyMapArt> art = nullptr, ui::MapCamera start = {},
+        std::uint16_t whole = 10)
         : seamless(on),
           camera(start),
-          screen(
-              std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(10, 0), std::move(art))) {
+          screen(std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(whole, 0),
+                                                       std::move(art))) {
         screen->set_seamless(&seamless);
         screen->set_camera(&camera);
         screen->set_canvas(canvas);
@@ -75,19 +76,20 @@ struct Map {
 
 }  // namespace
 
-TEST_CASE("map visit: closer, three soft blinks, back, about three seconds", "[ui][galaxy][visit]") {
+TEST_CASE("map visit: closer, three gentle pulses, back, about three seconds (#2614)", "[ui][galaxy][visit]") {
     const ui::FineView start{.scale = 10.0, .x = 250.0, .y = 200.0};
     ui::MapVisit v(7, {34.0, 370.0}, start, start);
     CHECK(v.star() == 7);
     CHECK(v.view() == start);
     int ticks = 0, blinks = 0;
-    double share = 1.0;
+    double share = 1.0, least = 1.0;
     bool falling = false;
     while (v.part() != ui::MapVisit::Part::over) {
         v.tick();
         const double now = v.star_share();
-        CHECK(std::abs(now - share) < 0.15);  // soft, never a flash
-        CHECK((now > 0.05 && now <= 1.0));
+        CHECK(std::abs(now - share) < 0.03);  // soft, never a flash
+        CHECK(now <= 1.0);
+        least = std::min(least, now);
         if (falling && now > share) {
             ++blinks;
         }
@@ -102,6 +104,7 @@ TEST_CASE("map visit: closer, three soft blinks, back, about three seconds", "[u
     }
     CHECK(v.view() == start);
     CHECK(blinks == ui::MapVisit::kBlinks);
+    CHECK((least > 0.75 && least < 0.9));  // before #2614 a tenth of its size was left
     CHECK((ticks > 160 && ticks < 200));
 }
 
@@ -142,6 +145,61 @@ TEST_CASE("map visit: the star goes to the middle and back to its place without 
     CHECK(m.camera == quiet.camera);
     CHECK_FALSE(m.screen->viewport().fine);
     CHECK(m.picture(canvas) == quiet.picture(canvas));
+}
+
+TEST_CASE("map visit: the star stays in sight and nearly as large, also where the whole galaxy is as close (#2614)",
+          "[ui][galaxy][visit]") {
+    // On the large picture the whole galaxy is closer than the look gets: nothing but the star moves.
+    const bool large = GENERATE(false, true);
+    const render::Size canvas = large ? render::Size{5120, 2160} : render::Size{640, 480};
+    INFO("canvas " << canvas.w << "x" << canvas.h);
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-pulse"));
+    ui::Assets assets(files);
+    const auto loaded = ui::load_galaxy_map_art(assets, galaxy());
+    REQUIRE(loaded);
+    // A white star as wide as one of the game, the only light thing on the map.
+    constexpr std::uint8_t kWhite = 60;
+    constexpr std::uint16_t kSide = 31;
+    auto star = std::make_shared<render::Sprite>();
+    star->size = {kSide, kSide};
+    star->coding = render::Sprite::Coding::raw;
+    star->bytes.assign(std::size_t{kSide} * kSide, kWhite);
+    auto art = std::make_shared<ui::GalaxyMapArt>(**loaded);
+    art->base_palette = {};
+    art->base_palette[kWhite] = {63, 63, 63};
+    for (auto& sizes : art->stars) {
+        sizes.fill(star);
+    }
+    Map m(canvas, false, art, {}, large ? 3 : 10);
+    REQUIRE(m.screen->visit(kStar));
+    int least = 1 << 20, most = 0, ticks = 0;
+    while (m.screen->visiting()) {
+        (void)m.screen->tick();
+        REQUIRE(++ticks < kLongest);
+        if (!m.screen->viewport().blink_star || ticks < ui::MapVisit::kMoveTicks ||
+            ticks >= ui::MapVisit::kMoveTicks + ui::MapVisit::kBlinks * ui::MapVisit::kBlinkTicks || ticks % 5 != 0) {
+            continue;
+        }
+        CHECK(m.screen->viewport().fine.has_value() == !large);
+        ui::Surface s;
+        s.set_size(canvas);
+        m.screen->draw(s);
+        // The row of dots through the middle of the star.
+        const ui::FinePoint at = m.star();
+        const auto y = static_cast<std::int32_t>(std::floor(at.y));
+        int wide = 0;
+        for (std::int32_t x = static_cast<std::int32_t>(at.x) - 100; x < static_cast<std::int32_t>(at.x) + 100; ++x) {
+            if (x >= 0 && x < canvas.w) {
+                wide += s.palette()[s.pixels().at({x, y})].g > 31 ? 1 : 0;
+            }
+        }
+        least = std::min(least, wide);
+        most = std::max(most, wide);
+    }
+    CAPTURE(least, most);
+    CHECK((large ? most == kSide : most > kSide));
+    CHECK(least < most);
+    CHECK(least * 10 >= most * 7);
 }
 
 TEST_CASE("map visit: it can be ended at any moment", "[ui][galaxy][visit]") {

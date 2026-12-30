@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A short look at a star of the Remake's galaxy map (#1010, docs/design/campaign.md "The guide"): the map comes closer
-// until the star stands large in the middle, the star blinks, and the map goes back, so the eye follows the star to its
-// place. The views are those of the seamless zoom (map_glide.hpp, map_growth.hpp). Presentation only.
+// until the star stands large in the middle, the star pulses gently, and the map goes back, so the eye follows the star
+// to its place. The views are those of the seamless zoom (map_glide.hpp, map_growth.hpp). Presentation only.
 #include <cstddef>
 #include <cstdint>
 
@@ -27,7 +27,7 @@ public:
     [[nodiscard]] std::size_t star() const noexcept { return star_; }
     [[nodiscard]] Part part() const noexcept { return part_; }
     [[nodiscard]] FineView view() const noexcept;
-    // How large the star is shown, 0 .. 1 of its size: it gets small and large again softly.
+    // How large the star is shown, 0.8 .. 1 of its size: it gets a little smaller and large again, softly (#2614).
     [[nodiscard]] double star_share() const noexcept;
 
 private:
