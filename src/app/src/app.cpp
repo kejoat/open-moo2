@@ -5062,6 +5062,7 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
     view->largest_from_slot = view->largest_from_slot && largest_design_of(session) == sim::LargestDesign::original;
     // A Classic game gives a new ship its number at the click, as 1.31 does; in the Remake the list decides (#2128).
     view->ships_at_click = session.game_is_classic();
+    view->as_original = session.program_is_classic();  // look and handling, whatever the game is
     view->real_build_time = rule_option_on(session, "fix.ui.build_time");
     view->blackout = view->blackout && view->real_build_time;
     if (rule_option_on(session, "opt.ui.refit_price_shown")) {

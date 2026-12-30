@@ -170,6 +170,7 @@ private:
     };
     static constexpr Made kNoneMade{-1, -1, -1, -1, -1, -1, -1};
     bool at_click_ = false;
+    bool as_original_ = false;  // BuildScreenView::as_original
     std::vector<Click> clicks_{};
     Made made_ = kNoneMade;
     int picked_ = -1;
