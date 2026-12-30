@@ -6,7 +6,7 @@ Eine Kampagne kann alles festlegen, einiges offen lassen oder so frei sein wie e
 stehen in [`design/campaign-start.md`](design/campaign-start.md), der Rest des Formats in [`design/campaign.md`](design/campaign.md) (beide englisch). Zum Abschreiben:
 [`three-ways`](design/campaign-format/three-ways/campaign.json); für eine Geschichte, die sich verzweigt: [`three-endings`](design/campaign-format/three-endings/campaign.json); für Ziele, die Kämpfe, Verluste und Hunger zählen (Abschnitt 9): [`the-count`](design/campaign-format/the-count/campaign.json); für Leute, die in den Räumen des Spiels sprechen (Abschnitt 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); für Karten, in die Geld, Technologien und Anführer mitkommen (Abschnitt 13) und in denen die Forschung Grenzen hat (Abschnitt 14): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Deine erste Kampagne?** Beginne mit [`campaign-first.de.md`](campaign-first.de.md).
 
-**Ausprobieren:** Leg den Ordner deiner Kampagne in den Ordner `campaigns` neben deinen Spielständen, oder starte sie mit `openmoo2 --campaign ORDNER`. Einen Fehler nennt das Programm mit Datei, Zeile und Wert, in
+**Ausprobieren:** Leg den Ordner deiner Kampagne in den Ordner `campaigns` neben deinen Spielständen, oder starte sie mit `openmoo2 --campaign ORDNER`. Als eine Datei zum Weitergeben: Abschnitt 15. Einen Fehler nennt das Programm mit Datei, Zeile und Wert, in
 der Sprache des Spiels, Deutsch oder Englisch; es geht erst weiter, wenn keiner mehr da ist. `openmoo2-tool campaign check ORDNER --language de` sagt dasselbe und ändert nichts;
 `campaign format` schreibt deine Dateien außerdem ordentlich ([`tools/campaign.md`](tools/campaign.md), englisch). Drei Fehler sieht erst das Spiel mit seinen Daten: einen Sternnamen, der
 zu breit ist, eine Seite der Anleitung, die zu lang für ihr Fenster ist, und einen Stern, den es in der Galaxie nicht gibt. Welche Zahl welches Volk ist: `openmoo2-tool campaign numbers race`.
@@ -452,3 +452,18 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 - **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
 
 Die Zahlen: `openmoo2-tool campaign numbers technology`. Die Prüfung warnt, wenn ein nötiges Ziel auf eine Technologie wartet, die gesperrt ist und die nichts freigibt oder hergibt. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) sperrt eine und gibt sie auf der letzten Karte frei. Gebäude und Schiffsklassen (`"kind": "building"`, `"hull"`) gehören zum Format, aber diese Version des Spiels kann sie noch nicht sperren und sagt das.
+
+## 15. Gib sie weiter
+
+```
+openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
+```
+
+macht aus dem Ordner **eine Datei**. Wer sie bekommt, legt sie so, wie sie ist, in den Ordner `campaigns` neben den Spielständen: Nichts wird entpackt. Dann steht sie in der Liste der Kampagnen.
+
+- **Erhöhe die Version** (`"version"` in `package`) bei jeder Datei, die du weitergibst, und ändere nie die `id`: Zwei Dateien mit einer `id` sind Versionen einer Kampagne.
+- **Eine `readme.txt` und eine `licence.txt`** neben `campaign.json` kommen mit in die Datei, für alle, die hineinsehen. Das Spiel liest sie nicht. Alles andere im Ordner bleibt draußen, und das Werkzeug nennt es.
+- **Die Prüfzahl** in der Liste ist die der Datei. Zwei Spieler mit derselben Zahl haben dieselbe Kampagne. Auch `openmoo2-tool campaign info my-campaign.omcampaign` zeigt sie.
+- **Dein Ordner bleibt deine Arbeit.** Ein Ordner hat eine andere Zahl als die Datei und kann sich jederzeit ändern. Wer deine Kampagne begonnen hat, spielt sie zu Ende, wie sie war, auch wenn du eine neuere weitergibst.
+- **Mit einem Skript** ([`modding/scripts.de.md`](modding/scripts.de.md)) wird der Spieler gefragt, bevor es zum ersten Mal läuft.
+- **Höchstens** 64 MiB, und alle Texte zusammen 4 MiB. `openmoo2-tool campaign check my-campaign.omcampaign` sagt, ob man eine Datei spielen kann, die du bekommen hast, und warum nicht.

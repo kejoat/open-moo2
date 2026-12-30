@@ -10,8 +10,12 @@
 
 #include "cli_common.hpp"
 #include "openmoo2/campaign/script.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/storage.hpp"
+#include "openmoo2/formats/zip.hpp"
+#include "openmoo2/package/archive.hpp"
 
 namespace openmoo2::cli {
 namespace {
@@ -49,6 +53,21 @@ Expected<fs::path, CommandResult> folder_of(const std::string& name, bool german
                          "campaign.json.txt?"))};
     }
     return folder;
+}
+
+// The same for a command that also takes a campaign as one file.
+Expected<fs::path, CommandResult> campaign_at(const std::string& name, bool german) {
+    const fs::path path = path_from_text(name);
+    std::error_code ec;
+    if (campaign::is_packed(path)) {
+        return path;
+    }
+    if (!fs::exists(path, ec)) {
+        return Unexpected{failure("file-not-found", std::format("{}: {}", name,
+                                                                german ? "keine solche Datei, kein solcher Ordner"
+                                                                       : "no such file or folder"))};
+    }
+    return folder_of(name, german);
 }
 
 // One line of a list of mistakes.
@@ -108,15 +127,15 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
     }
     const std::string_view language = args.has("--language") ? args.value("--language") : "en";
     if (args.positional.size() != 1 || (language != "en" && language != "de")) {
-        return usage_error("expected one campaign: campaign check FOLDER [--language en|de]");
+        return usage_error("expected one campaign: campaign check FILE|FOLDER [--language en|de]");
     }
     const bool german = language == "de";
     const std::string name{args.positional[0]};
-    const auto folder = folder_of(name, german);
-    if (!folder) {
-        return folder.error();
+    const auto path = campaign_at(name, german);
+    if (!path) {
+        return path.error();
     }
-    auto files = campaign::read_folder(*folder, german);
+    auto files = campaign::read_files(*path, german);
     if (!files) {
         return failure("bad-campaign", files.error());
     }
@@ -138,7 +157,8 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
                 {"title", (*package)->texts.find(c.title, language)},
                 {"stations", std::to_string(c.stations.size())},
                 {"warnings", std::to_string(found.size())},
-                {"sha256", (*package)->sha256}};
+                {"sha256", (*package)->sha256},
+                {"file_sha256", (*package)->files.file_sha256}};
     std::string warnings;
     for (const campaign::Problem& p : found) {
         out.text += told(p, german);
@@ -163,11 +183,183 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
                   text->size(), json_list(script.events), script.trials, script.cut_short, script.turns_left_out,
                   script.instructions);
     out.json_data = std::format(
-        "{{\"id\": {}, \"version\": {}, \"title\": {}, \"stations\": {}, \"sha256\": {}, \"script\": {}, "
-        "\"warnings\": [{}]}}",
+        "{{\"id\": {}, \"version\": {}, \"title\": {}, \"stations\": {}, \"sha256\": {}, \"file_sha256\": {}, "
+        "\"script\": {}, \"warnings\": [{}]}}",
         json_quote(c.id), json_quote(c.version), json_quote((*package)->texts.find(c.title, language)),
-        c.stations.size(), json_quote((*package)->sha256), of_script, warnings);
+        c.stations.size(), json_quote((*package)->sha256), json_quote((*package)->files.file_sha256), of_script,
+        warnings);
     return out;
+}
+
+// A list of texts for people: "a, b".
+std::string joined(const std::vector<std::string>& texts) {
+    std::string out;
+    for (const std::string& t : texts) {
+        out += (out.empty() ? "" : ", ") + t;
+    }
+    return out;
+}
+
+// The `campaign info` command: what stands on the outside of a campaign, for who got one or gives one away.
+CommandResult run_campaign_info(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {{"--language", true}};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    const std::string_view language = args.has("--language") ? args.value("--language") : "en";
+    if (args.positional.size() != 1 || (language != "en" && language != "de")) {
+        return usage_error("expected one campaign: campaign info FILE|FOLDER [--language en|de]");
+    }
+    const bool german = language == "de";
+    const std::string name{args.positional[0]};
+    const auto path = campaign_at(name, german);
+    if (!path) {
+        return path.error();
+    }
+    auto files = campaign::read_files(*path, german);
+    if (!files) {
+        return failure("bad-campaign", files.error());
+    }
+    const auto package = campaign::open_package(std::move(*files));
+    if (!package) {
+        return not_playable(name, package.error(), german);
+    }
+    const campaign::Campaign& c = (*package)->campaign;
+    const std::string title = (*package)->texts.find(c.title, language);
+    const std::string summary = c.summary.empty() ? std::string{} : (*package)->texts.find(c.summary, language);
+    std::vector<std::string> authors;
+    for (const campaign::Author& a : c.authors) {
+        authors.push_back(a.role.empty() ? a.name : std::format("{} ({})", a.name, a.role));
+    }
+    const auto maps = std::ranges::count(c.stations, campaign::StationKind::map, &campaign::Station::kind);
+    const std::string* const script = campaign::script_of(**package);
+    std::string list;
+    for (const auto& [file, text] : (*package)->files.files) {
+        list +=
+            std::format("{}{{\"name\": {}, \"bytes\": {}}}", list.empty() ? "" : ", ", json_quote(file), text.size());
+    }
+    CommandResult out;
+    out.data = {{"id", c.id},
+                {"version", c.version},
+                {"title", title},
+                {"summary", summary},
+                {"authors", joined(authors)},
+                {"licence", c.licence},
+                {"languages", joined(c.languages)},
+                {"maps", std::to_string(maps)},
+                {"stations", std::to_string(c.stations.size())},
+                {"script_bytes", std::to_string(script == nullptr ? 0 : script->size())},
+                {"files", std::to_string((*package)->files.files.size())},
+                {"sha256", (*package)->sha256},
+                {"file_sha256", (*package)->files.file_sha256}};
+    if ((*package)->files.file_sha256.empty()) {
+        out.text =
+            german ? "Ein Ordner, der sich jederzeit ändern kann: Erst eine Datei hat eine Prüfzahl (campaign pack).\n"
+                   : "A folder, which may change at any time: only one file has a check number (campaign pack).\n";
+    }
+    out.json_data = std::format(
+        "{{\"id\": {}, \"version\": {}, \"title\": {}, \"summary\": {}, \"authors\": {}, \"licence\": {}, "
+        "\"languages\": {}, \"maps\": {}, \"stations\": {}, \"script_bytes\": {}, \"files\": [{}], \"sha256\": {}, "
+        "\"file_sha256\": {}}}",
+        json_quote(c.id), json_quote(c.version), json_quote(title), json_quote(summary), json_list(authors),
+        json_quote(c.licence), json_list(c.languages), maps, c.stations.size(), script == nullptr ? 0 : script->size(),
+        list, json_quote((*package)->sha256), json_quote((*package)->files.file_sha256));
+    return out;
+}
+
+// The `campaign pack` command: the folder of an author as the one file he gives away.
+CommandResult run_campaign_pack(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {{"--force", false}, {"--language", true}};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    const std::string_view ending = campaign::campaign_format().ending;
+    const std::string_view language = args.has("--language") ? args.value("--language") : "en";
+    if (args.positional.size() != 2 || !args.positional[1].ends_with(ending) ||
+        (language != "en" && language != "de")) {
+        return usage_error(std::format(
+            "expected a folder and a file: campaign pack FOLDER NAME{} [--force] [--language en|de]", ending));
+    }
+    const bool german = language == "de";
+    const Language spoken = german ? Language::german : Language::english;
+    const std::string name{args.positional[0]}, target{args.positional[1]};
+    const auto folder = folder_of(name, german);
+    if (!folder) {
+        return folder.error();
+    }
+    auto read = campaign::read_folder(*folder, german);
+    if (!read) {
+        return failure("bad-campaign", read.error());
+    }
+    const auto package = campaign::open_package(std::move(*read));
+    if (!package) {
+        return not_playable(name, package.error(), german);
+    }
+    const campaign::ScriptReport script = campaign::try_script(**package);
+    std::vector<campaign::Problem> found = (*package)->warnings;
+    found.insert(found.end(), script.problems.begin(), script.problems.end());
+    if (std::ranges::any_of(found, [](const campaign::Problem& p) { return !p.warning; })) {
+        return not_playable(name, std::move(found), german);
+    }
+    const fs::path out = path_from_text(target);
+    std::error_code ec;
+    if (fs::exists(out, ec) && !args.has("--force")) {
+        return failure("output-exists", std::format("{} {}", target,
+                                                    german ? "gibt es schon (--force ersetzt sie)"
+                                                           : "exists already (--force replaces it)"));
+    }
+    // What goes in is what the format has a place for: the campaign's own files, a readme and a licence.
+    const auto archive = package::Archive::open(campaign::campaign_format(), *folder);
+    if (!archive) {
+        return failure("bad-campaign", archive.error().sentence(spoken));
+    }
+    std::vector<std::string> texts;
+    std::vector<formats::ZipFile> files;
+    texts.reserve((*archive)->files().size());  // `files` points into it
+    for (const package::PackedFile& f : (*archive)->files()) {
+        auto text = (*archive)->read(f.name);
+        if (!text) {
+            return failure("bad-campaign", text.error().sentence(spoken));
+        }
+        texts.push_back(std::move(*text));
+        files.push_back({.name = f.name, .bytes = bytes_of(texts.back())});
+    }
+    const std::vector<std::uint8_t> bytes = formats::write_stored_zip(files);
+    // What was made is read like any stranger's file, and must be the campaign that was checked.
+    const auto again = package::Archive::read_bytes(campaign::campaign_format(), bytes, target);
+    if (!again) {
+        return failure("bad-campaign", again.error().sentence(spoken));
+    }
+    auto back = campaign::files_of(**again, german);
+    if (!back) {
+        return failure("bad-campaign", back.error());
+    }
+    const auto opened = campaign::open_package(std::move(*back));
+    if (!opened) {
+        return not_playable(target, opened.error(), german);
+    }
+    if ((*opened)->sha256 != (*package)->sha256) {
+        return failure("changed", german ? "Der Ordner hat sich beim Packen geändert. Versuch es noch einmal."
+                                         : "the folder has changed while it was packed; try again");
+    }
+    if (const auto problem = replace_file(out, bytes)) {
+        return failure("io", std::format("{}: {}", target, file_problem_text(*problem, bytes.size())));
+    }
+    CommandResult r;
+    r.data = {{"file", content::to_utf8(out.filename())},
+              {"files", std::to_string(files.size())},
+              {"bytes", std::to_string(bytes.size())},
+              {"sha256", (*opened)->sha256},
+              {"file_sha256", (*again)->sha256()}};
+    for (const campaign::Problem& p : found) {
+        r.text += told(p, german);
+    }
+    for (const std::string& left : (*archive)->passed_over()) {
+        r.text += std::format("{}: {}\n", german ? "nicht eingepackt" : "not packed", left);
+    }
+    return r;
 }
 
 // The `campaign format` command.
@@ -250,13 +442,33 @@ void register_campaign_commands(Tool& tool) {
     tool.add({.area = "campaign",
               .action = "check",
               .summary = "whether the game can play a campaign, and every mistake with file and line",
-              .usage = "FOLDER [--language en|de]",
+              .usage = "FILE|FOLDER [--language en|de]",
               .examples =
                   "  openmoo2-tool campaign check my-campaign\n"
+                  "  openmoo2-tool campaign check my-campaign.omcampaign\n"
                   "  openmoo2-tool campaign check my-campaign --language de\n"
                   "Reads only and changes nothing. Ends with 1 when there is a mistake; with warnings alone the\n"
                   "campaign can be played.\n",
               .run = run_campaign_check});
+    tool.add({.area = "campaign",
+              .action = "info",
+              .summary = "what a campaign is: title, authors, licence, languages, maps, files and check numbers",
+              .usage = "FILE|FOLDER [--language en|de]",
+              .examples =
+                  "  openmoo2-tool campaign info my-campaign.omcampaign\n"
+                  "  openmoo2-tool --json campaign info my-campaign\n"
+                  "Reads only. file_sha256 is the SHA-256 of the file as it lies on the disk, sha256 that of the\n"
+                  "texts the game reads out of it: a folder has only the second one.\n",
+              .run = run_campaign_info});
+    tool.add({.area = "campaign",
+              .action = "pack",
+              .summary = "the folder of a campaign as one .omcampaign file, once it can be played",
+              .usage = "FOLDER FILE.omcampaign [--force] [--language en|de]",
+              .examples =
+                  "  openmoo2-tool campaign pack my-campaign my-campaign.omcampaign\n"
+                  "Into the file go campaign.json, the texts, the script, and readme.txt and licence.txt when they\n"
+                  "are there. The same folder always gives the same file and the same check number.\n",
+              .run = run_campaign_pack});
     tool.add({.area = "campaign",
               .action = "format",
               .summary = "write the files of a campaign tidily, without changing what they say",

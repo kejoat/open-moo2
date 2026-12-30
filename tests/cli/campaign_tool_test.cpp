@@ -203,6 +203,68 @@ TEST_CASE("campaign check: the script is tried, its mistakes are told with file 
     CHECK(has(lost.err, "warning: main.lua: The file main.lua is not used."));
 }
 
+TEST_CASE("campaign pack: a folder becomes one file that check and info read (#465)", "[cli]") {
+    const fs::path root = test::unique_root("campaign-pack"), folder = root / "mine", file = root / "mine.omcampaign";
+    fs::create_directories(folder / "text");
+    const auto write = [&](const std::string& name, const std::string& text) {
+        std::ofstream(folder / name, std::ios::binary | std::ios::trunc) << text;
+    };
+    for (const auto& [name, text] : test::small_files().files) {
+        write(name, text);
+    }
+    write("readme.txt", "Have fun.");
+    write("notes.odt", "mine alone");
+    const std::string from = folder.generic_string(), to = file.generic_string();
+    CHECK(run({"campaign", "pack", from}).code == 2);
+    CHECK(run({"campaign", "pack", from, (root / "mine.zip").generic_string()}).code == 2);
+    const Run packed = run({"--json", "campaign", "pack", from, to});
+    INFO(packed.out << packed.err);
+    REQUIRE(packed.code == 0);
+    CHECK(has(packed.out, "\"files\": \"3\""));
+    const auto read_back = campaign::read_files(file);
+    REQUIRE(read_back.has_value());
+    CHECK(read_back->files == campaign::read_folder(folder)->files);
+    CHECK(has(packed.out, read_back->file_sha256));
+    CHECK(has(run({"campaign", "pack", from, to, "--force"}).out, "not packed: notes.odt"));
+
+    // The same folder gives the same file; an existing one stays without --force.
+    const Run there = run({"campaign", "pack", from, to});
+    CHECK(there.code == 1);
+    CHECK(has(there.err, "exists already"));
+    CHECK(campaign::read_files(file)->file_sha256 == read_back->file_sha256);
+
+    const Run check = run({"campaign", "check", to});
+    INFO(check.out << check.err);
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "The campaign can be played."));
+    const Run info = run({"--json", "campaign", "info", to});
+    CHECK(info.code == 0);
+    for (const std::string& part :
+         {std::string{"\"id\": \"test.small\""}, std::string{"\"title\": \"Small\""}, std::string{"\"maps\": 1"},
+          std::string{"\"authors\": [\"A\"]"}, "\"file_sha256\": \"" + read_back->file_sha256 + "\""}) {
+        INFO(info.out);
+        CHECK(has(info.out, part));
+    }
+    CHECK(has(run({"campaign", "info", from}).out, "A folder, which may change at any time"));
+    CHECK(has(run({"campaign", "info", from, "--language", "de"}).out, "Ein Ordner"));
+
+    // One with a mistake is not packed, and a file that is no campaign says so.
+    write("campaign.json", test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"heaven\""));
+    const Run broken = run({"campaign", "pack", from, (root / "broken.omcampaign").generic_string()});
+    CHECK(broken.code == 1);
+    CHECK(has(broken.err, "heaven"));
+    CHECK_FALSE(fs::exists(root / "broken.omcampaign"));
+    std::ofstream(root / "page.omcampaign", std::ios::binary) << "<html>";
+    for (const char* action : {"check", "info"}) {
+        const Run page = run({"campaign", action, (root / "page.omcampaign").generic_string()});
+        CHECK(page.code == 1);
+        CHECK(has(page.err, "cannot be read"));
+        const Run nothing = run({"campaign", action, (root / "nothing.omcampaign").generic_string()});
+        CHECK(nothing.code == 1);
+        CHECK(has(nothing.err, "no such file or folder"));
+    }
+}
+
 TEST_CASE("campaign numbers: the kinds are listed without game data, the names need it (#1750)", "[cli]") {
     const Run kinds = run({"campaign", "numbers"});
     CHECK(kinds.code == 0);

@@ -100,6 +100,20 @@ TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
     REQUIRE(number_read.has_value());
     CHECK(number_read->campaign_run == again.campaign_run);
     CHECK(serialize_remake_save(*number_read, "c.omsave").value() == *numbered);
+    // The number of the file it was started from (#465) stands before it, in a critical part of its own, too.
+    RemakeSave packed = save;
+    packed.campaign_run.push_back("file " + std::string(64, 'c'));
+    const auto one = serialize_remake_save(packed, "c.omsave");
+    packed.campaign_run.emplace_back("again 3");
+    const auto both = serialize_remake_save(packed, "c.omsave");
+    REQUIRE((one.has_value() && both.has_value()));
+    CHECK_FALSE(has_tag(*bytes, "FILE"));
+    CHECK(has_tag(*one, "FILE"));
+    CHECK_FALSE(has_tag(*one, "station first 2\nfile"));
+    const auto both_read = parse_remake_save(*both, "c.omsave");
+    REQUIRE(both_read.has_value());
+    CHECK(both_read->campaign_run == packed.campaign_run);
+    CHECK(serialize_remake_save(*both_read, "c.omsave").value() == *both);
     // A strange run of this line alone is still a file that can be read.
     again.campaign_run = {"again 3"};
     const auto alone = serialize_remake_save(again, "c.omsave");
