@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q158",
+			"when": "later",
+			"issue": 2525,
+			"title": "Campaign: does a leader stay on the ship when both come along into the next map?",
+			"asked": "2026-12-30",
+			"about": "In a campaign the author can let things come along from one map to the next. Money, technologies and leaders do so from batch 163 on; ships are planned next. A ship's officer may serve on one of the ships that come along. Today officers arrive without their ship and wait in the list of leaders. The question is only what happens when the officer and the ship both come. It is not urgent: the work on it begins after batch 164.",
+			"options": [
+				{ "key": "A", "name": "They stay together", "means": "The officer arrives on the ship they served on, and its bonus counts from the first turn. An officer whose ship does not come waits in the list of leaders." },
+				{ "key": "B", "name": "The officer always arrives without a ship", "means": "All officers wait in the list of leaders at the start of the map, and the player gives each of them a ship again." }
+			],
+			"recommend": "A",
+			"why": "It is what a player expects of a crew that goes on together, and it saves clicks at the start of every map. The player can still move the officer."
+		},
+		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
