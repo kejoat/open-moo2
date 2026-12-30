@@ -1025,7 +1025,7 @@ Transition ChartScreen::press(int id) {
             }
             return Transition::stay();
         case kListAll:
-            place_->check.from = EditorPage::chart;
+            open_check(*desk_, EditorPage::chart);
             return change_screen(EditorPage::check);
         case kOverview:
             // Everything at once, and back to the cards that can be read.

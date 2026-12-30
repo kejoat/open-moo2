@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <functional>
+#include <set>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -12,6 +14,7 @@
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "own_text.hpp"
 
 namespace openmoo2::editor {
 
@@ -171,30 +174,64 @@ Path place_of(const Document& document, const Chart& chart, const std::vector<Na
     return file != nullptr && *file == kMain ? f.at : Path{};
 }
 
-// Whether the chart or the guide has told this mistake already, in better words: the reader says that a way is missing,
-// too, and that a map cannot be won. Everything else at the same station is a mistake of its own.
-bool told_before(const std::vector<Point>& points, const Chart& chart, const Finding& f, const std::string& station) {
-    constexpr std::array kSame{Fault::no_such_station, Fault::victory_leads_nowhere, Fault::result_leads_nowhere,
-                               Fault::no_way_fits,     Fault::nothing_wins,          Fault::star_name,
-                               Fault::star_taken};
-    // Asked for here: MSVC gives a lambda a copy of its own of the list, and the iterators of two lists do not compare.
-    const bool same = std::ranges::find(kSame, f.problem.fault) != kSame.end();
-    // "There are 0 of them": the list of the ways itself.
-    const auto* last = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.back());
-    const bool empty_list = f.problem.fault == Fault::list_length && last != nullptr && *last == "links";
-    const auto inside = [&](const Path& at) {
-        return !at.empty() && f.at.size() >= at.size() && std::equal(at.begin(), at.end(), f.at.begin());
+// What the chart and the guide have told already, in better words than the reader's. Everything else is a mistake of
+// its own, also at the same station.
+struct Told {
+    bool start = false;                                     // the story has no beginning
+    std::vector<WayRef> ways{};                             // that lead nowhere
+    std::set<std::string, std::less<>> no_victory{};        // maps nobody can win
+    std::set<std::pair<std::string, std::string>> names{};  // map and place: the name does not fit
+    std::set<std::pair<std::string, std::string>> stars{};  // map and place: another one has this star
+};
+
+// Whether a sentence of the reader says that this member is missing.
+bool misses(const campaign::Problem& p, std::string_view member) {
+    return p.fault == Fault::none && (p.text.ends_with(std::format("needs \"{}\"", member)) ||
+                                      p.text.starts_with(std::format("\"{}\" is missing", member)));
+}
+
+bool told_before(const Told& told, const Chart& chart, const Finding& f, const std::string& station,
+                 std::string_view words_file) {
+    const campaign::Problem& p = f.problem;
+    // Whether a way was told that is of this station and fits.
+    const auto way = [&](const auto& fits) {
+        return std::ranges::any_of(told.ways, [&](const WayRef& ref) {
+            const ChartWay* w = ref.station == station ? find_way(chart, ref) : nullptr;
+            return w != nullptr && fits(*w);
+        });
     };
-    constexpr std::size_t kNode = 3;  // campaign.json, nodes, its number
-    return std::ranges::any_of(points, [&](const Point& p) {
-        const bool begin = p.repair == Point::Repair::begin;
-        if (p.kind != Advice::Kind::stop || (begin ? std::string{} : p.station) != station) {
-            return false;
+    const auto around = [&](const ChartWay& w) {  // the mistake lies in this way
+        return !w.at.empty() && f.at.size() >= w.at.size() && std::equal(w.at.begin(), w.at.end(), f.at.begin());
+    };
+    const auto not_there = [](const ChartWay& w) { return w.at.empty(); };
+    const auto place = [&](std::size_t value) {
+        return std::pair{station, value < p.values.size() ? p.values[value] : std::string{}};
+    };
+    switch (p.fault) {
+        case Fault::none:
+            return (misses(p, "start") && told.start) || (misses(p, "links") && way(not_there)) ||
+                   (misses(p, "to") && way(around));
+        case Fault::list_length: {  // "There are 0 of them": the list of the ways itself
+            const auto* last = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.back());
+            return last != nullptr && *last == "links" && way(not_there);
         }
-        const ChartWay* way = p.way ? find_way(chart, *p.way) : nullptr;
-        return same || (f.problem.fault == Fault::none && f.at.size() <= (begin ? std::size_t{2} : kNode)) ||
-               (way != nullptr && (inside(way->at) || (way->at.empty() && empty_list)));
-    });
+        case Fault::no_such_station:
+            return station.empty() ? told.start : way(around);
+        case Fault::victory_leads_nowhere:
+            return way([](const ChartWay& w) { return w.kind == WayKind::won; });
+        case Fault::result_leads_nowhere:
+            return way([](const ChartWay& w) { return w.kind == WayKind::result; });
+        case Fault::no_way_fits:
+            return way([](const ChartWay&) { return true; });
+        case Fault::nothing_wins:
+            return told.no_victory.contains(station);
+        case Fault::star_name:  // the guide knows the words of the main language only
+            return p.file == words_file && told.names.contains(place(1));
+        case Fault::star_taken:
+            return told.stars.contains(place(0)) || told.stars.contains(place(2));
+        default:
+            return false;
+    }
 }
 
 // ---- other languages ----
@@ -334,6 +371,14 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         }
     }
     const std::vector<NamedText> texts = named_texts(document);
+    const std::string words_file = words_file_of(document);
+    Told told;
+    for (const Point& p : out) {
+        told.start = told.start || p.repair == Point::Repair::begin;
+        if (p.way && !p.way->station.empty()) {
+            told.ways.push_back(*p.way);
+        }
+    }
     for (const Plan& plan : plans) {
         const GalaxyFacts* galaxy = known(plan);
         const bool several = chart.maps > 1;
@@ -353,31 +398,39 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .plan = std::move(again),
                            .where = in_node(chart, plan.map, {std::string{"galaxy"}})});
         }
-        Advice advice = galaxy != nullptr && !plan.title.empty() ? advice_for(plan, *galaxy) : Advice{};
-        if (advice.kind == Advice::Kind::fine) {
-            continue;
+        for (Advice& advice : galaxy != nullptr ? all_advice(plan, *galaxy) : std::vector<Advice>{}) {
+            using About = Advice::About;
+            if (advice.about == About::title) {
+                continue;  // the reader says it of every text
+            }
+            // The place of a goal; when the name of its star is what is wrong, the place with that name.
+            const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);
+            const std::string star = task != plan.tasks.end() ? task->place : std::string{};
+            Path where = advice.about == About::star_name ? in_list(document, chart, plan.map, "places", star)
+                                                          : in_list(document, chart, plan.map, "goals", advice.task);
+            if (advice.about == About::victory) {
+                told.no_victory.insert(plan.map);
+            } else if (advice.about == About::star_name) {
+                told.names.emplace(plan.map, star);
+            } else if (advice.about == About::star) {
+                told.stars.emplace(plan.map, star);
+            }
+            out.push_back({.kind = advice.kind,
+                           .text = {on_map(advice.text.en), on_map(advice.text.de)},
+                           .station = plan.map,
+                           .repair = advice.repaired ? Point::Repair::plan : Point::Repair::none,
+                           .button = std::move(advice.button),
+                           .plan = std::move(advice.repaired),
+                           .task = std::move(advice.task),
+                           .where = std::move(where)});
         }
-        // A goal; when the name of its star is what is wrong, the place with that name.
-        const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);
-        const bool unnamed = task != plan.tasks.end() && task->card == Card::settle &&
-                             !campaign::star_name_fault(trimmed(task->name)).empty();
-        Path where = unnamed ? in_list(document, chart, plan.map, "places", task->place)
-                             : in_list(document, chart, plan.map, "goals", advice.task);
-        out.push_back({.kind = advice.kind,
-                       .text = {on_map(advice.text.en), on_map(advice.text.de)},
-                       .station = plan.map,
-                       .repair = advice.repaired ? Point::Repair::plan : Point::Repair::none,
-                       .button = std::move(advice.button),
-                       .plan = std::move(advice.repaired),
-                       .task = std::move(advice.task),
-                       .where = std::move(where)});
     }
-    const std::vector<Point> before = out;  // what the chart and the guide have said
     for (const Finding& f : found) {
         const std::string station = station_of(document, f);
-        const bool blank = only_blank(f.problem);
+        // The repair of the guide is one for the words of the main language.
+        const bool blank = only_blank(f.problem) && f.problem.file == words_file;
         if (f.problem.fault == Fault::never_reached || f.problem.fault == Fault::translation_missing ||
-            (blank && station == naming) || (!f.problem.warning && told_before(before, chart, f, station))) {
+            (blank && station == naming) || (!f.problem.warning && told_before(told, chart, f, station, words_file))) {
             continue;
         }
         Path where = place_of(document, chart, texts, f);

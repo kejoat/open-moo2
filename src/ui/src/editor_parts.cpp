@@ -28,6 +28,35 @@ bool can_show(const editor::Work& work, const editor::Target& target) {
     return target.where != Where::file && (of_campaign || work.chart().find(target.station) != nullptr);
 }
 
+void open_check(EditorDesk& desk, EditorPage from) {
+    EditorPlace& place = desk.place;
+    CheckPlace& check = place.check;
+    check.from = from;
+    check.from_chart = place.from_chart;
+    check.after_victory = place.after_victory;
+    check.guide = place.guide;
+    check.view = place.view;
+    check.rules = place.rules;
+    check.map = desk.work->has_map() ? desk.work->plan().map : std::string{};
+}
+
+void leave_check(EditorDesk& desk) {
+    EditorPlace& place = desk.place;
+    const CheckPlace& check = place.check;
+    place.from_chart = check.from_chart;
+    place.after_victory = check.after_victory;
+    place.guide = check.guide;
+    place.view = check.view;
+    place.rules = check.rules;
+    // A repair may have taken the open field away: the chosen goal or event stays, its fields begin anew.
+    place.rules.line.clear();
+    place.rules.part.clear();
+    place.rules.member.clear();
+    if (!check.map.empty()) {
+        (void)desk.work->show_map(check.map);
+    }
+}
+
 EditorPage aim_at(EditorDesk& desk, const editor::Target& target) {
     EditorPlace& place = desk.place;
     place.aim = target;

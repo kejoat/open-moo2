@@ -269,6 +269,7 @@ std::string CheckScreen::status() const {
 // ---- going round ----------------------------------------------------------------------------------------------------
 
 void CheckScreen::choose(std::size_t row) {
+    tell({});  // what was said was about another line, and its buttons stand there
     place_->check.row = row;
     show_row();
 }
@@ -446,6 +447,7 @@ Transition CheckScreen::press(int id) {
         case kBack: {
             // The page it was opened from may not know this campaign any more.
             const EditorPage from = place_->check.from;
+            leave_check(*desk_);
             const bool map = from == EditorPage::rules && work().chart().find(place_->rules.station) != nullptr;
             const bool console = from == EditorPage::console && work().has_map();
             return change_screen(map || console ? from : EditorPage::chart);
@@ -659,10 +661,34 @@ Transition CheckScreen::tick() {
         desk_->work->look_outside();
     }
     // What the guide knows about a map needs its galaxy: the list fills up while nobody does anything.
-    if (ticks_ % kLookAheadTicks == 0 && !held_ && desk_->work->look_at_next_map()) {
-        keep_in_sight();
+    if (ticks_ % kLookAheadTicks == 0 && !held_) {
+        look_ahead();
     }
     return Transition::stay();
+}
+
+// What is new stands in front of what the reader says: the chosen line stays the same mistake, at the same height.
+void CheckScreen::look_ahead() {
+    const std::vector<Point>& before = work().points();
+    const std::size_t row = chosen();
+    const bool any = !before.empty();
+    const std::string station = any ? before[row].station : std::string{}, text = any ? before[row].text.en : station;
+    const editor::Path where = any ? before[row].where : editor::Path{};
+    const std::optional<editor::WayRef> way = any ? before[row].way : std::nullopt;
+    if (!desk_->work->look_at_next_map()) {
+        return;
+    }
+    const std::vector<Point>& now = work().points();
+    const auto same = std::ranges::find_if(now, [&](const Point& p) {
+        return p.station == station && p.text.en == text && p.where == where && p.way == way;
+    });
+    if (any && same != now.end()) {
+        const auto to = static_cast<std::size_t>(same - now.begin());
+        std::size_t& first = place_->check.first;
+        first = to >= row ? first + (to - row) : first - std::min(first, row - to);
+        place_->check.row = to;
+    }
+    keep_in_sight();
 }
 
 ClickSound CheckScreen::click_sound(render::Point at) const {

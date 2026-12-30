@@ -572,19 +572,21 @@ Task stepped(const Task& t, FieldKind field, int by, bool large, const Plan& pla
     return out;
 }
 
-Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
+std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
+    std::vector<Advice> out;
     const auto changed = [&](const Task& task) {
-        Plan out = plan;
-        *std::ranges::find(out.tasks, task.id, &Task::id) = task;
-        return out;
+        Plan to = plan;
+        *std::ranges::find(to.tasks, task.id, &Task::id) = task;
+        return to;
     };
     if (plan.title.empty()) {
         Plan named = plan;
         named.title = own_title(plan.language);
-        return {.kind = Advice::Kind::stop,
-                .text = {"Your campaign has no name yet.", "Deine Kampagne hat noch keinen Namen."},
-                .repaired = std::move(named),
-                .button = {"Name it", "Benennen"}};
+        out.push_back({.kind = Advice::Kind::stop,
+                       .text = {"Your campaign has no name yet.", "Deine Kampagne hat noch keinen Namen."},
+                       .repaired = std::move(named),
+                       .button = {"Name it", "Benennen"},
+                       .about = Advice::About::title});
     }
     // The map needs a goal in any case; it need not be one that must be reached when an event can win the map.
     if (plan.tasks.empty() || (!plan.other_victory && std::ranges::none_of(plan.tasks, &Task::must))) {
@@ -595,30 +597,35 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
         } else if (auto task = new_task(Card::hold, plan, galaxy, plan.language == "de")) {
             won.tasks.push_back(std::move(*task));
         }
-        return {.kind = Advice::Kind::stop,
-                .text = {"Nobody can win this map yet: it needs something the player must do.",
-                         "Diese Karte kann noch niemand gewinnen: Es fehlt etwas, das der Spieler tun muss."},
-                .repaired = std::move(won),
-                .button = {"Add it", "Ergänzen"}};
+        out.push_back({.kind = Advice::Kind::stop,
+                       .text = {"Nobody can win this map yet: it needs something the player must do.",
+                                "Diese Karte kann noch niemand gewinnen: Es fehlt etwas, das der Spieler tun muss."},
+                       .repaired = std::move(won),
+                       .button = {"Add it", "Ergänzen"},
+                       .about = Advice::About::victory});
     }
     const Neighbourhood near = look_around(galaxy);
-    for (const Task& t : plan.tasks) {
+    for (std::size_t number = 0; number < plan.tasks.size(); ++number) {
+        const Task& t = plan.tasks[number];
         if (t.card == Card::settle) {
             if (const std::string fault = campaign::star_name_fault(trimmed(t.name)); !fault.empty()) {
                 Task named = t;
                 named.name = pick(plan.language == "de", kPlaceNames[0].en, kPlaceNames[0].de);
-                return {.kind = Advice::Kind::stop,
-                        .text = {std::format("A star needs a name of 1 to {} letters.", campaign::kStarNameLetters),
-                                 std::format("Ein Stern braucht einen Namen mit 1 bis {} Buchstaben.",
-                                             campaign::kStarNameLetters)},
-                        .repaired = changed(named),
-                        .button = {"Name it", "Benennen"},
-                        .task = t.id};
+                out.push_back(
+                    {.kind = Advice::Kind::stop,
+                     .text = {std::format("A star needs a name of 1 to {} letters.", campaign::kStarNameLetters),
+                              std::format("Ein Stern braucht einen Namen mit 1 bis {} Buchstaben.",
+                                          campaign::kStarNameLetters)},
+                     .repaired = changed(named),
+                     .button = {"Name it", "Benennen"},
+                     .task = t.id,
+                     .about = Advice::About::star_name});
             }
-            // Two goals may be about one place, but two places cannot have one star. A home can be conquered.
+            // Two goals may be about one place, but two places cannot have one star. A home can be conquered. Of two
+            // goals the first is told: once it has moved, the other one is right.
             const bool twice =
                 std::ranges::any_of(
-                    plan.tasks,
+                    plan.tasks.begin() + static_cast<std::ptrdiff_t>(number), plan.tasks.end(),
                     [&](const Task& o) { return o.card == Card::settle && o.place != t.place && o.star == t.star; }) ||
                 std::ranges::find(plan.places, t.star, &Site::star) != plan.places.end();
             const bool home = t.star >= 0 && static_cast<std::size_t>(t.star) < galaxy.stars.size() &&
@@ -626,29 +633,33 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
             if (twice || (!home && !free_to_settle(galaxy, t.star))) {
                 Task moved = t;
                 moved.star = fitting_star(galaxy, taken_stars(plan, t.id));
-                return {.kind = Advice::Kind::stop,
-                        .text = twice
-                                    ? Words{"One star has two names here. Choose another one for this goal.",
-                                            "Ein Stern hat hier zwei Namen. Wähle für dieses Ziel einen anderen."}
-                                    : Words{std::format("\"{}\" cannot be settled. Choose another star.", t.name),
-                                            std::format("\"{}\" lässt sich nicht besiedeln. Wähle einen anderen Stern.",
-                                                        t.name)},
-                        .repaired = moved.star >= 0 ? std::optional{changed(moved)} : std::nullopt,
-                        .button = {"Move it", "Verlegen"},
-                        .task = t.id};
+                out.push_back(
+                    {.kind = Advice::Kind::stop,
+                     .text = twice ? Words{"One star has two names here. Choose another one for this goal.",
+                                           "Ein Stern hat hier zwei Namen. Wähle für dieses Ziel einen anderen."}
+                                   : Words{std::format("\"{}\" cannot be settled. Choose another star.", t.name),
+                                           std::format("\"{}\" lässt sich nicht besiedeln. Wähle einen anderen Stern.",
+                                                       t.name)},
+                     .repaired = moved.star >= 0 ? std::optional{changed(moved)} : std::nullopt,
+                     .button = {"Move it", "Verlegen"},
+                     .task = t.id,
+                     .about = Advice::About::star});
+                continue;  // how long the way there takes is another matter on another star
             }
         }
         if (t.card == Card::hold && t.count > near.systems) {
             Task less = t;
             less.count = std::min(fitting_systems(galaxy), std::max(near.systems, 1));
-            return {.kind = Advice::Kind::look,
-                    .text = {std::format("Systems you can settle in this galaxy: {}. The goal asks for {}.",
-                                         near.systems, t.count),
-                             std::format("Besiedelbare Systeme in dieser Galaxie: {}. Das Ziel verlangt {}.",
-                                         near.systems, t.count)},
-                    .repaired = changed(less),
-                    .button = {std::format("Take {}", less.count), std::format("{} nehmen", less.count)},
-                    .task = t.id};
+            out.push_back({.kind = Advice::Kind::look,
+                           .text = {std::format("Systems you can settle in this galaxy: {}. The goal asks for {}.",
+                                                near.systems, t.count),
+                                    std::format("Besiedelbare Systeme in dieser Galaxie: {}. Das Ziel verlangt {}.",
+                                                near.systems, t.count)},
+                           .repaired = changed(less),
+                           .button = {std::format("Take {}", less.count), std::format("{} nehmen", less.count)},
+                           .task = t.id,
+                           .about = Advice::About::goal});
+            continue;  // with fewer systems the time is another one, too
         }
         if (t.card == Card::ally) {
             const auto rival =
@@ -664,29 +675,41 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
                         break;
                     }
                 }
-                return {.kind = Advice::Kind::look,
-                        .text = {"These two races sign no treaties with each other except peace.",
-                                 "Diese beiden Völker schließen keine Verträge miteinander, nur Frieden."},
-                        .repaired = changed(other),
-                        .button = other.card == Card::ally ? Words{"Another one", "Ein anderer"}
-                                                           : Words{"Destroy it", "Vernichten"},
-                        .task = t.id};
+                out.push_back({.kind = Advice::Kind::look,
+                               .text = {"These two races sign no treaties with each other except peace.",
+                                        "Diese beiden Völker schließen keine Verträge miteinander, nur Frieden."},
+                               .repaired = changed(other),
+                               .button = other.card == Card::ally ? Words{"Another one", "Ein anderer"}
+                                                                  : Words{"Destroy it", "Vernichten"},
+                               .task = t.id,
+                               .about = Advice::About::goal});
+                continue;
             }
         }
         if (const int least = least_turns(t, galaxy); t.until > 0 && t.until < least) {
             Task later = t;
             later.until = std::max(fitting_until(t, galaxy), least);
-            return {
-                .kind = Advice::Kind::look,
-                .text = {std::format("That takes {} turns at least, but the time ends with turn {}.", least, t.until),
-                         std::format("Das dauert mindestens {} Spielzüge, die Zeit endet aber mit {}.", least,
-                                     t.until)},
-                .repaired = changed(later),
-                .button = {std::format("Turn {}", later.until), std::format("Spielzug {}", later.until)},
-                .task = t.id};
+            out.push_back(
+                {.kind = Advice::Kind::look,
+                 .text = {std::format("That takes {} turns at least, but the time ends with turn {}.", least, t.until),
+                          std::format("Das dauert mindestens {} Spielzüge, die Zeit endet aber mit {}.", least,
+                                      t.until)},
+                 .repaired = changed(later),
+                 .button = {std::format("Turn {}", later.until), std::format("Spielzug {}", later.until)},
+                 .task = t.id,
+                 .about = Advice::About::goal});
         }
     }
-    return {.kind = Advice::Kind::fine, .text = {"No mistake found.", "Kein Fehler gefunden."}};
+    return out;
+}
+
+Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
+    std::vector<Advice> all = all_advice(plan, galaxy);
+    if (all.empty()) {
+        return {.kind = Advice::Kind::fine, .text = {"No mistake found.", "Kein Fehler gefunden."}};
+    }
+    const auto stop = std::ranges::find(all, Advice::Kind::stop, &Advice::kind);
+    return std::move(stop != all.end() ? *stop : all.front());
 }
 
 }  // namespace openmoo2::editor

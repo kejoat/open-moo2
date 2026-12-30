@@ -57,6 +57,9 @@ struct TypedField {
 
 // Whether a page can go there; everything else is changed in a file.
 [[nodiscard]] bool can_show(const editor::Work& work, const editor::Target& target);
+// The list of mistakes and gaps is opened from this page, and left again to it.
+void open_check(EditorDesk& desk, EditorPage from);
+void leave_check(EditorDesk& desk);
 // Makes the desk ready for the page that shows the target, and says which one that is.
 [[nodiscard]] EditorPage aim_at(EditorDesk& desk, const editor::Target& target);
 // "That is changed in the file text/de.json, line 12."

@@ -120,6 +120,12 @@ struct RulesPlace {
 struct CheckPlace {
     EditorPage from = EditorPage::chart;  // the page it was opened from
     std::size_t row = 0, first = 0;       // the chosen one, and the first in sight
+    // That page as it was: SHOW ME leads to other maps and other pages, and BACK brings all of it back.
+    bool from_chart = false, after_victory = false;
+    EditorPage guide = EditorPage::tasks;
+    ConsoleView view = ConsoleView::goals;
+    RulesPlace rules{};
+    std::string map{};  // the map the pages of the guide were about
 };
 
 // Where the author is. It outlives the screen, so a test game comes back to the same page and the same letter.

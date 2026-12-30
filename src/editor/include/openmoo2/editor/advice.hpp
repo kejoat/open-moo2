@@ -72,12 +72,24 @@ struct Advice {
         look,  // the map starts, but this cannot come true
         stop,  // the map cannot start
     };
+    enum class About : std::uint8_t {
+        nothing,
+        title,      // the campaign has no name
+        victory,    // nobody can win the map
+        star_name,  // of the star of `task`
+        star,       // which one it is
+        goal,       // what `task` asks for
+    };
     Kind kind = Kind::fine;
     Words text{};
     std::optional<Plan> repaired{};  // with it a button that does it
     Words button{};
     std::string task{};  // the goal it is about
+    About about = About::nothing;
 };
+// Everything that is certain to go wrong, in the order of the plan; each repair is one for the plan as it is now.
+[[nodiscard]] std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy);
+// The worst of it: what stops the map comes first. `fine` when there is nothing.
 [[nodiscard]] Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy);
 
 }  // namespace openmoo2::editor

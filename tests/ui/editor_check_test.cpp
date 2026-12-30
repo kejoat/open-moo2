@@ -597,3 +597,109 @@ TEST_CASE("editor, list of mistakes review: opening it, SHOW ME and BACK change 
         CHECK(h.work().points().size() == points);
     }
 }
+
+TEST_CASE("editor, list of mistakes review: the chosen line stays the same while the list fills up",
+          "[ui][editor][showme][review]") {
+    Hands h([](editor::Work& work) {
+        // Eight maps whose goal asks for too much, which only their galaxies tell, and a hint of the reader.
+        std::string last = "map";
+        for (int n = 0; n < 8; ++n) {
+            last = added(work, StationKind::map, last);
+            REQUIRE(work.show_map(last));
+            editor::Plan plan = work.plan();
+            plan.tasks.clear();
+            plan.tasks.push_back(*editor::new_task(editor::Card::hold, plan, work.galaxy(), false));
+            plan.tasks.back().count = editor::kMostSystems;
+            REQUIRE(work.change("c", plan).empty());
+        }
+        return std::vector{words(work, in_file({std::string{"package"}, std::string{"title"}}), std::string(70, 'a'))};
+    });
+    h.function(7);
+    REQUIRE(h.on_list());
+    h.fields.key(Key::end);
+    const std::string chosen = h.work().points()[h.list().chosen()].text.en;
+    REQUIRE(chosen.find("one line of at most") != std::string::npos);
+    const std::size_t before = h.work().points().size();
+    for (int n = 0; n < 100; ++n) {
+        h.fields.stack.tick();
+    }
+    REQUIRE(h.work().points().size() > before + 4);
+    CHECK(h.work().points()[h.list().chosen()].text.en == chosen);
+    CHECK(h.list().row_rect(h.list().chosen()).has_value());
+}
+
+TEST_CASE("editor, list of mistakes review: BACK leads to the guide again, and to the map it was about",
+          "[ui][editor][showme][review]") {
+    std::string second;
+    Hands h(
+        [&](editor::Work& work) {
+            second = added(work, StationKind::map, "map");
+            const Path briefing = node(
+                work, second, {std::string{"briefing"}, std::string{"pages"}, std::size_t{0}, std::string{"text"}});
+            return std::vector{words(work, briefing, kNobody)};
+        },
+        {1280, 720}, Language::english, EditorPage::tasks);
+    REQUIRE(h.work().show_map("map"));
+    const auto large = editor_spot::kConsole;
+    h.click(large);  // from the fourth page of the guide to the large page
+    REQUIRE(h.page<EditorScreen>().page() == EditorPage::console);
+    h.open_list();
+    h.choose("empire:nobody");
+    h.fields.key(Key::enter);
+    REQUIRE(h.page<EditorScreen>().page() == EditorPage::console);
+    CHECK(h.work().plan().map == second);
+    h.fields.key(Key::escape);
+    REQUIRE(h.on_list());
+    h.fields.key(Key::escape);
+    REQUIRE(h.page<EditorScreen>().page() == EditorPage::console);
+    CHECK(h.work().plan().map == "map");
+    h.fields.key(Key::escape);
+    CHECK(h.page<EditorScreen>().page() == EditorPage::tasks);  // the guide, not the chart
+}
+
+TEST_CASE("editor, list of mistakes review: what was said about one line goes with the next",
+          "[ui][editor][showme][review]") {
+    Hands h([](editor::Work& work) {
+        const std::string choice = added(work, StationKind::choice, "map");
+        return std::vector{
+            words(work, node(work, choice, {std::string{"options"}, std::size_t{0}, std::string{"text"}}), kNobody),
+            editor::insert_value(in_file({std::string{"package"}, std::string{"summary"}}),
+                                 editor::text_value("summary")),
+            editor::set_value({std::string{"text/en.json"}, std::string{"summary"}},
+                              editor::text_value(std::string(500, 'a')))};
+    });
+    h.open_list();
+    REQUIRE(h.list().rows().size() == 2);
+    const bool first = !h.list().rows()[0].file.empty();  // the one that is changed in a file
+    h.fields.key(first ? Key::home : Key::end);
+    h.fields.key(Key::enter);
+    REQUIRE(h.on_list());
+    CHECK(h.list().status().find("text/en.json") != std::string::npos);
+    h.fields.key(first ? Key::down : Key::up);
+    CHECK(h.list().status().find("text/en.json") == std::string::npos);
+    CHECK(h.has(kShowMe));
+    const auto lines = editor_key_help(EditorKeys::check);
+    CHECK(std::ranges::any_of(lines, [](const KeyHelp& l) { return l.keys_english == "F8"; }));
+}
+
+TEST_CASE("editor, list of mistakes review: in a small window its button takes no room from the sentence",
+          "[ui][editor][showme][review]") {
+    const auto damage = [](editor::Work& work) { return many_mistakes(work, 1); };
+    for (const EditorPage from : {EditorPage::chart, EditorPage::console, EditorPage::rules}) {
+        INFO("page " << static_cast<int>(from));
+        Hands h(damage, {640, 480}, Language::english, from);
+        const auto all = h.spots();
+        const auto button = std::ranges::find(all, kListAll, &EditorScreen::Spot::id);
+        REQUIRE(button != all.end());
+        CHECK(button->rect.y < 60);  // beside the tabs, not in the line at the bottom
+        for (const auto& s : all) {
+            if (s.id != kListAll) {
+                const bool apart = s.rect.x + s.rect.w <= button->rect.x ||
+                                   button->rect.x + button->rect.w <= s.rect.x ||
+                                   s.rect.y + s.rect.h <= button->rect.y || button->rect.y + button->rect.h <= s.rect.y;
+                INFO("spot " << s.id);
+                CHECK(apart);
+            }
+        }
+    }
+}
