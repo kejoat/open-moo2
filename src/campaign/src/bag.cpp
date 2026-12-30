@@ -102,12 +102,13 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
     for (const int start : rules.column_chain_start) {
         int field = start;
         bool behind = false;  // an earlier field of the branch stays open
+        bool some = false;    // of the branch has come: only then the levels at its end can come past an open field
         for (int steps = 0; steps < sim::kResearchFields && field > 0 && field < sim::kResearchFields; ++steps) {
             if (field >= sim::kFirstRepeatField) {
                 const auto had = std::ranges::find(bag.levels, field, &BagLevels::field);
                 const int technology = rules.field_apps[static_cast<std::size_t>(field)][0];
                 const bool can =
-                    state(field) == kOpen || (behind && !sim::technology_locked(game.players, who, technology));
+                    state(field) == kOpen || (behind && some && !sim::technology_locked(game.players, who, technology));
                 int count = progress && had != bag.levels.end() && can ? had->count : 0;
                 while (count > 0 && rules.cost_of(field, count - 1) > limit) {
                     --count;
@@ -145,6 +146,7 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
                 }
                 behind = true;
             }
+            some = some || (state(field) == kFinished && std::ranges::binary_search(bag.fields, field));
             field = rules.field_next[static_cast<std::size_t>(field)];
         }
     }
