@@ -36,6 +36,9 @@ namespace openmoo2::app {
 // menu.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> game_over_box(Session& session);
 
+// The box of a guest whose empire has fallen while the others play on: stay at the console, or the main menu.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> fallen_box(Session& session);
+
 // The sign of a broken line (NetGame::sign) at the top of whatever the program shows; the console says it itself.
 class NetSign {
 public:

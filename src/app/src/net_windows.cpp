@@ -201,8 +201,8 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
     };
     ui::OthersView out;
     if (turn != nullptr && turn->stardate > 0) {
-        out.title = words(std::format("Stardate {}.{}", turn->stardate / 10, turn->stardate % 10),
-                          std::format("Sternzeit {}.{}", turn->stardate / 10, turn->stardate % 10));
+        const std::string date = stardate_text(session, turn->stardate);
+        out.title = words("Stardate " + date, "Sternzeit " + date);
     }
     const auto in = [](const std::vector<std::uint8_t>& empires, std::uint16_t empire) {
         return std::ranges::find(empires, empire) != empires.end();
@@ -216,6 +216,9 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
     }
     if (turn != nullptr && session.save) {
         for (const save::Seat& seat : save::living_seats(*session.save)) {
+            if (in(turn->fallen, seat.empire)) {
+                continue;  // his copy is older than that
+            }
             const save::Player& player = session.save->players[seat.empire];
             const bool his = active && *active == seat.empire;
             who = his ? player.leader : who;
@@ -359,6 +362,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> game_over_box(Session& sessio
                                      "begins another one, you can play on there.",
                        .stay_en = "Wait for the next game",
                        .stay_de = "Auf das nächste Spiel warten",
+                       .stays = wait});
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> fallen_box(Session& session) {
+    const auto wait = [](JoinedGame& joined) { return joined.waits_for_next_game(); };
+    return way_on_box(session,
+                      {.title_en = "Your empire has fallen",
+                       .title_de = "Dein Reich ist untergegangen",
+                       .text = session.language == Language::german
+                                   ? "Die anderen spielen weiter. Du kannst hier bleiben und sehen, wer am Zug "
+                                     "ist, oder ins Hauptmenü gehen."
+                                   : "The others play on. You can stay here and see whose turn it is, or go to "
+                                     "the main menu.",
+                       .stay_en = "Stay here",
+                       .stay_de = "Hier bleiben",
                        .stays = wait});
 }
 

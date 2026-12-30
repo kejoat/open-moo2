@@ -65,6 +65,17 @@ std::vector<Seat> living_seats(const SaveFile& save) {
     return out;
 }
 
+std::vector<std::uint16_t> fallen_people(const SaveFile& save) {
+    std::vector<std::uint16_t> out;
+    for (std::size_t p = 0; p < players(save); ++p) {
+        const auto& raw = save.players[p].raw;
+        if (raw[kSeatControlOffset] == kHumanControl && raw[kSeatEliminatedOffset] != 0) {
+            out.push_back(static_cast<std::uint16_t>(p));
+        }
+    }
+    return out;
+}
+
 void set_turn_done(SaveFile& save, std::uint16_t empire, bool done) {
     OPENMOO2_LOG_DEBUG("save", "empire {}: turn done = {}", empire, done);
     if (empire < players(save)) {

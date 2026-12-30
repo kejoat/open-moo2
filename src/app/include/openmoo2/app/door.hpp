@@ -259,6 +259,7 @@ public:
     struct Stand {
         std::uint32_t stardate = 0;             // x 10
         std::vector<std::uint8_t> missing{};    // whose people have not ended their turn
+        std::vector<std::uint8_t> fallen{};     // of people, and gone
         std::optional<std::uint8_t> playing{};  // whose person sits at the game; the last one here always does
         bool over = false;                      // no game runs here any more
     };

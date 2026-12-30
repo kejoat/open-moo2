@@ -141,11 +141,11 @@ public:
     [[nodiscard]] std::string sign() const override;
     // A window whose question nobody waits for any more closes. Without a connection for a minute, and at once when the
     // game was closed there or another try would end alike, a box says why and asks how to go on (no_connection_box).
-    // The same when the game is over there (game_over_box).
+    // The same when the game is over there (game_over_box) and when his empire has fallen (fallen_box).
     [[nodiscard]] std::optional<ui::Transition> calls() override;
     // The answers to that box: a minute more, or the main menu. His seat stays his.
     void try_again();
-    // The answer to the box about the end of the game: the console, until another one runs there.
+    // The answer to the boxes about the end of the game or of his empire: the console, until another one runs there.
     [[nodiscard]] ui::Transition waits_for_next_game();
     [[nodiscard]] ui::Transition leave();
     [[nodiscard]] bool over() const override { return over_; }
@@ -172,6 +172,7 @@ private:
     std::optional<net::Millis> gone_{};   // since when there is no line
     bool asked_ = false;                  // the box is open: no more tries until he has answered
     bool heard_end_ = false;              // that the game is over, until another one runs
+    bool heard_fall_ = false;             // that his empire has fallen, until it exists again (a load there)
     net::Millis again_at_ = 0;
     std::optional<TurnWord> old_{};  // what he had been told when he began to wait
     net::Millis old_until_ = 0, sit_at_ = 0;
