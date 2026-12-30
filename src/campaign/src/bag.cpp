@@ -249,6 +249,18 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
     return along;
 }
 
+void drop_lost(const sim::TurnState& game, int empire, Bag& along) {
+    if (empire < 0 || empire >= game.num_players) {
+        return;
+    }
+    const std::size_t lost =
+        std::erase_if(along.technologies, [&](int technology) { return !knows(game, empire, technology); });
+    std::erase_if(along.fields, [&](int field) { return game.players.u8(empire, kFieldState + field) != kFinished; });
+    if (lost > 0) {
+        OPENMOO2_LOG_INFO("campaign", "{} technologies that came along are taken away again by the map", lost);
+    }
+}
+
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along) {
     const auto waits = [&along](const BagLeader& l) {
         return std::ranges::find(along.leaders, l.number, &BagLeader::number) == along.leaders.end();
