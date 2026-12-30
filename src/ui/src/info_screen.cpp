@@ -645,6 +645,10 @@ Transition InfoScreen::leave() {
 std::vector<HeldButton> InfoScreen::held_buttons() const {
     std::vector<HeldButton> out{held_button(
         art_->return_pressed, {kInfoReturn.x + state_.places.extra(), kInfoReturn.y + state_.places.down()})};
+    if (state_.places.codex) {
+        // RETURN looks the same while it is held, but its picture has the old end of the frame, where CODEX is now.
+        out.front().picture = nullptr;
+    }
     const auto page = static_cast<std::size_t>(state_.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         out.push_back(held_choice(art_->page_buttons.at(static_cast<std::size_t>(next_page(state_, p)))[1],
