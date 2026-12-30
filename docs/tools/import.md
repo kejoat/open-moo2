@@ -42,10 +42,11 @@ written to `import-new` below it and checked there; what is right already is not
 there do they take the places of the old ones, the manifest last. A stop, a full disk or a fault before that leaves the
 old import as it was (the next run goes on with the files that wait there; the message of a full disk names what all files
 still to come need); files of another copy that an older version left there go after the exchange (#1302); a fault during the exchange puts the old
-files back; and if the program is killed in the middle of the exchange, the next start of the game or the next import
+files back, those that another program holds with the next start or import (#2544); and if the program is killed in the middle of the exchange, the next start of the game or the next import
 ends it. For that time the folder needs room for the changed files twice. Replaced files that could not be removed from
-`import-old` go with the next start or import when their successor is in place and right (#1530). While another program
-holds the manifest nothing is imported and nothing moves; the error says `manifest-held` (#1529).
+`import-old` go with the next start or import (#1530). While another program holds the manifest or a file that has to go back,
+nothing is imported and nothing moves (`manifest-held`, `cannot-rename`, #1529); while another OpenMOO2 changes the folder, neither (`data-folder-busy`).
+The states of the folder: [`first-start.md`](../design/first-start.md#an-import-over-an-earlier-one).
 
 ## Finding the game (`detect`, `run` without `--source`)
 

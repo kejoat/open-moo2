@@ -504,6 +504,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"write-error", {"P1", "77"}},
         {"write-error-short", {"P1"}},
         {"no-manifest", {"P1", "P2"}},
+        {"data-folder-busy", {"P1"}},
         {"bad-manifest-entry", {"P1", "line"}},
         {"bad-manifest", {"P1"}},
         {"unknown-edition", {"P1", "ed", "1", "2", "3", "4", "close"}},
