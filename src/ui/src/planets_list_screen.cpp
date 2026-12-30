@@ -13,6 +13,7 @@
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
@@ -1000,6 +1001,34 @@ void name_planet_guards(sim::PlanetsListView& view, Assets& assets) {
     }
 }
 
+namespace {
+
+// The frame of a SEND button that is chosen; its word is orange.
+constexpr std::size_t kChosenButton = 2;
+
+// The orange dots of a button as a picture of their own, each of them 1; null without a button.
+std::shared_ptr<const render::Sprite> orange_word(const std::shared_ptr<const render::Sprite>& button,
+                                                  const formats::Vga6Palette& colours) {
+    if (!button) {
+        return nullptr;
+    }
+    constexpr int kOrange = 14;  // so much more red than blue; the edges of the letters are weaker than their middle
+    const PixelImage pixels = to_pixels(*button);
+    auto out = std::make_shared<render::Sprite>();
+    out->size = pixels.size;
+    out->coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < pixels.size.h; ++y) {
+        for (std::int32_t x = 0; x < pixels.size.w; ++x) {
+            const std::int16_t v = pixels.at(x, y);
+            const formats::Vga6 c = v < 0 ? formats::Vga6{} : colours.at(static_cast<std::size_t>(v));
+            out->bytes.push_back(int{c.r} - int{c.b} >= kOrange ? 1 : 0);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_art(Assets& assets,
                                                                                    const sim::PlanetsListView& view) {
     auto art = std::make_shared<PlanetsListArt>();
@@ -1052,6 +1081,8 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
         art->colony_button[f] = load(kEntryColony, f);
         art->outpost_button[f] = load(kEntryOutpost, f);
     }
+    art->colony_word = orange_word(art->colony_button[kChosenButton], colours);
+    art->outpost_word = orange_word(art->outpost_button[kChosenButton], colours);
     art->up = load(kEntryUp);
     art->down = load(kEntryDown);
     art->track = load(kEntryTrack);
@@ -1337,10 +1368,25 @@ MarkFields PlanetsListScreen::mark_fields() const {
     for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
         add(art_->filter_off[i], {kPlanetFilterX + dx, kPlanetFilterY[i] + layout_.down()});
     }
+    // A chosen SEND button has an orange word. Lit like its plate it would be as pale as that, so it keeps its colour
+    // (#2545).
+    const auto keep_word = [&](std::uint8_t frame, const std::shared_ptr<const render::Sprite>& word,
+                               render::Point at) {
+        if (frame == kChosenButton && word) {
+            constexpr double kAsOthers = 0.5;  // round a kept picture the light is twice as strong
+            out.parts.push_back({.place = out.places.size(),
+                                 .area = {at.x, at.y, word->size.w, word->size.h},
+                                 .keeps = word,
+                                 .keeps_at = at,
+                                 .strong = kAsOthers});
+        }
+    };
     if (state_.colony_button != 0 && state_.colony_field) {
+        keep_word(state_.colony_button, art_->colony_word, placed(kPlanetColonyButtonAt, layout_));
         add(art_->colony_button[1], placed(kPlanetColonyButtonAt, layout_));
     }
     if (state_.outpost_button != 0 && state_.outpost_field) {
+        keep_word(state_.outpost_button, art_->outpost_word, placed(kPlanetOutpostButtonAt, layout_));
         add(art_->outpost_button[1], placed(kPlanetOutpostButtonAt, layout_));
     }
     add(art_->return_button, placed(kPlanetReturnAt, layout_));

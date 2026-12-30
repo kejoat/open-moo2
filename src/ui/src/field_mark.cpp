@@ -344,7 +344,7 @@ void draw_field_mark(Surface& surface, const MarkFields& fields, const render::R
         constexpr double kGroundOnly = 2;
         render::Framebuffer8 kept({part.area.w, part.area.h}, 0);
         render::draw_sprite(kept, *part.keeps, {part.keeps_at.x - part.area.x, part.keeps_at.y - part.area.y}, nullptr);
-        light_place(surface, part.area, light, false, part.only ? 1 : kGroundOnly, &kept, part.only);
+        light_place(surface, part.area, light, false, part.only ? 1 : kGroundOnly * part.strong, &kept, part.only);
     }
     if (parted) {
         return;
