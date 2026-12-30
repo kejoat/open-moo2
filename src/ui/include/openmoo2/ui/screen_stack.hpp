@@ -334,12 +334,19 @@ private:
     // After a press of the right button that window stands sooner, 0.18 to 0.24 s later (seen 2026-12-30, #2437).
     static constexpr std::int64_t kSceneEndTicksRight = 12;
     void take_scene_press();
-    // The tick of the press that ended the last film or scene. Another press before the window stands counts only when
-    // it is held until then: a quick double click leaves the next window alone (seen 2026-12-30, #2437).
+    // The tick of the press that ended the last film or scene. After a left press the window stands after 0.27 s in the
+    // original (median of 80 trials, 0.22 to 0.56 s; 2026-12-30, #2486). A new press of either button counts there from
+    // 0.07 s before that on; an earlier one, also the one that ended the film, only when it is held for longer: let go
+    // after 0.35 s it did nothing in every trial.
     std::optional<std::int64_t> scene_end_{};
-    std::int64_t scene_wait_ = kSceneEndTicks;  // how long after it the window stands
-    bool early_right_ = false;                  // the right button went down before that and is still held
-    [[nodiscard]] bool scene_just_ended() const;
+    static constexpr std::int64_t kScenePressTicks = 12;
+    static constexpr std::int64_t kSceneHeldTicks = 22;
+    std::int64_t scene_wait_ = kSceneEndTicks;          // how long after it keys wait
+    std::int64_t scene_press_wait_ = kScenePressTicks;  // from when on a new press counts
+    std::int64_t scene_held_wait_ = kSceneHeldTicks;    // until when an earlier one must be held
+    bool early_right_ = false;                          // the right button went down before that and is still held
+    [[nodiscard]] bool scene_just_ended() const;        // for keys
+    [[nodiscard]] bool scene_ended_within(std::int64_t ticks) const;
     void hold_here();  // the button held now counts in the top window, where it is let go
     // Classic: a key waits while the left button is held over a field; the click comes first, then the keys in their
     // order, one a tick, each for the window that has stood for a tick then (seen in the original 2026-12-29 and 30,
