@@ -162,7 +162,7 @@ ScenePainter::ScenePainter(const formats::RgbImage& picture, const SceneFrame& f
     paint_own_picture(
         picture,
         place_scene({static_cast<std::int32_t>(picture.width), static_cast<std::int32_t>(picture.height)}, frame),
-        frame, own_);
+        frame, own_, painting_.sides);
     const auto left = static_cast<std::int32_t>(std::floor(frame.left));
     const auto top = static_cast<std::int32_t>(std::floor(frame.top));
     const auto right = static_cast<std::int32_t>(std::ceil(frame.left + (kScreenSize.w * frame.scale)));

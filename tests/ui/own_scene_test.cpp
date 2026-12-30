@@ -266,6 +266,64 @@ TEST_CASE("own scene: a window or a file that does not fit leaves the original's
     CHECK_FALSE(changed.fit(frame_of(kWide), about));
 }
 
+TEST_CASE("own scene: beside its picture an audience is black, the other scenes have the mirror image (#2618)",
+          "[ui][own]") {
+    const auto own = pictures(picture_of(painting(), {1600, 900}));  // blue sides; 1280 columns wide in 720 rows
+    auto art = std::make_shared<ui::AudienceArt>();
+    art->palette = colours();
+    art->entrance.assign(ui::kAudienceEntranceFrames, painting());
+    art->loop.assign(ui::kAudienceLoopPictures, painting());
+    art->still = painting();
+    ui::AudienceScreen audience({}, art);
+    audience.set_own_pictures(own);
+    ui::HumanAnswerScreen answer({}, art, {}, {}, ui::HumanAnswer{});
+    answer.set_own_pictures(own);
+    auto stories = std::make_shared<ui::NewsArt>();
+    stories->palette = colours();
+    stories->frames = {sprite(painting())};
+    stories->stories = {{6, "a", "b"}};
+    ui::NewsScreen news(stories, true);
+    news.set_own_pictures(own);
+    auto cave = std::make_shared<ui::InvaderRoomArt>();
+    cave->palette = colours();
+    cave->frames = {sprite(painting()), sprite(painting())};
+    cave->loop = 1;
+    ui::InvaderRoomScreen invaders(cave);
+    invaders.set_own_pictures(own, nullptr);
+    const auto black = std::array<int, 3>{0, 0, 0};
+
+    // Much wider than the picture: 560 columns at each side.
+    const ui::SceneFrame wide = frame_of({2400, 720});
+    const render::Rgba32Image studio = *news.true_scene(wide).picture;
+    CHECK(at(studio, 559, 300)[2] > 190);
+    CHECK(at(studio, 1840, 300)[2] > 190);
+    CHECK(at(*invaders.true_scene(wide).picture, 559, 300)[2] > 190);
+    for (ui::Screen* const room : {static_cast<ui::Screen*>(&audience), static_cast<ui::Screen*>(&answer)}) {
+        const render::Rgba32Image& hall = *room->true_scene(wide).picture;
+        for (const std::int32_t x : {0, 300, 559, 560, 1839, 1840, 2399}) {
+            CAPTURE(x);
+            CHECK(at(hall, x, 300) == black);
+        }
+        int before = 0;
+        for (std::int32_t x = 560; x < 714; ++x) {  // it rises evenly at both sides, without a step
+            CAPTURE(x);
+            const int blue = at(hall, x, 300)[2];
+            CHECK(blue >= before);
+            CHECK(blue <= before + 4);
+            CHECK(std::abs(at(hall, 2399 - x, 300)[2] - blue) <= 1);
+            before = blue;
+        }
+        CHECK(before > 190);
+        for (std::int32_t x = 760; x < 1640; x += 7) {  // the original's painting is not touched
+            CHECK(at(hall, x, 300) == at(studio, x, 300));
+        }
+    }
+    // A window that the picture covers shows all of it.
+    const ui::SceneFrame covered = frame_of(kWide);
+    const render::Rgba32Image all = *news.true_scene(covered).picture;
+    CHECK(audience.true_scene(covered).picture->bytes == all.bytes);
+}
+
 TEST_CASE("own scene: news, invaders and audience leave the painting open only with a picture", "[ui][own]") {
     render::Framebuffer8 moved = painting();
     moved.fill_rect({300, 200, 100, 100}, 250);

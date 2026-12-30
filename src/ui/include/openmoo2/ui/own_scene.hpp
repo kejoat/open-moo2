@@ -40,6 +40,7 @@ struct ScenePainting {
     double shine = 0;
     std::int32_t solid_from = kScreenSize.h;
     std::array<std::uint8_t, 2> holes{};  // TrueScene::holes
+    OwnSides sides = OwnSides::mirrored;  // beside the player's picture, in a window wider than it
 };
 // Notes in `moving` where a picture of the scene differs from the painting at rest so that it is seen.
 void add_moving(MovingPixels& moving, const ScenePainting& painting, const render::Framebuffer8& other);

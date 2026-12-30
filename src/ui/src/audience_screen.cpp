@@ -762,6 +762,7 @@ ScenePainting audience_painting(const AudienceArt& art) {
     out.moving.resize(static_cast<std::size_t>(kScreenSize.w) * static_cast<std::size_t>(kScreenSize.h), 0);
     out.shine = 0.62;
     out.solid_from = 320;
+    out.sides = OwnSides::fading;  // its slanted pillars would become a V (#2618)
     out.holes = hole_colours(out.colours);
     return out;
 }
