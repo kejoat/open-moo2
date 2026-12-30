@@ -1166,13 +1166,14 @@ void MapRulesScreen::show_target(const editor::Target& target) {
         place_->rules.line = chosen()->lines[line].outer;
     }
     to_sentences(line > 0);
-    if (target.member.empty()) {
-        return;
-    }
-    // A certain field of that line: a star, below which its name is typed.
+    // A certain field of that line: the one that names something that is not there, or a star, below which its name is
+    // typed. The place of a whole goal or event has no line of its own.
     const Flow& f = flow(places());
     for (std::size_t n = 0; n < f.fields.size(); ++n) {
-        if (f.fields[n].line == line && field_at(line, f.fields[n].piece).second == target.member) {
+        const Flow::FieldAt& field = f.fields[n];
+        const bool meant = target.member.empty() ? chosen()->lines[field.line].pieces[field.piece].missing
+                                                 : field_at(field.line, field.piece).second == target.member;
+        if (meant && (field.line == line || line == 0)) {
             put_focus(kRuleField + static_cast<int>(n));
             keep_in_sight();
             const std::vector<Spot> all = spots();
