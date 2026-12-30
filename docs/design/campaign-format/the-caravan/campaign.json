@@ -24,11 +24,7 @@
       "empires": [{ "id": "you", "control": "human" }, { "id": "stranger", "control": "computer" }],
       "briefing": { "pages": [{ "text": "well.briefing" }] },
       "goals": [
-        {
-          "id": "fill",
-          "need": "required",
-          "when": { "is": "treasury", "who": "you", "at_least": 300 }
-        },
+        { "id": "fill", "need": "required", "when": { "is": "treasury", "who": "you", "at_least": 300 } },
         {
           "id": "learn",
           "need": "optional",
@@ -51,13 +47,7 @@
         "leaders": { "choose": 2 }
       },
       "briefing": { "pages": [{ "text": "pass.briefing" }] },
-      "goals": [
-        {
-          "id": "rest",
-          "need": "required",
-          "when": { "is": "owns_systems", "who": "you", "count": 3 }
-        }
-      ],
+      "goals": [{ "id": "rest", "need": "required", "when": { "is": "owns_systems", "who": "you", "count": 3 } }],
       "links": [{ "on": "won", "to": "coast" }]
     },
     {
@@ -74,13 +64,7 @@
       ],
       "bring": { "money": {}, "technologies": {}, "leaders": {} },
       "briefing": { "pages": [{ "text": "coast.briefing" }] },
-      "goals": [
-        {
-          "id": "settle",
-          "need": "required",
-          "when": { "is": "owns_systems", "who": "you", "count": 5 }
-        }
-      ],
+      "goals": [{ "id": "settle", "need": "required", "when": { "is": "owns_systems", "who": "you", "count": 5 } }],
       "links": [{ "on": "won", "to": "sea" }]
     },
     {
