@@ -30,6 +30,7 @@
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/own_files.hpp"
+#include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -756,6 +757,32 @@ TEST_CASE("network program: without the pictures of the box a guest goes on tryi
     p.connector->weather().cut = 0;
     REQUIRE(p.connector->listen().has_value());
     until(p, "the line", [&] { return p.joined(1).guest().here(); });
+}
+
+TEST_CASE("network program: a guest's program knows that a game runs, and when he has left it (#2493)", "[app][net]") {
+    Programs p("openmoo2-net-program-runs", {0, 1}, {.least = 1, .most = 10});
+    app::Session& guest = *p.of(0).session;
+    until(p, "his map", [&] { return p.of(0).shown() == "galaxy-map" && !p.of(0).screens->fading(); });
+    CHECK(guest.in_game);
+    CHECK_FALSE(p.of(1).session->in_game);  // he has not sat down yet
+    // What the program says about the game: it goes on at the other computer, and nobody saves it here.
+    const std::string words = app::reimport_question(guest);
+    CHECK(words.find("goes on at the other computer") != std::string::npos);
+    CHECK(words.find("slot 10") == std::string::npos);
+    CHECK_FALSE(app::write_auto_save(guest).empty());
+    ends_turn(p.of(0));
+    until(p, "the other's map", [&] { return p.of(1).shown() == "galaxy-map"; });
+    CHECK(guest.in_game);  // also while he waits
+    CHECK_FALSE(p.joined(0).over());
+    // The main menu: he has left, the others hear it, and his seat stays his.
+    guest.in_game = false;
+    p.round();
+    CHECK(p.joined(0).over());
+    for (int n = 0; n < 60; ++n) {
+        p.round();
+    }
+    CHECK_FALSE(p.game().host()->guests().at(0).here);
+    CHECK(p.t.host->far_people.contains(0));
 }
 
 TEST_CASE("network program: a guest who leaves is back where no game is (#2493)", "[app][net]") {

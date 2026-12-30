@@ -168,6 +168,7 @@ private:
     std::string fault_{};
     bool over_ = false;
     std::shared_ptr<const void> game_{};  // Session::own_files: another one, and he has loaded or begun his own game
+    bool played_ = false;                 // the game was open here: when it is not any more, he has left it
     std::optional<net::Millis> gone_{};   // since when there is no line
     bool asked_ = false;                  // the box is open: no more tries until he has answered
     bool heard_end_ = false;              // that the game is over, until another one runs

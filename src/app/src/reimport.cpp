@@ -111,6 +111,15 @@ std::string reimport_question(const Session& session) {
                               : "Choose another copy of the game data? The program restarts after the import.",
                            end);
     }
+    if (session.door) {
+        return std::format(
+            "{} {}",
+            de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. Das "
+                 "Netzwerkspiel läuft am anderen Computer weiter, tritt ihm danach wieder bei."
+               : "Choose another copy of the game data? The program restarts after the import. The "
+                 "network game goes on at the other computer; join it again afterwards.",
+            end);
+    }
     if (campaign_forbids_saving(session)) {
         return std::format(
             "{} {} {}", de ? "Eine andere Kopie der Spieldaten wählen?" : "Choose another copy of the game data?",
@@ -161,7 +170,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     question->set_beside_game();
     // The answer comes through the follow-up: it replaces the box by the next one (or the screen), without a gap.
     auto save_game = [&session, de, art = *art, fonts = *fonts, open]() mutable -> ui::Transition {
-        if (session.in_game && !campaign_forbids_saving(session) && !rules_are_asked(session)) {
+        if (session.in_game && !session.door && !campaign_forbids_saving(session) && !rules_are_asked(session)) {
             if (const std::string err = write_auto_save(session); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
                 auto again = std::make_unique<ui::ConfirmBoxScreen>(

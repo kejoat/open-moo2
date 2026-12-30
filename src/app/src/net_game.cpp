@@ -241,12 +241,14 @@ JoinedGame::~JoinedGame() {
 }
 
 void JoinedGame::frame() {
-    if (!over_ && session_.own_files != game_) {
-        // He has loaded or begun a game of his own: that one is his, and nothing of the other computer touches it.
-        OPENMOO2_LOG_INFO("app", "another game is open here: this program leaves the network game");
+    if (!over_ && (session_.own_files != game_ || (played_ && !session_.in_game))) {
+        // He has loaded or begun a game of his own, or he is in the main menu: nothing of the other computer comes over
+        // that, and the others do not wait for him.
+        OPENMOO2_LOG_INFO("app", "another game or the main menu is open here: this program leaves the network game");
         guest_->leave();
         over_ = true;
     }
+    played_ = session_.in_game;
     if (over_) {
         return;
     }
@@ -394,6 +396,7 @@ void JoinedGame::shows(std::uint32_t number, const std::shared_ptr<const save::S
         session_.save = copy;
         session_.viewer = guest_->empire().value_or(sim::PlayerId{0});
         session_.game_mode = save::SidecarMode::modern;
+        session_.in_game = true;
     }
 }
 

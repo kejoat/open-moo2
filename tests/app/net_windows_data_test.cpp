@@ -20,6 +20,7 @@
 #include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
+#include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/replay_record.hpp"
@@ -27,6 +28,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "two_tables.hpp"
 
 using namespace two_tables;
@@ -541,6 +543,52 @@ TEST_CASE("network windows: without a connection a box asks how it goes on (#249
     CHECK_FALSE(p.guest->net_game);
     CHECK_FALSE(p.hosted->host()->guests().at(1).here);
     CHECK(p.host->session.far_people.contains(1));
+    fs::remove_all(folder);
+}
+
+TEST_CASE("network windows: the GAME menu of a guest saves nothing and says so (#2493, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const fs::path save = content::from_utf8(battle_save());
+    const fs::path folder = test::unique_root("openmoo2-net-guest-menu");
+    fs::create_directories(folder);
+    Two p(save, folder, {.least = 1, .most = 10});
+    p.until("the choice", [&] { return p.host->shown() == "next-player" && !p.host->stack.fading(); });
+    p.rest();
+    p.host->click(kFirstLine);
+    p.until("the host's map", [&] { return p.host->shown() == "galaxy-map" && !p.host->stack.fading(); });
+    p.rest();
+    p.host->click(kTurn);
+    p.until_there("galaxy-map");
+    p.guest->save_dir = folder / "saves";
+    app::Options options;
+    options.data_dir = data_folder();
+    options.save_dir = content::to_utf8(p.guest->save_dir);
+    const auto menu = [&] {
+        auto opened_menu = app::open_game_menu(options, *p.guest, {});
+        INFO((opened_menu ? std::string{} : opened_menu.error()));
+        REQUIRE(opened_menu.has_value());
+        p.guest_screens->push(std::move(*opened_menu));
+        p.until_there("game-menu");
+    };
+    menu();
+    p.key_there('s');
+    p.until_there("notice-box");
+    const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(p.guest_screens->top());
+    REQUIRE(box != nullptr);
+    CHECK(box->text() == "This game is saved by the other computer, the one that runs it.");
+    p.click_there(kAnywhere);
+    p.until_there("game-menu");
+    CHECK_FALSE(fs::exists(p.guest->save_dir));
+    // A new game: he is asked, and from then on he is no part of the network game.
+    p.key_there('n');
+    p.until_there("confirm-box");
+    p.key_there('y');
+    p.rest();
+    CHECK_FALSE(p.guest->net_game);
+    CHECK_FALSE(p.guest->door);
+    CHECK_FALSE(p.guest->in_game);
+    CHECK_FALSE(p.hosted->host()->guests().at(1).here);
+    CHECK_FALSE(fs::exists(p.guest->save_dir));  // nothing of the copy was kept
     fs::remove_all(folder);
 }
 

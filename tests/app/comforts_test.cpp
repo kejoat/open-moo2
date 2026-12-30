@@ -16,6 +16,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "../ui/wait_battle.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -224,6 +225,14 @@ TEST_CASE("app: F5 saves in every window of a game and says where it cannot (#11
     g.session.in_game = false;
     CHECK(f5("score"));
     CHECK(comforts.layer().shown_message() == "There is no game to save");
+    // A game that another computer calculates is saved there (#2493).
+    g.session.in_game = true;
+    g.session.door = std::make_shared<app::Door>([](const app::Request&) { return std::nullopt; }, sim::PlayerId{0});
+    CHECK(f5("council"));
+    CHECK_FALSE(fs::exists(path));
+    CHECK(comforts.layer().shown_message() == "This game is saved by the other computer, the one that runs it.");
+    g.session.door.reset();
+    g.session.in_game = false;
     CHECK_FALSE(f5("race-select"));
     CHECK_FALSE(f5("tactical"));  // --tactical: a battle that belongs to no game
     CHECK_FALSE(fs::exists(path));
