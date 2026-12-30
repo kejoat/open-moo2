@@ -259,6 +259,66 @@ class Helpers(unittest.TestCase):
         S.print_report(S.build_report(runs, combined, {"allowed_skips": []}, 1.0), out)
         self.assertIn("FAILED [r1, r2] t", out.getvalue())
 
+    CATCH = ('<Catch2TestRun><TestCase name="t">{0}<OverallResult success="false"/></TestCase>'
+             '<TestCase name="good"><OverallResult success="true"/></TestCase></Catch2TestRun>')
+    RED = ('<Info filename="a" line="1">\n  {0} x.GAM\n</Info><Info filename="a" line="2"/><Info filename="a" line="3">{1} pixels</Info>'
+           '<Expression success="false" type="CHECK" filename="tests\\app\\a_test.cpp" line="9"><Original>\n best == 0\n</Original><Expanded>{1} == 0</Expanded></Expression>')
+
+    def finds(self, xml):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "r.xml"
+            p.write_text(xml, encoding="utf-8")
+            return S.parse_finds(p)
+
+    def test_every_red_check_is_read(self):
+        """The JUnit report names one of them only (#2492)."""
+        xml = self.CATCH.format(self.RED.format("leader-offer", 63) + self.RED.format("bombing", 7) +
+                                '<Section name="part"><Info filename="a" line="1">inside</Info><Exception filename="b.cpp" line="4">out of range</Exception></Section>'
+                                '<Failure filename="b.cpp" line="5">said</Failure><FatalErrorCondition filename="b.cpp" line="6">SIGSEGV</FatalErrorCondition>')
+        self.assertEqual(self.finds(xml), {"good": [], "t": [
+            "leader-offer x.GAM | 63 pixels | CHECK( best == 0 ) with 63 == 0 at a_test.cpp(9)",
+            "bombing x.GAM | 7 pixels | CHECK( best == 0 ) with 7 == 0 at a_test.cpp(9)",
+            "part: inside | Exception out of range at b.cpp(4)", "Failure said at b.cpp(5)", "FatalErrorCondition SIGSEGV at b.cpp(6)"]})
+
+    def test_an_exception_in_a_check_and_a_good_check(self):
+        xml = self.CATCH.format('<Expression success="true" type="CHECK" filename="a.cpp" line="1"><Original>x</Original><Expanded>1</Expanded></Expression>'
+                                '<Expression success="false" type="REQUIRE" filename="a.cpp" line="2"><Original>f()</Original><Expanded>f()</Expanded>'
+                                '<Exception filename="a.cpp" line="2">broken</Exception></Expression>')
+        self.assertEqual(self.finds(xml)["t"], ["REQUIRE( f() ) with f(), Exception: broken at a.cpp(2)"])
+
+    def report_of(self, *runs):
+        out = io.StringIO()
+        S.print_report(S.build_report(runs, S.combine(runs, {"allowed_skips": []}), {"allowed_skips": []}, 1.0), out)
+        return out.getvalue()
+
+    def test_the_report_names_every_red_check_of_every_run(self):
+        """English and German data are two runs of the same test: neither hides the other."""
+        runs = [S.RunResult(r, tests=[S.TestResult("t", "failed", "first", r, 0.0, finds)]) for r, finds in (("en", ["case 1", "case 2"]), ("de", ["case 3"]))]
+        text = self.report_of(*runs)
+        for line in ("all 3 red checks", "en: case 1", "en: case 2", "de: case 3"):
+            self.assertIn(line, text)
+        many = S.RunResult("en", tests=[S.TestResult("t", "failed", "first", "en", 0.0, [f"case {k}" for k in range(S.MOST_FINDS + 7)])])
+        self.assertIn(f"case {S.MOST_FINDS - 1}\n      and 7 more", self.report_of(many))
+        self.assertNotIn("red checks", self.report_of(S.RunResult("en", tests=[S.TestResult("t", "failed", "first", "en", 0.0, ["one"])])))
+
+    def test_a_program_with_several_red_checks(self):
+        """The whole way: a stand-in for the test program writes both reports as Catch2 does; without the second one that is told."""
+        program = ("import sys\nfrom pathlib import Path\nout = dict(a.split('::out=') for a in sys.argv if '::out=' in a)\n"
+                   "Path(out['junit']).write_text('<testsuites><testsuite tests=\"2\"><testcase name=\"t\"><failure message=\"m\">first</failure></testcase></testsuite></testsuites>')\n"
+                   "if 'WITHOUT' not in sys.argv[-1]: Path(out['xml']).write_text(%r)\nsys.exit(42)\n"
+                   % self.CATCH.format(self.RED.format("one", 1) + self.RED.format("two", 2)))
+        with tempfile.TemporaryDirectory() as d:
+            script, real = Path(d) / "program.py", S.subprocess.run
+            script.write_text(program, encoding="utf-8")
+            S.subprocess.run = lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)
+            try:
+                results = [S.run_one({"id": f"r{k}", "tests": [t]}, script, Path(d), Path(d), Path(d), 60) for k, t in enumerate(("t", "WITHOUT"))]
+            finally:
+                S.subprocess.run = real
+        self.assertEqual([len(r.tests[0].finds) for r in results], [2, 1])
+        self.assertIn("two x.GAM", results[0].tests[0].finds[1])
+        self.assertIn("only the first red check is known", results[1].tests[0].finds[0])
+
 
 if __name__ == "__main__":
     unittest.main()

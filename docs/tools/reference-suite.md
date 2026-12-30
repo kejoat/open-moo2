@@ -38,12 +38,13 @@ there), and removes the scratch folder at the end.
 
 ## Output and exit code
 
-`ran N, passed N, failed N, skipped N`, one line per run, every failure with its first lines, and every skip with its
+`ran N, passed N, failed N, skipped N`, one line per run, every failure with its first lines and then every red check of
+that test with its case, for each run by itself (at most 500), and every skip with its
 reason. A test counts as ran when at least one run executed it; a skip in one run (the test needs other variables) is
 covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, a test skipped that
 is not on the table's `allowed_skips` (each with a reason), or a reference has fewer cases than noted (below); 2 setup
 error (no test program, a reference missing, bad arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
-`failures` (with `runs`, every run the test failed in), `skips` (with `allowed`), `problems`.
+`failures` (with `runs`, every run the test failed in, and `finds`, all red checks of each run), `skips` (with `allowed`), `problems`.
 
 ## The table `original/tools/reference_suite.json`
 

@@ -62,6 +62,7 @@ TABLE = Path(__file__).with_name("reference_suite.json")
 COUNTS = Path(__file__).with_name("reference_cases.json")
 DEFAULT_JOBS = 4
 MAX_JOBS = 32
+MOST_FINDS = 500  # so many red checks of one test are printed; the number of the others is told
 EXIT_OK, EXIT_FAIL, EXIT_SETUP = 0, 1, 2
 
 
@@ -77,6 +78,7 @@ class TestResult:
     detail: str = ""  # failure text or skip reason
     run: str = ""
     seconds: float = 0.0
+    finds: list[str] = field(default_factory=list)  # every failed check, one line each (detail holds only the first)
 
 
 @dataclass
@@ -263,6 +265,36 @@ def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
     return out, assertions
 
 
+def parse_finds(path: Path) -> dict[str, list[str]]:
+    """Every failed check of every test, one line each, from Catch2's own XML report. The JUnit report names only one for each test case
+    (#2492); a test that compares many cases would hide all the others. A line holds the notes of the check (its case) first."""
+    def one_line(text: str | None, most: int = 300) -> str:
+        words = " ".join((text or "").split())
+        return words if len(words) <= most else words[:most] + " ..."
+
+    def walk(element: ET.Element, section: str, out: list[str]) -> None:
+        notes: list[str] = []
+        for e in element:
+            if e.tag == "Section":
+                walk(e, f"{section}{one_line(e.get('name'))}: ", out)
+            elif e.tag in ("Info", "Warning"):
+                notes.append(one_line(e.text))
+            elif e.tag in ("Expression", "Exception", "FatalErrorCondition", "Failure"):
+                if e.get("success") != "true":
+                    said = one_line(e.text)
+                    if e.tag == "Expression":
+                        said = f"{e.get('type')}( {one_line(e.findtext('Original'))} ) with {one_line(e.findtext('Expanded'))}"
+                        said += "".join(f", {x.tag}: {one_line(x.text)}" for x in e if x.tag not in ("Original", "Expanded"))
+                    place = f"{Path(e.get('filename', '?').replace(chr(92), '/')).name}({e.get('line', '?')})"
+                    out.append(section + " | ".join([*filter(None, notes), f"{e.tag if e.tag != 'Expression' else ''} {said} at {place}".strip()]))
+                notes = []
+
+    finds: dict[str, list[str]] = {}
+    for case in ET.parse(path).getroot().iter("TestCase"):
+        walk(case, "", finds.setdefault(case.get("name", "?"), []))
+    return finds
+
+
 def find_game_program(tests: Path) -> Path:
     """The game program of the same build as the test program: beside it, or in the build folder's src/app."""
     name = "openmoo2" + tests.suffix
@@ -315,8 +347,8 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
         env[var] = resolve_value(spec, refs, game, scratch, run_id)[0]
     workdir = scratch / (run_id + "-cwd")  # own working folder: the crash tests write their scratch folders there
     workdir.mkdir(parents=True, exist_ok=True)
-    report = scratch / f"{run_id}.xml"
-    cmd = [str(exe), "-r", "junit", "-o", str(report)]
+    report, every = scratch / f"{run_id}.xml", scratch / f"{run_id}-finds.xml"
+    cmd = [str(exe), "-r", f"junit::out={report}", "-r", f"xml::out={every}"]
     spec = catch_filter(run["tests"])
     cmd.append(spec)
     timeout = run.get("timeout", timeout)  # a slow run of the table has its own
@@ -339,6 +371,13 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
             result.tests, result.assertions = parse_junit(report, run_id)
         except ET.ParseError as exc:
             result.problem = f"the report {report} is damaged: {exc}"
+    if any(t.status == "failed" for t in result.tests):
+        try:
+            finds = parse_finds(every)
+        except (OSError, ET.ParseError) as exc:
+            finds = {t.name: [f"only the first red check is known, the list of all cannot be read: {exc}"] for t in result.tests}
+        for t in result.tests:
+            t.finds = finds.get(t.name, []) if t.status == "failed" else []
     log.debug("run %s: exit code %d, %d tests, %.1f s", run_id, result.exit_code, len(result.tests), result.seconds)
     tail = (proc.stdout + proc.stderr).strip().splitlines()[-6:]
     if not result.tests and not result.problem and run.get("optional"):
@@ -366,18 +405,20 @@ def combine(results: list[RunResult], table: dict) -> dict:
             per_test.setdefault(t.name, []).append(t)
     failed, passed, skipped = [], [], []
     failed_runs: dict[str, list[str]] = {}
+    finds: dict[str, dict[str, list[str]]] = {}  # test -> run -> its red checks: the same test in German data is red for other cases
     for name, entries in per_test.items():
         fails = [e for e in entries if e.status == "failed"]
         if fails:
             failed.append(fails[0])
             failed_runs[name] = [e.run for e in fails]
+            finds[name] = {e.run: e.finds for e in fails if e.finds}
         elif any(e.status == "passed" for e in entries):
             passed.append(next(e for e in entries if e.status == "passed"))
         else:
             skipped.append(entries[0])
     unexpected = [t for t in skipped if allowed_skip(t.name, table) is None]
     return {"failed": failed, "passed": passed, "skipped": skipped, "unexpected": unexpected,
-            "failed_runs": failed_runs}
+            "failed_runs": failed_runs, "finds": finds}
 
 
 def build_report(results: list[RunResult], combined: dict, table: dict, seconds: float) -> dict:
@@ -392,8 +433,8 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
         "seconds": round(seconds, 1),
         "runs": [{"id": r.run_id, "seconds": round(r.seconds, 1), "tests": len(r.tests), "problem": r.problem}
                  for r in results],
-        "failures": [{"test": t.name, "run": t.run, "runs": combined["failed_runs"][t.name], "detail": t.detail}
-                     for t in combined["failed"]],
+        "failures": [{"test": t.name, "run": t.run, "runs": combined["failed_runs"][t.name], "detail": t.detail,
+                      "finds": combined["finds"][t.name]} for t in combined["failed"]],
         "skips": [{"test": t.name, "reason": t.detail, "allowed": allowed_skip(t.name, table)} for t in combined["skipped"]],
         "problems": [{"run": r.run_id, "problem": r.problem} for r in results if r.problem],
     }
@@ -415,6 +456,13 @@ def print_report(rep: dict, out=None) -> None:
     for f in rep["failures"]:
         first = " / ".join(ln.strip() for ln in f["detail"].splitlines()[:6])
         emit(f"FAILED [{', '.join(f['runs'])}] {f['test']}\n    {first[:600]}")
+        every = [f"{run}: {find}" for run, finds in f["finds"].items() for find in finds]
+        if len(every) > 1:
+            emit(f"    all {len(every)} red checks of this test:")
+            for line in every[:MOST_FINDS]:
+                emit(f"      {line}")
+            if len(every) > MOST_FINDS:
+                emit(f"      and {len(every) - MOST_FINDS} more")
     for s in rep["skips"]:
         tag = f"allowed: {s['allowed']}" if s["allowed"] else "NOT ALLOWED"
         emit(f"SKIPPED ({tag}) {s['test']}\n    reason: {s['reason']}")
