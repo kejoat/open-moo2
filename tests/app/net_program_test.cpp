@@ -221,16 +221,26 @@ void play(Programs& p, int turns, bool few) {
     for (int turn = 0; turn < turns && !p.t.over(); ++turn) {
         INFO("turn " << turn);
         const auto before = save::full_stardate(*p.t.host->save);
-        for (const save::Seat& seat : save::living_seats(*p.t.one->save)) {
+        // In the order of the row, but whoever has no line at that moment is passed over: so it goes by whose map
+        // opens.
+        std::vector<save::Seat> open = save::living_seats(*p.t.one->save);
+        while (!open.empty()) {
+            auto next = open.end();
+            int n = 0;
+            until(p, "somebody's map", [&] {
+                next = std::ranges::find_if(open, [&](const save::Seat& waits) {
+                    Program& his = p.of(waits.empire);
+                    if (his.shown() == "hand-over" && !p.guests.contains(waits.empire) && ++n % 60 == 0) {
+                        his.click();
+                    }
+                    return his.shown() == "galaxy-map" && !his.screens->fading();
+                });
+                return next != open.end();
+            });
+            const save::Seat seat = *next;
+            open.erase(next);
             Program& computer = p.of(seat.empire);
             INFO("empire " << seat.empire);
-            int n = 0;
-            until(p, "his map", [&] {
-                if (computer.shown() == "hand-over" && !p.guests.contains(seat.empire) && ++n % 60 == 0) {
-                    computer.click();
-                }
-                return computer.shown() == "galaxy-map" && !computer.screens->fading();
-            });
             CHECK(computer.session->viewer == seat.empire);
             for (auto& [e, guest] : p.guests) {
                 CHECK((guest.shown() == "galaxy-map") == (e == seat.empire));  // nobody else plays meanwhile
