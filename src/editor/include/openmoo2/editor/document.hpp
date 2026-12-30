@@ -60,6 +60,9 @@ struct Finding {
     Path at{};                    // empty = the whole campaign, or a file that is not there
 };
 
+// How often the game's reader has judged a campaign on this thread, for tests: it is the dear part of every letter.
+[[nodiscard]] std::size_t times_judged() noexcept;
+
 // Why a campaign is not opened, as the one problem that is told.
 [[nodiscard]] campaign::Problem cannot_open(std::string en, std::string de);
 
