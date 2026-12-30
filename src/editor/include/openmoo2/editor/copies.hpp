@@ -16,6 +16,7 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/editor/document.hpp"
 
 namespace openmoo2::editor {
 
@@ -52,18 +53,18 @@ public:
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return folder_; }
     // Keeps the files. The error says why not; then nothing may be written over them. For `day` one that is there from
     // the same day and program is enough.
-    [[nodiscard]] Expected<std::filesystem::path, std::string> keep(const campaign::PackageFiles& files, CopyKind kind,
-                                                                    const Moment& when, std::string_view name = {});
+    [[nodiscard]] Expected<std::filesystem::path, Words> keep(const campaign::PackageFiles& files, CopyKind kind,
+                                                              const Moment& when, std::string_view name = {});
     // The complete copies, the newest first.
     [[nodiscard]] std::vector<Copy> list() const;
-    [[nodiscard]] static Expected<campaign::PackageFiles, std::string> read(const Copy& copy);
+    [[nodiscard]] static Expected<campaign::PackageFiles, Words> read(const Copy& copy);
 
     // ---- a writing of several files that a stop could cut in two (storage.cpp) ----
     struct Unfinished {
         campaign::PackageFiles after{};               // what is being written
         std::map<std::string, std::string> before{};  // SHA-256 of each file that was there
     };
-    [[nodiscard]] std::string begin(const Unfinished& writing, const Moment& when);  // why not, empty = noted
+    [[nodiscard]] Words begin(const Unfinished& writing, const Moment& when);  // why not, empty = noted
     void finished();
     [[nodiscard]] std::optional<Unfinished> unfinished() const;
 

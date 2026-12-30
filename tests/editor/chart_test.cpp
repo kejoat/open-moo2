@@ -445,9 +445,9 @@ TEST_CASE("chart: a map whose galaxy cannot be made is opened and can be put rig
     const std::string second = added(*work, StationKind::map, "map");
     REQUIRE(work->save_now());
     const std::uint32_t bad = work->plan_of(second)->seed;
-    const Work::Look look = [&](const Plan& plan, const std::string& /*rules*/) -> Expected<GalaxyFacts, std::string> {
+    const Work::Look look = [&](const Plan& plan, const std::string& /*rules*/) -> Expected<GalaxyFacts, Words> {
         if (plan.seed == bad) {
-            return Unexpected<std::string>{std::string{"no such galaxy"}};
+            return Unexpected<Words>{{"no such galaxy", "keine solche Galaxie"}};
         }
         return test::made_up_galaxy(plan);
     };

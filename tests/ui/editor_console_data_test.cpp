@@ -241,7 +241,7 @@ TEST_CASE("editor, large page: time for a picture (needs MOO2_LBX_DIR)", "[.edit
     auto art = load_editor_art(assets);
     REQUIRE(art.has_value());
     const editor::Work::Look many = [](const editor::Plan& plan,
-                                       const std::string& /*rules*/) -> Expected<editor::GalaxyFacts, std::string> {
+                                       const std::string& /*rules*/) -> Expected<editor::GalaxyFacts, editor::Words> {
         editor::GalaxyFacts out = test::made_up_galaxy(plan);
         out.width = 2000;
         out.height = 1300;

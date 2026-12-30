@@ -371,14 +371,14 @@ TypedField ChartScreen::field_of(int id, const Places& at) const {
 void ChartScreen::store(const Typed& t) {
     leave_anyway_ = play_anyway_ = false;  // new work: the warning that it is not saved counts anew
     tell({});
-    std::string fault;
+    editor::Words fault;
     if (t.title) {
         fault = desk_->work->type_title(say({"a name", "ein Name"}), t.station, t.text);
     } else {
         fault = desk_->work->type_text(say({"the words", "der Text"}), t.named, t.text, t.own);
     }
     if (!fault.empty()) {
-        tell(std::move(fault));
+        tell(said(fault));
     }
 }
 
@@ -1003,15 +1003,15 @@ Transition ChartScreen::press(int id) {
             return Transition::stay();
         case kTakeIt:
             place_->chart.pick.reset();
-            if (std::string fault = desk.take_outside(); !fault.empty()) {
-                tell(std::move(fault));
+            if (const editor::Words fault = desk.take_outside(); !fault.empty()) {
+                tell(said(fault));
             } else {
                 after({.station = station});
             }
             return Transition::stay();
         case kRepair:
             if (desk.lamp() == Lamp::outside) {
-                tell(desk.keep_mine());
+                tell(said(desk.keep_mine()));
             } else if (const auto pick = place_->chart.pick) {  // the defeat leads nowhere: the map is tried again
                 lead_to(*pick, {});
             } else if (const Point* p = point()) {

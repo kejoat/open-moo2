@@ -23,7 +23,7 @@ namespace {
 
 std::unique_ptr<Work> new_work(const fs::path& folder = {}, std::string_view language = "en") {
     auto work = Work::begin(language, folder, 100, test::made_up_look());
-    INFO((work ? std::string{} : work.error()));
+    INFO((work ? std::string{} : work.error().en));
     REQUIRE(work.has_value());
     return std::move(*work);
 }

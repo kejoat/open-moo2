@@ -371,7 +371,7 @@ void MapRulesScreen::store(const Typed& t) {
     tell({});
     editor::Work& desk = *desk_->work;
     RulesPlace& p = place_->rules;
-    std::string fault;
+    editor::Words fault;
     switch (t.what) {
         case What::place:
             fault = desk.type_place(say({"the name of a star", "der Name eines Sterns"}), station(), t.id, t.text);
@@ -379,7 +379,7 @@ void MapRulesScreen::store(const Typed& t) {
         case What::id: {
             const auto now = desk.type_id(say({"a name", "ein Name"}), t.kind, station(), t.id, t.text);
             if (!now) {
-                fault = said(now.error());
+                fault = now.error();
             } else {
                 p.raw = t.text;
                 p.typing = true;
@@ -410,12 +410,12 @@ void MapRulesScreen::store(const Typed& t) {
                                           : e.choose(part, *f.slot, {.value = editor::text_value(t.text)});
                 },
                 "note" + editor::path_text(part));
-            fault = said(did.fault);
+            fault = did.fault;
             break;
         }
     }
     if (!fault.empty()) {
-        tell(std::move(fault));
+        tell(said(fault));
     }
 }
 
@@ -1294,14 +1294,14 @@ Transition MapRulesScreen::press(int id) {
             }
             return Transition::stay();
         case kTakeIt:
-            if (std::string fault = desk.take_outside(); !fault.empty()) {
-                tell(std::move(fault));
+            if (const editor::Words fault = desk.take_outside(); !fault.empty()) {
+                tell(said(fault));
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), work().plan().title);
         case kRepair:
             if (desk.lamp() == Lamp::outside) {
-                tell(desk.keep_mine());
+                tell(said(desk.keep_mine()));
             } else if (const std::vector<Point> all = points(); !all.empty()) {
                 const auto did =
                     desk.repair(say({"a repair", "eine Reparatur"}), all[std::min(point_, all.size() - 1)]);
