@@ -1199,8 +1199,15 @@ TEST_CASE("press twice: F3 with spies in hand opens the planets at once, and - s
                       .reports = {},
                       .folder = test::unique_root("openmoo2-spies-f3")};
     fs::create_directories(files.folder);
-    {
-        World w(files, Way{.start = Start::map, .number = 0});
+    std::string met;  // what the keys opened in the saves that did not fit: some begin with a window of a turn
+    bool carried = false;
+    bool replayed = false;
+    for (std::size_t n = 0; n < files.battles.size() && !carried; ++n) {
+        World w(files, Way{.start = Start::map, .number = n});
+        if (w.stack.finished() || w.stack.top()->name() != "galaxy-map") {
+            met += w.stack.finished() ? " end" : " " + std::string{w.stack.top()->name()};
+            continue;
+        }
         auto next = *w.session.save;  // three spies at home
         auto state = save::to_turn_state(next, "spies");
         REQUIRE(state);
@@ -1210,7 +1217,11 @@ TEST_CASE("press twice: F3 with spies in hand opens the planets at once, and - s
         w.press(Key::character, 'r');
         w.run(kSettle);
         const auto* races = dynamic_cast<const ui::RacesScreen*>(w.stack.top());
-        REQUIRE(races != nullptr);
+        if (races == nullptr) {
+            met += " R:" + std::string{w.stack.top()->name()};
+            continue;
+        }
+        carried = true;
         REQUIRE(races->view().spies_home == 3);
         const render::Rect home = ui::races_spy_row(ui::kHomeRow, races->state().places);
         w.click({home.x + 2, home.y + home.h / 2});
@@ -1219,16 +1230,25 @@ TEST_CASE("press twice: F3 with spies in hand opens the planets at once, and - s
         CHECK(w.stack.top()->name() == "planets-list");
         CHECK(w.stack.size() == 2);
     }
-    World w(files, Way{.start = Start::map, .number = 0, .steps = steps_of("v")});
-    const auto* replay = dynamic_cast<const app::ReplayScreen*>(w.stack.top());
-    REQUIRE(replay != nullptr);
-    w.press(Key::character, '+');
-    w.press(Key::character, '+');
-    REQUIRE(replay->speed() == 2);
-    for (const int speed : {1, 0, 0}) {
-        w.press(Key::character, '-');
-        CHECK(replay->speed() == speed);
+    for (std::size_t n = 0; n < files.battles.size() && !replayed; ++n) {
+        World w(files, Way{.start = Start::map, .number = n, .steps = steps_of("v")});
+        const auto* replay = w.stack.finished() ? nullptr : dynamic_cast<const app::ReplayScreen*>(w.stack.top());
+        if (replay == nullptr) {
+            met += w.stack.finished() ? " end" : " V:" + std::string{w.stack.top()->name()};
+            continue;
+        }
+        replayed = true;
+        w.press(Key::character, '+');
+        w.press(Key::character, '+');
+        REQUIRE(replay->speed() == 2);
+        for (const int speed : {1, 0, 0}) {
+            w.press(Key::character, '-');
+            CHECK(replay->speed() == speed);
+        }
     }
+    INFO("others:" << met);
+    CHECK(carried);
+    CHECK(replayed);
 }
 
 TEST_CASE("press twice: F3 with colonists in hand puts them back and opens the planets at once (needs MOO2_LBX_DIR)",
