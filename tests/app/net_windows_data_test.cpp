@@ -331,8 +331,7 @@ void look(Two& p, const std::string& name) {
     }
     ui::Surface surface;
     p.guest_screens->draw(surface);
-    app::NetSign sign;
-    sign.draw(surface, *p.guest, p.guest_screens->top());
+    app::draw_net_sign(surface, *p.guest, p.guest_screens->top());
     const formats::Palette palette = surface.rgb_palette();
     std::vector<std::uint8_t> rgb;
     for (const std::uint8_t i : surface.pixels().pixels()) {

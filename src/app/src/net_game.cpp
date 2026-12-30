@@ -247,6 +247,9 @@ void JoinedGame::frame() {
         OPENMOO2_LOG_INFO("app", "another game or the main menu is open here: this program leaves the network game");
         guest_->leave();
         over_ = true;
+        if (session_.own_files == game_) {
+            session_.door.reset();  // else it went with the game before (Session::forget_game)
+        }
     }
     played_ = session_.in_game;
     if (over_) {

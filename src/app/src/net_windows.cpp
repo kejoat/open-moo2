@@ -25,7 +25,9 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -380,29 +382,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> fallen_box(Session& session) 
                        .stays = wait});
 }
 
-void NetSign::draw(ui::Surface& surface, const Session& session, const ui::Screen* top) {
+void draw_net_sign(ui::Surface& surface, const Session& session, const ui::Screen* top, const ui::BoxScale& boxes) {
     if (!session.net_game || !session.assets || top == nullptr || top->name() == "hand-over") {
         return;
     }
     const std::string words = session.net_game->sign();
-    if (words.empty()) {
+    const auto fonts = session.assets->fonts();
+    if (words.empty() || !fonts) {
         return;
     }
-    if (art_of_ != session.assets.get()) {
-        art_of_ = session.assets.get();
-        auto art = ui::load_metal_art(*session.assets);
-        art_ = art ? std::move(*art) : nullptr;
-    }
-    if (!art_) {
-        return;  // the console says it, too
-    }
-    constexpr render::Size kSign{360, 24};
-    constexpr std::int32_t kTop = 4, kDown = 8;
-    surface.clear_clip();
-    ui::NativePainter painter(surface, art_->palette, art_->fonts.get());
-    const render::Rect place{(surface.width() - kSign.w) / 2, kTop, kSign.w, kSign.h};
-    ui::draw_socket(painter, *art_, place);
-    painter.text(art_->button.label, {surface.width() / 2, kTop + kDown}, words, ui::TextPlace::centre);
+    const std::int32_t factor =
+        ui::access_look().large_boxes ? ui::larger_hint({surface.width(), surface.height()}) : 1;
+    ui::draw_message(surface, **fonts, words, {}, factor, boxes);
 }
 
 }  // namespace openmoo2::app

@@ -11,8 +11,8 @@
 #include "openmoo2/app/net_messages.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/ui/box_scale.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
-#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -39,14 +39,8 @@ namespace openmoo2::app {
 // The box of a guest whose empire has fallen while the others play on: stay at the console, or the main menu.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> fallen_box(Session& session);
 
-// The sign of a broken line (NetGame::sign) at the top of whatever the program shows; the console says it itself.
-class NetSign {
-public:
-    void draw(ui::Surface& surface, const Session& session, const ui::Screen* top);
-
-private:
-    std::shared_ptr<const ui::MetalArt> art_{};  // read when it is needed for the first time
-    const void* art_of_ = nullptr;               // the data it is from
-};
+// The sign of a broken line (NetGame::sign) over whatever the program shows, as every short message of the program at
+// the upper edge; the console says it itself. `boxes`: how boxes stand on the picture (ScreenStack::box_scale).
+void draw_net_sign(ui::Surface& surface, const Session& session, const ui::Screen* top, const ui::BoxScale& boxes = {});
 
 }  // namespace openmoo2::app
