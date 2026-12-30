@@ -142,8 +142,10 @@ public:
         return overlay_ ? overlay_->press_use(overlay_->in_frame(at), button) : PressUse::waits;
     }
     void press_lost() override;
-    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
-        return overlay_ ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
+    // The whole scene, or in the Remake the buttons of what lies over it, with its sounds (#2581).
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override {
+        return overlay_ && remake_input() ? overlay_->click_sound(overlay_->in_frame(at)) : Screen::click_sound(at);
     }
     // The scene has no key of its own; in the Remake Enter, Space and Escape are the click that ends it (#1412).
     [[nodiscard]] MarkFields mark_fields() const override { return {.anywhere = !overlay_ && !finished_}; }

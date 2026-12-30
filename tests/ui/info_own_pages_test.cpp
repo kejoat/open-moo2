@@ -488,3 +488,44 @@ TEST_CASE("information screen: the encyclopedia is switched off and on over the 
     classic->handle(at(ui::InputEvent::Type::mouse_move, 300, 5));
     CHECK(classic->state().page == InfoPage::technology);
 }
+
+TEST_CASE("own pages: the table of the wars stays in its box with every number of empires (#2578)", "[ui][info]") {
+    // Letters as high as their line, with the measures of the game's fonts.
+    auto fonts = std::make_shared<render::FontSet>();
+    constexpr std::array<std::int32_t, 6> kHeights{6, 9, 12, 13, 15, 23};
+    for (std::size_t f = 0; f < kHeights.size(); ++f) {
+        render::FontFace& face = fonts->faces[f];
+        face.height = kHeights.at(f);
+        face.hspace = 2;
+        face.advance.fill(4);
+        for (auto& glyph : face.glyphs) {
+            for (std::int32_t y = 0; y < face.height; ++y) {
+                glyph.push_back({0, static_cast<std::int16_t>(y), 1});
+            }
+        }
+    }
+    auto art = std::make_shared<ui::InfoArt>(*hand_made_art());
+    art->fonts = fonts;
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{1138, 480}, render::Size{1148, 480},
+                                      render::Size{1280, 540}, render::Size{1720, 720}}) {
+        for (std::size_t wars = 0; wars <= 15; ++wars) {
+            CAPTURE(canvas.w, wars);
+            auto own = std::make_shared<ui::OwnPages>();
+            own->turns = turns(3);
+            own->game.assign(6, ui::OwnFact{"mm", "mm"});
+            own->counts = own->game;
+            own->wars.assign(wars, ui::OwnWar{.name = "mm", .won = 1});
+            ui::InfoState state;
+            state.own = own;
+            state.places = ui::InfoPlaces::for_canvas(canvas);
+            ui::Surface surface;
+            surface.set_size(canvas);
+            ui::info::draw_game_page(surface, *art, state);
+            int below = 0;
+            for (std::int32_t y = 414 + state.places.down(); y < canvas.h; ++y) {
+                below += static_cast<int>(canvas.w - std::ranges::count(std::as_const(surface).pixels().row(y), 0));
+            }
+            CHECK(below == 0);
+        }
+    }
+}

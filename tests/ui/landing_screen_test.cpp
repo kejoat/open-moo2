@@ -316,3 +316,39 @@ TEST_CASE("landing scene: Classic ends it when the button is let go", "[ui][land
         }
     }
 }
+
+TEST_CASE("landing scene: in the Remake the button of the name box lights and sounds as over the map (#2581)",
+          "[ui][landing][clicks]") {
+    for (const bool classic : {false, true}) {
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 540}}) {
+            CAPTURE(classic, canvas.w);
+            auto box = std::make_shared<ui::HomePromptArt>();
+            box->fonts = std::make_shared<render::FontSet>();
+            auto picture = std::make_shared<render::Sprite>();
+            picture->size = {98, 28};
+            box->accept = picture;
+            test::FieldStack f(classic);
+            f.stack.set_canvas(canvas, {});
+            auto& scene = f.open<LandingScreen>(art_with_frames(73), ui::LandingTexts{}, [&] {
+                return Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+                    box, "Sol", [](const std::string&) { return Transition::stay(); }, ui::kLandingPromptPlace));
+            });
+            REQUIRE(scene.held_buttons().size() == 1);  // the scene itself: a click anywhere
+            f.click({10, 10});
+            REQUIRE(scene.overlay() != nullptr);
+            const auto held = scene.held_buttons();
+            if (classic) {
+                CHECK(held.empty());
+                continue;
+            }
+            const auto own = scene.overlay()->held_buttons();
+            REQUIRE(own.size() == 1);
+            REQUIRE(held.size() == 1);
+            const render::Rect at = scene.overlay()->in_picture(own.front().field);
+            CHECK(held.front().field == at);
+            CHECK(held.front().at == render::Point{at.x, at.y});
+            CHECK(scene.click_sound({at.x + 5, at.y + 5}) == ui::ClickSound::button);
+            CHECK(scene.click_sound({at.x - 5, at.y + 5}) == ui::ClickSound::none);
+        }
+    }
+}

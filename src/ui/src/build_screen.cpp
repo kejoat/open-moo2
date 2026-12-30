@@ -1142,6 +1142,9 @@ Transition BuildScreen::open_over(std::unique_ptr<Screen> window) {
 Transition BuildScreen::placed(Transition t) const {
     if (t.next && !t.next->opaque()) {
         t.next->set_frame_shift(layout_.box_shift());
+        t.next->set_frame_place(
+            [](render::Size below) { return render::Point{BuildLayout::for_canvas(below).box_shift(), 0}; },
+            largest_canvas());
     }
     return t;
 }

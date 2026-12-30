@@ -1696,3 +1696,25 @@ TEST_CASE("colonies list screen: Classic's bar takes a held button", "[ui][colon
                          },
                          {60, 400}, {623, 100});
 }
+
+TEST_CASE("colonies list sorts: a right click explains the buttons that are on show (#2573)", "[ui][colonies][help]") {
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{640, 960}}) {
+        CAPTURE(canvas.h);
+        ui::ColoniesListScreen screen(three_colonies(), art_with_extra_sorts(), nullptr);
+        screen.set_extra_sorts(true);
+        screen.set_canvas(canvas);
+        const std::int32_t down = canvas.h - ui::kScreenSize.h;
+        const auto record = [&](std::int32_t x) { return screen.help().record_at({x, ui::kListSortY + 4 + down}); };
+        const auto turn = [&] { click_at(screen, ui::kListSortPlate.x + 4, ui::kListSortPlate.y + 4 + down); };
+        CHECK(record(150) == std::size_t{528});
+        turn();
+        REQUIRE(screen.state().more_sorts);
+        for (std::size_t k = 0; k < ui::kAllSortCount - ui::kSortCount; ++k) {
+            CAPTURE(k);
+            CHECK(record(ui::page_sort_x(k, 0) + 4) == std::size_t{513});  // the whole screen, as beside the buttons
+        }
+        CHECK(screen.help().record_at({570, 458 + down}) == std::size_t{500});  // RETURN keeps its own
+        turn();
+        CHECK(record(150) == std::size_t{528});
+    }
+}

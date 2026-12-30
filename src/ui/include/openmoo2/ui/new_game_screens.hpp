@@ -581,6 +581,7 @@ public:
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
+    [[nodiscard]] render::Rect name_field() const;  // where the mouse reaches the name, from the corner of the box
     [[nodiscard]] bool on_accept(render::Point p) const;
     Transition finish();
     std::shared_ptr<const RulerNameArt> art_;
@@ -672,6 +673,7 @@ public:
 
 private:
     Transition finish();
+    [[nodiscard]] render::Rect name_field() const;  // where the mouse reaches the name, from the corner of the box
     [[nodiscard]] render::Rect accept_field() const;
     std::shared_ptr<const HomePromptArt> art_;
     Accept accept_;
@@ -871,9 +873,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void press_lost() override { state_.edit.end_drag(); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
-    [[nodiscard]] bool drag_from(render::Point press) const override {
-        return text_tools() != nullptr && state_.editing_name && kCustomNameField.contains(press);
-    }
+    [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         if (!state_.warning.empty()) {
@@ -894,7 +894,8 @@ public:
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:
-    bool edit_name(const InputEvent& event);  // Remake: true when the event was the name field's
+    [[nodiscard]] render::Rect name_field() const;  // where the mouse reaches the name
+    bool edit_name(const InputEvent& event);        // Remake: true when the event was the name field's
     std::int32_t blink_ = 0;
     Transition accept();
     [[nodiscard]] render::Rect field(std::size_t button) const;  // 0 clear, 1 accept

@@ -744,7 +744,9 @@ void draw_stack(Surface& surface, const TacticalPanelArt& art, const sim::Tactic
     const std::int32_t cell_x = K.i16(m, mf::x) / kTacticalCell - corner.x;
     const std::int32_t cell_y = K.i16(m, mf::y) / kTacticalCell - corner.y;
     const std::int32_t rows = (tactical_map_height(surface.height()) + kTacticalCell - 1) / kTacticalCell;
-    if (cell_x < 0 || cell_x >= surface.width() / kTacticalCell || cell_y < 0 || cell_y >= rows) {
+    // A cell cut at the right edge is shown and takes clicks, too (#2568); 640 columns have none.
+    const std::int32_t columns = (surface.width() + kTacticalCell - 1) / kTacticalCell;
+    if (cell_x < 0 || cell_x >= columns || cell_y < 0 || cell_y >= rows) {
         return;
     }
     const render::Point at{K.i16(m, mf::x) - corner.x * 20, K.i16(m, mf::y) - corner.y * 20};

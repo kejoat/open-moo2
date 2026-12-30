@@ -26,6 +26,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/wide_build.hpp"
 
 using namespace openmoo2;
 
@@ -2202,4 +2203,28 @@ TEST_CASE("refit popup 1: Classic's bar takes a held button", "[ui][build][refit
                                        return [&s] { return std::to_string(s.state().first); };
                                    },
                                    {5, 470}, {ui::kRefitBarField.x + 5, ui::kRefitBarField.y + 300});
+}
+
+TEST_CASE("build screen: its boxes go with the middle panel when the window changes its size (#2574)",
+          "[ui][build][refit][wide]") {
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.refit_known = true;
+    v.refit_ships.push_back({.ship = 7, .name = "Old", .hull = 1});
+    auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+    art->refit = block(62, 19);
+    art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+    ui::BuildScreen screen(v, art, [](const sim::SetBuildQueue&) { return std::optional<std::size_t>{}; });
+    const ui::Transition popup = press(screen, 500, 385);
+    REQUIRE(popup.next);
+    ui::NoticeBoxScreen notice(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+    popup.next->share_frame_place(notice);  // a box over that box
+    for (const std::int32_t width : {640, 1280, 854, 1138, 640}) {
+        CAPTURE(width);
+        const std::int32_t place = ui::frame_left(width, ui::BuildLayout::for_width(width).box_shift());
+        popup.next->set_canvas({width, 480});
+        CHECK(popup.next->frame_x() == place);
+        notice.set_canvas({width, 480});
+        CHECK(notice.frame_x() == place);
+    }
 }

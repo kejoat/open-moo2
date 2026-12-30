@@ -572,6 +572,18 @@ TEST_CASE("audience scene: the exchange of technology picks a line, asks, then s
     screen.handle(click_at(60, entry_y(1)));  // forget it: nothing is sent
     CHECK(sent.empty());
     CHECK(screen.state().level == ui::AudienceLevel::main);
+    const std::string empty_line = screen.state().message;
+    CHECK(empty_line == " ");
+    screen.handle(click_at(60, entry_y(4)));
+    screen.handle(click_at(60, entry_y(0)));
+    REQUIRE(screen.state().message == "Speaker gives five for seven.");
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    screen.handle(escape);  // the same, also for the line at the bottom (#2580)
+    CHECK(sent.empty());
+    CHECK(screen.state().level == ui::AudienceLevel::main);
+    CHECK(screen.state().message == empty_line);
     screen.handle(click_at(60, entry_y(4)));
     screen.handle(click_at(60, entry_y(0)));
     screen.handle(click_at(60, entry_y(0)));  // agree

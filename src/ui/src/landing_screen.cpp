@@ -280,6 +280,21 @@ Transition LandingScreen::pass_on(Transition t) {
     return t;
 }
 
+std::vector<HeldButton> LandingScreen::held_buttons() const {
+    if (!overlay_) {
+        return {held_everywhere()};
+    }
+    if (!remake_input()) {
+        return {};
+    }
+    std::vector<HeldButton> out = overlay_->held_buttons();
+    for (HeldButton& b : out) {
+        b.field = overlay_->in_picture(b.field);
+        b.at = overlay_->in_picture(b.at);
+    }
+    return out;
+}
+
 // The left button is not held any more, and nothing was clicked.
 void LandingScreen::press_lost() {
     if (overlay_) {

@@ -337,6 +337,7 @@ std::string load_technology_lists(Assets& assets, const std::array<std::vector<s
                 }
                 if (auto help = assets.help_text(app)) {
                     entry.help = *help;
+                    entry.own_help = assets.own_help(app).has_value();
                 } else {
                     OPENMOO2_LOG_WARN("ui", "report screen: no help text of application {}: {}", app, help.error());
                 }
@@ -481,16 +482,20 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
 }
 
 namespace {
-// The description under the picture.
-void draw_description(Surface& surface, const render::FontSet& fonts, const std::string& text,
+// The description under the picture. The Remake's own words are longer than the data's: they are set smaller until the
+// box holds them (#2576). The data's stand as the original sets them.
+void draw_description(Surface& surface, const render::FontSet& fonts, const ReportEntry& entry,
                       const TechnologyPlaces& places) {
+    constexpr std::int32_t kTop = 268, kBottom = 413;
     render::ParagraphStyle style;
     style.font = kDescriptionFont;
     style.colours.fill(kNormalColours);
     style.outline_style = 0;
-    render::draw_paragraph(surface.pixels(), fonts,
-                           render::layout_paragraph(fonts, style, text, 173 + places.details()),
-                           {436 + places.list, 268}, nullptr);
+    const std::int32_t width = 173 + places.details();
+    const render::ParagraphLayout layout =
+        entry.own_help ? render::squeeze_paragraph(fonts, style, entry.help, width, kBottom - kTop + places.down)
+                       : render::layout_paragraph(fonts, style, entry.help, width);
+    render::draw_paragraph(surface.pixels(), fonts, layout, {436 + places.list, kTop}, nullptr);
 }
 
 // The groups of the shown page, then the chosen entry's picture, name and description.
@@ -562,7 +567,7 @@ void draw_report_list(Surface& surface, const ReportArt& art, const ReportState&
                           nullptr);
         y += layout.pitch;
     }
-    draw_description(surface, fonts, e.help, state.places);
+    draw_description(surface, fonts, e, state.places);
 }
 
 }  // namespace

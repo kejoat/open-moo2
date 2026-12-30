@@ -436,7 +436,7 @@ namespace {
 
 // A box over a popup stands where the popup stands (wide canvas).
 Transition push_over(const Screen& popup, std::unique_ptr<Screen> box) {
-    box->set_frame_shift(popup.frame_shift());
+    popup.share_frame_place(*box);
     return Transition::push(std::move(box));
 }
 

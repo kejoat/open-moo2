@@ -2260,7 +2260,8 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         if (const TacticalOptionsHit hit = options_.hit(at); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
-        if (zoomed) {
+        // Between the tiles its plate lies over the small map (#2569).
+        if (zoomed || (!tiles().tiles.empty() && options_plate(options_.shift).contains(on_boxes))) {
             return Transition::stay();
         }
     }
@@ -2405,6 +2406,8 @@ ScreenHelp TacticalScreen::help() const {
     // An enlarged options panel hides more than the original's: nothing under it is explained (#1920).
     if (options_.is_open() && options_zoom_) {
         out.own.push_back(box_scale().to_whole(options_zoom_->dest));
+    } else if (options_.is_open() && !plan.tiles.empty()) {  // nor under its plate between the tiles (#2569)
+        out.own.push_back(box_scale().to_whole(options_plate(options_shift(box_scale().picture))));
     }
     return out;
 }
