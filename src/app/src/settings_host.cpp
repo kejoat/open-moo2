@@ -30,8 +30,7 @@
 namespace openmoo2::app {
 namespace {
 
-constexpr std::array<ui::SettingChoice, 2> kPointers{
-    {{0, {"The system's", "Des Systems"}}, {1, {"The original's", "Des Originals"}}}};
+constexpr std::string_view kPointerKey = "pointer";
 constexpr std::string_view kProgramTopic = "program";
 constexpr std::string_view kRulesKey = "last_rules_remake";
 constexpr std::string_view kFixesKey = "open:fixes";
@@ -298,6 +297,52 @@ void fit_speaker_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& hos
     }
 }
 
+// The names of the mouse pointers, with the peoples' names of the player's data (#2426).
+struct PointerNames {
+    std::vector<std::string> races{};
+    std::vector<ui::SettingChoice> choices{};  // point into `races`
+
+    explicit PointerNames(const SettingsHost::PointerRow& host) {
+        constexpr int kFirst = static_cast<int>(PointerStyle::first_race);
+        constexpr int kLast = static_cast<int>(PointerStyle::last_race);
+        for (int style = kFirst; style <= kLast; ++style) {
+            const auto race = static_cast<std::size_t>(style - kFirst);
+            std::string name = host.race_name ? host.race_name(race) : std::string{};
+            races.push_back(name.empty() ? std::format("{}", race + 1) : std::move(name));
+        }
+        choices = {{static_cast<int>(PointerStyle::system), {"The system's", "Des Systems"}},
+                   {static_cast<int>(PointerStyle::original), {"The original's", "Des Originals"}},
+                   {static_cast<int>(PointerStyle::own_race), {"Your race", "Dein Volk"}}};
+        for (std::size_t race = 0; race < races.size(); ++race) {
+            choices.push_back({kFirst + static_cast<int>(race), {races[race], races[race]}});
+        }
+        choices.push_back({static_cast<int>(PointerStyle::own_files), {"Own pictures", "Eigene Bilder"}});
+    }
+};
+
+ui::SettingRow pointer_row(const SettingsHost& host) {
+    const auto names = std::make_shared<const PointerNames>(host.pointer);
+    ui::SettingRow row{
+        kPointerKey,
+        ui::SettingKind::choice,
+        {"Mouse pointer", "Mauszeiger"},
+        {"That of your system, of the original game or of a race. Your race = the original's until a "
+         "game has started. Own pictures: PNG files in the folder pictures/pointers beside your saves.",
+         "Der des Systems, des Originals oder eines Volkes (deines erst im Spiel). Eigene Bilder: PNG-Dateien im "
+         "Ordner pictures/pointers neben den Spielständen."},
+        [names, &host](const ComfortSettings&) { return host.pointer.get ? host.pointer.get() : 0; },
+        [&host](ComfortSettings&, int style) {
+            if (host.pointer.set) {
+                host.pointer.set(style);
+            }
+        },
+        names->choices,
+        host.pointer.named ? kProgramTopic : std::string_view{}};
+    row.standard = static_cast<int>(PointerStyle::system);
+    row.picture = host.pointer.picture;
+    return row;
+}
+
 // Settings of the program itself that the player can change while it runs.
 void add_program_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& host) {
     const auto get = [](const SettingsHost::ProgramSwitch& what) {
@@ -320,16 +365,7 @@ void add_program_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& hos
                     {},
                     host.vsync.named ? kProgramTopic : std::string_view{}});
     rows.back().standard = 1;
-    rows.push_back({"pointer",
-                    ui::SettingKind::choice,
-                    {"Mouse pointer", "Mauszeiger"},
-                    {"The pointer of your system, or the pictures of the original game.",
-                     "Der Zeiger deines Systems oder die Bilder des Originalspiels."},
-                    get(host.original_pointer),
-                    put(host.original_pointer),
-                    kPointers,
-                    host.original_pointer.named ? kProgramTopic : std::string_view{}});
-    rows.back().standard = 0;
+    rows.push_back(pointer_row(host));
 }
 
 // What the page says about the look of an old monitor when it cannot be drawn as wanted (#307).
@@ -367,6 +403,11 @@ std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHo
     if (row.topic == kProgramTopic) {
         return ui::Bilingual{"Applies only until you quit: at the next start the command line decides again.",
                              "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
+    }
+    if (row.key == kPointerKey && host.pointer.note) {
+        if (const auto note = host.pointer.note()) {
+            return note;
+        }
     }
     if (display != nullptr) {
         if (const auto note = display->note(row)) {

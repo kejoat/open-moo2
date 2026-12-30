@@ -778,14 +778,21 @@ void add_window_keys(std::vector<Key>& t) {
                          [](auto& c) -> auto& { return c.program.vsync; }));
     t.push_back(choice_key("pointer",
                            "The mouse pointer: that of the original game or of the system; auto = original in Classic, "
-                           "system in the Remake. --pointer wins.",
-                           std::array<std::string_view, 3>{"auto", "original", "system"}, "original",
-                           [](auto& c) -> auto& { return c.program.pointer; }));
+                           "system in the Remake. Only in the Remake: own_race = that of the race you play (the "
+                           "original's until a game has started), race_1 to race_13 = always that of one race, in the "
+                           "order of the race selection, own_files = your own pictures from the folder "
+                           "pictures/pointers beside the saves. --pointer wins.",
+                           kPointerWords, "own_race", [](auto& c) -> auto& { return c.program.pointer; }));
     t.push_back(
         number_key("pointer_size",
-                   "Size of the mouse pointer in percent, for the system's and for the original's. Every pointer "
-                   "clicks at the same point as before.",
+                   "Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as "
+                   "before.",
                    kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.comfort.pointer_size; }));
+    t.push_back(
+        flag_key("pointer_moves",
+                 "The pointers of the races move a little: on a click, over a ship and while you wait. No click "
+                 "waits for it.",
+                 [](auto& c) -> auto& { return c.comfort.pointer_moves; }));
     t.push_back(
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "

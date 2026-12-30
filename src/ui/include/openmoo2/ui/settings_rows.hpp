@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/pointer_film.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
@@ -49,6 +50,8 @@ struct SettingRow {
     std::function<std::span<const SettingChoice>()> refresh{};  // choices that change while the page is open
     std::function<bool()> there{};  // the row is only shown while this says yes; unset = always
     Bilingual heading{};            // filled in by page_rows() (settings_pages.hpp)
+    // Choice rows: a small picture beside the value, the first one of the film (the mouse pointers, #2426).
+    std::function<render::PointerFilmPtr(int value)> picture{};
 };
 
 // What an action row asks for: its key without "open:".

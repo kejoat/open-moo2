@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/config_file.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 
@@ -19,8 +20,40 @@ namespace openmoo2::app {
 
 // Classic = the original's presentation and rules, Modern = the Remake.
 enum class Presentation : std::uint8_t { modern, classic };
-// Which mouse pointer the window shows: the original's own cursor pictures (drawn into the frame) or the system's.
-enum class PointerStyle : std::uint8_t { original, system };
+// Which mouse pointer the window shows: the system's, or the original's own cursor pictures (drawn into the frame).
+// From own_race on in the Remake only (#2426, ui/pointer_set.hpp): the set of the people the player plays, that of one
+// people (first_race + its number), or the player's own files. Their order is that of the row in the settings.
+enum class PointerStyle : std::uint8_t {
+    system,
+    original,
+    own_race,
+    first_race,
+    last_race = first_race + 12,
+    own_files,
+};
+// The same as the word of the file says it: `automatic` is none of them.
+[[nodiscard]] constexpr std::optional<PointerStyle> style_of(PointerChoice choice) noexcept {
+    switch (choice) {
+        case PointerChoice::automatic:
+            return std::nullopt;
+        case PointerChoice::original:
+            return PointerStyle::original;
+        case PointerChoice::system:
+            return PointerStyle::system;
+        default:
+            return static_cast<PointerStyle>(static_cast<int>(PointerStyle::own_race) + static_cast<int>(choice) -
+                                             static_cast<int>(PointerChoice::own_race));
+    }
+}
+[[nodiscard]] constexpr PointerChoice choice_of(PointerStyle style) noexcept {
+    return style == PointerStyle::original ? PointerChoice::original
+           : style == PointerStyle::system
+               ? PointerChoice::system
+               : static_cast<PointerChoice>(static_cast<int>(PointerChoice::own_race) + static_cast<int>(style) -
+                                            static_cast<int>(PointerStyle::own_race));
+}
+static_assert(choice_of(PointerStyle::own_files) == PointerChoice::own_files &&
+              style_of(PointerChoice::own_files) == PointerStyle::own_files);
 
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct Options {
@@ -159,7 +192,8 @@ struct ParseResult {
 // again after the configuration file chose the mode.
 [[nodiscard]] std::string option_conflict(const Options& options);
 
-// The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
+// The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern. Classic
+// never has one of the Remake's sets: the original's stands there.
 [[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;
 
 // Whether no sound card is used: --mute, a run without a window, or OPENMOO2_MUTE (`by_environment`).

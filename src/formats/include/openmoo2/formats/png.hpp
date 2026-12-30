@@ -21,6 +21,13 @@ struct RgbImage {
     std::vector<std::uint8_t> rgb{};  // width * height * 3, row-major
 };
 
+// The same with how far each pixel covers (0 = clear, 255 = solid).
+struct RgbaImage {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::vector<std::uint8_t> rgba{};  // width * height * 4, row-major
+};
+
 // Largest accepted side (a hostile header must not ask for gigabytes).
 inline constexpr std::uint32_t kMaxPngSide = 8192;
 
@@ -34,6 +41,8 @@ struct PngSize {
 
 // Reads an 8-bit non-interlaced PNG.
 [[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
+// The same with its transparency, which decode_png leaves out: an alpha channel, or a list of clear colours.
+[[nodiscard]] Expected<RgbaImage, std::string> decode_png_rgba(std::span<const std::uint8_t> data);
 // rgb holds width * height * 3 bytes; a mismatch gives an empty result.
 [[nodiscard]] std::vector<std::uint8_t> encode_png_rgb(std::uint32_t width, std::uint32_t height,
                                                        std::span<const std::uint8_t> rgb);

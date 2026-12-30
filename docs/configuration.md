@@ -884,15 +884,22 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## --- Mouse ---
 
 ## The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the
-## Remake. --pointer wins.
-## Values: auto, original or system. Default: auto. Example: pointer = original
+## Remake. Only in the Remake: own_race = that of the race you play (the original's until a game has started),
+## race_1 to race_13 = always that of one race, in the order of the race selection, own_files = your own
+## pictures from the folder pictures/pointers beside the saves. --pointer wins.
+## Values: auto, original, system, own_race, race_1, race_2, race_3, race_4, race_5, race_6, race_7, race_8,
+## race_9, race_10, race_11, race_12, race_13 or own_files. Default: auto. Example: pointer = own_race
 #pointer = auto
 
-## Size of the mouse pointer in percent, for the system's and for the original's. Every pointer clicks at the
-## same point as before.
+## Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as before.
 ## Values: a whole number 50 to 400. Default: 100. Example: pointer_size = 150
 ## Only in the Remake.
 #pointer_size = 100
+
+## The pointers of the races move a little: on a click, over a ship and while you wait. No click waits for it.
+## Values: true or false. Default: true. Example: pointer_moves = false
+## Only in the Remake.
+#pointer_moves = true
 
 ## The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.
 ## Values: true or false. Default: true. Example: wheel_lists = false

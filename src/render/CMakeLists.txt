@@ -13,6 +13,7 @@ openmoo2_add_module(render
         src/pattern_line.cpp
         src/picture_windows.cpp
         src/plain_font.cpp
+        src/pointer_film.cpp
         src/smooth_sprite.cpp
         src/sprite.cpp
         src/text.cpp

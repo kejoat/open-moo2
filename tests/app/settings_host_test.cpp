@@ -11,6 +11,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -248,20 +249,37 @@ TEST_CASE("settings pages: the language of the game's texts offers what the data
 TEST_CASE("settings pages: waiting for the screen and the pointer belong to the program (#540)", "[app][settings]") {
     Pages pages;
     bool waits = false;
-    bool original = true;
+    int style = static_cast<int>(app::PointerStyle::original);
     pages.host.vsync = {.get = [&] { return waits; }, .set = [&](bool on) { waits = on; }};
-    pages.host.original_pointer = {.get = [&] { return original; }, .set = [&](bool on) { original = on; }};
+    pages.host.pointer = {
+        .get = [&] { return style; },
+        .set = [&](int now) { style = now; },
+        .race_name = [](std::size_t race) { return race == 4 ? std::string{} : std::format("R{}", race); }};
     ComfortSettings v;
     const ui::SettingRow vsync = pages.row("vsync");
     const ui::SettingRow pointer = pages.row("pointer");
     CHECK(ui::setting_choice_label(v, pointer).en == "The original's");
     CHECK(ui::step_setting(v, vsync, 0));
     CHECK(waits);
-    CHECK(ui::step_setting(v, pointer, 0));
-    CHECK_FALSE(original);
+    // One after the other: the system's, the original's, one's own race, each race and the player's own files (#2426).
+    std::vector<std::string> names;
+    for (std::size_t i = 0; i < 17; ++i) {
+        CHECK(ui::step_setting(v, pointer, 0));
+        names.emplace_back(ui::setting_choice_label(v, pointer).de);
+    }
+    CHECK(names == std::vector<std::string>{"Dein Volk", "R0", "R1", "R2", "R3", "5", "R5", "R6", "R7", "R8", "R9",
+                                            "R10", "R11", "R12", "Eigene Bilder", "Des Systems", "Des Originals"});
+    CHECK(style == static_cast<int>(app::PointerStyle::original));
+    CHECK(ui::step_setting(v, pointer, -1));
+    CHECK(style == static_cast<int>(app::PointerStyle::system));
     CHECK(v == ComfortSettings{});
     CHECK(vsync.standard == 1);
-    CHECK(pointer.standard == 0);
+    CHECK(pointer.standard == static_cast<int>(app::PointerStyle::system));
+    // What the program has to say about the player's own files stands in place of the explanation.
+    CHECK_FALSE(app::note_on(pointer, pages.host, nullptr));
+    pages.host.pointer.note = [] { return std::optional{ui::Bilingual{"none", "keine"}}; };
+    CHECK(app::note_on(pointer, pages.host, nullptr)->de == "keine");
+    CHECK_FALSE(app::note_on(vsync, pages.host, nullptr));
 }
 
 TEST_CASE("settings pages: Classic has none, its game menu keeps the original's page (#540)", "[app][settings]") {
@@ -288,6 +306,13 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
     pages.session.assets = std::make_unique<ui::Assets>(*pages.session.files);
     pages.host.display = &pages.control;
     pages.host.look_given = [] { return true; };  // its note is measured with the others
+    auto red = std::make_shared<render::PointerFilm>();
+    red->pictures.push_back({{32, 32}, {}});
+    for (int i = 0; i < 32 * 32; ++i) {
+        red->pictures[0].bytes.insert(red->pictures[0].bytes.end(), {255, 0, 0, 255});
+    }
+    pages.host.pointer.get = [] { return static_cast<int>(app::PointerStyle::own_files); };
+    pages.host.pointer.picture = [red](int) { return render::PointerFilmPtr{red}; };
     app::GameMenuHost menu;
     app::install_settings_pages(pages.session, pages.host, menu, false);
     for (const Language language : {Language::english, Language::german}) {
@@ -306,13 +331,14 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                 page->draw(surface);
                 const ui::NativePainter painter(surface, page->art()->palette, page->art()->fonts.get());
                 const ui::TextLook body{.font = 2, .outline = 4, .hspace = 1};
+                const ui::TextLook help{.font = 2};  // the explanations have the font's own, wider spacing
                 const ui::TextLook heading{.font = 3, .outline = 4};
                 const render::Rect line = page->layout().line(0);
                 const std::int32_t room = line.x + line.w - page->layout().panel().at.x - ui::kMetalLabelX - 8;
                 for (std::size_t i = 0; i < page->rows().size(); ++i) {
                     const ui::SettingRow& row = page->rows()[i];
                     INFO(row.key);
-                    CHECK(painter.wrap(body, page->explanation(i).in(language), ui::kPageTextWidth).size() <= 3);
+                    CHECK(painter.wrap(help, page->explanation(i).in(language), ui::kPageTextWidth).size() <= 3);
                     CHECK(painter.width(heading, row.heading.in(language)) <= room);
                     if (row.value) {
                         CHECK(painter.width(body, row.label.in(language)) + 10 +
@@ -320,10 +346,30 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                               room);
                     }
                     for (const ui::SettingChoice& choice : row.choices) {
-                        CHECK(painter.width(body, row.label.in(language)) + 10 +
+                        CHECK(painter.width(body, row.label.in(language)) + 10 + (row.picture ? 21 : 0) +
                                   painter.width(body, choice.label.in(language)) <=
                               room);
                     }
+                }
+                // The small picture beside the name of the pointer (#2426): a square of one colour of 16 dots.
+                const auto pointer = std::ranges::find(page->rows(), "pointer", &ui::SettingRow::key);
+                CHECK((pointer != page->rows().end()) == (info.page == ui::SettingsPage::controls));
+                if (pointer != page->rows().end()) {
+                    std::size_t at = 0;
+                    while (page->line_at(at)->heading ||
+                           page->line_at(at)->row != static_cast<std::size_t>(pointer - page->rows().begin())) {
+                        ++at;
+                    }
+                    const render::Rect row = page->layout().line(at);
+                    const std::int32_t right = page->layout().panel().at.x + ui::kPageScrollLeft - 8 -
+                                               painter.width(body, pointer->choices.back().label.in(language));
+                    std::map<std::uint8_t, int> dots;
+                    for (std::int32_t y = 0; y < row.h; ++y) {
+                        for (std::int32_t x = right - 24; x < right - 3; ++x) {
+                            ++dots[surface.pixels().at({x, row.y + y})];
+                        }
+                    }
+                    CHECK(std::ranges::max(dots | std::views::values) == 16 * 16);
                 }
                 // What stands in place of the explanation of the picture size (#454): dimmed, too small, too large.
                 const auto picture = std::ranges::find(page->rows(), "picture_size", &ui::SettingRow::key);
@@ -341,7 +387,7 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                     const auto said = page->explanation(static_cast<std::size_t>(picture - page->rows().begin()));
                     INFO(said.in(language));
                     CHECK(said.en != picture->help.en);
-                    CHECK(painter.wrap(body, said.in(language), 318).size() <= 3);
+                    CHECK(painter.wrap(help, said.in(language), ui::kPageTextWidth).size() <= 3);
                 }
                 // The same for the fades while "No fades" is on (#1552).
                 if (const auto fades = std::ranges::find(page->rows(), "fade_speed", &ui::SettingRow::key);
@@ -351,7 +397,7 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                     const auto said = page->explanation(static_cast<std::size_t>(fades - page->rows().begin()));
                     INFO(said.in(language));
                     CHECK(said.en != fades->help.en);
-                    CHECK(painter.wrap(body, said.in(language), ui::kPageTextWidth).size() <= 3);
+                    CHECK(painter.wrap(help, said.in(language), ui::kPageTextWidth).size() <= 3);
                 }
                 ui::InputEvent escape;
                 escape.key = ui::Key::escape;

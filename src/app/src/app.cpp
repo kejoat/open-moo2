@@ -75,6 +75,7 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/one_button.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/own_pointers.hpp"
 #include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
@@ -105,6 +106,7 @@
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -177,8 +179,10 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/minefield_help.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/plain_arrow.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/pointer_set.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/research_screen.hpp"
@@ -197,6 +201,7 @@
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
+#include "pointer_look.hpp"
 #include "pointer_size.hpp"
 #include "scene_stage.hpp"
 #include "send_here.hpp"
@@ -370,6 +375,93 @@ std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui
     }
     const int number = clock.shown() ? clock.number() : stack.pointer_cursor(*mouse);
     return SnapPointer{number, pointer_place(options, *mouse), percent, stack.pointer_hot(number)};
+}
+
+// The player's own mouse pointers (#2426): the folder is looked at when they are first asked for after a choice.
+struct OwnPointerFiles {
+    bool looked = false;
+    ui::PointerSetPtr looks{};
+
+    const ui::PointerSetPtr& get(Session& session) {
+        if (!std::exchange(looked, true)) {
+            OwnPointers found = read_own_pointers(own_pointers_folder(session.save_dir));
+            looks = std::move(found.looks);
+            if (!found.refused.empty()) {  // the log names them all
+                session.file_notices.add(FileNotice::Kind::pointer_refused, found.refused.front());
+            }
+        }
+        return looks;
+    }
+};
+
+// The set of pointers for a choice; null = it has none now, and the original's stand there. For the system's, too.
+ui::PointerSetPtr pointers_of(PointerStyle style, Session& session, OwnPointerFiles& own) {
+    if (style == PointerStyle::own_files) {
+        return own.get(session);
+    }
+    if (style == PointerStyle::own_race) {
+        const auto race = played_race(session);
+        return race ? ui::built_in_pointers(*race) : nullptr;
+    }
+    return style >= PointerStyle::first_race && style <= PointerStyle::last_race
+               ? ui::built_in_pointers(static_cast<std::size_t>(style) -
+                                       static_cast<std::size_t>(PointerStyle::first_race))
+               : nullptr;
+}
+
+// A people's name in the player's data, as the screens show it; empty without data.
+std::string race_name_of_data(const Session& session, std::size_t race) {
+    constexpr std::size_t kFirstRaceName = 645;  // E string
+    const auto strings =
+        session.assets
+            ? session.assets->data_e_strings()
+            : Expected<std::shared_ptr<const formats::StringTable>, std::string>{Unexpected<std::string>{"no data"}};
+    const auto name = strings ? (*strings)->at(kFirstRaceName + race)
+                              : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
+    if (!name) {
+        return {};
+    }
+    return data_name(session,
+                     natural_names(session) ? natural_name(*name, static_cast<int>(race)) : std::string{*name});
+}
+
+// The normal pointer of a choice, for its row in the settings; null = no picture.
+render::PointerFilmPtr pointer_sample(PointerStyle style, Session& session, OwnPointerFiles& own) {
+    if (style == PointerStyle::system) {
+        static const render::PointerFilmPtr arrow = [] {
+            constexpr std::int32_t kDots = 32;
+            render::Rgba32Image square{{kDots, kDots}, std::vector<std::uint8_t>(std::size_t{4} * kDots * kDots)};
+            const render::Rgba32Image drawn = ui::plain_arrow(kDots);
+            for (std::int32_t y = 0; y < std::min(drawn.size.h, kDots); ++y) {
+                const auto row =
+                    drawn.bytes.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) * drawn.pitch());
+                std::copy_n(
+                    row, static_cast<std::size_t>(std::min(drawn.size.w, kDots)) * 4,
+                    square.bytes.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) * square.pitch()));
+            }
+            return std::make_shared<const render::PointerFilm>(render::PointerFilm{.pictures = {std::move(square)}});
+        }();
+        return arrow;
+    }
+    const ui::PointerSetPtr looks = pointers_of(style, session, own);
+    if (looks && looks->shapes[static_cast<std::size_t>(ui::PointerShape::normal)].idle) {
+        return looks->shapes[static_cast<std::size_t>(ui::PointerShape::normal)].idle;
+    }
+    if (!session.assets) {
+        return nullptr;
+    }
+    static std::weak_ptr<const formats::PaletteEntry> made_of;
+    static render::PointerFilmPtr made;
+    const auto images = ui::pointer_of_palette(*session.assets, 0);
+    if (images && (!made || made_of.lock() != images)) {
+        formats::Palette colours;
+        std::ranges::transform(images->colours, colours.colors.begin(), [](const formats::Vga6& c) {
+            return formats::Rgb{formats::expand_6bit(c.r), formats::expand_6bit(c.g), formats::expand_6bit(c.b)};
+        });
+        made = ui::original_pointer_film(*images, colours, ui::kPointerNormal, 0);
+        made_of = images;
+    }
+    return images ? made : nullptr;
 }
 
 // Snapshot of the 640x480 screen with its palette (faded to fade_level) and, if asked, the pointer on top.
@@ -6392,6 +6484,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             render::compute_presentation(picture_area(), run_scaling(options, comfort.widescreen, false, step)));
     };
     // The pages (#540) are asked for by name, from the menus and the keys; the host has to outlive them.
+    OwnPointerFiles own_pointer_files;
     const SettingsHost settings_host{
         .display = &window.display(),
         .monitor_state = [&window] { return window.monitor_state(); },
@@ -6413,15 +6506,33 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                       },
                   .named = options.vsync_given},
         // The system's pointer is what `auto` means in the Remake; so the file says nothing about Classic.
-        .original_pointer = {.get = [&options] { return pointer_style(options) == PointerStyle::original; },
-                             .set =
-                                 [&](bool original) {
-                                     options.pointer = original ? PointerStyle::original : PointerStyle::system;
-                                     kept_settings.take_program([original](ProgramSettings& p) {
-                                         p.pointer = original ? PointerChoice::original : PointerChoice::automatic;
-                                     });
-                                 },
-                             .named = options.pointer.has_value() && !options.pointer_from_config},
+        .pointer =
+            {.get = [&options] { return static_cast<int>(pointer_style(options)); },
+             .set =
+                 [&](int number) {
+                     const auto style = static_cast<PointerStyle>(number);
+                     options.pointer = style;
+                     own_pointer_files.looked = false;  // picked anew: the folder may have changed
+                     kept_settings.take_program([style](ProgramSettings& p) {
+                         p.pointer = style == PointerStyle::system ? PointerChoice::automatic : choice_of(style);
+                     });
+                 },
+             .named = options.pointer.has_value() && !options.pointer_from_config,
+             .race_name = [&session](std::size_t race) { return race_name_of_data(session, race); },
+             .picture =
+                 [&](int number) {
+                     return pointer_sample(static_cast<PointerStyle>(number), session, own_pointer_files);
+                 },
+             .note = [&]() -> std::optional<ui::Bilingual> {
+                 if (pointer_style(options) != PointerStyle::own_files || own_pointer_files.get(session)) {
+                     return std::nullopt;
+                 }
+                 return ui::Bilingual{
+                     "No picture found that can be used: you see the pointers of the original. Put PNG files into "
+                     "the folder pictures/pointers beside your saves, then choose this again.",
+                     "Kein Bild gefunden, das sich verwenden lässt: Du siehst die Zeiger des Originals. Lege "
+                     "PNG-Dateien in den Ordner pictures/pointers neben den Spielständen und wähle dies neu."};
+             }},
         .sound_devices = [] { return platform::sound_devices(); },
         .sound_channels = [&comfort] { return platform::sound_channels(comfort.sound_device); },
         .sound_rooms = sound_system.has_rooms,
@@ -6690,10 +6801,24 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
+    std::int64_t frame = 0;  // of a run in real time: the ticks so far
+    // The game runs beside the window, which goes on showing the last picture at an even pace whatever a round takes
+    // (#2408). Without a window every tick has its picture, one after the other.
+    const bool beside = !options.headless || options.real_time;
     PointerSize pointer_size;  // of the system's; Classic always has 100 (effective_comfort_settings)
-    // The game draws one of the original's pointers itself; else the player sees the system's.
+    PointerLook pointer_look;  // of a set (#2426), which the system moves, too
+    const auto pointer_set = [&] { return pointers_of(pointer_style(options), session, own_pointer_files); };
+    // The game draws one of the original's pointers itself; else the player sees the system's or that of a set.
     const auto own_pointer = [&] {
-        return pointer_style(options) == PointerStyle::original && surface.pointer_images() != nullptr;
+        const PointerStyle style = pointer_style(options);
+        return style != PointerStyle::system && surface.pointer_images() != nullptr &&
+               (style == PointerStyle::original || !pointer_set());
+    };
+    // A run without the clock gives each tick its time, so its pictures are the same every time.
+    const auto pointer_time = [&] {
+        return beside ? std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now().time_since_epoch())
+                      : std::chrono::milliseconds{frame * 1000 / ui::ScreenStack::kTicksPerSecond};
     };
     // The picture at the pointer: the clock of a turn that starts by itself, else what the screen wants. `laid_clock`:
     // the one of a wait that begins now.
@@ -6702,6 +6827,26 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         return laid_clock != 0         ? laid_clock
                : session.clock.shown() ? session.clock.number()
                                        : stack.pointer_cursor(on_picture(*mouse));
+    };
+    // Hands the picture of a set over to the window, when there is another one to show.
+    const auto follow_pointer = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
+        const auto news = pointer_look.follow({.looks = looks,
+                                               .number = number,
+                                               .battle = battle,
+                                               .hot = battle ? stack.pointer_hot(number) : 0,
+                                               .moves = comfort.pointer_moves,
+                                               .rows = p.logical.h,
+                                               .rows_shown = p.dest.h * stack.pointer_factor(),
+                                               .percent = comfort.pointer_size,
+                                               .surface = &surface},
+                                              pointer_time());
+        if (news) {
+            window.set_system_pointer_visible(news->then.film != nullptr);
+            if (news->then.film) {
+                window.set_pointer_film(news->once.film, news->once.side, news->then.film, news->then.side,
+                                        news->since);
+            }
+        }
     };
     const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
         std::optional<WideStage::Pointer> pointer;
@@ -6725,7 +6870,31 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         return scene_stage.compose(scene, scene_place.frame, surface, level, pointer, origin());
     };
+    // The pixel of the window under the middle of the mouse's dot.
+    const auto mouse_on_window = [&] {
+        return render::Point{p.dest.x + (2 * mouse->x + 1) * p.dest.w / (2 * p.logical.w),
+                             p.dest.y + (2 * mouse->y + 1) * p.dest.h / (2 * p.logical.h)};
+    };
     const auto snapshot = [&](const std::string& path) {
+        // The pointer of a set is no part of the picture: laid over a copy, only for --snap-pointer.
+        if (options.snap_pointer && mouse && pointer_set() && (scene.picture != nullptr || !scene_seen)) {
+            render::Rgba32Image picture;
+            render::Point at = *mouse;
+            std::int32_t of = p.logical.h;
+            if (scene.picture != nullptr) {
+                picture = *compose_scene(false, stack.fade_level()).picture;
+                at = mouse_on_window();
+                at = {at.x - scene_place.place.x, at.y - scene_place.place.y};
+                of = p.dest.h;
+            } else if (whole_canvas) {
+                picture = compose(false);
+            } else {
+                render::to_rgba32(surface.pixels(), surface.rgb_palette(stack.fade_level()), picture);
+                at = on_picture(*mouse);
+            }
+            pointer_look.lay_over(picture, at, p.dest.h, of, pointer_time());
+            return write_snapshot(picture, path);
+        }
         if (scene.picture != nullptr) {
             return write_snapshot(*compose_scene(options.snap_pointer, stack.fade_level()).picture, path);
         }
@@ -6744,11 +6913,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     using Clock = std::chrono::steady_clock;
     const auto tick_length = std::chrono::nanoseconds{1'000'000'000 / ui::ScreenStack::kTicksPerSecond};
     ui::TickPacer pacer{tick_length};
-    std::int64_t frame = 0;  // of a run in real time: the ticks so far
     bool running = true;
-    // The game runs beside the window, which goes on showing the last picture at an even pace whatever a round takes
-    // (#2408). Without a window every tick has its picture, one after the other.
-    const bool beside = !options.headless || options.real_time;
     const void* drawn_screen = nullptr;  // what the last picture was made of
     render::Presentation drawn_for{};
     // The window was closed, by the player, a script or the system: the game is saved as when the player leaves through
@@ -6954,6 +7119,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
                 }
                 ++g_clocks;
+            } else if (const auto looks = pointer_set(); looks && mouse && ticks_done - moved_at <= kStillMoving) {
+                follow_pointer(looks, session.clock.next(), false);
+                ++g_clocks;
             }
         } catch (const std::exception& e) {
             laid_clock = 0;
@@ -7103,6 +7271,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     }
                     m.button = b.value_or(ui::MouseButton::left);
                     m.clicks = e.clicks;
+                    if (m.type == ui::InputEvent::Type::mouse_down) {
+                        pointer_look.press(m.button);
+                    }
                     log_input(m, stack);
                     click_sound(m, guide.covers(m.pos) || test_bar.covers(m.pos));
                     if (!guide.mouse(m) && !tutorial.mouse(m) && !test_bar.mouse(m) && !comforts.mouse(m)) {
@@ -7224,6 +7395,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     stack.hold_key(scripted);
                 }
             } else {
+                if (scripted.type == ui::InputEvent::Type::mouse_down) {
+                    pointer_look.press(scripted.button);
+                }
                 log_input(scripted, stack);
                 click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));
                 if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !test_bar.mouse(scripted) &&
@@ -7345,7 +7519,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             test_bar.draw(surface);
             // Dots of the boxes over the window's height: a tooltip begins below our own arrow (#2425).
             const std::int32_t dots = p.logical.h / std::max(stack.box_scale().factor, 1);
-            comforts.draw(surface, own_pointer() ? 0 : pointer_size.rows(dots, p.dest.h));
+            comforts.draw(surface, own_pointer()   ? 0
+                                   : pointer_set() ? pointer_look.rows_below(dots, p.dest.h)
+                                                   : pointer_size.rows(dots, p.dest.h));
         };
         // A window nobody sees gets no picture at all (#1852): time, music, the sound of a film and the turns went on
         // above. Only a picture a test run asks for is still drawn.
@@ -7415,12 +7591,30 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool original_pointer = own_pointer();
         drawn = Drawn::other;
-        window.set_system_pointer_visible(!original_pointer);
-        pointer_size.follow(window, comfort.pointer_size);
+        if (const auto looks = original_pointer ? nullptr : pointer_set()) {
+            const bool waits = session.clock.shown();
+            const bool film = !stack.empty() && ui::is_film(stack.top()->name());  // the original shows none there
+            follow_pointer(looks,
+                           film    ? ui::kPointerNone
+                           : mouse ? pointer_number()
+                                   : ui::kPointerNormal,
+                           !waits && stack.pointer_hot(ui::kPointerNo) != 0);
+            g_clocks += mouse && waits ? 1 : 0;
+        } else {
+            if (pointer_look.leave()) {
+                pointer_size.forget();
+            }
+            window.set_system_pointer_visible(!original_pointer);
+            pointer_size.follow(window, comfort.pointer_size);
+        }
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {
-                window.grab_next_frame([&path](const render::Rgba32Image& shown) {
-                    if (!write_snapshot(shown, path)) {
+                window.grab_next_frame([&](const render::Rgba32Image& shown) {
+                    render::Rgba32Image picture = shown;
+                    if (options.snap_pointer && mouse && pointer_set()) {  // the system draws it, not the window
+                        pointer_look.lay_over(picture, mouse_on_window(), p.dest.h, p.dest.h, pointer_time());
+                    }
+                    if (!write_snapshot(picture, path)) {
                         report_error(std::format("cannot write the screenshot '{}'", path));
                     }
                 });
