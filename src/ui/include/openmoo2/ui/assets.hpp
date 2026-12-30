@@ -138,7 +138,8 @@ public:
     // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the
     // page text from offset 103): the item descriptions of the build screen. The text is the player's own data.
     [[nodiscard]] Expected<std::string, std::string> help_text(std::size_t record);
-    // Entry `entry` of the help archive of the data's language: 0 the records, 1..16 the category lists.
+    // Entry `entry` of the help archive of the data's language: 0 the records, 1..16 the category lists. The records of
+    // an older help are brought to the numbers of the whole one (late_words.hpp).
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> help_entry(std::size_t entry);
     // Message entry `entry` of MAINTEXT.LBX (600-byte descriptions, docs/re/formats/lbx-text.md).
     [[nodiscard]] Expected<std::string, std::string> main_text(std::size_t entry);
@@ -168,6 +169,7 @@ private:
     std::shared_ptr<const formats::StringTable> e_strings_;
     std::shared_ptr<const formats::StringTable> english_e_strings_;
     std::shared_ptr<const formats::StringTable> r_strings_;
+    std::optional<std::vector<std::uint8_t>> filled_help_;  // empty = the data's help is whole
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
     std::shared_ptr<const std::vector<std::string>> weapon_notes_;

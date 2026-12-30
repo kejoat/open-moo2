@@ -23,8 +23,9 @@ TEST_CASE("languages: every one of the data opens a map, a save and the next tur
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    const auto languages = content::DataFiles(content::from_utf8(dir)).languages();
+    auto languages = content::DataFiles(content::from_utf8(dir)).languages();
     REQUIRE_FALSE(languages.empty());
+    languages.push_back(DataLanguage::automatic);  // as the copy or, when it does not say, the computer has it
     for (const DataLanguage language : languages) {
         INFO(data_language_word(language).code);
         const fs::path root = test::unique_root("languages-map");
@@ -35,15 +36,17 @@ TEST_CASE("languages: every one of the data opens a map, a save and the next tur
             p.start(test::sample_campaign());
             p.read();
             REQUIRE(p.top() == "galaxy-map");
-            REQUIRE(p.session.files->language() == language);
+            INFO("played in " << data_language_word(p.session.files->language()).code);
+            REQUIRE((language == DataLanguage::automatic || p.session.files->language() == language));
             const std::string error = app::end_turn(p.session);
             INFO(error);
             REQUIRE(error.empty());
             REQUIRE(app::save_to_slot(p.session, 1, "one").empty());
-            // The words that came late: the research box of the map (392) and the facts of a planet (393 to 396).
+            // The words that came late: the last setting of the game menu (391), the research box of the map (392) and
+            // the facts of a planet (393 to 396).
             const auto h = p.session.assets->h_strings();
             REQUIRE(h.has_value());
-            for (std::size_t n = 392; n <= 396; ++n) {
+            for (std::size_t n = 391; n <= 396; ++n) {
                 CAPTURE(n);
                 const auto word = (*h)->at(n);
                 REQUIRE(word.has_value());
