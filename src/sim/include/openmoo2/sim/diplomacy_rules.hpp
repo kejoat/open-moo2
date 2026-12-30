@@ -40,6 +40,7 @@ struct DiplomacyRules {
     bool fix_spy_truce_pair = false;       // fix.diplomacy.spy_truce_pair: the truce is with the one who asked (#832)
     bool fix_human_exchange_list = false;  // fix.diplomacy.human_exchange_list: humans see every technology (#869)
     bool fix_secret_attacks = false;       // fix.ai.secret_attacks: a plan notes the empire it is against (#985)
+    bool fix_revenge_plan = false;         // fix.ai.revenge_plan: a plan made out of anger lasts (#2583)
     bool fix_joint_war_price = false;      // fix.diplomacy.joint_war_price: by the strength of the right empire (#1266)
     bool fix_treaty_end_penalty = false;   // fix.diplomacy.treaty_end_penalty: it costs reputation (#1568)
     bool fix_demand_dear_tech = false;     // fix.diplomacy.demand_dear_tech: a very high price stays a price (#1226)

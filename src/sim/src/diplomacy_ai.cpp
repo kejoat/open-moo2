@@ -501,8 +501,15 @@ void Diplomacy::war_counter_message(int a, int b, I kind) {
         set16(a, kPlan, 0, v837);
         OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} keeps a war plan against planet {} of empire {}", a, v837, b);
         set8(a, kPlanByte9, 0, kind + 0x46);
-        if (r_.fix_secret_attacks) {  // the original never notes whom the plan is against
+        if (r_.fix_secret_attacks || r_.fix_revenge_plan) {  // the original never notes whom the plan is against
             set8(a, kPlanAgainst, 0, b);
+        }
+        if (r_.fix_revenge_plan) {
+            // The original starts no wait here, and ai_ask_human drops a plan without one in the next turn, before a
+            // fleet can leave (#2583). The shortest wait of the plans made there, without a draw; the end of this turn
+            // takes one off, which leaves 20 turns for a fleet.
+            constexpr I kShortestWait = 21;
+            set8(a, kV816, 0, std::max(u8(a, kV816), kShortestWait));
         }
         return;
     }
