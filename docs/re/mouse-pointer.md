@@ -96,7 +96,7 @@ shapes: palettes 0, 4, 5, 11 and 12 do, the others differ in some images, and pa
 | 1 | the normal pointer | nearly everywhere (*verified*) |
 | 2 | a red "no" sign | outside the map while a star is asked for: F4 on the map, RELOCATE on the fleets screen (*verified* 2026-12-24) |
 | 6 | empty | **over the map while a zoom is chosen: there is no pointer then**, only the frame; over the panel it is 1 (*verified* 2026-12-24) |
-| 7 .. 10 | a clock with four hands | one after the other, four steps each, while a save is read or written and while the turn runs (0x8F855, *static*) |
+| 7 .. 10 | a small clock, its hands in four places | a turn that starts by itself; a save being read or written (*verified* 2026-12-30, "The clock") |
 | 16 | a question (what); in palette 8 "all to" | REPEAT BUILD (*verified* 2026-12-19); F5 on the fleets screen (*verified* 2026-12-24) |
 | 17, 18 | from, to; 17 in palettes 1, 9 and 10: which ship | F9 on the map and RELOCATE (17 *verified* 2026-12-24, 18 with F4 and F9 2026-12-19); 17 also DESIGN in the build screen (*verified* 2026-12-19) |
 | 19 | a question (who) | the leaders screen while a leader is to be picked (*verified*, [`leaders-screen.md`](leaders-screen.md)) |
@@ -115,6 +115,26 @@ of reach, 15 .. 18 the clock (0x46F42, *static* here; the pictures of battles: [
 | galaxy map, mouse at (98,374), (626,463) | top-left on the mouse, clipped at the edge | pixel comparison with the palette image |
 
 The other numbers: table "What the numbers mean".
+
+## The clock
+
+*Verified* 2026-12-30 (#2477; English 1.31, headless DOSBox; the counter at 0x194324, the pointer number and the pixels at the pointer were read while the game ran: a late
+game of 41 colonies, a new game, and both saving and a turn once more on a PC slowed down to a thirteenth).
+
+- **One counter for the whole run of the program**, 0 to 15. Each use (0x8F855) shows picture 7 + counter / 4 and moves the counter by one, so the picture changes with every
+  fourth use: 7, 8, 9, 10 and again. **It does not move while one wait lasts.**
+- **A turn that the player ends with TURN has no clock.** The pointer stays the hand however long the turn takes, also while the mouse moves.
+- **A turn that starts by itself has it** ("wait after every turn" off and a quiet turn, 0x8AD82): from the box with the date on, over all such turns, until one waits for the
+  player. One step for each such turn.
+- **A save read or written** makes one step, too. The pointer is drawn anew only when the mouse moves, so a hand that rests stays a hand; whoever moves the mouse meanwhile sees the
+  clock (0.02 s while reading, 0.05 s while writing on the slowed PC). Writing puts the pointer of before back. The automatic save of every fourth turn counts as well.
+
+The remake (`app::PointerClock`, one for the program's run):
+
+- **Classic** as the original: the clock over the note between two turns and the map behind it, none in a turn ended by hand. While a game is read it shows when the mouse was moving
+  right before. Writing takes less than one picture here, so it only moves the counter.
+- **Remake** the same where the game's own pointer is on, and also with the sign "Calculating the turn ..." of a turn that takes longer than half a second
+  ([`../design/turn-moments.md`](../design/turn-moments.md)). The system's pointer stays as it is.
 
 ## Which point counts
 
