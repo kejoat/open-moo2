@@ -1426,7 +1426,10 @@ TEST_CASE(
                 // The choice of the race lights its words itself, a switch of a new game lights up with its words.
                 constexpr std::int32_t kWithWords = 140;
                 const bool words_too = name == "new-game-options" && lit.w > kWithWords;
-                if (button.empty() || row || fields.own_light || words_too) {
+                // The button of the open Info page is down already: pressed again it shows the word of its second page
+                // (#2416), and nothing of the plate changes.
+                const bool word_alone = name == "info" && !fields.areas.empty() && fields.areas.front().first == i;
+                if (button.empty() || row || fields.own_light || words_too || word_alone) {
                     continue;
                 }
                 measured.insert(name);
