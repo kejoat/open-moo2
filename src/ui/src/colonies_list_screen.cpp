@@ -503,7 +503,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     } else {
         fail(e.error());
     }
-    if (auto tech = assets.tech_names()) {
+    if (auto tech = assets.shown_tech_names()) {
         art->texts.tech = *tech;
     } else {
         fail(tech.error());

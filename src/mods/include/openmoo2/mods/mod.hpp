@@ -6,6 +6,8 @@
 // a mod with a mistake changes nothing at all.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -51,20 +53,28 @@ struct ModSound {
     package::PackedPlace where{};
 };
 
+// Own names for things of the game (#2490): "building:7" (formats::named_thing) with the name as its author wrote it.
+using NameList = std::map<std::string, std::string, std::less<>>;
+
 struct Mod {
     package::Head head{};
     package::Words words{};
     std::vector<std::string> after{};  // a hint for the order
     std::vector<NotWith> not_with{};
-    std::vector<Number> numbers{};        // by table, row and column, each place once
-    std::size_t tables = 0;               // of the rules it changes
-    std::vector<ModSound> sounds{};       // each place once
-    std::size_t names = 0, pictures = 0;  // files with them; this version does not use them yet
-    std::string sha256{};                 // of the file, empty = a folder
-    std::string content{};                // SHA-256 of what is used of it: the main file, the words and the numbers
+    std::vector<Number> numbers{};                         // by table, row and column, each place once
+    std::size_t tables = 0;                                // of the rules it changes
+    std::vector<ModSound> sounds{};                        // each place once
+    std::map<std::string, NameList, std::less<>> names{};  // by language
+    std::size_t pictures = 0;                              // files with them; this version does not use them yet
+    std::string sha256{};                                  // of the file, empty = a folder
+    // SHA-256 of what a game takes from it: the main file, the words and the numbers. Names are only shown, so a save
+    // says the same with and without them.
+    std::string content{};
     [[nodiscard]] std::string title(std::string_view language) const {
         return words.find(head.title, language, head.default_language);
     }
+    // The things that have a name in at least one language.
+    [[nodiscard]] std::vector<std::string> named_things() const;
 };
 
 // A mod, or what is wrong with it.

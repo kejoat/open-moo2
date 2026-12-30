@@ -206,6 +206,28 @@ TEST_CASE("mod tool: files with the mark of some Windows editors in front are re
     fs::remove_all(root);
 }
 
+TEST_CASE("mod tool: check lists the own names of a mod (#2490)", "[cli][mods][names]") {
+    const fs::path root = test::unique_root("openmoo2-mod-names");
+    const std::string folder = made_folder(root / "mod", "a.json", R"({"set": {}})").string();
+    fs::create_directories(root / "mod" / "names");
+    const auto write = [&root](const std::string& text) {
+        std::ofstream(root / "mod" / "names" / "en.json", std::ios::binary) << text;
+    };
+    write(R"({"hull:1": "Barge", "hull:2": "Lighter"})");
+    const Run check = run({"mod", "check", folder});
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "names: 2"));
+    CHECK(has(check.out, "hull:1 (en): Barge"));
+    CHECK_FALSE(has(check.out, "changes nothing"));
+    CHECK(has(run({"--json", "mod", "check", folder}).out,
+              R"("names": [{"thing": "hull:1", "language": "en", "name": "Barge"}, )"));
+    write(R"({"hull:9": "Barge"})");
+    const Run bad = run({"mod", "check", folder});
+    CHECK(bad.code == 1);
+    CHECK(has(bad.err, "names/en.json, line 1: there is no \"hull:9\", only hull:0 to hull:5"));
+    fs::remove_all(root);
+}
+
 TEST_CASE("mod tool: the sounds of a mod, and the names there are (#1883)", "[cli][mods][own]") {
     const fs::path root = test::unique_root("openmoo2-mod-sounds");
     const std::string folder = made_folder(root / "mod", "a.json", R"({"set": {}})").string();

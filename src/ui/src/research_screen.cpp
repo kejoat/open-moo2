@@ -138,7 +138,7 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_box_a
     } else {
         fail(fonts.error());
     }
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     if (!names) {
         fail(names.error());
     }

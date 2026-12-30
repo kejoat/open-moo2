@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The own names of a mod on the windows of a real game (#2490, needs MOO2_LBX_DIR): each list and the colony shows
+// them, the same window without the mod is the one of before dot for dot, and turns, save and recording are the same
+// with and without them. The names are made up here, as long as a mod may write them. OPENMOO2_SCREEN_DUMP=<folder>
+// keeps the pictures.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../mods/mod_support.hpp"
+#include "../test_tmp.hpp"
+#include "keep_picture.hpp"
+#include "new_game_walk.hpp"
+#include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/own_names.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+using namespace openmoo2;
+using namespace new_game_walk;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr render::Point kAcceptOptions{480, 403}, kRacePicture{400, 158}, kBanner{140, 180};
+
+// "Building 7 xxxx...": as long as its kind allows, with blanks as real names have them.
+std::string name_of(const formats::NamedThing& thing) {
+    std::string out = std::string{thing.kind->name} + " " + std::to_string(thing.number);
+    while (out.size() < thing.kind->longest) {
+        out += out.size() % 8 == 7 ? ' ' : 'n';
+    }
+    out.resize(thing.kind->longest);
+    out.back() = 'z';
+    return out;
+}
+// A folder with a mod that names everything it can.
+void write_names(const fs::path& mods) {
+    std::string all;
+    for (const formats::NameKind& kind : formats::name_kinds()) {
+        for (int n = kind.lowest; n <= kind.highest && !kind.race; ++n) {
+            const formats::NamedThing thing{&kind, n};
+            all += (all.empty() ? "" : ",\n") + ("\"" + thing.written() + "\": \"" + name_of(thing) + "\"");
+        }
+    }
+    test::ModFiles files = test::mod_files("test.all-names", "");
+    files.emplace_back("names/en.json", "{" + all + "}");
+    test::write_mod(mods / "all.ommod", files);
+}
+void switch_on(app::Options& options, app::Session& session, const fs::path& mods) {
+    options.mods_dir = mods.string();
+    for (const app::ModFile& f : app::look_at_mods(options, session).files) {
+        REQUIRE(f.read.mod);
+        session.mods.push_back(f.id() + ":" + f.digits());
+    }
+    CHECK_FALSE(app::use_own_names(options, session));
+    CHECK_FALSE(session.assets->own_names().empty());
+}
+
+// From the main menu into a new game for one.
+void begin(Menu& game) {
+    press(game.stack, ui::Key::character, 'n');
+    click(game.stack, kAcceptOptions);
+    press(game.stack, ui::Key::enter);
+    REQUIRE(game.stack.top()->name() == "race-select");
+    click(game.stack, kRacePicture);
+    press(game.stack, ui::Key::enter);
+    click(game.stack, kBanner);
+    REQUIRE(game.session.save != nullptr);
+}
+
+std::string bytes_of_file(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+using Opened = Expected<std::unique_ptr<ui::Screen>, std::string>;
+
+// The dots of a window over nothing, after its fades; `then` = what is pressed on it before.
+std::vector<std::uint8_t> picture(app::Session& session, const std::string& name,
+                                  const std::function<Opened(app::Session&)>& open,
+                                  const std::function<void(ui::ScreenStack&)>& then) {
+    Opened screen = open(session);
+    INFO(name << ": " << (screen ? std::string{} : screen.error()));
+    REQUIRE(screen);
+    ui::ScreenStack stack;
+    stack.push(std::move(*screen));
+    settle(stack);
+    if (then) {
+        then(stack);
+    }
+    ui::Surface surface;
+    stack.draw(surface);
+    if (const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP"); !folder.empty()) {
+        fs::create_directories(folder);
+        test::keep_picture(fs::path(folder) / (name + ".ppm"), surface.pixels(), surface.palette());
+    }
+    const auto dots = surface.pixels().pixels();
+    return {dots.begin(), dots.end()};
+}
+
+}  // namespace
+
+TEST_CASE("own names: every list and the colony show them, and nothing changes without a mod (needs MOO2_LBX_DIR)",
+          "[app][mods][names][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-names-seen");
+    write_names(root / "mods");
+    Menu game(dir, save::SidecarMode::modern);
+    begin(game);
+    app::Session& s = game.session;
+    const auto own = std::ranges::find(s.save->colonies, s.viewer, &save::Colony::owner);
+    REQUIRE(own != s.save->colonies.end());
+    const auto colony = static_cast<std::uint16_t>(own - s.save->colonies.begin());
+    // The colony builds the first building it can, so the lists have a name to show.
+    bool ordered = false;
+    for (std::int16_t building = 1; building <= 48 && !ordered; ++building) {
+        ordered = app::issue_command(
+                      s, {.player = s.viewer,
+                          .order = sim::SetBuildQueue{.colony = colony, .items = {building, -1, -1, -1, -1, -1, -1}}})
+                      .ok();
+    }
+    REQUIRE(ordered);
+
+    struct Window {
+        std::string name;
+        std::function<Opened(app::Session&)> open;
+        std::function<void(ui::ScreenStack&)> then{};
+    };
+    const std::vector<Window> windows{
+        {"colony", [colony](app::Session& x) { return app::open_colony_screen(x, colony); }},
+        {"build", [colony](app::Session& x) { return app::open_build_screen(x, colony); }},
+        {"colonies", [](app::Session& x) { return app::open_colonies_list(x); }},
+        {"research", [](app::Session& x) { return app::open_research_screen(x); }},
+        {"fleets", [](app::Session& x) { return app::open_fleets_screen(x); }},
+    };
+    for (const Window& w : windows) {
+        s.assets->set_own_names({});
+        const auto before = picture(s, w.name + "-without", w.open, w.then);
+        s.mods.clear();
+        switch_on(game.options, s, root / "mods");
+        CHECK((picture(s, w.name + "-with", w.open, w.then) != before));
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(game.options, s));
+        CHECK((picture(s, w.name + "-again", w.open, w.then) == before));
+    }
+    fs::remove_all(root);
+}
+
+TEST_CASE("own names: turns, save and recording are the same with and without them (needs MOO2_LBX_DIR)",
+          "[app][mods][names][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-names-save");
+    write_names(root / "mods");
+    std::vector<std::string> games;
+    for (const bool named : {false, true}) {
+        CAPTURE(named);
+        Menu game(dir, save::SidecarMode::modern);
+        game.session.comforts.replays = true;
+        if (named) {
+            switch_on(game.options, game.session, root / "mods");
+        }
+        begin(game);
+        for (int n = 0; n < 12; ++n) {
+            const std::string error = app::end_turn(game.session);
+            INFO(error);
+            REQUIRE(error.empty());
+        }
+        REQUIRE(app::write_game_save(game.session, *game.session.save, root / "SAVE1.omsave").empty());
+        games.push_back(bytes_of_file(root / "SAVE1.omsave"));
+        // The recording plays, and its windows have the names, too.
+        const auto watched = app::ReplayPlayer::open(game.session);
+        INFO((watched ? std::string{} : watched.error()));
+        REQUIRE(watched.has_value());
+        CHECK((*watched)->session().assets->own_names() == game.session.assets->own_names());
+        CHECK((*watched)->go_to((*watched)->turns() - 1));
+        INFO((*watched)->problem());
+        CHECK((*watched)->problem().empty());
+    }
+    CHECK_FALSE(games[0].empty());
+    CHECK((games[0] == games[1]));
+    fs::remove_all(root);
+}

@@ -306,7 +306,7 @@ Expected<FleetsTexts, std::string> load_fleets_texts(Assets& assets) {
     take(t.fonts, assets.fonts());
     take(t.h, assets.h_strings());
     take(t.e, assets.e_strings());
-    take(t.tech, assets.tech_names());
+    take(t.tech, assets.shown_tech_names());
     for (std::size_t k = 0; k < t.arcs.size(); ++k) {
         take(t.arcs[k], assets.language_message("KENTEXT.LBX", 3 + k));
     }

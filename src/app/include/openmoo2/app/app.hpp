@@ -547,6 +547,10 @@ struct Session {
     std::function<void(const std::vector<std::string>&)> remember_mods{};
     // Opens the window Mods; set by run() in the Remake.
     std::function<ui::Transition()> open_mods{};
+    // Lays the own names of the switched-on mods over the data (#2490, app/own_names.hpp); open_assets() asks it, set
+    // by run() in the Remake. `held`: a file that may have some could not be read, it is looked for again.
+    std::function<void()> name_things{};
+    bool names_held = false;
     // An original save was imported into the Remake format without a sidecar (#203): the Rules window is offered once
     // before the game continues (run() pushes it, open_import_rules_screen builds it); Accept stores the choice.
     bool rules_choice_pending = false;

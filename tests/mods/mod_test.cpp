@@ -152,7 +152,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
     CHECK(says(mistake(changed("scripts/main.lua", "x")), "needs scripts"));
     CHECK(says(mistake(changed("save.omsave", "x")), "does not belong"));
     // A language nobody named, and what a later version can use, are only told.
-    for (const char* name : {"text/fr.json", "sounds/33.wav", "names/en.json", "pictures/buffer0/1.png"}) {
+    for (const char* name : {"text/fr.json", "sounds/33.wav", "names/fr.json", "pictures/buffer0/1.png"}) {
         const auto read = changed(name, "{}");
         INFO(name);
         CHECK(read.mod);

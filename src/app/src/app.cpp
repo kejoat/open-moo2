@@ -74,6 +74,7 @@
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/one_button.hpp"
+#include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/reimport.hpp"
@@ -3584,6 +3585,9 @@ void open_assets(Session& session) {
     // (#522).
     ui::set_access_look(ui::access_look(), session.language);
     use_natural_names(session);
+    if (session.name_things) {
+        session.name_things();
+    }
 }
 
 // After a load: the home star name prompt at turn 0, else the turn's reports when this player has not seen them.
@@ -5838,6 +5842,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             return ui::Transition::push(std::move(*window));
         };
+        session.name_things = [&options, &session] { session.names_held = use_own_names(options, session); };
         session.remember_comforts = [&](const ComfortFeatures& values) {
             stored.comforts.leader_names = comfort.comforts.leader_names = values.leader_names;
             stored.comforts.leader_card = comfort.comforts.leader_card = values.leader_card;
@@ -6242,14 +6247,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     set_sound();
     session.pending_effects.clear();
     // The files in place of the game's sounds (#1883): looked for at the start, when the window Mods has closed and
-    // when their switch changes, never while a sound plays.
+    // when their switch changes, never while a sound plays. The own names of mods (#2490) come with the data and again
+    // when that window has closed.
     // A file that another program holds is looked for again some times, without waiting: the game runs.
     constexpr std::chrono::seconds kLookAgain{10};
     constexpr int kMostLooks = 30;
     int looks_left = kMostLooks;
     std::optional<std::chrono::steady_clock::time_point> look_again{};
     bool own_sounds_known = false, own_sounds_on = false, mods_were_open = false;
-    const auto look_for_own_sounds = [&] {
+    const auto look_for_own_files = [&] {
         const bool open = stack.has("mods");
         const bool closed = std::exchange(mods_were_open, open) && !open;
         const bool same = own_sounds_known && !closed && own_sounds_on == comfort.comforts.own_sounds;
@@ -6260,15 +6266,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         looks_left = same ? looks_left - 1 : kMostLooks;
         own_sounds_known = true;
         own_sounds_on = comfort.comforts.own_sounds;
-        const FoundSounds found = find_own_sounds(options, session, same ? std::chrono::milliseconds{0} : kPatience);
+        const std::chrono::milliseconds patience = same ? std::chrono::milliseconds{0} : kPatience;
+        if (closed || (again && session.names_held)) {
+            session.names_held = use_own_names(options, session, patience);
+        }
+        const FoundSounds found = find_own_sounds(options, session, patience);
         look_again.reset();
-        if (found.held) {
+        if (found.held || session.names_held) {
             look_again = std::chrono::steady_clock::now() + kLookAgain;
         }
         game_sound.set_own_sounds(found.sounds);
     };
     const auto sync_game_audio = [&]() {
-        look_for_own_sounds();
+        look_for_own_files();
         game_sound.set_away(comfort.background_mute && !window.in_front());
         music_of_screens(stack, game_audio);
         for (const audio::EffectOrder& order : session.pending_effects) {

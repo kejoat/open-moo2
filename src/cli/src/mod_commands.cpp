@@ -120,6 +120,10 @@ Expected<Checked, CommandResult> check(const Args& args) {
     return out;
 }
 
+bool changes_nothing(const mods::Mod& mod) {
+    return mod.numbers.empty() && mod.sounds.empty() && mod.named_things().empty();
+}
+
 // The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
 std::string left_out_text(const Checked& checked) {
     std::string out;
@@ -172,6 +176,7 @@ CommandResult run_check(const CommandContext& ctx) {
               {"numbers", std::to_string(mod.numbers.size())},
               {"tables", std::to_string(mod.tables)},
               {"sounds", std::to_string(mod.sounds.size())},
+              {"names", std::to_string(mod.named_things().size())},
               {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
               {"content_sha256", mod.content}};
     std::string numbers;
@@ -194,11 +199,19 @@ CommandResult run_check(const CommandContext& ctx) {
             sounds.empty() ? "" : ", ", json_quote(s.file), json_quote(s.place->en), w.seconds(), w.rate, w.channels,
             w.bits, json_quote(to_string(w.kind)));
     }
+    std::string names;
+    for (const auto& [language, list] : mod.names) {
+        for (const auto& [thing, name] : list) {
+            r.text += std::format("  {} ({}): {}\n", thing, language, name);
+            names += std::format("{}{{\"thing\": {}, \"language\": {}, \"name\": {}}}", names.empty() ? "" : ", ",
+                                 json_quote(thing), json_quote(language), json_quote(name));
+        }
+    }
     for (const package::Problem& p : checked->read.problems) {
         r.text += std::format("note: {}\n", p.sentence(Language::english));
     }
     r.text += left_out_text(*checked);
-    if (mod.numbers.empty() && mod.sounds.empty()) {
+    if (changes_nothing(mod)) {
         r.text += "note: this mod changes nothing\n";
     }
     std::string others;
@@ -207,9 +220,9 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"sounds\": [{}], \"warnings\": {}, \"left_out\": [{}]}}",
+        "\"sounds\": [{}], \"names\": [{}], \"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, problems_json(checked->read.problems),
+        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, names, problems_json(checked->read.problems),
         others);
     return r;
 }
@@ -266,7 +279,7 @@ CommandResult run_pack(const CommandContext& ctx) {
               {"bytes", std::to_string(bytes.size())},
               {"sha256", (*again)->sha256()}};
     r.text = left_out_text(*checked);
-    if (checked->read.mod->numbers.empty() && checked->read.mod->sounds.empty()) {
+    if (changes_nothing(*checked->read.mod)) {
         r.text += "note: this mod changes nothing\n";
     }
     return r;

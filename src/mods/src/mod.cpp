@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The reader of a mod (mod.hpp): mod.json, the words, the numbers of the rules, with every check that needs no other
-// mod.
+// The reader of a mod (mod.hpp): mod.json, the words, the numbers of the rules, the names of things, with every check
+// that needs no other mod.
 #include "openmoo2/mods/mod.hpp"
 
 #include <algorithm>
@@ -10,6 +10,7 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <utility>
 
@@ -18,6 +19,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/formats/own_name.hpp"
 #include "openmoo2/formats/sound_decoder.hpp"
 #include "openmoo2/package/fields.hpp"
 
@@ -219,7 +221,6 @@ private:
         bool scripts = false;
         for (const package::PackedFile& f : archive_.files()) {
             const std::string_view name = f.name;
-            mod_->names += name.starts_with("names/") ? std::size_t{1} : std::size_t{0};
             mod_->pictures += name.starts_with("pictures/") ? std::size_t{1} : std::size_t{0};
             scripts = scripts || name.starts_with("scripts/");
         }
@@ -235,20 +236,21 @@ private:
                 rules_file(f.name);
             } else if (f.name.starts_with("sounds/") || f.name.starts_with("music/")) {
                 sound_file(f.name);
+            } else if (f.name.starts_with("names/")) {
+                names_file(f.name);
             }
         }
         words_there();
         settle_numbers();
-        if (mod_->names + mod_->pictures > 0) {
-            const std::size_t files = mod_->names + mod_->pictures;
+        if (mod_->pictures > 0) {
             package::tell(out_.problems,
                           {.warning = true,
-                           .text = {std::format("Files with names or pictures that are left out: {}. This version "
-                                                "of OpenMOO2 cannot use them yet.",
-                                                files),
-                                    std::format("Dateien mit Namen oder Bildern, die wegbleiben: {}. Diese Version "
-                                                "von OpenMOO2 kann sie noch nicht verwenden.",
-                                                files)}});
+                           .text = {std::format("Files with pictures that are left out: {}. This version of OpenMOO2 "
+                                                "cannot use them yet.",
+                                                mod_->pictures),
+                                    std::format("Dateien mit Bildern, die wegbleiben: {}. Diese Version von OpenMOO2 "
+                                                "kann sie noch nicht verwenden.",
+                                                mod_->pictures)}});
         }
     }
 
@@ -304,19 +306,184 @@ private:
         mod_->sounds.push_back({.place = place, .shape = *shape, .file = name, .where = archive_.place(name)});
     }
 
-    void words_file(const std::string& name) {
-        const std::string language = name.substr(5, name.size() - 10);  // between "text/" and ".json"
+    // The language of text/en.json or names/en.json. One that mod.json does not name is told, and the file not used.
+    std::optional<std::string> language_of(const std::string& name) {
+        const std::size_t begin = name.find('/') + 1;
+        std::string language = name.substr(begin, name.rfind('.') - begin);
         if (std::ranges::find(mod_->head.languages, language) == mod_->head.languages.end()) {
             package::tell(out_.problems,
                           {.warning = true,
                            .file = name,
                            .text = {"the language is not in \"languages\": the file is not used",
                                     "die Sprache steht nicht in \"languages\": Die Datei wird nicht verwendet"}});
+            return std::nullopt;
+        }
+        return language;
+    }
+
+    void words_file(const std::string& name) {
+        const auto language = language_of(name);
+        if (!language) {
             return;
         }
         if (const auto json = file(name)) {
-            mod_->words.read(language, *json, name, out_.problems);
+            mod_->words.read(*language, *json, name, out_.problems);
         }
+    }
+
+    // names/en.json: { "building:7": "Own Name" }. Not read with file(): what is only shown is no part of the content.
+    void names_file(const std::string& name) {
+        const auto language = language_of(name);
+        if (!language) {
+            return;
+        }
+        const auto json = archive_.read(name);
+        if (!json) {
+            package::tell(out_.problems, json.error());
+            return;
+        }
+        const Fields fields(name, out_.problems);
+        const JsonParseResult parsed = parse_json(*json);
+        const JsonValue* all = fields.object_of(parsed);
+        if (all == nullptr) {
+            return;
+        }
+        NameList& list = mod_->names[*language];
+        std::size_t races = 0;
+        for (const auto& [key, value] : all->members) {
+            const formats::ReadThing read = formats::read_named_thing(key);
+            if (!read.inside) {
+                no_such_thing(key, read.thing.kind, value.line, fields);
+            } else if (name_fits(key, *read.thing.kind, value, fields)) {
+                races += read.thing.kind->race ? std::size_t{1} : std::size_t{0};
+                list.emplace(key, value.string);
+            }
+        }
+        if (races > 0) {
+            fields.warning(0,
+                           std::format("names of races that are left out: {}. This version of OpenMOO2 cannot show "
+                                       "them yet.",
+                                       races),
+                           std::format("Namen von Völkern, die wegbleiben: {}. Diese Version von OpenMOO2 kann sie "
+                                       "noch nicht zeigen.",
+                                       races));
+        }
+        belongs_together(name, list);
+    }
+
+    // `kind` null: not even that is right.
+    static void no_such_thing(const std::string& key, const formats::NameKind* kind, std::uint32_t line,
+                              const Fields& fields) {
+        const std::string shown = log::untrusted(key, kShown);
+        if (kind != nullptr) {
+            const std::string first = formats::NamedThing{kind, kind->lowest}.written();
+            const std::string last = formats::NamedThing{kind, kind->highest}.written();
+            fields.mistake(line, std::format("there is no \"{}\", only {} to {}", shown, first, last),
+                           std::format("\"{}\" gibt es nicht, nur {} bis {}", shown, first, last));
+            return;
+        }
+        std::string kinds;
+        for (const formats::NameKind& k : formats::name_kinds()) {
+            kinds += (kinds.empty() ? "" : ", ") + std::string{k.name};
+        }
+        fields.mistake(
+            line, std::format("\"{}\" must be a kind and a number like building:7; the kinds are {}", shown, kinds),
+            std::format("\"{}\" muss eine Art und eine Zahl sein wie building:7; die Arten sind {}", shown, kinds));
+    }
+
+    // One line, no longer than the longest name of its kind, and only signs that the fonts of the game have, whatever
+    // the language of the player's data is.
+    static bool name_fits(const std::string& key, const formats::NameKind& kind, const JsonValue& value,
+                          const Fields& fields) {
+        const std::string text = fields.text(value, key, kind.longest);
+        if (text.empty()) {
+            return false;
+        }
+        if (text.starts_with(' ') || text.ends_with(' ')) {
+            fields.mistake(value.line, std::format("\"{}\" must not begin or end with a blank", key),
+                           std::format("\"{}\" darf nicht mit einem Leerzeichen beginnen oder enden", key));
+            return false;
+        }
+        std::string missing, turned;
+        add_unshown_signs(text, missing, turned);
+        const std::string signs = missing + (missing.empty() || turned.empty() ? "" : " ") + turned;
+        if (!signs.empty()) {
+            fields.mistake(
+                value.line,
+                std::format("\"{}\" has signs that the letters of the game do not have in every language: {}", key,
+                            signs),
+                std::format("\"{}\" enthält Zeichen, die es in der Schrift des Spiels nicht in jeder Sprache "
+                            "gibt: {}",
+                            key, signs));
+            return false;
+        }
+        // An ellipsis is three signs on the screen.
+        std::size_t shown = 0;
+        for (std::size_t at = 0; at < text.size(); at += utf8_sign(std::string_view{text}.substr(at))) {
+            const std::string_view rest = std::string_view{text}.substr(at);
+            shown += font_sign(code_point(rest, utf8_sign(rest)))->size();
+        }
+        if (shown > kind.longest) {
+            fields.mistake(
+                value.line,
+                std::format("\"{}\" has {} letters on the screen, at most {} are allowed", key, shown, kind.longest),
+                std::format("\"{}\" hat auf dem Bildschirm {} Buchstaben, erlaubt sind höchstens {}", key, shown,
+                            kind.longest));
+            return false;
+        }
+        return true;
+    }
+
+    // What brings a building or a part of a ship is a technology with a name of its own, mostly the same one. Whoever
+    // renames only one of the two gets both on the screen. The word for several weapons takes the own name of one.
+    void belongs_together(const std::string& file, const NameList& list) {
+        constexpr std::size_t kNamed = 3;
+        std::size_t count = 0;
+        std::string some;
+        const auto keeps = [&](const std::string& thing, const std::string& beside) {
+            if (++count <= kNamed) {
+                some += std::format("{}{} ({})", some.empty() ? "" : ", ", thing, beside);
+            }
+        };
+        for (const formats::NameKind& kind : formats::name_kinds()) {
+            for (int n = kind.lowest; n <= kind.highest; ++n) {
+                const formats::NamedThing thing{&kind, n};
+                const std::string key = thing.written();
+                const std::string other = kind.one.empty() ? tech_of(thing) : std::format("{}:{}", kind.one, n);
+                if (list.contains(key) && !other.empty() && !list.contains(other)) {
+                    keeps(other, key);
+                } else if (kind.one.empty() && !list.contains(key) && list.contains(other)) {
+                    keeps(key, other);
+                }
+            }
+        }
+        if (count > 0) {
+            const std::string more = count > kNamed ? std::format(" (+{})", count - kNamed) : std::string{};
+            package::tell(
+                out_.problems,
+                {.warning = true,
+                 .file = file,
+                 .text = {std::format("these keep the name of the game although the thing in brackets has an "
+                                      "own one: {}{}",
+                                      some, more),
+                          std::format("diese behalten den Namen des Spiels, obwohl das Ding in Klammern einen "
+                                      "eigenen hat: {}{}",
+                                      some, more)}});
+        }
+    }
+    // "technology:40" for "building:7"; empty = no technology brings it.
+    [[nodiscard]] std::string tech_of(const formats::NamedThing& thing) const {
+        const RuleTable* table = thing.kind->tech_table.empty() ? nullptr : base_.find(thing.kind->tech_table);
+        if (table == nullptr) {
+            return {};
+        }
+        const auto number = static_cast<std::uint32_t>(thing.number);
+        const bool in_rows = table->rows > 1;  // the technology in the first column, else in the one row
+        if (number >= (in_rows ? table->rows : table->cols)) {
+            return {};
+        }
+        const std::int32_t tech = in_rows ? table->at(number, 0) : table->at(0, number);
+        return tech > 0 ? std::format("technology:{}", tech) : std::string{};
     }
 
     // Warns of signs that the game's letters do not show as they are written (#2001).
@@ -664,6 +831,16 @@ private:
 };
 
 }  // namespace
+
+std::vector<std::string> Mod::named_things() const {
+    std::set<std::string> all;
+    for (const auto& [language, list] : names) {
+        for (const auto& [thing, name] : list) {
+            all.insert(thing);
+        }
+    }
+    return {all.begin(), all.end()};
+}
 
 ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole) {
     return Reader{archive, base, limits, whole}.read();

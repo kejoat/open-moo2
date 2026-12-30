@@ -919,7 +919,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         return r ? std::string{*r} : std::string{};
     };
     std::shared_ptr<const std::vector<std::string>> names;
-    if (auto t = assets.tech_names()) {
+    if (auto t = assets.shown_tech_names()) {
         names = *t;
     } else {
         OPENMOO2_LOG_WARN("ui", "star system box: the technology names are missing: {}", t.error());

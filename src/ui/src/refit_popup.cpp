@@ -132,7 +132,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
     } else if (error.empty()) {
         error = std::format("refit popups: {}", h.error());
     }
-    if (auto t = assets.tech_names()) {
+    if (auto t = assets.shown_tech_names()) {
         art->texts.tech = *t;
         for (std::size_t k = 0; k < 5; ++k) {
             art->hull_names.push_back(kTechHullName + k < (*t)->size() ? (**t)[kTechHullName + k] : std::string{});

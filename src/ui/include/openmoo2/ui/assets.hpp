@@ -102,7 +102,14 @@ public:
 
     // The tech / building name list of the data's language (TECHNAME.LBX, entry = language number; the building with id
     // k has the name at index 295 + k, docs/re/star-system-popup.md). Names are the player's own data.
+    // Whatever a turn, a save or a recording gets comes from here; a window asks shown_tech_names().
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
+    // The same list with the own names of the player's mods in it (#2490); without any it is the very same one.
+    [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> shown_tech_names();
+    // By the place in the list, in the codes of the fonts. Classic takes none.
+    using OwnNames = std::map<std::size_t, std::string>;
+    void set_own_names(OwnNames names);
+    [[nodiscard]] const OwnNames& own_names() const noexcept { return own_names_; }
     // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
     // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here
     // they come from the texts of the data that say the same.
@@ -169,6 +176,8 @@ private:
     std::shared_ptr<const formats::StringTable> english_e_strings_;
     std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
+    OwnNames own_names_;
+    std::shared_ptr<const std::vector<std::string>> shown_tech_names_;  // tech_names_ with own_names_, made once
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
     std::shared_ptr<const std::vector<std::string>> weapon_notes_;
 };

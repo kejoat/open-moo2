@@ -470,7 +470,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     take(art->fonts, assets.fonts());
     take(art->texts.e, assets.e_strings());
     take(art->texts.h, assets.h_strings());
-    take(art->texts.tech, assets.tech_names());
+    take(art->texts.tech, assets.shown_tech_names());
     art->texts.language = assets.language();
 
     // Planets of the system and their line marks.

@@ -329,7 +329,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     OPENMOO2_LOG_DEBUG("app", "colony {}: garrison box", at.colony);
     auto state = save::to_economy_state(at.game, session.save_name);
     auto e = session.assets->e_strings();
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     if (!state || !e || !names) {
         return failed(session, "garrison", !state ? state.error().message : (!e ? e.error() : names.error()));
     }
