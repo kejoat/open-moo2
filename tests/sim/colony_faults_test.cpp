@@ -1102,6 +1102,9 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
             fill_table(s);
             const Queue waiting = items == plain ? Queue{kColonyBaseBuilding} : items;
             CHECK(finish(s, *option, items) == waiting);
+            CHECK(base_holds_list(s, kPlayer, 0));  // the notice names the list, too
+            CHECK_FALSE(base_holds_list(s, kOther, 0));
+            CHECK_FALSE(base_holds_list(s, kPlayer, 1));
             for (int turn = 0; turn < 3; ++turn) {
                 CAPTURE(turn);
                 no_room(s, *option);
@@ -1119,6 +1122,7 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
             CHECK(queue_now(s) == waiting);
             REQUIRE(settle(s, *option, 1).ok());
             CHECK(s.colonies.u8(0, kBaseReady) == 0);
+            CHECK_FALSE(base_holds_list(s, kPlayer, 0));
             end_turn(s, *option);
             CHECK(s.colonies.u8(0, kBaseReady) == 1);
             CHECK(queue_now(s) == (items == plain  ? Queue{}
@@ -1151,6 +1155,7 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
     SECTION("without the mark one base is one base") {
         TurnState s = system({3, 3, 3});
         CHECK(finish(s, *option, {kColonyBaseBuilding, kBehind}) == Queue{kBehind});
+        CHECK_FALSE(base_holds_list(s, kPlayer, 0));  // what stands behind it is built
     }
     SECTION("the option touches no other building; 48 goes on while there are asteroids") {
         for (const TurnRules* rules : {none.get(), option.get()}) {

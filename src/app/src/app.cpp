@@ -2611,18 +2611,28 @@ bool no_room_to_settle(const Session& session, const sim::CommandResult& r) {
     return r.refusal == sim::CommandRefusal::no_free_colony && session.program_is_remake();
 }
 
+// Who waits then; `base_with_list`: the build list of the base's colony stands still, too (#2474).
+enum class NoRoomFor : std::uint8_t { ship, base, base_with_list };
+
 // The sentence about it, in the letters of the game's fonts.
-std::string no_room_text(const Session& session, bool base) {
+std::string no_room_text(const Session& session, NoRoomFor who) {
+    const auto word = [who](std::string_view ship, std::string_view base, std::string_view with_list) {
+        return who == NoRoomFor::ship ? ship : who == NoRoomFor::base ? base : with_list;
+    };
     const std::size_t most = session.save->colonies.size();
     return render::utf8_to_font_text(
         session.language == Language::german
             ? std::format(
                   "Diese Galaxie fasst höchstens {} Kolonien und Außenposten, alle Reiche zusammen. Für dich ist "
-                  "jetzt kein Platz frei. {} wartet.",
-                  most, base ? "Die Siedlungsbasis" : "Das Schiff")
+                  "jetzt kein Platz frei. {}",
+                  most,
+                  word("Das Schiff wartet.", "Die Siedlungsbasis wartet.",
+                       "Die Siedlungsbasis und ihre Bauliste warten."))
             : std::format("This galaxy holds at most {} colonies and outposts, all empires together. None is free for "
-                          "you now. The {} waits.",
-                          most, base ? "settlement base" : "ship"));
+                          "you now. {}",
+                          most,
+                          word("The ship waits.", "The settlement base waits.",
+                               "The settlement base and its build list wait.")));
 }
 
 // The answer YES found no place: the player reads why, the settlers wait, their star does not ask again in this turn,
@@ -2630,7 +2640,12 @@ std::string no_room_text(const Session& session, bool base) {
 void tell_no_room(Session& session, std::uint8_t star, bool base) {
     // The mark of a window as every other one: no order of the player, so no step of its own (#1919).
     (void)mark_report_read(session, sim::ReadReport::Kind::no_room, star);
-    session.pending_reports.push_back(no_room_text(session, base));
+    NoRoomFor who = base ? NoRoomFor::base : NoRoomFor::ship;
+    if (base && rule_option_on(session, "opt.colony.repeat_settlement_base")) {
+        const auto state = save::to_turn_state(*session.save, session.save_name);
+        who = state && sim::base_holds_list(*state, session.viewer, star) ? NoRoomFor::base_with_list : who;
+    }
+    session.pending_reports.push_back(no_room_text(session, who));
 }
 
 void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map) {
@@ -3307,7 +3322,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
         if (no_room_to_settle(session, r)) {
             if (const auto boxes = map_boxes(session)) {
                 return ui::Transition::replace(std::make_unique<ui::NoticeBoxScreen>(
-                    boxes->notice, boxes->fonts, no_room_text(session, false), ui::kNoticeTextBaseMap));
+                    boxes->notice, boxes->fonts, no_room_text(session, NoRoomFor::ship), ui::kNoticeTextBaseMap));
             }
         }
         if (r.ok() && (!outpost || outpost_names_star(session))) {
@@ -4594,7 +4609,7 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
         OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} may not settle on planet {}: {}", ship, planet,
                            possible ? possible->message : possible.error().message);
         if (possible && no_room_to_settle(session, *possible)) {
-            return notice(session, no_room_text(session, false));
+            return notice(session, no_room_text(session, NoRoomFor::ship));
         }
         return notice(session, boxes->e(kECannotBuild));
     }
