@@ -230,9 +230,20 @@ Campaigns that somebody writes by hand; only `numbers` needs game data. Page: [`
 
 ### campaign check
 
-`openmoo2-tool --json campaign check FOLDER [--language en|de]`. Reads only. `data` when the campaign can be played: `id`, `version`, `title`, `stations` (number), `sha256`,
+`openmoo2-tool --json campaign check FILE|FOLDER [--language en|de]`. Reads only. `data` when the campaign can be played: `id`, `version`, `title`, `stations` (number), `sha256`,
+`file_sha256` (empty for a folder),
 `script` (`null`, or an object: `bytes`, `events` (list), `trials`, `cut_short` (not every function was tried on every map), `most_instructions`; the script is run for it, in its closed room),
 `warnings` (list of objects: `file`, `line`, `station`, `text`). A mistake is the error `bad-campaign` (exit 1) with every sentence in `message`, one to a line.
+
+### campaign info
+
+`openmoo2-tool --json campaign info FILE|FOLDER [--language en|de]`. Reads only. `data`: `id`, `version`, `title`, `summary`, `authors` (list), `licence`, `languages` (list), `maps`, `stations`, `script_bytes`
+(numbers; 0 = no script), `files` (list of objects: `name`, `bytes`), `sha256` (of the content), `file_sha256` (of the file as it lies on the disk; empty for a folder). Errors: `file-not-found`, `bad-campaign`.
+
+### campaign pack
+
+`openmoo2-tool --json campaign pack FOLDER FILE.omcampaign [--force] [--language en|de]`. **Writes FILE**, never into the folder's own files. `data` (strings): `file`, `files`, `bytes`, `sha256`, `file_sha256`. The
+same folder gives the same bytes. Errors: `bad-campaign` (it cannot be played: nothing is written), `output-exists` (without `--force`), `changed` (the folder changed meanwhile), `io`.
 
 ### campaign stars
 
