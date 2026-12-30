@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q147",
+			"when": "now",
+			"issue": 2471,
+			"title": "Encyclopedia: 39 buildings do not turn. Shall they flicker as in the original, or stand still?",
+			"asked": "2026-12-30",
+			"about": "You decided that the pictures in the encyclopedia turn, with the original's own animation. Now all 211 were counted again: 172 really turn. The other 39 are all buildings, and they do not turn in the original either. Their animation is only the short disturbance at the start of each round, like a bad hologram: stripes, noise and a darker picture, again about every 1.6 seconds; in between the building stands still. (The info page said three pictures; that was a wrong count.) The research window stays as it is in either case.",
+			"pictures": [
+				{ "title": "One of the 39 buildings", "note": "Captures of the running program in the shape of your screen.", "images": [
+					{ "file": "q147-1.webp", "label": "A: six moments of one round of the original's animation; the first four are the disturbed part", "alt": "Six pictures of the same building, four of them with stripes and noise", "width": 1020, "height": 580 },
+					{ "file": "q147-2.webp", "label": "B: the still picture of today", "alt": "The page of a building in the encyclopedia with a clear still picture", "width": 1280, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "As in the original", "means": "The 39 buildings show their animation too: they flicker briefly every 1.6 seconds as long as the page is open. All pages follow one rule." },
+				{ "key": "B", "name": "These 39 stand still", "means": "The buildings keep today's clear still picture. The 172 others turn, with the original's animation unchanged." }
+			],
+			"recommend": "B",
+			"why": "Where nothing turns, the animation adds only the flicker, and the still picture is clearer. It is a small change and easy to take back."
+		},
+		{
 			"id": "Q141",
 			"when": "now",
 			"issue": 2426,
