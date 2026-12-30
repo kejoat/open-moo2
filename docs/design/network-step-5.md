@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-29: **piece 1 of section 6 is built, no player meets it yet; the rest is a plan.** Remake only: Classic keeps the notice it shows today, and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2026-12-29: **piece 1 of section 6 and the first part of piece 2 are built, no player meets them yet; the rest is a plan.** Remake only: Classic keeps the notice it shows today, and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -86,7 +86,7 @@ The order is that of the rows; whoever is gone is passed over and comes at the e
 
 **A question of a turn** opens at the computer of the person it is for, as at one computer. Windows that only tell something come one after the other and hold up nobody: the turn goes on.
 
-**A broken line.** The guest keeps the open screen, with one line at the top: "No connection, trying again (12 s)". Orders wait for nobody: they are refused until the line is back. The program tries again by itself for a minute, then the box asks TRY AGAIN or MAIN MENU.
+**A broken line.** The guest keeps the open screen, with one line at the top: "No connection, trying again (12 s)". An order waits at most two seconds for the line, so a short break costs nobody his place; after that orders are refused at once until it is back. When the other computer goes off without a word, that takes up to 15 seconds longer: so long nobody can know it. The program tries again by itself for a minute, then the box asks TRY AGAIN or MAIN MENU.
 The other side sees "gone" in the row.
 
 **Coming back.** With one click on the last address, also after a restart of the program: the same seat, the same moment of the turn, the open question. If the deciding computer had to load an older state, one sentence says "The game went back to turn 33."

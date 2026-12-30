@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -37,7 +38,12 @@ public:
     [[nodiscard]] virtual ui::Transition goes_on(const std::string& name) = 0;
     // Whether somebody may sit down at this computer for `empire` now.
     [[nodiscard]] virtual bool may_sit(sim::PlayerId empire) const = 0;
+    // This program is no part of it any more.
+    [[nodiscard]] virtual bool over() const = 0;
 };
+
+// What the main loop does for it in every round.
+void look_after_net_game(Session& session);
 
 using NetClock = std::function<net::Millis()>;
 // A clock that only goes forward.
@@ -62,11 +68,15 @@ public:
     [[nodiscard]] NetHost* host() noexcept { return host_.get(); }  // null before open()
 
     void frame() override;
-    void begins_waiting() override {}
-    // When everybody is through, the turn: the last one may have been somebody elsewhere.
+    // Also after a load, which has forgotten who sits elsewhere.
+    void begins_waiting() override;
+    // When everybody is through, the turn: the last one may have been somebody elsewhere. And another choice when a
+    // seat is played here now, or not any more.
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
     // By the row, and never while somebody plays.
     [[nodiscard]] bool may_sit(sim::PlayerId empire) const override;
+    // After close() it stays: the screens that wait ask it once more.
+    [[nodiscard]] bool over() const override { return false; }
 
 private:
     Session& session_;
@@ -76,6 +86,7 @@ private:
     NetPatience patience_;
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
+    std::set<std::uint16_t> shown_{};  // who sat elsewhere when the screen that waits was made
 };
 
 // The computer of a guest.
@@ -83,27 +94,36 @@ class JoinedGame final : public NetGame {
 public:
     static constexpr net::Millis kAgainEvery = 2000;  // a broken line is made anew
     static constexpr net::Millis kStaleFor = 3000;    // goes_on()
+    static constexpr net::Millis kShortBreak = 2000;  // so long an order waits for the line, then it is refused
 
     // `place`: where the other computer is. `meanwhile`: what the program does again and again while an order waits for
-    // its answer; it has to let a little time pass. `secret`: that of an earlier run.
+    // its answer; it has to let a little time pass. `secret`: that of an earlier run. Only from the main menu of the
+    // Remake: with a game of one's own, or in Classic, it is over at once (fault()).
     JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
                std::function<void()> meanwhile, NetClock clock = steady_millis, SeatSecret secret = {},
                std::vector<ListedPart> mods = {}, NetPatience patience = {});
     ~JoinedGame() override;
 
     [[nodiscard]] NetGuest& guest() noexcept { return *guest_; }
+    [[nodiscard]] const std::string& fault() const noexcept { return fault_; }  // why it cannot begin
 
     void frame() override;
     void begins_waiting() override;
     // His map when it is his turn. The windows of a turn's questions come with piece 3: until then he says "nothing".
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
     [[nodiscard]] bool may_sit(sim::PlayerId /*empire*/) const override { return false; }  // he has one seat
+    [[nodiscard]] bool over() const override { return over_; }
 
 private:
+    [[nodiscard]] std::optional<Answer> ask(const Request& request);
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
     std::unique_ptr<NetGuest> guest_;
+    std::string fault_{};
+    bool over_ = false;
+    std::shared_ptr<const void> game_{};  // Session::own_files: another one, and he has loaded or begun his own game
+    std::optional<net::Millis> gone_{};   // since when there is no line
     net::Millis again_at_ = 0;
     std::optional<TurnWord> old_{};  // what he had been told when he began to wait
     net::Millis old_until_ = 0, sit_at_ = 0;
