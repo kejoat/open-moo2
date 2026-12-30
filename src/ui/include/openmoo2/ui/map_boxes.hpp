@@ -61,6 +61,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool field_at(render::Point at) const override { return button_field_at(at); }
     [[nodiscard]] MarkFields mark_fields() const override;  // the mark begins on the rate that is in force
     void draw(Surface& surface) override;
     [[nodiscard]] int percent() const noexcept { return percent_; }

@@ -317,6 +317,7 @@ public:
     // The click on TURN or the original's key for it.
     [[nodiscard]] bool ends_turn(const InputEvent& event) const;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool field_at(render::Point at) const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // Opens the star's box as a click on it does.
     [[nodiscard]] Transition open_star(std::size_t star);

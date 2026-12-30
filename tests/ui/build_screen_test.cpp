@@ -633,6 +633,19 @@ TEST_CASE("build screen: an android the planet has no room for is asked for firs
     CHECK(screen.editor().queue()[2] == sim::kQueueSpecialPopFirst);
 }
 
+// A key waits over a button or a line only (the original, 2026-12-30, #2473).
+TEST_CASE("build screen: Classic's keys do not wait beside its fields", "[ui][build][classic][clicks]") {
+    const ui::BuildScreen screen(view(), synthetic_art(), nullptr);
+    CHECK_FALSE(screen.field_at({300, 250}));
+    CHECK(screen.field_at({300, 340}));  // the first place of the queue
+    CHECK(screen.field_at({550, 350}));  // AUTO BUILD
+    const ui::ConfirmBoxScreen question(std::make_shared<ui::ConfirmBoxArt>(), nullptr, "?", [](bool) {});
+    CHECK(question.field_at({250, 310}));
+    CHECK_FALSE(question.field_at({300, 100}));
+    const ui::NoticeBoxScreen notice(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+    CHECK(notice.field_at({5, 5}));
+}
+
 TEST_CASE("boxes: the notice box is sized for its text; the question box answers", "[ui][build]") {
     // Two lines of 15 pixels give a text height of 29 and a box of 114: the box (x 130, y 183) and its CLOSE button
     // were compared with a capture of the original.

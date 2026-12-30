@@ -1511,6 +1511,11 @@ ClickSound PlanetsListScreen::click_sound(render::Point at) const {
     return field ? ClickSound::field : ClickSound::none;
 }
 
+// Every field of the original sounds here but the bar's.
+bool PlanetsListScreen::field_at(render::Point at) const {
+    return click_sound(at) != ClickSound::none || press_use(at, MouseButton::left) == PressUse::follows;
+}
+
 // The list's own warning box; its field goes into the same table as those of the notices.
 void PlanetsListScreen::open_warning(std::string text) {
     state_.warning_open = true;
