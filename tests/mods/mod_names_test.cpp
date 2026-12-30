@@ -123,8 +123,9 @@ TEST_CASE("mod names: a renamed part whose technology keeps its name is told", "
     // Many of them are one note.
     CHECK(says(notes(R"({"weapon:3": "A", "weapon:4": "B", "weapon:5": "C", "weapon:6": "D", "weapon:7": "E"})"),
                " (+2)"));
-    // Races are read and not shown yet.
+    // Races are read and not shown yet, so such a mod names nothing.
     CHECK(says(notes(R"({"race:5": "Our Folk"})"), "names of races that are left out: 1."));
+    CHECK(of_names(R"({"race:5": "Our Folk"})").mod->named_things().empty());
 }
 
 TEST_CASE("mod names: the later mod names a thing, in the language of the data or its own", "[mods][names]") {
