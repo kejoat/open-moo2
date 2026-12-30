@@ -69,6 +69,7 @@ public:
     [[nodiscard]] int page() const noexcept { return page_; }
     [[nodiscard]] int pages() const noexcept { return places_.empty() ? 1 : places_.back().page + 1; }
     [[nodiscard]] std::size_t chosen() const noexcept { return chosen_; }
+    [[nodiscard]] const std::vector<std::string>& rows() const noexcept { return rows_; }
 
 private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const;
