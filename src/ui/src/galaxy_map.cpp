@@ -2066,7 +2066,7 @@ std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
 }
 
 // The buttons, the value boxes and the map itself; the frame between them has none.
-bool GalaxyMapScreen::field_at(render::Point at) const {
+bool GalaxyMapScreen::has_field_at(render::Point at) const {
     const render::ClipRect a = map_layout_.area();
     return (at.x >= a.x1 && at.x <= a.x2 && at.y >= a.y1 && at.y <= a.y2) || button_field_at(at);
 }

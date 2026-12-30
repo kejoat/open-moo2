@@ -479,9 +479,9 @@ bool ScreenStack::field_under_pointer() const {
     if (const auto live = top.live_box();
         live && screens_.size() > 1 && !live->box.contains(p) && !top.takes_beside(p)) {
         const Screen& below = *screens_[screens_.size() - 2];
-        return below.field_at(below.in_frame(at));
+        return below.has_field_at(below.in_frame(at));
     }
-    return top.field_at(p);
+    return top.has_field_at(p);
 }
 
 void ScreenStack::pass_key(const InputEvent& event) {

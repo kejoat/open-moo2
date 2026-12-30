@@ -197,7 +197,7 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
-    [[nodiscard]] bool field_at(render::Point at) const override;
+    [[nodiscard]] bool has_field_at(render::Point at) const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
     // Three areas: the five pages, what the page lists (if anything), the buttons below with RETURN.
