@@ -317,6 +317,9 @@ struct TextKeys {
     bool mute = false;     // the last key counted as a key, or was held when the field opened: its character does not
     bool extra = false;    // PadKey::extra of the last key
     std::deque<std::string> unseen;  // the characters of test runs: SDL keeps only a pointer
+    // When the last key came in while the system wrote no text: no character follows it or one before it, however late
+    // it is read. The events come in all the time, also before the field was open.
+    std::uint64_t unwritten = 0;
 
     // A key goes down; true when the system's character counts and not the key.
     bool press(const PadKey& pad, std::uint8_t mods, bool repeat) {
@@ -880,7 +883,7 @@ std::vector<Event> Window::poll_events() {
                     if (!e.key.repeat) {  // held down it switches once
                         impl_->display->toggle();
                     }
-                } else if (impl_->text.press(pad, mods, e.key.repeat)) {
+                } else if (e.key.timestamp > impl_->text.unwritten && impl_->text.press(pad, mods, e.key.repeat)) {
                     break;  // its character follows
                 } else if (is_side_key(e.key.key)) {
                     break;  // the modifiers of the next key tell of it
@@ -1691,6 +1694,9 @@ bool Window::Impl::told_at_once(void* window, SDL_Event* event) {
         return true;
     }
     const SDL_WindowID id = SDL_GetWindowID(impl.window.get());
+    if (event->type == SDL_EVENT_KEY_DOWN && !SDL_TextInputActive(impl.window.get())) {
+        impl.text.unwritten = event->key.timestamp;
+    }
     if (event->type == SDL_EVENT_RENDER_DEVICE_RESET && event->render.windowID == id) {
         // The driver came back, but every texture is an empty shell now.
         impl.driver_reset = true;
