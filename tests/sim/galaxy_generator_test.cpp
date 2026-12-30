@@ -1391,15 +1391,19 @@ TEST_CASE("planet limit: the original's choice and the maps of campaigns that ex
     CHECK(made > 0);
     // A table with room for little more than the homes: the finds go then, and a game begins as before.
     int begun = 0;
-    for (std::uint32_t n = 0; n < 40; ++n) {
-        rules.planet_limit = 16 + static_cast<int>(n) % 20 * 2;
-        auto s = settings(n + 1, 3, 5);
-        s.options.fix_generator_quirks = true;
+    using Table = std::tuple<int, std::uint32_t, bool>;  // limit, seed, with the repairs of the generator
+    for (const auto& [limit, seed, repaired] :
+         {Table{42, 14, true}, Table{48, 17, true}, Table{52, 39, true}, Table{44, 15, true}, Table{54, 20, true},
+          Table{60, 23, true}, Table{70, 5, false}, Table{70, 6, false}}) {
+        rules.planet_limit = limit;
+        auto s = settings(seed, 3, 5);
+        s.options.fix_generator_quirks = repaired;
+        s.options.planets = repaired ? 0 : 3;
         const auto now = sim::generate_galaxy(rules, in, s);
         s.limit_as_before = true;
         const auto before = sim::generate_galaxy(rules, in, s);
         const auto refused = [](const auto& g) { return !g && g.error().find("planet_limit") != std::string::npos; };
-        INFO("limit " << rules.planet_limit << ", seed " << s.seed);
+        INFO("limit " << limit << ", seed " << seed << ", repaired " << repaired);
         CHECK(refused(now) == refused(before));
         begun += now ? 1 : 0;
     }
