@@ -65,7 +65,7 @@
 {"theme": "comfort", "issues": [436, 466], "en": "More ways to sort the colonies list", "de": "Mehr Möglichkeiten, die Kolonieliste zu sortieren"},
 {"theme": "comfort", "issues": [433], "en": "A question before you end a turn with something forgotten", "de": "Eine Nachfrage, bevor du einen Spielzug mit etwas Vergessenem beendest"},
 {"theme": "comfort", "issues": [305], "en": "An encyclopedia with a technology tree", "de": "Ein Lexikon mit Technologiebaum"},
-{"theme": "comfort", "issues": [2480], "en": "Information screen: a button CODEX beside RETURN opens the encyclopedia, in windows wider than 4:3", "de": "Informationen: ein Knopf CODEX neben RETURN öffnet die Enzyklopädie, in Fenstern breiter als 4:3"},
+{"theme": "comfort", "issues": [2480], "en": "Information screen: a button CODEX beside RETURN opens the encyclopedia", "de": "Informationen: ein Knopf CODEX neben RETURN öffnet die Enzyklopädie"},
 {"theme": "comfort", "issues": [2415], "en": "Tech Review and Reference move from the information screen into the encyclopedia", "de": "Technologieübersicht und Nachschlagewerk ziehen vom Informationsbildschirm in die Enzyklopädie"},
 {"theme": "comfort", "issues": [2468], "en": "Encyclopedia: more room for the word you search, and the scroll bar right beside the list", "de": "Enzyklopädie: mehr Platz für das Suchwort, und der Rollbalken rechts neben der Liste"},
 {"theme": "comfort", "issues": [2469], "en": "Encyclopedia: the list is divided into groups such as weapons and armour, and an arrow shows the entry you point at", "de": "Enzyklopädie: Die Liste ist in Gruppen wie Waffen und Panzerung geteilt, und ein Pfeil zeigt auf den Eintrag unter dem Zeiger"},

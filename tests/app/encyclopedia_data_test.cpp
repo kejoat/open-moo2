@@ -37,6 +37,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/info_codex.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -763,36 +764,54 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         const std::int32_t extra = canvas.w - 640;
         const std::int32_t down = canvas.h - 480;
         const render::Rect plate{442 + extra, 418 + down, 104, 62};
+        const render::Rect row{214, 411 + down, 285, 45};  // the history's buttons, which make room at 640 columns
         std::size_t beside = 0;
         std::size_t dark = 0;  // dots of the word
         for (std::int32_t y = 0; y < canvas.h; ++y) {
             for (std::int32_t x = 212; x < canvas.w; ++x) {  // left of it the menu has other words
                 const std::uint8_t now = codex.pixels().at({x, y});
                 const bool other = now != plain.pixels().at({x, y});
-                beside += other && !plate.contains({x, y}) ? std::size_t{1} : std::size_t{0};
+                const bool moved = canvas.w == 640 && row.contains({x, y});
+                beside += other && !moved && !plate.contains({x, y}) ? std::size_t{1} : std::size_t{0};
                 const formats::Vga6 c = codex.palette()[now];
                 const bool word = y >= 444 + down && y < 453 + down && x >= 474 + extra && x < 535 + extra;
                 dark += other && word && c.r + c.g + c.b < 30 ? std::size_t{1} : std::size_t{0};
             }
         }
         CHECK(beside == 0);
-        const bool fits = canvas.w > 640;
-        CHECK((dark > 60) == fits);
+        CHECK(dark > 100);
+        // Each of the four is drawn whole where it stands now.
+        const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(canvas);
+        ui::InfoPlaces now_places = places;
+        now_places.codex = true;
+        constexpr std::array<std::int32_t, 4> kWide{86, 77, 49, 41};
+        for (std::size_t g = 0; g < kWide.size(); ++g) {
+            const render::Point was = ui::graph_button_at(places, g);
+            const render::Point is = ui::graph_button_at(now_places, g);
+            std::size_t different = 0;
+            for (std::int32_t y = 0; y < 19; ++y) {
+                for (std::int32_t x = 0; x < kWide.at(g); ++x) {
+                    different += plain.pixels().at({was.x + x, was.y + y}) != codex.pixels().at({is.x + x, is.y + y})
+                                     ? std::size_t{1}
+                                     : std::size_t{0};
+                }
+            }
+            CAPTURE(g);
+            CHECK(different == 0);
+        }
         auto* const screen = dynamic_cast<ui::InfoScreen*>(with.get());
         REQUIRE(screen != nullptr);
         ui::InputEvent press;
         press.type = ui::InputEvent::Type::mouse_down;
         press.pos = {498 + extra, 449 + down};
-        CHECK(screen->codex_at(press.pos) == fits);
-        if (fits) {
-            const auto open = screen->handle(press);
-            REQUIRE(open.next);
-            CHECK(open.next->name() == "encyclopedia");
-            press.button = ui::MouseButton::right;
-            const auto box = screen->handle(press);
-            REQUIRE(box.next);
-            CHECK(box.next->name() == "help-box");
-        }
+        CHECK(screen->codex_at(press.pos));
+        const auto open = screen->handle(press);
+        REQUIRE(open.next);
+        CHECK(open.next->name() == "encyclopedia");
+        press.button = ui::MouseButton::right;
+        const auto box = screen->handle(press);
+        REQUIRE(box.next);
+        CHECK(box.next->name() == "help-box");
     }
 
     // Three ways to show the lines, for the question about looks.

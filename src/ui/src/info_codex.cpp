@@ -7,10 +7,10 @@
 #include <cstddef>
 #include <limits>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/render/framebuffer.hpp"
-#include "openmoo2/ui/map_bar.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
@@ -25,6 +25,18 @@ constexpr std::int32_t kWordRow = 444, kWordRows = 9;     // RETURN's letters; t
 constexpr std::int32_t kPlateFrom = 547, kPlateTo = 611;  // the shining part of the plate
 constexpr formats::Vga6 kInk{2, 2, 2};                    // of the painted letters
 
+// The word, drawn after the measures of RETURN's letters: 9 rows, a letter every 9 columns, uprights of two and a half
+// columns, level strokes of little more than a row. A digit is the strength of the ink in ninths.
+constexpr std::array<std::string_view, kWordRows> kWord{"0037777400377777300677777730067777770775000577",  //
+                                                        "0299533602994349920699334992069933340299404992",  //
+                                                        "5991000405991019950599001995059900000049949940",  //
+                                                        "5990000005990009950599000995059910000005999500",  //
+                                                        "5990000005990009950599000995059999930000797000",  //
+                                                        "5990000005990009950599000995059910000005999500",  //
+                                                        "5991000305991019950599001995059900000049949940",  //
+                                                        "0299425902994249920599124992059910020299404992",  //
+                                                        "0039999700399999300799999930079999980995000599"};
+
 // The metal and the letters of the painted plate: every colour in it.
 std::vector<std::uint8_t> colours_of_plate(const render::Framebuffer8& picture, render::Point moved) {
     std::vector<std::uint8_t> out;
@@ -38,8 +50,8 @@ std::vector<std::uint8_t> colours_of_plate(const render::Framebuffer8& picture, 
     return out;
 }
 
-// Paints the second plate into the picture. `ink`: how strong the word is, 0 to 256.
-void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colours, const PixelImage& ink) {
+// Paints the second plate into the picture.
+void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colours) {
     const render::Framebuffer8 old = picture;
     const render::Point moved{picture.width() - kScreenSize.w, picture.height() - kScreenSize.h};
     const auto was = [&](std::int32_t x, std::int32_t y) { return old.at({x + moved.x, y + moved.y}); };
@@ -76,15 +88,20 @@ void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colour
         }
         return out;
     };
-    const std::int32_t word_from = (kPlateFrom + kPlateTo - ink.size.w) / 2;
+    constexpr auto kWordColumns = static_cast<std::int32_t>(kWord.front().size());
+    constexpr std::int32_t kWordFrom = (kPlateFrom + kPlateTo - kWordColumns) / 2;
     for (std::int32_t row = 0; row < kWordRows; ++row) {
         for (std::int32_t x = kPlateFrom; x < kPlateTo; ++x) {
             const formats::Vga6 above = rgb(was(x, kWordRow - 1));
             const formats::Vga6 below = rgb(was(x, kWordRow + kWordRows));
-            const std::int32_t strong = std::max<std::int32_t>(ink.at(x - word_from, row), 0);
+            const std::int32_t column = x - kWordFrom;
+            const std::int32_t strong =
+                column >= 0 && column < kWordColumns
+                    ? kWord.at(static_cast<std::size_t>(row))[static_cast<std::size_t>(column)] - '0'
+                    : 0;
             const auto mixed = [&](std::int32_t a, std::int32_t b, std::int32_t letter) {
                 const std::int32_t metal = (a * (kWordRows - row) + b * (row + 1)) / (kWordRows + 1);
-                return metal + (letter - metal) * strong / 256;
+                return metal + (letter - metal) * strong / 9;
             };
             put(x - kCodexColumns, kWordRow + row,
                 nearest({mixed(above.r, below.r, kInk.r), mixed(above.g, below.g, kInk.g),
@@ -95,26 +112,36 @@ void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colour
 
 }  // namespace
 
-bool codex_fits(render::Size canvas) noexcept {
-    constexpr std::int32_t kLeast = 700;  // the buttons of the history end at column 498, two columns before the frame
-    return canvas.w >= kLeast && canvas.w * 3 > canvas.h * 4;
-}
-
 render::Rect codex_field(const InfoPlaces& places) noexcept {
     return {kInfoReturn.x - kCodexColumns + places.extra(), kInfoReturn.y + places.down(), kCodexColumns,
             kInfoReturn.h};
+}
+
+render::Point graph_button_at(const InfoPlaces& places, std::size_t graph) noexcept {
+    constexpr std::array<std::int32_t, 4> kColumns{233, 323, 404, 457};
+    constexpr std::int32_t kRow = 427, kUpper = 413, kLower = 434;
+    constexpr std::int32_t kEnough = 60;  // the row ends at column 498, and the frame begins at 442 of 640
+    if (places.codex && places.extra() < kEnough) {
+        return {kColumns.at(graph % 2), (graph < 2 ? kUpper : kLower) + places.down()};
+    }
+    return {kColumns.at(graph), kRow + places.down()};
+}
+
+render::Point more_button_at(const InfoPlaces& places) noexcept {
+    constexpr std::int32_t kLast = 382;  // its 58 columns end two before the frame
+    const std::int32_t x = 385 + places.middle();
+    return {places.codex ? std::min(x, kLast + places.extra()) : x, 427 + places.down()};
 }
 
 render::Sprite with_codex(const render::Sprite& frame, const InfoPlaces& places, const formats::PalettePart& colours) {
     if (frame.size != render::Size{places.width, places.height}) {
         return frame;
     }
-    const PixelImage ink = codex_letters();
     const render::ClipRect whole{0, 0, frame.size.w - 1, frame.size.h - 1};
     const auto over = [&](std::uint8_t ground) {
         render::Framebuffer8 picture(frame.size, ground);
         render::draw_sprite(picture, frame, {0, 0}, &whole);
-        add_plate(picture, colours, ink);
+        add_plate(picture, colours);
         return picture;
     };
     return make_holed_sprite(over(0), over(1));
