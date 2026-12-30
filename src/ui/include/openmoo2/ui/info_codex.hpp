@@ -22,8 +22,8 @@ inline constexpr std::int32_t kCodexColumns = 74;
 // Its field, up to the rim of its plate, and the one of RETURN, which begins there while CODEX is shown.
 [[nodiscard]] render::Rect codex_field(const InfoPlaces& places) noexcept;
 [[nodiscard]] render::Rect return_field(const InfoPlaces& places) noexcept;
-// The picture of RETURN held down without the old left end of the frame, where CODEX's plate is now; it is drawn so
-// many columns farther to the right.
+// The picture of RETURN held down without the old left end of the frame, where CODEX's plate is now, and without the
+// edge of its old joint, where the pipes run on; it is drawn so many columns farther to the right.
 inline constexpr std::int32_t kOldFrameEnd = 11;
 [[nodiscard]] render::Sprite return_beside_codex(const render::Sprite& pressed);
 // Where the four buttons below the history stand: in one row, but in two in a window so narrow that the row would end

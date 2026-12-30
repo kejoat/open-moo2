@@ -860,6 +860,8 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         const std::int32_t extra = canvas.w - 640;
         const std::int32_t down = canvas.h - 480;
         const render::Rect plate{442 + extra, 418 + down, 104, 62};
+        // The pipes above and below the plates, from the plain columns of CODEX up to RETURN's old joint.
+        const std::array<render::Rect, 2> pipes{{{489 + extra, 418 + down, 75, 17}, {489 + extra, 461 + down, 75, 19}}};
         const render::Rect row{214, 411 + down, 285, 45};  // the history's buttons, which make room at 640 columns
         std::size_t beside = 0;
         std::size_t dark = 0;  // dots of the word
@@ -868,7 +870,8 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
                 const std::uint8_t now = codex.pixels().at({x, y});
                 const bool other = now != plain.pixels().at({x, y});
                 const bool moved = canvas.w == 640 && row.contains({x, y});
-                beside += other && !moved && !plate.contains({x, y}) ? std::size_t{1} : std::size_t{0};
+                const bool pipe = pipes[0].contains({x, y}) || pipes[1].contains({x, y});
+                beside += other && !moved && !pipe && !plate.contains({x, y}) ? std::size_t{1} : std::size_t{0};
                 const formats::Vga6 c = codex.palette()[now];
                 const bool word = y >= 444 + down && y < 453 + down && x >= 474 + extra && x < 535 + extra;
                 dark += other && word && c.r + c.g + c.b < 30 ? std::size_t{1} : std::size_t{0};
@@ -876,6 +879,34 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         }
         CHECK(beside == 0);
         CHECK(dark > 100);
+        // No joint between the two plates: a row of the pipes has only the colours of its plain columns there, also
+        // while RETURN is held down.
+        ui::Surface held;
+        held.set_size(canvas);
+        with->draw(held);
+        const ui::HeldButton pressed = with->held_buttons().front();
+        REQUIRE(pressed.picture != nullptr);
+        const render::ClipRect whole{0, 0, canvas.w - 1, canvas.h - 1};
+        render::draw_sprite(held.pixels(), *pressed.picture, pressed.at, &whole);
+        for (const render::Rect& pipe : pipes) {
+            for (std::int32_t y = pipe.y; y < pipe.y + pipe.h; ++y) {
+                CAPTURE(y - down);
+                constexpr std::int32_t kPlain = 32;
+                std::vector<std::uint8_t> plain_colours;
+                std::size_t strange = 0;
+                for (std::int32_t x = pipe.x; x < pipe.x + pipe.w; ++x) {
+                    const std::uint8_t now = codex.pixels().at({x, y});
+                    if (x < pipe.x + kPlain) {
+                        plain_colours.push_back(now);
+                    }
+                    strange +=
+                        std::ranges::find(plain_colours, now) == plain_colours.end() || held.pixels().at({x, y}) != now
+                            ? std::size_t{1}
+                            : std::size_t{0};
+                }
+                CHECK(strange == 0);
+            }
+        }
         // Each of the four is drawn whole where it stands now.
         const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(canvas);
         ui::InfoPlaces now_places = places;
