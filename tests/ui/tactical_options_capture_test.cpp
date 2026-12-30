@@ -190,6 +190,7 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         const std::string bytes = read_all(capture_path);
         auto png = formats::decode_png(std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         REQUIRE(png);
+        screen.set_remake_input(false);  // the original's picture is Classic's: the Remake has no black edge (#2616)
         int equal = 0, differ = 0;
         std::ostringstream where;
         std::map<int, int> rows_hit;
