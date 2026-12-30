@@ -451,6 +451,9 @@ void NetHost::tell_stand(Millis now) {
             games_ = table_.games();  // what waits to be read belongs to the game before
             windows_.clear();
             in_turn_.clear();
+            for (auto& [empire, seat] : seats_) {
+                seat.played.clear();
+            }
         }
         word.stardate = stand.stardate;
         word.missing = std::move(stand.missing);
@@ -459,7 +462,8 @@ void NetHost::tell_stand(Millis now) {
             if (!seat.stand_in) {
                 continue;
             }
-            if (stand.playing && *stand.playing == empire) {
+            // The last person always counts as the one who plays: he gets his seat as soon as he is there.
+            if (stand.playing && *stand.playing == empire && !(stand.alone && line_of(empire) != nullptr)) {
                 note_stand_in(seat, word.stardate);
             } else if (line_of(empire) != nullptr && !open_) {
                 OPENMOO2_LOG_INFO("app", "empire {} is back and plays again", empire);
@@ -670,7 +674,7 @@ void NetHost::begin(sim::PlayerId empire, std::optional<TurnQuestion> question, 
     const Millis room =
         council ? patience_.council : std::min(patience_.question + windows, patience_.person - his.used);
     open_ = std::make_unique<Open>(Open{.empire = empire, .since = now_, .until = now_ + room, .council = council});
-    if (!question || his.silent || room <= 0 || !seats_.contains(empire)) {
+    if (closed_ || !question || his.silent || room <= 0 || !seats_.contains(empire)) {
         OPENMOO2_LOG_INFO("app", "empire {} is not asked{}: nothing", empire,
                           his.silent  ? ", he let a question run out"
                           : room <= 0 ? ", his time of this turn is over"
@@ -709,7 +713,8 @@ std::optional<std::pair<int, int>> NetHost::look() {
     } else {
         his.unread = 0;
     }
-    his.used += open.council ? 0 : now_ - open.since;
+    // Not the time this computer has slept behind the end of the question.
+    his.used += open.council ? 0 : std::min(now_, open.until) - open.since;
     return open.reply.value_or(kNoBattleAnswer);
 }
 
@@ -943,7 +948,9 @@ void NetGuest::take_turn(TurnWord turn) {
     if (!turn_->running || turn_->asked != empire_) {
         forget_question();  // the turn does not wait for him any more
     }
-    if (empire_ && std::ranges::find(turn_->stand_in, *empire_) != turn_->stand_in.end()) {
+    // Only a turn that somebody plays for him or that is calculated meanwhile, not one he is just in time for.
+    if (empire_ && (turn_->running || turn_->playing == empire_) &&
+        std::ranges::find(turn_->stand_in, *empire_) != turn_->stand_in.end()) {
         note_played(turn_->stardate);
     }
 }
