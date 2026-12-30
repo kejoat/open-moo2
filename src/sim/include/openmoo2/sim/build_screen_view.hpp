@@ -157,6 +157,9 @@ struct BuildScreenView {
     // Classic (#2128): a new ship takes its record at the click and gives it back when it is taken out again on the
     // same visit, a ship of the list only at OK. False (Remake) = all of it at OK, in the order of the list.
     bool ships_at_click = false;
+    // The program is Classic, also when it plays a game of the Remake: titles, the pointer and what follows a ship that
+    // is refused are the original's (docs/design/modes.md). `ships_at_click` goes by the game.
+    bool as_original = false;
 
     // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {

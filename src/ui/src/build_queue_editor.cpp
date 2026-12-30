@@ -50,7 +50,8 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       repeat_locked_(view.repeat_locked),
       free_ship_records_(view.free_ship_records),
       committed_ships_(0),
-      at_click_(view.ships_at_click) {
+      at_click_(view.ships_at_click),
+      as_original_(view.as_original) {
     for (const std::int16_t q : view.queue) {
         if (q <= -100) {
             committed_codes_.push_back(q);
@@ -234,7 +235,7 @@ BuildNotice BuildQueueEditor::click_ship(std::int16_t code) {
     }
     for (const sim::BuildListEntry& e : ships_) {
         if (e.code == code && e.dim) {
-            repeat_mode_ = repeat_mode_ && at_click_;  // see BuildScreen::let_go_
+            repeat_mode_ = repeat_mode_ && as_original_;  // see BuildScreen::let_go_
             return BuildNotice::not_buildable;
         }
     }
