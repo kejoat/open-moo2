@@ -64,7 +64,8 @@ In allen Fenstern und in den Texten und Hilfeseiten des Spiels, die den alten al
   welches gemeint ist. Das trifft ein Gebäude, dessen Technologie du nicht umbenannt hast. Die Technologien 204 bis 211 heißen wie gewöhnliche Wörter, die in jedem Text bleiben; ihre
   eigenen Namen stehen nur in Listen.
 - **Was ein Spieler getippt hat oder womit ein Spiel begann:** Namen von Herrschern, Sternen, Schiffen, Entwürfen und eigenen Völkern. Ein Schiff, das das Spiel nach seiner Größe
-  benannt hat, behält diesen Namen, und ein Spiel, das mit einer anderen Sprache des Originals begonnen wurde, die Namen seiner Völker.
+  benannt hat, behält diesen Namen, und ein Spiel, das mit einer anderen Sprache des Originals begonnen wurde, die Namen seiner Völker. Wird ein solches Schiff verschrottet,
+  steht in der Übersicht des Spielzugs dein Name für seine Größe, im Meldungsprotokoll der alte: Seine Zeile nennt Größe und Namen mit demselben Wort.
 - **Gemalte Wörter.** Die sechs Schiffsgrößen zur Auswahl beim Schiffsentwurf sind ein Bild.
 - **Die Worte von OpenMOO2 selbst.** Eine Frage nach dem Speichern, Laden oder Löschen sagt immer die Wahrheit.
 

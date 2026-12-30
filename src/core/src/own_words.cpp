@@ -12,16 +12,22 @@ namespace {
 
 constexpr char kSoftHyphen = '\x08';  // where a long word may be parted, in some texts and names of the data
 
-std::string without_hyphens(std::string_view name) {
-    std::string out{name};
-    std::erase_if(out, [](char c) { return static_cast<unsigned char>(c) < 0x20U; });
-    return out;
+bool is_mark(char c) noexcept {
+    return static_cast<unsigned char>(c) < 0x20U;
 }
 
-// How many bytes of the text are this name, 0 = none; a soft hyphen in the text does not count.
+std::string_view without_blanks(std::string_view name) {
+    name.remove_prefix(std::min(name.find_first_not_of(' '), name.size()));
+    return name.substr(0, name.find_last_not_of(' ') + 1);
+}
+
+// How many bytes of the text are this name (without blanks at its ends), 0 = none; the marks in both do not count.
 std::size_t bytes_of_name(std::string_view text, std::string_view name) {
     std::size_t at = 0;
     for (const char c : name) {
+        if (is_mark(c)) {
+            continue;
+        }
         while (at < text.size() && text[at] == kSoftHyphen) {
             ++at;
         }
@@ -39,14 +45,24 @@ std::size_t bytes_of_name(std::string_view text, std::string_view name) {
 
 }  // namespace
 
+std::string name_key(std::string_view name) {
+    std::string out{name};
+    std::erase_if(out, is_mark);
+    return std::string{without_blanks(out)};
+}
+
+std::size_t given_bytes(std::string_view rest, std::span<const std::string> keep) {
+    std::size_t longest = 0;
+    for (const std::string& name : keep) {
+        longest = std::max(longest, bytes_of_name(rest, without_blanks(name)));
+    }
+    return longest;
+}
+
 OwnWords::OwnWords(std::vector<Word> words) {
     std::map<std::string, std::string> all;
     for (Word& w : words) {
-        // Some names of the data begin or end with a blank (#1841); in a text it is the blank to the next word. Another
-        // sign at the end, as in a word cut short, belongs to the name.
-        std::string name = without_hyphens(w.name);
-        name.erase(0, std::min(name.find_first_not_of(' '), name.size()));
-        name.erase(name.find_last_not_of(' ') + 1);
+        const std::string name = name_key(w.name);
         if (name.empty() || !is_word_letter(name.front())) {
             continue;
         }
@@ -74,32 +90,29 @@ std::string OwnWords::in_text(std::string_view text, std::span<const std::string
     std::string out;
     out.reserve(text.size() + 16);
     for (std::size_t at = 0; at < text.size();) {
-        if (!is_word_letter(text[at])) {
-            out += text[at++];
-            continue;
-        }
         const std::string_view rest = text.substr(at);
-        const auto kept = std::ranges::find_if(keep, [&](const std::string& k) {
-            return !k.empty() && rest.starts_with(k) && bytes_of_name(rest, k) > 0;
-        });
-        if (kept != keep.end()) {
-            out += *kept;
-            at += kept->size();
-            continue;
-        }
+        const std::size_t given = given_bytes(rest, keep);
         std::size_t taken = 0;
-        for (const std::size_t place : first_[static_cast<unsigned char>(text[at])]) {
-            const Word& w = words_[place];
-            taken = bytes_of_name(rest, w.name);
+        const Word* word = nullptr;
+        for (const std::size_t place : first_[static_cast<unsigned char>(text[at])]) {  // no name begins with a sign
+            taken = bytes_of_name(rest, words_[place].name);
             if (taken > 0) {
-                out += w.shown == w.name ? rest.substr(0, taken) : std::string_view{w.shown};
+                word = &words_[place];
                 break;
             }
         }
-        at += taken;
-        // The rest of a word that is none.
-        while (taken == 0 && at < text.size() && (is_word_letter(text[at]) || text[at] == kSoftHyphen)) {
+        if (given > 0 && given >= taken) {
+            out += rest.substr(0, given);
+            at += given;
+        } else if (word != nullptr) {
+            out += word->shown == word->name ? rest.substr(0, taken) : std::string_view{word->shown};
+            at += taken;
+        } else if (!is_word_letter(text[at])) {
             out += text[at++];
+        } else {  // a word that is none
+            while (at < text.size() && (is_word_letter(text[at]) || text[at] == kSoftHyphen)) {
+                out += text[at++];
+            }
         }
     }
     return out;

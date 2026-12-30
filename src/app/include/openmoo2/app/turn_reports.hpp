@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/info_screen.hpp"
@@ -82,6 +83,10 @@ ui::Transition next_invader_notice(Session& session);
 // The turn summary when it is pending (a stay otherwise): the records of the session's save; a click on a record about
 // one of the viewer's colonies opens its screen.
 ui::Transition next_turn_summary(Session& session);
+
+// The rows of that window: a text for each record of the viewer, with the own names of mods, then settler_rows().
+[[nodiscard]] Expected<std::vector<ui::SummaryRow>, std::string> summary_rows(Session& session,
+                                                                              const sim::TurnState& state);
 
 // The rows about the viewer's colonists on their way (#702) that follow the messages of the turn summary, in its window
 // and on the information screen; none while the comfort `summary_settlers` is off (always in Classic). They never open

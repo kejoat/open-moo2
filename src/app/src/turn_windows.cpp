@@ -380,8 +380,9 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
     }
     auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, play_rules(session)->economy,
                                             play_rules(session)->leaders, session.save_name);
-    // Only the texts of the window: the log has the sentence also while a file with its pictures is missing (#575).
-    auto e = session.assets->e_strings();
+    // Only the texts of the window: the log has the sentence also while a file with its pictures is missing (#575). It
+    // keeps the names of the data; the window has its own sentence.
+    auto e = session.assets->data_e_strings();
     if (!view || !e) {
         return {};
     }

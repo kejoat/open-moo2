@@ -279,6 +279,19 @@ bool between_run_turns(const Session& session, const ui::Screen* top) {
     return session.run.active && map != nullptr && map->has_start_prompt();
 }
 
+std::vector<TurnEvent> listed_messages(Session& session) {
+    std::vector<TurnEvent> events = logged_messages(session);
+    const auto view = session_galaxy_view(session);
+    const ShownTexts shown(session);  // the log keeps the names of the data
+    for (TurnEvent& event : events) {
+        if (view) {
+            event = reachable_place(session, *view, event);
+        }
+        event.text = shown.text(event.text, event.typed);
+    }
+    return events;
+}
+
 // The message log window.
 ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
@@ -295,17 +308,9 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     }
     auto jump = [&session, &map](const TurnEvent& event) { return jump_to_place(session, map, event); };
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };
-    std::vector<TurnEvent> events = logged_messages(session);
-    const auto view = session_galaxy_view(session);
-    const ShownTexts shown(session);  // the log keeps the names of the data
-    for (TurnEvent& event : events) {
-        if (view) {
-            event = reachable_place(session, *view, event);
-        }
-        event.text = shown.text(event.text, event.typed);
-    }
-    return ui::Transition::push(std::make_unique<ui::MessageLogScreen>(
-        std::move(*art), std::move(events), session.language, session.log_filter, std::move(jump), std::move(changed)));
+    return ui::Transition::push(std::make_unique<ui::MessageLogScreen>(std::move(*art), listed_messages(session),
+                                                                       session.language, session.log_filter,
+                                                                       std::move(jump), std::move(changed)));
 }
 
 }  // namespace openmoo2::app

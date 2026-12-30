@@ -94,4 +94,17 @@ void change_design_name(sim::DesignRecordBytes& record, const NameChange& change
     change_field(std::span{record}.first(kDesignName.size), change);
 }
 
+std::vector<std::string> leader_names(const SaveFile& save) {
+    std::vector<std::string> out;
+    for (std::size_t n = 0; n < kLeaderCount; ++n) {
+        const std::size_t at = kLeaderOffset - kStarGapOffset + n * kLeaderRecordSize;
+        if (at + kLeaderRecordSize > save.star_gap.size()) {
+            break;
+        }
+        const auto field = std::span{save.star_gap}.subspan(at + kLeaderName.at, kLeaderName.size);
+        out.emplace_back(field.begin(), std::ranges::find(field, std::uint8_t{0}));
+    }
+    return out;
+}
+
 }  // namespace openmoo2::save

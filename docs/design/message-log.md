@@ -130,8 +130,8 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 
 - **Remake save**: the ancillary section `mlog` ([`remake-save.md`](remake-save.md)), one line per message
   `turn kind place number text`; after a message about a colony a line `at <planet>`, after one about a fleet
-  `at <star> <empire>` (#1144), and then, only when a ship, an officer, a ruler or a star in the text is called like a thing or a people of the game, a line
-  `names <bytes> <name> ...` (#2503): a mod's own name for the thing must not get into them, also when the ship is long gone. A program of before skips these lines and keeps the messages. A file without the section (every save of before) loads with an empty log; a program that
+  `at <star> <empire>` (#1144), and then, only when the message names a ship (or somebody else) that is called like a thing or a people of the game, a line
+  `names <bytes> <name> ...` (#2503, "Names in a line" below). A program of before skips these lines and keeps the messages. A file without the section (every save of before) loads with an empty log; a program that
   does not know the section keeps it and writes it back (ancillary).
 - **Hot seat**: the section holds one group per empire, each after a line `@<empire>` (see `remake-save.md`); a file with one
   log (written before) loads into the drawer of the human of the game. After a load or a quick load every drawer has its own
@@ -143,6 +143,23 @@ It is built from the original's own parts like the settings dialog ([`native-loo
   make a file that Classic and the original never read grow with data nobody uses, and a stale sidecar (the save changed
   after it was written) would show messages of another state. Classic keeps no log at all (forced off).
 - A game imported from an original save starts with an empty log.
+
+### Names in a line (#2503)
+
+A line is stored with the names of the player's data. The own names of a mod and the natural German names (#1051) come in when it is shown,
+once. **Given names** never change: those of ships, rulers, stars, leaders and races of one's own. Two rules say how, each in one place:
+
+- **Which given names count** (`app/src/shown_names.cpp`). Rulers, stars, leaders and own races are asked of the running game whenever a
+  text is shown (`given_names`), in the log and in every window: their records stay to the end, a dead leader's, too. A **ship** can be gone, and the
+  game calls many ships after their size. So a ship counts only in a line whose message names it, and that line keeps the name (`names_to_keep`,
+  the line `names`). No box of the program names a ship, so no ship stops the own name of a thing there. Only names that a mod or the natural
+  names could change are looked at or kept (`Assets::names_something`), whether a mod is on or not: a mod may come later.
+- **How names are compared** (`core/own_words.hpp`), for things and given names alike: as whole words, without the blanks at their ends, which some names of
+  the data have (`name_key`), and without the marks where a long word may be parted. Another sign belongs to the name, so a ship may be called
+  `*Lamp*`. Where a given name and the name of a thing begin at one place, the longer one is meant, of two equal ones the given one. A people is
+  found by the name of the data, by its natural German name and by the dative of that.
+
+A line written before has no line `names`: a ship in it that is called like a thing is shown with the thing's own name.
 
 ## Run turns (#294)
 
@@ -202,10 +219,11 @@ file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`setti
 | lines of the battle step | `app/src/battle_log.*` |
 | run, window of the log | `app/src/run_turns.*` |
 | the windows | `ui/message_log_screen.*`, `ui/run_status_screen.*` |
+| names in a line | `app/src/shown_names.*`, `core/own_words.*` |
 | save | `save/remake_save.*` (`mlog`), `Sidecar::message_log` |
 
 ## Tests
 
 `tests/core/message_log_test.cpp`, `tests/ui/message_log_screen_test.cpp`, `tests/ui/comfort_keys_log_test.cpp`,
-`tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, `tests/app/battle_log_test.cpp`, and with the player's data
+`tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, `tests/app/battle_log_test.cpp`, `tests/app/own_names_turn_test.cpp`, and with the player's data
 `tests/app/turn_events_data_test.cpp` (the events of real turns equal the windows, a run equals single turns byte for byte).

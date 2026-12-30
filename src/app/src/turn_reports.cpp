@@ -8,6 +8,7 @@
 #include <array>
 #include <ctime>
 #include <format>
+#include <iterator>
 #include <span>
 #include <vector>
 
@@ -789,6 +790,30 @@ void note_summary_shown(Session& session) {
     }
 }
 
+Expected<std::vector<ui::SummaryRow>, std::string> summary_rows(Session& session, const sim::TurnState& state) {
+    // One translation names the spy's side before the ruler.
+    const bool spy_word_first = session.assets->language() == 4;
+    std::vector<sim::SummaryMessage> messages;
+    for (const sim::MessageRecord& record : save::queued_messages(*session.save, session.viewer)) {
+        messages.push_back(sim::summary_message(state, session.viewer, record, spy_word_first));
+        OPENMOO2_LOG_INFO("app", "turn summary tells empire {}: {}", session.viewer,
+                          sim::message_words(sim::message_from_bytes(record)));
+    }
+    show_own_races(session, messages);
+    auto texts = ui::summary_texts(*session.assets, messages);
+    if (!texts) {
+        return Unexpected{texts.error()};
+    }
+    std::vector<ui::SummaryRow> rows;
+    for (std::size_t i = 0; i < messages.size(); ++i) {
+        if (!(*texts)[i].empty()) {
+            rows.push_back({.text = std::move((*texts)[i]), .colony = messages[i].colony});
+        }
+    }
+    std::ranges::move(settler_rows(session, state), std::back_inserter(rows));
+    return rows;
+}
+
 // The turn summary list; a click on a row about a colony opens it. Showing it marks the messages shown.
 ui::Transition next_turn_summary(Session& session) {
     if (!session.pending_summary || !session.save || !session.assets) {
@@ -801,29 +826,14 @@ ui::Transition next_turn_summary(Session& session) {
         tell_lost_window(session, "turn summary", !art ? art.error() : state.error().message);
         return ui::Transition::stay();
     }
-    // One translation names the spy's side before the ruler.
-    const bool spy_word_first = session.assets->language() == 4;
-    std::vector<sim::SummaryMessage> messages;
-    for (const sim::MessageRecord& record : save::queued_messages(*session.save, session.viewer)) {
-        messages.push_back(sim::summary_message(*state, session.viewer, record, spy_word_first));
-        OPENMOO2_LOG_INFO("app", "turn summary tells empire {}: {}", session.viewer,
-                          sim::message_words(sim::message_from_bytes(record)));
-    }
-    show_own_races(session, messages);
-    auto texts = ui::summary_texts(*session.assets, messages);
-    if (!texts) {
-        tell_lost_window(session, "turn summary", texts.error());
+    auto told = summary_rows(session, *state);
+    if (!told) {
+        tell_lost_window(session, "turn summary", told.error());
         return ui::Transition::stay();
     }
     std::vector<std::string> rows;
     std::vector<int> colonies;  // per row: the viewer's colony it is about, or -1
-    for (std::size_t i = 0; i < messages.size(); ++i) {
-        if (!(*texts)[i].empty()) {
-            rows.push_back(std::move((*texts)[i]));
-            colonies.push_back(messages[i].colony);
-        }
-    }
-    for (ui::SummaryRow& row : settler_rows(session, *state)) {
+    for (ui::SummaryRow& row : *told) {
         rows.push_back(std::move(row.text));
         colonies.push_back(row.colony);
     }
@@ -885,9 +895,8 @@ ui::Transition next_turn_report(Session& session) {
     if (session.pending_reports.empty() || !session.assets) {
         return ui::Transition::stay();
     }
-    // It may have waited in a save, so it has the names of the data. A ship keeps its name.
-    std::string text = ShownTexts{session, false}.own(session.pending_reports.front(),
-                                                      ships_named_in(session, session.pending_reports.front()));
+    // It may have waited in a save, so it has the names of the data.
+    std::string text = with_own_names(session, session.pending_reports.front(), false);
     session.pending_reports.erase(session.pending_reports.begin());
     OPENMOO2_LOG_INFO("app", "report box of the program shown ({} characters)", text.size());
     auto art = ui::load_notice_box_art(*session.assets);
