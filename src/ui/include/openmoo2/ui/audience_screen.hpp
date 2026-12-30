@@ -170,7 +170,8 @@ struct AudiencePointer {
 };
 
 // What changes while the scene is open (presentation state).
-// A system one human offers another as the better offer (docs/re/hotseat.md): the lines under the map of the stars.
+// A system one human offers another as the better offer, or demands of him (docs/re/hotseat.md): the lines under the
+// map of the stars.
 struct AudienceSystem {
     std::string name{};                  // JIMTEXT2 58 with the star
     std::string colonists{};             // JIMTEXT2 56 with the number of the owner's colonists there
@@ -201,7 +202,7 @@ struct AudienceState {
     bool closing = false;         // the empire's last words: no menu any more
     bool map_pick = false;        // the pick level is the map of the stars (system pickers): draw the box with the dots
     bool restarted = false;  // the sides changed: the whole first picture of the room was drawn before the hologram
-    std::optional<AudienceSystem> system{};  // the system offered (level system_ask)
+    std::optional<AudienceSystem> system{};  // the system offered (level system_ask) or demanded
 };
 
 // The other human's answer: the chosen entry and where the pointer is.

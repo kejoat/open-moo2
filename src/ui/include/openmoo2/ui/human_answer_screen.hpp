@@ -30,6 +30,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
     // A long list has pages.
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
+    // A system he is asked to give (#2068): the map of the stars and its lines stand under the answers, which move up.
+    void show_system(AudienceSystem system);
     // Something of the program that lives as long as this screen (who sits at the computer, #596).
     void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
     Transition handle(const InputEvent& event) override;
@@ -64,6 +66,7 @@ private:
     [[nodiscard]] std::optional<std::int32_t> entry_at(render::Point at) const;
     void fill_page();
     [[nodiscard]] std::int32_t entries() const;
+    [[nodiscard]] std::int32_t moved_up() const noexcept;
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
