@@ -5,6 +5,7 @@
 // themselves; the game stays the same, byte for byte. One process, no network, made-up data.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <map>
 #include <memory>
