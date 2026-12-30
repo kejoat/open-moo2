@@ -20,6 +20,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/stop_picture.hpp"
 #include "openmoo2/ui/text_edit.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
 
@@ -122,6 +123,12 @@ public:
         std::function<void()> press{};
     };
     void set_motion_switch(MotionSwitch button) { motion_switch_ = std::move(button); }
+    // The trial of #2499 (stop_picture.hpp): true = stop shows the still picture, asked at every look.
+    void set_trial(std::function<bool()> stop_shows_still);
+    // What the picture does now: it turns, runs on to the nearest frame, changes into the still one or back, is still
+    // or is held.
+    enum class Motion : std::uint8_t { turns, runs_on, fades_out, still, fades_in, held };
+    [[nodiscard]] Motion motion() const noexcept { return motion_; }
     // Its place beside the picture, none on a page without a turning one or while that is out of sight.
     [[nodiscard]] std::optional<render::Rect> motion_rect() const;
     [[nodiscard]] bool moving() const noexcept { return moving_; }
@@ -187,6 +194,9 @@ private:
     void look_at_motion();
     [[nodiscard]] bool has_motion_switch() const;
     void press_motion();
+    [[nodiscard]] bool trial_on() const;
+    StopPicture& trial_picture();
+    const StopPicture::Shown* trial_shown();  // what the trial shows in place of a frame now, if anything
     void draw_motion(NativePainter& painter) const;
     void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
@@ -204,7 +214,7 @@ private:
     void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
-    void draw_picture(Surface& surface) const;
+    void draw_picture(Surface& surface, const StopPicture::Shown* shown) const;
     void draw_list(NativePainter& painter);
     void draw_mine(NativePainter& painter, const render::Rect& line) const;
     void draw_arrow(NativePainter& painter, std::size_t entry, bool chosen) const;
@@ -271,6 +281,10 @@ private:
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page
     MotionSwitch motion_switch_{};
+    std::function<bool()> trial_{};
+    std::optional<StopPicture> trial_picture_{};  // made when it is needed
+    Motion motion_ = Motion::held;
+    int faded_ = 0;         // how far the still picture has come, of StopPicture::kFadeTicks
     bool moving_ = false;   // at the last look: pictures may move
     std::size_t step_ = 0;  // of its round
     OriginalClock clock_{};
