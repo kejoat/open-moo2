@@ -1114,7 +1114,7 @@ std::vector<std::string> EncyclopediaScreen::text_lines() const {
     return out;
 }
 
-// The lines of the values; a row with a label begins a new one.
+// The signs in front of the links, one for each link that has one.
 std::vector<std::string> EncyclopediaScreen::link_marks() const {
     std::vector<std::string> out;
     for (const Row& row : link_rows()) {
@@ -1125,6 +1125,7 @@ std::vector<std::string> EncyclopediaScreen::link_marks() const {
     return out;
 }
 
+// The lines of the values; a row with a label begins a new one.
 std::vector<std::vector<std::string>> EncyclopediaScreen::fact_lines() const {
     std::vector<std::vector<std::string>> out;
     for (const Row& row : rows_) {
