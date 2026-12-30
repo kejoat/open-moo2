@@ -6,6 +6,9 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -26,6 +29,8 @@ TEST_CASE("languages: every one of the data has its texts, letters, credits and 
     }
     const auto languages = content::DataFiles(dir).languages();
     REQUIRE_FALSE(languages.empty());
+    std::vector<std::string> help_fields;  // of the first language, as the next one
+    std::size_t tech_count = 0;
     for (const DataLanguage language : languages) {
         INFO(data_language_word(language).code);
         content::DataFiles files(dir);
@@ -73,6 +78,57 @@ TEST_CASE("languages: every one of the data has its texts, letters, credits and 
         REQUIRE(credits);
         CHECK(credits->size() == (language == DataLanguage::german ? 59U : 57U));
         CHECK((content::credits_archive(files) == "CREDITS.LBX") == (language == DataLanguage::english));
+
+        // Whatever number a window asks for is there in every language (#2504): all tables are as long as the whole
+        // ones of the edition's own language, and hold a text where those do.
+        CHECK((*h)->size() == 397);
+        CHECK((*e)->size() == 812);
+        CHECK((*assets.r_strings())->size() == 177);
+        tech_count = tech_count == 0 ? (*tech)->size() : tech_count;
+        CHECK((*tech)->size() == tech_count);
+        const auto blank = [](std::string_view s) { return s.find_first_not_of(' ') == std::string_view::npos; };
+        for (std::size_t n = 0; n < (*h)->size(); ++n) {
+            CAPTURE(n);
+            CHECK((!blank((*h)->strings[n]) || n == 0 || n == 390));
+        }
+        for (std::size_t n = 0; n < (*e)->size(); ++n) {
+            CAPTURE(n);
+            CHECK((!blank((*e)->strings[n]) || n == 0 || n == 12 || n == 127));
+        }
+        constexpr std::array<std::pair<std::string_view, std::size_t>, 6> kMessages{{{"JIMTEXT.LBX", 83},
+                                                                                     {"JIMTEXT2.LBX", 80},
+                                                                                     {"KENTEXT.LBX", 80},
+                                                                                     {"KENTEXT1.LBX", 29},
+                                                                                     {"BILLTEXT.LBX", 78},
+                                                                                     {"BILLTEX2.LBX", 28}}};
+        for (const auto& [archive, count] : kMessages) {
+            for (std::size_t n = 0; n < count; ++n) {
+                CAPTURE(archive, n);
+                const auto message = assets.language_message(archive, n);
+                REQUIRE(message.has_value());
+                CHECK_FALSE(blank(*message));
+            }
+        }
+        // The help pages stand at the same numbers: what no language changes, the links between them and which of them
+        // have a picture, is alike. (Page 361 has another picture in Italian, and our own page 687 has none.)
+        const auto help = assets.help_entry(0);
+        REQUIRE(help);
+        constexpr std::size_t kPage = 1403;
+        REQUIRE(help->size() >= 4 + 705 * kPage);
+        std::vector<std::string> fields;
+        for (std::size_t n = 0; n < 705; ++n) {
+            const auto field = help->subspan(4 + n * kPage + 80, 23);
+            fields.emplace_back(field.begin(), field.end());
+            CAPTURE(n);
+            CHECK_FALSE(blank(assets.help_record(n)->title + assets.help_record(n)->text));
+        }
+        if (help_fields.empty()) {
+            help_fields = fields;
+        }
+        for (std::size_t n = 0; n < fields.size(); ++n) {
+            CAPTURE(n);
+            CHECK((fields[n] == help_fields[n] || (language == DataLanguage::italian && (n == 361 || n == 687))));
+        }
 
         // Names come out in letters: none of the signs that this language's fonts show as one is left (#1591).
         for (const std::string& name : **tech) {
