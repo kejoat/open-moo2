@@ -602,6 +602,9 @@ attacker (an answer drawn by the tool and replayed; the bombing popup applies th
 the monster state wrapper and the side-8 counters. In those 717 cases the bombardment with Tactical Combat on was a drawn
 result too; with `--bombard real` the original's own routine runs (2026-12-18, see below).
 
+- **Before that, the choice of the target** (`battle_best_colony_target`, 0xE78A7; read in the disassembly 2026-12-30, #2548): a computer empire takes a colony only where its ships are stronger than
+  the enemy's with the orbital base, and its bombs **more** than the ground defence (0xE79E9, compared without a sign, equal is not enough). So a fleet without any bomb never attacks a colony, also none without
+  a ground defence, and the later branches for "no bombs" are never reached. The worth is worth x ships / enemy x bombs / ground defence; both products are cut to 32 bits (0xE7B12, 0xE7B19; original-bugs Q30).
 - **An outpost** (colony byte +6) is destroyed (cause 1); the empire's colony count in the presence row drops.
 - **Monster sides and side 8** (owner 8 and above): sides 10..14 first update their monster state (planet, -1). The bomb
   record (0x49 bytes: attacker, colony, hits, losses, see `BombRecord`) is filled by the bombardment and all hits are applied.
@@ -652,7 +655,7 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   original asks twice for the same skill). Else the bombardment; with no hits and no planet-destroying weapon it goes straight
   to the invasion. A computer defender at difficulty 3 and above **surrenders** the star when it may (not its home star, no
   surrender mark yet, the star in the attacker's supply range, the defender has another star) and the bombs reach twice the
-  population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. Otherwise: with pops of the
+  population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. Both always come together, for nothing in the original can forbid the peace (the locked treaty of a campaign is ours, #2550 Q1). Otherwise: with pops of the
   attacker's own race in the colony the bombs fall one by one until a trial invasion will succeed (ten trial ground fights,
   seven must be won; with transports arriving next turn the troops grow by four for each of them less two in all, and the fight starts with the infantry) - a last pop
   of the own race is spared when the attacker's personality (+0x27) is not 1 and it has transports, or the mind-control pick while the owner has not; without own pops, when the attacker reaches two of the defender's stars or the

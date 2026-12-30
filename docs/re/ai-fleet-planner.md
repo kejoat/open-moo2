@@ -335,7 +335,8 @@ start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](dip
    and writes go in front of the empire table, which the port leaves out; seen once in the oracle in 6000 turns.
    `fix.ai.secret_attacks` notes the owner when a plan is made; with it a number that is no empire declares nothing.)
 1. While the empire's war level (0xD1006, worst treaty 4..6 towards a contacted empire) is above 0, the target is
-   dropped (-1) and nothing else happens.
+   dropped (-1) and nothing else happens. The treaty with the target's owner is not looked at: a plan goes on during a peace or a pact with him, and the war begins when the fleet has
+   arrived. (That a campaign can lock a treaty is ours, the original has nothing like it; the plan does not ask about the lock either, #2550 Q2.)
 2. If the target planet's colony still belongs to the recorded owner and the fleet index has a fleet at the staging
    star (+0x59E): the fleet (0xD93F8: the ships of the index entry while they belong to the empire and stand at that
    star; ships on mission 5 only at the staging star) gets a trip plan to the target's star; when the plan is possible
