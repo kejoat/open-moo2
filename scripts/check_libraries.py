@@ -54,7 +54,13 @@ UPSTREAM = {
     "wuffs": "google/wuffs",
     "inter": "rsms/inter",
     "openal": "kcat/openal-soft",
+    "gns": "ValveSoftware/GameNetworkingSockets",
+    "libsodium": "jedisct1/libsodium",
+    "protobuf": "protocolbuffers/protobuf",
+    "abseil": "abseil/abseil-cpp",
 }
+# vcpkg puts the main version of the C++ part in front (7.36.2), the project's releases leave it out (v36.2).
+WITHOUT_MAIN = {"protobuf"}
 # Own ports whose project publishes on gitlab.freedesktop.org. `wayland` stands for the header of libdecor (#1578).
 GITLAB = "https://gitlab.freedesktop.org"
 GITLAB_PROJECTS = {"wayland": "libdecor/libdecor"}
@@ -282,9 +288,12 @@ def vcpkg_rows(root: pathlib.Path, fetch: Fetch | None) -> list[Row]:
         row.state = compare(row.used, row.newest)
         if name in UPSTREAM:
             row.project = github_newest(UPSTREAM[name], fetch)
-            if compare(row.used.partition("#")[0], row.project) == "newer":
+            used, offered = row.used.partition("#")[0], row.newest.partition("#")[0]
+            if name in WITHOUT_MAIN:
+                used, offered = used.partition(".")[2], offered.partition(".")[2]
+            if compare(used, row.project) == "newer":
                 row.state = "newer"
-            elif split_port(row.newest)[0] > numbers(row.project):
+            elif numbers(offered) > numbers(row.project):
                 row.state = "look"  # vcpkg is ahead of the project's releases: a preview
         rows.append(row)
     return rows

@@ -1,0 +1,20 @@
+{
+  "name": "openmoo2-gns",
+  "version": "1.6.1",
+  "description": "GameNetworkingSockets for network play (docs/design/network-library.md): static, with libsodium, without its way through routers",
+  "homepage": "https://github.com/ValveSoftware/GameNetworkingSockets",
+  "license": "BSD-3-Clause",
+  "supports": "x64 & (windows | linux) & !uwp",
+  "dependencies": [
+    "libsodium",
+    "protobuf",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}
