@@ -270,8 +270,8 @@ TEST_CASE("the right word: in, on the seat of the word, and from then on with a 
     CHECK(WordHost::seat_of(*room.in[2]) == 1);
     const auto kept = room.guest.secret();
     WordGuest again(room.wire, [&room] { return room.now; });
-    again.use(*kept);
-    room.host.keep(1, *kept);
+    REQUIRE(again.use(*kept));
+    REQUIRE(room.host.keep(1, *kept));
     room.out.push_back(again.connect(kPlace));
     room.look();
     REQUIRE(room.in.size() == 4);
@@ -343,6 +343,93 @@ TEST_CASE("wrong words are counted: five from one address, twenty for a word in 
         (void)room.join(room.guest, *next);
         CHECK(room.in.size() == 1);
     }
+}
+
+TEST_CASE("three words, then the offer is closed, and the page can tell it from a used word") {
+    using Offer = WordHost::Offer;
+    Room room;
+    CHECK(room.host.offer_of(1) == Offer::none);
+    (void)room.host.offer(1);
+    const std::string used = room.host.offer(2);
+    int tries = 0;
+    while (room.host.offer_of(1) == Offer::waits) {
+        room.from = "stranger " + std::to_string(++tries);
+        WordGuest stranger(room.wire, [&room] { return room.now; });
+        (void)room.join(stranger, other_word(room.host.word(1).value()));
+        REQUIRE(stranger.why() == End::wrong_word);
+    }
+    CHECK(tries == WordHost::kWrongOfWord * WordHost::kMostWords);
+    CHECK(room.host.offer_of(1) == Offer::closed);
+    CHECK_FALSE(room.host.word(1));
+    CHECK(room.host.word(2) == used);  // the other seat has nothing to do with it
+    (void)room.join(room.guest, used);
+    CHECK(room.in.size() == 1);
+    CHECK(room.host.offer_of(2) == Offer::used);
+    WordGuest late(room.wire, [&room] { return room.now; });
+    room.from = "home";
+    (void)room.join(late, room.host.offer(1));
+    CHECK(room.in.size() == 2);
+    CHECK(room.host.offer_of(1) == Offer::used);
+}
+
+TEST_CASE("somebody who has a seat does not guess at the words of others in between") {
+    Room room;
+    (void)room.join(room.guest, room.host.offer(1));
+    REQUIRE(room.in.size() == 1);
+    const std::string word = room.host.offer(2);
+    int wrong = 0;
+    for (int round = 0; round < 4; ++round) {
+        for (int n = 0; n < WordHost::kWrongOfAddress - 1; ++n) {
+            WordGuest guesses(room.wire, [&room] { return room.now; });
+            (void)room.join(guesses, other_word(word));
+            wrong += guesses.why() == End::wrong_word ? 1 : 0;
+        }
+        room.out.push_back(room.guest.connect(kPlace));
+        room.look();
+    }
+    CHECK(wrong == WordHost::kWrongOfAddress);
+    CHECK(room.host.word(2) == word);
+}
+
+TEST_CASE("a secret out of a file is looked at before it is used") {
+    Room room;
+    (void)room.join(room.guest, room.host.offer(1));
+    const Known good = room.guest.secret().value();
+    CHECK(good.seat_secret());
+    Known zeros = good;
+    zeros.secret = {};
+    Known no_name = good;
+    no_name.name = {};
+    Known short_one = good;
+    short_one.size = 31;
+    for (const Known& bad : {Known{}, zeros, no_name, short_one, *known_from_word("ABCDEFGH")}) {
+        CHECK_FALSE(room.host.keep(1, bad));
+        CHECK_FALSE(room.guest.use(bad));
+    }
+    CHECK(room.host.secret(1)->same(good));  // both are as they were
+    CHECK(room.guest.secret()->same(good));
+    CHECK_FALSE(room.host.keep(2, good));  // one secret opens one seat
+    CHECK(room.host.offer_of(2) == WordHost::Offer::none);
+}
+
+TEST_CASE("what the one who is called says before the proof arrives after it") {
+    Millis now = 0;
+    bad_line::Connector wire(now, {}, 1);
+    REQUIRE(wire.listen().has_value());
+    const Known word = *known_from_word("ABCDEFGH");
+    const auto clock = [&now] { return now; };
+    ProvenConnection guest(wire.connect(kPlace), word, clock);
+    ProvenConnection host(wire.accept(), [&word](const Name&) { return std::optional{word}; }, clock);
+    host.send(text("welcome"));
+    guest.send(text("hello"));
+    std::optional<Bytes> at_guest;
+    std::optional<Bytes> at_host;
+    for (int n = 0; n < 12; ++n) {
+        at_guest = at_guest ? at_guest : guest.receive();
+        at_host = at_host ? at_host : host.receive();
+    }
+    CHECK(at_guest == text("welcome"));
+    CHECK(at_host == text("hello"));
 }
 
 TEST_CASE("strangers who say nothing keep nobody out") {
@@ -428,6 +515,34 @@ TEST_CASE("a false host does not get in and hears nothing") {
         CHECK(f.hear().empty());
         CHECK(f.guest.why() == End::wrong_word);
     }
+    SECTION("he has seen it and says something else: busy, nothing, nonsense, another version") {
+        for (const Bytes& other :
+             {Bytes{kNo, static_cast<std::uint8_t>(End::busy), kWordVersion}, Bytes{kNo}, Bytes{99}, Bytes{},
+              Bytes{kNo, static_cast<std::uint8_t>(End::other_version), kWordVersion}, greeting(), Bytes(2000, 7)}) {
+            FalseHost g;
+            (void)g.say(greeting());
+            CHECK(g.say(joined({Bytes{kSecond}, some_point()})).front() == kCallerProof);
+            CHECK(g.say(other).empty());
+            CHECK(g.guest.why() == End::wrong_word);
+            CHECK(g.guest.connect(kPlace) == nullptr);
+        }
+        return;
+    }
+    SECTION("the guest's program closes the line or calls again while it waits for the host's proof") {
+        for (const int how : {0, 1, 2}) {
+            FalseHost g;
+            (void)g.say(greeting());
+            CHECK(g.say(joined({Bytes{kSecond}, some_point()})).front() == kCallerProof);
+            if (how == 0) {
+                g.line->close();
+            } else if (how == 1) {
+                g.line.reset();
+            }
+            CHECK(g.guest.connect(kPlace) == nullptr);
+            CHECK(g.guest.why() == End::wrong_word);
+        }
+        return;
+    }
     SECTION("points that are none, and the neutral one (B.3.11)") {
         for (const char* bad : {"2b3c6b8c4f3800e7aef6864025b4ed79bd599117e427c41bd47d93d654b4a51c",
                                 "0000000000000000000000000000000000000000000000000000000000000000"}) {
@@ -457,7 +572,7 @@ TEST_CASE("a line that breaks at the proof of a secret is only a broken line") {
     bad_line::Connector wire(now, {}, 1);
     REQUIRE(wire.listen().has_value());
     WordGuest guest(wire, [&now] { return now; });
-    guest.use(*room.guest.secret());
+    REQUIRE(guest.use(*room.guest.secret()));
     const Line line = guest.connect(kPlace);
     const Line host = wire.accept();
     host->send(greeting());
@@ -518,9 +633,9 @@ TEST_CASE("somebody with a word of his own does not get between two others") {
     bad_line::Connector to_him(room.now, {}, 3);
     WordHost he(to_him, [&room] { return room.now; }, [](const Connection&) { return std::string{"home"}; });
     REQUIRE(he.listen().has_value());
-    Known his = *known_from_word(two);  // the best he can do: his own word under the first letter of the other one
-    his.name = known_from_word(one)->name;
-    he.keep(1, his);
+    // The best he can do: a word of his own under the first letter of the other one.
+    while (he.offer(1)[0] != one[0]) {
+    }
     WordGuest guest(to_him, [&room] { return room.now; });
     REQUIRE(guest.use(one));
     const Line line = guest.connect(kPlace);
@@ -667,6 +782,9 @@ TEST_CASE("nonsense at every step of the proof: nobody gets in, nothing breaks")
     for (int n = 0; n < 3000; ++n) {
         room.from = "stranger " + std::to_string(n);
         const Line line = room.wire.connect(kPlace);
+        if (!room.host.word(1)) {  // closed after too many wrong words
+            (void)room.host.offer(1);
+        }
         const auto honest = roll(3);
         if (honest > 0) {
             line->send(first(room.host.word(1)->front(), some_point()));
