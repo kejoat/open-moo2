@@ -547,6 +547,10 @@ drawn after the measures of RETURN's: 9 rows high, a letter every 9 columns, upr
 Below 700 columns (4:3) the row of the history's four buttons would end below it (253 columns, 228 are free), so they stand in two rows there, and MORE of the race statistics moves three columns
 to the left (`graph_button_at`, `more_button_at`). Classic, and the Remake without the encyclopedia, have them where the original has them. The button has no setting of its own.
 
+**Held down** (#2621, Remake, every window, also without CODEX): RETURN and CODEX look pressed as RETURN of the leaders screen does. The plate goes one dot to the right and down, its upper
+edge gets dark, and the word is orange (`pressed_plate`, made of the finished frame at run time). The original has a picture for RETURN held down, but it is the same as the released one, so nothing
+is seen in Classic. A mod's own picture that shows something is used as it is (`shows_press`).
+
 `ui/wide_info.hpp`: `TechnologyPlaces` for the technology lists, which both screens have, and `InfoPlaces` for the other pages. The plates at the
 left (page buttons, finances; portrait and relations) keep their size, the green field becomes wider, RETURN stays at its right end. The pipes of the
 frame are continued between their clamps (`make_wide_info_background`).

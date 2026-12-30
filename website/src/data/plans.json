@@ -126,6 +126,7 @@
 {"theme": "screen", "issues": [1015, 1099], "en": "A calm battle panel that you can arrange yourself", "de": "Eine ruhige Kampfleiste, die du dir selbst einrichten kannst"},
 {"theme": "screen", "issues": [1021, 904], "en": "Your own pictures for the council, audiences and the news", "de": "Eigene Bilder für Rat, Audienzen und Nachrichten"},
 {"theme": "screen", "issues": [2618], "en": "Your own picture of the audience fades into the dark at the sides of a very wide window, without a mirror image", "de": "Dein eigenes Bild der Audienz läuft an den Seiten eines sehr breiten Fensters weich ins Dunkle aus, ohne Spiegelbild"},
+{"theme": "screen", "issues": [2621], "en": "Information screen: RETURN and CODEX look pressed while you hold them", "de": "Informationen: RETURN und CODEX sehen gedrückt aus, solange du sie hältst"},
 {"theme": "screen", "issues": [1055], "en": "The galaxy map without dark strips when the picture is higher", "de": "Die Sternenkarte ohne dunkle Streifen, wenn das Bild höher ist"},
 {"theme": "screen", "issues": [1117], "en": "See more of the map when the picture fills the window, too", "de": "Auch dann mehr von der Karte sehen, wenn das Bild das Fenster füllt"},
 {"theme": "screen", "issues": [1177], "en": "Your own pictures may be JPEG files and other common formats, too", "de": "Eigene Bilder dürfen auch JPEG-Dateien und andere übliche Arten sein"},

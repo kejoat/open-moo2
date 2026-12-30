@@ -299,6 +299,7 @@ private:
     Transition leave();
     void turn_to(InfoPage page);
     void look_at_book();
+    void press_plates(const render::Sprite& frame);
     void make_frame();                      // the picture in the canvas's size, with CODEX or without
     void look_at_turn(std::int32_t steps);  // from the turn that is shown, or from now
     void turn_race_page(int step);
@@ -312,7 +313,10 @@ private:
     Keep keep_{};
     std::function<bool()> book_{};
     Codex codex_{};
-    InfoSprite return_pressed_{};  // as it is drawn beside CODEX
+    // RETURN and CODEX held down (null: RETURN as in the data, CODEX without a picture).
+    InfoSprite return_look_{};
+    render::Point return_look_at_{};
+    InfoSprite codex_look_{};
     int pulse_ = 0;
     PassClock pulse_clock_{
         PassClock::kHalfTimerPasses};  // the colour of the chosen entry: a step every two timer ticks
