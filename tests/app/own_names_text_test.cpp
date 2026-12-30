@@ -134,7 +134,7 @@ TEST_CASE("own names: two things swap their names, and a text of the log is read
     d.session.assets->set_own_names({.things = {{kBuilding7, "Lamp"}, {kBuilding8, "Mill"}}, .races = {}});
     CHECK(d.h(11) == "a Mill or a Lamp");
     CHECK(app::shown_text(d.session, "The Mill burns, the Lamp shines.") == "The Lamp burns, the Mill shines.");
-    CHECK(app::own_text(d.session, "The Mill burns.", false) == "The Lamp burns.");
+    CHECK(app::with_own_names(d.session, "The Mill burns.", false) == "The Lamp burns.");
     // What may wait in a save is only changed when it is shown.
     CHECK(app::waiting_text(d.session, "The Mill burns.") == "The Mill burns.");
 }

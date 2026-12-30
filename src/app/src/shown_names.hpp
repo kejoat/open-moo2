@@ -50,9 +50,10 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string stored_race(Session& session, const std::string& name, std::uint8_t picture);
 // A finished text that was stored with the names of the data. UTF-8 or the game's codes (`utf8` false).
 [[nodiscard]] std::string shown_text(const Session& session, std::string_view text, bool utf8 = true);
-// For a text that may wait in a save before it is shown: the natural names only. own_text() does the rest at the end.
+// For a text that may wait in a save before it is shown: the natural names only. with_own_names() does the rest at the
+// end.
 [[nodiscard]] std::string waiting_text(const Session& session, std::string_view text, bool utf8 = true);
-[[nodiscard]] std::string own_text(const Session& session, std::string_view text, bool utf8 = true);
+[[nodiscard]] std::string with_own_names(const Session& session, std::string_view text, bool utf8 = true);
 
 // The names in what a screen shows.
 void show_names(const Session& session, sim::FleetPanelView& view);

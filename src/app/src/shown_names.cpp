@@ -151,14 +151,14 @@ std::string shown_race(const Session& session, const save::SaveFile& game, int e
 }
 
 std::string shown_text(const Session& session, std::string_view text, bool utf8) {
-    return waiting_text(session, own_text(session, text, utf8), utf8);
+    return waiting_text(session, with_own_names(session, text, utf8), utf8);
 }
 
 std::string waiting_text(const Session& session, std::string_view text, bool utf8) {
     return natural_names(session) ? natural_text(text, typed_names(session, utf8)) : std::string{text};
 }
 
-std::string own_text(const Session& session, std::string_view text, bool utf8) {
+std::string with_own_names(const Session& session, std::string_view text, bool utf8) {
     return own_names_on(session) ? session.assets->own_text(text, typed_names(session, utf8), utf8) : std::string{text};
 }
 
