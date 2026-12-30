@@ -17,6 +17,10 @@ if(count LESS 2)
     message(FATAL_ERROR "ctest knows only ${count} tests\n${out}")
 endif()
 string(LENGTH "${out}" whole)
+# The tests of the network line must not be skipped where they may run (silent_tests.cmake in CMakeLists.txt).
+if((NOT CMAKE_HOST_WIN32 OR DEFINED ENV{CI}) AND NOT out MATCHES "\"OPENMOO2_LINE_TESTS=set:1")
+    message(FATAL_ERROR "no test gets OPENMOO2_LINE_TESTS: the tests of the network line would all be skipped")
+endif()
 foreach(wanted IN ITEMS "SDL_AUDIO_DRIVER=set:dummy" "SDL_AUDIODRIVER=set:dummy" "OPENMOO2_MUTE=set:1"
                         "SDL_VIDEO_DRIVER=set:offscreen" "LSAN_OPTIONS=set:suppressions=")
     string(REPLACE "\"${wanted}" "" rest "${out}")
