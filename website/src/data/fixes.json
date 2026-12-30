@@ -16465,6 +16465,72 @@
 			]
 		},
 		{
+			"id": "fix.ai.revenge_plan",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "A plan of revenge is not forgotten",
+				"de": "Ein Racheplan wird nicht vergessen"
+			},
+			"sees": {
+				"en": "You anger a computer player again and again, for example with spies, and nothing follows: no declaration of war and no attack.",
+				"de": "Du verärgerst einen Computergegner immer wieder, zum Beispiel mit Spionen, und es folgt nichts: keine Kriegserklärung und kein Angriff."
+			},
+			"when": {
+				"en": "On the three harder levels, when the computer player has already picked one of your planets as a target. In most cases the plan is gone a turn later; only one that has waited for something else since a short time ago keeps it.",
+				"de": "Auf den drei schwereren Stufen, wenn der Computergegner sich schon einen deiner Planeten als Ziel ausgesucht hat. Meist ist der Plan einen Spielzug später weg; nur wer gerade noch wegen etwas anderem abwartet, behält ihn."
+			},
+			"right": {
+				"en": "A plan needs some turns to gather a fleet. The computer players get them for their other plans; for this one the program forgets to start the wait and drops the plan before any fleet can leave.",
+				"de": "Ein Plan braucht einige Spielzüge, bis eine Flotte bereitsteht. Für ihre anderen Pläne bekommen die Computergegner sie; bei diesem startet das Programm die Wartezeit nicht und verwirft den Plan, bevor eine Flotte aufbrechen kann."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "A fleet has 20 turns to leave for such a plan, the shortest time of the other plans. War with anybody ends the plan sooner. It also notes whom it is against, so that no war is declared on nobody. No luck is involved.",
+				"de": "Eine Flotte hat für einen solchen Plan 20 Spielzüge Zeit zum Aufbruch, die kürzeste Zeit der anderen Pläne. Krieg mit irgendjemandem beendet den Plan früher. Er merkt sich auch, gegen wen er geht, damit der Krieg nicht ins Leere erklärt wird. Ausgelost wird nichts."
+			},
+			"play": "only_then",
+			"difficulty": "shifts",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-30",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q42"
+			},
+			"issue": 2583,
+			"commit": null,
+			"built": "2026-12-30",
+			"history": [
+				{
+					"date": "2026-12-30",
+					"event": "found",
+					"issue": 2583
+				},
+				{
+					"date": "2026-12-30",
+					"event": "built",
+					"issue": 2583,
+					"commit": null
+				},
+				{
+					"date": "2026-12-31",
+					"event": "checked",
+					"issue": 2583,
+					"note": {
+						"en": "Measured with a person who provokes everybody, 1000 pairs of games: of 88 such plans 55 were forgotten a turn later, with the repair 2 of 75. Colonies lost to secret attacks: 320 instead of 309. The computer empires do not get stronger. Off until the owner has decided.",
+						"de": "Gemessen mit einem Spieler, der alle reizt, 1000 Spielpaare: Von 88 solchen Plänen waren 55 einen Spielzug später vergessen, mit der Reparatur 2 von 75. Durch geheime Angriffe verlorene Kolonien: 320 statt 309. Die Computerreiche werden nicht stärker. Aus, bis der Eigentümer entschieden hat."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.ai.secret_attacks",
 			"state": "switch",
 			"group": "ai",
