@@ -161,7 +161,7 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
                                                      "input_script.cpp", "campaign_boxes.cpp", "score_screen.cpp",
                                                      "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 26> kOfOneScreen{
+    constexpr std::array<std::string_view, 28> kOfOneScreen{
         "Texts of the game (T)",  // on the button of the import page
         "Texte des Spiels (T)",
         "Click here or press R to read all of it.",  // the own key of the lists of campaigns and mods (#1866, #2001)
@@ -185,6 +185,8 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
         "macht alle rückgängig, S setzt diese Seite",
         "F8 goes to the next one.",
         "F8 geht zur nächsten.",
+        "F7 does the same.",  // the list of mistakes of the campaign editor (#2491)
+        "F7 tut dasselbe.",
         "arrows, Enter, M for a map, S for a scene, C for a choice, E for",
         "Pfeile, Enter, M für eine",
         "Karte, S für eine Szene, C für eine Entscheidung, E für ein Ende, Entf."};
