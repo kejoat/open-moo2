@@ -235,7 +235,8 @@ class ContentsTest(unittest.TestCase):
         for script, words in {
             "packaging/windows/build-installer.ps1": ["packaging\\contents.py", "'stage'", "'--system', 'windows'"],
             "packaging/windows/smoke-test.ps1": ["'contents.py' @('package'", "'first_start.py'"],
-            "packaging/linux/build-appimage.sh": ["packaging/contents.py", " stage ", "--system linux"]}.items():
+            "packaging/linux/build-appimage.sh": ["packaging/contents.py", " stage ", "--system linux"],
+            ".github/workflows/package.yml": ["packaging/contents.py\" package ", "packaging/first_start.py"]}.items():
             text = (ROOT / script).read_text(encoding="utf-8")
             for word in words:
                 self.assertIn(word, text, script)
