@@ -699,7 +699,7 @@
       "description": "What is left out is as in every game. A map goes before the campaign, each word alone.",
       "properties": {
         "endless": { "type": "boolean", "default": true, "description": "false: research ends with the last field of each branch." },
-        "max_cost": { "$ref": "#/$defs/number", "description": "What costs more research points is locked." },
+        "max_cost": { "$ref": "#/$defs/number", "description": "What costs more research points is locked. The endless levels only when the first one costs more: later ones stay open." },
         "locked": { "$ref": "#/$defs/technologies", "description": "Nobody can research, trade, steal or find these until the effect allow frees them." }
       }
     },
