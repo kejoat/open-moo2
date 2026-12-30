@@ -180,7 +180,7 @@ TEST_CASE("campaign counts: hunger is counted, shown with its numbers, saved and
 }
 
 TEST_CASE(
-    "campaign counts: a battle of the running program reaches the counts, only in a campaign (needs MOO2_LBX_DIR)",
+    "campaign counts: a battle of the running program reaches the counts of a campaign that asks (needs MOO2_LBX_DIR)",
     "[app][campaign][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -224,7 +224,7 @@ TEST_CASE(
         const std::string error = app::end_turn(p.session, hooks);
         INFO(error);
         REQUIRE(error.empty());
-        CHECK((reported > 0) == counts);
+        CHECK(reported > 0);  // in every game of the Remake: the records of the empires need it, too (#2416)
         if (campaign) {
             sim::MissionCondition fought;
             fought.kind = sim::ConditionKind::battle_fought;
