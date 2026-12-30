@@ -648,6 +648,11 @@ TEST_CASE("network turn: nobody gets in after the host has closed the game (#245
     r.net.steps(40'000);                                        // his program tries again and again
     CHECK_FALSE(r.net.guests.at(1)->here());
     CHECK_FALSE(host.guests().at(1).here);
+    // Whoever knocks hears it at once and does not wait for the end of his patience.
+    const Millis begin = r.net.now;
+    CHECK_FALSE(r.net.guests.at(1)->join());
+    CHECK(r.net.guests.at(1)->ended() == Ended::left);
+    CHECK(r.net.now - begin < 1000);
     host.turn_over(turn);
 }
 

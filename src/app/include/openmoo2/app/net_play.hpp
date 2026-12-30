@@ -100,7 +100,8 @@ public:
     };
     [[nodiscard]] std::optional<Asked> asked() const;
     void do_not_wait();
-    // The host stops: every guest hears it, nobody new is let in, and no question waits any more.
+    // The host stops: every guest hears it, and no question waits any more. pump() goes on looking who has come,
+    // because a library may need that for its last words, and sends everybody away.
     void close();
 
     struct Guest {
@@ -172,6 +173,7 @@ private:
         net::Millis since = 0;
     };
     std::map<sim::PlayerId, Room> rooms_{};
+    bool closed_ = false;                        // close()
     bool running_ = false;                       // a turn with windows
     int turns_ = 0;                              // their number
     std::optional<sim::PlayerId> waits_here_{};  // the turn waits for this person at this computer
