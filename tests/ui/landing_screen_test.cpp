@@ -286,6 +286,9 @@ TEST_CASE("landing scene: the box over it knows the mode", "[ui][landing][classi
         test::mouse_part(stack, test::MouseType::mouse_down, {320, 240});
         test::mouse_part(stack, test::MouseType::mouse_up, {320, 240});
         CHECK(after == 0);
+        const auto& scene = dynamic_cast<const LandingScreen&>(*stack.top());
+        REQUIRE(scene.overlay() != nullptr);
+        CHECK(scene.overlay()->remake_input() != classic);  // from its opening on, not only from the next event
         // A notice closes with the right button in Classic only.
         test::mouse_part(stack, test::MouseType::mouse_down, {320, 240}, MouseButton::right);
         test::mouse_part(stack, test::MouseType::mouse_up, {320, 240}, MouseButton::right);
