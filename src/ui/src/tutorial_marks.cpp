@@ -24,6 +24,12 @@ constexpr std::size_t kBracketEntry = 75;
 constexpr std::int16_t kBracketFirst = 73;
 constexpr std::int32_t kArm = 9;  // the longest arm of a corner
 
+// The ring round a star: how far from the corners of the brackets it is, and from its middle to where it is gone.
+constexpr double kRingAway = 14.0, kRingSoft = 6.0;
+double ring_radius(const render::Rect& place) noexcept {
+    return std::hypot(place.w, place.h) / 2.0 + kRingAway;
+}
+
 // A colour between two, `part` of `whole` of the way.
 formats::Vga6 between(const formats::Vga6& from, const formats::Vga6& to, std::int32_t part, std::int32_t whole) {
     const auto mix = [part, whole](std::int32_t a, std::int32_t b) {
@@ -241,19 +247,21 @@ std::int32_t mark_level(std::uint32_t tick) noexcept {
     return (x * x * (300 - 2 * x) * kMarkLevels / 100 + 5000) / 10000;
 }
 
-void draw_star_ring(NativePainter& painter, const render::Rect& place) {
-    if (!access_look().calm) {
+render::Rect star_ring_area(const render::Rect& place) noexcept {
+    const auto reach = static_cast<std::int32_t>(std::ceil(ring_radius(place) + kRingSoft));
+    return {place.x + (place.w - 1) / 2 - reach, place.y + (place.h - 1) / 2 - reach, 2 * reach + 2, 2 * reach + 2};
+}
+
+void draw_star_ring(NativePainter& painter, const TutorialMark& mark) {
+    if (!access_look().calm || !mark.ring_in) {
         return;
     }
-    constexpr double kAway = 14.0;              // from the corners of the brackets to the ring
-    constexpr double kFull = 1.0, kSoft = 6.0;  // so far from its middle it is full, and gone
+    const render::Rect& place = mark.place;
+    constexpr double kFull = 1.0;  // so far from its middle it is full
     constexpr formats::Vga6 kLight{44, 54, 63};
     const double middle_x = place.x + (place.w - 1) / 2.0, middle_y = place.y + (place.h - 1) / 2.0;
-    const double radius = std::hypot(place.w, place.h) / 2.0 + kAway;
-    const auto reach = static_cast<std::int32_t>(std::ceil(radius + kSoft));
-    const render::Rect area =
-        on_picture(painter.surface(), {static_cast<std::int32_t>(middle_x) - reach,
-                                       static_cast<std::int32_t>(middle_y) - reach, 2 * reach + 2, 2 * reach + 2});
+    const double radius = ring_radius(place);
+    const render::Rect area = render::intersect(on_picture(painter.surface(), star_ring_area(place)), *mark.ring_in);
     const formats::Vga6Palette& colours = painter.surface().palette();
     // Letters and stars stay with a dark gap round them, so the name can be read where the ring crosses it. A single
     // bright dot of the sky is neither.
@@ -276,12 +284,13 @@ void draw_star_ring(NativePainter& painter, const render::Rect& place) {
     };
     recolour(painter, area, [&](render::Point p, std::uint8_t now) -> Change {
         const double off = std::abs(std::hypot(p.x - middle_x, p.y - middle_y) - radius);
-        const double share = std::clamp((kSoft - off) / (kSoft - kFull), 0.0, 1.0);
+        const double share = std::clamp((kRingSoft - off) / (kRingSoft - kFull), 0.0, 1.0);
         const auto part = static_cast<std::int32_t>(share * share * kMarkLevels + 0.5);
         const formats::Vga6& c = colours[now];
         // The part goes into the key: the same dot gets another colour nearer to the middle of the ring.
         const auto key = static_cast<std::uint8_t>(part);
-        if (part == 0 || kept(p)) {
+        const bool under = std::ranges::any_of(mark.ring_out, [p](const render::Rect& box) { return box.contains(p); });
+        if (part == 0 || under || kept(p)) {
             return {key, std::nullopt};
         }
         return {key, between(c, kLight, part, kMarkLevels)};

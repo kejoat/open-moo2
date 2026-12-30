@@ -260,13 +260,13 @@ TEST_CASE("tutorial marks: calm or with signs every place has brackets, so its s
 
 TEST_CASE("tutorial marks: a star has a steady ring of light with calm pictures only (#2463)",
           "[ui][tutorial][access]") {
-    constexpr render::Rect kStar{300, 200, 35, 35};
+    constexpr render::Rect kStar{300, 200, 35, 35}, kWhole{0, 0, 640, 480};
     const auto ringed = [&] {
         ui::Surface s = screen();
         s.pixels().fill_rect({317, 230, 1, 60}, 30);  // a letter that crosses the ring
         const formats::Vga6Palette palette = s.palette();
         ui::NativePainter painter(s, palette, nullptr);
-        ui::draw_star_ring(painter, kStar);
+        ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole});
         return s;
     };
     const ui::Surface without = ringed();
@@ -301,8 +301,45 @@ TEST_CASE("tutorial marks: a star has a steady ring of light with calm pictures 
     ui::Surface edge = screen();
     const formats::Vga6Palette palette = edge.palette();
     ui::NativePainter painter(edge, palette, nullptr);
-    ui::draw_star_ring(painter, {-10, 460, 35, 35});
+    ui::draw_star_ring(painter, {.kind = Kind::star, .place = {-10, 460, 35, 35}, .ring_in = kWhole});
     CHECK(changed(edge) > 0);
+}
+
+TEST_CASE("tutorial marks: the ring of a star stays on the map and leaves out the boxes over it (#2463)",
+          "[ui][tutorial][access]") {
+    const Access calm(true, false);
+    constexpr render::Rect kStar{300, 200, 35, 35}, kMap{290, 0, 200, 240}, kBox{330, 150, 60, 60};
+    const auto drawn_with = [&](const ui::TutorialMark& mark) {
+        ui::Surface s = screen();
+        const formats::Vga6Palette palette = s.palette();
+        ui::NativePainter painter(s, palette, nullptr);
+        ui::draw_star_ring(painter, mark);
+        return s;
+    };
+    const ui::Surface all = drawn_with({.kind = Kind::star, .place = kStar, .ring_in = render::Rect{0, 0, 640, 480}});
+    const ui::Surface cut = drawn_with({.kind = Kind::star, .place = kStar, .ring_in = kMap, .ring_out = {kBox}});
+    const ui::Surface plain = screen();
+    int left_out = 0, kept = 0;
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            const render::Point at{x, y};
+            const bool lit = all.pixels().at(at) != plain.pixels().at(at);
+            if (lit) {
+                CHECK(ui::star_ring_area(kStar).contains(at));
+            }
+            if (!kMap.contains(at) || kBox.contains(at)) {
+                CHECK(cut.pixels().at(at) == plain.pixels().at(at));
+                left_out += lit ? 1 : 0;
+            } else {
+                CHECK(cut.pixels().at(at) == all.pixels().at(at));
+                kept += lit ? 1 : 0;
+            }
+        }
+    }
+    CHECK(left_out > 100);
+    CHECK(kept > 100);
+    // A star of the editor's small map has no such place, so it has no ring.
+    CHECK(changed(drawn_with({.kind = Kind::star, .place = kStar})) == 0);
 }
 
 TEST_CASE("tutorial marks: outside the picture nothing is drawn", "[ui][tutorial]") {
