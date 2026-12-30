@@ -78,6 +78,7 @@ struct BuildScreenTexts {
     std::shared_ptr<const formats::StringTable> h{};
     std::shared_ptr<const std::vector<std::string>> tech{};
     Assets::SupportShipNames support{};  // what the records of these ships are called
+    std::string largest_class{};         // and that of the largest hull: always the name of the data, `tech` is shown
 
     // A string of the E or H table, empty when missing.
     [[nodiscard]] std::string e_string(std::size_t number) const;
