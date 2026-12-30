@@ -790,6 +790,32 @@ TEST_CASE("editor, goals and events: what is missing is shown and repaired with 
     }
 }
 
+// The message of an undo stands where "Show me" and the repair stood.
+TEST_CASE("editor, goals and events: the keys leave a button that a message takes away", "[ui][editor][rules]") {
+    for (const int button : {chart_spot::kShowMe, kRepair}) {
+        INFO("button " << button);
+        RulesDesk d({1280, 720});
+        d.hit(kAddRule + 1);
+        d.take("A new goal appears");
+        d.narrow_to(1);
+        d.take(d.short_of(1));
+        d.hit(kRemoveTask);  // the event still speaks of the goal that is gone
+        d.hit(kAddRule + 1);
+        d.take("Help arrives: ships");  // one more step, which is taken back: what is wrong stays
+        for (int n = 0; n < 120 && d.page->focus() != button; ++n) {
+            d.fields.key(Key::tab);
+        }
+        REQUIRE(d.page->focus() == button);
+        d.fields.ctrl('z');
+        CHECK(d.page->status().find("Taken back") != std::string::npos);
+        REQUIRE_FALSE(d.page->work().points().empty());
+        const auto now = d.page->spots();
+        const auto at = std::ranges::find(now, d.page->focus(), &MapRulesScreen::Spot::id);
+        REQUIRE(at != now.end());
+        CHECK(at->enabled);
+    }
+}
+
 TEST_CASE("editor, goals and events: very many of them stay in reach and quick to choose", "[ui][editor][rules]") {
     for (const render::Size canvas : {render::Size{640, 480}, render::Size{960, 540}, render::Size{3840, 1080}}) {
         RulesDesk d(canvas);
@@ -917,7 +943,10 @@ TEST_CASE("editor, goals and events: any clicks and keys in any order", "[ui][ed
                 constexpr std::array kKeys{Key::tab,     Key::tab,       Key::enter, Key::up,
                                            Key::down,    Key::left,      Key::right, Key::backspace,
                                            Key::page_up, Key::page_down, Key::del,   Key::enter};
-                d.fields.key(kKeys[pick(kKeys.size())], pick(4) == 0);
+                // One draw after the other: as two arguments every compiler would draw them in an order of its own.
+                const Key drawn = kKeys[pick(kKeys.size())];
+                const bool held = pick(4) == 0;
+                d.fields.key(drawn, held);
             }
             d.page = dynamic_cast<MapRulesScreen*>(d.fields.stack.top());
             if (d.page == nullptr) {
@@ -931,6 +960,7 @@ TEST_CASE("editor, goals and events: any clicks and keys in any order", "[ui][ed
             }
             const auto now = d.page->spots();
             const int focus = d.page->focus();
+            INFO("the keys are at " << focus << ", the line says: " << d.page->status());
             CHECK((focus >= kHandle || std::ranges::find(now, focus, &MapRulesScreen::Spot::id) != now.end()));
         }
         d.desk->work->finish_typing();
