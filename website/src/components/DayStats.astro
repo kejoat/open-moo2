@@ -2,44 +2,46 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /*
- * The numbers of the last 24 hours, of a day or of a longer time on one screen (#2505, #2510): issues, git, machines, builds, AI agents (#2511).
+ * The numbers of the last 24 hours, of a day or of a longer time on one screen (#2505, #2510): issues, git, machines, builds, AI agents (#2511, #2521).
  * Data: src/data/day-stats.ts; the look of every choice: src/lib/day-stats-view.ts. The build makes the last 24 hours; the selector stays hidden
  * without JavaScript. The other days are a file of this site (src/pages/day-stats-days.json.ts), read when a choice needs it.
  */
 import { langOf } from '../data/site';
-import { AGENTS, DAYS, STATS } from '../data/day-stats';
+import { AGENTS, DAYS, STATS, TODAY } from '../data/day-stats';
 import { BASE } from '../lib/paths';
 import { html, pageDays, viewOfStats } from '../lib/day-stats-view';
 
 const lang = langOf(Astro.locals.starlightRoute.lang) === 'de' ? 'de' : 'en';
 const t = (en: string, de: string) => (lang === 'de' ? de : en);
-const view = viewOfStats(STATS, pageDays(DAYS, STATS, AGENTS), AGENTS.last, lang);
+const days = pageDays(DAYS, STATS, AGENTS, TODAY);
+const view = viewOfStats(STATS, days, AGENTS.last, lang);
 const newestDay = DAYS.days.at(-1)!.day;
-const text = (day: string, how: Intl.DateTimeFormatOptions) =>
-	new Intl.DateTimeFormat(lang === 'de' ? 'de-AT' : 'en-GB', { ...how, timeZone: 'UTC' }).format(Date.parse(`${day}T12:00:00Z`));
-// the days, newest first, in groups by month
-const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.day.slice(0, 7))).map(([, days]) => ({
-	name: text(days![0]!.day, { month: 'long', year: 'numeric' }),
-	days: days!.map((d) => ({ day: d.day, name: text(d.day, { weekday: 'short', day: 'numeric', month: 'long' }) })),
-}));
 ---
 
 <div
 	class="ds not-content"
 	data-lang={lang}
-	data-file={`${BASE}/day-stats-days.json?${newestDay}-${Date.parse(STATS.at) / 1000}`}
+	data-first={DAYS.days[0]!.day}
+	data-last={days.today?.day ?? newestDay}
+	data-today={days.today ? '1' : ''}
+	data-file={`${BASE}/day-stats-days.json?${newestDay}-${Date.parse(TODAY.at) / 1000}`}
 	data-fault={t('The numbers of this time could not be loaded. Please try again later.', 'Die Zahlen dieser Zeit konnten nicht geladen werden. Bitte später noch einmal versuchen.')}
 >
 	<div class="ds-pick" hidden>
-		<button type="button" data-step="-1" aria-label={t('Day before', 'Tag davor')} title={t('Day before', 'Tag davor')}>‹</button>
-		<select aria-label={t('Day or time shown', 'Gezeigter Tag oder Zeitraum')}>
+		<span class="ds-own" hidden>
+			<input type="date" required aria-label={t('First day', 'Erster Tag')} title={t('First day', 'Erster Tag')} />
+			<span aria-hidden="true">–</span>
+			<input type="date" required aria-label={t('Last day', 'Letzter Tag')} title={t('Last day', 'Letzter Tag')} />
+		</span>
+		<select aria-label={t('Time shown', 'Gezeigter Zeitraum')}>
 			<option value="24h">{t('Last 24 hours', 'Letzte 24 Stunden')}</option>
+			{days.today && <option value="today">{t('Today', 'Heute')}</option>}
+			<option value="yesterday">{t('Yesterday', 'Gestern')}</option>
 			<option value="7d">{t('Last 7 days', 'Letzte 7 Tage')}</option>
 			<option value="30d">{t('Last 30 days', 'Letzte 30 Tage')}</option>
 			<option value="all">{t('Whole project', 'Ganzes Projekt')}</option>
-			{months.map((m) => <optgroup label={m.name}>{m.days.map((d) => <option value={d.day}>{d.name}</option>)}</optgroup>)}
+			<option value="own">{t('From day to day …', 'Von Tag bis Tag …')}</option>
 		</select>
-		<button type="button" data-step="1" aria-label={t('Day after', 'Tag danach')} title={t('Day after', 'Tag danach')}>›</button>
 	</div>
 	<p class="ds-when" aria-live="polite" set:html={view.when} />
 	<div class="ds-view" set:html={html(view, lang)} />
@@ -53,16 +55,16 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	if (box && title) {
 		const pick = box.querySelector<HTMLElement>('.ds-pick')!;
 		const select = pick.querySelector('select')!;
-		const arrows = [...pick.querySelectorAll('button')];
+		const own = pick.querySelector<HTMLElement>('.ds-own')!;
+		const [from, to] = [...own.querySelectorAll('input')] as [HTMLInputElement, HTMLInputElement];
 		const when = box.querySelector<HTMLElement>('.ds-when')!;
 		const view = box.querySelector<HTMLElement>('.ds-view')!;
 		const lang = box.dataset.lang as Lang;
 		// the last 24 hours as the build made them
 		const first = { title: title.textContent ?? '', when: when.innerHTML, view: view.innerHTML };
 		const pageTitle = document.title;
-		// the choices in the order of time: every day, then the last 24 hours
-		const line = [...[...select.options].map((o) => o.value).filter((v) => /^\d/.test(v) && v.includes('-')).reverse(), '24h'];
-		const known = line.slice(0, -1).map((day) => ({ day }));
+		const { first: firstDay = '', last: lastDay = '' } = box.dataset;
+		for (const input of [from, to]) [input.min, input.max] = [firstDay, lastDay];
 		let file: Promise<PageDays> | undefined;
 		let shown: Choice = '24h';
 
@@ -75,9 +77,6 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 					throw e;
 				}));
 
-		/** Where an arrow leads: the neighbour of a day; longer times have none. */
-		const beside = (step: number) => (line.includes(shown) ? line[line.indexOf(shown) + step] : undefined);
-
 		const put = (name: string, whenHtml: string, viewHtml: string) => {
 			title.textContent = name;
 			document.title = pageTitle.replace(first.title, name);
@@ -87,19 +86,20 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 
 		const show = async (choice: Choice) => {
 			shown = choice;
-			select.value = choice;
-			// not "disabled": the button would lose the keyboard
-			for (const a of arrows) a.setAttribute('aria-disabled', String(!beside(Number(a.dataset.step))));
+			const days = /^\d{4}-/.test(choice) ? choice.split('..') : null;
+			select.value = days ? 'own' : choice;
+			own.hidden = !days;
+			if (days) [from.value, to.value] = [days[0]!, days.at(-1)!];
 			for (const a of document.querySelectorAll<HTMLAnchorElement>('.mo-lang a')) a.hash = choice === '24h' ? '' : choice;
 			if (choice === '24h') return put(first.title, first.when, first.view);
 			try {
-				const days = await load();
+				const file = await load();
 				if (shown !== choice) return; // another choice was faster
-				const v = viewOfDays(days, choice, lang);
+				const v = viewOfDays(file, choice, lang);
 				put(v.title, v.when, html(v, lang));
 			} catch {
 				if (shown !== choice) return;
-				put(select.selectedOptions[0]?.textContent ?? '', box.dataset.fault!, '');
+				put(days ? days.join(' – ') : (select.selectedOptions[0]?.textContent ?? ''), box.dataset.fault!, '');
 			}
 		};
 
@@ -109,14 +109,22 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 			history.pushState(null, '', choice === '24h' ? location.pathname + location.search : `#${choice}`);
 			void show(choice);
 		};
-		select.addEventListener('change', () => choose(select.value));
-		for (const a of arrows)
-			a.addEventListener('click', () => {
-				const next = beside(Number(a.dataset.step));
-				if (next) choose(next);
+		// "from day to day" begins with the newest seven days
+		select.addEventListener('change', () => {
+			if (select.value !== 'own') return choose(select.value);
+			const week = new Date(Date.parse(lastDay) - 6 * 86_400_000).toISOString().slice(0, 10);
+			choose(`${week < firstDay ? firstDay : week}..${lastDay}`);
+			from.focus();
+		});
+		for (const input of [from, to])
+			input.addEventListener('change', () => {
+				// half typed or outside of the project: wait for the rest
+				if (!from.validity.valid || !to.validity.valid) return;
+				if (from.value > to.value) (input === from ? to : from).value = input.value;
+				choose(from.value === to.value ? from.value : `${from.value}..${to.value}`);
 			});
 		const fromAddress = () => {
-			const choice = choiceOf(location.hash, known);
+			const choice = choiceOf(location.hash, firstDay, lastDay, Boolean(box.dataset.today));
 			if (choice !== shown) void show(choice);
 		};
 		addEventListener('popstate', fromAddress);
@@ -138,20 +146,24 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 		display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.6rem; font-size: 0.8rem; line-height: 1.35;
 		position: relative;
 	}
+	/* the colours of the makers of AI models, for their signs, bars and columns */
+	.ds .anthropic { --m: #d97757; } .ds .openai { --m: #10a37f; } .ds .google { --m: #4285f4; } .ds .mistral { --m: #ffaf00; } .ds .other { --m: #8b93a7; }
 	:root[data-theme='light'] .ds { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; }
 	.ds :is(ul, ol, dl, dd, p, h2, h3) { margin: 0; padding: 0; list-style: none; }
 	.ds .ds-view { display: contents; }
 	/* on the line of the title, its right edge above that of the last tile */
 	.ds .ds-pick { position: absolute; right: 0; bottom: calc(100% + 0.55rem); display: flex; gap: 0.3rem; }
 	.ds .ds-pick[hidden] { display: none; }
-	.ds .ds-pick :is(button, select) {
-		height: 2rem; border: 1px solid var(--mo-line2); border-radius: var(--mo-r); background: var(--mo-surface); color: var(--mo-text); font: 500 0.85rem/1 var(--mo-fb); cursor: pointer;
+	.ds .ds-pick :is(input, select) {
+		height: 2rem; padding: 0 0.5rem; border: 1px solid var(--mo-line2); border-radius: var(--mo-r); background: var(--mo-surface); color: var(--mo-text); font: 500 0.85rem/1 var(--mo-fb); cursor: pointer;
 	}
-	.ds .ds-pick button { width: 2rem; font-size: 1.1rem; }
-	.ds .ds-pick select { padding: 0 0.5rem; }
-	.ds .ds-pick :is(button, select):hover { border-color: var(--mo-a1); }
-	.ds .ds-pick :is(button, select):focus-visible { outline: 2px solid var(--mo-a1); outline-offset: 1px; }
-	.ds .ds-pick button[aria-disabled='true'] { opacity: 0.4; cursor: default; border-color: var(--mo-line2); }
+	.ds .ds-own { display: flex; align-items: center; gap: 0.3rem; color: var(--mo-muted); }
+	.ds .ds-own[hidden] { display: none; }
+	.ds .ds-pick input { color-scheme: dark; }
+	:root[data-theme='light'] .ds .ds-pick input { color-scheme: light; }
+	.ds .ds-pick input:invalid { border-color: var(--c5); }
+	.ds .ds-pick :is(input, select):hover { border-color: var(--mo-a1); }
+	.ds .ds-pick :is(input, select):focus-visible { outline: 2px solid var(--mo-a1); outline-offset: 1px; }
 	.ds .ds-when { grid-column: 1 / -1; color: var(--mo-muted); }
 	.ds .ds-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; }
 	.ds .ds-tiles li, .ds .ds-box { background: var(--mo-surface); border: 1px solid var(--mo-line); border-radius: var(--mo-r); }
@@ -196,26 +208,30 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	.ds dd { color: var(--mo-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 	.ds .ds-empty { color: var(--mo-muted); margin-bottom: 0.4rem; }
-	.ds .ds-key { display: flex; gap: 0.7rem; }
+	.ds .ds-key { display: flex; flex-wrap: wrap; gap: 0 0.7rem; }
+	.ds .ds-key span { white-space: nowrap; }
 	.ds .ds-top { margin-left: auto; }
-	/* the lowest row: two charts and the agents */
-	.ds .ds-low { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 0.6rem; }
-	.ds .ds-low .ds-trend { display: flex; flex-direction: column; }
-	.ds .ds-low ol { flex: 1; }
+	/* the lowest row: the AI agents */
+	.ds .ds-low { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
+	.ds .ds-trend { display: flex; flex-direction: column; }
+	.ds .ds-trend ol { flex: 1; }
 	.ds .ds-agents table { table-layout: auto; border-spacing: 0; }
-	.ds .ds-agents :is(th, td) { font-size: 0.75rem; line-height: 1.2; white-space: nowrap; }
+	.ds .ds-agents :is(th, td) { font-size: 0.75rem; line-height: 1.35; padding-block: 0.08rem; white-space: nowrap; }
 	.ds .ds-agents h2 { margin-bottom: 0; }
 	.ds .ds-agents thead th { font-size: 0.7rem; }
 	.ds .ds-agents thead th:first-child { width: auto; }
 	.ds .ds-agents .ds-num, .ds .ds-agents .ds-num:last-child { width: auto; padding-left: 0.7rem; display: table-cell; }
 	.ds .ds-agents .ds-share { width: 40%; padding-left: 0.7rem; }
-	.ds .ds-share i { display: block; height: 0.5rem; min-width: 2px; width: var(--w); border-radius: 2px; background: var(--c1); }
-	.ds .ds-sign { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.4rem; vertical-align: -0.1rem; fill: currentColor; }
-	.ds .ds-letter { border: 1px solid var(--mo-line2); border-radius: 2px; font: 600 0.6rem/0.75rem var(--mo-fb); text-align: center; vertical-align: 0; }
+	.ds .ds-share i { display: block; height: 0.5rem; min-width: 2px; width: var(--w); border-radius: 2px; background: var(--m); }
+	.ds .ds-sign { display: inline-block; width: 0.85rem; height: 0.85rem; margin-right: 0.4rem; vertical-align: -0.1rem; fill: var(--m); }
+	.ds .ds-letter { border: 1px solid var(--m); color: var(--m); border-radius: 2px; font: 600 0.6rem/0.75rem var(--mo-fb); text-align: center; vertical-align: 0; }
 	.ds .ds-trend ol { display: flex; gap: 0.4rem; }
 	.ds .ds-trend li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-	.ds .ds-cols { flex: 1; display: flex; gap: 2px; align-items: flex-end; justify-content: center; min-height: clamp(3.5rem, 11vh, 9rem); border-bottom: 1px solid var(--mo-line2); }
+	.ds .ds-cols { flex: 1; display: flex; gap: 2px; align-items: flex-end; justify-content: center; min-height: clamp(3.5rem, 9vh, 9rem); border-bottom: 1px solid var(--mo-line2); }
 	.ds .ds-cols i { flex: 1 1 0; max-width: 1.4rem; border-radius: 3px 3px 0 0; }
+	.ds .ds-stack { flex: 1 1 0; max-width: 1.4rem; display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 3px 3px 0 0; overflow: hidden; }
+	.ds .ds-cols .ds-stack i { flex: 0 1 auto; max-width: none; border-radius: 0; background: var(--m); }
+	.ds .ds-key i:not([class^='c']) { background: var(--m); }
 	.ds .ds-on .ds-cols { background: color-mix(in srgb, var(--mo-a1) 22%, transparent); border-bottom-color: var(--mo-a1); }
 	.ds .ds-on .ds-day { color: var(--mo-text); font-weight: 600; }
 	.ds .ds-trend li:last-child .ds-day { display: flex; justify-content: flex-end; }
@@ -223,7 +239,7 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	.ds .c1 { background: var(--c1); } .ds .c2 { background: var(--c2); } .ds .c3 { background: var(--c3); } .ds .c4 { background: var(--c4); } .ds .c5 { background: var(--c5); }
 
 	@media (max-width: 1450px) { .ds thead .ds-thin { font-size: 0; } }
-	/* too narrow for three boxes: the agents below the charts */
+	/* too narrow for three boxes: the models above the two others */
 	@media (max-width: 1250px) { .ds .ds-low { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds .ds-agents { grid-column: 1 / -1; } }
 	@media (min-width: 1181px) and (max-width: 1340px) { .ds .ds-tiles strong { font-size: 1.15rem; line-height: 1.5; } }
 	@media (max-width: 360px) { .ds .ds-agents .ds-share { display: none; } .ds .ds-agents :is(th, td), .ds .ds-agents thead th { font-size: 0.66rem; } .ds .ds-agents .ds-num, .ds .ds-agents .ds-num:last-child { padding-left: 0.3rem; } .ds .ds-agents thead td { display: none; } }
@@ -231,7 +247,7 @@ const months = Object.entries(Object.groupBy([...DAYS.days].reverse(), (d) => d.
 	@media (max-width: 900px) { .ds, .ds .ds-low { grid-template-columns: minmax(0, 1fr); } }
 	@media (max-width: 600px) {
 		.ds .ds-pick { position: static; grid-column: 1 / -1; }
-		.ds .ds-pick select { flex: 1; }
+		.ds .ds-pick { flex-wrap: wrap; } .ds .ds-pick select { flex: 1; } .ds .ds-own { order: 1; width: 100%; } .ds .ds-own input { flex: 1; min-width: 0; }
 		.ds .ds-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.ds .ds-builds h2 { flex-wrap: nowrap; }
 		.ds thead .ds-tight { font-size: 0; }
