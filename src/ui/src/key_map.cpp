@@ -77,6 +77,16 @@ std::string_view window_action(std::string_view screen) noexcept {
     return screen == "build-lists" ? "build_lists" : "";
 }
 
+// Whether the key is a letter or sign of that window itself: it goes before an own key that closes the window (#2560).
+bool letter_of_window(std::string_view screen, const KeyChord& pressed) noexcept {
+    const std::string_view letters = screen == "message-log"                        ? "a01234567"
+                                     : screen == "notes" || screen == "build-lists" ? "en"
+                                     : screen == "replay"                           ? "+-"
+                                                                                    : "";
+    return pressed.kind == KeyChord::Kind::character && !pressed.shift &&
+           letters.find(pressed.code) != std::string_view::npos;
+}
+
 // The screens where "<" and ">" lead to the other colonies.
 bool knows_signs(std::string_view screen) noexcept {
     return screen == "colony" || screen == "build";
@@ -201,6 +211,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
     const bool shifted = pressed.kind == KeyChord::Kind::character && pressed.shift;
     const bool typed = pressed.kind == KeyChord::Kind::character || pressed.kind == KeyChord::Kind::space;
     const std::string_view closes = window_action(screen);
+    const bool own_letter = letter_of_window(screen, pressed);
     bool moved_away = false;
     bool letter_moved = false;
     bool standard = false;  // it is the program's own key of an action
@@ -208,7 +219,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
         const KeyAction& action = kKeyActions[i];
         for (std::size_t slot = 0; slot < 2; ++slot) {
             // The player's own key of a window closes it, too; the window knows only the program's key.
-            if (!closes.empty() && action.id == closes && !bindings.keys[i][slot].none() &&
+            if (!closes.empty() && !own_letter && action.id == closes && !bindings.keys[i][slot].none() &&
                 same_key(bindings.keys[i][slot], pressed)) {
                 return with_key(event, action.keys[0]);
             }

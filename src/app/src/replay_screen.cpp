@@ -59,7 +59,7 @@ std::optional<ReplayButton> replay_key(const ui::InputEvent& event, bool game_ov
         case ui::Key::page_up:
             return ReplayButton::back_ten;
         case ui::Key::character:
-            if (event.character == '+' || event.character == '-') {
+            if (event.character == '+') {
                 return ReplayButton::speed;
             }
             if (event.character == 'v' && !event.repeat) {  // still held from the map it closes nothing
@@ -69,6 +69,12 @@ std::optional<ReplayButton> replay_key(const ui::InputEvent& event, bool game_ov
         default:
             return std::nullopt;
     }
+}
+
+std::optional<int> replay_slower(const ui::InputEvent& event, int speed) noexcept {
+    const bool minus =
+        event.type == ui::InputEvent::Type::key_down && event.key == ui::Key::character && event.character == '-';
+    return minus ? std::optional{std::max(speed - 1, 0)} : std::nullopt;
 }
 
 // Opens the replay, or a box that says why not.
@@ -341,7 +347,10 @@ void ReplayScreen::press(ReplayButton b) {
 // Keys and buttons; closes after "Leave".
 ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
-    if (event.type == Type::key_down) {
+    if (const auto slower = replay_slower(event, speed_)) {
+        speed_ = *slower;
+        OPENMOO2_LOG_DEBUG("app", "replay: slower, speed {}", speed_ + 1);
+    } else if (event.type == Type::key_down) {
         if (const auto meant = replay_key(event, player_->game_over())) {
             press(*meant);
         }

@@ -324,6 +324,10 @@ public:
     // Every planet, fleet and gate, also those a click does nothing with: the mark tells about them as the pointer
     // does.
     [[nodiscard]] MarkFields mark_fields() const override;
+    [[nodiscard]] render::Rect close_field() const noexcept {
+        return {origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                kPopupCloseButton.h};
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     // While the box is dragged the map's background stands still below it, without the mark of the star (0x84DB2).

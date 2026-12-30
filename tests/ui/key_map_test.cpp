@@ -719,6 +719,26 @@ TEST_CASE("keys: the player's own key closes the window it opened (#1353, #2428)
     }
 }
 
+TEST_CASE("keys: a window's own letters go before the player's key that closes it (#2560)", "[ui][keys]") {
+    KeyBindings keys;
+    const auto seen = [&keys](const char* screen, char c) {
+        const auto e = ui::apply_key_bindings(screen, letter(c), keys);
+        return e ? e->character : char{0};
+    };
+    keys.keys[action("notes")] = {key_of('e'), key_of('x')};
+    CHECK(seen("notes", 'e') == 'e');
+    CHECK(seen("notes", 'x') == 'b');  // every other key still closes it
+    keys.keys[action("messages")] = {key_of('a'), key_of('3')};
+    CHECK(seen("message-log", 'a') == 'a');
+    CHECK(seen("message-log", '3') == '3');
+    keys.keys[action("build_lists")] = {key_of('n'), key_of('z')};
+    CHECK(seen("build-lists", 'n') == 'n');
+    CHECK(seen("build-lists", 'z') == 'q');
+    keys.keys[action("replay")] = {key_of('+'), key_of('y')};
+    CHECK(seen("replay", '+') == '+');
+    CHECK(seen("replay", 'y') == 'v');
+}
+
 TEST_CASE("lost press: page of the keys (#1507)", "[ui][lost-press]") {
     int acts = 0;
     lost_press::check<ui::KeyPageScreen>(

@@ -131,14 +131,16 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 - **The mark belongs to the entry,** not to the line: after sorting or with another filter it is on the same colony, and the list scrolls
   to it. Is the entry gone, the mark stays at its line. After the wheel of the mouse it comes back at a line in sight.
 - **Shift + Enter never closes a window and never presses.** Where a right click only leaves (technology tree) `left_by_right_click`
-  says so, and in a window that takes the arrows itself the stack drops the key. A test goes through the windows (`press_twice_data_test.cpp`).
+  says so, and in a window without places the stack drops the key, unless it names what is lit (`Screen::lit_point`: main menu, GAME menu, options) or a text is typed (#2557). A test goes through the windows (`press_twice_data_test.cpp`).
 - **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
   right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
   While a note is typed it begins a new line instead, as fast as any letter (`Screen::takes_lines`, [`text-fields.md`](text-fields.md)).
 - **The box of a star,** also as the choice of a planet or of a battle's target: its planets by orbit, then fleets, gates, CLOSE. Every
   planet is a place, also one a click does nothing with, because the mark names it as the pointer does. A place is only where the mouse finds
   exactly that thing (`popup_mark_fields`): for a belt some of its rocks, for a covered planet what is still free of it. It begins on an own
-  colony, on a planet that can be chosen, on a target that can be attacked.
+  colony, on a planet that can be chosen, on a target that can be attacked. The report of an arrival has the same places and begins on CLOSE, so
+  Enter alone closes it and never opens a colony; the picture of a find goes first, with any key (#2554, #2562).
+- **The list of a research column:** its arrows, then its entries. Enter does nothing on an entry, as a click; Shift + Enter explains it (#2561).
 - **A battle:** ships are places, and so are the cells a ship can reach. The order of a turn (ship, target, shot) comes first: step 13.
 
 ## In the code
@@ -169,8 +171,8 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 The boxes of the map are opened from its areas (step 11) or, for a star, with the search (J). In the freighter box Page Up and Page Down click the bar ten further up or down.
 
 What the windows of step 9 leave to later steps: the small maps are chosen from only
-where a click does something (fleets: stars once ships are marked; leaders: own colonies where no list of them stands beside). On the
-races screen a press on a spy takes it with all to its right, as a click does; the next press puts them down in the marked row.
+where a click does something (fleets: stars once ships are marked, before that the fleets, foreign ones too (#2564); leaders: own colonies where no list of them stands beside). On the
+races screen a press on a spy takes it with all to its right, as a click does; the next press puts them down in the marked row, and Escape puts them back first (#2565).
 On the fleets screen Enter presses the mark now; it closed the screen before, as Escape still does.
 
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
@@ -206,6 +208,7 @@ through all of it and turn the pages. The traits of the races are places althoug
 the reference leads to the row that was opened. With more than 8 empires the names beside the curves are places, and Page Up and Page Down still go from curve to curve.
 **Encyclopedia:** letters search at any time, so it keeps its keys and has parts of its own (`EncyclopediaScreen::BookPart`): list, links of the page,
 the button beside a turning picture (#2499), chapters, the switch "only what you have" where there is one (#2415), buttons. Chapters and buttons stand in a row: left and right go through them, up and down do the same. Tab was "next chapter" before. The space bar is a letter there. A movement of the mouse leads back to the list, so Enter never presses what is not lit.
+A held Backspace or Left only works in the search; one page back needs a press of its own (#2555).
 **Technology tree:** the lines with a page and the buttons; the arrows go through the whole tree, which turns its pages (`TechTreeScreen::walk_mark`) and ends at both sides, or goes round (`tech_tree_round`, #2412). Tab closed it
 before; Escape still does.
 
@@ -220,7 +223,7 @@ garrison and everything that can be sold or described are places; for a building
 **The colonies list:** the same with the colonists of a line, between its name and its building. While some are carried only names and job cells
 are places; Escape puts them back first there, too.
 **The build screen:** the lines of both lists, the queue (its empty places only while an item is picked up) and the buttons. The build lists keep
-the arrow keys they had.
+the arrow keys they had; the buttons of their editor are its last part under Tab (#2559, [`build-lists.md`](build-lists.md)).
 
 ## The battle (#2052)
 
@@ -307,7 +310,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | list of keys (F1), key page | scroll, choose a key | arrows, Page Up, Page Down, Enter |
 | galaxy map | stars, fleets, numbers, bar, TURN, zoom, move | mark with areas, + and -, Shift + arrows |
 | fleet panel | ships, goal, orders | mark with areas |
-| box of a star, choice of a planet, of a target | planets, fleets, CLOSE | mark |
+| box of a star, choice of a planet, of a target, report of an arrival | planets, fleets, CLOSE | mark |
 | boxes for tax, freighters, command points, summary | choose, close | mark; any key closes the last two |
 | colony, build screen, box to send colonists, garrison | colonists, jobs, items, queue | mark; any key closes the garrison |
 | colonies, planets, fleets, leaders, races, turn summary, message log | lines, columns, buttons | mark |
@@ -330,7 +333,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | campaigns, mods | choose, buttons | its own arrows |
 | campaign editor | desk, map, fields | Tab, arrows, Enter |
 | guide of a campaign, tutorial box | NEXT, END GUIDE | mark while a step locks the rest; **else the gap below** |
-| replay | bar and buttons | Space, arrows, Page Up, Page Down, +, Escape; V leaves the replay of a running game and changes the view after its end |
+| replay | bar and buttons | Space, arrows, Page Up, Page Down, + (faster, round) and - (slower, #2566), Escape; V leaves the replay of a running game and changes the view after its end |
 | import | choose, folder, image, start | arrows, Enter, letters, Escape |
 
 The gap that is left:

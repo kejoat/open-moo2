@@ -145,6 +145,7 @@ private:
     void step(const InputEvent& event);
     Transition press(std::size_t button);
     Transition type(const InputEvent& event);
+    std::optional<Transition> button_key(const InputEvent& event);  // nothing: the key means what it does everywhere
 
     BuildListsArt art_;
     BuildList list_;
@@ -155,11 +156,13 @@ private:
     ListScroller item_scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> picked_{};  // an item picked up: the next click says where it goes
-    enum class Part : std::uint8_t { name, all, items };
+    enum class Part : std::uint8_t { name, all, items, buttons };
+    static constexpr int kParts = 4;
     TextEdit edit_{};            // of the name
     Part part_ = Part::name;     // what the arrows and Space work on, chosen with Tab
     std::size_t all_focus_ = 0;  // the marked row of each side while the keyboard is there
     std::size_t item_focus_ = 0;
+    std::size_t button_focus_ = 0;  // the lit button; Tab begins on the first one that can be pressed
 };
 
 // The choice of colonies a list is given to.

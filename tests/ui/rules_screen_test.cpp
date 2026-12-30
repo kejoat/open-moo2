@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "key_walk.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
@@ -129,6 +130,41 @@ TEST_CASE("rules screen: keys, accept and back", "[ui][rules]") {
     f.screen->handle(click(ui::rules_button_rect(1)));
     CHECK_FALSE(f.accepted_called);
     f.screen->handle(release(ui::rules_button_rect(1)));
+    CHECK(f.accepted_called);
+}
+
+TEST_CASE("rules screen: Space switches only a rule that is lit (#2558)", "[ui][rules][mark]") {
+    Fixture f(RuleMode::remake);
+    const auto point = [&f](render::Rect r) {
+        ui::InputEvent e = click(r);
+        e.type = ui::InputEvent::Type::mouse_move;
+        f.screen->handle(e);
+    };
+    f.screen->handle(key(ui::Key::down));
+    REQUIRE(f.screen->state().cursor == 0);
+    const std::vector<std::string> before = f.screen->state().enabled;
+    for (const render::Rect& beside :
+         {ui::rules_preset_rect(2, RuleMode::remake), ui::rules_page_rect(1, RuleMode::remake)}) {
+        point(beside);
+        CHECK_FALSE(f.screen->mark_fields().chosen);
+        f.screen->handle(key(ui::Key::space));
+        CHECK(f.screen->state().enabled == before);
+    }
+    f.screen->handle(key(ui::Key::up));  // an arrow brings the light back
+    f.screen->handle(key(ui::Key::space));
+    CHECK(f.screen->state().enabled != before);
+}
+
+TEST_CASE("rules screen: Shift + Enter on a preset neither accepts nor closes the window (#2557)",
+          "[ui][rules][mark]") {
+    Fixture f(RuleMode::remake);
+    openmoo2::test::KeyWalk walk(std::move(f.screen));
+    walk.press({ui::Key::left});
+    walk.wait(ui::kMarkRestTicks);
+    walk.explain();
+    CHECK_FALSE(f.accepted_called);
+    CHECK_FALSE(walk.stack.finished());
+    walk.press({ui::Key::enter});
     CHECK(f.accepted_called);
 }
 

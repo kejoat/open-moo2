@@ -244,6 +244,16 @@ bool GameMenuScreen::on_pager(render::Point at) const {
            render::Rect{o.x + kPager.x, o.y + kPager.y, kPager.w, kPager.h}.contains(at);
 }
 
+std::optional<render::Point> GameMenuScreen::lit_point() const {
+    if (!remake_page() || closing_ || state_.slide || !state_.active) {
+        return std::nullopt;
+    }
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    const render::Point p = game_menu_button_at(*state_.active);
+    const render::Size size = art_->remake->buttons.at(*state_.active).front()->size;
+    return render::Point{o.x + p.x + size.w / 2, o.y + p.y + size.h / 2};
+}
+
 MarkFields GameMenuScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::orange;

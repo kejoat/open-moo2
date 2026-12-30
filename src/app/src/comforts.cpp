@@ -54,6 +54,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
@@ -602,7 +603,9 @@ ui::Screen* Comforts::back_to_map() {
     const auto carries = [this] {
         const auto* colony = dynamic_cast<const ui::ColonyScreen*>(stack_.top());
         const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(stack_.top());
-        return (colony != nullptr && colony->carrying()) || (list != nullptr && list->state().carried);
+        const auto* races = dynamic_cast<const ui::RacesScreen*>(stack_.top());
+        return (colony != nullptr && colony->carrying()) || (list != nullptr && list->state().carried) ||
+               (races != nullptr && races->carrying());
     };
     for (int n = 0; n < kMostScreens && !stack_.finished(); ++n) {
         ui::Screen* top = stack_.top();
@@ -617,7 +620,7 @@ ui::Screen* Comforts::back_to_map() {
         stack_.handle(escape);
         if (stack_.size() >= depth) {
             if (carried && !carries()) {
-                continue;  // the colonists are back at their work, the next Escape leaves
+                continue;  // colonists or spies are back where they were, the next Escape leaves
             }
             return nullptr;  // the screen wants something first (a question)
         }

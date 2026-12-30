@@ -141,6 +141,16 @@ std::optional<MenuWord> OptionsScreen::word_at(render::Point at) const {
     return button ? std::optional{kOptionsWords.at(*button)} : std::nullopt;
 }
 
+std::optional<render::Point> OptionsScreen::lit_point() const {
+    const auto* const face = chosen_ && !place_taken() ? art_->buttons.at(*chosen_).front().get() : nullptr;
+    if (face == nullptr) {
+        return std::nullopt;
+    }
+    const render::Point corner = options_button_at(*chosen_);
+    return render::Point{kOptionsConsoleAt.x + corner.x + face->size.w / 2,
+                         kOptionsConsoleAt.y + corner.y + face->size.h / 2};
+}
+
 // Every change on a page counts at once: CANCEL only leaves.
 Transition OptionsScreen::press(std::size_t button) {
     const MenuWord word = kOptionsWords.at(button);
@@ -191,7 +201,9 @@ Transition OptionsScreen::handle(const InputEvent& e) {
             }
             return Transition::stay();
         case InputEvent::Type::mouse_down:
-            chosen_.reset();
+            if (!e.by_mark) {  // Shift + Enter explains, and the light stays
+                chosen_.reset();
+            }
             if (e.button == MouseButton::left) {
                 holding_ = true;
                 pressed_ = button_at(e.pos);

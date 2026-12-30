@@ -149,6 +149,28 @@ TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
 
+TEST_CASE("encyclopedia: a held Backspace or Left only empties the search, a press of its own goes back (#2555)",
+          "[ui][book]") {
+    for (const ui::Key k : {ui::Key::backspace, ui::Key::left}) {
+        CAPTURE(static_cast<int>(k));
+        ui::EncyclopediaScreen s(nullptr, book(), Language::english);
+        s.open(0);
+        s.open(2);
+        s.handle(key(ui::Key::character, 'z'));
+        s.handle(key(ui::Key::backspace));
+        REQUIRE(s.query().empty());
+        const auto page = s.page();
+        ui::InputEvent held = key(k);
+        held.repeat = true;
+        for (int n = 0; n < 40; ++n) {
+            REQUIRE(s.handle(held).kind == Kind::stay);
+        }
+        CHECK(s.page() == page);
+        CHECK(s.handle(key(k)).kind == Kind::stay);
+        CHECK(s.page() == 2);
+    }
+}
+
 TEST_CASE("encyclopedia: without the search word the list is that of the open page (#1387)", "[ui][book]") {
     ui::EncyclopediaScreen s(nullptr, book(), Language::english);
     REQUIRE(s.area() == Area::technologies);

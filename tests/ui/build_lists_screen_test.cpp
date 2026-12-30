@@ -289,6 +289,93 @@ TEST_CASE("build list editor: a list can be made with the keyboard alone (#1352)
     CHECK(edit.handle(key(ui::Key::enter)).kind == Kind::pop);
 }
 
+TEST_CASE("build list editor: Escape puts a picked entry back, the next one leaves (#2556)", "[ui][build-lists]") {
+    ui::BuildListEditScreen edit(art(), {"x", {}, {1, 2}}, {}, nullptr);
+    for (const ui::Key k : {ui::Key::tab, ui::Key::tab, ui::Key::space}) {
+        edit.handle(key(k));
+    }
+    CHECK(edit.handle(key(ui::Key::escape)).kind == Kind::stay);
+    CHECK(edit.list().items == Items{1, 2});
+    edit.handle(key(ui::Key::space));  // picked up anew, not taken out
+    edit.handle(key(ui::Key::down));
+    edit.handle(key(ui::Key::space));
+    CHECK(edit.list().items == Items{2, 1});
+    CHECK(edit.handle(key(ui::Key::escape)).kind == Kind::pop);
+}
+
+TEST_CASE("build list editor: FROM QUEUE, CLEAR and the other buttons work with keys (#2559)",
+          "[ui][build-lists][mark]") {
+    using ui::Key;
+    std::vector<BuildList> kept;
+    test::FieldStack f(false);
+    auto& edit = f.open<ui::BuildListEditScreen>(art(), BuildList{"x", {}, {}}, Items{3, 1},
+                                                 [&kept](BuildList changed) { kept.push_back(std::move(changed)); });
+    const auto lit = [&edit] { return edit.mark_fields().chosen; };
+    const auto button = [](std::size_t b) { return std::optional{ui::build_edit_button_rect(b)}; };
+    f.key(Key::tab, true);  // back from the name: the last part, with the first button that can be pressed
+    CHECK(lit() == button(0));
+    f.key(Key::enter, true);  // Shift + Enter presses nothing
+    CHECK(edit.list().items.empty());
+    f.key(Key::enter);
+    CHECK(edit.list().items == Items{3, 1});
+    CHECK(lit() != button(0));  // it is dim now: the light is on the list
+    CHECK(lit().has_value());
+    f.key(Key::tab);
+    CHECK(lit() == button(1));
+    f.key(Key::right);
+    CHECK(lit() == button(2));
+    f.key(Key::right);
+    CHECK(lit() == button(3));
+    f.key(Key::right);  // round, past the dim one
+    CHECK(lit() == button(1));
+    f.key(Key::space);
+    CHECK(edit.list().items.empty());
+    CHECK(edit.list().name == "x");
+    CHECK(lit() != button(1));
+    // Without a name there is no ACCEPT to stand on.
+    f.key(Key::tab, true);
+    f.key(Key::tab, true);
+    CHECK(lit() == button(0));
+    f.key(Key::right);
+    CHECK(lit() == button(2));
+    f.key(Key::backspace);
+    CHECK(edit.list().name.empty());
+    CHECK_FALSE(lit());
+    f.type("y");
+    f.key(Key::tab, true);
+    f.key(Key::left);
+    CHECK(lit() == button(3));
+    f.key(Key::left);
+    CHECK(lit() == button(2));
+    f.key(Key::enter);
+    CHECK(f.stack.finished());
+    REQUIRE(kept.size() == 1);
+    CHECK(kept.front().name == "y");
+}
+
+TEST_CASE("build lists window: Page Up, Page Down, Home and End move the choice (#2563)", "[ui][build-lists]") {
+    std::vector<BuildList> many;
+    for (int i = 0; i < 40; ++i) {
+        many.push_back({"list " + std::to_string(i), {}, {1}});
+    }
+    Lists f(many);
+    const auto after = [&f](ui::Key k) {
+        f.screen.handle(key(k));
+        CHECK(f.screen.mark_fields().chosen);  // in sight
+        return f.screen.selected().value_or(1000);
+    };
+    CHECK(after(ui::Key::end) == 39);
+    CHECK(after(ui::Key::home) == 0);
+    CHECK(after(ui::Key::page_down) == ui::kBuildListRows - 1);
+    CHECK(after(ui::Key::down) == ui::kBuildListRows);
+    CHECK(after(ui::Key::page_up) == 1);
+    CHECK(after(ui::Key::up) == 0);
+    CHECK(after(ui::Key::up) == 0);
+    Lists none(std::vector<BuildList>{});
+    none.screen.handle(key(ui::Key::end));
+    CHECK_FALSE(none.screen.selected());
+}
+
 TEST_CASE("build targets: the arrows and Space mark single colonies (#1352)", "[ui][build-lists]") {
     std::vector<ui::BuildTargetsScreen::Colony> many;
     for (std::uint16_t i = 0; i < 40; ++i) {

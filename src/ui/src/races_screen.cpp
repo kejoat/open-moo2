@@ -1003,6 +1003,10 @@ Transition RacesScreen::handle(const InputEvent& event) {
         }
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
+        if (remake_input() && carrying()) {  // back first, as the colonists of a colony (#2565)
+            put_spies_back();
+            return Transition::stay();
+        }
         OPENMOO2_LOG_DEBUG("ui", "races screen: closed by Escape");
         return Transition::pop();
     }

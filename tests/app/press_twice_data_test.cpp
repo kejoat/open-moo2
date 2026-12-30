@@ -43,6 +43,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -51,6 +52,7 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -1078,10 +1080,11 @@ int check_explains(World& w) {
             w.go_to(place);
         } else {
             w.press(Key::down);
-            if (!w.stack.top()->mark_fields().chosen) {
-                return asked;
+            if (w.stack.names() != before || (w.stack.top()->takes_text() && !w.stack.top()->mark_fields().chosen)) {
+                return asked;  // the key was the window's, or Enter keeps what is typed
             }
         }
+        const bool line = w.stack.top()->mark_fields().chosen.has_value();
         w.run(kSettle);
         const render::Framebuffer8 plain = picture_of(w, false);
         INFO("place " << place << " of " << count);
@@ -1101,7 +1104,7 @@ int check_explains(World& w) {
         if (sight(w.stack) != here) {
             return asked;  // it explains inside the window
         }
-        if (count == 0) {
+        if (count == 0 && line) {
             CHECK(picture_of(w, false).pixels().size() == plain.pixels().size());
             CHECK(std::ranges::equal(picture_of(w, false).pixels(), plain.pixels()));  // no value has changed
         }
@@ -1145,7 +1148,10 @@ TEST_CASE("press twice: Shift + Enter explains and never closes or does anything
                                        {.name = "info", .way = "i"},
                                        {.name = "new-game-options", .start = Start::menu, .way = "n"},
                                        {.name = "race-select", .start = Start::menu, .way = "n="},
-                                       {.name = "main-menu", .start = Start::menu}}) {
+                                       {.name = "main-menu", .start = Start::menu},
+                                       {.name = "game-menu", .way = "<"},
+                                       {.name = "options", .start = Start::menu, .way = "o"},
+                                       {.name = "rules", .start = Start::menu, .way = "n==("}}) {
         windows.push_back(more);
     }
     std::set<std::string> asked;
@@ -1170,9 +1176,55 @@ TEST_CASE("press twice: Shift + Enter explains and never closes or does anything
     }
     for (const char* name :
          {"tech-tree", "refit-ships", "refit-designs", "ship-design", "info", "report", "build", "settings", "rules",
-          "encyclopedia", "find", "leaders", "fleets", "colony", "galaxy-map"}) {
+          "encyclopedia", "find", "leaders", "fleets", "colony", "galaxy-map", "game-menu", "options"}) {
         INFO(name);
         CHECK(asked.contains(name));
+    }
+}
+
+TEST_CASE("press twice: F3 with spies in hand opens the planets at once, and - slows a replay (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Files files{.data = dir,
+                      .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                      .battles = read_reports(content::from_utf8(reports)),
+                      .councils = {},
+                      .reports = {},
+                      .folder = test::unique_root("openmoo2-spies-f3")};
+    fs::create_directories(files.folder);
+    bool carried = false;
+    for (std::size_t n = 0; n < files.battles.size() && !carried; ++n) {
+        World w(files, Way{.start = Start::map, .number = n, .steps = steps_of("r")});
+        const auto* races = w.stack.finished() ? nullptr : dynamic_cast<const ui::RacesScreen*>(w.stack.top());
+        if (races == nullptr || races->view().spies_home == 0) {
+            continue;
+        }
+        const render::Rect home = ui::races_spy_row(ui::kHomeRow, races->state().places);
+        w.click({home.x + 2, home.y + home.h / 2});
+        if (!races->carrying()) {
+            continue;
+        }
+        carried = true;
+        w.press(Key::function, 0, 3);
+        CHECK(w.stack.top()->name() == "planets-list");
+        CHECK(w.stack.size() == 2);
+    }
+    CHECK(carried);
+    World w(files, Way{.start = Start::map, .number = 0, .steps = steps_of("v")});
+    const auto* replay = dynamic_cast<const app::ReplayScreen*>(w.stack.top());
+    REQUIRE(replay != nullptr);
+    w.press(Key::character, '+');
+    w.press(Key::character, '+');
+    REQUIRE(replay->speed() == 2);
+    for (const int speed : {1, 0, 0}) {
+        w.press(Key::character, '-');
+        CHECK(replay->speed() == speed);
     }
 }
 
