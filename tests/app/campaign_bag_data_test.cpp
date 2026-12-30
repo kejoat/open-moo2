@@ -55,6 +55,19 @@ void at_the_end(app::Session& s, std::int64_t treasury, const std::vector<campai
     s.save = game;
 }
 
+// Every technology that a research field holds, but for the endless levels.
+void know_everything(app::Session& s) {
+    constexpr int kTech = 0x117, kFirstLevel = 204;
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    auto state = save::to_turn_state(*game, "s");
+    REQUIRE(state.has_value());
+    for (int t = 1; t < kFirstLevel; ++t) {
+        state->players.w8(0, kTech + t, 3);
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "s").has_value());
+    s.save = game;
+}
+
 }  // namespace
 
 TEST_CASE("campaign bag: the sample with three maps in a row, with the player's data (#2488, needs MOO2_LBX_DIR)",
@@ -65,6 +78,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
     }
     const auto package = test::sample_campaign("the-caravan");
     CHECK(package->warnings.empty());
+    const auto won = [](sim::MissionState& state) { state.result = "won"; };
     for (const Language language : {Language::english, Language::german}) {
         const bool german = language == Language::german;
         CAPTURE(german);
@@ -81,7 +95,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
             usual = money(p.session);
             REQUIRE(app::end_turn(p.session).empty());
             at_the_end(p.session, 500, {{7, 80}, {20, 400}, {33, 20}});
-            p.end_map("won");
+            p.end_map_as(won);
             // The program ends here, before the result is read to its end.
         }
         test::StoryProgram p{dir, saves, language};
@@ -108,13 +122,16 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         }
         CHECK(employers(p.session, 20)[2] > 400);
         at_the_end(p.session, 60, {});
+        know_everything(p.session);  // as at the end of a long map: too many to be named one by one
         p.read_all.clear();
-        p.end_map("won");
+        p.end_map_as(won);
         p.read();
         REQUIRE(p.session.campaign->run.station == "coast");
         INFO(p.read_all);
         CHECK(p.read_all.find("- 310 ") != std::string::npos);  // the other half was only left behind
         CHECK(p.read_all.find(german ? "- 3 Anführer: " : "- 3 leaders: ") != std::string::npos);
+        CHECK(p.read_all.find(german ? " Technologien\n" : " technologies\n") != std::string::npos);
+        CHECK(p.session.campaign->along.technologies.size() > 100);
         CHECK(money(p.session) == usual + 310);
         CHECK(employers(p.session, 33) == std::vector<int>{0, 0, 20});
         REQUIRE(app::end_turn(p.session).empty());
