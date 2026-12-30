@@ -30,6 +30,9 @@ public:
     // The window is in front again: covered, it may not have been made to wait.
     void look_again() noexcept;
 
+    // Something else gave the pace for a while (the window is dragged): that says nothing about the graphics card.
+    void judge_anew() noexcept { seen_ = late_ = early_ = 0; }
+
     // Until then a new picture is waited for; after it the last one is shown again.
     [[nodiscard]] Clock::time_point due() const noexcept;
     // A picture that is ready earlier waits until then. Never set where the monitor itself makes it wait.

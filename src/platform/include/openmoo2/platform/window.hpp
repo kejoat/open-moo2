@@ -246,11 +246,13 @@ public:
     void grab_next_frame(std::function<void(const render::Rgba32Image&)> sink);
     // The same for every picture from now on; an empty `sink` ends it.
     void watch_unseen(std::function<void(const render::Rgba32Image&)> sink);
-    // For test runs: how many renderers were made so far, and whether the clock keeps the pace (even_pace.hpp).
+    // For test runs: how many renderers were made so far, whether the clock keeps the pace, and with every how many
+    // turns of the monitor a picture comes (even_pace.hpp).
     [[nodiscard]] int renderers_unseen() const;
     [[nodiscard]] bool paced_by_clock_unseen() const;
-    // Windows signs out or shuts down (session_end.hpp): `ended` runs inside poll_events(), and the program may be gone
-    // right after it.
+    [[nodiscard]] int turns_unseen() const;
+    // Windows signs out or shuts down (session_end.hpp): `ended` runs inside poll_events(), beside a loop on the loop's
+    // thread, at its next wait for the window (side_loop.hpp). The program may be gone right after it.
     void on_session_end(std::function<void()> ended);
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
     void set_system_pointer_visible(bool visible);
