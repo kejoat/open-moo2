@@ -1,28 +1,28 @@
 {
  "v": 1,
- "at": "2026-12-30T10:00:00Z",
+ "at": "2026-12-30T11:00:00Z",
  "git": {
-  "main": 377,
-  "written": 479,
-  "branches": 96,
-  "files": 821,
-  "added": 44065,
-  "removed": 2816,
+  "main": 517,
+  "written": 478,
+  "branches": 89,
+  "files": 1018,
+  "added": 57675,
+  "removed": 4161,
   "trend": [
-   145,
-   63,
+   153,
+   55,
    274,
    188,
    0,
+   1,
+   136,
+   486,
+   730,
    0,
-   137,
-   483,
-   733,
-   0,
-   672,
-   524,
-   295,
-   377
+   752,
+   446,
+   296,
+   517
   ]
  },
  "issues": {
@@ -32,84 +32,83 @@
    "other": 41
   },
   "new": {
-   "feature": 52,
-   "bug": 101,
-   "other": 12
+   "feature": 51,
+   "bug": 95,
+   "other": 9
   },
   "dropped": 5,
   "goal": {
-   "open": 146,
-   "done": 1338
+   "open": 140,
+   "done": 1347
   },
   "trend_solved": [
-   32,
-   10,
+   33,
+   9,
    62,
    24,
    0,
-   0,
-   12,
+   1,
+   11,
    259,
    426,
    0,
-   456,
-   383,
-   225,
+   460,
+   390,
+   214,
    234
   ],
   "trend_new": [
-   34,
+   32,
    4,
    68,
    34,
    0,
    0,
-   1,
-   306,
-   680,
-   0,
-   379,
-   388,
-   272,
-   165
+   4,
+   312,
+   671,
+   31,
+   367,
+   370,
+   283,
+   155
   ]
  },
  "builds": {
-  "jobs": 894,
-  "hours": 424,
+  "jobs": 859,
+  "hours": 412,
   "kinds": {
-   "branch": 255.4,
-   "joined": 82.8,
-   "landing": 23.1,
-   "proof": 25.9,
-   "other": 37.1
+   "branch": 249.0,
+   "joined": 76.7,
+   "landing": 25.1,
+   "proof": 24.0,
+   "other": 37.0
   },
   "steps": {
-   "windows": 192.0,
-   "linux": 82.4,
-   "test": 98.8,
-   "other": 44.8
+   "windows": 183.0,
+   "linux": 79.0,
+   "test": 96.2,
+   "other": 49.3
   },
-  "windows_minutes": 69,
+  "windows_minutes": 68,
   "result": {
-   "green": 126,
-   "red": 85,
-   "stopped": 52
+   "green": 121,
+   "red": 79,
+   "stopped": 51
   },
   "landed": 3,
   "failed": 1,
   "landing_minutes": 141
  },
  "own": {
-  "wait_minutes": 22,
+  "wait_minutes": 21,
   "build_minutes": 5
  },
  "machines": [
   {
    "name": "pc1",
-   "cpu": 43,
+   "cpu": 44,
    "hours": [
-    29,
     72,
     74,
     95,
@@ -132,7 +131,8 @@
     29,
     32,
     59,
-    23
+    23,
+    38
    ],
    "memory": 36,
    "memory_all": 64
@@ -141,7 +141,6 @@
    "name": "pc2",
    "cpu": 87,
    "hours": [
-    96,
     98,
     99,
     81,
@@ -164,16 +163,16 @@
     39,
     96,
     97,
-    98
+    98,
+    95
    ],
-   "memory": 17,
+   "memory": 23,
    "memory_all": 32
   },
   {
    "name": "laptop",
-   "cpu": 59,
+   "cpu": 60,
    "hours": [
-    41,
     70,
     66,
     46,
@@ -196,7 +195,8 @@
     24,
     60,
     62,
-    50
+    50,
+    73
    ],
    "memory": 16,
    "memory_all": 16
@@ -205,7 +205,6 @@
    "name": "runner1",
    "cpu": 57,
    "hours": [
-    71,
     43,
     64,
     29,
@@ -228,7 +227,8 @@
     78,
     78,
     65,
-    69
+    69,
+    66
    ],
    "memory": null,
    "memory_all": 32
@@ -237,7 +237,6 @@
    "name": "runner2",
    "cpu": 67,
    "hours": [
-    71,
     72,
     78,
     70,
@@ -260,7 +259,8 @@
     44,
     65,
     72,
-    70
+    70,
+    65
    ],
    "memory": null,
    "memory_all": 32
@@ -269,7 +269,6 @@
    "name": "server",
    "cpu": 78,
    "hours": [
-    82,
     71,
     83,
     63,
@@ -292,7 +291,8 @@
     74,
     82,
     82,
-    82
+    82,
+    77
    ],
    "memory": 122,
    "memory_all": 126
