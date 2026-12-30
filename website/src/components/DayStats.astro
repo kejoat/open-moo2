@@ -25,7 +25,7 @@ const tiles = [
 	{ name: t('Bugs solved', 'Fehler behoben'), value: n(issues?.solved.bug), more: `${n(issues?.new.bug)} ${t('new found', 'neu gefunden')}` },
 	{ name: t('Features finished', 'Funktionen fertig'), value: n(issues?.solved.feature), more: `${n(issues?.new.feature)} ${t('new added', 'neu dazu')}` },
 	{ name: t('Other tasks done', 'Andere Aufgaben'), value: n(issues?.solved.other), more: `${n(issues?.new.other)} ${t('new', 'neu')}` },
-	{ name: t('Commits on main', 'Commits auf main'), value: n(git?.main), more: `${n(git?.written)} ${t('written in all', 'insgesamt geschrieben')}` },
+	{ name: t('Commits landed on main', 'Commits auf main'), value: n(git?.main), more: `${n(git?.written)} ${t('newly written', 'neu geschrieben')}` },
 	{ name: t('Active branches', 'Aktive Branches'), value: n(git?.branches), more: t('with new commits', 'mit neuen Commits') },
 	{ name: t('Lines on main', 'Zeilen auf main'), value: git ? `+${n(git.added)}` : '–', more: `−${n(git?.removed)}, ${n(git?.files)} ${t('files', 'Dateien')}` },
 	{ name: t('Batches passed', 'Pakete bestanden'), value: n(builds?.landed), more: `${n(builds?.failed)} ${t('failed the final test', 'im Schlusstest gescheitert')}` },
