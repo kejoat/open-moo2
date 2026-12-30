@@ -316,6 +316,7 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
         lose(g, file);
         ui::ScreenStack stack;
         stack.push(app::turn_screen(g.session, "game"));
+        CHECK(stack.top()->only_works());  // Classic keeps a key for the window after it (#2473)
         for (int n = 0; n < 3; ++n) {
             stack.tick();
             REQUIRE_FALSE(stack.finished());

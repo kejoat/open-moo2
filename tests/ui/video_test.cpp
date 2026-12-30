@@ -854,6 +854,8 @@ TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui
         CAPTURE(chain);
         CHECK(left_open(true, chain, 0));
         CHECK(left_open(true, chain, 6));
+        CHECK(left_open(true, chain, 19));  // the box stands a third of a second after the press
+        CHECK_FALSE(left_open(true, chain, 20));
         CHECK_FALSE(left_open(true, chain, 40));
         CHECK(left_open(false, chain, 6));
         CHECK(left_open(false, chain, 40));
@@ -861,6 +863,55 @@ TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui
 }
 
 // The Remake's right button never closed it; Classic's does, when it is let go (#2437).
+// Measured in the original on 2026-12-30 with a film of invaders and the offer of a leader after it: seconds from press
+// to press 0.12, 0.18, 0.25 (nothing), 0.32, 0.40, 0.50, 0.60 (hired), each held for 0.06; 0.25 held for 0.20: hired.
+TEST_CASE("film and box: a quick second click does not reach the box in Classic",
+          "[ui][video][chain][classic][clicks]") {
+    using openmoo2::test::mouse_part;
+    using Type = ui::InputEvent::Type;
+    const auto left_open = [](bool chain, int gap, int held) {
+        audio::NullSink sink;
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::make_unique<openmoo2::test::Ground>());
+        const auto film = [&sink]() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::EventClipScreen>(nullptr, open_clip(make_clip(300), sink));
+        };
+        const auto box = []() -> std::unique_ptr<ui::Screen> {
+            return std::make_unique<ui::NoticeBoxScreen>(std::make_shared<ui::NoticeBoxArt>(), nullptr, "text");
+        };
+        if (chain) {
+            stack.push(std::make_unique<ui::ScreenChain>(std::vector<ui::ScreenChain::Stage>{film, box}));
+        } else {
+            stack.push(box());
+            stack.push(film());
+        }
+        const auto wait = [&stack](int ticks) {
+            for (int t = 0; t < ticks; ++t) {
+                stack.tick();
+            }
+        };
+        mouse_part(stack, Type::mouse_down, {300, 200});
+        wait(4);
+        mouse_part(stack, Type::mouse_up, {300, 200});
+        wait(gap - 4);
+        mouse_part(stack, Type::mouse_down, {300, 200});
+        CHECK(stack.size() == 2);
+        wait(held);
+        mouse_part(stack, Type::mouse_up, {300, 200});
+        return stack.size() == 2;
+    };
+    for (const bool chain : {true, false}) {
+        CAPTURE(chain);
+        CHECK(left_open(chain, 7, 4));
+        CHECK(left_open(chain, 11, 4));
+        CHECK(left_open(chain, 15, 4));
+        CHECK_FALSE(left_open(chain, 15, 12));
+        CHECK_FALSE(left_open(chain, 19, 4));
+        CHECK_FALSE(left_open(chain, 24, 4));
+    }
+}
+
 TEST_CASE("film and box: the right button closes the box in Classic only", "[ui][video][chain][classic][clicks]") {
     using openmoo2::test::mouse_part;
     using Type = ui::InputEvent::Type;

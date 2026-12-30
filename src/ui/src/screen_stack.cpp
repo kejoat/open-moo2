@@ -338,15 +338,18 @@ void ScreenStack::handle(const InputEvent& event) {
     if (too_soon(event)) {
         return;
     }
-    if (event.type == InputEvent::Type::key_down && keys_wait()) {
+    if (event.type == InputEvent::Type::key_down && key_waits()) {
         if (kept_keys_.size() < kKeptKeys) {
             kept_keys_.push_back(event);
         }
         return;
     }
+    if (original() && event.type == InputEvent::Type::key_down) {
+        pass_key(event);
+        return;
+    }
     if (clicking_ || original()) {
         pass_on(event);
-        give_kept_keys();
         return;
     }
     if (event.type != InputEvent::Type::key_down) {
@@ -464,21 +467,49 @@ void ScreenStack::begin_rest() noexcept {
     rest_.begin(ticks_, !screens_.empty() && screens_.back()->reads_on());
 }
 
-bool ScreenStack::keys_wait() const noexcept {
-    return original() && down_[static_cast<std::size_t>(MouseButton::left)];
+bool ScreenStack::keys_held_back() const {
+    const bool held = down_[static_cast<std::size_t>(MouseButton::left)] && field_under_pointer();
+    return original() && (held || screens_.back()->only_works() || scene_just_ended());
 }
 
-void ScreenStack::give_kept_keys() {
-    while (!kept_keys_.empty() && !keys_wait() && !finished() && phase_ == Phase::none) {
-        const InputEvent event = kept_keys_.front();
-        kept_keys_.erase(kept_keys_.begin());
-        OPENMOO2_LOG_DEBUG("ui", "screen '{}': a key pressed while the button was held counts now",
-                           screens_.back()->name());
-        if (kept_key_) {
-            kept_key_(event);
-        }
-        pass_on(event);
+bool ScreenStack::field_under_pointer() const {
+    const Screen& top = *screens_.back();
+    const render::Point at = mouse_at_ ? unzoomed(*mouse_at_) : pointer_;
+    const render::Point p = top.in_frame(at);
+    if (const auto live = top.live_box();
+        live && screens_.size() > 1 && !live->box.contains(p) && !top.takes_beside(p)) {
+        const Screen& below = *screens_[screens_.size() - 2];
+        return below.field_at(below.in_frame(at));
     }
+    return top.field_at(p);
+}
+
+void ScreenStack::pass_key(const InputEvent& event) {
+    const std::uint64_t before = window_;
+    pass_on(event);
+    if (window_ != before && down_[static_cast<std::size_t>(MouseButton::left)] && !finished() &&
+        phase_ == Phase::none && waits_everywhere()) {
+        hold_here();
+    }
+}
+
+bool ScreenStack::key_waits() const {
+    return keys_held_back() || (original() && !kept_keys_.empty());
+}
+
+void ScreenStack::give_kept_key(std::uint64_t stood) {
+    if (kept_keys_.empty() || window_ != stood || finished() || phase_ != Phase::none || keys_held_back()) {
+        return;
+    }
+    const InputEvent event = kept_keys_.front();
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': a key that waited counts now", screens_.back()->name());
+    if (kept_key_) {
+        giving_key_ = true;
+        kept_key_(event);
+        giving_key_ = false;
+    }
+    kept_keys_.erase(kept_keys_.begin());
+    pass_key(event);
 }
 
 void ScreenStack::look_again(bool ask) {
@@ -608,6 +639,15 @@ void ScreenStack::pass_on(const InputEvent& event) {
         slide_.reset();
         return;
     }
+    // The second click of a double click over a film as well, unless it is held until that window stands.
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left && scene_just_ended()) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': a click that comes too soon after a film", screens_.back()->name());
+        scene_press_ = scene_end_;
+        holding_ = false;
+        kept_.reset();
+        slide_.reset();
+        return;
+    }
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
     if (e.type == InputEvent::Type::mouse_down) {
         const auto pressed = e.button == MouseButton::left ? button_at(pointer_) : std::nullopt;
@@ -669,6 +709,10 @@ void ScreenStack::pass_on(const InputEvent& event) {
     const Screen* const top = screens_.back().get();
     const bool typing = e.type == InputEvent::Type::key_down && top->takes_text();
     apply(screens_.back()->handle(e));
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left && scene_press_ && !finished() &&
+        waits_everywhere()) {
+        scene_end_ = scene_press_;  // this press has ended the film or scene
+    }
     // Remake: the wheel has moved what lies under a resting pointer.
     if (e.type == InputEvent::Type::mouse_wheel && !original() && !finished() && phase_ == Phase::none &&
         screens_.back().get() == top) {
@@ -1137,6 +1181,10 @@ bool ScreenStack::message_open() const {
                                [](const HeldButton& b) { return b.field.contains(kFarOff); });
 }
 
+bool ScreenStack::scene_just_ended() const {
+    return original() && scene_end_ && ticks_ - *scene_end_ < kSceneEndTicks && waits_everywhere();
+}
+
 void ScreenStack::take_scene_press() {
     if (!down_[static_cast<std::size_t>(MouseButton::left)]) {
         scene_press_.reset();  // let go during a fade
@@ -1147,6 +1195,10 @@ void ScreenStack::take_scene_press() {
     OPENMOO2_LOG_DEBUG("ui", "screen '{}': the button held since the scene before counts here",
                        screens_.back()->name());
     scene_press_.reset();
+    hold_here();
+}
+
+void ScreenStack::hold_here() {
     slide_ = screens_.back()->in_frame(pointer_);
     slide_screen_ = screens_.back().get();
     held_from_ = pointer_;
@@ -1355,15 +1407,16 @@ void ScreenStack::tick() {
         return;
     }
     walk_on();
-    give_kept_keys();
     if (finished() || phase_ != Phase::none) {
         return;
     }
     take_scene_press();
     tell_fresh();
+    const std::uint64_t window = window_;
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
         tick_under_box();
         apply(screens_.back()->tick());
+        give_kept_key(window);
         return;
     }
     // Animation speed: the top screen gets animation_speed_ / 100 clock steps per tick (at most 8, so a very high
@@ -1379,6 +1432,7 @@ void ScreenStack::tick() {
             break;
         }
     }
+    give_kept_key(window);
 }
 
 // Draws from the lowest visible screen upwards.
@@ -1532,7 +1586,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     if (!clicking_ && ignores_click(p)) {
         return ClickSound::none;
     }
-    if (scene_press_ && original() && waits_everywhere()) {
+    if (scene_just_ended() || (scene_press_ && original() && waits_everywhere())) {
         return ClickSound::none;  // its release does nothing
     }
     // Beside a live box the screen below gets the click (button_at).
@@ -1545,7 +1599,8 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
 }
 
 ClickSound ScreenStack::key_sound(const InputEvent& event) const {
-    if (screens_.empty() || phase_ != Phase::none || !original() || keys_wait() || screens_.back()->takes_text()) {
+    if (screens_.empty() || phase_ != Phase::none || !original() || (!giving_key_ && key_waits()) ||
+        screens_.back()->takes_text()) {
         return ClickSound::none;
     }
     const Screen::KeyUse use = screens_.back()->original_key_use(event);

@@ -826,6 +826,7 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    [[nodiscard]] bool only_works() const override { return true; }
     // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
         if (!worker_) {  // the turn is over, its map could not be shown: the next try follows when the notice is read

@@ -98,7 +98,7 @@ public:
     void next_key_counts() noexcept { counts_ = true; }
     // Called with the pixel of the picture a key is about to click (its sound).
     void on_mark_press(std::function<void(render::Point)> told) { mark_press_ = std::move(told); }
-    // Classic: told of a key that was pressed while the left button was held, right before it counts (key_sound).
+    // Classic: told of a key that had to wait, right before it counts (key_sound).
     void on_kept_key(std::function<void(const InputEvent&)> told) { kept_key_ = std::move(told); }
     // Whether the player goes by keys now, and the marked place of the top screen in that screen's coordinates.
     [[nodiscard]] bool by_keys() const noexcept { return by_keys_; }
@@ -322,14 +322,23 @@ private:
     std::optional<std::int64_t> scene_press_{};
     static constexpr std::int64_t kSceneEndTicks = 20;
     void take_scene_press();
-    // Classic: a key pressed while the left button is held waits until it is let go; the click comes first, then the
-    // keys in their order, each for the window that is open then (seen in the original 2026-12-29, #2473). It
-    // keeps ten (docs/re/input-fields.md, #1504; not counted with the button held).
+    // The tick of the press that ended the last film or scene. Another press before the window stands counts only when
+    // it is held until then: a quick double click leaves the next window alone (seen 2026-12-30, #2437).
+    std::optional<std::int64_t> scene_end_{};
+    [[nodiscard]] bool scene_just_ended() const;
+    void hold_here();  // the button held now counts in the top window, where it is let go
+    // Classic: a key waits while the left button is held over a field; the click comes first, then the keys in their
+    // order, one a tick, each for the window that has stood for a tick then (seen in the original 2026-12-29 and 30,
+    // #2473). It keeps ten (docs/re/input-fields.md, #1504; not counted with the button held).
     std::vector<InputEvent> kept_keys_{};
     static constexpr std::size_t kKeptKeys = 10;
     std::function<void(const InputEvent&)> kept_key_{};
-    [[nodiscard]] bool keys_wait() const noexcept;
-    void give_kept_keys();
+    bool giving_key_ = false;                   // kept_key_ is being told
+    [[nodiscard]] bool keys_held_back() const;  // nothing takes a key now
+    [[nodiscard]] bool key_waits() const;       // a key pressed now comes later: those before it wait, too
+    [[nodiscard]] bool field_under_pointer() const;
+    void give_kept_key(std::uint64_t stood);  // the next one, when the window with this number is still on top
+    void pass_key(const InputEvent& event);
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
     const Screen* right_from_ =

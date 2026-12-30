@@ -267,6 +267,32 @@ TEST_CASE("landing scene: marking letters of the star's name ends when another w
     CHECK(prompt->state().name == "xSol");
 }
 
+TEST_CASE("landing scene: the box over it knows the mode", "[ui][landing][classic][clicks]") {
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        int after = 0;
+        stack.push(std::make_unique<LandingScreen>(
+            art_with_frames(73), LandingTexts{},
+            [] {
+                return Transition::push(
+                    std::make_unique<NoticeBoxScreen>(std::make_shared<NoticeBoxArt>(), nullptr, "text"));
+            },
+            [&after] {
+                ++after;
+                return Transition::replace(std::make_unique<Closing>());
+            }));
+        test::mouse_part(stack, test::MouseType::mouse_down, {320, 240});
+        test::mouse_part(stack, test::MouseType::mouse_up, {320, 240});
+        CHECK(after == 0);
+        // A notice closes with the right button in Classic only.
+        test::mouse_part(stack, test::MouseType::mouse_down, {320, 240}, MouseButton::right);
+        test::mouse_part(stack, test::MouseType::mouse_up, {320, 240}, MouseButton::right);
+        CHECK(after == (classic ? 1 : 0));
+    }
+}
+
 // Read in the original's code, not looked at (docs/re/input-fields.md, #2437).
 TEST_CASE("landing scene: Classic ends it when the button is let go", "[ui][landing][classic][clicks]") {
     for (const auto button : {MouseButton::left, MouseButton::right}) {
