@@ -120,6 +120,21 @@ TEST_CASE("own sounds: what the game cannot play has its reason", "[formats][own
     // Too long, too short.
     CHECK_FALSE(fault_of(test::wav({.rate = 8000, .bits = 8, .seconds = 15.0})));
     CHECK(fault_of(test::wav({.rate = 8000, .bits = 8, .seconds = 15.1})) == SoundFault::too_long);
+    const auto says = [](double seconds, bool music) {
+        const auto shape = shape_of(test::wav({.rate = 8000, .bits = 8, .seconds = seconds}), music);
+        REQUIRE_FALSE(shape);
+        return std::pair{shape.error().en, shape.error().de};
+    };
+    using Said = std::pair<std::string, std::string>;
+    // Rounded it would be the limit itself, as if the file were within it (#2475).
+    CHECK(says(15.1, false) == Said{"the sound is longer than 15 seconds, more is not allowed here",
+                                    "der Ton ist länger als 15 Sekunden, mehr ist hier nicht erlaubt"});
+    CHECK(says(600.25, true) == Said{"the sound is longer than 600 seconds, more is not allowed here",
+                                     "der Ton ist länger als 600 Sekunden, mehr ist hier nicht erlaubt"});
+    CHECK(says(16.0, false) == Said{"the sound lasts 16 seconds, at most 15 are allowed here",
+                                    "der Ton dauert 16 Sekunden, erlaubt sind hier höchstens 15"});
+    CHECK(says(600.5, true) == Said{"the sound lasts 601 seconds, at most 600 are allowed here",
+                                    "der Ton dauert 601 Sekunden, erlaubt sind hier höchstens 600"});
     CHECK_FALSE(fault_of(test::wav({.rate = 8000, .bits = 8, .seconds = 15.1}), true));
     CHECK(fault_of(test::wav({.rate = 8000, .bits = 8, .seconds = 601.0}), true) == SoundFault::too_long);
     CHECK(fault_of(test::wav({.seconds = 0.9}), true) == SoundFault::too_short);
