@@ -667,6 +667,11 @@ bool Comforts::chooses_a_save() const {
 
 // Saves what closing the window here would save (write_auto_save), into a file of its own; or says why not.
 void Comforts::quick_save() {
+    if (session_.door) {
+        const std::string why = saved_elsewhere_text(session_);  // in the session's language already
+        message("the game is at another computer", why, why);
+        return;
+    }
     if (!session_.in_game) {
         message("no game to save", "There is no game to save", "Es gibt kein Spiel, das man speichern kann");
         return;

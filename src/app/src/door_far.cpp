@@ -378,6 +378,7 @@ std::string sit_down_far(Session& session) {
     session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
     session.viewer = person;
     session.game_mode = save::SidecarMode::modern;
+    session.in_game = true;  // the menus and the settings speak of this game
     session.sidecar = std::move(copy->beside);
     session.sidecar->mode = save::SidecarMode::modern;
     restore_empire_records(session);  // the computer that decides notes them

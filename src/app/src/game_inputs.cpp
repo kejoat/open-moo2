@@ -460,7 +460,7 @@ void tell_no_map(Session& session, std::string_view error, bool ran, bool turn_b
     } else {
         text += german ? ". Schließe diese Meldung, um es noch einmal zu versuchen." : ". Close this box to try again.";
         // Only where closing the window writes this very game.
-        if (ran && session.in_game && !campaign_forbids_saving(session)) {
+        if (ran && session.in_game && !session.door && !campaign_forbids_saving(session)) {
             text += german ? " Du kannst auch das Programmfenster schließen: Dabei wird dein Spiel gespeichert."
                            : " You can also close the window of the program: your game is saved then.";
         }

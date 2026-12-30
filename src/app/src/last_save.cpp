@@ -46,8 +46,9 @@ void LastSave::game_is_whole() {
     if (!save_) {
         return;
     }
-    // The end of a game that could not be shown is held (#1146): the game stays open, and closing saves it, too.
-    if (!session_.in_game || (session_.game_end && !session_.windows_held) || !session_.save) {
+    // The end of a game that could not be shown is held (#1146): the game stays open, and closing saves it, too. A game
+    // that another computer calculates is saved there.
+    if (!session_.in_game || session_.door || (session_.game_end && !session_.windows_held) || !session_.save) {
         whole_ = {};
         return;
     }
