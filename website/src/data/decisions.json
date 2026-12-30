@@ -2,6 +2,30 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q157",
+			"when": "later",
+			"issue": 2506,
+			"title": "While a turn is calculated: where shall the subtle line of text stand?",
+			"asked": "2026-12-30",
+			"about": "The box \"Calculating the turn ...\" goes away, as you wished. The pointer becomes the clock, and a subtle line of text says what goes on. You named two places for it. It appears only when a turn takes longer than half a second, as the box did. While a turn is calculated nothing can be clicked today, so the pointer stays the clock everywhere. The top place is being built now; the other one is a very small change.",
+			"pictures": [
+				{ "title": "Your screen's shape, German", "note": "The line is drawn over a capture of the running program, in the letters of the map.", "images": [
+					{ "file": "q157-1.webp", "label": "A: top, under GAME", "alt": "The star map with a line of text under GAME", "width": 1280, "height": 540 },
+					{ "file": "q157-2.webp", "label": "B: bottom, above ZOOM", "alt": "The star map with a line of text above ZOOM", "width": 1280, "height": 540 }
+				] },
+				{ "title": "The smallest window, German", "note": "The same line at 640x480.", "images": [
+					{ "file": "q157-3.webp", "label": "A: top", "alt": "The small star map with the line at the top", "width": 640, "height": 480 },
+					{ "file": "q157-4.webp", "label": "B: bottom", "alt": "The small star map with the line at the bottom", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "Top, under GAME", "means": "The line stands centred under the GAME button. Star names rarely reach up there." },
+				{ "key": "B", "name": "Bottom, above ZOOM", "means": "The line stands centred above the ZOOM button. In a small window the longer German line can come close to the name of a star." }
+			],
+			"recommend": "A",
+			"why": "It is free of star names in every window size, and the eye finds it near GAME."
+		},
+		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
