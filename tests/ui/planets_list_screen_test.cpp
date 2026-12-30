@@ -954,6 +954,35 @@ TEST_CASE("planets list: every planet and button with keys alone in the Remake (
     }
 }
 
+// The orange word of the chosen SEND button keeps its colour while its plate is lit; a dark word is lit as before.
+TEST_CASE("planets list: the light leaves the word of the chosen SEND button (#2545)", "[ui][planets][mark]") {
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    const auto plate = std::make_shared<const render::Sprite>(render::Sprite{.size = {156, 23}});
+    const auto word = std::make_shared<const render::Sprite>(render::Sprite{.size = {156, 23}});
+    art->colony_button.fill(plate);
+    art->outpost_button.fill(plate);
+    art->colony_word = word;
+    art->outpost_word = word;
+    for (const auto& [colony, outpost] : {std::pair{true, false}, {false, true}, {true, true}, {false, false}}) {
+        CAPTURE(colony, outpost);
+        sim::PlanetsListView view = crowd(5);
+        view.colony_ship = colony;
+        view.outpost_ship = outpost;
+        const ui::PlanetsListScreen screen(view, art);
+        const ui::MarkFields fields = screen.mark_fields();
+        REQUIRE(fields.parts.size() == (colony || outpost ? 1 : 0));
+        if (fields.parts.empty()) {
+            continue;
+        }
+        const ui::LitPart& part = fields.parts.front();
+        const render::Point at = colony ? ui::kPlanetColonyButtonAt : ui::kPlanetOutpostButtonAt;
+        CHECK(part.area == render::Rect{at.x, at.y, 156, 23});
+        CHECK(fields.places.at(part.place) == part.area);
+        CHECK(part.keeps == word);
+        CHECK_FALSE(part.only);
+    }
+}
+
 TEST_CASE("lost press: planets list (#1507)", "[ui][lost-press]") {
     lost_press::check<ui::PlanetsListScreen>([] {
         return std::make_unique<ui::PlanetsListScreen>(crowd(40), std::make_shared<const ui::PlanetsListArt>());

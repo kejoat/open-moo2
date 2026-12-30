@@ -113,6 +113,8 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 - **A colour that is chosen by its look stays:** round a banner its recess lights up, the banner keeps its colours (`MarkFields::parts`). Of an
   option of a new game the picture and the plate light up, not the ground between them; of a planet only the planet (`LitPart::only`). A strong colour that cannot get
   brighter (full red, full blue) gets paler.
+- **The orange word of a chosen SEND button** (planets list) keeps its colour, the plate round it is lit as every other one (`MarkFields::parts`, #2545): both lit
+  would be equally bright.
 - **RETURN and CODEX of the information screen** are grey plates in a green window: the plate alone is lit up to its edges, in the light of metal, its word stays dark (`LitPart::light`, `LitPart::plate`, #2517).
 - **A line that pulses under the pointer** (ship design) stands at its brightest under the mark, else its dark steps could not be read on the lit ground.
 - **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia with its own parts, search, notes, list of keys, tiles

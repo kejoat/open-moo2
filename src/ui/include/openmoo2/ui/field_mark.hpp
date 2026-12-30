@@ -30,7 +30,7 @@ struct LitPart {
     std::size_t place = 0;  // its number in MarkFields::places
     render::Rect area{};
     // A picture in the area that keeps its colours, for its colour is what the player chooses: the ground round it
-    // lights up instead, twice as strong.
+    // lights up instead, twice as strong (times `strong`).
     std::shared_ptr<const render::Sprite> keeps{};
     render::Point keeps_at{};
     double strong = 1;                 // times the light: more for a small thing on black ground (a star)
