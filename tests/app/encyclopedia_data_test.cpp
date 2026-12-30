@@ -39,6 +39,7 @@
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/stop_picture.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
@@ -987,6 +988,45 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         REQUIRE(opened->turning_frame());
         CHECK(std::abs(static_cast<int>(*opened->turning_frame()) + 15 - frame) <= 1);
     }
+    // The trial of #2499: every still picture is as large as the turning one and inside its place.
+    std::set<int> similar;
+    std::set<int> seen_in_trial;
+    std::chrono::steady_clock::duration laying{};
+    std::chrono::steady_clock::duration fading{};
+    for (const ui::BookPage& page : (*book)->pages) {
+        if (page.turns == 0 || still.contains(page.turns) || !seen_in_trial.insert(page.turns).second) {
+            continue;
+        }
+        CAPTURE(page.turns);
+        auto picture = ui::load_turning_picture(*session.assets, page.turns);
+        REQUIRE(picture);
+        REQUIRE(page.palette);
+        const auto start = std::chrono::steady_clock::now();
+        ui::StopPicture trial(*picture, ui::to_pixels(*page.picture), *page.palette, 2);
+        const auto laid = std::chrono::steady_clock::now();
+        const auto& half = trial.fade(trial.nearest(), ui::StopPicture::kFadeTicks / 2);
+        fading += std::chrono::steady_clock::now() - laid;
+        laying += laid - start;
+        CHECK(half.palette.colours.size() <= 64);
+        const auto dots = [](const ui::PixelImage& image) {
+            return static_cast<double>(
+                std::ranges::count_if(image.pixels, [](std::int16_t v) { return v != ui::PixelImage::kClear; }));
+        };
+        const double part = dots(trial.still().image) / (4 * dots((*picture)->frames.at(trial.nearest())));
+        CHECK(part > 0.3);
+        CHECK(part < 1.15);
+        if (trial.similar()) {
+            similar.insert(page.turns);
+            CHECK(part > 0.8);
+        }
+    }
+    CHECK(seen_in_trial.size() == 172);
+    CHECK(similar.size() > 80);
+    CHECK(similar.size() < 105);
+    WARN("trial: " << similar.size() << " with a similar view; microseconds: laying a still picture "
+                   << std::chrono::duration_cast<std::chrono::microseconds>(laying).count() / 172
+                   << ", a step of the change "
+                   << std::chrono::duration_cast<std::chrono::microseconds>(fading).count() / 172);
     // The same page again and again, as while its picture turns: nothing is laid out anew.
     screen.open((*book)->in_area(ui::BookArea::technologies).front());
     screen.draw(surface);

@@ -961,6 +961,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
                 return (*picture)->turns ? std::move(*picture) : nullptr;
             },
             [&session] { return session.options.animations && !session.comforts.book_still; });
+        window.set_trial([&session] { return session.comforts.book_stop_still; });
         // Its button is the setting itself, so the choice stays for all pages and for the next start.
         window.set_motion_switch(
             {.there = [&session] { return session.options.animations && session.remember_comforts != nullptr; },
