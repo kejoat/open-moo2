@@ -534,7 +534,8 @@ TEST_CASE("campaign talks: the answers of all maps have at most 100000 condition
         any += std::string{i == 0 ? "" : ", "} + R"({ "is": "flag", "variable": "met" })";
     }
     any = "{ \"any\": [" + any + "] }";
-    const std::string needs = "\"needs\": { \"all\": [" + any + ", " + any + ", " + any + "] }, ";
+    const std::string needs =
+        "\"needs\": { \"all\": [" + any + ", " + any + ", " + any + "] }, \"needs_text\": \"title\", ";
     constexpr std::size_t kEach = 1 + 3 * 17;  // each group and each part counts
     const Campaign c = read(shared_scenes(20, 30, 1, needs));
     CHECK(answer_conditions(c).together == 20 * 30 * kEach);
@@ -591,6 +592,7 @@ TEST_CASE("campaign talks: a scene may name every place and every empire a map c
     json = with(std::move(json), "\"nodes\": [", R"("scenes": [{ "id": "all", "talk": [{ "text": "word" }] }],
 "nodes": [)");
     json = with(std::move(json), kMessage, R"({ "do": "scene", "scene": "all" })");
+    json = with(std::move(json), "\"size\": 0", "\"size\": 3");  // the smallest galaxy has no room for so many empires
     json = with(std::move(json), "[\"en\", \"de\"]", "[\"en\"]");
     PackageFiles files = test::small_files(json);
     files.files[1].second = with(files.files[1].second, "{ \"title\"", "{ \"word\": \"" + words + "\", \"title\"");
