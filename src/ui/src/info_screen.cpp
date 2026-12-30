@@ -632,7 +632,7 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
 }
 
 // The buttons and the lines of the page.
-bool InfoScreen::field_at(render::Point at) const {
+bool InfoScreen::has_field_at(render::Point at) const {
     const MarkFields fields = mark_fields();
     return std::ranges::any_of(fields.places, [at](const render::Rect& r) { return r.contains(at); });
 }
