@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/save/save.hpp"
 
 namespace openmoo2::app {
@@ -19,10 +20,15 @@ constexpr auto kWaiting = static_cast<std::size_t>(ui::PointerShape::waiting);
 
 std::optional<std::size_t> played_race(const Session& session) {
     constexpr std::size_t kRaceByte = 0x25;  // of a player's record: the race of its picture
-    if (!session.in_game || !session.save || session.viewer >= session.save->players.size()) {
+    if (!session.in_game || !session.save) {
         return std::nullopt;
     }
-    const auto& raw = session.save->players[session.viewer].raw;
+    // Of several people the one the open window is for; `viewer` is who ended the turn last.
+    const std::size_t who = human_at_computer(session).value_or(session.viewer);
+    if (who >= session.save->players.size()) {
+        return std::nullopt;
+    }
+    const auto& raw = session.save->players[who].raw;
     return raw.size() > kRaceByte ? std::optional<std::size_t>{raw[kRaceByte]} : std::nullopt;
 }
 
@@ -136,12 +142,27 @@ render::PointerFilmPtr PointerLook::original(const Wanted& wanted) {
     if (wanted.surface == nullptr || wanted.surface->pointer_images() == nullptr) {
         return nullptr;
     }
-    Made of{wanted.surface->pointer_images(), wanted.surface->rgb_palette(), wanted.number, wanted.hot};
+    // A battle's clock changes its four pictures 18 times a second: they are one film, which the window plays.
+    constexpr int kClock = 15, kClockPictures = 4;
+    constexpr Ms kClockPicture{55};
+    const bool clock = wanted.battle && wanted.number >= kClock && wanted.number < kClock + kClockPictures;
+    Made of{wanted.surface->pointer_images(), wanted.surface->rgb_palette(), clock ? kClock : wanted.number, wanted.hot,
+            clock};
     if (!(of == made_of_)) {
         made_ = ui::original_pointer_film(*of.images, of.palette, of.number, of.hot);
+        if (clock && made_) {
+            auto all = std::make_shared<render::PointerFilm>(*made_);
+            all->each = kClockPicture;
+            for (int number = kClock + 1; number < kClock + kClockPictures; ++number) {
+                if (const auto next = ui::original_pointer_film(*of.images, of.palette, number, of.hot)) {
+                    all->pictures.push_back(next->pictures.front());
+                }
+            }
+            made_ = std::move(all);
+        }
         made_of_ = std::move(of);
     }
-    return made_;
+    return made_ && !wanted.moves ? still(made_) : made_;
 }
 
 }  // namespace openmoo2::app

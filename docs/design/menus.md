@@ -300,7 +300,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 13 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
 |  | 14 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-13 rows, 2 headings.
+14 rows, 2 headings.
 
 ### Interface
 
