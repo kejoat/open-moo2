@@ -340,9 +340,11 @@ have no list: they are about one map and tell its worst mistake.
   comma, because their spreadsheet programs expect that; reading takes both, and a tab. The editor opens no window for files: it says where the table lies, and reads it from the same place.
 - **Out and in again changes no letter.** Every cell stands between quotation marks. A text that a spreadsheet program would run (it begins with `=`, `+`, `-` or `@`) gets an apostrophe in front, and reading takes exactly that one off.
 - **The file comes from a stranger.** Refused as a whole, with a sentence: more than 8 MB, not UTF-8, a quotation mark that is never closed, no column `key`, a column twice, more lines than a campaign may have texts. A single line is left out and told with its number: a text the
-  campaign does not have, one that is there twice, one that is too long or has a sign no text may have, a star whose name does not fit. Nothing else of the campaign can be changed by it.
-- **The first language stays as it is,** also when the file has other words there. How many of the translations belong to words that have changed since is said. An empty cell changes nothing.
-- **What somebody has put into the file is not lost:** before it is written over, a copy is kept beside it, unless this program has written or read it just so.
+  campaign does not have, one that is there twice, one that is too long or has a sign no text may have, a star whose name does not fit, and a line with more columns than the first one (a separator in a text without quotation marks: a piece of it would be lost or taken for the other language). Nothing else of the campaign can be changed by it.
+- **The first language stays as it is,** also when the file has other words there. How many of the translations belong to words that have changed since is said, and how many took the place of another translation, which may be the newer one; Undo brings those back. An empty cell changes nothing.
+- **Texts of a script** are named in no part of the campaign, and only the script knows them. When a campaign has one, all other texts of its first language stand at the end of the table as "script"; one that nobody uses any more is among them.
+- **Time for a letter:** the game's reader looks at the whole campaign after every letter. It does so once; a second time only when a mistake has a line, to find the value it is about.
+- **What somebody has put into the file is not lost:** before it is written over, a copy is kept beside it, unless this program has written it just so. Reading it changes nothing about that: what was not taken, or was taken back, stands nowhere else.
 - **Not in it:** notes for translators, a mark at translations whose first language has changed later, a table with more than two languages, and the same for the command line.
 
 ## 4. Windows that were not drawn yet
