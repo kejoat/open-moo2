@@ -906,6 +906,17 @@ void test_crash_here(std::string_view place) noexcept {
     fail_uncaught(planned.place);  // this function is noexcept: nobody can catch it
 }
 
+void let_report_end(std::chrono::milliseconds most) noexcept {
+    const auto until = std::chrono::steady_clock::now() + most;
+    const std::uint64_t self = log::internal::os_thread_id();
+    for (std::uint64_t owner = g_report_owner.load(); owner != 0 && owner != self; owner = g_report_owner.load()) {
+        if (std::chrono::steady_clock::now() >= until) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+}
+
 bool install(const Options& options, std::string* error) {
     OPENMOO2_LOG_SCOPE("CrashInstall", "dir={}", log::path_str(options.report_dir));
     State& st = state();
