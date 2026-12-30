@@ -95,8 +95,9 @@ inline constexpr End kLastEnd = End::broken;
 
 inline constexpr std::uint8_t kWordVersion = 1;
 inline constexpr std::size_t kLargestProof = 1024;  // bytes of a packet before the proof is there
-inline constexpr Millis kProofTime = 5000;          // for each step of it ...
-inline constexpr Millis kWholeProofTime = 10000;    // ... and for all
+inline constexpr Millis kAnswerTime = 15000;        // the caller waits so long for the other program's greeting ...
+inline constexpr Millis kFirstTime = 5000;          // ... which waits so long for his first packet
+inline constexpr Millis kProofTime = 10000;         // for the whole proof, from the greeting on
 
 class ProvenConnection final : public openmoo2::net::Connection {
 public:
@@ -146,7 +147,6 @@ private:
     [[nodiscard]] Packet sealed(std::uint8_t kind, Data packet);
     [[nodiscard]] std::optional<Packet> opened(Data packet);
     void end(End why);
-    void begin_step(std::uint8_t kind);
 
     Line line_;
     Clock clock_;
@@ -155,8 +155,8 @@ private:
     bool calls_;
     bool found_ = true;  // the one who is called has something of that name
     Known known_{}, follows_{};
-    std::uint8_t due_ = 0;  // which packet of the proof comes next
-    Millis begun_ = 0, step_begun_ = 0;
+    std::uint8_t due_ = 0;                    // which packet of the proof comes next
+    Millis begun_ = 0;                        // with the greeting; before that the caller's line is still being made
     std::array<std::uint8_t, 32> session_{};  // half of it from each side
     Secret<Scalar> own_secret_{};
     Point own_{};

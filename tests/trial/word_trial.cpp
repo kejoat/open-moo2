@@ -380,7 +380,7 @@ TEST_CASE("strangers who say nothing keep nobody out") {
     SECTION("five seconds without a word") {
         silent.push_back(room.wire.connect(kPlace));
         room.look();
-        room.now += kProofTime + 1;
+        room.now += kFirstTime + 1;
         room.look();
         (void)silent[0]->receive();
         CHECK_FALSE(silent[0]->receive());
