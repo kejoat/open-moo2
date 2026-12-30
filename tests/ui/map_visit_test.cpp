@@ -17,6 +17,8 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/guide_places.hpp"
+#include "openmoo2/ui/tutorial_marks.hpp"
 
 using namespace openmoo2;
 
@@ -215,4 +217,28 @@ TEST_CASE("map visit: a resize during the look at a star outside the window ends
     m.screen->set_canvas({800, 600});
     CHECK_FALSE(m.screen->visiting());
     CHECK(m.camera == ui::MapCamera{});
+}
+
+TEST_CASE("map visit: with calm pictures the box of a step leaves the star's ring free, which stays on the map (#2463)",
+          "[ui][galaxy][visit][access]") {
+    const render::Size canvas = GENERATE(render::Size{640, 480}, render::Size{1280, 720});
+    Map m(canvas, true);
+    const auto asked = [&m] {
+        ui::GuideAnswer out;
+        m.screen->guide_place({.part = ui::GuidePart::star, .star = static_cast<int>(kStar)}, out);
+        REQUIRE(out.mark);
+        return out;
+    };
+    const auto area = ui::MapLayout::for_canvas(canvas).area();
+    const ui::GuideAnswer lively = asked();
+    CHECK(lively.rather.empty());
+    AccessSettings calm;
+    calm.calm = true;
+    ui::set_access_look(calm);
+    const ui::GuideAnswer still = asked();
+    ui::set_access_look({});
+    CHECK(still.mark->ring_in == render::Rect{area.x1, area.y1, area.x2 - area.x1 + 1, area.y2 - area.y1 + 1});
+    REQUIRE(still.rather.size() == 1);
+    CHECK(still.rather.front() == ui::star_ring_area(still.mark->place));
+    CHECK(still.keep == lively.keep);
 }

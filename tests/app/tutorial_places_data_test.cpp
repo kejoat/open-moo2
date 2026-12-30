@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
@@ -231,6 +232,62 @@ TEST_CASE("tutorial places: the home star is in the middle of its frame at every
             }
             CHECK(measured > 0);
         }
+    }
+}
+
+TEST_CASE(
+    "tutorial places: the ring of a star stays on the map, off the fleet's box and beside the words (#2463, needs "
+    "MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-ring"), 0, 40);
+        play.stack.set_canvas(size.canvas);
+        AccessSettings look;
+        look.calm = true;
+        ui::set_access_look(look);
+        int on_map = 0, beside_fleet = 0;
+        play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            if (!box.mark || !box.mark->ring_in) {
+                return;
+            }
+            const auto live = top.live_box();
+            CAPTURE(box.title, box.screen);
+            (live ? beside_fleet : on_map) += 1;
+            const render::Rect map = ui::tutorial_inside("galaxy-map", play.stack.picture_size());
+            CHECK(box.mark->ring_in == map);
+            CHECK(box.mark->ring_out.empty() == !live);
+            const ui::Surface bare = plain(play);
+            const ui::TutorialLayer& layer = play.guide->layer();
+            const render::Rect ring = ui::star_ring_area(box.mark->place);
+            int lit = 0, wrong = 0, hidden = 0;
+            for (std::int32_t y = ring.y; y < ring.y + ring.h; ++y) {
+                for (std::int32_t x = ring.x; x < ring.x + ring.w; ++x) {
+                    const render::Point at{x, y};
+                    if (!in_picture(bare, at)) {
+                        continue;
+                    }
+                    if (layer.covers(at)) {
+                        ++hidden;
+                        continue;
+                    }
+                    if (play.surface.pixels().at(at) == bare.pixels().at(at)) {
+                        continue;
+                    }
+                    const bool on_box = live && top.in_picture(live->box).contains(at);
+                    ++(map.contains(at) && !on_box ? lit : wrong);
+                }
+            }
+            CHECK(lit > 100);
+            CHECK(wrong == 0);
+            CHECK(hidden == 0);
+        });
+        ui::set_access_look({});
+        CHECK(on_map > 0);
+        CHECK(beside_fleet > 0);
     }
 }
 
