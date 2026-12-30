@@ -115,6 +115,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   brighter (full red, full blue) gets paler.
 - **The orange word of a chosen SEND button** (planets list) keeps its colour, the plate round it is lit as every other one (`MarkFields::parts`, #2545): both lit
   would be equally bright.
+- **The grey buttons of the encyclopedia and of the technology tree** have the light of metal, their windows a green one (#2546): green light colours a dark word.
 - **RETURN of the information screen** is a grey plate in a green window: the plate alone is lit up to its edges, in the light of metal, its word stays dark (`LitPart::light`, `LitPart::plate`, #2517).
 - **A line that pulses under the pointer** (ship design) stands at its brightest under the mark, else its dark steps could not be read on the lit ground.
 - **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia with its own parts, search, notes, list of keys, tiles

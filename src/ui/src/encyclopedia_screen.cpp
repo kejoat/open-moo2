@@ -1138,6 +1138,7 @@ MarkFields EncyclopediaScreen::mark_fields() const {
     }
     if (part_ == BookPart::buttons) {
         out.chosen = buttons_.rect(part_at_);
+        out.light = MarkLight::metal;  // grey plates with a dark word, which green light would colour (#2546)
         return out;
     }
     out.chosen = entry_rect(focus_);

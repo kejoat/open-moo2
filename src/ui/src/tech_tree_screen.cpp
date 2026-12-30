@@ -329,6 +329,8 @@ MarkFields TechTreeScreen::mark_fields() const {
     // < and > stay places at the end of the tree, where they do nothing: the mark must not jump away.
     out.begin_area();
     for (std::size_t b = 0; b < buttons_.count(); ++b) {
+        // Grey plates with a dark word, which the green light of the lines would colour (#2546).
+        out.parts.push_back({.place = out.places.size(), .area = buttons_.rect(b), .light = MarkLight::metal});
         if (b == kLeft || b == kRight) {
             out.add_step(buttons_.rect(b));
         } else {

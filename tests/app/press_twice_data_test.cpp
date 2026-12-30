@@ -1499,6 +1499,54 @@ TEST_CASE("mark light: the orange word of SEND COLONY SHIP stands out from its l
     }
 }
 
+TEST_CASE("mark light: the words on the encyclopedia's and the tree's buttons stay dark (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    const Files files = one_game(dir, reports, "openmoo2-mark-book");
+    // Tech tree and Close of the encyclopedia, then two buttons of the tree.
+    for (const auto& [way, window] :
+         {std::pair{"h^", "encyclopedia"}, {"h^(", "encyclopedia"}, {"h^=^", "tech-tree"}, {"h^=^(", "tech-tree"}}) {
+        World w(files, {.start = Start::map, .number = 0, .steps = steps_of(way)});
+        REQUIRE(w.stack.top()->name() == window);
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 540}}) {
+            w.stack.set_canvas(canvas);
+            w.run(kSettle);
+            formats::Vga6Palette colours{};
+            const render::Framebuffer8 plain = picture_of(w, false, &colours);
+            const render::Framebuffer8 lit = picture_of(w, true);
+            Bounds light;
+            int ink = 0;
+            int green = 0;
+            for (std::int32_t y = 0; y < plain.height(); ++y) {
+                for (std::int32_t x = 0; x < plain.width(); ++x) {
+                    if (plain.at({x, y}) == lit.at({x, y})) {
+                        continue;
+                    }
+                    light.add(render::Point{x, y});
+                    const formats::Vga6& was = colours.at(plain.at({x, y}));
+                    const formats::Vga6& is = colours.at(lit.at({x, y}));
+                    constexpr int kInk = 4, kGrey = 6;
+                    if (std::max({was.r, was.g, was.b}) <= kInk) {
+                        ++ink;
+                        green += is.g - std::max(is.r, is.b) > kGrey ? 1 : 0;
+                    }
+                }
+            }
+            const render::Rect button = light.rect();
+            INFO("way " << way << ", window " << window << ", canvas " << canvas.w << ", light " << words(button));
+            CHECK(button.w <= 130);
+            CHECK(button.w >= 30);
+            CHECK(button.h == 20);
+            CHECK(ink >= 20);
+            CHECK(green == 0);
+        }
+    }
+}
+
 TEST_CASE(
     "mark light: in every window it covers the painted button, with equal room on both sides (needs MOO2_LBX_DIR)",
     "[app][mark][data]") {
