@@ -241,6 +241,7 @@ private:
             }
         }
         words_there();
+        settle_names();
         settle_numbers();
         if (mod_->pictures > 0) {
             package::tell(out_.problems,
@@ -371,7 +372,24 @@ private:
                                        "noch nicht zeigen.",
                                        races));
         }
-        belongs_together(name, list);
+    }
+
+    // Once all languages are read: what one lacks comes from the default language.
+    void settle_names() {
+        const std::string& first = mod_->head.default_language;
+        std::set<std::string> told;
+        if (const auto list = mod_->names.find(first); list != mod_->names.end()) {
+            belongs_together(first, list->second, told);
+        }
+        for (const auto& [language, own] : mod_->names) {
+            if (language != first) {
+                NameList list = own;
+                if (const auto rest = mod_->names.find(first); rest != mod_->names.end()) {
+                    list.insert(rest->second.begin(), rest->second.end());
+                }
+                belongs_together(language, list, told);
+            }
+        }
     }
 
     // `kind` null: not even that is right.
@@ -439,12 +457,13 @@ private:
 
     // What brings a building or a part of a ship is a technology with a name of its own, mostly the same one. Whoever
     // renames only one of the two gets both on the screen. The word for several weapons takes the own name of one.
-    void belongs_together(const std::string& file, const NameList& list) {
+    // `told`: what a list before this one has said.
+    void belongs_together(const std::string& language, const NameList& list, std::set<std::string>& told) {
         constexpr std::size_t kNamed = 3;
         std::size_t count = 0;
         std::string some;
         const auto keeps = [&](const std::string& thing, const std::string& beside) {
-            if (++count <= kNamed) {
+            if (told.insert(std::format("{} {}", thing, beside)).second && ++count <= kNamed) {
                 some += std::format("{}{} ({})", some.empty() ? "" : ", ", thing, beside);
             }
         };
@@ -465,7 +484,7 @@ private:
             package::tell(
                 out_.problems,
                 {.warning = true,
-                 .file = file,
+                 .file = std::format("names/{}.json", language),
                  .text = {std::format("these keep the name of the game although the thing in brackets has an "
                                       "own one: {}{}",
                                       some, more),

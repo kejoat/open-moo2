@@ -137,6 +137,21 @@ TEST_CASE("mod names: a renamed part whose technology keeps its name is told", "
     CHECK(of_names(R"({"race:5": "Our Folk"})").mod->named_things().empty());
 }
 
+TEST_CASE("mod names: a second language only says what is different (#2490)", "[mods][names]") {
+    const RuleTable& weapons = *test::shipped_rules().numbers->find("design.weapon");
+    const std::string tech = "technology:" + std::to_string(weapons.at(3, 0));
+    const std::string both = "{\"" + tech + "\": \"Ray\", \"weapon:3\": \"Ray\"}";
+    // The technology has its name from the default language, so nothing keeps that of the game.
+    CHECK(of_names(both, R"({"weapon:3": "Strahl"})").problems.empty());
+    // What the default language has said is not said again, and what only the second one changes stands with its file.
+    const auto once = of_names(R"({"weapon:3": "Ray"})", R"({"weapon:3": "Strahl"})");
+    REQUIRE(once.problems.size() == 1);
+    CHECK(once.problems[0].file == "names/en.json");
+    const auto second = of_names("{}", R"({"weapon:3": "Strahl"})");
+    REQUIRE(second.problems.size() == 1);
+    CHECK(second.problems[0].file == "names/de.json");
+}
+
 TEST_CASE("mod names: the later mod names a thing, in the language of the data or its own", "[mods][names]") {
     const auto mod = [](const std::string& id, const std::string& en, const std::string& de) {
         auto files = mod_files(id, "");
