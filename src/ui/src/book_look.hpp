@@ -41,7 +41,6 @@ inline constexpr TextLook kDim = line({34, 34, 36}, {8, 8, 9});
 inline constexpr TextLook kFaint = line({29, 29, 31}, {8, 8, 9});  // what the empire never gets
 inline constexpr TextLook kValue = text({34, 50, 24}, {1, 14, 1});
 inline constexpr TextLook kText = text({41, 41, 43}, {13, 13, 15});
-inline constexpr formats::Vga6 kBand{1, 14, 1};      // behind the line under the pointer
 inline constexpr formats::Vga6 kAccent{34, 50, 24};  // below the open area
 
 inline constexpr TextLook kHeading = plain({52, 52, 55}, {20, 20, 22});  // a group of the list
@@ -49,10 +48,5 @@ inline constexpr TextLook kHeading = plain({52, 52, 55}, {20, 20, 22});  // a gr
 inline constexpr std::array<formats::Vga6, 5> kArrow{{{1, 14, 1}, {2, 28, 2}, {11, 32, 9}, {18, 36, 14}, {25, 42, 19}}};
 inline constexpr std::array<formats::Vga6, 7> kArrowOpen{
     {{2, 28, 2}, {11, 32, 9}, {18, 36, 14}, {18, 36, 14}, {25, 42, 19}, {34, 50, 24}, {46, 57, 34}}};
-
-// The light behind the line under the pointer; draw it before the letters.
-inline void draw_glow(NativePainter& painter, const render::Rect& place) {
-    painter.surface().pixels().fill_rect(place, painter.colour(kBand));
-}
 
 }  // namespace openmoo2::ui::book_look

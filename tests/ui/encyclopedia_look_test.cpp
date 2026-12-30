@@ -54,6 +54,13 @@ std::shared_ptr<ui::MetalArt> letter_art() {
     return art;
 }
 
+ui::BookPage page_named(const std::string& name, ui::BookState state = ui::BookState::general) {
+    ui::BookPage page;
+    page.name = page.key = name;
+    page.state = state;
+    return page;
+}
+
 ui::InputEvent pointer(ui::InputEvent::Type type, render::Point at) {
     ui::InputEvent e;
     e.type = type;
@@ -64,6 +71,12 @@ ui::InputEvent pointer(ui::InputEvent::Type type, render::Point at) {
 void point_at(ui::Screen& s, render::Point at) {
     s.handle(pointer(ui::InputEvent::Type::mouse_move, at));
 }
+void press(ui::Screen& s, ui::Key which) {
+    ui::InputEvent e;
+    e.key = which;
+    s.handle(e);
+}
+
 // How many pixels of a place have each colour; black ones do not count.
 std::map<int, int> colours_in(const ui::Surface& surface, const render::Rect& place) {
     std::map<int, int> out;
@@ -76,7 +89,119 @@ std::map<int, int> colours_in(const ui::Surface& surface, const render::Rect& pl
     }
     return out;
 }
+int all_of(const std::map<int, int>& colours) {
+    return std::accumulate(colours.begin(), colours.end(), 0, [](int sum, const auto& c) { return sum + c.second; });
+}
+
+// The names of an entry's line, without the arrow before them.
+render::Rect names_of(const ui::EncyclopediaScreen& s, std::size_t entry) {
+    const render::Rect whole = s.entry_rect(entry).value();
+    const std::int32_t left = s.layout().list.x - 1;
+    return {left, whole.y, whole.x + whole.w - left, whole.h};
+}
+
 }  // namespace
+
+TEST_CASE("encyclopedia: the line under the pointer is bright, and only that one (#2417)", "[ui][book]") {
+    constexpr render::Size kCanvas{1280, 540};
+    auto made = std::make_shared<ui::Book>();
+    made->pages = {page_named("Alpha"), page_named("Beta")};
+    made->pages[0].links.assign(3, ui::BookLink{.label = "Link", .page = 1});
+    ui::EncyclopediaScreen s(letter_art(), made, Language::english, 0);
+    ui::Surface surface;
+    s.set_canvas(kCanvas);
+    surface.set_size(kCanvas);
+    const auto bright = [&](const render::Rect& place) {
+        s.draw(surface);
+        return colours_in(surface, place).contains(kBright);
+    };
+    REQUIRE(s.entry_rect(1));
+    const render::Rect line = names_of(s, 1);
+    const render::Point on_line{line.x + 5, line.y + 4};
+    CHECK_FALSE(bright(line));
+    point_at(s, on_line);
+    CHECK(bright(line));
+    // The keys have their own light: the pointer's goes out, and the first movement brings it back (review of #2417).
+    press(s, ui::Key::tab);
+    CHECK_FALSE(bright(line));
+    point_at(s, {on_line.x + 1, on_line.y});
+    CHECK(bright(line));
+    // A button is held and the mouse goes over the list: letting go there presses no line, so none is lit.
+    s.handle(pointer(ui::InputEvent::Type::mouse_down, {s.layout().close.x + 5, s.layout().close.y + 5}));
+    point_at(s, on_line);
+    CHECK_FALSE(bright(line));
+    CHECK(s.handle(pointer(ui::InputEvent::Type::mouse_up, on_line)).kind == Kind::stay);
+    CHECK(bright(line));
+    // Another window lay over it: where the pointer is now is not known.
+    s.shown_again();
+    CHECK_FALSE(bright(line));
+    // A link and an area as well.
+    REQUIRE(s.link_rect(1));
+    for (const render::Rect& place : {*s.link_rect(1), s.layout().areas[3]}) {
+        CHECK_FALSE(bright(place));
+        point_at(s, {place.x + 5, place.y + 4});
+        CHECK(bright(place));
+    }
+    // Text, the empty part of the list and the title are nothing to click.
+    const auto lit_dots = [&] {
+        s.draw(surface);
+        return colours_in(surface, {0, 0, kCanvas.w, kCanvas.h}).at(kBright);
+    };
+    point_at(s, {kCanvas.w - 2, 2});
+    const int resting = lit_dots();
+    for (const render::Point at : {render::Point{s.layout().page.x + 5, s.layout().page.y + 30},
+                                   render::Point{s.layout().list.x + 5, s.layout().list.y + 40},
+                                   render::Point{s.layout().page.x + 5, s.layout().page.y + 4}}) {
+        point_at(s, at);
+        CHECK(lit_dots() == resting);
+    }
+}
+
+TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only, no edge and no band (#2627, #2628)",
+          "[ui][book]") {
+    using State = ui::BookState;
+    auto made = std::make_shared<ui::Book>();
+    made->pages = {page_named("T0"), page_named("T1", State::have), page_named("T2", State::reachable),
+                   page_named("T3")};
+    for (std::size_t i = 1; i < made->pages.size(); ++i) {
+        made->pages[0].links.push_back({"Link", i});
+    }
+    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+        CAPTURE(canvas.w);
+        ui::EncyclopediaScreen s(letter_art(), made, Language::english, 0);
+        ui::Surface surface;
+        s.set_canvas(canvas);
+        surface.set_size(canvas);
+        const auto seen = [&](render::Point at, const render::Rect& place) {
+            point_at(s, at);
+            s.draw(surface);
+            return colours_in(surface, place);
+        };
+        const render::Point elsewhere{canvas.w - 2, 2};
+        s.draw(surface);
+        // The two letters of a name are two pixels of the body and two of the shade. Nothing else is in the line.
+        const auto letters = [](int colour) { return std::map<int, int>{{kShade, 2}, {colour, 2}}; };
+        constexpr std::array<std::uint8_t, 4> kResting{kBright, kHas, kLacks, kPlain};  // the first page is open
+        for (std::size_t i = 0; i < kResting.size(); ++i) {
+            CAPTURE(i);
+            REQUIRE(s.entry_rect(i));
+            const render::Rect line = names_of(s, i);
+            CHECK(seen(elsewhere, line) == letters(kResting.at(i)));
+            CHECK(seen({line.x + 5, line.y + 5}, line) == letters(kBright));
+        }
+        // The same for a link, for the switch above the list and for an area.
+        REQUIRE(s.link_rect(0));
+        REQUIRE(s.mine_rect());
+        for (const render::Rect& place : {*s.link_rect(0), *s.mine_rect(), s.layout().areas[3]}) {
+            CAPTURE(place.x, place.y);
+            const auto resting = seen(elsewhere, place);
+            const auto pointed = seen({place.x + 5, place.y + 4}, place);
+            CHECK(all_of(resting) == all_of(pointed));
+            CHECK_FALSE(resting.contains(kBright));
+            CHECK(pointed.contains(kBright));
+        }
+    }
+}
 
 TEST_CASE("technology tree: the letters under the pointer have no green edge, their band stays (#2627)", "[ui][book]") {
     constexpr render::Size kCanvas{1280, 540};

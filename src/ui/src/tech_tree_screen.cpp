@@ -31,6 +31,7 @@ constexpr TextLook kMissing = look_of({18, 36, 14}, {0, 14, 0});
 // The line under the pointer: the brightest letters on a soft band, because known ones are as bright without it. Their
 // edge is dark: a bright one made the names hard to read (#2627).
 constexpr TextLook kPointed = kKnown;
+constexpr formats::Vga6 kBand{1, 14, 1};
 
 // The buttons that are asked for by their number; the order is that of button_places().
 constexpr std::size_t kLeft = 1;
@@ -454,7 +455,7 @@ void TechTreeScreen::draw(Surface& surface) {
             const bool held = buttons_.active() || scroll_.dragging() || scroll_.pressed_arrow();
             const bool glowing = !held && open_page_ && line.page && line_at(mouse_) == &line;
             if (glowing) {
-                book_look::draw_glow(painter, {x - 2, y - 1, layout_.column_width - 4, kTreeLine});
+                surface.pixels().fill_rect({x - 2, y - 1, layout_.column_width - 4, kTreeLine}, painter.colour(kBand));
             }
             if (!style.mark.empty()) {
                 painter.text(glowing ? kPointed : *style.look, {x + 2, y}, style.mark);
