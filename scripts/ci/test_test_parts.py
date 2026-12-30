@@ -103,21 +103,32 @@ class ProgramTest(unittest.TestCase):
 class WorkflowTest(unittest.TestCase):
     def test_ci_has_all_parts_or_one_job(self):
         text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        line = next(x for x in text.splitlines() if x.strip().startswith("include: ${{ fromJSON(vars.USE_SELF_HOSTED == 'true' && "))
-        own, github = (json.loads(x) for x in re.findall(r"'(\[.*?\])'", line))
-        presets = ["linux-clang-sanitize", "linux-gcc-release", "linux-gcc-debug"]
-        self.assertEqual(own, [{"preset": x} for x in presets])
-        self.assertEqual(github, [{"preset": presets[0], "part": k, "of": 3} for k in (1, 2, 3)] + [{"preset": x} for x in presets[1:]])
+        # one plain line: the owner's landing tool reads the presets from it
+        presets = re.search(r"\n        preset: \[([a-z, -]+)\]\n", text)[1].split(", ")
+        self.assertEqual(presets, ["linux-clang-sanitize", "linux-gcc-release", "linux-gcc-debug"])
+        line = next(x for x in text.splitlines() if x.startswith("        part: ${{ fromJSON(vars.USE_SELF_HOSTED == 'true' && "))
+        own, github = (json.loads(x) for x in re.findall(r"'(\[[0-9, ]+\])'", line))
+        left_out = [(preset, int(part)) for preset, part in re.findall(r"\n          - \{ preset: ([a-z-]+), part: (\d) \}", text)]
+        jobs = [[(x, k) for x in presets for k in parts if (x, k) not in left_out] for parts in (own, github)]
+        self.assertEqual(jobs[0], [(x, 0) for x in presets])
+        self.assertEqual(jobs[1], [(presets[0], 1), (presets[0], 2), (presets[0], 3), (presets[1], 1), (presets[2], 1)])
+
+    def test_no_job_of_ci_is_skipped_on_our_own_machine(self):
+        # A run with a skipped job is no proof for a second one (step dup): the comparison says "one job" there instead.
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("\n    name: linux-parts (every test once)\n    needs: [changes, linux]\n"
+                      "    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}\n", text)
 
     def test_the_verdict_of_ci_needs_the_comparison(self):
         text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("\n    needs: [changes, guard, tests, format, linux, linux-parts, windows]\n", text)
 
     def test_both_workflows_choose_record_and_compare(self):
-        for name in ("ci.yml", "build-branch.yml"):
+        for name, choice in (("ci.yml", "env.PART && format('-I {0},,3 --output-junit {1}/ran.xml', env.PART, runner.temp)"),
+                             ("build-branch.yml", "format('-I {0},,{1} --output-junit {2}/ran.xml', matrix.part, matrix.of, runner.temp)")):
             text = (WORKFLOWS / name).read_text(encoding="utf-8")
             with self.subTest(workflow=name):
-                self.assertIn("format('-I {0},,{1} --output-junit {2}/ran.xml', matrix.part, matrix.of, runner.temp)", text)
+                self.assertIn(choice, text)
                 self.assertEqual(len(re.findall(r"test_parts\.py\"? record ", text)), 1)
                 self.assertEqual(len(re.findall(r"test_parts\.py\"? compare ", text)), 1)
 
