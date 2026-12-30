@@ -112,12 +112,7 @@ const editor::TextRow* TextsScreen::row() const {
 
 // "The gate: page 2"; what belongs to no station only says what it is.
 std::string TextsScreen::station_of(const editor::TextRow& row) const {
-    const editor::ChartStation* station = work().chart().find(row.station);
-    const std::string where = said(row.where);
-    if (station != nullptr) {
-        return std::format("{}: {}", station->title.empty() ? station->id : station->title, where);
-    }
-    return std::format("{}: {}", say({"Campaign", "Kampagne"}), where);
+    return std::format("{}: {}", row.title.empty() ? say({"Campaign", "Kampagne"}) : row.title, said(row.where));
 }
 
 // ---- places ---------------------------------------------------------------------------------------------------------
@@ -525,16 +520,43 @@ void TextsScreen::other_language() {
     }
 }
 
-void TextsScreen::write_table() {
-    constexpr std::size_t kMostPath = 110;  // letters; the end of a long one says more
+Transition TextsScreen::write_table() {
+    constexpr std::size_t kMostPath = 60;  // letters; the end of a long one says more
     const auto file = desk_->work->write_table(table().other, german());
     if (!file) {
         tell(openmoo2::shortened(said(file.error()), 160), 3);
-        return;
+        return Transition::stay();
     }
+    const std::string path = path_to_text(*file);
     tell(std::format("{} {}", say({"The table is here:", "Die Tabelle liegt hier:"}),
-                     openmoo2::shortened(path_to_text(*file), kMostPath)),
+                     openmoo2::shortened(path, kMostPath)),
          4);
+    if (!art_ || !art_->metal || !art_->metal->help) {
+        return Transition::stay();
+    }
+    // All of the path, which has no room in the line at the bottom: a new line behind a folder where one is full.
+    constexpr std::size_t kLine = 44;
+    std::string lines;
+    std::size_t length = 0;
+    for (std::size_t from = 0; from < path.size();) {
+        const std::size_t cut = path.find_first_of("/\\", from);
+        const std::string part = path.substr(from, cut == std::string::npos ? cut : cut + 1 - from);
+        if (length > 0 && length + letters(part) > kLine) {
+            lines += '\n';
+            length = 0;
+        }
+        lines += part;
+        length += letters(part);
+        from += part.size();
+    }
+    return Transition::push(std::make_unique<HelpBoxScreen>(
+        art_->metal->help, say({"The table is written", "Die Tabelle ist geschrieben"}),
+        std::format(
+            "{}\n{}\n\n{}", say({"It lies here:", "Sie liegt hier:"}), lines,
+            say({"Every spreadsheet program opens it. Put the finished one back in the same place, saved as CSV "
+                 "UTF-8, and press READ TABLE.",
+                 "Jede Tabellenkalkulation öffnet sie. Lege die fertige wieder an denselben Platz, gespeichert "
+                 "als CSV UTF-8, und drücke EINLESEN."}))));
 }
 
 Transition TextsScreen::take_table() {
@@ -625,8 +647,7 @@ Transition TextsScreen::press(int id) {
             other_language();
             return Transition::stay();
         case kWrite:
-            write_table();
-            return Transition::stay();
+            return write_table();
         case kTake:
             return take_table();
         case kTakeIt:
@@ -971,9 +992,9 @@ std::optional<std::pair<std::string, std::string>> TextsScreen::help_of(int id) 
              kWrite,
              {"Write the table", "Tabelle schreiben"},
              {"Writes all texts into a file that every spreadsheet program opens, for somebody who translates outside "
-              "of the game. The line at the bottom says where it lies.",
+              "of the game. A small box says where it lies.",
               "Schreibt alle Texte in eine Datei, die jede Tabellenkalkulation öffnet, für jemanden, der außerhalb des "
-              "Spiels übersetzt. Die Zeile unten sagt, wo sie liegt."}},
+              "Spiels übersetzt. Ein kleines Fenster sagt, wo sie liegt."}},
         Help{kTake,
              kTake,
              {"Read the table", "Tabelle einlesen"},
