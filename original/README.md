@@ -1944,6 +1944,9 @@ For a player:
 
 *verified* = seen in the running original; *read* = read in the program only.
 
+- **Clicks and keys** (#2437, #2473, *verified* on every window looked at): a click counts when the button is let go, for the field under the pointer then; only ships of a fleet are marked at the press. While the button is held on a
+  field keys wait; the click counts first, then the keys in their order, each in the window open then ([`docs/re/input-fields.md`](../docs/re/input-fields.md)). A film ends at the press, and a button held on longer than about a third of a
+  second clicks in the window behind it.
 - **After a turn the map behind the windows is not quite the new one** (#1780, *verified*, seven turns of played games): owners of stars and foreign fleets are noted near the end of the turn's
   calculation, before contacts and research, and again only when the last window has closed. So an empire met in this turn, the reach of a new scanner and the view of a leader who knows the galaxy show on the free map only
   ([`docs/re/galaxy-map.md`](../docs/re/galaxy-map.md)).
@@ -1961,6 +1964,7 @@ For a player:
 
 For a player:
 
+- Pressed the wrong star, planet or colonist? Move away and let go (*verified*). Click a film away with a short click, or you press HIRE in the window behind it (*verified*).
 - Point at the line of the largest ship on the build screen before you click a colony, outpost or transport ship: afterwards that line builds a second one of those (*verified*, Tactical Combat off).
 - BUY pays for the first item of the list, whatever line you point at (*verified*).
 - "No room" in a full build list hides every other reason; take one item out to learn whether a yard is missing, too (*verified*).
