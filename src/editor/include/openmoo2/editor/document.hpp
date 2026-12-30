@@ -62,6 +62,11 @@ struct Finding {
 // Why a campaign is not opened, as the one problem that is told.
 [[nodiscard]] campaign::Problem cannot_open(std::string en, std::string de);
 
+// A sentence for the author in both languages.
+struct Words {
+    std::string en{}, de{};
+};
+
 using ChangeResult = Expected<std::monostate, std::string>;  // the error: why nothing was changed
 
 class Document {

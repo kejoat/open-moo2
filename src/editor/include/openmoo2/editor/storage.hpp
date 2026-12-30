@@ -18,11 +18,6 @@
 
 namespace openmoo2::editor {
 
-// A sentence for the lamp "saved" and for messages.
-struct Words {
-    std::string en{}, de{};
-};
-
 struct SaveResult {
     enum class State : std::uint8_t {
         saved,    // the folder holds the document; `files` = those that were written or taken away

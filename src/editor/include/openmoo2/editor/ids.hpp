@@ -40,7 +40,8 @@ using Ids = std::set<std::string, std::less<>>;
 // name, "" = made from both. Refused, with
 // the reason: an id that is not there, a new one that is taken or none, and when the game would find a mistake in the
 // campaign that it had not before (a text that another map shows, too).
-[[nodiscard]] ChangeResult rename_id(Document& document, IdKind kind, std::string_view station, std::string_view from,
-                                     std::string_view to, std::string step = {});
+[[nodiscard]] Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::string_view station,
+                                                        std::string_view from, std::string_view to,
+                                                        std::string step = {});
 
 }  // namespace openmoo2::editor

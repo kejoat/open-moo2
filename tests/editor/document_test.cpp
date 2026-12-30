@@ -435,7 +435,7 @@ TEST_CASE("editor ids: renamed everywhere, the game finds no new mistake", "[edi
             for (const std::string& id : ids_of(d, kind, map)) {
                 INFO(map << " " << id);
                 const auto there = rename_id(d, kind, map, id, "quite_another");
-                INFO((there ? "" : there.error()));
+                INFO((there ? "" : there.error().en));
                 REQUIRE(there);
                 CHECK(ids_of(d, kind, map).contains("quite_another"));
                 REQUIRE(d.undo());
@@ -473,8 +473,10 @@ TEST_CASE("editor ids: an empire that speaks in a scene of two maps keeps its na
     const std::size_t steps = two.steps();
     const auto refused = rename_id(two, IdKind::empire, "first", "rival", "enemy");
     REQUIRE_FALSE(refused);
-    CHECK(refused.error() ==
+    CHECK(refused.error().en ==
           "rival speaks in the scene offer, which second shows, too: make a scene of its own for one of them first");
+    CHECK(refused.error().de ==
+          "rival spricht in der Szene offer, die auch second zeigt: Mach zuerst für eine der Karten eine eigene Szene");
     CHECK(two.steps() == steps);
     CHECK(rename_id(two, IdKind::empire, "first", "third", "fourth"));  // who says nothing there
 
@@ -516,7 +518,8 @@ TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks somethi
                                 set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
     const auto shared = rename_id(d, IdKind::place, "first", "door", "gate");
     REQUIRE_FALSE(shared);
-    CHECK(shared.error().find("names something that is not there") != std::string::npos);
+    CHECK(shared.error().en.find("names something that is not there") != std::string::npos);
+    CHECK(shared.error().de.find("nennt etwas, das es nicht gibt") != std::string::npos);
     CHECK(d.steps() == 2);
 }
 
@@ -568,7 +571,8 @@ TEST_CASE("editor ids: what a new name breaks is seen behind any number of other
                                 set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
     const auto shared = rename_id(d, IdKind::place, "first", "gate", "door");
     REQUIRE_FALSE(shared);
-    CHECK(shared.error().find("names something that is not there") != std::string::npos);
+    CHECK(shared.error().en.find("names something that is not there") != std::string::npos);
+    CHECK(shared.error().de.find("nennt etwas, das es nicht gibt") != std::string::npos);
     CHECK(rename_id(d, IdKind::goal, "first", "hold", "keep"));  // this one breaks nothing
 }
 
