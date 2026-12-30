@@ -654,15 +654,6 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 for (std::size_t f = 0; f < values.size(); ++f) {
                     INFO(page.facts[f].label << " " << page.facts[f].value);
                     CHECK(cut_well(values[f], page.facts[f].value));
-                    // Without a mark of the data at least three letters go to the next line (#2601).
-                    for (std::size_t k = 1; k < values[f].size(); ++k) {
-                        const std::string& line = values[f][k];
-                        const bool divided =
-                            values[f][k - 1].ends_with('-') && page.facts[f].value.find('-') == std::string::npos;
-                        INFO(values[f][k - 1] << " " << line);
-                        CHECK((!divided || page.facts[f].value.find('\b') != std::string::npos ||
-                               std::min(line.find(' '), line.size()) >= 3));
-                    }
                 }
                 // The search knows the undivided word, whatever marks the data's name has.
                 CHECK(std::ranges::all_of(page.key, [](char c) { return static_cast<unsigned char>(c) >= 0x20; }));
@@ -1297,4 +1288,60 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     WARN("microseconds: reading a picture " << micros(loading, apps.size()) << " (some twice), drawing the window "
                                             << micros(drawing, (*book)->pages.size()) << ", again while it turns "
                                             << micros(turning, kAgain));
+}
+
+// In the smallest window the turning picture leaves long German words little room (#2601). The divided lines go into
+// a file of OPENMOO2_PICTURES_DIR, for reading them.
+TEST_CASE("encyclopedia: beside a turning picture words are divided well (needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.comforts.book_hide = BookHide::nothing;
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        std::ofstream list;
+        if (!folder.empty()) {
+            list.open(content::from_utf8(folder) /
+                      (language == Language::german ? "divided-de.txt" : "divided-en.txt"));
+        }
+        auto window = app::open_encyclopedia(session, 1);
+        REQUIRE(window);
+        auto* const screen = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+        REQUIRE(screen != nullptr);
+        ui::Surface surface;
+        std::size_t turning = 0;
+        for (std::size_t i = 0; i < screen->book().pages.size(); ++i) {
+            const ui::BookPage& page = screen->book().pages[i];
+            screen->open(i);
+            screen->draw(surface);
+            turning += screen->turning_frame() ? 1U : 0U;
+            const auto facts = screen->fact_lines();
+            REQUIRE(facts.size() == page.facts.size());
+            for (std::size_t f = 0; f < facts.size(); ++f) {
+                const std::string& value = page.facts[f].value;
+                CHECK(cut_well(facts[f], value));
+                for (std::size_t k = 1; k < facts[f].size(); ++k) {
+                    const std::string& before = facts[f][k - 1];
+                    const std::string& after = facts[f][k];
+                    if (!before.ends_with('-') || value.find(before) != std::string::npos) {
+                        continue;  // not divided, or at a hyphen of its own
+                    }
+                    list << before << after << "\n";
+                    INFO(before << " / " << after);
+                    // At least three letters below, and no linking s at their beginning.
+                    CHECK((value.find('\b') != std::string::npos || std::min(after.find(' '), after.size()) >= 3));
+                    CHECK_FALSE((before.ends_with("ung-") && after.starts_with('s')));
+                }
+            }
+        }
+        CHECK(turning > 100);
+    }
 }
