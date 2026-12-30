@@ -37,8 +37,6 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q141-1.webp | The 13 sets: All sets, for question Q141 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-29 |
-| decisions/q147-1.webp | One of the 39 buildings: A: six moments of one round of the original's animation; the first four are the disturbed part, for question Q147 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q147-2.webp | One of the 39 buildings: B: the still picture of today, for question Q147 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q148-1.webp | The step with "Calm pictures" on: A: with the steady ring, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q148-2.webp | The step with "Calm pictures" on: B: only the brackets, as today, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q149-1.webp | The menu of the Information screen at 640x480: Left as it will be in batch 162, right with the sixth line, for question Q149 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
