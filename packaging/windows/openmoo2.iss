@@ -65,7 +65,24 @@ CreateUninstallRegKey=not WizardIsTaskSelected('portable')
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
+; Inno Setup's own texts with ours in their place (#2607, #2608)
+[Messages]
+en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nOpenMOO2 is a free, open-source remake of the space strategy game Master of Orion II: Battle at Antares (1996).%n%nIt contains nothing of the original game: you need your own copy. When you start OpenMOO2 the first time, it finds an installed copy by itself or asks for the folder or the disc image, and imports it. Your copy is only read.
+de.WelcomeLabel2=[name/ver] wird jetzt auf diesem Computer installiert.%n%nOpenMOO2 ist eine freie Open-Source-Neuumsetzung des Weltraum-Strategiespiels Master of Orion II: Battle at Antares (1996).%n%nEs enthält nichts vom Originalspiel: Du brauchst deine eigene Kopie. Beim ersten Start findet OpenMOO2 eine installierte Kopie selbst oder fragt nach dem Ordner oder dem Disc-Abbild und importiert sie. Deine Kopie wird nur gelesen.
+en.ConfirmUninstall=Do you want to remove %1?%n%nOnly the program is removed. Your saves, your settings and the imported game stay on this computer; at the end you read in which folders.
+de.ConfirmUninstall=Möchtest du %1 entfernen?%n%nEntfernt wird nur das Programm. Deine Spielstände, deine Einstellungen und das importierte Spiel bleiben auf diesem Computer; am Ende steht, in welchen Ordnern.
+en.UninstalledAll=%1 was removed from this computer.
+de.UninstalledAll=%1 wurde von diesem Computer entfernt.
+
 [CustomMessages]
+en.KeptFiles=These files of yours stay on this computer:%n%n%1%n%nA new installation finds them again. If you do not want them any more, delete them by hand.
+de.KeptFiles=Diese Dateien von dir bleiben auf diesem Computer:%n%n%1%n%nEine neue Installation findet sie wieder. Wenn du sie nicht mehr brauchst, lösche sie selbst.
+en.KeptUserFolder=the imported game, saves, mods, own files, and settings where they are kept there
+de.KeptUserFolder=das importierte Spiel, Spielstände, Mods, eigene Dateien, und Einstellungen, wo sie dort liegen
+en.KeptEveryUser=everybody who has played on this computer has such a folder of their own
+de.KeptEveryUser=jeder, der auf diesem Computer gespielt hat, hat so einen eigenen Ordner
+en.KeptBeside=settings and logs
+de.KeptBeside=Einstellungen und Protokolle
 en.PortableTask=Portable mode: keep saves, settings and the imported game in the program folder (for a USB stick; choose a folder you can write to)
 de.PortableTask=Portabler Modus: Spielstände, Einstellungen und das importierte Spiel im Programmordner (für einen USB-Stick; einen beschreibbaren Ordner wählen)
 en.DesktopTask=Create desktop shortcuts (OpenMOO2 and OpenMOO2 Classic)
@@ -76,8 +93,6 @@ en.PortableNotWritable=Portable mode needs a folder you can write to without adm
 de.PortableNotWritable=Der portable Modus braucht einen Ordner, in den ohne Administratorrechte geschrieben werden kann, z. B. auf einem USB-Stick oder im Benutzerordner. Bitte zurückgehen und einen anderen Ordner wählen.
 en.PortableOverInstalled=OpenMOO2 is already installed in this folder. In portable mode it would no longer find your saves, your settings and the imported game. Please go back and choose another folder for the portable copy.
 de.PortableOverInstalled=In diesem Ordner ist OpenMOO2 bereits installiert. Im portablen Modus würde es die Spielstände, die Einstellungen und das importierte Spiel nicht mehr finden. Bitte zurückgehen und für die portable Kopie einen anderen Ordner wählen.
-en.WelcomeText=OpenMOO2 is a free, open-source remake of the space strategy game Master of Orion II: Battle at Antares (1996). It runs in a window or full screen on today's Windows, in the original 640x480 picture (Classic) or with modern comforts (Remake).%n%nOpenMOO2 contains nothing of the original game. It plays with your own copy: when you start it the first time, it finds an installed copy by itself or asks for the folder or the disc image, checks it and imports it. Your copy is only read.
-de.WelcomeText=OpenMOO2 ist eine freie Open-Source-Neuumsetzung des Weltraum-Strategiespiels Master of Orion II: Battle at Antares (1996). Es läuft im Fenster oder als Vollbild auf aktuellem Windows, im originalen 640x480-Bild (Classic) oder mit modernen Annehmlichkeiten (Remake).%n%nOpenMOO2 enthält nichts vom Originalspiel. Es spielt mit der eigenen Kopie: Beim ersten Start findet es eine installierte Kopie selbst oder fragt nach dem Ordner oder dem Disc-Abbild, prüft sie und importiert sie. Die Kopie wird nur gelesen.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopTask}"; Flags: unchecked
@@ -198,4 +213,37 @@ begin
     SuppressibleMsgBox(CustomMessage(Problem), mbError, MB_OK, IDOK);
     Result := False;
   end;
+end;
+
+// One more folder in the list of what stays, with the words for what is in it.
+procedure AddKept(var Kept: String; Folder, Words: String);
+begin
+  if Kept <> '' then
+    Kept := Kept + #13#10#13#10;
+  Kept := Kept + Folder + #13#10 + '(' + CustomMessage(Words) + ')';
+end;
+
+// The uninstaller deletes nothing of the player's, so it says what stays and where (#2607). Only what is really there;
+// an unattended removal shows nothing.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Folder, Kept: String;
+begin
+  if (CurUninstallStep <> usPostUninstall) or UninstallSilent then
+    Exit;
+  Kept := '';
+  Folder := ExpandConstant('{userappdata}\OpenMOO2');
+  if DirExists(Folder) then
+    AddKept(Kept, Folder, 'KeptUserFolder');
+  Folder := ExpandConstant('{app}');
+  // An installed copy to which somebody has added portable.txt keeps everything here (see KeepPortable).
+  if DirExists(Folder + '\userdata') then
+    AddKept(Kept, Folder + '\userdata', 'KeptUserFolder');
+  if FileExists(Folder + '\openmoo2.ini') or DirExists(Folder + '\logs') then
+    AddKept(Kept, Folder, 'KeptBeside');
+  // The folder above is that of the account that removes the program, which may be another one than the player's.
+  if IsAdminInstallMode then
+    AddKept(Kept, '%APPDATA%\OpenMOO2', 'KeptEveryUser');
+  if Kept <> '' then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('KeptFiles'), [Kept]), mbInformation, MB_OK, IDOK);
 end;

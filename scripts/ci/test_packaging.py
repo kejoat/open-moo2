@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import zipfile
 from pathlib import Path
@@ -21,6 +22,8 @@ import contents  # noqa: E402
 import first_start  # noqa: E402
 import library_source  # noqa: E402
 
+# Texts of Inno Setup that have ours in their place
+OWN_WORDS = ("WelcomeLabel2", "ConfirmUninstall", "UninstalledAll")
 ISS = (ROOT / "packaging/windows/openmoo2.iss").read_text(encoding="utf-8-sig")
 # Build number of the Windows 10 versions a document may name as the oldest one (Microsoft's release list)
 WINDOWS_BUILDS = {"1809": 17763, "1903": 18362, "1909": 18363, "2004": 19041}
@@ -64,6 +67,31 @@ class SetupScriptTest(unittest.TestCase):
         self.assertEqual(en, de)
         used = set(re.findall(r"\{cm:(\w+)\}", ISS)) | set(re.findall(r"Problem := '(\w+)'", ISS))
         self.assertLessEqual(used, en)
+        # A text of ours that nothing uses is one that nobody reads (#2608).
+        code = ISS[ISS.index("[Code]"):]
+        self.assertEqual(set(), {name for name in en - used if f"'{name}'" not in code and name not in OWN_WORDS})
+
+    def test_own_words_in_the_place_of_inno_setups(self):
+        words = {(lang, name): text for lang, name, text in re.findall(r"^(en|de)\.(\w+)=(.*)$", ISS, re.M) if name in OWN_WORDS}
+        self.assertEqual(set(words), {(lang, name) for lang in ("en", "de") for name in OWN_WORDS})
+        messages = ISS[ISS.index("\n[Messages]\n"):ISS.index("\n[CustomMessages]\n")]
+        for (lang, name), text in words.items():
+            self.assertIn(f"\n{lang}.{name}={text}\n", messages)
+        # The first page says what the program needs, and has room for about 15 lines of 48 letters.
+        for lang, copy in (("en", "your own copy"), ("de", "deine eigene Kopie")):
+            text = words[lang, "WelcomeLabel2"]
+            self.assertIn(copy, text)
+            lines = sum(len(textwrap.wrap(part, 48)) or 1 for part in text.replace("[name/ver]", "OpenMOO2 10.10.10").split("%n"))
+            self.assertLessEqual(lines, 15, lang)
+
+    def test_the_uninstaller_says_what_stays_and_deletes_nothing_of_it(self):
+        code = ISS[ISS.index("procedure CurUninstallStepChanged("):]
+        code = code[:code.index("\nend;")]
+        self.assertIn("or UninstallSilent then\n    Exit;", code)
+        for place in ("{userappdata}\\OpenMOO2", "{app}", "\\userdata", "openmoo2.ini", "logs", "IsAdminInstallMode"):
+            self.assertIn(place, code)
+        self.assertIsNone(re.search(r"\b(DelTree|DeleteFile|RemoveDir)\b", code))
+        self.assertNotIn("[UninstallDelete]", ISS)
 
     def test_update_clears_every_rule_folder(self):
         for folder in (ROOT / "data/rules").iterdir():
