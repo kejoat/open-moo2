@@ -46,5 +46,9 @@ inline constexpr TextLook kHeadingLit = plain({60, 60, 62}, {20, 20, 22});  // t
 // The arrow from a group to its entry, each in one colour (#2629): under the pointer, and at the open page.
 inline constexpr formats::Vga6 kArrow{25, 42, 19};
 inline constexpr formats::Vga6 kArrowOpen{46, 57, 34};
+// The lines of the room behind the pictures (#2632), from a line's faint edge to its middle.
+inline constexpr formats::Vga6 kRoomFaint{0, 5, 0};
+inline constexpr formats::Vga6 kRoomSoft{1, 14, 1};
+inline constexpr formats::Vga6 kRoomLine{0, 19, 0};
 
 }  // namespace openmoo2::ui::book_look

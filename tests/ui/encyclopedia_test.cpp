@@ -1265,8 +1265,9 @@ TEST_CASE("encyclopedia: a wide picture begins below a long name in the smallest
         }
         return std::int32_t{-1};
     };
-    CHECK(top_of_picture(10) == 0);
-    CHECK(top_of_picture(40) == 2 * ui::kBookLine);
+    constexpr std::int32_t kAbove = 139 - 100 - 11;  // the room is higher than this picture, which stands on its floor
+    CHECK(top_of_picture(10) == kAbove);
+    CHECK(top_of_picture(40) == kAbove + 2 * ui::kBookLine);
 }
 
 TEST_CASE("encyclopedia: only what you have, by mouse and by keys, whatever is hidden (#2415)", "[ui][book][mark]") {
