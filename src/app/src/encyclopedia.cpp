@@ -961,6 +961,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
                 return (*picture)->turns ? std::move(*picture) : nullptr;
             },
             [&session] { return session.options.animations && !session.comforts.book_still; });
+        // Its button is the setting itself, so the choice stays for all pages and for the next start.
+        window.set_motion_switch(
+            {.there = [&session] { return session.options.animations && session.remember_comforts != nullptr; },
+             .press =
+                 [&session] {
+                     ComfortFeatures comforts = session.comforts;
+                     comforts.book_still = !comforts.book_still;
+                     session.remember_comforts(comforts);
+                 }});
     };
     auto tree = [&session, now, dress, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.

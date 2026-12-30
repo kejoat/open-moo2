@@ -43,6 +43,7 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/editor_keys.hpp"
+#include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -266,6 +267,11 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
+    }
+    if (const auto* book = dynamic_cast<const ui::EncyclopediaScreen*>(top)) {
+        const auto button = book->motion_rect();
+        return button && button->contains(at) ? ui::book_motion_tooltip(book->moving(), session_.language)
+                                              : std::string{};
     }
     if (const auto* replay = dynamic_cast<const ReplayScreen*>(top)) {
         return replay->tooltip(at, settings_.keys);

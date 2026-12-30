@@ -31,6 +31,8 @@ constexpr std::int32_t kLeastSide = 200;
 constexpr std::int32_t kLeastText = 270;
 constexpr std::int32_t kSidePercent = 36;     // of what the list leaves
 constexpr std::int32_t kMostPicture = 2;      // times its size
+constexpr render::Size kMotion{15, 13};       // the button beside a turning picture
+constexpr std::int32_t kMotionRoom = 19;      // what it takes of the picture's room
 constexpr std::int32_t kListEdge = 6;         // from the left edge of the field to the search
 constexpr std::int32_t kListIndent = 21;      // the names of the list behind the arrow
 constexpr std::int32_t kLinkIndent = 14;      // of a link behind its sign
@@ -436,20 +438,24 @@ bool EncyclopediaScreen::pictures_move() const {
     return turning_source_ && !access_look().calm && (!moves_ || moves_());
 }
 
-// The player has switched the motion on or off since the last look.
+// The player has switched the motion on or off since the last look: the picture is held where it is, or goes on.
 void EncyclopediaScreen::look_at_motion() {
     if (moving_ != pictures_move()) {
-        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the pictures {}", moving_ ? "stand still now" : "may turn now");
-        find_turning();
+        moving_ = !moving_;
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the pictures {}", moving_ ? "turn now" : "are held now");
     }
 }
 
-// Only the open page has its frames in memory; it begins with the first one.
+// Only the open page has its frames in memory. It begins with the one that is nearest to the view of the still picture.
+// What a page shows while the pictures are held is decided here (Q155): the turning one, so that nothing jumps. Without
+// it (`turning_` null while `moving_` is false, asked again by look_at_motion) it would be the still picture.
 void EncyclopediaScreen::find_turning() {
-    const int app = page_ ? book_->pages[*page_].turns : 0;
+    const BookPage* const page = page_ ? &book_->pages[*page_] : nullptr;
     moving_ = pictures_move();
-    turning_ = app > 0 && moving_ ? turning_source_(app) : nullptr;
-    step_ = 0;
+    turning_ = page != nullptr && page->turns > 0 && turning_source_ ? turning_source_(page->turns) : nullptr;
+    step_ = turning_ && page->picture && page->palette
+                ? nearest_frame(*turning_, to_pixels(*page->picture), *page->palette)
+                : 0;
     stale_ = true;
 }
 
@@ -460,12 +466,34 @@ std::optional<std::size_t> EncyclopediaScreen::turning_frame() const {
     return turning_->frame_at(step_);
 }
 
+bool EncyclopediaScreen::has_motion_switch() const {
+    return turning_ && motion_switch_.press && !access_look().calm && (!motion_switch_.there || motion_switch_.there());
+}
+
+// At the right edge of the third column, on the page left of the picture; it moves with the page as the picture does.
+std::optional<render::Rect> EncyclopediaScreen::motion_rect() const {
+    if (!has_motion_switch() || picture_.image.empty()) {
+        return std::nullopt;
+    }
+    const std::int32_t up = static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
+    const std::int32_t x = beside() ? layout_.side.x + layout_.side.w - kMotion.w : picture_.at.x - kMotionRoom;
+    const render::Rect out{x, picture_.at.y - up, kMotion.w, kMotion.h};
+    return out.y >= layout_.page.y ? std::optional{out} : std::nullopt;
+}
+
+void EncyclopediaScreen::press_motion() {
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the button {} the pictures", moving_ ? "holds" : "turns");
+    motion_switch_.press();
+    look_at_motion();
+}
+
 // Shows a page from its top and marks it in the list.
 void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
     find_links();
     find_turning();
-    if (part_ == BookPart::links || part_ == BookPart::mine) {  // gone, or scrolled out of sight
+    if (part_ == BookPart::links || part_ == BookPart::motion ||
+        part_ == BookPart::mine) {  // gone, or scrolled out of sight
         part_ = BookPart::list;
     }
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: page {}", page);
@@ -522,7 +550,7 @@ void EncyclopediaScreen::set_over_tree(std::shared_ptr<bool> close_all) {
 
 // Only the top screen ticks, so the flag reaches this window when the tree above has closed.
 Transition EncyclopediaScreen::tick() {
-    if (turning_ && !turning_->frames.empty() && clock_.tick()) {
+    if (moving_ && turning_ && !turning_->frames.empty() && clock_.tick()) {
         step_ = (step_ + 1) % turning_->round();
     }
     if (over_tree_ || !*closing_) {
@@ -554,13 +582,16 @@ Transition EncyclopediaScreen::back() {
 
 // The next part of the window that has something to press; the light begins at the chosen chapter, else at the first.
 void EncyclopediaScreen::next_part(bool back) {
-    constexpr int kParts = 5;
+    constexpr int kParts = 6;
     do {
         part_ = static_cast<BookPart>((static_cast<int>(part_) + (back ? kParts - 1 : 1)) % kParts);
-    } while ((part_ == BookPart::links && link_count() == 0) ||
+    } while ((part_ == BookPart::links && link_count() == 0) || (part_ == BookPart::motion && !has_motion_switch()) ||
              (part_ == BookPart::mine && (list_.empty() || !list_.front().mine)));
     if (part_ == BookPart::mine) {
         list_scroll_.show(0);
+    }
+    if (part_ == BookPart::motion) {
+        page_scroll_.scroll_to(0);  // the picture stands at the top
     }
     part_at_ = part_ == BookPart::chapters ? static_cast<std::size_t>(area_) : 0;
     while (part_ == BookPart::buttons && !buttons_.enabled(part_at_)) {
@@ -617,6 +648,13 @@ Transition EncyclopediaScreen::press_part() {
                 page_scroll_.show(*row);
             } else if (part_at_ < link_count()) {
                 open(links_[part_at_].page);
+            }
+            break;
+        case BookPart::motion:
+            if (motion_rect()) {
+                press_motion();
+            } else {
+                page_scroll_.scroll_to(0);
             }
             break;
         case BookPart::chapters:
@@ -850,6 +888,8 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     }
     if (const auto mine = mine_rect(); mine && mine->contains(e.pos)) {
         switch_mine();
+    } else if (const auto motion = motion_rect(); motion && motion->contains(e.pos)) {
+        press_motion();
     } else if (const auto area = area_at(e.pos)) {
         choose_area(*area);
     } else if (const auto row = list_row_at(e.pos)) {
@@ -866,9 +906,9 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
     if (buttons_.at(at)) {
         return ClickSound::button;
     }
-    const auto mine = mine_rect();
-    return area_at(at) || list_row_at(at) || link_at(at) || (mine && mine->contains(at)) ? ClickSound::field
-                                                                                         : ClickSound::none;
+    const auto in = [at](const std::optional<render::Rect>& place) { return place && place->contains(at); };
+    return area_at(at) || list_row_at(at) || link_at(at) || in(mine_rect()) || in(motion_rect()) ? ClickSound::field
+                                                                                                 : ClickSound::none;
 }
 
 // The picture on the page at its right edge, or in the third column in the middle and as large as the links leave room.
@@ -893,11 +933,13 @@ std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_
     }
     picture_.image = cropped(picture_.image, seen);
     const auto left = static_cast<std::int32_t>(layout_.page_rows) - static_cast<std::int32_t>(below);
-    while (picture_.factor < kMostPicture && seen.w * (picture_.factor + 1) <= layout_.side.w &&
+    const std::int32_t room = layout_.side.w - (turning_ ? kMotionRoom : 0);
+    while (picture_.factor < kMostPicture && seen.w * (picture_.factor + 1) <= room &&
            rows_of(seen.h * (picture_.factor + 1)) + 1 <= left) {
         ++picture_.factor;
     }
-    picture_.at = {layout_.side.x + (layout_.side.w - seen.w * picture_.factor) / 2, layout_.side.y};
+    const std::int32_t wide = seen.w * picture_.factor;  // in the middle, or as far to the left as the button needs
+    picture_.at = {layout_.side.x + std::min((layout_.side.w - wide) / 2, std::max(room - wide, 0)), layout_.side.y};
     return rows_of(seen.h * picture_.factor) + 1;
 }
 
@@ -933,9 +975,10 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
         }
     }
     std::int32_t under = layout_picture(p, links.size());  // rows the picture covers
+    const std::int32_t button = turning_ && !beside() ? kMotionRoom : 0;
     // On the page a wide picture gives way to a long name and begins below it.
     if (!beside() && !picture_.image.empty() &&
-        painter.line_width(kTitle, p.name) + kValueGap > picture_.at.x - layout_.page.x) {
+        painter.line_width(kTitle, p.name) + kValueGap > picture_.at.x - button - layout_.page.x) {
         constexpr std::int32_t kTitleRows = 2;
         picture_.at.y += kTitleRows * kBookLine;
         under += kTitleRows;
@@ -945,7 +988,7 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const std::int32_t room_beside =
         beside() || picture_.image.empty()
             ? width
-            : width - picture_.image.size.w + (turning_ ? 0 : visible_part(picture_.image).x) - kValueGap;
+            : width - picture_.image.size.w + (turning_ ? 0 : visible_part(picture_.image).x) - button - kValueGap;
     rows_.push_back({});
     for (const BookFact& fact : p.facts) {
         const std::int32_t room = room_beside - painter.line_width(book_look::kLabel, fact.label) - kValueGap;
@@ -1019,6 +1062,10 @@ MarkFields EncyclopediaScreen::mark_fields() const {
     out.light = MarkLight::green;
     if (part_ == BookPart::links) {
         out.chosen = link_rect(part_at_);
+        return out;
+    }
+    if (part_ == BookPart::motion) {
+        out.chosen = motion_rect();
         return out;
     }
     if (part_ == BookPart::chapters) {
@@ -1156,6 +1203,25 @@ void EncyclopediaScreen::draw_mine(NativePainter& painter, const render::Rect& l
     painter.text(look, {box.x + kBox + 5, line.y + 2}, kMine.in(language_));
 }
 
+// The button beside the picture with the usual signs: a square holds it, a triangle lets it go on.
+void EncyclopediaScreen::draw_motion(NativePainter& painter) const {
+    const auto place = motion_rect();
+    if (!place) {
+        return;
+    }
+    const bool glowing = place->contains(pointed());
+    const TextLook& look = glowing ? book_look::kGlowing : book_look::kEntry;
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(*place, painter.colour(look.body));
+    s.fill_rect({place->x + 1, place->y + 1, place->w - 2, place->h - 2},
+                glowing ? painter.colour(book_look::kBand) : std::uint8_t{0});
+    constexpr std::array<std::int32_t, 7> kTriangle{1, 3, 5, 7, 5, 3, 1};
+    for (std::size_t row = 0; row < kTriangle.size(); ++row) {
+        const std::int32_t wide = moving_ ? 7 : kTriangle[row];
+        s.fill_rect({place->x + 4, place->y + 3 + static_cast<std::int32_t>(row), wide, 1}, painter.colour(look.body));
+    }
+}
+
 // The headings and entries in sight, then the arrows to the entry under the pointer and to the open one.
 void EncyclopediaScreen::draw_list(NativePainter& painter) {
     const auto fitted = [&painter](const TextLook& look, std::string name, std::int32_t room) {
@@ -1274,6 +1340,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
     draw_picture(surface);
+    draw_motion(painter);
     const auto link = link_at(pointed());
     for (std::size_t v = 0; v < layout_.page_rows; ++v) {
         const std::size_t i = page_scroll_.first() + v;

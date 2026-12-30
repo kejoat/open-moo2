@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
 #include <set>
 
@@ -711,12 +712,31 @@ TEST_CASE("turning picture: cut to what is seen in any frame, its colours at the
     };
     CHECK_FALSE(changing(1));
     CHECK(changing(3));
+    // The nearest frame: the still picture shows a bar that falls to the right, twice as large and in other colours. Of
+    // three frames the second one does so, too.
+    const auto bar = [](std::int32_t size, bool falls, std::int16_t colour) {
+        ui::PixelImage image({size, size});
+        for (std::int32_t y = 0; y < size; ++y) {
+            for (std::int32_t x = 0; x < size; ++x) {
+                if (std::abs((falls ? x : size - 1 - x) - y) < size / 8) {
+                    image.set(x, y, colour);
+                }
+            }
+        }
+        return image;
+    };
+    ui::TurningPicture three;
+    three.palette = {.start = 192, .colours = {formats::Vga6{20, 20, 20}}};
+    three.frames = {bar(40, false, 192), bar(40, true, 192), bar(40, false, 192)};
+    CHECK(ui::nearest_frame(three, bar(80, true, 5), {.start = 5, .colours = {formats::Vga6{40, 30, 20}}}) == 1);
+    CHECK(ui::nearest_frame(three, bar(80, false, 5), {.start = 5, .colours = {formats::Vga6{40, 30, 20}}}) == 0);
+    CHECK(ui::nearest_frame(three, ui::PixelImage({8, 8}), {}) == 0);  // an empty one
     colours.colours.assign(65, {});
     CHECK_FALSE(ui::make_turning_picture(Frames{frame(300, 100, {149})}, colours));
 }
 
 TEST_CASE(
-    "encyclopedia: the open page's picture turns at the original's pace, still when animations are off or calm (#2471)",
+    "encyclopedia: the open page's picture turns at the original's pace, held when animations are off or calm (#2471)",
     "[ui][book]") {
     struct Back {
         ~Back() { ui::set_access_look({}, Language::english); }
@@ -757,27 +777,136 @@ TEST_CASE(
         s.tick();
     }
     CHECK(s.turning_frame() == 2 * 29 - 36);  // on the way back
-    // Without motion the page shows its still picture, at once and also while the window is open.
+    // Without motion the same frame stays, whatever time goes by, and it goes on from there: no jump (#2499).
+    const auto held = [&s] {
+        const auto pixels = shown_pixels(s, {640, 480});
+        for (int tick = 0; tick < 60; ++tick) {
+            s.tick();
+        }
+        return pixels == shown_pixels(s, {640, 480}) && s.turning_frame() == 2 * 29 - 36;
+    };
     moves = false;
-    CHECK(shown_pixels(s, {640, 480}) == 100 * 100);
-    CHECK_FALSE(s.turning_frame());
-    moves = true;
-    CHECK(shown_pixels(s, {640, 480}) == 1);
-    CHECK(s.turning_frame() == 0);  // begins anew
+    CHECK(held());
     ui::set_access_look({.calm = true}, Language::english);
-    CHECK(shown_pixels(s, {640, 480}) == 100 * 100);
-    CHECK_FALSE(s.turning_frame());
-    s.open(1);  // nothing is read for a picture that stands still
-    s.open(0);
-    CHECK(asked == std::vector<int>{12, 12});
+    CHECK(held());
+    moves = true;
+    CHECK(held());  // still calm
     ui::set_access_look({}, Language::english);
-    CHECK(shown_pixels(s, {640, 480}) == 1);
+    CHECK(shown_pixels(s, {640, 480}) == 2 * 29 - 36 + 1);
+    for (int tick = 0; tick < 4; ++tick) {
+        s.tick();
+    }
+    CHECK(s.turning_frame() == 2 * 29 - 37);
     // Another page without one: nothing turns there; back again it begins anew.
     s.open(1);
     CHECK_FALSE(s.turning_frame());
     s.open(0);
     CHECK(s.turning_frame() == 0);
-    CHECK(asked == std::vector<int>{12, 12, 12, 12});
+    CHECK(asked == std::vector<int>{12, 12});
+}
+
+TEST_CASE("encyclopedia: a button beside the turning picture holds it and lets it go on, by mouse and keys (#2499)",
+          "[ui][book][mark]") {
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    using Part = ui::EncyclopediaScreen::BookPart;
+    const auto book_of_two = std::make_shared<ui::Book>(*pictured(1));
+    book_of_two->pages[0].turns = 12;
+    const auto art = plain_art();
+    for (std::uint8_t grey = 0; grey < 64; ++grey) {  // the colour search passes over the highest red a palette has
+        art->palette[std::size_t{100} + grey] = {grey, grey, grey};
+    }
+    art->palette[210] = {25, 42, 19};  // the button's lines
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {1138, 480}, {1280, 540}, {1280, 720}}) {
+        CAPTURE(canvas.w, canvas.h);
+        bool moves = true;
+        bool there = true;
+        int pressed = 0;
+        ui::EncyclopediaScreen s(art, book_of_two, Language::english, 0);
+        s.set_turning(
+            [](int) {
+                auto turning = std::make_shared<ui::TurningPicture>();
+                turning->frames.assign(15, ui::PixelImage({208, 100}, kPictureColour));  // as wide as the widest
+                return std::shared_ptr<const ui::TurningPicture>{std::move(turning)};
+            },
+            [&moves] { return moves; });
+        ui::Surface surface;
+        const auto look = [&] {
+            s.set_canvas(canvas);
+            surface.set_size(canvas);
+            s.draw(surface);
+        };
+        look();
+        CHECK_FALSE(s.motion_rect());  // nobody has given it anything to do
+        s.set_motion_switch({.there = [&there] { return there; },
+                             .press =
+                                 [&] {
+                                     moves = !moves;
+                                     ++pressed;
+                                 }});
+        look();
+        REQUIRE(s.motion_rect());
+        const render::Rect place = *s.motion_rect();
+        // The picture leaves its place free.
+        std::size_t covered = 0;
+        for (std::int32_t y = place.y; y < place.y + place.h; ++y) {
+            for (std::int32_t x = place.x; x < place.x + place.w; ++x) {
+                covered += surface.pixels().at({x, y}) == kPictureColour ? std::size_t{1} : std::size_t{0};
+            }
+        }
+        CHECK(covered == 0);
+        CHECK(place.x + place.w <= canvas.w);
+        const auto sign = [&] {  // the pixels in the button that are lit
+            std::size_t out = 0;
+            for (std::int32_t y = place.y + 1; y < place.y + place.h - 1; ++y) {
+                for (std::int32_t x = place.x + 1; x < place.x + place.w - 1; ++x) {
+                    out += surface.pixels().at({x, y}) == 210 ? std::size_t{1} : std::size_t{0};
+                }
+            }
+            return out;
+        };
+        CHECK(sign() == 49);  // the square
+        ui::InputEvent click;
+        click.type = ui::InputEvent::Type::mouse_down;
+        click.button = ui::MouseButton::left;
+        click.pos = {place.x + place.w / 2, place.y + place.h / 2};
+        CHECK(s.click_sound(click.pos) == ui::ClickSound::field);
+        s.handle(click);
+        CHECK(pressed == 1);
+        CHECK_FALSE(s.moving());
+        click.type = ui::InputEvent::Type::mouse_move;
+        click.pos = {1, 1};
+        s.handle(click);
+        look();
+        CHECK(s.motion_rect() == place);  // it does not move away under the pointer
+        CHECK(sign() == 25);              // the triangle
+        // The keys reach it once on the way round, and Enter leaves the light there.
+        int reached = 0;
+        for (int tab = 0; tab < 6; ++tab) {
+            s.handle(key(ui::Key::tab));
+            if (s.part() == Part::motion) {
+                ++reached;
+                CHECK(s.mark_fields().chosen == place);
+                s.handle(key(ui::Key::enter));
+                CHECK(s.part() == Part::motion);
+            }
+        }
+        CHECK(reached >= 1);
+        CHECK(pressed == 1 + reached);
+        // With the animations off, with the calm pictures and on a page whose picture does not turn there is none.
+        there = false;
+        CHECK_FALSE(s.motion_rect());
+        there = true;
+        ui::set_access_look({.calm = true}, Language::english);
+        CHECK_FALSE(s.motion_rect());
+        ui::set_access_look({}, Language::english);
+        CHECK(s.motion_rect());
+        s.open(1);
+        look();
+        CHECK_FALSE(s.motion_rect());
+    }
 }
 
 TEST_CASE("encyclopedia: the list has groups with headings, the keys go through the entries only (#2469)",
