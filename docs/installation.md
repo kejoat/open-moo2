@@ -28,7 +28,9 @@ nothing is published yet.
   The task **portable mode** puts `portable.txt` next to the program: saves, settings and the imported game then stay in
   the folder `userdata` beside it (choose a folder you can write to, e.g. on a USB stick). The setup refuses it in the
   folder of an installed copy, whose saves and settings the program would no longer find, and below *Program Files*. A
-  portable install has no uninstaller and no start menu entries. The setup is not code-signed yet, so Windows SmartScreen may warn about an
+  portable install has no uninstaller and no start menu entries, and its desktop shortcuts are called *(portable)*, so those of an
+  installed copy stay as they are. To update a portable copy choose its folder: the setup sees `portable.txt` and ticks the task
+  by itself, also unattended (#2529). The setup is not code-signed yet, so Windows SmartScreen may warn about an
   unknown publisher. Unattended:
   `OpenMOO2-<version>-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER [/DIR="..."] [/TASKS="portable,desktopicon"] [/LOG="setup.log"]`.
   Updating and uninstalling keep saves, settings and the imported game (`%APPDATA%\OpenMOO2`, `openmoo2.ini` and `logs` in
@@ -80,7 +82,8 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    with a colour mark and one word each: *ready*, *ready, with differences*, *incomplete*, *not recognised*, *cannot be
    read*, *damaged*. The text box below says in plain words what was found in the selected copy, what is missing and what
    it means. While a copy is being looked at, a bar and the name of the file in work show the progress and **Stop
-   checking** (Esc) drops that check; the window never freezes.
+   checking** (Esc) drops that check at once, also the search in a large folder or a drive that does not answer; the
+   window never freezes, and closing it waits only for an import that is writing files (#2527, #2536).
 2. Not found, or you have another one? **Folder...** (the folder of an installed game), **Disc image...** (ISO, BIN/CUE,
    IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open
    (on Linux they need xdg-desktop-portal or zenity; without them name the copy at the start:
@@ -134,6 +137,7 @@ to list given sources instead of searching; a headless or scripted run also need
 | imported game data | `%APPDATA%\OpenMOO2\data` | `~/.local/share/OpenMOO2/data` |
 | saves | `%APPDATA%\OpenMOO2\saves` | `~/.local/share/OpenMOO2/saves` |
 | settings: [`openmoo2.ini`](configuration.md) | next to the program; if that folder cannot be written to (installed for all users): `%APPDATA%\OpenMOO2` | next to the program; AppImage: `~/.config/OpenMOO2` |
+| files of your own, only in the Remake: [mods](modding/README.md), [campaigns](campaign-first.md), [pictures and mouse pointers](design/own-pictures.md), [music and sounds](design/own-sounds.md) | the folders `mods`, `campaigns`, `pictures` (pointers: `pictures\pointers`) and `own-sounds` beside `saves` | the same |
 | [logs](logging.md) and crash reports | the folder `logs` beside `openmoo2.ini` | the same |
 | halls of fame (`HOF.M2` of Classic, `HOF-REMAKE.M2` of the Remake) | `%APPDATA%\OpenMOO2` | `~/.config/OpenMOO2` |
 

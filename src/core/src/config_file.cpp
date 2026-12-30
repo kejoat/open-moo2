@@ -33,7 +33,8 @@ constexpr std::array<Section, 9> kSections{{
     {"accessibility", "Easier to see."},
     {"program", "The program itself: which game it starts and where its files are."},
     {"log",
-     "What the program writes down for bug reports (docs/logging.md). The small log with starts, exits and errors "
+     "What the program writes down for bug reports (https://github.com/kejoat/open-moo2/blob/main/docs/logging.md). "
+     "The small log with starts, exits and errors "
      "is always kept, in the folder logs beside this file."},
     {"remembered", "Written by the program: what it remembers from the last time."},
 }};
