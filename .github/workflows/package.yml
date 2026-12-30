@@ -162,7 +162,7 @@ jobs:
           # OpenAL Soft as a file that can be exchanged, and its source beside the package (#1878)
           [ -s squashfs-root/usr/lib/libopenal.so.1 ] || { echo "::error::no libopenal.so.1"; exit 1; }
           ls "$(dirname "$package")"/OpenMOO2-*-openal-soft-source.zip
-          for name in appimage-runtime cpptrace fmt libdwarf openmoo2-openal sdl3 spdlog zlib zstd; do
+          for name in abseil appimage-runtime cpptrace fmt libdwarf libsodium openmoo2-gns openmoo2-openal protobuf sdl3 spdlog utf8-range zlib zstd; do
             [ -s "squashfs-root/usr/share/doc/OpenMOO2/licenses/$name.txt" ] || { echo "::error::no licence text of $name"; exit 1; }
           done
       - name: Upload the AppImage (artifact of this run)

@@ -16,7 +16,7 @@ vcpkg_from_github(
 )
 
 file(COPY_FILE "${CMAKE_CURRENT_LIST_DIR}/Findsodium.cmake" "${SOURCE_PATH}/cmake/Findsodium.cmake")
-# Whoever links the installed library finds libsodium with the same file. (Fails when the text is gone.)
+# Whoever links the installed library finds libsodium with the same file.
 vcpkg_replace_string("${SOURCE_PATH}/cmake/GameNetworkingSocketsConfig.cmake.in"
     "    find_dependency(sodium)"
     "    list(PREPEND CMAKE_MODULE_PATH \"\${CMAKE_CURRENT_LIST_DIR}\")\n    find_dependency(sodium)\n    list(POP_FRONT CMAKE_MODULE_PATH)")
@@ -24,6 +24,12 @@ vcpkg_replace_string("${SOURCE_PATH}/cmake/GameNetworkingSocketsConfig.cmake.in"
 vcpkg_replace_string("${SOURCE_PATH}/src/steamnetworkingsockets/steamnetworkingsockets_internal.h"
     "#if !IsConsole()\n\t#define STEAMNETWORKINGSOCKETS_ENABLE_SYSTEMSPEW"
     "#if 0\n\t#define STEAMNETWORKINGSOCKETS_ENABLE_SYSTEMSPEW")
+# When the text is gone in a new version, the line above only warns: then the build stops here.
+file(READ "${SOURCE_PATH}/src/steamnetworkingsockets/steamnetworkingsockets_internal.h" switches)
+string(FIND "${switches}" "#if 0\n\t#define STEAMNETWORKINGSOCKETS_ENABLE_SYSTEMSPEW" off)
+if(off EQUAL -1)
+    message(FATAL_ERROR "GameNetworkingSockets ${VERSION}: the switch for its log file has changed, look for ENABLE_SYSTEMSPEW")
+endif()
 string(COMPARE EQUAL "${VCPKG_CRT_LINKAGE}" "static" static_crt)
 
 vcpkg_cmake_configure(

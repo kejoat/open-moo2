@@ -143,13 +143,11 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Campaigns in the compared list (mods are compared already) | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 to 3 are done, 4 is tried out and decided (S189), and 5 is begun. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+**Order:** 0 to 3 are done, 4 is tried out and decided (S189), its library is in the build (#2483), and 5 is begun. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
 **Step 4** has a `net::Connector` over the library (`net/library_line.hpp`, #2483), which works inside one computer only until the home network opens. **Step 5** has a plan of its own, [`network-step-5.md`](network-step-5.md): `NetHost` and `NetGuest` (`app/net_play.hpp`) play a whole game over any line that gives packets,
 and the running program can hold such a game (`app/net_game.hpp`).
-Network play stays behind the game and its faults (S16: low priority).
-
 
 ## 7. The first playable step (5)
 
@@ -260,7 +258,7 @@ and recordings has fixed limits (#942). The program never opens a port by itself
 
 1. **The player's copy.** Hundreds of places read a whole game; a field that is missing in the list makes a screen wrong, one too many gives a secret away. Answer: the list is short of everything at first, and the tests of step 1 compare all views, not some.
 2. **The battle screen is the engine** (step 9). It can become larger than all steps before it. That is why battles are calculated first.
-3. **Foreign code that strangers can reach** from the internet: the library with OpenSSL and protobuf. Each hole there means a release of ours. It stands behind an interface; the reader of our own messages is small and tested with random data.
+3. **Foreign code that strangers can reach** from the internet: the library with libsodium and protobuf. Each hole there means a release of ours. It stands behind an interface; the reader of our own messages is small and tested with random data.
 4. **Who is at the other end** (section 9). If the library offers no clean way, step 5 stays in the home network until there is one.
 5. **Waiting is dull.** The first playable step proves the machine, it is not yet fun with slow players; 6 must follow soon.
 6. **Two kinds of games, one code** (S47). Each step from 6 on is tried in both.
