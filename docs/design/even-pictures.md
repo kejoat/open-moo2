@@ -77,3 +77,7 @@ lines at the level `debug`.
 lighter or darker for a tenth of a second or less than before and after. `tests/app/flash_data_test.cpp` first finds made-up flashes, then runs the menu, the map, an audience, a turn, a battle, the news and the invaders.
 `tests/app/beside_run_test.cpp` runs the whole program beside its window, without a screen, and looks at every picture of the window: a turn that takes long, two other sizes, a council in the
 player's own picture.
+
+The program hands every picture it draws to a test, with the screen on top (`Options::test_picture`). `flash_data_test.cpp` checks that way that the box of a run of turns stays from the first
+turn to the last (#2449). How often an effect of the original flashes is only told there, never judged: its pictures and its pace are the original's in both modes, at every speed of the animations.
+`tests/app/flash_measure_test.cpp` is for measuring any run of the program by hand.
