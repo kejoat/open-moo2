@@ -115,7 +115,7 @@ struct WrappedLine {
 // that use a column stay as they are.
 std::vector<Words> table_words(std::string_view text, const render::FontSet& fonts, const render::ParagraphStyle& style,
                                bool wrap_plain, std::int32_t& height, std::vector<WrappedLine>& wrapped) {
-    const render::FontFace& face = fonts.faces[kTextFont];
+    const render::FontFace& face = fonts.faces[style.font];
     const std::int32_t pitch = face.height + face.vspace;
     std::vector<Words> out;
     for (height = 0; !text.empty(); height += pitch) {
@@ -165,19 +165,27 @@ std::int32_t height_of(const render::FontSet& fonts, const render::ParagraphLayo
     return static_cast<std::int32_t>(layout.lines.size()) * layout.pitch - spacing + 1;
 }
 
+// The rows after a title and after a text, and the font of the texts.
+struct Spacing {
+    std::int32_t after_title = kAfterTitle;
+    std::int32_t after_text = kAfterText;
+    std::size_t font = kTextFont;
+};
+
 struct BoxLayout {
     std::vector<PagePlace> places{};
     std::int32_t body = 0;
+    std::size_t font = kTextFont;
 };
 
 // The pages one below the other; the title is as high as its picture, the first text starts at a fixed row.
-BoxLayout lay_out(const HelpWindowArt& art) {
+BoxLayout lay_out(const HelpWindowArt& art, const Spacing& spacing) {
     render::ParagraphStyle title;
     title.font = kTitleFont;
     title.outline_style = 0;
     render::ParagraphStyle text = title;
-    text.font = kTextFont;
-    BoxLayout out;
+    text.font = spacing.font;
+    BoxLayout out{.font = spacing.font};
     std::int32_t y = kTitleTop;
     for (const HelpPage& page : art.pages) {
         PagePlace place;
@@ -188,7 +196,7 @@ BoxLayout lay_out(const HelpWindowArt& art) {
             place.title = layout_paragraph(*art.fonts, title, page.title, width);
             row = std::max(row, height_of(*art.fonts, place.title));
         }
-        y += row + kAfterTitle;
+        y += row + spacing.after_title;
         if (out.places.empty()) {
             y = std::max(y, kFirstText);
         }
@@ -197,10 +205,10 @@ BoxLayout lay_out(const HelpWindowArt& art) {
         if (page.text.find(kColumnCode) != std::string::npos) {
             std::int32_t height = 0;
             place.table = table_words(page.text, *art.fonts, text, art.wrap_table_lines, height, place.wrapped);
-            y += height + kAfterText;
+            y += height + spacing.after_text;
         } else {
             place.text = layout_paragraph(*art.fonts, text, page.text, kTextWidth);
-            y += height_of(*art.fonts, place.text) + kAfterText;
+            y += height_of(*art.fonts, place.text) + spacing.after_text;
         }
         out.places.push_back(std::move(place));
     }
@@ -211,6 +219,31 @@ BoxLayout lay_out(const HelpWindowArt& art) {
 // Over the galaxy map the box stands in the middle of the map.
 NoticeLayout frame_of(std::int32_t body, HelpLook look) {
     return look == HelpLook::map ? map_box_layout(body) : notice_layout(body);
+}
+
+// The pages as this box shows them. In the Remake one that is too high for the screen gets fewer empty rows, first
+// after the texts, then after the titles, and at last the smaller font.
+BoxLayout lay_out(const HelpWindowArt& art, HelpLook look) {
+    constexpr std::int32_t kLeastAfterText = 2, kLeastAfterTitle = 1;
+    Spacing spacing;
+    BoxLayout out = lay_out(art, spacing);
+    const auto cut = [look](std::int32_t body) {
+        const std::int32_t top = frame_of(body, look).at.y;
+        return top < 0 || top + body + kNoticeExtra > kScreenSize.h;
+    };
+    while (art.whole_on_screen && cut(out.body)) {
+        if (spacing.after_text > kLeastAfterText) {
+            --spacing.after_text;
+        } else if (spacing.after_title > kLeastAfterTitle) {
+            --spacing.after_title;
+        } else if (spacing.font > 0) {
+            --spacing.font;
+        } else {
+            break;
+        }
+        out = lay_out(art, spacing);
+    }
+    return out;
 }
 
 }  // namespace
@@ -260,10 +293,10 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
 
 // Loads the pages with the box pictures and fonts.
 Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record,
-                                                                             bool wrap_table_lines,
-                                                                             bool drop_new_game_buttons) {
+                                                                             bool remake, bool drop_new_game_buttons) {
     auto art = std::make_shared<HelpWindowArt>();
-    art->wrap_table_lines = wrap_table_lines;
+    art->wrap_table_lines = remake;
+    art->whole_on_screen = remake;
     auto pages = load_help_pages(assets, record);
     auto box = load_notice_box_art(assets);
     auto fonts = assets.fonts();
@@ -292,7 +325,7 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
                                : look == HelpLook::information ? 3
                                                                : 0;
     const auto ramp = notice_text_ramp(*art.box, surface, box_text_base(kNoticeKindBase, group));
-    BoxLayout layout = lay_out(art);
+    BoxLayout layout = lay_out(art, look);
     const render::Point box = draw_notice_frame_at(surface, *art.box, frame_of(layout.body, look)).at;
     for (std::size_t k = 0; k < layout.places.size(); ++k) {
         PagePlace& place = layout.places[k];
@@ -302,7 +335,7 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
         draw_paragraph(surface.pixels(), *art.fonts, place.title, {box.x + kTextLeft, box.y + place.title_y}, nullptr);
         draw_paragraph(surface.pixels(), *art.fonts, place.text, {box.x + kTextLeft, box.y + place.text_y}, nullptr);
         render::TextStyle words;
-        words.font = kTextFont;
+        words.font = layout.font;
         words.colours = ramp;
         for (WrappedLine& w : place.wrapped) {
             w.layout.style.colours[0] = ramp;
@@ -322,7 +355,7 @@ void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look)
 
 // Where the box stands.
 render::Rect HelpWindow::box() const {
-    const std::int32_t body = lay_out(*art_).body;
+    const std::int32_t body = lay_out(*art_, look_).body;
     const render::Point at = frame_of(body, look_).at;
     return {at.x, at.y, kNoticeBoxWidth, body + kNoticeExtra};
 }
@@ -365,9 +398,9 @@ void HelpWindow::draw(Surface& surface) {
 }
 
 // See the header.
-std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool wrap_table_lines,
+std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool remake,
                                          bool drop_new_game_buttons) {
-    auto art = load_help_window(assets, record, wrap_table_lines, drop_new_game_buttons);
+    auto art = load_help_window(assets, record, remake, drop_new_game_buttons);
     if (!art) {
         OPENMOO2_LOG_WARN("ui", "no help box: {}", art.error());
         return nullptr;
