@@ -6664,6 +6664,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         bool german = false;
     };
     Seen seen;
+    // A test that looks at every picture (#2438).
+    const auto tell_test = [&options, &stack](const render::Rgba32Image& picture) {
+        if (options.test_picture) {
+            options.test_picture(picture, stack.top() == nullptr ? std::string_view{} : stack.top()->name());
+        }
+    };
     const auto note_seen = [&](Seen::Kind kind, const render::Rgba32Image* picture) {
         seen = {};
         // The box of a run of turns and the note between two of them say it already.
@@ -6710,6 +6716,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         } else {
             window.present(picture, seen.on);
         }
+        tell_test(picture);
         ++g_busy_signs;
         OPENMOO2_LOG_DEBUG("app", "the turn takes longer: the sign is shown");
         if (!options.busy_shot.empty() && !write_snapshot(picture, options.busy_shot)) {
@@ -7156,6 +7163,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (const auto film = stack.film()) {
             const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
             window.present_film(shown.picture, shown.place, shown.fresh);
+            if (options.test_picture) {
+                const render::Size size = window.output_size();
+                const render::Rgba32Image black{size, std::vector<std::uint8_t>(static_cast<std::size_t>(size.w) *
+                                                                                static_cast<std::size_t>(size.h) * 4)};
+                tell_test(shown.picture != nullptr ? *shown.picture : black);
+            }
             seen = {};
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
@@ -7166,6 +7179,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 compose_scene(original_pointer, beside ? ui::ScreenStack::kFadeSteps : level);
             window.present_scene(*shown.picture, scene_place.place, shown.fresh, p,
                                  beside ? level : ui::ScreenStack::kFadeSteps);
+            tell_test(*shown.picture);
             note_seen(Seen::Kind::in_scene, shown.picture);
             scene_seen = true;
         } else if (film_stage.forget(); wide_run()) {
@@ -7175,6 +7189,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             const render::Rgba32Image& whole = compose(original_pointer);
             window.present(whole, p);
+            tell_test(whole);
             note_seen(Seen::Kind::whole, &whole);
         } else {
             if (canvas.size() != p.logical) {
@@ -7186,6 +7201,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                  pointer_place(options, *mouse));
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
+            if (options.test_picture) {
+                render::Rgba32Image shown;
+                render::to_rgba32(canvas, surface.rgb_palette(stack.fade_level()), shown);
+                tell_test(shown);
+            }
             note_seen(Seen::Kind::plain, nullptr);
         }
         if (window.has_shown()) {
