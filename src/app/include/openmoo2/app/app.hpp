@@ -907,8 +907,10 @@ void note_picture_shown(bool worked_out = true) noexcept;
 [[nodiscard]] std::int64_t pictures_worked_out() noexcept;
 // How many pictures with the original's clock at the pointer have gone to the window since then (#2477).
 [[nodiscard]] std::int64_t clocks_shown() noexcept;
-// The pointer number of the last one that was shown while a game was read: 7 to 10, of a battle 15 to 18; 0 = none.
+// The pointer number of the last one that was laid over a picture for a wait: 7 to 10, of a battle 15 to 18; 0 = none.
 [[nodiscard]] int clock_picture() noexcept;
+// Of the game's own pointer: the dot of that picture which stays at the mouse in every size (Screen::pointer_hot).
+[[nodiscard]] std::int32_t clock_hot() noexcept;
 // How often the sign that a turn is being worked out has come since then (#2121).
 [[nodiscard]] std::int64_t busy_signs_shown() noexcept;
 // How often the system's own waiting pointer has come with it, and how often it has gone again (#2506).

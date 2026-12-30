@@ -11,7 +11,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_line_colours` | Blue and orange lines | blue for own / possible, orange for foreign / refused (lines and map marks) |
 | `access_large_boxes` | Larger boxes | small boxes, messages and tooltips at two or three times their size, clicks included |
 | `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click; a battle on AUTO waits for it |
-| `access_calm` | Calm pictures | no blinking and pulsing highlights; flashes in battles weaker (`CalmFlashes`); films and moving scenes go on |
+| `access_calm` | Calm pictures | no blinking and pulsing highlights; the pointers of the races stand still (#2426); flashes in battles weaker (`CalmFlashes`); films and moving scenes go on |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
 | `access_epilepsy` | Epilepsy friendly | nothing measured flashes more than three times a second over a large part of the picture; includes `access_calm` ("Epilepsy friendly" below) |
 
