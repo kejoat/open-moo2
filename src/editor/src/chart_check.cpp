@@ -240,9 +240,9 @@ void other_languages(const Document& document, const std::vector<NamedText>& tex
             }
         }
         if (!missing.empty()) {
+            // Of the whole campaign: SHOW ME leads to the first of them, but no lamp of a station is lit for all.
             out.push_back({.kind = Advice::Kind::look,
                            .text = not_translated_words(missing.size(), language),
-                           .station = missing.front().station,
                            .where = missing.front().named,
                            .file = campaign::text_file_name(language)});
         }
