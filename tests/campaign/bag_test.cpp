@@ -54,7 +54,8 @@ const Bag kFull{.money = 250, .technologies = {3, 17, 211}, .leaders = {{0, 0}, 
 TEST_CASE("campaign bag: \"bring\" is read with a number or one for each level (#2488)", "[campaign][bag]") {
     const auto package = package_of(two_maps(
         R"({ "money": { "percent": 50, "max": { "easy": 300, "normal": 200, "hard": 100 }, "at_least": 20 }, "technologies": { "max_cost": 400 }, "leaders": { "choose": 2 } })"));
-    CHECK(package->warnings.empty());
+    REQUIRE(package->warnings.size() == 1);  // only that these texts have no German file
+    CHECK(package->warnings[0].fault == Fault::language_missing);
     CHECK(fills_bag(package->campaign));
     const Bring& all = package->campaign.station("second")->map.bring;
     REQUIRE(all.money);
