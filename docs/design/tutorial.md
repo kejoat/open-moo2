@@ -143,6 +143,20 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 - **Without colour:** with the signs for colour-blind players, and with calm pictures, the brackets stand round every kind of place.
 - The brackets are cut from the player's own picture at run time and fitted to the place; they are corners, never a closed frame.
 
+### Light instead of the corners (#2501, S198)
+
+A wish of the owner, a switch of its own: `tutorial_light` (Settings, Gameplay, Helpers), off at first, Remake only. It holds for the tutorial and for the guides of all campaigns; the campaign
+editor keeps its corners. With the switch off no picture changes.
+
+- **A star of the map** has the ring of the calm pictures (#2463), here with every setting. **Everything else** has a frame of the same light, colour, width and softness, with round corners:
+  4 pixels outside of the place, 1 pixel outside of a single line of a list, for its neighbours begin there. Several places in one mark (the banners) have one frame round all, as the corners do.
+- **Every marked place has it,** also the buttons, figures and lines that have no corners today; their letters and pictures glow as before.
+- **It comes and goes with the mark,** and at its darkest a little stays, as with the corners. With calm pictures it stands still.
+- **Readable:** what is clearly brighter than a dark ground round it (letters, small pictures) stays, with a dark gap of a pixel. A straight stroke of 14 pixels or more is a line of the metal, no letter:
+  the light covers it, so the frame has no holes.
+- **Its own window only:** in a box over the map or in the field of a battle the light ends at the edge of that window (`TutorialMark::light_in`). Where the place lies at the edge, that side of the frame moves inwards.
+- The words of the guide leave the light free as long as there is another place for them (`TutorialLayer::free_layout`); else they stand over a part of it, never over the marked place.
+
 ## Where the box stands (#528)
 
 In a corner of the screen's inside, `kTutorialGap` (8) pixels from the frame's inner edge both ways, on every screen and at every

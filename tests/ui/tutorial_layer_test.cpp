@@ -124,6 +124,33 @@ TEST_CASE("tutorial box: a guide's box never vanishes, however full the screen i
     CHECK_FALSE(layer.crowded());
 }
 
+TEST_CASE("tutorial box: it leaves the light round the marked place free as long as there is another place (#2501)",
+          "[ui][tutorial]") {
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Skip step", "End guide"};
+    box.close_fit = true;
+    box.keep.inside = {0, 0, 640, 480};
+    layer.show(box, {640, 480});
+    const render::Rect usual = layer.layout().value().box;
+    // Beside the box, but so near that its light would lie under it.
+    box.mark =
+        ui::TutorialMark{.kind = ui::TutorialMarkKind::button, .place = {usual.x + usual.w + 5, usual.y + 20, 40, 20}};
+    layer.show(box, {640, 480});
+    CHECK(layer.layout().value().box == usual);
+    box.mark->light = true;
+    layer.show(box, {640, 480});
+    const render::Rect moved = layer.layout().value().box;
+    CHECK(render::intersect(moved, ui::mark_light_area(*box.mark)).empty());
+    // Without another place it stands over the light, not over the place.
+    box.keep.box = {{0, 0, 640, usual.y - 4}, {box.mark->place.x + 45, 0, 640, 480}};
+    layer.show(box, {640, 480});
+    CHECK_FALSE(layer.crowded());
+    CHECK(render::intersect(layer.layout().value().box, box.mark->place).empty());
+}
+
 TEST_CASE("tutorial box: it leaves the flying ships free as long as there is another place (#532)", "[ui][tutorial]") {
     ui::TutorialLayer layer;
     ui::TutorialBox box;

@@ -3,7 +3,8 @@
 #pragma once
 // How the tutorial marks a place (#527, docs/design/tutorial.md "Marks"): with what the game itself uses there, slowly
 // going on and off. A caller names the kind of place; there is never a drawn frame. With "calm pictures" a mark stands
-// still, and then, or with the signs for colour-blind players, the game's corner brackets are added everywhere.
+// still, and then, or with the signs for colour-blind players, the game's corner brackets are added everywhere. A guide
+// may show light instead of the brackets (#2501): a ring round a star, a rounded frame round everything else.
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -47,6 +48,10 @@ struct TutorialMark {
     // Of a star on the map: where its ring may be seen (the map without its frame), and the boxes that lie over it.
     std::optional<render::Rect> ring_in{};
     std::vector<render::Rect> ring_out{};
+    // The player's choice (#2501): light instead of the brackets, round every kind of place.
+    bool light = false;
+    // The window the place lies in, when others stand beside it: the light goes no further.
+    std::optional<render::Rect> light_in{};
 };
 
 // The corner brackets of the star box: one picture a brightness, the strongest first; -1 or the step of the ramp.
@@ -63,10 +68,13 @@ inline constexpr std::uint32_t kMarkPeriod = 156;  // screen ticks from bright t
 
 // With "calm pictures" the map does not move to a star and the star does not blink (#1010): a steady ring of light
 // round the mark says where it is (#2463). It lies behind the stars, the names and the boxes over the map, and never on
-// the map's frame. Nothing without that switch, or without `ring_in`.
-void draw_star_ring(NativePainter& painter, const TutorialMark& mark);
+// the map's frame. The same ring marks the star where the player chose light, then it comes and goes with the mark.
+// Nothing without either, or without `ring_in`.
+void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint32_t tick = 0);
 // All the ring round a mark at `place` can touch.
 [[nodiscard]] render::Rect star_ring_area(const render::Rect& place) noexcept;
+// All the light round a mark can touch, be it the ring or the frame; empty for a mark without light.
+[[nodiscard]] render::Rect mark_light_area(const TutorialMark& mark) noexcept;
 
 // Draws the mark over the finished picture. `art` null: without brackets.
 void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, const TutorialMark& mark,
