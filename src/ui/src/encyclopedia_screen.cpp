@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "book_look.hpp"
+#include "book_room.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -33,6 +34,7 @@ constexpr std::int32_t kSidePercent = 36;     // of what the list leaves
 constexpr std::int32_t kMostPicture = 2;      // times its size
 constexpr render::Size kMotion{15, 13};       // the button beside a turning picture
 constexpr std::int32_t kMotionRoom = 19;      // what it takes of the picture's room
+constexpr std::int32_t kLeastFacts = 150;     // what a picture on the page leaves for the facts beside it, if it can
 constexpr std::int32_t kListEdge = 6;         // from the left edge of the field to the search
 constexpr std::int32_t kListIndent = 21;      // the names of the list behind the arrow
 constexpr std::int32_t kLinkIndent = 14;      // of a link behind its sign
@@ -43,6 +45,10 @@ constexpr std::int32_t kWheelStep = 3;
 
 constexpr TextLook kTitle{
     .font = 4, .shade = {30, 30, 33}, .body = {49, 49, 51}, .outline = 1, .outline_colour = {9, 9, 11}};
+
+// The ground of the room behind a picture and the shades of its lines.
+constexpr std::array<formats::Vga6, 4> kRoomColours{
+    {{}, book_look::kRoomFaint, book_look::kRoomSoft, book_look::kRoomLine}};
 
 constexpr std::int32_t kValueGap = 8;      // between a label and its value, and between a value and the picture
 constexpr std::int32_t kValueIndent = 16;  // of a value's further lines
@@ -495,7 +501,11 @@ const StopPicture::Shown* EncyclopediaScreen::trial_shown() {
         return &trial_picture().still();
     }
     return (motion_ == Motion::fades_out || motion_ == Motion::fades_in) && trial_on()
-               ? &trial_picture().fade(turning_->frame_at(step_), faded_)
+               ? &trial_picture().fade(turning_->frame_at(step_), faded_,
+                                       {.light = room_lines_,
+                                        .width = room_size_.w,
+                                        .at = {picture_.at.x - picture_.room.x, picture_.at.y - picture_.room.y},
+                                        .colours = kRoomColours})
                : nullptr;
 }
 
@@ -532,8 +542,8 @@ std::optional<render::Rect> EncyclopediaScreen::motion_rect() const {
         return std::nullopt;
     }
     const std::int32_t up = static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
-    const std::int32_t x = beside() ? layout_.side.x + layout_.side.w - kMotion.w : picture_.at.x - kMotionRoom;
-    const render::Rect out{x, picture_.at.y - up, kMotion.w, kMotion.h};
+    const std::int32_t x = beside() ? layout_.side.x + layout_.side.w - kMotion.w : picture_.room.x - kMotionRoom;
+    const render::Rect out{x, picture_.room.y - up, kMotion.w, kMotion.h};
     return out.y >= layout_.page.y ? std::optional{out} : std::nullopt;
 }
 
@@ -1005,6 +1015,7 @@ ClickSound EncyclopediaScreen::click_sound(render::Point at) const {
 }
 
 // The picture on the page at its right edge, or in the third column in the middle and as large as the links leave room.
+// It stands in a room (#2632) that has the same size on nearly every page and grows with a larger picture.
 std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_t below) {
     picture_ = {};
     if (turning_) {
@@ -1015,8 +1026,21 @@ std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_
         return 0;
     }
     if (!beside()) {
-        picture_.at = {layout_.page.x + layout_.page.w - picture_.image.size.w, layout_.page.y};
-        return rows_of(picture_.image.size.h) + 1;
+        // The original's still pictures are as large as the room. A larger one, of changed data, shows its thing only.
+        if (!turning_ && (picture_.image.size.w > kRoomSize.w || picture_.image.size.h > kRoomSize.h)) {
+            picture_.image = cropped(picture_.image, visible_part(picture_.image));
+        }
+        const render::Size size = picture_.image.size;
+        if (size.w == 0) {
+            picture_ = {};
+            return 0;
+        }
+        const std::int32_t free = layout_.page.w - (turning_ ? kMotionRoom : 0) - kValueGap - kLeastFacts;
+        const std::int32_t w = std::min(std::max(size.w, std::min(kRoomSize.w, free)), layout_.page.w);
+        // A still picture has the size of the whole room and its place in it.
+        const std::int32_t h = std::max(size.h + (turning_ ? kRoomFloor : 0), kRoomSize.h);
+        place_in_room({layout_.page.x + layout_.page.w - w, layout_.page.y, w, h});
+        return rows_of(h) + 1;
     }
     const render::Rect seen =
         turning_ ? render::Rect{0, 0, picture_.image.size.w, picture_.image.size.h} : visible_part(picture_.image);
@@ -1031,9 +1055,29 @@ std::int32_t EncyclopediaScreen::layout_picture(const BookPage& page, std::size_
            rows_of(seen.h * (picture_.factor + 1)) + 1 <= left) {
         ++picture_.factor;
     }
-    const std::int32_t wide = seen.w * picture_.factor;  // in the middle, or as far to the left as the button needs
-    picture_.at = {layout_.side.x + std::min((layout_.side.w - wide) / 2, std::max(room - wide, 0)), layout_.side.y};
-    return rows_of(seen.h * picture_.factor) + 1;
+    // The room is in the middle, or as far to the left as the button needs. The links keep their place in sight.
+    const std::int32_t most = layout_.side.w - kMotionRoom;
+    const std::int32_t larger = kRoomSize.w * kMostPicture <= most ? kMostPicture : 1;
+    const std::int32_t wide =
+        std::min(std::max(seen.w * picture_.factor, std::min(kRoomSize.w * larger, most)), layout_.side.w);
+    const std::int32_t high = seen.h * picture_.factor;
+    const std::int32_t wanted = std::max(kRoomSize.h * larger, high + kRoomFloor * picture_.factor);
+    const std::int32_t h = std::max(high, std::min(wanted, (left - 1) * kBookLine));
+    place_in_room(
+        {layout_.side.x + std::min((layout_.side.w - wide) / 2, std::max(most - wide, 0)), layout_.side.y, wide, h});
+    return rows_of(h) + 1;
+}
+
+// The picture stands on the floor of its room, in the middle.
+void EncyclopediaScreen::place_in_room(const render::Rect& room) {
+    const std::int32_t w = picture_.image.size.w * picture_.factor;
+    const std::int32_t h = picture_.image.size.h * picture_.factor;
+    picture_.room = room;
+    picture_.at = {room.x + (room.w - w) / 2, room.y + room.h - h - std::min(kRoomFloor * picture_.factor, room.h - h)};
+    if (!(room_size_ == render::Size{room.w, room.h})) {
+        room_size_ = {room.w, room.h};
+        room_lines_ = room_lines(room_size_);
+    }
 }
 
 // Wraps the page into rows: title, facts, text; the picture and the links beside them or on the page.
@@ -1073,17 +1117,16 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
     const std::int32_t button = turning_ && !beside() ? kMotionRoom : 0;
     // On the page a wide picture gives way to a long name and begins below it.
     if (!beside() && !picture_.image.empty() &&
-        painter.line_width(kTitle, p.name) + kValueGap > picture_.at.x - button - layout_.page.x) {
+        painter.line_width(kTitle, p.name) + kValueGap > picture_.room.x - button - layout_.page.x) {
         constexpr std::int32_t kTitleRows = 2;
         picture_.at.y += kTitleRows * kBookLine;
+        picture_.room.y += kTitleRows * kBookLine;
         under += kTitleRows;
     }
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     // Beside the picture the lines are narrower.
     const std::int32_t room_beside =
-        beside() || picture_.image.empty()
-            ? width
-            : width - picture_.image.size.w + (turning_ ? 0 : visible_part(picture_.image).x) - button - kValueGap;
+        beside() || picture_.image.empty() ? width : width - picture_.room.w - button - kValueGap;
     rows_.push_back({});
     for (const BookFact& fact : p.facts) {
         const std::int32_t room = room_beside - painter.line_width(book_look::kLabel, fact.label) - kValueGap;
@@ -1223,6 +1266,26 @@ void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const 
     }
 }
 
+// The room behind the picture (#2632): black with lines in perspective, as in the original's technology review. It
+// stays as it is while the picture turns.
+void EncyclopediaScreen::draw_room(NativePainter& painter) const {
+    const render::Rect& room = picture_.room;
+    if (picture_.image.empty() || room_lines_.empty()) {
+        return;
+    }
+    std::array<std::uint8_t, kRoomColours.size()> shades{};
+    std::ranges::transform(kRoomColours, shades.begin(), [&](const formats::Vga6& c) { return painter.colour(c); });
+    render::Framebuffer8& s = painter.surface().pixels();
+    const std::int32_t up = static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
+    const std::int32_t bottom = std::min(room.y - up + room.h, layout_.page.y + layout_.page.h);
+    for (std::int32_t y = std::max(room.y - up, layout_.page.y); y < bottom; ++y) {
+        const std::int32_t row = (y - room.y + up) * room.w;
+        for (std::int32_t x = 0; x < room.w; ++x) {  // never wider than its column
+            s.put({room.x + x, y}, shades.at(room_lines_.at(static_cast<std::size_t>(row + x))));
+        }
+    }
+}
+
 // The picture moves with the rows of the page; what leaves the page is cut off.
 void EncyclopediaScreen::draw_picture(Surface& surface, const StopPicture::Shown* shown) const {
     const auto frame = turning_frame();
@@ -1233,6 +1296,9 @@ void EncyclopediaScreen::draw_picture(Surface& surface, const StopPicture::Shown
     const std::span<std::uint8_t> out = s.pixels();
     const std::int32_t top = std::max(layout_.page.y, 0);
     const std::int32_t bottom = std::min(layout_.page.y + layout_.page.h, s.height());
+    const render::Rect& column = beside() ? layout_.side : layout_.page;  // what is wider is cut off
+    const std::int32_t left = std::max(column.x, 0);
+    const std::int32_t right = std::min(column.x + column.w, s.width());
     // Row by row into the frame buffer: a turning picture is drawn all the time.
     for (std::int32_t y = std::max(picture_.at.y - up, top); y < bottom; ++y) {
         const std::int32_t row = (y - picture_.at.y + up) / factor;
@@ -1241,10 +1307,10 @@ void EncyclopediaScreen::draw_picture(Surface& surface, const StopPicture::Shown
         }
         for (std::int32_t x = 0; x < image.size.w * factor; ++x) {
             const std::int16_t colour = image.at(x / factor, row);
-            const std::int32_t column = picture_.at.x + x;
-            if (colour != PixelImage::kClear && column >= 0 && column < s.width()) {
-                out[static_cast<std::size_t>(y) * static_cast<std::size_t>(s.width()) +
-                    static_cast<std::size_t>(column)] = static_cast<std::uint8_t>(colour);
+            const std::int32_t at = picture_.at.x + x;
+            if (colour != PixelImage::kClear && at >= left && at < right) {
+                out[static_cast<std::size_t>(y) * static_cast<std::size_t>(s.width()) + static_cast<std::size_t>(at)] =
+                    static_cast<std::uint8_t>(colour);
             }
         }
     }
@@ -1426,6 +1492,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
+    draw_room(painter);
     draw_picture(surface, shown);
     draw_motion(painter);
     const auto link = link_at(pointed());

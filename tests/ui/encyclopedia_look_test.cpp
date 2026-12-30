@@ -13,6 +13,7 @@
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/stop_picture.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
 
@@ -59,6 +60,17 @@ ui::BookPage page_named(const std::string& name, ui::BookState state = ui::BookS
     page.name = page.key = name;
     page.state = state;
     return page;
+}
+
+// A still picture in one colour; so many columns at its left are clear.
+std::shared_ptr<const render::Sprite> still_picture(render::Size size, std::int32_t clear = 0) {
+    auto sprite = std::make_shared<render::Sprite>();
+    sprite->size = size;
+    sprite->coding = render::Sprite::Coding::raw;
+    for (std::int32_t i = 0; i < size.w * size.h; ++i) {
+        sprite->bytes.push_back(i % size.w < clear ? std::uint8_t{0} : kPictureColour);
+    }
+    return sprite;
 }
 
 ui::InputEvent pointer(ui::InputEvent::Type type, render::Point at) {
@@ -348,6 +360,248 @@ TEST_CASE("encyclopedia: the heading of the group that is looked through is a br
         REQUIRE_FALSE(s.heading_rect(0));
         REQUIRE(s.heading_rect(2));
         CHECK(lit().empty());  // the second group is at the top
+    }
+}
+
+TEST_CASE("encyclopedia: a room in perspective stands behind a picture and stays while it turns (#2632)",
+          "[ui][book]") {
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    // A line that goes to the right and back.
+    const auto turning = std::make_shared<ui::TurningPicture>();
+    for (std::int32_t f = 0; f < 15; ++f) {
+        ui::PixelImage image({60, 50});
+        for (std::int32_t y = 0; y < image.size.h; ++y) {
+            image.set(f, y, kPictureColour);
+        }
+        turning->frames.push_back(std::move(image));
+    }
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {1280, 540}, {1280, 720}}) {
+        for (const bool turns : {false, true}) {
+            CAPTURE(canvas.w, canvas.h, turns);
+            auto book = std::make_shared<ui::Book>();
+            book->pages = {page_named("Alpha"), page_named("Beta")};
+            book->pages[0].picture = still_picture({60, 50});
+            book->pages[0].turns = turns ? 12 : 0;
+            bool moves = true;
+            ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
+            s.set_turning([&](int) { return turning; }, [&moves] { return moves; });
+            s.set_motion_switch({.press = [&moves] { moves = !moves; }});
+            s.set_canvas(canvas);
+            const auto look = [&] {
+                ui::Surface surface;
+                surface.set_size(canvas);
+                s.draw(surface);
+                const auto dots = surface.pixels().pixels();
+                return std::vector<std::uint8_t>(dots.begin(), dots.end());
+            };
+            // The edges of all that has one of the two colours; no width = nothing.
+            const auto edges = [&](const std::vector<std::uint8_t>& dots, int one, int two) {
+                render::Point first{canvas.w, canvas.h};
+                render::Point last{-1, -1};
+                for (std::int32_t y = 0; y < canvas.h; ++y) {
+                    for (std::int32_t x = 0; x < canvas.w; ++x) {
+                        if (const int dot = dots.at(static_cast<std::size_t>(y * canvas.w + x));
+                            dot == one || dot == two) {
+                            first = {std::min(first.x, x), std::min(first.y, y)};
+                            last = {std::max(last.x, x), std::max(last.y, y)};
+                        }
+                    }
+                }
+                return last.x < 0 ? render::Rect{}
+                                  : render::Rect{first.x, first.y, last.x - first.x + 1, last.y - first.y + 1};
+            };
+            const auto before = look();
+            CHECK(std::ranges::count(before, kLine) > 1000);
+            const render::Rect room = edges(before, kFaintLine, kLine);
+            const render::Rect picture = edges(before, kPictureColour, kPictureColour);
+            // It has the original's size, twice that where the third column is wide enough, and at most a little less
+            // on the page; it stays inside its column, and the picture stands in it.
+            const render::Rect column = s.layout().side.w > 0 ? s.layout().side : s.layout().page;
+            const std::int32_t times = s.layout().side.w >= 2 * 180 + 19 ? 2 : 1;
+            CHECK(room.w <= 180 * times);
+            CHECK(room.w > 145 * times);
+            CHECK(room.h <= 139 * times);
+            CHECK(room.h > 130 * times);
+            CHECK(room.x >= column.x);
+            CHECK(room.x + room.w <= column.x + column.w);
+            CHECK(picture.x > room.x);
+            CHECK(picture.x + picture.w < room.x + room.w);
+            CHECK(picture.y > room.y);
+            CHECK(picture.y + picture.h < room.y + room.h);
+            CHECK(s.motion_rect().has_value() == turns);
+            if (const auto button = s.motion_rect()) {  // beside the room
+                CHECK((button->x + button->w <= room.x || button->x >= room.x + room.w));
+            }
+            // Time passes, then the picture is held: nothing in the room but the picture changes.
+            const auto same_room = [&](const std::vector<std::uint8_t>& now) {
+                for (std::size_t i = 0; i < now.size(); ++i) {
+                    const auto at = static_cast<std::int32_t>(i);
+                    if (room.contains({at % canvas.w, at / canvas.w}) && now[i] != before[i] &&
+                        now[i] != kPictureColour && before[i] != kPictureColour) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            for (int tick = 0; tick < 20; ++tick) {
+                s.tick();
+            }
+            const auto later = look();
+            CHECK((later != before || !turns));
+            CHECK(same_room(later));
+            moves = false;
+            const auto held = look();
+            CHECK(same_room(held));
+            CHECK(std::ranges::count(held, kLine) > 1000);
+            s.open(1);  // a page without a picture has none
+            CHECK(edges(look(), kFaintLine, kLine).w == 0);
+        }
+    }
+}
+
+TEST_CASE("encyclopedia: the room grows with a larger picture and never leaves its column (#2632)", "[ui][book]") {
+    // Where the room and its picture are together, and only the picture.
+    struct Seen {
+        render::Rect all{};
+        render::Rect picture{};
+        render::Rect column{};
+    };
+    const auto look = [](render::Size canvas, std::shared_ptr<const render::Sprite> picture) {
+        auto book = std::make_shared<ui::Book>();
+        book->pages = {page_named("Alpha")};
+        book->pages[0].picture = std::move(picture);
+        ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
+        s.set_canvas(canvas);
+        ui::Surface surface;
+        surface.set_size(canvas);
+        s.draw(surface);
+        const auto edges = [&](const std::vector<int>& colours) {
+            render::Point first{canvas.w, canvas.h};
+            render::Point last{-1, -1};
+            for (std::int32_t y = 0; y < canvas.h; ++y) {
+                for (std::int32_t x = 0; x < canvas.w; ++x) {
+                    if (std::ranges::find(colours, int{surface.pixels().at({x, y})}) != colours.end()) {
+                        first = {std::min(first.x, x), std::min(first.y, y)};
+                        last = {std::max(last.x, x), std::max(last.y, y)};
+                    }
+                }
+            }
+            return render::Rect{first.x, first.y, last.x - first.x + 1, last.y - first.y + 1};
+        };
+        return Seen{.all = edges({kFaintLine, kLine, kPictureColour}),
+                    .picture = edges({kPictureColour}),
+                    .column = s.layout().side.w > 0 ? s.layout().side : s.layout().page};
+    };
+    const auto bottom = [](const render::Rect& r) { return r.y + r.h; };
+    // Twice as large it is wider and higher than the room would be: the room is as wide, with the floor below it.
+    const Seen grown = look({854, 480}, still_picture({100, 100}));
+    CHECK(grown.picture.w == 200);
+    CHECK(grown.picture.h == 200);
+    CHECK(grown.all.w == 200);
+    CHECK(grown.all.h > 210);
+    CHECK(grown.all.h <= 222);
+    CHECK(bottom(grown.all) > bottom(grown.picture) + 10);
+    // Pictures of changed data that are wider than the page: with much that is clear at the left, and full.
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}}) {
+        for (const std::int32_t clear : {380, 0}) {
+            CAPTURE(canvas.w, clear);
+            const Seen wide = look(canvas, still_picture({480, 139}, clear));
+            CHECK(wide.all.x >= wide.column.x);
+            CHECK(wide.all.x + wide.all.w <= wide.column.x + wide.column.w);
+            CHECK(wide.picture.h >= 139);
+        }
+    }
+}
+
+TEST_CASE("encyclopedia, trial: one picture changes into the other in front of the room (#2632, #2499)", "[ui][book]") {
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    // The turning one is an upright bar, the still one a lying bar, so most dots belong to one of them only.
+    constexpr std::int16_t kTurning = 192, kStill = 200;
+    const auto turning = std::make_shared<ui::TurningPicture>();
+    turning->palette = {.start = 192, .colours = {formats::Vga6{50, 40, 30}}};
+    ui::PixelImage upright({60, 60});
+    auto lying = std::make_shared<render::Sprite>();
+    lying->size = {60, 60};
+    lying->coding = render::Sprite::Coding::raw;
+    for (std::int32_t y = 0; y < 60; ++y) {
+        for (std::int32_t x = 0; x < 60; ++x) {
+            if (x >= 20 && x < 40) {
+                upright.set(x, y, kTurning);
+            }
+            lying->bytes.push_back(y >= 20 && y < 40 ? static_cast<std::uint8_t>(kStill) : std::uint8_t{0});
+        }
+    }
+    turning->frames.assign(15, upright);
+    const formats::PalettePart colours{.start = 200, .colours = {formats::Vga6{20, 30, 60}}};
+    // Without the window: at both ends only the dots of that picture are there, on lines as on the black ground.
+    ui::StopPicture trial(turning, ui::to_pixels(*lying), colours, 1);
+    std::vector<std::uint8_t> light(std::size_t{80} * 80);
+    for (std::size_t i = 0; i < light.size(); ++i) {
+        light[i] = static_cast<std::uint8_t>(i % 4);
+    }
+    const ui::StopPicture::Behind behind{
+        .light = light, .width = 80, .at = {10, 10}, .colours = {{{}, {0, 5, 0}, {1, 14, 1}, {0, 19, 0}}}};
+    const auto dots = [](const ui::PixelImage& image) {
+        std::vector<bool> out;
+        for (const std::int16_t v : image.pixels) {
+            out.push_back(v != ui::PixelImage::kClear);
+        }
+        return out;
+    };
+    CHECK((dots(trial.fade(0, 0, behind).image) == dots(upright)));
+    CHECK((dots(trial.fade(0, ui::StopPicture::kFadeTicks, behind).image) == dots(trial.still().image)));
+    // In the window: the first picture of the change looks like the one before it, the last one like the still one.
+    auto book = std::make_shared<ui::Book>();
+    book->pages = {page_named("Alpha")};
+    book->pages[0].picture = lying;
+    book->pages[0].palette = colours;
+    book->pages[0].turns = 12;
+    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+        CAPTURE(canvas.w);
+        bool moves = true;
+        ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
+        s.set_turning([&](int) { return turning; }, [&moves] { return moves; });
+        s.set_trial([] { return true; });
+        s.set_motion_switch({.press = [&moves] { moves = !moves; }});
+        s.set_canvas(canvas);
+        ui::Surface surface;
+        surface.set_size(canvas);
+        const auto look = [&] {  // the page without the button, in real colours
+            s.draw(surface);
+            const render::Rect column = s.layout().side.w > 0 ? s.layout().side : s.layout().page;
+            const render::Rect button = s.motion_rect().value();
+            std::vector<formats::Vga6> out;
+            for (std::int32_t y = column.y; y < column.y + column.h; ++y) {
+                for (std::int32_t x = column.x; x < column.x + column.w; ++x) {
+                    out.push_back(button.contains({x, y}) ? formats::Vga6{}
+                                                          : surface.palette()[surface.pixels().at({x, y})]);
+                }
+            }
+            return out;
+        };
+        const auto lines = [&surface] { return std::ranges::count(surface.pixels().pixels(), kLine); };
+        using Motion = ui::EncyclopediaScreen::Motion;
+        const auto before = look();
+        moves = false;
+        const auto first = look();
+        REQUIRE(s.motion() == Motion::fades_out);
+        CHECK((first == before));
+        std::ptrdiff_t fewest = lines();
+        while (s.motion() == Motion::fades_out) {
+            (void)look();
+            fewest = std::min<std::ptrdiff_t>(fewest, lines());
+            s.tick();
+        }
+        REQUIRE(s.motion() == Motion::still);
+        (void)look();
+        CHECK(lines() > 1000);
+        CHECK(fewest > 1000);
     }
 }
 

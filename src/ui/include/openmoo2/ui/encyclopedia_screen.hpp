@@ -178,7 +178,8 @@ private:
     struct Picture {
         PixelImage image{};
         std::int32_t factor = 1;
-        render::Point at{};  // with the page at its top
+        render::Point at{};   // with the page at its top
+        render::Rect room{};  // the one it stands in
     };
     // The line of the search, empty before the first draw.
     [[nodiscard]] render::Rect search_field() const noexcept {
@@ -216,6 +217,8 @@ private:
     void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
     std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
+    void place_in_room(const render::Rect& room);
+    void draw_room(NativePainter& painter) const;
     void draw_picture(Surface& surface, const StopPicture::Shown* shown) const;
     void draw_list(NativePainter& painter);
     void draw_mine(NativePainter& painter, const render::Rect& line) const;
@@ -283,6 +286,8 @@ private:
     std::vector<Row> rows_{};
     std::vector<Row> side_{};  // the third column
     Picture picture_{};
+    render::Size room_size_{};
+    std::vector<std::uint8_t> room_lines_{};  // of the room, made when its size changes
     TurningSource turning_source_{};
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page

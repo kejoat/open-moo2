@@ -24,7 +24,8 @@ One arrangement for every size, made for wide windows:
 
 **Categories (#2469):** technologies and buildings stand below the 14 categories the original's own reference has (their names are the data's), ship parts below
 headings of ours by kind; what belongs to none stands below "Other". A search shows what it finds without headings. An arrow leads from the heading to the open page and to the
-entry under the pointer: it grows out of the dark, turns round a corner and ends in a full head; while the heading is out of sight it comes from the upper edge of the list.
+entry under the pointer: it turns round a corner and ends in a full head, all in one colour (#2629), with 4 pixels before the name (#2630); while the heading is out of sight it comes from the upper
+edge of the list. The heading of the group that is looked through is a brighter white (#2631): that of the entry under the pointer or marked by the keys, at the scroll bar that of the group at the top.
 
 **Sentences of our own (#2470, S185):** below the data's text up to four sentences say what the rules do and that text does not say, or says wrongly (473 sentences on the pages of 209 technologies, and
 on those of their buildings and ship parts). Facts only: each rests on the code that runs the rules or a verified place of `docs/re`, and a second reader who had not written it checked it there.
@@ -50,6 +51,12 @@ picture has another size (0.74 to 2.07 times) and in 81 of the 172 another view,
 **A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the clear half has a
 similar view (at least 80 % of both shapes cover each other), the turning picture first runs on to that frame. Then the two change within a quarter of a second. After his choice the setting goes, and with way B the file, too.
 
+**The room behind it (#2632, `ui/src/book_room`):** every picture stands in front of a black room of green lines in perspective, two walls and a floor, as in the original's technology review. It stays as it
+is while the picture turns, changes or is held. The original has the room as a picture of 180 x 139 pixels, as large as its still pictures; those of the scene go up to 194 x 268, and 112 of these 211 are
+higher than that picture. So the lines are our own, worked out for the size that is needed, seen by a camera fitted to the original's picture. The room is 180 x 139, twice that where the third column has
+room for it, and higher behind a higher picture; its floor stays at the same distance from the lower edge. On the page (640 columns) it is a little narrower where that
+leaves 150 pixels for the facts beside it; a wide picture may leave less. While the trial below changes one picture into the other, each comes out of the lines behind it.
+
 Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
@@ -60,10 +67,11 @@ scrolls with its third column; the picture moves along.
 in the room beside it. The middle button stands in the exact middle of both, Back and Close at the same places.
 
 **Colours (#2417, S184, `ui/src/book_look.hpp`):** a soft green for what one can click, grey for texts, all of them shades the palette of the metal dialogs
-has. The line under the pointer glows, as in the original's technology review: bright letters on a soft band. It is dark while the keys are used, which have their own light, and
+has. **A line one can click is plain letters, and only their brightness says what it is (#2627, #2628):** dark = the empire lacks it, brighter = it has it (general pages lie between the two), very bright =
+the open page and the line under the pointer. No edge, no glow and no band: a green edge round the letters made the names hard to read. The light of the pointer is out while the keys are used, which have their own, and
 while the mouse holds a button, a scroll bar or a marked text, because letting go there presses no line. All these lines have the same spacing between their
 letters, so nothing moves. The open page is bright and has an arrow to it, the open area a line below it, so nobody needs the colours. In the tree what the
-empire has is the brightest green and what it does not have the dark one; the signs stay. The darkest green still has a contrast of 4 to 1.
+empire has is the brightest green and what it does not have the dark one; the signs stay. There the line under the pointer keeps its soft band, because known lines are as bright without it. The darkest green still has a contrast of 4 to 1.
 
 ## Pages
 
@@ -129,5 +137,5 @@ field is finished: which one the lot has taken is not told, so there `/` stands 
 ## Code
 
 `ui/encyclopedia_book` (pages), `ui/encyclopedia_screen`, `ui/tech_tree_screen`, `app/encyclopedia` (fills them),
-`sim/tech_tree` (state of the tree). Units and the decimal sign follow the language of the data, as on the map (#873, #876). Tests: `tests/ui/encyclopedia_test.cpp`, `tests/sim/tech_tree_test.cpp` and, with
+`sim/tech_tree` (state of the tree). Units and the decimal sign follow the language of the data, as on the map (#873, #876). Tests: `tests/ui/encyclopedia_test.cpp`, `tests/ui/encyclopedia_look_test.cpp`, `tests/sim/tech_tree_test.cpp` and, with
 the player's data, `tests/app/encyclopedia_data_test.cpp`.
