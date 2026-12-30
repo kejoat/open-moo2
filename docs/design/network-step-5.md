@@ -38,8 +38,8 @@ English and German words and stands the larger letters. Words are examples.
 
 - A seat is **free**, **here**, **gone** or **mine** (played at this computer, as in a hotseat game). BEGIN is dark while a seat is free.
 - **Every free seat has a code of its own,** eight letters without I and O, made by the program. It leads to exactly that seat, so nobody chooses one, and nobody who knows one code can get at another seat. Reading it out is the consent; there is no further question.
-- The code disappears as soon as its person is in, and changes by itself after twenty wrong tries: the page asks for it in every frame. Whoever comes back needs none, their program has kept a secret. NEW CODE is for somebody who has lost it; it ends the old secret.
-- A free seat without a code can also be **closed**: too many wrong codes in all. The row then says "closed after many wrong codes" and has a button OFFER AGAIN. The page must not mix that up with a seat whose person has been in and may come back.
+- The code stays the same until its person is in; then it disappears. From twenty wrong tries on, the row says that somebody is guessing. Whoever comes back needs none, their program has kept a secret. NEW CODE is for somebody who has lost it; it ends the old secret.
+- A free seat without a code can also be **closed**: 2000 wrong codes in all. The row then says "closed after many wrong codes" and has a button OFFER AGAIN. The page must not mix that up with a seat whose person has been in and may come back.
 - Until piece 5 the races are chosen at the deciding computer. From then on everybody chooses race, name and banner at their own one, with the pages the program has.
 
 **Join.** NETWORK, JOIN:
@@ -55,7 +55,7 @@ English and German words and stands the larger letters. Words are examples.
  +---------------------------------------------------------+
 ```
 
-The field takes small letters, blanks and dashes; what cannot be a code is refused before anything is sent. For a game whose secret the program has kept, no code is asked for. After a wrong code the program does not try again by itself. When the processor lacks what the encryption needs, one sentence says so
+The field takes small letters, blanks and dashes; what cannot be a code is refused before anything is sent. For a game whose secret the program has kept, no code is asked for; when that is refused, the page offers TRY AGAIN and says that the other side can give a new code, and the secret stays. After a wrong code the program does not try again by itself. When the processor lacks what the encryption needs, one sentence says so
 instead of both pages.
 
 Then the same room without the buttons of the other side. When it does not work, one sentence says why and what helps:
@@ -176,7 +176,7 @@ they read in their log what happened, without the picture. Piece 4.
 | a place for whoever comes back when many strangers are at the door | the oldest without a right hello goes, not the new one | 1 |
 | a real source for the secrets | that of the operating system | 2 |
 | the interface of a line | why it ended, for the sentence on the page; `stop_listening()` says "nobody new comes in, whoever is there stays" | 2 |
-| limits by address | two lines without a proof for each address, five wrong codes end it for ten minutes, twenty for one code give the seat a new one. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
+| limits by address | two lines without a proof for each address, five wrong codes end it for ten minutes, 2000 for one code close the seat until it is offered again. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
 | two programs side by side | hidden start options `--host PORT`, `--join ADDRESS`; 127.0.0.1 only | 2 |
 | windows of the questions at the guest, their numbers checked before they are shown; the console while waiting | troops, record and sides are compared with the copy; what does not fit is left out and logged | 3 |
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
@@ -186,7 +186,8 @@ they read in their log what happened, without the picture. Piece 4.
 | the secrets for the next start | at both ends in a file of its own beside the settings, readable for the own account only; never in the save, the log, a crash report or a recording; deleted with the game. An entry that is damaged is not used: the seat then needs a new code. The rules stand on the page of the library (#2457) | 4 |
 | two values that live only in memory (row 8 of `network-steps.md`) | the switch for the first is on in every network game; the second goes into the save | 4 |
 | pages, a sentence for each reason, the secret kept for the next start | section 1; the last 16 games in a file beside the settings | 4, 5 |
-| the code proves both ends before lists and secrets go out | tried out with step 4 (#2457): each line proves its seat, by the code the first time, by the secret later. `NetHost` puts the guest on that seat, not on the first free one; the 16 bytes it gives out today go | 6 |
+| the code proves both ends before lists and secrets go out | tried out with step 4 (#2457): each line proves its seat, by the code the first time, by the secret later. `NetHost` puts the guest on that seat, not on the first free one; the 16 bytes it gives out today go. Only one line for each seat waits there, the newer takes the place of the older | 6 |
+| the library needs its moments | who has come is asked for in every frame, also in a turn and after the game was closed (`NetHost::pump` does); a guest's program looks after it, too, for a while after its line has ended | 2, 6 |
 
 **Waits for later steps:** all at the same time (6); a time for the turn, the computer plays for somebody who is gone, the game moves to another computer (7); letters (8); battles by hand and bombs one by one (9); other homes, short codes for them, passing data on (10); a program that need not stay open (11);
 campaigns (13). Finding games in the home network without an address is not planned yet; it fits behind `Finder`.

@@ -128,7 +128,7 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 
 **Where the game stands** goes to everybody who sits there as soon as it has changed: the host's program does not have to say it. The **number of the game** is another one after every load, new game or start of the host's program: the guest then forgets the windows and the question of the game before.
 
-**Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs. `take_back` is something else: it ends the seat.
+**Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs. `take_back` is something else: it ends the seat. After `close()` the host goes on looking who has come, and sends everybody away with a goodbye.
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
 **Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
