@@ -165,10 +165,12 @@ A whole game: the host plays it alone first; then the two programs play it, and 
 | good | 33 (then one of the two has lost his empire) | 51 s | 11 questions of battles answered |
 | 5 % lost, 5 % twice, 10 % late, 50 ms | 12 | 3 min 10 s | |
 | 2 % lost, 10 ms, cut after every 300 packets | 12 | 35 s | he came back five times |
-| 20 % lost, 500 ms | 1 | 4 min | the guest needed two tries to get in |
-| 1 % lost, 1000 ms | 1 | 2 min 50 s to 3 min 5 s | one of two runs needed two tries |
+| 20 % lost, 500 ms | 1 | 3 min 40 s | the guest needed two tries to get in |
+| 1 % lost, 1000 ms | 1 | 2 min 45 s | two runs; in an earlier one the guest needed two tries |
 | 1 % lost, 2000 ms (first version only) | - | - | **nobody gets in:** the library, the code word and our own first messages need about seven ways there and back, and our 15 seconds end before that |
 | nonsense at the port meanwhile | 8 | 17 s | |
+
+The host closes everything right after the last turn; the guest heard the goodbye in all nine games.
 
 The guest gives more than a hundred orders in a turn and waits for each answer; that is why a slow line takes minutes. A line with 4 seconds there and back is none that people have, so the 15 seconds can stay.
 
