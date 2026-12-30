@@ -158,6 +158,7 @@
 {"theme": "comfort", "issues": [1872], "en": "A right click on a skill of a leader tells what it does", "de": "Ein Rechtsklick auf eine Fähigkeit eines Anführers erklärt, was sie tut"},
 {"theme": "screen", "issues": [2411], "en": "The encyclopedia uses the whole width of a wide window", "de": "Die Enzyklopädie nutzt die ganze Breite eines breiten Fensters"},
 {"theme": "comfort", "issues": [2412, 2413], "en": "Turn the technology tree page by page, with buttons that stay in their place", "de": "Den Forschungsbaum seitenweise blättern, mit Knöpfen, die an ihrem Platz bleiben"},
+{"theme": "comfort", "issues": [2506], "en": "While a longer turn is calculated a quiet line under GAME and a waiting mouse pointer say so, instead of the box", "de": "Während ein längerer Spielzug berechnet wird, sagen es eine ruhige Zeile unter GAME und ein wartender Mauszeiger statt des Kastens"},
 {"theme": "comfort", "issues": [2425], "en": "Choose how large the mouse pointer is", "de": "Wähle, wie groß der Mauszeiger ist"},
 {"theme": "comfort", "issues": [2426], "en": "New mouse pointers to choose from, for the map, the menus and the battles", "de": "Neue Mauszeiger zur Auswahl, für Karte, Menüs und Schlachten"},
 {"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
