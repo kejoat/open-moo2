@@ -115,7 +115,20 @@ public:
         }
         o.load = content::to_utf8(folder / "saves" / file.filename());
         REQUIRE(app::run(o) == 0);
-        return {app::clocks_shown(), app::clock_picture()};
+        // On a busy PC a turn of the script takes half a second: its sign (#2506) has the clock, too, one step further
+        // each time, and every fourth step is the next picture. Neither is what is asked here, so the sign's clocks are
+        // taken off and the four pictures of the clock count as its first one: 7 to 10 on the map, 15 to 18 in a
+        // battle. Every other picture stays as it is, that would be a fault.
+        const std::int64_t signs = pointer == app::PointerStyle::system ? 0 : app::busy_signs_shown();
+        const auto first_of_clock = [](int picture) {
+            for (const int first : {7, 15}) {
+                if (picture >= first && picture < first + 4) {
+                    return first;
+                }
+            }
+            return picture;
+        };
+        return {app::clocks_shown() - signs, first_of_clock(app::clock_picture())};
     }
 
 private:
