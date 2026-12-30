@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q153",
+			"when": "later",
+			"issue": 2488,
+			"title": "Campaign: shall research go on where it stood when the next map begins?",
+			"asked": "2026-12-30",
+			"about": "You decided that known technologies come along into the next map of a campaign. That is being built now. One thing is open: the fields of research. As it is built today they begin anew, as in every new game. So you know your old technologies, but the list offers the first, cheap fields again, and most races have to go through them once more to reach the dear ones. Parts of ships also get cheaper with every finished field, so the same ship costs more than at the end of the map before.",
+			"options": [
+				{ "key": "A", "name": "Research goes on", "means": "Every field finished on the map before is finished on the next one too, as far as the author of the campaign allows. The endless levels behind the last field come along only when the author sets no limit." },
+				{ "key": "B", "name": "Only the technologies", "means": "As built now. The fields begin anew on every map." }
+			],
+			"recommend": "A",
+			"why": "Otherwise you pay for the same steps on every map, and it feels like losing something you had. It is a small addition, and campaigns written now stay valid."
+		},
+		{
 			"id": "Q152",
 			"when": "later",
 			"issue": 159,
