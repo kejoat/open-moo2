@@ -6,6 +6,9 @@ variable -3
 result x won 12 1 100 gold easy
 bag money 250
 bag technologies 3,17,40,211
+bag fields 1,7,73
+bag levels 75 3
+bag levels 82 255
 bag leader 0 0
 bag leader 12 340
 bag leader 66 30000
