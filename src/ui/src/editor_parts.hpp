@@ -53,6 +53,18 @@ struct TypedField {
 // star or an opponent may have "BC" in its name.
 [[nodiscard]] std::string shown_piece(editor::Piece piece, const EditorNames* names);
 
+// ---- show me --------------------------------------------------------------------------------------------------------
+
+// Whether a page can go there; everything else is changed in a file.
+[[nodiscard]] bool can_show(const editor::Work& work, const editor::Target& target);
+// Makes the desk ready for the page that shows the target, and says which one that is.
+[[nodiscard]] EditorPage aim_at(EditorDesk& desk, const editor::Target& target);
+// "That is changed in the file text/de.json, line 12."
+[[nodiscard]] std::string file_words(const editor::Target& target, bool german);
+
+// A line that ends in "..." where it has no more room.
+[[nodiscard]] std::string cut_line(const ReadingFont& font, std::string text, std::int32_t room);
+
 // ---- the large pages ------------------------------------------------------------------------------------------------
 
 inline constexpr std::int32_t kEdge = 8;  // free pixels at the sides of a part
@@ -60,6 +72,8 @@ inline constexpr std::int32_t kButtonHeight = 20;
 inline constexpr std::int32_t kSocket = 6;        // the metal around a button
 inline constexpr std::int32_t kHeadingRows = 24;  // rows of a heading or of the tabs
 inline constexpr std::int32_t kColumnGap = 10;    // between the two columns of the wide panel
+inline constexpr std::int32_t kListWidth = 48;    // of the button for the list of mistakes and gaps
+inline constexpr Bilingual kListWord{"List", "Liste"};
 
 // How high a small x is: larger letters where there is room for them, and with the switch for larger boxes.
 [[nodiscard]] std::int32_t letters_of(render::Size canvas);

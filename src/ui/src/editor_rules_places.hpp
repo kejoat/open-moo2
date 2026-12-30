@@ -37,7 +37,7 @@ struct Places {
     std::array<render::Rect, 3> levels{};
     render::Rect name{}, text{}, open_list{};
     std::size_t text_rows = 1;
-    render::Rect status{}, repair{}, show_me{};
+    render::Rect status{}, repair{}, show_me{}, list_all{};
     render::Point saved{};  // the right end of the lamp's word
 };
 

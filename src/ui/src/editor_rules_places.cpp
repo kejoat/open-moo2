@@ -118,6 +118,7 @@ Places MapRulesScreen::places() const {
     constexpr std::int32_t kWide = 130, kNarrow = 96;
     out.repair = {work.x + work.w - kEdge - kWide, in_status, kWide, kButtonHeight};
     out.show_me = {out.repair.x - 14 - kNarrow, in_status, kNarrow, kButtonHeight};
+    out.list_all = {out.show_me.x - 14 - kListWidth, in_status, kListWidth, kButtonHeight};
     work.h -= status;
 
     render::Rect side = narrow ? work : out.frame.side();
@@ -126,6 +127,8 @@ Places MapRulesScreen::places() const {
         for (std::int32_t i = 0; i < 3; ++i) {
             out.tabs.push_back({side.x + kEdge + i * 118, side.y + 5, 112, kButtonHeight});
         }
+        // The line at the bottom needs its room for the sentence.
+        out.list_all = {out.tabs.back().x + out.tabs.back().w + 14, side.y + 5, kListWidth, kButtonHeight};
         work.y += kHeadingRows + 6;
         work.h -= kHeadingRows + 6;
         side = work;
@@ -785,12 +788,15 @@ void MapRulesScreen::status_spots(std::vector<Spot>& out, const Places& at) cons
         out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
         return;
     }
+    if (!work().points().empty()) {  // of the whole campaign
+        out.push_back({.id = chart_spot::kListAll, .rect = at.list_all, .label = say(kListWord)});
+    }
     const std::vector<editor::Point> all = points();
     if (!note_.empty() || all.empty()) {
         return;
     }
     const editor::Point& p = all[std::min(point_, all.size() - 1)];
-    if (!p.at.empty() || !p.task.empty() || all.size() > 1) {
+    if (!p.at.empty() || !p.task.empty() || all.size() > 1 || can_show(work(), work().target_of(p))) {
         out.push_back({.id = chart_spot::kShowMe, .rect = at.show_me, .label = say({"Show me", "Zeigen"})});
     }
     if (p.repair != editor::Point::Repair::none) {

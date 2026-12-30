@@ -193,7 +193,8 @@ private:
     void set_turn(const editor::Rule& rule, int turn);
     void remove_line();
     void move_line(int by);
-    void show_point();
+    Transition show_point(bool here);  // `here` = never on another page
+    void show_target(const editor::Target& target);
     void tell(std::string text);
     [[nodiscard]] std::vector<editor::Point> points() const { return work().points_of_map(station()); }
     [[nodiscard]] Transition change_screen(EditorPage page);
