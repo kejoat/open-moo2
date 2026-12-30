@@ -45,6 +45,7 @@
 #include "job_memory.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "net_start.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -5895,6 +5896,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         frame_limit = last + 1;
     }
     std::size_t next_event = 0;
+    NetStart net_start(options);  // outlives every line of the session's network game
     // The session: paths, mode, settings and the callbacks the screens use to remember things.
     Session session;
     if (!settings_file.empty()) {
@@ -7330,6 +7332,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (options.test_session) {
         options.test_session(session);
     }
+    if (const std::string problem = net_start.begin(session, stack, [&window] { window.answer_system(); });
+        !problem.empty()) {
+        report_option_error(problem);
+        return 1;
+    }
     // One round of it. A number = the program ends with this exit code.
     const auto round = [&]() -> std::optional<int> {
         begin_rests();
@@ -7603,6 +7610,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         look_after_net_game(session);  // a turn that is calculated looks after the lines itself
+        net_start.frame();
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
         if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string text = std::exchange(session.data_notice, {});
