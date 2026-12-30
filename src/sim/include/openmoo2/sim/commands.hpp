@@ -535,6 +535,9 @@ struct ColoniseQuestion {
 // Whether a colony ship of a person waits where it may really found a colony now: the empire holds the star, a planet
 // there takes a colony and a record is free. An earlier NO does not count: the fleet's button still settles (#2004).
 [[nodiscard]] bool colony_ship_has_place(const TurnState& state, const TurnRules& rules, PlayerId player);
+// Whether a finished settlement base of the empire at the star has another one behind it, first in the list of its
+// colony: with opt.colony.repeat_settlement_base that list stands still until the finished one has settled (#2474).
+[[nodiscard]] bool base_holds_list(const TurnState& state, PlayerId player, int star);
 
 // The figures of the question that follows the choice of a planet for a colony (0xE5430): what a colonist of the empire
 // makes there without buildings, the penalties and the largest population.
