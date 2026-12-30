@@ -6860,15 +6860,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                : session.clock.shown() ? session.clock.number()
                                        : stack.pointer_cursor(on_picture(*mouse));
     };
-    // Hands the picture of a set over to the window, when there is another one to show.
-    const auto follow_pointer = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
+    // Hands the picture of a set over to the window, when there is another one to show. `hot` = the dot of the
+    // original's picture that clicks, `factor` = ScreenStack::pointer_factor.
+    const auto show_set = [&](const ui::PointerSetPtr& looks, int number, bool battle, std::int32_t hot,
+                              std::int32_t factor) {
         const auto news = pointer_look.follow({.looks = looks,
                                                .number = number,
                                                .battle = battle,
-                                               .hot = battle ? stack.pointer_hot(number) : 0,
+                                               .hot = hot,
                                                .moves = comfort.pointer_moves,
                                                .rows = p.logical.h,
-                                               .rows_shown = p.dest.h * stack.pointer_factor(),
+                                               .rows_shown = p.dest.h * factor,
                                                .percent = comfort.pointer_size,
                                                .surface = &surface},
                                               pointer_time());
@@ -6880,6 +6882,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
     };
+    const auto follow_pointer = [&](const ui::PointerSetPtr& looks, int number, bool battle) {
+        show_set(looks, number, battle, battle ? stack.pointer_hot(number) : 0, stack.pointer_factor());
+    };
     // What the screens said of the picture drawn last: it is put together once more for the clock when the question
     // over them has gone (`again`).
     struct Look {
@@ -6888,6 +6893,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         bool battle = false;  // the pointers of a battle: other pictures under the same numbers
         std::int32_t fade = ui::ScreenStack::kFadeSteps;
         std::int32_t pointer_factor = 1;
+        std::int32_t clock_hot = 0;  // the dot of a battle's clock that clicks
     };
     Look look_drawn;
     const auto look_now = [&] {
@@ -6896,7 +6902,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             .framed = stack.framed(),
             .battle = stack.has("tactical"),
             .fade = stack.fade_level(),
-            .pointer_factor = stack.pointer_factor()};
+            .pointer_factor = stack.pointer_factor(),
+            .clock_hot = stack.has("tactical") ? stack.pointer_hot(PointerClock::in_battle(session.clock.next())) : 0};
     };
     const auto compose = [&](bool with_pointer, bool again = false) -> const render::Rgba32Image& {
         const Look look = again ? look_drawn : look_now();
@@ -7085,7 +7092,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         std::int32_t factor = 1;                           // its dots per dot of a letter
         ui::TurnLinePlace line{};                          // of the sign
         bool has_sign = false;
-        bool own_pointer = false;  // the game draws the pointer, else the system does
+        bool own_pointer = false;   // the game draws the pointer, else the system does
+        ui::PointerSetPtr looks{};  // the set the system shows; null = its own arrow
         std::shared_ptr<const render::FontSet> fonts{};
         bool german = false;
     };
@@ -7127,11 +7135,31 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 .factor = factor,
                 .line = line,
                 .own_pointer = own_pointer(),
+                .looks = own_pointer() ? nullptr : pointer_set(),
                 .fonts = comforts.fonts(),
                 .german = session.language == Language::german};
     };
     bool clock_laid = false;    // the picture for the sign has the clock at the pointer
     bool system_waits = false;  // the system's own waiting pointer is shown
+    // The waiting picture of a set for a long turn. Where the set has none that of the original stands in, and without
+    // that one, too, the pointer stays what it is.
+    const auto let_set_wait = [&] {
+        const int next = session.clock.shown() ? session.clock.number() : session.clock.next();
+        const int number = look_drawn.battle ? PointerClock::in_battle(next) : next;
+        const auto use = ui::pointer_use(number, look_drawn.battle);
+        const bool has_one =
+            (use && seen.looks->shapes[use->shape].idle != nullptr) ||
+            (surface.pointer_images() != nullptr && ui::has_pointer_picture(*surface.pointer_images(), number));
+        if (!has_one) {
+            return;
+        }
+        show_set(seen.looks, number, look_drawn.battle, look_drawn.clock_hot, look_drawn.pointer_factor);
+        g_clock_picture = number;
+        ++g_clocks;
+        if (!session.clock.shown()) {
+            session.clock.count();
+        }
+    };
     const auto show_busy_sign = [&] {
         if (seen.kind == Seen::Kind::none || seen.has_sign || !seen.fonts || window.unseen()) {
             return;
@@ -7163,8 +7191,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // Nothing can be clicked until the turn is over, so no place keeps the hand. The game's own pointer is in the
-        // picture already.
-        if (!seen.own_pointer) {
+        // picture already. The window goes on playing the film of a set, so the system's must not lie over it.
+        if (seen.looks) {
+            let_set_wait();
+        } else if (!seen.own_pointer) {
             window.show_wait_pointer(true);
             system_waits = true;
             ++g_waits;

@@ -7,12 +7,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <utility>
 
+#include "../made_up_png.hpp"
 #include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -47,6 +49,7 @@ struct Run {
 struct Played {
     int turns = 0;
     save::Bytes game{};
+    std::string later{};  // the picture of a tick long after the turn, with the pointer
 };
 
 // Runs the program with this script on a new game of one human, made of the synthetic data.
@@ -81,6 +84,11 @@ Played play(const Run& how) {
     const fs::path file = data / "START.GAM";
     REQUIRE(save::write_original_save_file(file, *game).has_value());
     fs::remove(data / "AFTER.GAM");  // of the script before
+    // The player's own pointers: only the one for every day, so the original's clock stands in for the wait.
+    fs::create_directories(data / "pictures" / "pointers");
+    const auto own = test::square_png(32, {250, 0, 250, 255});
+    std::ofstream(data / "pictures" / "pointers" / "normal.png", std::ios::binary)
+        .write(reinterpret_cast<const char*>(own.data()), static_cast<std::streamsize>(own.size()));
     std::ofstream(data / "script.txt", std::ios::binary) << script;
     app::Options o;
     o.headless = true;
@@ -104,16 +112,22 @@ Played play(const Run& how) {
     o.test_busy_fails = fails;
     o.busy_shot = content::to_utf8(data / "busy.png");
     fs::remove(data / "busy.png");
+    const fs::path later = data / "later.png";
+    fs::remove(later);
+    o.snap_pointer = true;
+    o.snap_at.emplace_back(70, content::to_utf8(later));
     REQUIRE(app::run(o) == 0);
+    std::ifstream shown(later, std::ios::binary);
+    const std::string picture{std::istreambuf_iterator<char>(shown), std::istreambuf_iterator<char>()};
     CHECK(fs::exists(data / "busy.png") == (app::busy_signs_shown() > 0));
     if (!fs::exists(data / "AFTER.GAM")) {
-        return {};
+        return {.later = picture};
     }
     const auto after = save::load_save_with_sidecar(data / "AFTER.GAM");
     REQUIRE(after.has_value());
     auto bytes = save::serialize_save(after->save, "after");
     REQUIRE(bytes.has_value());
-    return {static_cast<int>(after->save.header.stardate_x10) - kStart, std::move(*bytes)};
+    return {static_cast<int>(after->save.header.stardate_x10) - kStart, std::move(*bytes), picture};
 }
 
 int turns_of(const std::string& script, bool classic) {
@@ -210,6 +224,30 @@ TEST_CASE("a long turn that the player ends has a waiting pointer in the Remake,
         CHECK(app::busy_signs_shown() == 0);
         CHECK(app::clocks_shown() == 0);
         CHECK(app::wait_pointers_shown() == 0);
+    }
+}
+
+// A set moves its pictures by itself (#2426), so its own waiting picture stands there and not the system's (#2506).
+TEST_CASE("a long turn shows the waiting picture of a race's pointers or of the player's own (#2426, #2506)",
+          "[app][turn][pointer][input-script]") {
+    const std::string moved = "at 9 move 300 200\nat 10 key t\nat 80 move 5 5\n";
+    for (const int columns : {0, 1000}) {
+        for (const app::PointerStyle pointer :
+             {app::PointerStyle::first_race, app::PointerStyle::own_race, app::PointerStyle::own_files}) {
+            INFO("columns " << columns << ", pointer " << static_cast<int>(pointer));
+            const Played slow = play({.script = moved, .slow = 900, .columns = columns, .pointer = pointer});
+            CHECK(slow.turns == 1);
+            CHECK(app::busy_signs_shown() == 1);
+            CHECK(app::clocks_shown() == 1);
+            CHECK(app::clock_picture() == 7);  // the first of the clock: the number of a set's waiting picture, too
+            CHECK(app::wait_pointers_shown() == 0);
+            const Played quick = play({.script = moved, .columns = columns, .pointer = pointer});
+            CHECK(quick.turns == 1);
+            CHECK(app::clocks_shown() == 0);
+            // Afterwards the usual pointer of the set is back.
+            CHECK(slow.later.size() > 1000);
+            CHECK((slow.later == quick.later));
+        }
     }
 }
 
