@@ -831,13 +831,35 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
 }
 
 // The list row, area or link at a point, and their places.
-std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) const noexcept {
+const EncyclopediaScreen::ListRow* EncyclopediaScreen::list_line_at(render::Point at) const noexcept {
     if (at.y < layout_.list.y || !list_line(0).contains({at.x, layout_.list.y})) {  // the whole line, with its arrow
-        return std::nullopt;
+        return nullptr;
     }
     const auto visible = static_cast<std::size_t>((at.y - layout_.list.y) / kBookRow);
     const std::size_t row = list_scroll_.first() + visible;
-    return visible < layout_.list_rows && row < list_.size() ? list_[row].entry : std::nullopt;
+    return visible < layout_.list_rows && row < list_.size() ? &list_[row] : nullptr;
+}
+
+std::optional<std::size_t> EncyclopediaScreen::list_row_at(render::Point at) const noexcept {
+    const ListRow* const row = list_line_at(at);
+    return row != nullptr ? row->entry : std::nullopt;
+}
+
+// That of the line under the pointer or of the one the keys have marked; at the scroll bar the one at the top.
+int EncyclopediaScreen::lit_group() const noexcept {
+    if (by_pointer_ && list_scroll_.scrolls() && (layout_.entry_bar.contains(mouse_) || list_scroll_.dragging())) {
+        for (std::size_t row = list_scroll_.first(); row < list_.size(); ++row) {
+            if (list_[row].group >= 0) {
+                return list_[row].group;
+            }
+        }
+        return -1;
+    }
+    if (by_pointer_) {
+        const ListRow* const row = list_line_at(pointed());
+        return row != nullptr ? row->group : -1;
+    }
+    return part_ == BookPart::list && focus_ < row_of_.size() ? list_[row_of_[focus_]].group : -1;
 }
 
 std::optional<render::Rect> EncyclopediaScreen::entry_rect(std::size_t entry) const {
@@ -1298,6 +1320,7 @@ void EncyclopediaScreen::draw_list(NativePainter& painter) {
         return name;
     };
     const auto under = list_row_at(pointed());
+    const int lit = lit_group();
     std::optional<std::size_t> open;
     for (std::size_t v = 0; v < layout_.list_rows && list_scroll_.first() + v < list_.size(); ++v) {
         const ListRow& row = list_[list_scroll_.first() + v];
@@ -1308,8 +1331,9 @@ void EncyclopediaScreen::draw_list(NativePainter& painter) {
         }
         if (!row.entry) {
             const std::int32_t x = layout_.search.x;
-            painter.line(book_look::kHeading, {x, y + 2},
-                         fitted(book_look::kHeading, book_->groups.at(static_cast<std::size_t>(row.group)),
+            const TextLook& look = row.group == lit ? book_look::kHeadingLit : book_look::kHeading;
+            painter.line(look, {x, y + 2},
+                         fitted(look, book_->groups.at(static_cast<std::size_t>(row.group)),
                                 layout_.list.x + layout_.list.w - x));
             continue;
         }

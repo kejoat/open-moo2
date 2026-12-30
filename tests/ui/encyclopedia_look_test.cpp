@@ -255,6 +255,102 @@ TEST_CASE("encyclopedia: an arrow has one colour and leaves room before the name
     }
 }
 
+namespace {
+
+// Two groups of two entries: the list has no scroll bar, so its lines go on where that would be.
+std::shared_ptr<const ui::Book> short_groups() {
+    auto made = std::make_shared<ui::Book>();
+    made->groups = {"First", "Second"};
+    for (int i = 0; i < 4; ++i) {
+        made->pages.push_back(page_named("T" + std::to_string(i)));
+        made->pages.back().group = i / 2;
+    }
+    return made;
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia: beside a short list the group of the line under the pointer is lit, too (#2631)",
+          "[ui][book]") {
+    ui::EncyclopediaScreen s(letter_art(), short_groups(), Language::english, 0);
+    ui::Surface surface;
+    s.draw(surface);
+    const render::Rect line = s.entry_rect(3).value();
+    point_at(s, {s.layout().entry_bar.x + 3, line.y + 4});
+    s.draw(surface);
+    CHECK(colours_in(surface, names_of(s, 3)).contains(kBright));
+    const auto heading = [&](int group) {
+        const render::Rect place = s.heading_rect(group).value();
+        return colours_in(surface, {place.x, place.y, place.w, place.h - 1});
+    };
+    CHECK_FALSE(heading(0).contains(kBrightWhite));
+    CHECK(heading(1).contains(kBrightWhite));
+}
+
+TEST_CASE("encyclopedia: the heading of the group that is looked through is a brighter white (#2631)",
+          "[ui][book][mark]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+        CAPTURE(canvas.w);
+        const auto made = three_groups();
+        ui::EncyclopediaScreen s(letter_art(), made, Language::english, 2);
+        ui::Surface surface;
+        s.set_canvas(canvas);
+        surface.set_size(canvas);
+        // The groups in sight whose heading is lit; the letters are the same ones, without a bloom.
+        const auto lit = [&] {
+            std::vector<int> out;
+            s.draw(surface);
+            for (int group = 0; group < 3; ++group) {
+                const auto place = s.heading_rect(group);
+                if (!place) {
+                    continue;
+                }
+                // Without its last row, in which an arrow begins.
+                const auto found = colours_in(surface, {place->x, place->y, place->w, place->h - 1});
+                const int letters = static_cast<int>(made->groups.at(static_cast<std::size_t>(group)).size());
+                CHECK(all_of(found) == 2 * letters);
+                CHECK(found.contains(kBrightWhite) != found.contains(kWhite));
+                if (found.contains(kBrightWhite)) {
+                    CHECK(found.at(kBrightWhite) == letters);
+                    out.push_back(group);
+                }
+            }
+            return out;
+        };
+        using Groups = std::vector<int>;
+        // Opened by a key: the open entry is the marked one.
+        CHECK(lit() == Groups{0});
+        // The entry under the pointer, or the heading itself; elsewhere nobody goes through a group.
+        const render::Rect other = s.entry_rect(6).value();
+        point_at(s, {other.x + 40, other.y + 4});
+        CHECK(lit() == Groups{1});
+        point_at(s, {other.x + 40, s.heading_rect(0).value().y + 4});
+        CHECK(lit() == Groups{0});
+        point_at(s, {s.layout().page.x + 30, s.layout().page.y + 30});
+        CHECK(lit().empty());
+        // The keys go on to the next group; in another part of the window they go through none.
+        press(s, ui::Key::down);
+        CHECK(lit() == Groups{0});
+        press(s, ui::Key::down);
+        CHECK(s.page() == 4);
+        CHECK(lit() == Groups{1});
+        press(s, ui::Key::tab);
+        CHECK(lit().empty());
+        // At the scroll bar it is the group at the top of the list, also when its heading is out of sight.
+        const render::Rect bar = s.layout().entry_bar;
+        const render::Point on_bar{bar.x + bar.w / 2, bar.y + bar.h / 2};
+        point_at(s, on_bar);
+        CHECK(lit() == Groups{0});
+        ui::InputEvent wheel = pointer(ui::InputEvent::Type::mouse_wheel, on_bar);
+        wheel.wheel = -1;
+        s.handle(wheel);
+        s.handle(wheel);
+        REQUIRE_FALSE(s.heading_rect(0));
+        REQUIRE(s.heading_rect(2));
+        CHECK(lit().empty());  // the second group is at the top
+    }
+}
+
 TEST_CASE("technology tree: the letters under the pointer have no green edge, their band stays (#2627)", "[ui][book]") {
     constexpr render::Size kCanvas{1280, 540};
     std::vector<ui::TreeBranch> branches(8);

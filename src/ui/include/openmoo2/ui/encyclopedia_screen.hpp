@@ -225,7 +225,11 @@ private:
     // The links stand in the third column when there is one.
     [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
     [[nodiscard]] const render::Rect& link_column() const noexcept { return beside() ? layout_.side : layout_.page; }
+    struct ListRow;
+    [[nodiscard]] const ListRow* list_line_at(render::Point at) const noexcept;  // a heading as well
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
+    // The group of the list that is looked through now, whose heading is brighter (#2631); -1 = none.
+    [[nodiscard]] int lit_group() const noexcept;
     // A line of the list as it lights up: from the edge to the scroll bar, or to the page without one.
     [[nodiscard]] render::Rect list_line(std::size_t visible) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
