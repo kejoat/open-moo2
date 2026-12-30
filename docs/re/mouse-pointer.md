@@ -133,8 +133,8 @@ The remake (`app::PointerClock`, one for the program's run):
 
 - **Classic** as the original: the clock over the note between two turns and the map behind it, none in a turn ended by hand. While a game is read it shows when the mouse was moving
   right before. Writing takes less than one picture here, so it only moves the counter.
-- **Remake** the same where the game's own pointer is on, and also with the sign "Calculating the turn ..." of a turn that takes longer than half a second
-  ([`../design/turn-moments.md`](../design/turn-moments.md)). The system's pointer stays as it is.
+- **Remake** the same where the game's own pointer is on; the system's pointer stays as it is. The sign "Calculating the turn ..." of a long turn comes without a clock
+  (`PointerClock::with_sign` is off).
 
 ## Which point counts
 
