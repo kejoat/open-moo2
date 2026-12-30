@@ -536,11 +536,18 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
         }
     }
     CHECK(tried > 0);
-    // Played: with the lock of the review the rivals still finish ordinary fields.
+    // Played, with the lock of the review: once the others of the six are finished, the rivals turn to an ordinary
+    // field and finish it.
     NewMap game(1207, 3, 0);
     game.lock(58, true);
-    for (int who = 0; who < 3; ++who) {
-        game.game->players.w32(who, 0x32, 5000);
+    for (const int who : {1, 2}) {
+        for (const int f : kFirst) {
+            for (const int t : apps_of(f)) {
+                if (t > 0 && t != 58 && game.tech(t, who) != kKnown) {
+                    REQUIRE(game.order({.kind = Order::give_technology, .who = who, .number = t}).empty());
+                }
+            }
+        }
     }
     const auto ordinary = [&](int who) {
         int n = 0;
@@ -550,9 +557,18 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
         return n;
     };
     const std::array<int, 2> before{ordinary(1), ordinary(2)};
-    for (int turn = 0; turn < 150 && (ordinary(1) == before[0] || ordinary(2) == before[1]); ++turn) {
+    for (int turn = 1; turn <= 200 && (ordinary(1) == before[0] || ordinary(2) == before[1]); ++turn) {
         game.turn();
+        for (const int who : {1, 2}) {
+            const int target = game.game->players.u8(who, kTarget);
+            INFO("turn " << turn << " empire " << who << " researches field " << target << " with "
+                         << game.game->players.i16(who, 0xAC) << " points a turn, "
+                         << static_cast<std::int32_t>(game.game->players.u32(who, 0x1EB)) << " collected");
+            REQUIRE((turn < 5 || target != 0));  // it never stands still
+            check_branches(game, who);
+        }
     }
+    INFO("fields before " << before[0] << " and " << before[1]);
     CHECK(ordinary(1) > before[0]);
     CHECK(ordinary(2) > before[1]);
 }
