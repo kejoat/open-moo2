@@ -185,6 +185,8 @@ public:
     // wide, else 640x480. The mouse positions given to handle(), pointer_cursor() and click_sound() are its pixels.
     [[nodiscard]] render::Size picture_size() const noexcept;
     [[nodiscard]] std::int32_t picture_width() const noexcept { return picture_size().w; }
+    // The galaxy map that is seen, under boxes, too (Screen::shown_map); null = another picture.
+    [[nodiscard]] const MapLayout* shown_map() const noexcept;
     // Whether the screen that fills the picture stands in a frame (Screen::framed).
     [[nodiscard]] bool framed() const noexcept;
     // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.

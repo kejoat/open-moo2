@@ -500,6 +500,27 @@ TEST_CASE("the mouse: a press knows whether Ctrl was down at that moment", "[pla
     CHECK(presses() == std::vector{false});
 }
 
+TEST_CASE("wait pointer: the system's own one comes and goes, also over an arrow of ours (#2506)",
+          "[platform][pointer]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
+    // A system without such a pointer keeps the one it has.
+    SDL_Cursor* const any = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT);
+    app::PointerSize size;
+    for (const int percent : {100, 200}) {
+        INFO(percent << " percent");
+        size.follow(window, percent);
+        SDL_Cursor* const usual = SDL_GetCursor();
+        for (int turn = 0; turn < 2; ++turn) {
+            window.show_wait_pointer(true);
+            CHECK((SDL_GetCursor() != usual) == (any != nullptr));
+            window.show_wait_pointer(false);
+            CHECK(SDL_GetCursor() == usual);
+        }
+    }
+    SDL_DestroyCursor(any);
+}
+
 TEST_CASE("pointer size: the window gets an arrow of ours, and the system's again at 100 (#2425)",
           "[platform][pointer]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});

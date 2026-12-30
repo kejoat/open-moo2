@@ -397,7 +397,8 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
-    std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;  // a picture of ours; null = the system's arrow
+    std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;       // a picture of ours; null = the system's arrow
+    std::unique_ptr<SDL_Cursor, CursorDeleter> wait_pointer;  // the system's, made when it is first wanted
     // The film at the pointer (set_pointer_film) and the picture of it that is shown; `then` null = none runs.
     struct PointerPlay {
         render::PointerFilmPtr once{};
@@ -1941,6 +1942,25 @@ void Window::show_pointer(const render::Rgba32Image& picture, render::Point hot)
         detail::warn_sdl_error("SDL_SetCursor", std::format("{}x{}", picture.size.w, picture.size.h));
     }
     impl_->pointer = std::move(next);  // the one before goes only now, when it is not shown any more
+}
+
+void Window::show_wait_pointer(bool on) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { show_wait_pointer(on); });
+        return;
+    }
+    if (on && !impl_->wait_pointer) {
+        impl_->wait_pointer.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_WAIT));
+        if (!impl_->wait_pointer) {
+            detail::warn_sdl_error("SDL_CreateSystemCursor", "wait");
+            return;
+        }
+    }
+    SDL_Cursor* const usual = impl_->pointer ? impl_->pointer.get() : SDL_GetDefaultCursor();
+    if (!SDL_SetCursor(on ? impl_->wait_pointer.get() : usual)) {
+        detail::warn_sdl_error("SDL_SetCursor", on ? "wait" : "back");
+    }
+    OPENMOO2_LOG_DEBUG("platform", "waiting pointer of the system: {}", on);
 }
 
 std::int32_t Window::system_pointer_side() const {

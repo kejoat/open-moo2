@@ -421,6 +421,7 @@ public:
     };
     void set_bar_buttons(BarButtons buttons);
     [[nodiscard]] bool long_bar() const noexcept { return map_layout_.long_bar; }
+    [[nodiscard]] const MapLayout* shown_map() const noexcept override { return &map_layout_; }
     [[nodiscard]] std::optional<BarButton> bar_button_at(render::Point at) const noexcept;
 
     // What a left click on the TURN button does: the app ends the turn and replaces the map by one

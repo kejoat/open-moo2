@@ -184,20 +184,33 @@ TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the press
     CHECK(app::busy_signs_shown() == 0);
 }
 
-// The original keeps its pointer in a turn that the player ends; only one that starts by itself has the clock (#2477).
-TEST_CASE("a long turn that the player ends has no clock at the pointer, with the sign and in Classic (#2477)",
+// The original keeps its pointer in a turn that the player ends (#2477). The Remake shows that nothing can be clicked
+// meanwhile (#2506): the clock where the game draws its pointer, else the system's own waiting pointer.
+TEST_CASE("a long turn that the player ends has a waiting pointer in the Remake, none in Classic (#2506)",
           "[app][turn][input-script][classic]") {
     const std::string moved = "at 9 move 300 200\nat 10 key t\nat 80 move 5 5\n";
     for (const int columns : {0, 1000}) {
-        INFO("columns " << columns);
-        const Played slow =
-            play({.script = moved, .slow = 900, .columns = columns, .pointer = app::PointerStyle::original});
-        CHECK(slow.turns == 1);
-        CHECK(app::busy_signs_shown() == 1);
-        CHECK(app::clocks_shown() == 0);
+        for (const app::PointerStyle pointer : {app::PointerStyle::original, app::PointerStyle::system}) {
+            const bool own = pointer == app::PointerStyle::original;
+            INFO("columns " << columns << (own ? ", the game's pointer" : ", the system's pointer"));
+            const Played slow = play({.script = moved, .slow = 900, .columns = columns, .pointer = pointer});
+            CHECK(slow.turns == 1);
+            CHECK(app::busy_signs_shown() == 1);
+            CHECK(app::clocks_shown() == (own ? 1 : 0));
+            CHECK(app::wait_pointers_shown() == (own ? 0 : 1));
+            CHECK(app::wait_pointers_ended() == app::wait_pointers_shown());  // the arrow is back after it
+            // A turn that is over at once shows nothing of it.
+            CHECK(play({.script = moved, .columns = columns, .pointer = pointer}).turns == 1);
+            CHECK(app::clocks_shown() == 0);
+            CHECK(app::wait_pointers_shown() == 0);
+        }
     }
-    CHECK(play({.script = moved, .classic = true, .slow = 900}).turns == 1);
-    CHECK(app::clocks_shown() == 0);
+    for (const app::PointerStyle pointer : {app::PointerStyle::original, app::PointerStyle::system}) {
+        CHECK(play({.script = moved, .classic = true, .slow = 900, .pointer = pointer}).turns == 1);
+        CHECK(app::busy_signs_shown() == 0);
+        CHECK(app::clocks_shown() == 0);
+        CHECK(app::wait_pointers_shown() == 0);
+    }
 }
 
 // The picture itself, not only the session's word: it fails when the clock is missing in the running program.

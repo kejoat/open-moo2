@@ -72,34 +72,6 @@ TEST_CASE("comfort layer: larger messages and tooltips never cover what they are
     CHECK(ui::message_place({140, 11}, {640, 480}, {}, 2) == ui::HintPlace{{166, 6, 308, 42}, 2});
 }
 
-// The sign that a turn is being worked out (#2121). The fonts have no letters here: the box alone counts.
-TEST_CASE("comfort layer: a message over a finished picture changes its own place only", "[ui][comforts]") {
-    const render::FontSet fonts;
-    for (const render::Size size : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1920, 1080}}) {
-        for (const std::int32_t factor : {1, 2, 50}) {
-            for (const bool top_taken : {false, true}) {
-                INFO(size.w << " factor " << factor << (top_taken ? " below" : " above"));
-                constexpr std::uint8_t kOld = 250;
-                render::Rgba32Image picture{.size = size, .bytes = {}};
-                picture.bytes.assign(picture.pitch() * static_cast<std::size_t>(size.h), kOld);
-                const render::Rect box = ui::lay_message(picture, fonts, "a message", factor, top_taken);
-                REQUIRE_FALSE(box.empty());
-                CHECK(render::intersect(box, {0, 0, size.w, size.h}) == box);
-                CHECK((factor > 2 || (box.y < size.h / 2) == !top_taken));
-                bool right = true;
-                for (std::int32_t y = 0; y < size.h; ++y) {
-                    for (std::int32_t x = 0; x < size.w; ++x) {
-                        const std::size_t at =
-                            static_cast<std::size_t>(y) * picture.pitch() + static_cast<std::size_t>(x) * 4;
-                        right = right && (picture.bytes[at] == kOld) == !box.contains({x, y});
-                    }
-                }
-                CHECK(right);
-            }
-        }
-    }
-}
-
 TEST_CASE("comfort layer: a tooltip waits for the pointer to rest and leaves with it", "[ui][comforts]") {
     ui::ComfortLayer layer;
     layer.set_source([](render::Point p) { return p.x < 100 ? std::string{"left"} : std::string{}; });

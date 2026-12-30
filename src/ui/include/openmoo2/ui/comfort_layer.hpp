@@ -62,12 +62,6 @@ void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view 
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
                   std::span<const render::Rect> about = {}, std::int32_t factor = 1, const BoxScale& boxes = {});
 
-// Lays such a message over a finished picture, whose palette is gone: the sign that a turn is being worked out (#2121).
-// `factor`: dots of the picture per dot of the box. `top_taken`: a message stands at the upper edge already, so this
-// one goes to the lower edge. Returns its place.
-render::Rect lay_message(render::Rgba32Image& picture, const render::FontSet& fonts, std::string_view text,
-                         std::int32_t factor, bool top_taken);
-
 // Tooltips and short messages drawn over every screen.
 class ComfortLayer {
 public:
