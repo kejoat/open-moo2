@@ -138,7 +138,7 @@ std::uint16_t largest_colony(const app::Session& s) {
     REQUIRE(best);
     return *best;
 }
-// The lists and the colony.
+// The lists and the colony. Not the leaders: planets turn in that window, so no two pictures of it are the same.
 std::vector<Window> windows_of(const app::Session& s) {
     const std::uint16_t colony = largest_colony(s);
     // The panel of the fleets shows the ship under the pointer.
@@ -157,7 +157,6 @@ std::vector<Window> windows_of(const app::Session& s) {
         {"colonies", [](app::Session& x) { return app::open_colonies_list(x); }},
         {"research", [](app::Session& x) { return app::open_research_screen(x); }},
         {"fleets", [](app::Session& x) { return app::open_fleets_screen(x); }, on_first_ship},
-        {"leaders", [](app::Session& x) { return app::open_leaders_screen(x); }},
     };
 }
 // Each window without the mod, with it and without it again: the last one is the first one dot for dot. Gives the names
@@ -204,13 +203,12 @@ TEST_CASE("own names: every list and the colony show them, and nothing changes w
                       .ok();
     }
     REQUIRE(ordered);
-    // Nobody is hired yet, so the leaders have nothing to name.
     CHECK(compared(game.options, s, root / "mods", "") ==
           std::set<std::string>{"build", "colonies", "colony", "fleets", "research"});
     fs::remove_all(root);
 }
 
-TEST_CASE("own names: the same in late games, with full lists (needs MOO2_LBX_DIR and MOO2_SAVE_DIR)",
+TEST_CASE("own names: the same in games that were played (needs MOO2_LBX_DIR and MOO2_SAVE_DIR)",
           "[app][mods][names][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
@@ -227,8 +225,8 @@ TEST_CASE("own names: the same in late games, with full lists (needs MOO2_LBX_DI
     const fs::path root = test::unique_root("openmoo2-names-late");
     write_names(root / "mods");
     std::set<std::string> seen;
-    constexpr std::size_t kStep = 16;  // eight or nine games of the collection
-    for (std::size_t n = 0; n < files.size(); n += kStep) {
+    constexpr std::size_t kGames = 9;  // of a large collection, from its beginning to its end
+    for (std::size_t n = 0; n < files.size(); n += std::max<std::size_t>(files.size() / kGames, 1)) {
         INFO(files[n].filename().string());
         Menu game(dir, save::SidecarMode::modern);
         game.options.load = content::to_utf8(files[n]);
