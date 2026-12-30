@@ -329,7 +329,7 @@ battle: [`tactical-ai.md`](tactical-ai.md) sections 10 and 17.
   only at the planet slot; specials 0x27: 4, 0x20: 1, 0x21 / 0x22 / 0x23 / 0x25 / 0x2d: 5, 0x24, 0xd, 0x2c: 1, 0x26 any. **Legal
   target** 0x389e8: at a stack the rules of 0x3a7aa (beams unless mount bit 2; of the fighters only 31; of the specials 0xd,
   0x21, 0x24; never missiles or torpedoes), never weapon 33 at a fighter stack, never at a torpedo stack; at a ship: not in
-  stasis, no flag-8 weapon at an original owner above 9, a bomb only at the planet slot, never weapon 33; at the planet slot
+  stasis, no flag-8 weapon at an original owner of 8 (the invaders) or above 9 (the monsters), but at 9 (the guardian) it is allowed; a bomb only at the planet slot, never weapon 33; at the planet slot
   not weapon 28 and not the specials 0xd, 0x20, 0x22..0x25, 0x27, 0x2c, 0x2d; weapon 28 only at an owner below 9; a ship in a
   vortex is never a target of weapon 37.
 - **Leader bonuses** (0x40034): for the first n ships of a fleet list (indices into the campaign ship table, leader at +0x74): a leader
