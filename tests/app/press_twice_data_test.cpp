@@ -1402,6 +1402,103 @@ void keep_marks(const fs::path& folder, const std::string& file, const render::F
 
 }  // namespace
 
+namespace {
+
+double brightness_of(const formats::Vga6& c) {
+    return 0.30 * c.r + 0.59 * c.g + 0.11 * c.b;
+}
+
+// `plain` with the light on place `at` of a window, in the window's own dots.
+render::Framebuffer8 with_light(const render::Framebuffer8& plain, const formats::Vga6Palette& colours,
+                                const ui::MarkFields& fields, const render::Rect& at) {
+    ui::Surface surface;
+    surface.set_size({plain.width(), plain.height()});
+    surface.set_palette(colours);
+    for (std::int32_t y = 0; y < plain.height(); ++y) {
+        for (std::int32_t x = 0; x < plain.width(); ++x) {
+            surface.pixels().put({x, y}, plain.at({x, y}));
+        }
+    }
+    ui::draw_field_mark(surface, fields, at);
+    return surface.pixels();
+}
+
+// A game with a free colony ship, for the windows of its buttons.
+Files one_game(const std::string& dir, const std::string& reports, const char* folder) {
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    Files files{.data = dir,
+                .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                .battles = {},
+                .councils = {},
+                .reports = {},
+                .folder = test::unique_root(folder),
+                .filled_lists = false};
+    fs::create_directories(files.folder);
+    files.battles.push_back(
+        {.save = content::from_utf8(reports).parent_path().parent_path() / "ui-build" / "files" / "e6b0c267-tac.GAM",
+         .start = {},
+         .clicks = {}});
+    return files;
+}
+
+}  // namespace
+
+TEST_CASE("mark light: the orange word of SEND COLONY SHIP stands out from its lit plate (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    const Files files = one_game(dir, reports, "openmoo2-mark-send");
+    World w(files, {.start = Start::map, .number = 0, .steps = steps_of("p")});
+    REQUIRE(w.stack.top()->name() == "planets-list");
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{1280, 540}}) {
+        CAPTURE(canvas.w);
+        w.stack.set_canvas(canvas);
+        w.run(kSettle);
+        formats::Vga6Palette colours{};
+        const render::Framebuffer8 plain = picture_of(w, false, &colours);
+        const ui::MarkFields fields = w.stack.top()->mark_fields();
+        REQUIRE(fields.places.size() > 2);
+        const render::Rect button = fields.places[fields.places.size() - 2];  // the last one is RETURN
+        CHECK(button.w == 156);
+        const render::Framebuffer8 lit = with_light(plain, colours, fields, button);
+        const auto orange = [&](const render::Framebuffer8& p, std::int32_t x, std::int32_t y) {
+            const formats::Vga6& c = colours.at(p.at({x, y}));
+            return int{c.r} - int{c.b};
+        };
+        int word = 0;
+        int ground = 0;
+        double word_light = 0;
+        double ground_light = 0;
+        int hue = 0;
+        int changed = 0;
+        constexpr int kOrange = 40, kGrey = 6;
+        for (std::int32_t y = button.y + 1; y < button.y + button.h - 1; ++y) {
+            for (std::int32_t x = button.x + 1; x < button.x + button.w - 1; ++x) {
+                changed += plain.at({x, y}) != lit.at({x, y}) ? 1 : 0;
+                if (orange(plain, x, y) >= kOrange) {
+                    ++word;
+                    word_light += brightness_of(colours.at(lit.at({x, y})));
+                    hue += orange(lit, x, y);
+                } else if (orange(plain, x, y) < kGrey &&
+                           (orange(plain, x - 1, y) >= kOrange || orange(plain, x + 1, y) >= kOrange)) {
+                    ++ground;
+                    ground_light += brightness_of(colours.at(lit.at({x, y})));
+                }
+            }
+        }
+        REQUIRE(word > 400);
+        REQUIRE(ground > 50);
+        CAPTURE(word, ground, word_light / word, ground_light / ground, hue / word, changed);
+        CHECK(hue / word >= kOrange);
+        CHECK(std::abs(word_light / word - ground_light / ground) >= 5);
+        CHECK(changed * 2 > (button.w - 2) * (button.h - 2));  // the plate is lit
+    }
+}
+
 TEST_CASE(
     "mark light: in every window it covers the painted button, with equal room on both sides (needs MOO2_LBX_DIR)",
     "[app][mark][data]") {

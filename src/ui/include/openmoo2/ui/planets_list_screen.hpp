@@ -87,6 +87,8 @@ struct PlanetsListArt {
     std::array<std::shared_ptr<const render::Sprite>, kPlanetFilterCount> filter_on{};
     std::array<std::shared_ptr<const render::Sprite>, 3> colony_button{};  // frames: unavailable, available, chosen
     std::array<std::shared_ptr<const render::Sprite>, 3> outpost_button{};
+    // The orange words of the chosen ones, every dot of them 1: they keep their colour under the light of the keyboard.
+    std::shared_ptr<const render::Sprite> colony_word{}, outpost_word{};
     std::shared_ptr<const render::Sprite> up{};
     std::shared_ptr<const render::Sprite> down{};
     std::shared_ptr<const render::Sprite> track{};
