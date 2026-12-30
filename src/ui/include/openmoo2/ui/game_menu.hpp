@@ -245,6 +245,7 @@ private:
     Transition release(render::Point at);
     Transition act(GameMenuButton button);
     void open_page(GameMenuPage page);
+    [[nodiscard]] bool slides() const noexcept;
     Transition close();
     Transition load_row(std::size_t row);
     Transition save_chosen();

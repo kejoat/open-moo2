@@ -15,6 +15,8 @@ namespace {
 
 // The switches in use and the language.
 AccessSettings g_switches{};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): one screen, one player
+int g_flash_percent = 100;    // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::uint32_t g_clock = 0;    // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): tick_access_clock
 Language g_language = Language::english;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // One row per line, bit 6 = the left column. Filled square, triangle up, diamond, ring, plus, cross, triangle down, two
@@ -57,9 +59,28 @@ const AccessSettings& access_look() noexcept {
 }
 
 void set_access_look(const AccessSettings& switches, Language language) noexcept {
-    OPENMOO2_LOG_DEBUG("ui", "access look: signs {}, line colours {}", switches.signs, switches.line_colours);
+    OPENMOO2_LOG_DEBUG("ui", "access look: signs {}, line colours {}, calm {}, epilepsy {}", switches.signs,
+                       switches.line_colours, switches.calm, switches.epilepsy);
     g_switches = switches;
+    g_switches.calm = switches.calm || switches.epilepsy;
+    g_flash_percent = switches.calm ? kCalmFlashPercent : switches.epilepsy ? kEpilepsyFlashPercent : 100;
     g_language = language;
+}
+
+void set_access_language(Language language) noexcept {
+    g_language = language;
+}
+
+int access_flash_percent() noexcept {
+    return g_flash_percent;
+}
+
+int access_slow_step() noexcept {
+    return static_cast<int>(g_clock / kSlowTicks);
+}
+
+void tick_access_clock() noexcept {
+    ++g_clock;
 }
 
 Language access_language() noexcept {

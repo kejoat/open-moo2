@@ -21,6 +21,7 @@ struct AccessSettings {
     bool messages_stay = false;  // messages, also a boarding's result, stay until a key or a click
     bool calm = false;           // no blinking and pulsing highlights; flashes in battles weaker
     bool no_fades = false;       // no fades between screens, whatever the fade speed says
+    bool epilepsy = false;       // nothing flashes more than three times a second; `calm` comes with it (#2498)
     friend bool operator==(const AccessSettings&, const AccessSettings&) = default;
 };
 
@@ -34,7 +35,7 @@ struct AccessFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<AccessFlag, 6> kAccessFlags{{
+inline constexpr std::array<AccessFlag, 7> kAccessFlags{{
     {"access_signs", &AccessSettings::signs, "Signs beside the colours", "Zeichen zu den Farben",
      "A shape for every empire and a letter for every star class; dashed lines for what is not yours.",
      "Ein Zeichen für jedes Reich und ein Buchstabe für jede Sternklasse; fremde Linien gestrichelt."},
@@ -55,6 +56,11 @@ inline constexpr std::array<AccessFlag, 6> kAccessFlags{{
      "Szenen laufen weiter."},
     {"access_no_fades", &AccessSettings::no_fades, "No fades", "Keine Überblendungen",
      "Screens change at once, without fading out and in.", "Bildschirme wechseln sofort, ohne Aus- und Einblenden."},
+    {"access_epilepsy", &AccessSettings::epilepsy, "Epilepsy friendly", "Epilepsiefreundlich",
+     "Less flashing: shields and burning webs in battles change slowly and are a little darker. Includes \"Calm "
+     "pictures\". No promise of medical safety.",
+     "Weniger Blitzen: Schilde und Netze im Kampf ändern sich langsam und sind etwas dunkler. Enthält \"Ruhige "
+     "Anzeige\". Keine Zusage medizinischer Sicherheit."},
 }};
 
 // One choice for colour sight: its word in the settings file, the switches it sets and its texts (UTF-8).

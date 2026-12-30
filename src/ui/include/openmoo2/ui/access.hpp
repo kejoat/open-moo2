@@ -17,9 +17,10 @@
 
 namespace openmoo2::ui {
 
-// The accessibility switches in use, set at start and by the settings.
+// The accessibility switches in use, set at start and by the settings. `epilepsy` brings `calm` with it.
 [[nodiscard]] const AccessSettings& access_look() noexcept;
 void set_access_look(const AccessSettings& switches, Language language = Language::english) noexcept;
+void set_access_language(Language language) noexcept;
 // The language of the letters of the star classes.
 [[nodiscard]] Language access_language() noexcept;
 
@@ -52,6 +53,19 @@ void draw_star_sign(Surface& surface, render::Point star, std::size_t marker);
 // With the switch `calm`, where a blinking picture said which one is meant: four white corners just outside `box`.
 // Nothing without it.
 void draw_held_mark(Surface& surface, const render::Rect& box);
+
+// The share in percent of a battle's flash that is shown; the rest is what lies under it. 100 without a switch.
+inline constexpr int kCalmFlashPercent = 55;
+inline constexpr int kEpilepsyFlashPercent = 80;
+[[nodiscard]] int access_flash_percent() noexcept;
+
+// With the switch `epilepsy` (#2498) something that flickers shows another picture only when this number goes up: every
+// 13 ticks of the 60 a second, whatever the speed of the animations and of the battle. Any place then changes less than
+// five times a second and flashes twice at most, however large it is; the guideline WCAG 2.3.1 allows three times.
+inline constexpr int kSlowTicks = 13;
+[[nodiscard]] int access_slow_step() noexcept;
+// One tick of the 60 a second; the screen stack calls it.
+void tick_access_clock() noexcept;
 
 // ---- colours ----------------------------------------------------------------------------------------------------
 

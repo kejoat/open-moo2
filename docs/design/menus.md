@@ -358,8 +358,9 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 5 | messages wait | `access_messages_stay` | F |
 |  | 6 | calm pictures | `access_calm` | F |
 |  | 7 | no fades | `access_no_fades` | F |
+|  | 8 | epilepsy friendly | `access_epilepsy` | new (#2498) |
 
-7 rows, 2 headings.
+8 rows, 2 headings.
 
 ### Not on a page
 

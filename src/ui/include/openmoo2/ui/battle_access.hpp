@@ -58,8 +58,15 @@ void draw_lost_bar(Surface& surface, render::ClipRect area);
 
 // ---- calm pictures ------------------------------------------------------------------------------------------------
 
-// The share of an explosion or beam that stays with `calm`; the rest is what lies under it.
-inline constexpr int kCalmFlashPercent = 55;
+// A shield or a field that goes on being hit repeats three of its pictures, six times a second and more. With
+// `epilepsy` each of them stays longer (access_slow_step); how long the shield is there does not change. `under_fire`:
+// it is in that row.
+[[nodiscard]] int hit_picture(int frame, bool under_fire) noexcept;
+// The picture of the burning web round a ship at `tick`: one after the other; with `epilepsy` each stays longer.
+// `frames`: how many there are.
+[[nodiscard]] int web_picture(int tick, int frames) noexcept;
+// The picture of a web that opens, `frame` of `frames`: another flame in each; with `epilepsy` only the last.
+[[nodiscard]] int web_opening(int frame, int frames) noexcept;
 // Made before the flashes of a picture are drawn; `soften` weakens all that was drawn since. Off: nothing is kept and
 // nothing changes.
 class CalmFlashes {
