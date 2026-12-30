@@ -147,13 +147,14 @@ jobs:
   # C++ build + test. Linux: the shared self-hosted runners when USE_SELF_HOSTED is true (their image has the
   # toolchain, cmake, ninja and sccache), otherwise ubuntu-latest. Docs-only pushes and duplicates of a green integration-batch run skip these jobs (needs.changes).
   linux:
-    name: linux (${{ matrix.preset }}${{ matrix.part && format(', part {0} of {1}', matrix.part, matrix.of) || '' }})
+    name: linux (${{ matrix.preset }}${{ matrix.preset == 'linux-clang-sanitize' && matrix.part && format(', part {0} of 3', matrix.part) || '' }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     # Only the job that holds up the whole run goes to the owner's machine (docs/ci-runners.md, "Which job runs where"): alone it
     # is much quicker there; before, it waited 20 to 30 minutes for the two gcc jobs, which GitHub's machines do meanwhile.
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && matrix.preset == 'linux-clang-sanitize' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-24.04' }}
     env:
+      PART: ${{ matrix.preset == 'linux-clang-sanitize' && matrix.part || '' }} # empty = this job runs all tests
       VCPKG_DISABLE_METRICS: "1"
       # self-hosted: sccache's local disk cache on the runner instead of the GitHub Actions cache
       SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED == 'true' && matrix.preset == 'linux-clang-sanitize' && 'false' || 'true' }}
@@ -169,7 +170,14 @@ jobs:
         # optimisation gcc reports more, and warnings are errors
         # On GitHub's machines the tests of linux-clang-sanitize run in three jobs, each with every third test; the job linux-parts proves
         # that none is lost. On our own machine it stays one job: parts would share its cores (docs/ci-runners.md).
-        include: ${{ fromJSON(vars.USE_SELF_HOSTED == 'true' && '[{"preset":"linux-clang-sanitize"},{"preset":"linux-gcc-release"},{"preset":"linux-gcc-debug"}]' || '[{"preset":"linux-clang-sanitize","part":1,"of":3},{"preset":"linux-clang-sanitize","part":2,"of":3},{"preset":"linux-clang-sanitize","part":3,"of":3},{"preset":"linux-gcc-release"},{"preset":"linux-gcc-debug"}]') }}
+        # The landing script reads the presets from this line: keep it a plain list.
+        preset: [linux-clang-sanitize, linux-gcc-release, linux-gcc-debug]
+        part: ${{ fromJSON(vars.USE_SELF_HOSTED == 'true' && '[0]' || '[1, 2, 3]') }} # 0 = all tests in one job
+        exclude: # the gcc presets are always one job, the one with the lowest number
+          - { preset: linux-gcc-release, part: 2 }
+          - { preset: linux-gcc-release, part: 3 }
+          - { preset: linux-gcc-debug, part: 2 }
+          - { preset: linux-gcc-debug, part: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install tools
@@ -213,22 +221,20 @@ jobs:
       - name: Build and test
         run: ./build.sh all ${{ matrix.preset }}
         env:
-          OPENMOO2_CTEST_ARGS: ${{ matrix.part && format('-I {0},,{1} --output-junit {2}/ran.xml', matrix.part, matrix.of, runner.temp) || '' }}
+          OPENMOO2_CTEST_ARGS: ${{ env.PART && format('-I {0},,3 --output-junit {1}/ran.xml', env.PART, runner.temp) || '' }}
       - name: Write down which tests this part ran
-        if: ${{ !cancelled() && matrix.part }} # also after a red test
+        if: ${{ !cancelled() && env.PART }} # also after a red test
         run: |
           python3 -I scripts/ci/test_parts.py record "local/build/$PRESET" --ran "$RUNNER_TEMP/ran.xml" \
-            --part "$PART" --of "$OF" --commit "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/part-$PART.json"
+            --part "$PART" --of 3 --commit "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/part-$PART.json"
         env:
           PRESET: ${{ matrix.preset }}
-          PART: ${{ matrix.part }}
-          OF: ${{ matrix.of }}
       - name: Keep that list for the comparison
-        if: ${{ !cancelled() && matrix.part }}
+        if: ${{ !cancelled() && env.PART }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: tests-of-part-${{ matrix.part }}
-          path: ${{ runner.temp }}/part-${{ matrix.part }}.json
+          name: tests-of-part-${{ env.PART }}
+          path: ${{ runner.temp }}/part-${{ env.PART }}.json
           retention-days: 7 # a red part can be started again days later; the comparison then reads the lists of the others
           overwrite: true
           if-no-files-found: error
@@ -239,7 +245,7 @@ jobs:
   # Every test of linux-clang-sanitize ran in one part and only there. With one job on our own machine there is nothing to compare, but the
   # job still runs: the job changes takes a run as proof only when none of its jobs was skipped (#52).
   linux-parts:
-    name: linux (every test once)
+    name: linux-parts (every test once)
     needs: [changes, linux]
     if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
