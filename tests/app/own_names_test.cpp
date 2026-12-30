@@ -34,11 +34,12 @@ constexpr std::size_t kNames = 601, kBuilding7 = 295 + 7, kWeapon3 = 397 + 3, kW
 
 // A folder with mods, and data whose names are "<language>0" to "<language>600".
 struct Player {
-    fs::path root = test::unique_root("openmoo2-own-names");
+    fs::path root;
     app::Options options{};
     app::Session session{};
 
-    explicit Player(const char* language_file = "ESTRINGS.LBX") {
+    explicit Player(const char* language_file = "ESTRINGS.LBX")
+        : root(test::unique_root(std::string{"openmoo2-own-names-"} + language_file)) {
         fs::create_directories(root / "data");
         std::vector<formats::Bytes> lists;
         for (const char* language : {"en", "de", "fr", "es", "it"}) {
