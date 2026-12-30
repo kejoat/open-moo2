@@ -52,6 +52,13 @@ public:
     [[nodiscard]] Expected<std::shared_ptr<const render::Sprite>, std::string> sprite(std::string_view archive,
                                                                                       std::size_t entry,
                                                                                       std::size_t frame = 0);
+    // All frames of an entry with its colours, for a picture that is looked at once: nothing of it is kept here, and
+    // its archive is closed again unless it was open before (#2471).
+    struct Frames {
+        std::vector<std::shared_ptr<const render::Sprite>> sprites{};
+        std::optional<formats::PalettePart> palette{};
+    };
+    [[nodiscard]] Expected<Frames, std::string> frames_once(std::string_view archive, std::size_t entry);
     // Palette n of the language's font archive (entry n + 1; docs/re/formats/lbx-palettes.md), with its 20 mouse
     // cursors.
     [[nodiscard]] Expected<std::shared_ptr<const formats::PaletteEntry>, std::string> font_palette(std::size_t n);
