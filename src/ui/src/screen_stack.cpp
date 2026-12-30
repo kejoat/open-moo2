@@ -620,9 +620,9 @@ void ScreenStack::pass_on(const InputEvent& event) {
             return;
         }
     }
-    // As a quick second click of the left button over a film (below): it counts only when it is held until the window
-    // after the film stands.
-    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && scene_just_ended()) {
+    // As a quick second click of the left button over a film (below): it counts only when it is held for longer.
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right &&
+        scene_ended_within(scene_press_wait_)) {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': a right click that comes too soon after a film",
                            screens_.back()->name());
         right_from_ = nullptr;
@@ -657,8 +657,9 @@ void ScreenStack::pass_on(const InputEvent& event) {
         slide_.reset();
         return;
     }
-    // The second click of a double click over a film as well, unless it is held until that window stands.
-    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left && scene_just_ended()) {
+    // The second click of a double click over a film as well, unless it is held for longer.
+    if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left &&
+        scene_ended_within(scene_press_wait_)) {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': a click that comes too soon after a film", screens_.back()->name());
         scene_press_ = scene_end_;
         holding_ = false;
@@ -732,6 +733,8 @@ void ScreenStack::pass_on(const InputEvent& event) {
         scene_end_ = ticks_;  // this press has ended the film or scene
         early_right_ = e.button == MouseButton::right;
         scene_wait_ = early_right_ ? kSceneEndTicksRight : kSceneEndTicks;
+        scene_press_wait_ = early_right_ ? kSceneEndTicksRight : kScenePressTicks;
+        scene_held_wait_ = early_right_ ? kSceneEndTicksRight : kSceneHeldTicks;
     }
     // Remake: the wheel has moved what lies under a resting pointer.
     if (e.type == InputEvent::Type::mouse_wheel && !original() && !finished() && phase_ == Phase::none &&
@@ -1212,7 +1215,12 @@ bool ScreenStack::message_open() const {
 }
 
 bool ScreenStack::scene_just_ended() const {
-    return original() && scene_end_ && ticks_ - *scene_end_ < scene_wait_ && waits_everywhere();
+    return scene_ended_within(scene_wait_);
+}
+
+// Classic: a press has ended a film or scene less than so many ticks ago, and a window with a field over all follows.
+bool ScreenStack::scene_ended_within(std::int64_t ticks) const {
+    return original() && scene_end_ && ticks_ - *scene_end_ < ticks && waits_everywhere();
 }
 
 void ScreenStack::take_scene_press() {
@@ -1220,7 +1228,8 @@ void ScreenStack::take_scene_press() {
         scene_press_.reset();  // let go during a fade
     }
     early_right_ = early_right_ && original() && down_[static_cast<std::size_t>(MouseButton::right)];
-    if (early_right_ && !scene_just_ended() && waits_everywhere()) {  // still held: pressed for the window now
+    if (early_right_ && !scene_ended_within(scene_held_wait_) &&
+        waits_everywhere()) {  // still held: pressed for the window now
         early_right_ = false;
         InputEvent press;
         press.type = InputEvent::Type::mouse_down;
@@ -1229,7 +1238,7 @@ void ScreenStack::take_scene_press() {
         pass_on(press);
         return;
     }
-    const std::int64_t wait = scene_press_ == scene_end_ ? scene_wait_ : kSceneEndTicks;
+    const std::int64_t wait = scene_press_ == scene_end_ ? scene_held_wait_ : kSceneEndTicks;
     if (!scene_press_ || !original() || ticks_ - *scene_press_ < wait || !waits_everywhere()) {
         return;
     }
@@ -1645,7 +1654,7 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     if (!clicking_ && ignores_click(p)) {
         return ClickSound::none;
     }
-    if (scene_just_ended() || (scene_press_ && original() && waits_everywhere())) {
+    if (scene_ended_within(scene_press_wait_) || (scene_press_ && original() && waits_everywhere())) {
         return ClickSound::none;  // its release does nothing
     }
     // Beside a live box the screen below gets the click (button_at).

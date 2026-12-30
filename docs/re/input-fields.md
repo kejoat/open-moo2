@@ -73,14 +73,15 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - **scenes with one field over everything** (*verified* 2026-12-29, 1.31 English, headless, #2406: fields, generator and picture read every 0.2 s while the button was held for 0.6 to 2.5 s): the
   entrance of an audience, a statement, a refusal to talk, the greeting before a request, the request 0x7D (a text alone), the reply to an answer and the room of the invaders do nothing until the **left button is let
   go**; the right one goes on nowhere, and the entrance runs its whole length under it. At 0x7D it does something unseen: the left click after it is lost, only the second one closes (seen twice; Classic takes the
-  first). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself ([`videos.md`](videos.md)). **The window after a film** stands 0.3 to 0.5 s after the press
-  (*verified* 2026-12-29 with the offer of a leader and an audience after a film of invaders): a button let go before that clicks nothing there, one still held clicks what it is let go on (HIRE lights up meanwhile),
-  so a usual click over a film leaves the next box open. **A quick double click does, too** (*verified* 2026-12-30, a film of invaders and the offer of a leader, HIRE under the pointer, nothing read from the memory
-  meanwhile): with 0.12, 0.18 or 0.25 s from press to press, each held for 0.06 s, the offer stays; with 0.32, 0.40, 0.50 and 0.60 s the second click hires, and so does one after 0.25 s that is held for 0.20 s. So
-  what is over before the window stands is lost, and that is about 0.31 to 0.38 s after the first press. (Once, with the memory read all the time, a second click after 0.18 s hired.) Classic takes a third of a second.
+  first). The scene of a finished research field is different: it goes on **at the press, with either button**. Films look at the button itself ([`videos.md`](videos.md)). **The window after a film**: a usual click over
+  the film leaves it open, a button held on for long clicks what it is let go on there (HIRE lights up meanwhile; *verified* 2026-12-29, the offer of a leader and an audience after a film of invaders). *Verified* 2026-12-30
+  with that film and the offer of a leader, the pointer on HIRE (#2486, 83 trials, 80 usable; the picture read every 10 to 35 ms, no memory): after a left click the offer stood after 0.27 s (median; 0.22 to 0.30 s in most
+  trials, up to 0.56 s in 14 of them). **A second press, left or right alike, counts when it goes down at most 0.07 s before the offer stands**, also when it is over at once; an earlier one is lost, also when it is held for 0.05 to
+  0.07 s over that moment. One click alone, held for 0.20 to 0.35 s (18 trials), never counts, held for 0.8 s it does. The two limits explain 78 of the 80 trials, the other two lie within 7 ms of the first. *Hypothesis*: the end of the film
+  forgets the presses made until then, and a button still down counts anew a little after the offer stands; where exactly between 0.35 s and 0.8 s is not measured. The original's time varies, Classic has fixed ones: a new press counts from
+  0.20 s on, an earlier one when it is held for 0.37 s.
   **With the right button** (*verified* the same day, the help of HIRE as the sign): the window stands sooner after a film that the right button has ended, 0.18 to 0.24 s after the press: a second click with either
-  button does nothing after 0.12 s (tried with the right one) and counts after 0.18 s. After a film ended with the left button a right click does nothing after 0.18 s and counts after 0.25 s, near the limit, where Classic still
-  drops it. One right click does nothing when it is short (0.06 s) and counts when it is held (0.8 s). Classic takes 0.2 s there.
+  button does nothing after 0.12 s (tried with the right one) and counts after 0.18 s. One right click does nothing when it is short (0.06 s) and counts when it is held (0.8 s). Classic takes 0.2 s there.
   Not looked at: the report of a scrapping; the last
   words of an audience (Classic treats them like a reply, *hypothesis*).
 - **Alt, Shift or Ctrl alone is no key**: pressed twice each during the opening film they do not end it, a letter does (*verified* 2026-12-27, English
@@ -143,7 +144,7 @@ M = seen in the original while the button was held, slid off and slid on; R = fo
 | Ground combat | press and release count while the fight runs, then the release | M 2026-12-27 | "ground screen: Classic's fight hears the press, its end the release" |
 | News | release of a press that was seen | M | "news: Classic turns the page when the button is let go" |
 | Research scene; films | press, either button | M | "science scene: a press goes on in Classic, not the release"; "films: a press ends them in Classic, too, not the release" |
-| Window after a film | a usual click over the film does nothing there, nor a quick second one; a button held on over a third of a second counts there when it is let go | M (offer of a leader, audience; the second click with the offer, 2026-12-30) | "film and box: the click that ends the film leaves the box open", "film and box: a quick second click does not reach the box in Classic", "film and box: the right button that ends the film in Classic" |
+| Window after a film | a usual click over the film does nothing there, nor a quick second one; from 0.20 s after the first press on it counts; a button held on for 0.37 s counts there when it is let go | M (offer of a leader, audience; the second click and the held one with the offer, 2026-12-30) | "film and box: the click that ends the film leaves the box open", "film and box: a quick second click does not reach the box in Classic", "film and box: the right button that ends the film in Classic" |
 | Any window: a key with the button held | waits over a field, counts at once beside the fields | M | "screen stack: Classic's keys wait ..." (three tests), "galaxy map: Classic's keys do not wait on the frame" |
 | Box after the film of the Guardian | a notice after a film: as the two rows say | R | the same; "film and box: the right button closes the box in Classic only" |
 | Landing scene | release, either button | R (0xB9802) | "landing scene: Classic ends it when the button is let go" |
