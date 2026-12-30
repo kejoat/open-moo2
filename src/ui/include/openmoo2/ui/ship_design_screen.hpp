@@ -278,7 +278,8 @@ private:
     void stop_typing(bool keep);
     bool show_slot(int slot);
     Transition key(const InputEvent& event);
-    bool edit_name(const InputEvent& event);  // Remake: false = not the field's
+    [[nodiscard]] render::Rect name_field() const;  // where the mouse reaches the name
+    bool edit_name(const InputEvent& event);        // Remake: false = not the field's
     Transition click(render::Point at);
     Transition act(const Hit& hit);
     Transition build();

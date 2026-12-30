@@ -40,6 +40,7 @@ constexpr std::size_t kHNoComputer = 80, kHNoShield = 82;
 constexpr std::size_t kTypedNameMax = 14;
 constexpr int kNameWidth = 134;
 constexpr int kNameTextX = 28;  // of its first letter
+constexpr int kPastName = 14;   // Remake: the mouse reaches one letter behind the longest name (#2570)
 // The screen's loop makes a pass every two timer ticks (measured against the PC's timer, #277). A held count button
 // acts at the 5th pass of the press (plus) or the 6th (minus) and then in every pass; the name cursor is lit for two
 // passes and dark for two; the lights and the pulse step once a pass (the pulse is read from the pass counter).
@@ -155,7 +156,7 @@ std::vector<ShipDesignScreen::Field> ShipDesignScreen::fields() const {
     };
     out.push_back({panel(kShieldField), {Part::shield}});
     out.push_back({panel(kComputerField), {Part::computer}});
-    out.push_back({kNameField, {Part::name}});
+    out.push_back({name_field(), {Part::name}});
     out.push_back({{kDesignClearAt.x + places_.clear_x(), kDesignClearAt.y + places_.down(), 68, 23}, {Part::clear}});
     out.push_back(
         {{kDesignCancelAt.x + places_.cancel_x(), kDesignCancelAt.y + places_.down(), 68, 23}, {Part::cancel}});
@@ -342,8 +343,17 @@ bool ShipDesignScreen::shows_slot() const {
     return open_ && !design_.is_refit() && !typing_ && !box_open() && notice_.empty() && warning_.empty();
 }
 
+// Where the mouse reaches the name: the original's field ends before the last letters of a long one.
+Rect ShipDesignScreen::name_field() const {
+    Rect field = kNameField;
+    if (text_tools() != nullptr) {
+        field.w = kNameTextX - field.x + kNameWidth + kPastName;
+    }
+    return field;
+}
+
 bool ShipDesignScreen::drag_from(Point press) const {
-    return text_tools() != nullptr && typing_ && kNameField.contains(press);
+    return text_tools() != nullptr && typing_ && name_field().contains(press);
 }
 
 // Remake: a key or the mouse in the open name field.
@@ -363,8 +373,8 @@ bool ShipDesignScreen::edit_name(const InputEvent& e) {
                             }};
         mine = edit_.key(*typing_, e, rule, text_tools()) != TextEdit::Did::nothing;
     } else {
-        mine =
-            edit_.mouse(e, kNameField, *typing_, [&](Point at) { return sign_at(*typing_, at.x - kNameTextX, width); });
+        mine = edit_.mouse(e, name_field(), *typing_,
+                           [&](Point at) { return sign_at(*typing_, at.x - kNameTextX, width); });
     }
     if (mine) {
         ticks_ = 0;  // the cursor is seen where it goes

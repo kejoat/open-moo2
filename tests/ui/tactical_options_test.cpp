@@ -344,25 +344,46 @@ TEST_CASE("tactical options: between the tiles nothing goes through the open pan
         const render::ClipRect& button =
             ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
         click(*screen, {places.on_canvas((button.x1 + button.x2) / 2), (button.y1 + button.y2) / 2});
-        for (int k = 0; k < 40; ++k) {
-            screen->tick();
-        }
-        REQUIRE(screen->options().is_open());
+        const render::Rect radar_corner{places.on_canvas(ui::kTacticalRadar.x1), ui::kTacticalRadar.y1, 60, 60};
         const auto view = [&] {
             const ui::TacticalSetup& s = screen->setup();
             return std::pair{s.view_x, s.view_y};
         };
+        // While the plate slides over the small map it takes the clicks, too.
+        const auto at_first = view();
+        int sliding = 0;
+        for (int k = 0; k < 40; ++k) {
+            const render::Rect now =
+                render::intersect(ui::options_plate(ui::options_shift(canvas), screen->options().y()), radar_corner);
+            if (screen->options().sliding() && now.w > 4 && now.h > 4) {
+                const render::Point at{now.x + now.w - 2, now.y + now.h - 2};
+                click(*screen, at);
+                CHECK_FALSE(screen->help().record_at(at));
+                ++sliding;
+            }
+            screen->tick();
+        }
+        REQUIRE(screen->options().is_open());
+        CHECK(view() == at_first);
+        CHECK((sliding > 0) == (width > 640));
         const render::Rect plate = ui::options_plate(ui::options_shift(canvas));
         ui::TacticalOptionsPanel lamps = screen->options();
         lamps.shift = ui::options_shift(canvas);
         const auto before = view();
         int moved = 0;
         int explained = 0;
+        int heard = 0;
+        auto& state = const_cast<sim::TacticalState&>(screen->run()->state);  // NOLINT: test-only access
         for (std::int32_t y = plate.y; y < plate.y + plate.h; y += 5) {
             for (std::int32_t x = plate.x; x < plate.x + plate.w; x += 5) {
                 if (lamps.hit({x, y}).what != ui::TacticalOptionsHit::What::nothing) {
                     continue;
                 }
+                // Also where the warning about missiles stands below it.
+                state.step_word = 1;
+                heard += screen->click_sound({x, y}) == ui::ClickSound::none ? 0 : 1;
+                state.step_word = 0;
+                heard += screen->click_sound({x, y}) == ui::ClickSound::none ? 0 : 1;
                 click(*screen, {x, y});
                 screen->tick();
                 moved += view() == before ? 0 : 1;
@@ -371,6 +392,7 @@ TEST_CASE("tactical options: between the tiles nothing goes through the open pan
         }
         CHECK(moved == 0);
         CHECK(explained == 0);
+        CHECK(heard == 0);
         CHECK(screen->options().is_open());
         // What the plate leaves of the small map goes on working.
         std::int32_t free = -1;

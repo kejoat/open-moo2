@@ -900,6 +900,32 @@ TEST_CASE("ship design screen: marking letters of the name ends when another win
     CHECK(*s.typing() == "xAbc");
 }
 
+TEST_CASE("ship design screen: the mouse reaches the end of the longest name in the Remake (#2570)",
+          "[ui][ship_design][text-edit]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::ShipDesignArt>();
+        auto fonts = std::make_shared<render::FontSet>();
+        fonts->faces[4].advance.fill(10);  // and two pixels between the letters
+        art->fonts = fonts;
+        test::FieldStack f(classic);
+        auto& s = f.open<ui::ShipDesignScreen>(editor(), art);
+        f.click({60, 25});
+        REQUIRE(s.typing());
+        f.type("bcdefghijk");
+        REQUIRE(*s.typing() == "Abcdefghijk");  // 132 pixels
+        f.click({28 + 11 * 12 - 2, 25});        // on the last letter, behind the original's field
+        CHECK(s.typing().has_value() == !classic);
+        if (!classic) {
+            f.key(ui::Key::home);
+            f.click({28 + 11 * 12 - 2, 25});
+            f.key(ui::Key::backspace);
+            REQUIRE(s.typing());
+            CHECK(*s.typing() == "Abcdefghij");
+        }
+    }
+}
+
 TEST_CASE("lost press: ship design (#1507)", "[ui][lost-press]") {
     lost_press::check<ui::ShipDesignScreen>(
         [] { return std::make_unique<ui::ShipDesignScreen>(editor(), std::make_shared<ui::ShipDesignArt>()); },
