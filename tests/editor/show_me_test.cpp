@@ -470,11 +470,13 @@ TEST_CASE("check list review: a mistake that stops the map hides no other one of
 
     // A map by hand: only its defeat leads on, and nobody can win it.
     const auto lost = by_hand(
-        *new_work(), {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}),
-                                json(R"([{ "on": "lost", "to": "end" }])")),
-                      set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"game"}}),
-                                json(R"({ "random_events": false })")),
-                      set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}}), json("[]"))});
+        *new_work(),
+        {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}),
+                   json(R"([{ "on": "lost", "to": "end" }])")),
+         set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"game"}}),
+                   json(R"({ "random_events": false })")),
+         set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}}),
+                   json(R"([{ "id": "may", "need": "optional", "when": { "is": "turn_reached", "turn": 9 } }])"))});
     REQUIRE(lost->plan_of("map") == nullptr);
     INFO(all_of(*lost));
     CHECK(target(*lost, "a way or an ending is missing").where == Where::way);

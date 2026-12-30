@@ -21,6 +21,7 @@
 #include "openmoo2/editor/rule_edit.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_check.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -909,6 +910,12 @@ TEST_CASE("editor, goals and events: any clicks and keys in any order", "[ui][ed
             steps_made += now_steps > steps ? 1 : 0;
             steps = now_steps;
             d.page = dynamic_cast<MapRulesScreen*>(d.fields.stack.top());
+            if (dynamic_cast<CheckScreen*>(d.fields.stack.top()) != nullptr) {  // its BACK leads here again
+                d.fields.key(Key::escape);
+                d.page = dynamic_cast<MapRulesScreen*>(d.fields.stack.top());
+                INFO("seed " << seed << ", " << n << ": back from the check after " << last);
+                REQUIRE(d.page != nullptr);
+            }
             if (d.page == nullptr) {  // left: back into it
                 if (dynamic_cast<EditorScreen*>(d.fields.stack.top()) == nullptr) {
                     break;
