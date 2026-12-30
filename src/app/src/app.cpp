@@ -5637,7 +5637,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         LastErrands& operator=(const LastErrands&) = delete;
         LastErrands(LastErrands&&) = delete;
         LastErrands& operator=(LastErrands&&) = delete;
-        ~LastErrands() { wait_for_errands(std::chrono::seconds(1)); }
+        ~LastErrands() {
+            if (!wait_for_errands(std::chrono::seconds(1))) {
+                crash::let_report_end(std::chrono::minutes(1));  // it may stand still because it has crashed (#2537)
+            }
+        }
     };
     const LastErrands last_errands;
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).

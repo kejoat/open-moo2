@@ -20,6 +20,7 @@
 // ThreadCover (the room for the report is per thread). Under AddressSanitizer, ASan reports memory faults itself before
 // this handler runs.
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -67,6 +68,10 @@ private:
 void plan_test_crash(std::string place, bool overflow);
 // A place that can be planned: "errand", "turn", "edition", "stack" (run_on_stack). Does nothing else.
 void test_crash_here(std::string_view place) noexcept;
+
+// At the end of the program: while another thread writes a report about its crash, waits for it, at most `most`. The
+// crash then ends the program; without the wait the report would be cut off.
+void let_report_end(std::chrono::milliseconds most) noexcept;
 
 // Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure. No
 // minidump: the error was caught, so the stack it would show is gone, and it holds the player's folders.
