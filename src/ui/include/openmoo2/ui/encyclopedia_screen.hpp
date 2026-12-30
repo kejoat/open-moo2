@@ -157,6 +157,8 @@ public:
     [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
     // The lines of the shown page's text as they are drawn (known after a draw).
     [[nodiscard]] std::vector<std::string> text_lines() const;
+    // The sign before each link of the shown page, in the codes of the fonts (known after a draw).
+    [[nodiscard]] std::vector<std::string> link_marks() const;
     // The lines of each value in the head of the shown page (known after a draw).
     [[nodiscard]] std::vector<std::vector<std::string>> fact_lines() const;
     void open(std::size_t page);  // as a link does: the shown page goes into the history

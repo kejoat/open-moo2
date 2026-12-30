@@ -226,6 +226,35 @@ TEST_CASE("empire records: a game with other rules than today's recommended ones
     CHECK(shown(rules, Language::german) == "Empfohlen, 2 anders");
     rules.insert(rules.end(), {"fix.diplomacy.council_memory", "fix.combat.keep_target"});
     CHECK(shown(rules, Language::english) == "Recommended");
+    // A new game's save also has the mark of the original's ways, which is no rule (#2540).
+    rules.emplace_back(sim::kOriginalWays);
+    rules.emplace_back("-opt.of.a.newer.program");
+    CHECK(shown(rules, Language::english) == "Recommended");
+}
+
+TEST_CASE("empire records: a colony founded by order in the first turn of a record counts (#2541)", "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-first");
+    const sim::TurnState now = two_tables::state_of(*g->save);
+    int planet = -1;  // one the first person holds: as if it had just been settled
+    for (int c = 0; c < now.num_colonies && planet < 0; ++c) {
+        planet = now.colonies.i8(c, 0) == 0 ? now.colonies.i16(c, 2) : -1;
+    }
+    REQUIRE(planet >= 0);
+    const auto founded = [&] {
+        const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
+        REQUIRE(shown);
+        return shown->counts.front().value;
+    };
+    CHECK(founded() == "0");
+    const auto date = std::to_string(save::full_stardate(*g->save));
+    g->journal.push_back(date + " found 1 7 " + std::to_string(planet));  // another empire's order
+    g->journal.push_back("35000 found 0 7 " + std::to_string(planet));    // of an older turn
+    CHECK(founded() == "0");
+    g->journal.push_back(date + " found 0 7 " + std::to_string(planet));
+    CHECK(founded() == "1");
+    REQUIRE(app::end_turn(*g).empty());
+    CHECK(g->records->at(0).founded == 1);
+    CHECK(founded() == "1");
 }
 
 TEST_CASE("empire records: the pages know whether the encyclopedia is on (#2415)", "[app][record]") {

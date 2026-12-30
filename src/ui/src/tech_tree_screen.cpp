@@ -180,6 +180,15 @@ void TechTreeScreen::bring_in(std::size_t branch) {
 void TechTreeScreen::turn(bool forward) {
     const std::size_t step = round_ ? 1 : layout_.columns;
     show_from(forward ? first_ + step : first_ - std::min(first_, step));
+    // Every page keeps the row, but a turned one shows of each branch as much as has room (#2542).
+    std::size_t row = scroll_.first();
+    for (std::size_t b = first_; b < std::min(first_ + layout_.columns, branches_.size()); ++b) {
+        const std::size_t lines = branches_[b].lines.size();
+        if (lines > 0) {
+            row = std::min(row, lines - std::min(lines, layout_.rows));
+        }
+    }
+    scroll_.scroll_to(row);
 }
 
 // The player has changed the option while the tree is open: the same branches, from the beginning of their page.

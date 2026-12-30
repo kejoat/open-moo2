@@ -47,6 +47,13 @@ std::vector<std::uint16_t> planets_of(const TurnState& game, int empire) {
     return out;
 }
 
+// The planets the empire had when the turn began: those of now without the ones it has settled by order since.
+std::vector<std::uint16_t> planets_before(const TurnState& game, int empire, std::span<const std::uint16_t> settled) {
+    std::vector<std::uint16_t> out = planets_of(game, empire);
+    std::erase_if(out, [settled](std::uint16_t p) { return std::ranges::find(settled, p) != settled.end(); });
+    return out;
+}
+
 WarRow& row_of(EmpireRecord& record, int foe) {
     const auto at = std::ranges::lower_bound(record.wars, foe, {}, &WarRow::foe);
     return at != record.wars.end() && at->foe == foe ? *at : *record.wars.insert(at, WarRow{.foe = foe});
@@ -263,19 +270,19 @@ TurnNumbers turn_numbers(const TurnState& game, int empire) {
             .command_points = p.i16(empire, kCommandPoints)};
 }
 
-void begin_record(EmpireRecord& record, const TurnState& game, int empire) {
+void begin_record(EmpireRecord& record, const TurnState& game, int empire, std::span<const std::uint16_t> settled) {
     if (!record.empty()) {
         // Turns are missing: an older program has played them. How planets changed hands there nobody knows, so the
         // colonies are counted on from those of now (#2485).
         if (record.has_planets && !record.turns.empty() && record.turns.back().turn < turn_numbers(game, empire).turn) {
-            record.planets = planets_of(game, empire);
+            record.planets = planets_before(game, empire, settled);
         }
         return;
     }
     record = {};
     record.turns.push_back(turn_numbers(game, empire));
     record.since = record.turns.front().turn;
-    record.planets = planets_of(game, empire);
+    record.planets = planets_before(game, empire, settled);
     record.has_planets = true;
     OPENMOO2_LOG_DEBUG("sim", "record of empire {} begins at turn {} with {} planets", empire, *record.since,
                        record.planets.size());

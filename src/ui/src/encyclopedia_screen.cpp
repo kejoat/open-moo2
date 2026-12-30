@@ -1037,10 +1037,12 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
             for (std::string& line : value_lines(links_[i].label, room, room, [&](std::string_view text) {
                      return painter.line_width(book_look::kEntry, text);
                  })) {
-                links.push_back({.kind = Row::Kind::link,
-                                 .first = first ? std::string{">"} : std::string{},
-                                 .second = std::move(line),
-                                 .link = i});
+                links.push_back(
+                    {.kind = Row::Kind::link,
+                     // As a text of ours: French, Spanish and Italian fonts have a letter on the code of ">" (#2539).
+                     .first = first ? render::utf8_to_font_text(">") : std::string{},
+                     .second = std::move(line),
+                     .link = i});
                 first = false;
             }
         }
@@ -1113,6 +1115,16 @@ std::vector<std::string> EncyclopediaScreen::text_lines() const {
 }
 
 // The lines of the values; a row with a label begins a new one.
+std::vector<std::string> EncyclopediaScreen::link_marks() const {
+    std::vector<std::string> out;
+    for (const Row& row : link_rows()) {
+        if (row.kind == Row::Kind::link && !row.first.empty()) {
+            out.push_back(row.first);
+        }
+    }
+    return out;
+}
+
 std::vector<std::vector<std::string>> EncyclopediaScreen::fact_lines() const {
     std::vector<std::vector<std::string>> out;
     for (const Row& row : rows_) {
