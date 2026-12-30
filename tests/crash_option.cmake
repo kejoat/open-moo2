@@ -57,10 +57,12 @@ endif()
 fails("an error" "${WORK}/config/logs/crash" "reason:   unhandled error: --test-error: cannot open 'openmoo2.ini'"
       --test-error)
 # The same beside the window, where the game runs on a thread of its own (#2408): the report still names the reason.
+# The error waits for the first picture of the window, and frames are ticks there: a busy machine is through with five of
+# them before. So only the error ends that run.
 set(ENV{SDL_VIDEO_DRIVER} "dummy")
 fails("a crash beside the window" "${WORK}/config/logs/crash" "reason:   std::terminate" --real-time --test-crash)
 fails("an error beside the window" "${WORK}/config/logs/crash"
-      "reason:   unhandled error: --test-error: cannot open 'openmoo2.ini'" --real-time --test-error)
+      "reason:   unhandled error: --test-error: cannot open 'openmoo2.ini'" --real-time --test-error --frames 1000000)
 unset(ENV{SDL_VIDEO_DRIVER})
 # The detailed log of one run has its reports beside it (docs/logging.md) and tells where the rules are.
 fails("a run with --log-file" "${WORK}/Jane Doe log/crash" "App info" --test-crash --log debug --log-file
