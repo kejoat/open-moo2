@@ -475,7 +475,7 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
 }
 
 void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
-    if (!work().points().empty() && work().lamp() != editor::Work::Lamp::outside && !place_->chart.pick) {
+    if (work().lamp() != editor::Work::Lamp::outside && !place_->chart.pick) {
         out.push_back({.id = kListAll, .rect = at.list_all, .label = say(kListWord)});
     }
     if (work().lamp() == editor::Work::Lamp::outside) {

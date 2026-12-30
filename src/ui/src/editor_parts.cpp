@@ -24,7 +24,8 @@ std::string shown_piece(editor::Piece piece, const EditorNames* names) {
 using Where = editor::Target::Where;
 
 bool can_show(const editor::Work& work, const editor::Target& target) {
-    const bool of_campaign = target.where == Where::campaign || (target.where == Where::way && target.station.empty());
+    const bool of_campaign = target.where == Where::campaign || target.where == Where::texts ||
+                             (target.where == Where::way && target.station.empty());
     return target.where != Where::file && (of_campaign || work.chart().find(target.station) != nullptr);
 }
 
@@ -87,6 +88,9 @@ EditorPage aim_at(EditorDesk& desk, const editor::Target& target) {
             return of_map(EditorPage::who);
         case Where::galaxy:
             return of_map(EditorPage::galaxy);
+        case Where::texts:
+            place.texts = {};
+            return EditorPage::texts;
         case Where::file:
         case Where::campaign:
         case Where::station:

@@ -14,6 +14,7 @@
 #include "editor_chart_places.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "text_edit_draw.hpp"
 
@@ -1027,6 +1028,9 @@ Transition ChartScreen::press(int id) {
         case kListAll:
             open_check(*desk_, EditorPage::chart);
             return change_screen(EditorPage::check);
+        case texts_spot::kTextsPage:
+            place_->texts.from = EditorPage::chart;
+            return change_screen(EditorPage::texts);
         case kOverview:
             // Everything at once, and back to the cards that can be read.
             if (view(places()).shown + 1 == kChartDetails.size()) {
@@ -1189,11 +1193,13 @@ Transition ChartScreen::key(const InputEvent& e) {
             next_tab(e.key == Key::page_down ? 1 : -1);
             return Transition::stay();
         case Key::function: {
-            constexpr int kHelpKey = 1, kPlayKey = 5, kListKey = 7, kNextKey = 8;
+            constexpr int kHelpKey = 1, kPlayKey = 5, kTextsKey = 6, kListKey = 7, kNextKey = 8;
             if (e.number == kNextKey) {
                 next_point();
             } else if (e.number == kListKey) {
                 return press(kListAll);
+            } else if (e.number == kTextsKey) {
+                return press(texts_spot::kTextsPage);
             }
             return e.number == kHelpKey ? press(kHelp) : e.number == kPlayKey ? press(kPlay) : Transition::stay();
         }

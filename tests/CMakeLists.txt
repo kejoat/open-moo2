@@ -309,6 +309,8 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_net_word fuzz/net_word_fuzz.cpp LIBS openmoo2::net unofficial-sodium::sodium SEEDS tests/fuzz/net-word-seeds)
         openmoo2_add_fuzzer(fuzz_net_message fuzz/net_message_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/net-message-seeds)
         openmoo2_add_fuzzer(fuzz_document fuzz/document_fuzz.cpp LIBS openmoo2::editor SEEDS tests/fuzz/campaign-seeds)
+        openmoo2_add_fuzzer(fuzz_text_table fuzz/text_table_fuzz.cpp LIBS openmoo2::editor
+                            SEEDS tests/fuzz/text-table-seeds)
         openmoo2_add_fuzzer(fuzz_text fuzz/text_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/text-seeds)
         openmoo2_add_fuzzer(fuzz_links fuzz/links_fuzz.cpp LIBS openmoo2::save SEEDS tests/fuzz/links-seeds)
         openmoo2_add_fuzzer(fuzz_lines fuzz/lines_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/lines-seeds)

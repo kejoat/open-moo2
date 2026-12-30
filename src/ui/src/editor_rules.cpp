@@ -16,6 +16,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/units.hpp"
 #include "text_edit_draw.hpp"
@@ -1312,6 +1313,9 @@ Transition MapRulesScreen::press(int id) {
         case chart_spot::kListAll:
             open_check(*desk_, EditorPage::rules);
             return change_screen(EditorPage::check);
+        case texts_spot::kTextsPage:
+            place_->texts.from = EditorPage::rules;
+            return change_screen(EditorPage::texts);
         case kRemoveTask:
             if (const Rule* rule = chosen()) {
                 const RuleRef ref = rule->ref;
@@ -1686,9 +1690,12 @@ Transition MapRulesScreen::key(const InputEvent& e) {
             return Transition::stay();
         }
         case Key::function: {
-            constexpr int kHelpKey = 1, kPlayKey = 5, kListKey = 7, kNextKey = 8;
+            constexpr int kHelpKey = 1, kPlayKey = 5, kTextsKey = 6, kListKey = 7, kNextKey = 8;
             if (e.number == kListKey) {
                 return press(chart_spot::kListAll);
+            }
+            if (e.number == kTextsKey) {
+                return press(texts_spot::kTextsPage);
             }
             if (e.number == kNextKey) {
                 const std::size_t count = points().size();

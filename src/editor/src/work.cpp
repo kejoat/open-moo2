@@ -5,13 +5,17 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <span>
 #include <system_error>
 
 #include "json_parts.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/ids.hpp"
+#include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 #include "own_text.hpp"
 
@@ -70,6 +74,9 @@ std::filesystem::path work_folder(const std::filesystem::path& campaigns) {
 }
 std::filesystem::path copies_folder(const std::filesystem::path& campaigns) {
     return campaigns / "copies";
+}
+std::filesystem::path tables_folder(const std::filesystem::path& campaigns) {
+    return campaigns / "tables";
 }
 
 // ---- opening ----
@@ -484,6 +491,14 @@ void Work::finish_typing() {
             changed();
         }
     }
+    // A translation that was left empty is none: the player reads the main language.
+    if (const Path at = std::exchange(translated_, {}); !at.empty()) {
+        const JsonValue* now = document_.find(at);
+        if (now != nullptr && now->is_string() && trimmed(now->string).empty() && document_.join({erase_value(at)})) {
+            renew();
+            changed();
+        }
+    }
     document_.finish_typing();
     // Only what was typed here is filled: whoever looks at a campaign must not change it. A text that is missing or
     // stands under another name in a file by hand is told instead (chart_check.hpp).
@@ -890,11 +905,153 @@ std::string Work::type_text(std::string step, const Path& named, const std::stri
     return {};
 }
 
+// ---- two languages ----
+
+Work::Did Work::begin_language(std::string step, std::string_view language) {
+    finish_typing();
+    std::vector<Command> commands = editor::begin_language(document_, language);
+    if (commands.empty()) {
+        return {.fault = {"The campaign has this language already.", "Diese Sprache hat die Kampagne schon."}};
+    }
+    if (const auto done = document_.change(std::move(step), std::move(commands)); !done) {
+        return {.fault = {done.error(), done.error()}};
+    }
+    renew();
+    changed();
+    return {};
+}
+
+std::string Work::type_row(std::string step, const TextRow& row, const std::string& words) {
+    const auto member = [&](std::size_t from_end) {
+        const auto* name = row.named.size() > from_end
+                               ? std::get_if<std::string>(&row.named[row.named.size() - 1 - from_end])
+                               : nullptr;
+        return name != nullptr ? std::string_view{*name} : std::string_view{};
+    };
+    if (member(0) == "title") {
+        return type_title(std::move(step), row.station, words);
+    }
+    if (member(0) == "name" && member(2) == "places") {
+        const JsonValue* place = document_.find({row.named.begin(), row.named.end() - 1});
+        return place != nullptr ? type_place(std::move(step), row.station, parts::text_in(*place, "id"), words)
+                                : std::string{"there is no such text"};
+    }
+    return type_text(std::move(step), row.named, words, {row.words, row.words});
+}
+
+std::string Work::type_translation(std::string step, const std::string& key, std::string_view language,
+                                   const std::string& words) {
+    leave_rules();
+    same_field_ = {};
+    own_words_ = {};
+    const std::vector<std::string> languages = languages_of(document_);
+    if (languages.empty() || language == languages.front() ||
+        std::ranges::find(languages, language) == languages.end()) {
+        return "there is no such language";
+    }
+    const Path at{campaign::text_file_name(language), key};
+    std::vector<Command> before;
+    if (document_.find(at) == nullptr) {
+        before = translate(document_, key, language, words);
+        if (before.empty()) {
+            return {};  // no version, and none is wanted
+        }
+    }
+    if (const auto done = document_.type(std::move(step), at, text_value(words), std::move(before)); !done) {
+        return done.error();
+    }
+    translated_ = at;
+    renew();
+    changed();
+    return {};
+}
+
+std::filesystem::path Work::table_path() const {
+    return storage_ && !campaigns_.empty() ? tables_folder(campaigns_) / (storage_->folder().filename().native() +
+                                                                          std::filesystem::path{".csv"}.native())
+                                           : std::filesystem::path{};
+}
+
+Expected<std::filesystem::path, Words> Work::write_table(std::string_view other, bool german) {
+    finish_typing();
+    keep();
+    if (!save_now()) {  // the table has the name of the campaign's folder
+        return Unexpected{why_.en.empty() ? Words{"The campaign is not saved yet, so its table cannot be written.",
+                                                  "Die Kampagne ist noch nicht gespeichert, also lässt sich ihre "
+                                                  "Tabelle nicht schreiben."}
+                                          : why_};
+    }
+    const std::filesystem::path file = table_path();
+    std::error_code ec;
+    if (!file.empty()) {
+        std::filesystem::create_directories(file.parent_path(), ec);
+    }
+    if (file.empty() || ec || campaign::is_link(file.parent_path()) || campaign::is_link(file)) {
+        return Unexpected{Words{
+            std::format("The folder of the tables cannot be used: {}", ec ? ec.message() : "a link"),
+            std::format("Der Ordner der Tabellen lässt sich nicht benutzen: {}", ec ? ec.message() : "ein Link")}};
+    }
+    // German spreadsheet programs expect a semicolon; reading knows both.
+    const std::string text = table_file(text_table(other), german ? ';' : ',', german);
+    const std::span<const std::uint8_t> view = bytes_of(text);
+    std::vector<std::uint8_t> bytes{view.begin(), view.end()};
+    const auto problem = replace_known_file(
+        file, table_.empty() ? std::nullopt : std::optional<std::span<const std::uint8_t>>{table_}, bytes, kPatience);
+    if (problem) {
+        return Unexpected{
+            Words{std::format("The table cannot be written: {}. Is it open in another program?", path_to_text(file)),
+                  std::format("Die Tabelle lässt sich nicht schreiben: {}. Ist sie in einem anderen "
+                              "Programm offen?",
+                              path_to_text(file))}};
+    }
+    OPENMOO2_LOG_INFO("editor", "the table of the texts is written: {}, {} bytes", log::path_str(file), bytes.size());
+    table_ = std::move(bytes);
+    return file;
+}
+
+Expected<TableTaken, Words> Work::take_table(std::string step) {
+    finish_typing();
+    const std::filesystem::path file = table_path();
+    if (file.empty() || campaign::is_link(file)) {
+        return Unexpected{
+            Words{"There is no table yet. Write one first.", "Es gibt noch keine Tabelle. Schreibe zuerst eine."}};
+    }
+    const auto read = read_file_text(file, kMostTableBytes, kPatience);
+    if (!read) {
+        std::error_code ec;
+        if (!std::filesystem::exists(file, ec)) {
+            return Unexpected{Words{std::format("There is no table. It belongs here: {}", path_to_text(file)),
+                                    std::format("Es gibt keine Tabelle. Sie gehört hierher: {}", path_to_text(file))}};
+        }
+        return Unexpected{Words{std::format("The table: {}", read.error().text()),
+                                std::format("Die Tabelle: {}", read.error().text_de())}};
+    }
+    auto taken = read_table_file(document_, *read);
+    if (!taken) {
+        OPENMOO2_LOG_WARN("editor", "the table is not taken: {}", log::untrusted(taken.error().en));
+        return Unexpected{std::move(taken.error())};
+    }
+    if (!taken->commands.empty()) {
+        if (const auto done = document_.change(std::move(step), std::move(taken->commands)); !done) {
+            return Unexpected{Words{done.error(), done.error()}};
+        }
+        taken->commands.clear();
+        renew();
+        changed();
+    }
+    const std::span<const std::uint8_t> known = bytes_of(*read);
+    table_.assign(known.begin(), known.end());
+    OPENMOO2_LOG_INFO("editor", "a table is taken: {} texts, {} as before, {} lines left out", taken->texts,
+                      taken->same, taken->left);
+    return std::move(*taken);
+}
+
 bool Work::undo() {
     leave_rules(false);
     same_field_ = {};
     own_words_ = {};
     words_typed_ = false;
+    translated_ = {};
     if (!document_.undo()) {
         return false;
     }
@@ -908,6 +1065,7 @@ bool Work::redo() {
     same_field_ = {};
     own_words_ = {};
     words_typed_ = false;
+    translated_ = {};
     if (!document_.redo()) {
         return false;
     }
