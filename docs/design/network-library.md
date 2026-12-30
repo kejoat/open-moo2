@@ -54,8 +54,8 @@ So the code word cannot be proved "with means of the library", as [`network-step
 
 **What closes the gap:** both sides turn the short code word into a strong common key, without sending the word or anything it could be guessed from, and seal every packet with that key once more. The method has a name and a public
 description: a password-authenticated key exchange, here [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) (draft 21 of the research group of the internet's standards body, waiting to be published as an RFC; it comes with test numbers).
-Only functions of libsodium are put together: ristretto255, SHA-512 and its secret stream (XChaCha20-Poly1305, which counts by itself). It is still our own code in a delicate place. A second reader has gone through the first version (2026-12-30): no fault in the
-method, eleven things around it, repaired since. **A security reader looks at it once more before the game uses it.**
+Only functions of libsodium are put together: ristretto255, SHA-512 and its secret stream (XChaCha20-Poly1305, which counts by itself). It is still our own code in a delicate place. Two readers have gone through it (2026-12-30): no fault in the
+method; what they found around it is repaired.
 
 **The rules around it** (`tests/trial/word_door.hpp`):
 
@@ -64,8 +64,9 @@ method, eleven things around it, repaired since. **A security reader looks at it
 | The program makes the word: eight letters out of 24, at random. Anything else is refused before connecting | a word that a person thinks up is far weaker |
 | **Every seat has a word of its own.** The first letter is sent openly and says which seat is meant, so it differs for each open word; the other seven are one of 4.6 billion | with one word for all, a guest who knows it can stand between another guest and the host and take that seat later |
 | It is good for the first proof only. From the common key both sides then make a random secret of the seat (32 bytes) and use that when they come back | whoever overhears the word comes too late |
-| The guest proves first. A wrong word has an end of its own, also when a proof stays unanswered, and the guest's program does not try again by itself | the host sees every wrong try; somebody in the middle gets one guess at each end and the person notices it |
-| Five wrong words from one address: ten minutes nobody from there. Twenty for one word in all: the seat gets another word | the second one, because addresses cost nothing. So a stranger's chance is one in 200 million for each word |
+| The guest proves first. **Whatever comes after his proof instead of the host's counts as a wrong word:** silence, a cut, "busy", nonsense, also when his own program closes the line or calls again. Then no program tries again by itself, the person types | the host sees every wrong try; a false host gets one guess for each time the person types |
+| Five wrong words from one address: ten minutes nobody from there. Only a proof with a word clears the count, not one with the secret of a seat | else somebody who has a seat could go on guessing at the words of others in between |
+| Twenty wrong tries of one word: the seat gets another one. After three words the offer is **closed**, until the host offers the seat again | addresses cost nothing, and every new word gives the same chance again. So a stranger's chance is one in 229 million for a word and one in 76 million for each time the host offers a seat. The price: he can close an offer, but the host sees it |
 | Without a proof: eight lines, two for each address, the oldest goes when a new one comes; 5 seconds to the first packet, 10 for the whole proof; packets of at most 1 KiB | strangers who say nothing keep nobody out for long |
 | Both sides give half of the session's name; the version stands in the first packet of each side and in the key | "another version" is said, not "line cut" |
 | Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
@@ -145,7 +146,7 @@ It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connect
 | Sealed packets sent twice, swapped, left out, changed, shortened, sent back | without a network | nothing false arrives, the line ends |
 | The line breaks at each packet of the proof | without a network | the guest gets in at the next try |
 | Wrong words, silent strangers, another version, nonsense at every step (4300 lines) | without a network | as the rules of section 4 say; no finding by AddressSanitizer and UBSan |
-| Eleven checks taken out, one after the other | without a network | each time the tests turn red (`without_checks.py`) |
+| Sixteen checks taken out, one after the other | without a network | each time the tests turn red (`without_checks.py`) |
 | 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
 | the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 5 to 6 s |
 | 24 messages of up to 60 KB | 20 of 100 lost, 500 ms | 55 s |
@@ -173,13 +174,20 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 - `library_line.*`, `code_word.*` and `word_door.*` become part of `net` after the security reader, with an entry in `THIRD_PARTY_NOTICES.md`.
 - The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
   `NetHost` has to use that seat, not the first free one.
-- The page shows a word for each free seat. It changes by itself after twenty wrong tries and is gone once it is used.
-- The host needs the secret of a seat itself, a check number is not enough. It belongs into a file beside the settings, never into the save: a save that goes on at another computer gives new words.
+- The page shows a word for each free seat. It changes by itself after twenty wrong tries. When there is none, `offer_of()` says why, and the page has to tell the two apart: **used** (the person has been in and may come back) or **closed** (too many wrong words; a button offers the seat again).
+- **The secret of a seat** (32 bytes, made at the proof of its word):
+  - *How long:* until the game ends, the host offers the seat anew, or takes it back. It is not renewed when somebody comes back.
+  - *Where:* at each side in a file of its own beside the settings, readable only for the person's own account. Never in the save, the log, a crash report or a recording. The host needs the secret itself, a check number is not enough. A save that goes on
+    at another computer therefore gives new words.
+  - *What a thief gets:* with the guest's file, that one seat. With the host's file all seats, and he can play the host to every guest. What was said over earlier lines stays closed to him.
+  - *What helps:* "new word for this seat" ends the old secret at once. The page says so where it shows that a seat was taken from another computer.
+  - *When it goes:* both programs delete it when the game is over or its save is deleted.
+  - *Loading:* `WordHost::keep()` and `WordGuest::use()` refuse what can be none (another size, all zeros as after a power cut, the name of a word, the same secret for two seats). Then the seat needs a new word.
 - The layer needs a line that brings each packet once and in order. The library's reliable messages do.
 - Closing the library's port ends every line that came through it. `stop_listening()` therefore only sends new ones away; the port closes with the last line.
 - The rate has to be named. 1 MiB in a second was used here.
 - With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.
 - Whether Windows asks about the network when a guest connects (his socket is open on all addresses) was not seen: GitHub's machines show no windows. To be looked at in step 5 on a machine for tests.
 
-**Not checked:** a real network, routers and two computers; macOS; processors without AVX; the time a whole build takes longer on our own machines; the library's `ice`; the repaired code word by a second reader. The library's own code was read in the places named
+**Not checked:** a real network, routers and two computers; macOS; processors without AVX; the time a whole build takes longer on our own machines; the library's `ice`; how long the steps of the proof really take, which could tell a stranger which first letters are open. The library's own code was read in the places named
 here, not as a whole (36,000 lines).

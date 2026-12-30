@@ -132,6 +132,12 @@ bool Known::same(const Known& other) const noexcept {
            sodium_memcmp(secret.value.data(), other.secret.value.data(), size) == 0;
 }
 
+bool Known::seat_secret() const noexcept {
+    // The name of a word has only its first byte.
+    return size == secret.value.size() && sodium_is_zero(secret.value.data(), size) == 0 &&
+           sodium_is_zero(name.data() + 1, name.size() - 1) == 0;
+}
+
 std::string make_word(std::string_view taken) {
     std::string out;
     while (out.size() < kWordLetters) {
@@ -189,7 +195,10 @@ ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
 
 void ProvenConnection::end(End why) {
     if (end_ == End::no) {
-        end_ = why;
+        // The other one has seen the proof of the word. That was one guess for him, whatever he sends instead of his
+        // own proof and whoever closes the line: the person decides about another try, no program.
+        const bool guessed = calls_ && !proven_ && due_ == kCalledProof && known_.word();
+        end_ = guessed ? End::wrong_word : why;
         waiting_.clear();
         line_->close();
     }
@@ -273,10 +282,7 @@ void ProvenConnection::work() {
     const Millis most = due_ == kGreeting ? kAnswerTime : due_ == kFirst ? kFirstTime : kProofTime;
     const bool late = clock_() - begun_ > most;
     if (late || !line_->open()) {
-        // The other one has seen the caller's proof of the word and says nothing: his word is another one, or he only
-        // wanted to know whether his guess was right. The person decides about another try, no program.
-        const bool wrong = calls_ && due_ == kCalledProof && known_.word();
-        end(wrong ? End::wrong_word : late ? End::silent : End::cut);
+        end(late ? End::silent : End::cut);
     }
 }
 
@@ -358,10 +364,11 @@ void ProvenConnection::take_first(Data body) {
     const Point his = cut_off<sizeof(Point)>(body);
     if (const auto known = find_(name)) {
         known_ = *known;
-    } else {  // nobody learns that there is none: it goes on with a random one and comes to a wrong word
+    } else {  // nobody learns that there is none: it goes on with a random word, the same steps, and comes to a wrong
+              // one
         found_ = false;
         known_.name = name;
-        known_.size = known_.secret.value.size();
+        known_.size = kWordLetters;
         randombytes_buf(known_.secret.value.data(), known_.size);
     }
     if (!make_own() || !agree(his)) {
@@ -416,9 +423,7 @@ void ProvenConnection::take_called_proof(Data body) {
     crypto_secretstream_xchacha20poly1305_init_push(&out_.value, head.data(), key_out_.value.data());
     const Packet nothing = sealed(kGot, {});
     say(kGot, {head, Data{nothing}.subspan(1)});
-    for (const Packet& packet : std::exchange(waiting_, {})) {
-        line_->send(sealed(kData, packet));
-    }
+    send_waiting();
 }
 
 void ProvenConnection::take_got(Data body) {
@@ -429,6 +434,13 @@ void ProvenConnection::take_got(Data body) {
         return;
     }
     proven_ = true;
+    send_waiting();
+}
+
+void ProvenConnection::send_waiting() {
+    for (const Packet& packet : std::exchange(waiting_, {})) {
+        line_->send(sealed(kData, packet));
+    }
 }
 
 // ---- packets after it ----

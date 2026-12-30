@@ -69,6 +69,9 @@ struct Known {
     [[nodiscard]] Data data() const noexcept { return Data{secret.value}.first(size); }
     [[nodiscard]] bool word() const noexcept { return size == 8; }
     [[nodiscard]] bool same(const Known& other) const noexcept;
+    // Whether it can be the secret of a seat. To be asked of everything that comes out of a file: one full of zeros
+    // after a power cut would be a secret that everybody knows.
+    [[nodiscard]] bool seat_secret() const noexcept;
 };
 
 // Eight letters without I and O, made at random. The first one is no secret: it tells the seats apart, so none of
@@ -85,7 +88,8 @@ inline constexpr std::size_t kWordLetters = 8;
 enum class End : std::uint8_t {
     no,
     cut,            // the line broke
-    wrong_word,     // the other one has another word. The caller also says it when his proof was not answered
+    wrong_word,     // the other one has another word. The caller says it for every end after he has shown his proof of
+                    // a word and before he has seen the other one's
     other_version,  // of this layer
     busy,           // too many strangers, or too many wrong words from this address
     silent,         // no proof in time
@@ -147,6 +151,7 @@ private:
     [[nodiscard]] Packet sealed(std::uint8_t kind, Data packet);
     [[nodiscard]] std::optional<Packet> opened(Data packet);
     void end(End why);
+    void send_waiting();
 
     Line line_;
     Clock clock_;

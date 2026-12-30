@@ -62,9 +62,23 @@ std::string WordHost::offer(int seat) {
     seats_[seat].word = new_word();
     return word(seat).value_or("");
 }
-void WordHost::keep(int seat, const Known& secret) {
+bool WordHost::keep(int seat, const Known& secret) {
+    const auto twin = [&](const auto& s) {
+        return s.first != seat && s.second.secret && s.second.secret->name == secret.name;
+    };
+    if (!secret.seat_secret() || std::ranges::any_of(seats_, twin)) {
+        return false;
+    }
     seats_[seat] = {};
     seats_[seat].secret = secret;
+    return true;
+}
+WordHost::Offer WordHost::offer_of(int seat) const {
+    const auto found = seats_.find(seat);
+    if (found == seats_.end()) {
+        return Offer::none;
+    }
+    return found->second.word ? Offer::waits : found->second.secret ? Offer::used : Offer::closed;
 }
 void WordHost::take_back(int seat) {
     seats_.erase(seat);
@@ -117,7 +131,8 @@ void WordHost::count_wrong(const std::string& address, const Known& used) {
     if (const auto number = used.word() ? seat_with(used) : std::nullopt) {
         Seat& seat = seats_[*number];
         if (++seat.wrong >= kWrongOfWord) {
-            seat.word = new_word();
+            // Every new word gives a stranger the same chance again, so there is an end to it.
+            seat.word = ++seat.words < kMostWords ? new_word() : std::nullopt;
             seat.wrong = 0;
         }
     }
@@ -166,10 +181,13 @@ std::unique_ptr<Connection> WordHost::give_on(Visitor& visitor) {
     Seat& seat = seats_[*number];
     if (visitor.line->used().word()) {
         seat.secret = visitor.line->follows();
+        // Only a word clears the address, because it works once: whoever comes back with his secret again and again
+        // could go on guessing at the words of others in between.
+        wrong_.erase(visitor.address);
     }
     seat.word.reset();  // it has done its work
     seat.wrong = 0;
-    wrong_.erase(visitor.address);
+    seat.words = 0;
     return std::make_unique<Seated>(std::move(visitor.line), *number);
 }
 
@@ -221,8 +239,17 @@ std::unique_ptr<Connection> WordHost::connect(const std::string&) {
 class WordGuest::Watched final : public Connection {
 public:
     Watched(std::unique_ptr<ProvenConnection> line, std::shared_ptr<Told> told)
-        : line_(std::move(line)), told_(std::move(told)) {}
-    ~Watched() override { look(); }
+        : line_(std::move(line)), told_(std::move(told)) {
+        told_->line = this;
+    }
+    ~Watched() override {
+        close();
+        if (told_->line == this) {
+            told_->line = nullptr;
+        }
+    }
+    Watched(const Watched&) = delete;
+    Watched& operator=(const Watched&) = delete;
     void send(std::span<const std::uint8_t> packet) override { line_->send(packet); }
     std::optional<std::vector<std::uint8_t>> receive() override {
         auto out = line_->receive();
@@ -232,12 +259,15 @@ public:
     std::size_t largest_packet() const noexcept override { return line_->largest_packet(); }
     bool open() const noexcept override { return line_->open(); }
     void close() override {
-        look();
         line_->close();
+        look();
     }
 
 private:
     void look() {
+        if (told_->line != this) {
+            return;  // a newer line speaks now
+        }
         told_->why = line_->why();
         if (line_->proven() && line_->used().word() && told_->known && told_->known->same(line_->used())) {
             told_->known = line_->follows();
@@ -253,19 +283,32 @@ WordGuest::WordGuest(openmoo2::net::Connector& below, ProvenConnection::Clock cl
 bool WordGuest::use(std::string_view typed) {
     const auto known = known_from_word(typed);
     if (known) {
-        use(*known);
+        start_with(*known);
     }
     return known.has_value();
 }
-void WordGuest::use(const Known& secret) {
+bool WordGuest::use(const Known& secret) {
+    if (!secret.seat_secret()) {
+        return false;
+    }
+    start_with(secret);
+    return true;
+}
+void WordGuest::start_with(const Known& known) {
+    if (told_->line != nullptr) {
+        told_->line->close();
+    }
     told_ = std::make_shared<Told>();  // an older line has no say any more
-    told_->known = secret;
+    told_->known = known;
 }
 std::optional<Known> WordGuest::secret() const {
     return told_->known && !told_->known->word() ? told_->known : std::nullopt;
 }
 
 std::unique_ptr<Connection> WordGuest::connect(const std::string& place) {
+    if (told_->line != nullptr) {  // first: it may just be waiting for the answer to his proof, and that counts
+        told_->line->close();
+    }
     if (!told_->known || told_->why == End::wrong_word || told_->why == End::other_version || !can_take_part()) {
         return nullptr;
     }

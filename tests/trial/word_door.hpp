@@ -25,7 +25,8 @@ public:
     static constexpr std::size_t kMostUnprovenOfAddress = 2;  // one more is refused
     static constexpr int kWrongOfAddress = 5;                 // then nobody from there is let in ...
     static constexpr Millis kWrongTime = 10 * 60 * 1000;      // ... for so long after the last one
-    static constexpr int kWrongOfWord = 20;                   // then the seat gets another word
+    static constexpr int kWrongOfWord = 20;                   // then the seat gets another word ...
+    static constexpr int kMostWords = 3;                      // ... and after so many the offer is closed
     static constexpr std::size_t kMostAddresses = 256;        // that are remembered
     using Address = std::function<std::string(const openmoo2::net::Connection&)>;
 
@@ -37,11 +38,20 @@ public:
     // The seat waits for a new person: a new word. An older word and the secret of the seat end. Empty when libsodium
     // does not start.
     std::string offer(int seat);
-    // The person of an earlier run may come back with the secret.
-    void keep(int seat, const Known& secret);
+    // The person of an earlier run may come back with the secret. False: it can be none (Known::seat_secret), or
+    // another seat has it; then the seat stays as it was.
+    [[nodiscard]] bool keep(int seat, const Known& secret);
     void take_back(int seat);
-    // The word to be read out now; nothing = it is used, or the seat is not offered. It can change (kWrongOfWord), so a
-    // page asks again and again.
+    // What the page says in the row of the seat.
+    enum class Offer : std::uint8_t {
+        none,    // not offered
+        waits,   // word() is to be read out
+        used,    // its person has been in and may come back
+        closed,  // too many wrong words: the host has to offer it again
+    };
+    [[nodiscard]] Offer offer_of(int seat) const;
+    // The word to be read out now; nothing = offer_of() says why. It can change (kWrongOfWord), so a page asks again
+    // and again.
     [[nodiscard]] std::optional<std::string> word(int seat) const;
     // The secret of the seat, once its person is in: to be kept for the next run of the program.
     [[nodiscard]] std::optional<Known> secret(int seat) const;
@@ -56,7 +66,8 @@ public:
 private:
     struct Seat {
         std::optional<Known> word{}, secret{};
-        int wrong = 0;
+        int wrong = 0;  // tries of this word
+        int words = 0;  // used up by wrong tries since offer()
     };
     struct Visitor;
     struct Wrong {
@@ -86,10 +97,10 @@ public:
 
     // What the person has typed; false = that is no code word, and nothing is asked of the host.
     [[nodiscard]] bool use(std::string_view typed);
-    // The secret of an earlier run.
-    void use(const Known& secret);
+    // The secret of an earlier run; false = it can be none (Known::seat_secret).
+    [[nodiscard]] bool use(const Known& secret);
     // Null after a wrong word or another version, until use() is called again: a program that tries again by itself
-    // must not go on guessing.
+    // must not go on guessing. A guest has one line: an older one ends here.
     std::unique_ptr<openmoo2::net::Connection> connect(const std::string& place) override;
     // Why the last line has ended, for the sentence on the page.
     [[nodiscard]] End why() const noexcept { return told_->why; }
@@ -101,11 +112,13 @@ public:
     std::unique_ptr<openmoo2::net::Connection> accept() override { return nullptr; }
 
 private:
+    class Watched;  // a connection that says how it went
     struct Told {
         std::optional<Known> known{};
         End why = End::no;
+        Watched* line = nullptr;  // the newest one, while it lives
     };
-    class Watched;  // a connection that says how it went
+    void start_with(const Known& known);
     openmoo2::net::Connector& below_;
     ProvenConnection::Clock clock_;
     ProvenConnection::Grow grow_;
