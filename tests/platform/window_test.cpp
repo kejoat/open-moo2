@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../../src/app/src/pointer_size.hpp"
+#include "../../src/platform/src/system_pointer.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/render/test_pattern.hpp"
@@ -526,7 +527,7 @@ TEST_CASE("wait pointer: the system's own one comes and goes, also over an arrow
     app::PointerSize size;
     for (const int percent : {100, 200}) {
         INFO(percent << " percent");
-        size.follow(window, percent);
+        size.follow(window, percent, false);
         SDL_Cursor* const usual = SDL_GetCursor();
         for (int turn = 0; turn < 2; ++turn) {
             window.show_wait_pointer(true);
@@ -538,48 +539,77 @@ TEST_CASE("wait pointer: the system's own one comes and goes, also over an arrow
     SDL_DestroyCursor(any);
 }
 
-TEST_CASE("pointer size: the window gets an arrow of ours, and the system's again at 100 (#2425)",
-          "[platform][pointer]") {
+// At 100 percent, too, since the system's own is much smaller than every other pointer (#2619). Never in Classic.
+// On a screen with two real pixels for each unit an arrow of 48 is 96 pixels large, and tooltips begin below that.
+TEST_CASE("pointer size: a tooltip knows how high the arrow is on a dense screen (#2619)", "[platform][pointer]") {
+    app::PointerSize size;
+    REQUIRE(size.news(32, 100) == 48);
+    CHECK(size.rows(540, platform::detail::pointer_units(2160, 1.0F)) == 8);
+    CHECK(size.rows(540, platform::detail::pointer_units(2160, 2.0F)) == 16);
+    CHECK(platform::detail::pointer_units(2160, 0.0F) == 2160);  // not known
+    // Runs without a screen count with the same arrow everywhere.
+    CHECK(platform::detail::without_screen("dummy"));
+    CHECK(platform::detail::without_screen("offscreen"));
+    CHECK_FALSE(platform::detail::without_screen("windows"));
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    const platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
+    CHECK(window.pointer_units(480) == 480);
+}
+
+TEST_CASE("pointer size: the window gets an arrow of ours, in Classic the system's own (#2425, #2619)",
+          "[platform][pointer][classic]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
-    CHECK(window.system_pointer_side() >= 16);
+    CHECK(window.system_pointer_side() == 32);  // without a screen the same on every PC
     SDL_Cursor* const systems = SDL_GetDefaultCursor();
     CHECK(SDL_GetCursor() == systems);
+    app::PointerSize classic;
+    classic.follow(window, 100, true);
+    CHECK(SDL_GetCursor() == systems);
     app::PointerSize size;
-    size.follow(window, 100);
-    CHECK(SDL_GetCursor() == systems);
-    size.follow(window, 200);
-    SDL_Cursor* const large = SDL_GetCursor();
-    CHECK(large != systems);
-    size.follow(window, 200);  // nothing new, nothing made
-    CHECK(SDL_GetCursor() == large);
-    size.follow(window, 300);
+    size.follow(window, 100, false);
+    SDL_Cursor* const usual = SDL_GetCursor();
+    CHECK(usual != systems);
+    size.follow(window, 100, false);  // nothing new, nothing made
+    CHECK(SDL_GetCursor() == usual);
+    size.follow(window, 200, false);
     CHECK(SDL_GetCursor() != systems);
-    size.follow(window, 100);
+    size.follow(window, 200, true);
     CHECK(SDL_GetCursor() == systems);
-    CHECK(app::arrow_side(48, 150) == 72);
-    CHECK(app::arrow_side(96, 400) == 256);
+    CHECK(app::arrow_side(32, 100) == 48);
+    CHECK(app::arrow_side(48, 100) == 72);  // a monitor at 150 %
+    CHECK(app::arrow_side(48, 200) == 144);
+    CHECK(app::arrow_side(96, 200) == 256);
     // A system pointer that is large already: never smaller for asking for a larger one.
-    CHECK(app::arrow_side(384, 200) == 384);
+    CHECK(app::arrow_side(384, 100) == 384);
     CHECK(app::arrow_side(256, 125) == 256);
-    CHECK(app::arrow_side(384, 50) == 192);
+    CHECK(app::arrow_side(256, 50) == 192);
+    // Every size of the list is another one, up to a monitor at 300 % (#2615).
+    for (const std::int32_t system : {24, 32, 40, 48, 64, 80, 96}) {
+        std::int32_t last = 0;
+        for (const int percent : {50, 75, 100, 125, 150, 200}) {
+            INFO(system << ", " << percent << " percent");
+            CHECK(app::arrow_side(system, percent) > last);
+            last = app::arrow_side(system, percent);
+        }
+    }
     // A pointer of another kind stood there meanwhile (#2426): the arrow, or the system's own, is set anew.
     app::PointerSize after;
     after.forget();
-    CHECK(after.news(32, 100) == 0);
+    CHECK(after.news(32, 100, true) == 0);
     after.forget();
-    CHECK(after.news(32, 200) == 64);
+    CHECK(after.news(32, 200) == 96);
     CHECK_FALSE(after.news(32, 200));
     // Another arrow on a monitor with another scale, none while nothing changes.
     app::PointerSize moved;
+    CHECK_FALSE(moved.news(32, 100, true));
+    CHECK(moved.news(32, 100) == 48);
     CHECK_FALSE(moved.news(32, 100));
-    CHECK(moved.news(32, 150) == 48);
-    CHECK_FALSE(moved.news(32, 150));
-    CHECK(moved.news(64, 150) == 96);
+    CHECK(moved.news(64, 100) == 96);
     CHECK(moved.rows(540, 1080) == 32);  // 63 pixels, two for each dot
-    CHECK(moved.news(64, 100) == 0);
+    CHECK(moved.news(64, 100, true) == 0);
     CHECK(moved.rows(540, 1080) == 0);
-    CHECK(moved.news(96, 200) == 192);
+    CHECK(moved.news(64, 200) == 192);
     CHECK(moved.rows(540, 1080) == 63);
     // The arrow is not higher than that.
     for (const std::int32_t side : {24, 48, 192, 256}) {

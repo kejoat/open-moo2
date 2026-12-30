@@ -7,8 +7,8 @@
 
 namespace openmoo2::app {
 
-void PointerSize::follow(platform::Window& window, int percent) {
-    if (const auto side = news(percent == 100 ? 0 : window.system_pointer_side(), percent)) {
+void PointerSize::follow(platform::Window& window, int percent, bool classic) {
+    if (const auto side = news(classic ? 0 : window.system_pointer_side(), percent, classic)) {
         window.set_pointer_picture(*side == 0 ? render::Rgba32Image{} : ui::plain_arrow(*side), {0, 0});
     }
 }

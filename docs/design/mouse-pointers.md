@@ -9,7 +9,7 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 
 | Choice | In the file | Shows |
 |---|---|---|
-| the system's (default) | `auto` or `system` | the arrow of the system; no kinds |
+| the system's (default) | `auto` or `system` | a plain arrow, one and a half times as large as the system's (#2619, [`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The size of the pointer"); no kinds |
 | the original's | `original` | the 20 pictures of the player's data, drawn into the game's picture |
 | your race | `own_race` | the set of the race whose picture the player has; until a game has started the original's. With several people at one computer that of the one the open window is for (`human_at_computer`), so also in a battle or a talk after somebody else has ended the turn. Where that is nobody alone (a call to the computer, two people who fight each other) that of the one who ended the turn last |
 | one race | `race_1` to `race_13` | always this set; the numbers are the order of the race selection. The names in the settings come from the player's data, or from a mod that calls the people otherwise |

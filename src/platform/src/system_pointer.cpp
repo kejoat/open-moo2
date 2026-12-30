@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "system_pointer.hpp"
 
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
@@ -14,8 +16,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
-#include <SDL3/SDL.h>
 #endif
 
 namespace openmoo2::platform::detail {
@@ -51,12 +51,16 @@ std::int32_t x11_side(SDL_Window* window) {
 }  // namespace
 
 PointerSide chosen_pointer_side([[maybe_unused]] SDL_Window* window) {
+    const char* const driver = SDL_GetCurrentVideoDriver();
+    // A run without a screen has no pointer; tooltips begin below it all the same, at the same place on every PC.
+    if (driver != nullptr && without_screen(driver)) {
+        return {.side = 32, .scaled = true};
+    }
 #if defined(_WIN32)
     constexpr std::int32_t kUsual = 32;
     const bool real_pixels = false;
 #else
     constexpr std::int32_t kUsual = 24;
-    const char* const driver = SDL_GetCurrentVideoDriver();
     const bool real_pixels = driver != nullptr && SDL_strcmp(driver, "x11") == 0;
 #endif
     static const PointerSide known = [&] {

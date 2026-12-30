@@ -272,6 +272,9 @@ public:
     void show_wait_pointer(bool on);
     // The side of the square the system's arrow has on this window's monitor, in the pixels such a picture counts in.
     [[nodiscard]] std::int32_t system_pointer_side() const;
+    // So many pixels of the window in those units: fewer on a screen with several real pixels for each (Wayland,
+    // macOS).
+    [[nodiscard]] std::int32_t pointer_units(std::int32_t pixels) const;
     [[nodiscard]] const std::string& renderer_name() const noexcept;
     // The SDL_Window for the file dialogs (opaque to everybody else).
     [[nodiscard]] void* native_handle() const noexcept;

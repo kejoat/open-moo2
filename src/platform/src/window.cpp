@@ -283,6 +283,7 @@ struct Noted {
     bool shift = false;
     bool shown = false;
     std::int32_t pointer_side = 0;  // Window::system_pointer_side
+    float density = 1.0F;           // pixels for each unit of the window's size
 };
 
 std::int64_t now_ms() {
@@ -1638,7 +1639,8 @@ void Window::note_state() {
               .in_front = in_front(),
               .shift = shift_held(),
               .shown = impl_->shown.kind != Shown::nothing,
-              .pointer_side = system_pointer_side()};
+              .pointer_side = system_pointer_side(),
+              .density = SDL_GetWindowPixelDensity(impl_->window.get())};
     if (now.output != impl_->noted.output || now.monitor != impl_->noted.monitor) {
         impl_->even.begin_anew();
     }
@@ -1883,16 +1885,10 @@ void Window::set_pointer_film(render::PointerFilmPtr once, std::int32_t side_onc
         set_pointer_picture({}, {});
         return;
     }
-    // Where a monitor's scale is no matter of the program's (Wayland, macOS), a cursor counts in larger units.
-    const float density = SDL_GetWindowPixelDensity(impl_->window.get());
-    const auto in_units = [density](std::int32_t side) {
-        return density > 0.0F ? std::max(static_cast<std::int32_t>(std::lround(static_cast<float>(side) / density)), 1)
-                              : side;
-    };
     impl_->play = {.once = std::move(once),
                    .then = std::move(then),
-                   .side_once = in_units(side_once),
-                   .side_then = in_units(side_then),
+                   .side_once = pointer_units(side_once),
+                   .side_then = pointer_units(side_then),
                    .begun = std::chrono::steady_clock::now() - since,
                    .seen = {}};
     turn_pointer();
@@ -1980,6 +1976,11 @@ std::int32_t Window::system_pointer_side() const {
     const float density = SDL_GetWindowPixelDensity(impl_->window.get());
     const float times = scale > 0.0F && density > 0.0F ? scale / density : 1.0F;
     return static_cast<std::int32_t>(std::lround(static_cast<float>(chosen.side) * times));
+}
+
+std::int32_t Window::pointer_units(std::int32_t pixels) const {
+    return detail::pointer_units(
+        pixels, impl_->side.aside() ? impl_->note().density : SDL_GetWindowPixelDensity(impl_->window.get()));
 }
 
 DisplayControl& Window::display() noexcept {
