@@ -17,6 +17,7 @@
 #include "info_draw.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/info_codex.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -449,7 +450,7 @@ std::size_t turn_beside(const std::vector<sim::TurnNumbers>& turns, std::size_t 
 namespace info {
 
 render::Rect turn_strip(const InfoPlaces& places) noexcept {
-    return {kLeft, kStripTop + places.down(), kStripWidth + places.extra(), 17};
+    return {kLeft, kStripTop + places.down(), kStripWidth + places.extra() - (places.codex ? kCodexColumns : 0), 17};
 }
 
 void draw_over_time_page(Surface& surface, const InfoArt& art, const InfoState& state) {

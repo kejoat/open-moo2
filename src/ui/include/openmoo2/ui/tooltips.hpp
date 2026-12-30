@@ -36,6 +36,8 @@ struct BarButtonHelp {
 };
 // The button beside a turning picture of the encyclopedia (#2499): what a click does now.
 [[nodiscard]] std::string book_motion_tooltip(bool moving, Language language);
+// The same for CODEX on the information screen (#2480), which no setting of its own takes away.
+[[nodiscard]] BarButtonHelp info_codex_help(const std::string& key, Language language);
 // `own_ships`: false = Tactical Combat is off, the game designs the ships itself.
 [[nodiscard]] BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language,
                                             bool own_ships = true);
