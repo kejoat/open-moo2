@@ -332,15 +332,16 @@ std::string usual_defeat(const Session& session, const CampaignGame& game) {
     return {};
 }
 
-// A message of the map: who speaks and the author's text. One of a script has the program's own words before it, so
-// that nobody takes it for a message of the program.
+// A message of the map: who speaks and the author's text. One of a script, and one in which nobody speaks (#2534), has
+// the title of the campaign before it, so that nobody takes it for a message of the program.
 std::string message_text(const Session& session, const Words& words, const sim::MissionNews& news) {
-    if (news.script) {
+    const std::string who =
+        !news.script && news.who >= 0 && words.names.empire ? words.names.empire(news.who) : std::string{};
+    if (who.empty()) {
         return std::format("{} \"{}\": {}", campaign_words(session, "Campaign", "Kampagne"),
                            words.say(words.context.campaign->title), words.say(news.text));
     }
-    const std::string who = news.who >= 0 && words.names.empire ? words.names.empire(news.who) : std::string{};
-    return who.empty() ? words.say(news.text) : std::format("{}: {}", who, words.say(news.text));
+    return std::format("{}: {}", who, words.say(news.text));
 }
 
 std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& words) {

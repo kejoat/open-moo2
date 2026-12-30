@@ -360,7 +360,7 @@ The conditions of section 9, `after` and `asked_for` (section 10) and `chosen`, 
 
 | Effect (`"do"`) | Fields | What happens |
 |---|---|---|
-| `message` | `text`, (`from`) | the text is shown, from the author or an empire |
+| `message` | `text`, (`from`) | the text is shown, with the name of the empire before it; without `from` with the title of your campaign |
 | `show_goal` | `goal` | a hidden goal is shown |
 | `end_goal` | `goal`, `state` | the goal ends as `reached` or `failed` |
 | `set_flag` | `variable`, `value` | the flag is `true` or `false` |

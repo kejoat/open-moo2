@@ -514,7 +514,7 @@ without a byte ends it; certificate errors end it, there is no "anyway". (The li
 | two entries at one place, a header that says something else than the list, data behind the end | refused: the entry list and each header must agree, entries may not overlap |
 | a picture with false sizes | sizes are read before memory is taken; own pictures come only after their reader was tested with random data |
 | JSON that is deep, huge or has numbers without end | the strict reader has limits today |
-| a text that looks like a message of the program, or like an official campaign | texts of authors appear only in the author's places, under his name; "official" is written by the program |
+| a text that looks like a message of the program, or like an official campaign | texts of authors appear only in the author's places, under his name (a message in which nobody speaks has the title of the campaign before it, as one of a script); "official" is written by the program |
 | a link to a router or to a program on the own computer | addresses of the home network are refused after the look-up, also after a redirect |
 | a link to a page instead of a file | "this is a web page, not a campaign; use the link of the file itself" |
 | a campaign that never ends or makes the game stand still | limits per turn exist; talks go only forward; the chart has no loops |

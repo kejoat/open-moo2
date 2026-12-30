@@ -2170,6 +2170,30 @@ TEST_CASE("campaign game: UNDO after an answer does not speak of another empire 
     CHECK(g.session.undo.end() == app::UndoEnd::said);
 }
 
+TEST_CASE("campaign game: a message in which nobody speaks has the title of the campaign before it (#2534)",
+          "[app][campaign]") {
+    Game g = running_game("campaign-nobody-speaks", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    using Kind = sim::MissionNews::Kind;
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const std::string before = language == Language::german ? "Kampagne \"" : "Campaign \"";
+        const auto told = [&](sim::MissionNews news) {
+            news.kind = Kind::message;
+            news.text = "hello";
+            const auto reports = app::news_reports(g.session, *g.session.campaign, {news});
+            REQUIRE(reports.size() == 1);
+            return reports[0];
+        };
+        const std::string alone = told({}), by_rival = told({.who = 1}), by_script = told({.who = 1, .script = true});
+        INFO(alone << "\n" << by_rival << "\n" << by_script);
+        CHECK(alone.starts_with(before + "Small\": "));
+        CHECK(by_script == alone);
+        CHECK_FALSE(by_rival.starts_with(before));
+        CHECK(by_rival.ends_with(alone.substr(alone.find("\": ") + 3)));
+    }
+}
+
 TEST_CASE("campaign game: who may stay on a won map reads what else the turn brought (#2364)", "[app][campaign]") {
     Game g = running_game("campaign-other-goals", save::SidecarMode::modern);
     put_campaign(g.session, patient());
