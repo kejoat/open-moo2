@@ -182,7 +182,7 @@ How it is built (#2490, #2503):
 - **Finished texts** (`core/own_words`, `ui::Assets::own_text`): the names of the data as whole words, the longest first, become the own ones. A name that the data give to several things is only replaced when all of them are
   called the same now, for a text does not say which it means. Names the players typed stay. **Once for each text:** a mod may let two things swap their names. So a text that may wait in a save (message log, news, boxes behind a turn,
   messages of a campaign) keeps the names of the data and goes through `shown_text()` or `with_own_names()` when it is shown.
-- **Races:** a record holds the name of the data; `shown_race()` gives the own one by the number of the race, unless a player has typed the name. On the race choice the name is written on the painted button, as with the German names (#1439).
+- **Races:** a record holds the name of the data; `shown_race()` gives the own one by the number of the race, unless a player has typed the name. On the race choice the name is written on the painted button, as with the German names (#1439). The six ship sizes on the design screen are painted, too, and stay (step 6, pictures).
 - **When:** with the data at the start (only when a mod is switched on), and again when the window Mods has closed; a held file is looked for again like a sound. An open window keeps the names it was opened with; every other one is built anew when it opens.
 - **Not in the number of the content:** a save says the same with and without the names of a mod.
 - A renamed building or part whose technology keeps its name (or the other way round) is a warning of the reader, one for each file and only for what its language changes.

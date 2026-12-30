@@ -27,6 +27,7 @@
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/own_name.hpp"
 #include "openmoo2/sim/building_rules.hpp"
@@ -267,6 +268,57 @@ TEST_CASE("own names: the same in games that were played (needs MOO2_LBX_DIR and
                              "help-technology", "info-1", "report", "research"}) {
         INFO(name);
         CHECK(seen.contains(name));
+    }
+    fs::remove_all(root);
+}
+
+TEST_CASE(
+    "own names: news and boxes behind a turn are stored with the names of the data and shown with the own ones "
+    "(#2503, needs MOO2_LBX_DIR)",
+    "[app][mods][names][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-names-news");
+    write_names(root / "mods");
+    Menu game(dir, save::SidecarMode::modern);
+    begin(game);
+    app::Session& s = game.session;
+    const auto names = s.assets->tech_names();
+    REQUIRE(names);
+    std::string text = s.save->players[0].race + ": " + (**names)[83 + 40] + ", " + (**names)[295 + 7] + ".";
+    std::erase(text, '\b');
+    for (const bool news : {true, false}) {
+        CAPTURE(news);
+        const auto open = [&](app::Session& x) -> Opened {
+            x.pending_news.clear();
+            x.pending_reports.clear();
+            if (news) {
+                x.pending_news = {{.kind = 1, .intro = "", .text = text}};  // without its opening line it is a box
+            } else {
+                x.pending_reports = {text};
+            }
+            return std::move(app::next_turn_report(x).next);
+        };
+        const std::string name = news ? "news" : "box";
+        s.assets->set_own_names({});
+        // A box takes its colours from the window below.
+        const auto over_list = [&](ui::ScreenStack& stack) {
+            Opened box = open(s);
+            REQUIRE(box);
+            REQUIRE(*box != nullptr);
+            stack.push(std::move(*box));
+            settle(stack);
+        };
+        const auto list = [](app::Session& x) { return app::open_planets_list(x); };
+        const auto before = picture(s, name + "-without", list, over_list);
+        s.mods.clear();
+        switch_on(game.options, s, root / "mods");
+        CHECK((picture(s, name + "-with", list, over_list) != before));
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(game.options, s));
+        CHECK((picture(s, name + "-again", list, over_list) == before));
     }
     fs::remove_all(root);
 }
