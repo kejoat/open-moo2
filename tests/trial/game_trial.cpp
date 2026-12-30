@@ -291,7 +291,7 @@ TEST_CASE("the guest", "[guest]") {
     }
     REQUIRE(guest.here());
     REQUIRE(guest.empire() == static_cast<sim::PlayerId>(kFar));
-    session->door = std::make_shared<app::LibraryPort>(guest.line(), static_cast<sim::PlayerId>(kFar));
+    session->door = std::make_shared<app::Door>(guest.line(), static_cast<sim::PlayerId>(kFar));
 
     int played = 0;
     int questions = 0;
