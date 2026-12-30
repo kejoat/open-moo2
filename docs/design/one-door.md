@@ -115,7 +115,7 @@ The same holds for the box about spies who left in a debt (#2216): a program fro
 | windows of the questions in the running program at the other side, and the console while he waits | step 5 |
 | the land behind a ground battle draws the buildings of the colony; of a colony that is not his, his copy has seven kinds only | step 5 |
 | the computer that decides crashes while he sits at his turn: after loading he has the game, but the news of that turn do not come again | step 5 |
-| the last person of a game sits elsewhere. TURN ends his seat, no turn runs on his copy, but the deciding computer does not yet collect the news for him | step 5 |
+| the last person of a game sits elsewhere. TURN ends his seat, no turn runs on his copy, but the deciding computer keeps boxes and news for him as for several since #2482; to be tried with real stories | step 5 |
 | campaigns: their marks and boxes do not go through the door | step 13 |
 
 His program orders by itself what waits outside the build lists and sends out exploring ships. It does so by his numbers, so several exploring ships can choose their stars in another order than at one computer.
