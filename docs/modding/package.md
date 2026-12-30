@@ -62,6 +62,7 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 - Without `weapons:3` several of them are called like one, `weapon:3`. The same goes for `hulls` and `hull`.
 - The player reads the language of his copy of the game, else the default language of the mod, else the name of the game.
 - A name is one line without a blank at its ends. Letters without an accent, German umlauts, digits and ordinary signs are possible; not `$ # | [ ] { }`, which the German game shows as umlauts.
+- Short names look best: one very long name makes the whole list on the build screen small, and a narrow panel cuts it off at its edge.
 - Names count as soon as the window Mods is closed, also in a running game. They are only shown: no save and no recording has them, and nothing in the rules changes.
 
 ## Order
