@@ -1921,9 +1921,11 @@ Transition AudienceScreen::react(const InputEvent& event) {
                 state_.money_pick = false;
                 state_.map_pick = false;
                 // The question goes with its menu, as after "forget it" (#2580).
-                state_.message =
-                    state_.level == AudienceLevel::exchange_ask && handlers_.ask_human ? art_->exchange_refused : " ";
-                shown_message_ = 0;
+                state_.message = " ";
+                if (state_.level == AudienceLevel::exchange_ask) {
+                    state_.message = handlers_.ask_human ? art_->exchange_refused : " ";
+                    shown_message_ = 0;
+                }
                 state_.level = AudienceLevel::main;  // back out of a submenu
                 reset_menu();
                 return Transition::stay();
