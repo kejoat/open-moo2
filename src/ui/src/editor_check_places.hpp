@@ -22,6 +22,7 @@ struct Places {
     render::Rect list{};
     std::int32_t station = 0;  // columns of the stations beside the sentences; 0 = they stand above them
     std::int32_t words = 0;    // columns of the sentences
+    render::Rect texts{};      // the way to all texts
     render::Rect status{}, repair{}, show_me{};
 };
 

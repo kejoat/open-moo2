@@ -173,7 +173,7 @@ void CheckScreen::draw(Surface& surface) {
     backdrop_->draw_frame(surface, painter, *art_->frame, at.frame, work().plan().title, held);
     const std::string heading = say({"Mistakes and gaps", "Fehler und Lücken"});
     painter.text(editor_places::kHeading, at.heading, heading);
-    heard(heading, painter.width(editor_places::kHeading, heading), at.saved.x - 140 - at.heading.x);
+    heard(heading, painter.width(editor_places::kHeading, heading), at.texts.x - kSocket - at.heading.x);
     draw_rows(surface, painter, at);
     draw_status(painter, at);
     key = 0;

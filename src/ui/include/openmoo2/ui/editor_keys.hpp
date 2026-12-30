@@ -18,8 +18,9 @@ enum class EditorKeys : std::uint8_t {
     chart,    // the story as a picture
     rules,    // goals and events
     check,    // mistakes and gaps
+    texts,    // all texts in two languages
 };
-inline constexpr std::size_t kEditorKeyLists = 5;
+inline constexpr std::size_t kEditorKeyLists = 6;
 [[nodiscard]] std::span<const KeyHelp> editor_key_help(EditorKeys page) noexcept;
 // The list of the page that is open; empty = the screen is none of the editor.
 [[nodiscard]] std::span<const KeyHelp> editor_keys_of(const Screen& screen) noexcept;
