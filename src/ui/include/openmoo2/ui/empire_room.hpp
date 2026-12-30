@@ -15,12 +15,12 @@ inline constexpr Bilingual kEmpireTitle{"Number of empires", "Anzahl der Reiche"
 inline constexpr Bilingual kEmpireHelp{
     "From 2 to 13 empires can play, you included, and every race plays only once. How many have room depends on the "
     "size of the galaxy and on the number of stars, which you choose in the Rules window, button Galaxy. With more "
-    "empires each one has less room, meets its neighbours sooner, and a turn takes longer. After the last number comes "
-    "\"?\": a random number, which the game does not tell.",
+    "empires each one has less room, meets its neighbours sooner, and a turn takes longer. Before 2 comes \"?\": a "
+    "random number, which the game does not tell.",
     "Es spielen 2 bis 13 Reiche, deines mitgezählt, und jedes Volk nur einmal. Wie viele Platz haben, hängt von der "
     "Größe der Galaxie ab und von der Anzahl der Sterne; die wählst du im Fenster Regeln unter Galaxie. Mit mehr "
-    "Reichen hat jedes weniger Platz und trifft früher auf seine Nachbarn, und ein Spielzug dauert länger. Nach der "
-    "letzten Zahl kommt \"?\": eine zufällige Anzahl, die das Spiel nicht verrät."};
+    "Reichen hat jedes weniger Platz und trifft früher auf seine Nachbarn, und ein Spielzug dauert länger. Vor der 2 "
+    "kommt \"?\": eine zufällige Anzahl, die das Spiel nicht verrät."};
 
 // One sentence: the number is random, had to go down, or is the last one that fits; "" when none of these is so.
 [[nodiscard]] std::string empire_note(const sim::EmpireRoom& room, Language language);

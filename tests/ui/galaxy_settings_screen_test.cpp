@@ -358,6 +358,34 @@ TEST_CASE("galaxy settings screen: a random number of empires below the fewest (
     CHECK(kept.random);
 }
 
+// The window Galaxy ends at the last number and has "?" below 2; the page of the options goes round, so there it stands
+// before 2 as well. One sentence serves both.
+TEST_CASE("galaxy settings screen: the help says where the random number of empires is (#2639)", "[ui][rules]") {
+    Fixture f;
+    sim::EmpireRoom wish;
+    wish.wanted = 8;
+    f.screen.offer_empires(wish, 0, [](const sim::EmpireRoom&) {});  // the smallest galaxy: 8 is the last number
+    const auto press = [&](std::size_t arrow) {
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow)));
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow), ui::InputEvent::Type::mouse_up));
+    };
+    press(1);
+    CHECK_FALSE(f.screen.empires()->random);
+    CHECK(f.screen.empires()->players() == 8);
+    for (int n = 0; n < 7; ++n) {
+        press(0);
+    }
+    CHECK(f.screen.empires()->random);
+    sim::EmpireRoom ring;
+    ring.wanted = ring.most = 8;
+    ring.cycle();
+    REQUIRE(ring.random);
+    ring.cycle();
+    CHECK(ring.players() == 2);
+    CHECK(ui::empire_help(ring, Language::english).find("Before 2 comes \"?\"") != std::string::npos);
+    CHECK(ui::empire_help(ring, Language::german).find("Vor der 2 kommt \"?\"") != std::string::npos);
+}
+
 TEST_CASE("rules screen: every change of the galaxy moves the number of empires (#647)", "[ui][rules]") {
     const auto reg = sim::rule_option_registry();
     const auto room = std::make_shared<sim::EmpireRoom>();

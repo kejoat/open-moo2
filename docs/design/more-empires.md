@@ -582,7 +582,7 @@ only matter with more than eight empires.
 Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Remake only.
 
 - **Where:** in the ring of the numbers, between the last one that fits and 2: a click after the last number, or one step below 2 with the wheel or the
-  arrow of the Galaxy window. The picture is a question mark of the same stone, made from the player's own pictures; the plate below it shows the limits, "2-13 Players" (S95, choice of 2026-12-24).
+  arrow of the Galaxy window, which ends at the last number and does not go round; so the help of both says "before 2" (#2639). The picture is a question mark of the same stone, made from the player's own pictures; the plate below it shows the limits, "2-13 Players" (S95, choice of 2026-12-24).
 - **How many:** 2 up to what the galaxy holds (`EmpireRoom::most`, as the Rules window leaves it), each as likely; with several people at one computer at
   least as many as people.
 - **When:** `sim::draw_players`, first thing in `start_new_game`, from the game's seed but in a stream of its own. So the game is byte for byte the one of that
@@ -601,7 +601,7 @@ Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Rema
 | council | unchanged: all living empires vote in one hall, for everybody to see |
 | news of an empire that is gone, the score at the end | unchanged, as in every game |
 | save file | name, date and list say nothing about it. Its content must hold the empires; a file of a game for more than eight is larger, and Classic refuses it |
-| log | the small log that is always written holds nothing about it. The detailed log, which the player switches on for a bug report, tells every move of every empire, so the number too, under a mark that the player shall not know it; its lines of the usual level say "a secret number" (#1263) |
+| log | the small log that is always written holds nothing about it. The detailed log, which the player switches on for a bug report, tells every move of every empire, so the number too, under a mark that the player shall not know it; its lines of the usual level say "a secret number" (#1263), in a campaign that can draw the number, too (#2637) |
 | colours of some screens | with more than eight empires a few entries of the palette belong to the new banners (4.5); nobody sees a number in that |
 
 ## 5. Steps
