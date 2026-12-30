@@ -56,7 +56,7 @@ Style style_of(TreeLineKind kind) noexcept {
         case TreeLineKind::never:
             return {&book_look::kFaint, "/"};
         case TreeLineKind::locked:
-            return {&book_look::kFaint, "#"};
+            return {&book_look::kFaint, "*"};
         default:
             return {&book_look::kNotYet, "-"};
     }
