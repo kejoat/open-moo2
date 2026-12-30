@@ -7,6 +7,7 @@ technologies as a tree. It only shows: no command, no random draw, nothing in a 
 
 - **H** on the galaxy map and the other main screens, except the leaders (H hires there, as in the original). The key can be changed (action `encyclopedia`,
   [`key-bindings.md`](key-bindings.md)).
+- **CODEX** in the bar of the galaxy map on windows from 16:9 on (#1892), and beside RETURN on the information screen in every window (#2480, [`widescreen.md`](widescreen.md)).
 - A **button under a help box** (right click) opens the page of that subject; H does the same. The help box itself is
   unchanged and closes as before. Records without a page get no button.
 

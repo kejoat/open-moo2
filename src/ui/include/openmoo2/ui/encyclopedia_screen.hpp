@@ -271,8 +271,9 @@ private:
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page
     MotionSwitch motion_switch_{};
-    bool moving_ = false;   // at the last look: pictures may move
-    std::size_t step_ = 0;  // of its round
+    bool clicked_here_ = false;  // since the window opened
+    bool moving_ = false;        // at the last look: pictures may move
+    std::size_t step_ = 0;       // of its round
     OriginalClock clock_{};
     bool stale_ = true;  // the rows need laying out again
 };

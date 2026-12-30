@@ -850,6 +850,13 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
         by_pointer_ = false;
         return key(e);
     }
+    const bool down = e.type == InputEvent::Type::mouse_down;
+    const bool second = down && e.button == MouseButton::left && e.clicks > 1 && !clicked_here_;
+    clicked_here_ = clicked_here_ || down;
+    if (second) {  // Close lies where CODEX of the information screen was
+        OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the second half of a double click on what opened it");
+        return Transition::stay();
+    }
     if (e.type != InputEvent::Type::mouse_move || e.pos != mouse_) {
         by_pointer_ = true;
         part_ = BookPart::list;  // the mouse takes the light away, and Enter must not press what is not lit

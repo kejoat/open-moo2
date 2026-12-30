@@ -12,6 +12,7 @@
 #include <format>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -812,6 +813,54 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         const auto box = screen->handle(press);
         REQUIRE(box.next);
         CHECK(box.next->name() == "help-box");
+    }
+
+    // No page writes over the frame of the two buttons, in either language: it looks the same on all of them.
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        ui::set_access_look({}, language);
+        for (const render::Size canvas : {render::Size{640, 480}, {720, 480}, {854, 480}, {1280, 540}}) {
+            std::optional<std::vector<std::uint8_t>> first;
+            for (const ui::InfoPage page : {ui::InfoPage::history, ui::InfoPage::races, ui::InfoPage::summary,
+                                            ui::InfoPage::over_time, ui::InfoPage::game_wars}) {
+                for (const std::size_t turns : {std::size_t{1}, std::size_t{30}}) {
+                    CAPTURE(canvas.w, canvas.h, static_cast<int>(page), turns, static_cast<int>(language));
+                    auto opened = app::open_info_screen(session, static_cast<int>(page));
+                    REQUIRE(opened);
+                    auto* const info = dynamic_cast<ui::InfoScreen*>(opened->get());
+                    REQUIRE(info != nullptr);
+                    REQUIRE(info->state().own);
+                    auto own = std::make_shared<ui::OwnPages>(*info->state().own);
+                    own->turns.clear();
+                    for (std::size_t t = 0; t < turns; ++t) {
+                        own->turns.push_back({.turn = static_cast<std::int32_t>(1000 + t), .income = 10});
+                    }
+                    info->set_own_pages(own);
+                    info->set_canvas(canvas);
+                    for (const bool looked : {false, true}) {  // the line below the curves has another text then
+                        if (looked) {
+                            ui::InputEvent home;
+                            home.type = ui::InputEvent::Type::key_down;
+                            home.key = ui::Key::home;
+                            info->handle(home);
+                        }
+                        ui::Surface out;
+                        out.set_size(canvas);
+                        info->draw(out);
+                        std::vector<std::uint8_t> frame;
+                        for (std::int32_t y = canvas.h - 62; y < canvas.h; ++y) {
+                            for (std::int32_t x = canvas.w - 198; x < canvas.w; ++x) {
+                                frame.push_back(out.pixels().at({x, y}));
+                            }
+                        }
+                        if (!first) {
+                            first = frame;
+                        }
+                        CHECK((frame == *first));
+                    }
+                }
+            }
+        }
     }
 
     // Three ways to show the lines, for the question about looks.

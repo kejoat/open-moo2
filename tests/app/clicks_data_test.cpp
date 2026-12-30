@@ -312,6 +312,33 @@ TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, i
     fs::remove_all(folder);
 }
 
+TEST_CASE("clicks: a double click opens one screen, whatever lies under its second half (#2480)", "[app][book][data]") {
+    const fs::path folder = unique_root("openmoo2-double-click");
+    const auto twice = [](Game& g, render::Point at) {
+        g.click(at);
+        g.run(8);  // the next screen is there now
+        ui::InputEvent e;
+        e.pos = at;
+        e.clicks = 2;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            g.stack.handle(e);
+        }
+        g.run(90);
+    };
+    auto g = recorded_game(save::SidecarMode::modern, folder);
+    g->session.comforts.encyclopedia = true;
+    twice(*g, {496, 452});  // INFO of the map, under it CODEX
+    CHECK(g->shown() == "info");
+    twice(*g, {498, 446});  // CODEX, under it Close
+    CHECK(g->shown() == "encyclopedia");
+    twice(*g, {498, 446});  // Close, under it CODEX
+    CHECK(g->shown() == "info");
+    g->click({537, 449});  // the right end of CODEX's plate
+    g->run(90);
+    CHECK(g->shown() == "encyclopedia");
+}
+
 TEST_CASE("clicks: the panel of a split fleet comes back over another screen with the ships it showed (#1250)",
           "[app][fleet][data]") {
     const fs::path folder = unique_root("openmoo2-split-fleet");

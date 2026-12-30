@@ -192,9 +192,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "{find} on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
      "{find} auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
     {"encyclopedia", &ComfortFeatures::encyclopedia, "Encyclopedia", "Enzyklopädie",
-     "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races, technology tree. "
+     "{encyclopedia}, CODEX, or a button below a help box: technologies, buildings, ship parts, races, technology "
+     "tree. "
      "Off: the information screen has Tech Review and Reference again.",
-     "{encyclopedia} oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
+     "{encyclopedia}, CODEX oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
      "Aus: Tech Review und Reference stehen wieder bei den Informationen."},
     {"encyclopedia_still", &ComfortFeatures::book_still, "Encyclopedia: still pictures", "Enzyklopädie: Bilder stehen",
      "The pictures of technologies stand still and do not turn. They also stand still while the animations are off or "
