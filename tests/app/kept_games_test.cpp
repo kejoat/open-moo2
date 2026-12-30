@@ -1191,6 +1191,9 @@ TEST_CASE("kept games: the backups of older versions are listed, load whole and 
     REQUIRE(save::write_save_with_sidecar(g.root / "SAVE3.GAM", synthetic_game(41, 35110), settings).empty());
     fs::rename(g.root / "SAVE3.GAM", g.root / "SAVE3.GAM.backup");
     fs::rename(g.root / "SAVE3.GAM.openmoo2", g.root / "SAVE3.GAM.openmoo2.backup");
+    // The same end in capital letters, as an old disk gives it back, is a backup, too; its companion is none (#2244).
+    fs::copy_file(g.root / "SAVE3.GAM.backup", g.root / "SAVE5.GAM.BACKUP");
+    fs::copy_file(g.root / "SAVE3.GAM.openmoo2.backup", g.root / "SAVE5.GAM.OPENMOO2.BACKUP");
     std::ofstream(g.root / "SAVE4.GAM.backup", std::ios::binary) << "no save";
     const auto old = contents(g.root);
 
@@ -1222,11 +1225,13 @@ TEST_CASE("kept games: the backups of older versions are listed, load whole and 
         }
     }
     REQUIRE(names.size() > app::kKeptGames + 2);  // the eleventh game is a backup now, too
-    const auto is_backup = [](const std::string& name) { return name.find(app::kBackupSuffix) != std::string::npos; };
+    const auto is_backup = [](const std::string& name) { return save::is_backup(name); };
     CHECK(std::ranges::none_of(names.begin(), names.begin() + app::kKeptGames, is_backup));
     CHECK(std::ranges::all_of(names.begin() + app::kKeptGames, names.end(), is_backup));
     CHECK(std::ranges::count(names, "SAVE10.omsave.backup") == 1);
     CHECK(std::ranges::count(names, "SAVE3.GAM.backup") == 1);
+    CHECK(std::ranges::count(names, "SAVE5.GAM.BACKUP") == 1);
+    CHECK(std::ranges::count(names, "SAVE5.GAM.OPENMOO2.BACKUP") == 0);
 }
 
 TEST_CASE("kept games: Classic stays equal to the byte and shows no page (#1122)", "[app][saves][kept][classic]") {
