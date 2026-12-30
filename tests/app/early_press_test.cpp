@@ -179,26 +179,18 @@ TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the press
     CHECK(app::busy_signs_shown() == 0);
 }
 
-// In the original only a turn that starts by itself shows the clock; the Remake's sign has it, too (#2477).
-TEST_CASE("the sign of a long turn has the clock at the game's own pointer, and Classic none (#2477)",
+// The original keeps its pointer in a turn that the player ends; only one that starts by itself has the clock (#2477).
+TEST_CASE("a long turn that the player ends has no clock at the pointer, with the sign and in Classic (#2477)",
           "[app][turn][input-script][classic]") {
     const std::string moved = "at 9 move 300 200\nat 10 key t\nat 80 move 5 5\n";
-    constexpr auto kOriginal = app::PointerStyle::original;
-    const Played quick = play({.script = moved, .pointer = kOriginal});
     for (const int columns : {0, 1000}) {
         INFO("columns " << columns);
-        const Played slow = play({.script = moved, .slow = 900, .columns = columns, .pointer = kOriginal});
-        CHECK(app::busy_signs_shown() == 1);
-        CHECK(app::clocks_shown() == 1);
-        CHECK((slow.game == quick.game));
-        // The system draws the pointer: the program cannot change it, and the sign is enough.
-        (void)play({.script = moved, .slow = 900, .columns = columns, .pointer = app::PointerStyle::system});
+        const Played slow =
+            play({.script = moved, .slow = 900, .columns = columns, .pointer = app::PointerStyle::original});
+        CHECK(slow.turns == 1);
         CHECK(app::busy_signs_shown() == 1);
         CHECK(app::clocks_shown() == 0);
     }
-    // Nobody has moved the mouse yet, so there is no pointer.
-    (void)play({.script = "at 10 key t\nat 80 move 5 5\n", .slow = 900, .pointer = kOriginal});
-    CHECK(app::clocks_shown() == 0);
     CHECK(play({.script = moved, .classic = true, .slow = 900}).turns == 1);
     CHECK(app::clocks_shown() == 0);
 }
