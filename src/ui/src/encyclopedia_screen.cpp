@@ -331,6 +331,7 @@ void EncyclopediaScreen::refilter() {
     list_scroll_.set_total(list_.size());
     list_scroll_.scroll_to(0);
     focus_ = 0;
+    untouched_ = true;
 }
 
 // The open page stays open, also when the list does not hold it any more.
@@ -467,6 +468,7 @@ void EncyclopediaScreen::mark_open_page() {
     const auto at = page_ ? std::ranges::find(shown_, *page_) : shown_.end();
     if (at != shown_.end()) {
         focus_ = static_cast<std::size_t>(at - shown_.begin());
+        untouched_ = false;
         show_focus();
     }
 }
@@ -493,6 +495,7 @@ void EncyclopediaScreen::choose_area(BookArea area) {
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: area {}", static_cast<int>(area));
     query_.clear();
     refilter();
+    mark_open_page();
     if (!shown_.empty()) {
         open(shown_.front());
     }
@@ -672,7 +675,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             part_ = BookPart::list;
             // The list has been made anew without the open page: no entry of it is open yet, so Down begins with the
             // first one (#2487).
-            if (e.key == Key::down && focus_ == 0 && page_ != shown_.front()) {
+            if (e.key == Key::down && untouched_) {
                 show_focus();
                 open(shown_.front());
                 return Transition::stay();
