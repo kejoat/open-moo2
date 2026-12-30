@@ -5,6 +5,7 @@
 #include "openmoo2/ui/hotseat_screens.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -605,7 +606,7 @@ void draw_notice(Surface& surface, const render::FontSet& fonts, const std::stri
     style.colours[0] = kNumberShade;
     std::int32_t pitch = 0;
     std::int32_t fits = 0;
-    for (const auto& [font, height] : {std::pair{3, 16}, std::pair{2, 12}}) {
+    for (const auto& [font, height] : {std::pair{std::size_t{3}, 16}, std::pair{std::size_t{2}, 12}}) {
         style.font = font;
         pitch = height;
         fits = std::max<std::int32_t>((kEnd - y) / pitch, 1);

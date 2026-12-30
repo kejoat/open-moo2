@@ -905,6 +905,17 @@ struct LastPerson {
             return p.host.shown() == "galaxy-map" && !p.host.screens->fading();
         });
     }
+    // Reads the boxes over the map, one after the other: the news of the turn, and what the program had to say.
+    void reads(Program& program) {
+        for (int n = 1; n <= 400; ++n) {
+            p.round();
+            if (n % 40 == 0 && box_open(program)) {
+                click_at(*program.screens, kSomewhere);
+            }
+        }
+        INFO("he sees " << program.shown());
+        REQUIRE(program.shown() == "galaxy-map");
+    }
     // TURN until the map is gone or the turn is over. A box over the map is read first, and a window that cannot be
     // shown takes a click of its own.
     void presses_turn(Program& program) {
@@ -1197,9 +1208,7 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     // He is back in the middle of that turn: one seat, one person.
     REQUIRE(g.p.connector->listen().has_value());
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
-    for (int n = 0; n < 500; ++n) {
-        g.p.round();
-    }
+    g.reads(g.p.host);
     CHECK(g.p.host.shown() == "galaxy-map");
     CHECK(g.p.of(1).shown() != "galaxy-map");
     CHECK_FALSE(g.host().far_people.contains(1));
@@ -1249,13 +1258,11 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     g.host_loads(file);
     bool map_here = false, call_here = false, box_here = false;
     const auto date = LastPerson::date(g.host());
-    int tries = 0, tries_alone = 0;  // the screen of the turn comes for each
-    std::string shown_before;
+    int tries = 0, tries_alone = 0;
+    g.host().window_rests = false;
     for (int n = 0; n < 600; ++n) {
         g.p.round();
-        const std::string shown = g.p.host.shown();
-        tries += shown == "turn-battles" && shown_before != shown ? 1 : 0;
-        shown_before = shown;
+        tries += std::exchange(g.host().window_rests, false) ? 1 : 0;  // set when a turn begins to run
         map_here = map_here || g.p.host.shown() == "galaxy-map";
         call_here = call_here || (g.p.host.shown() == "hand-over" && !called(g.p.host).empty());
         box_here = box_here || box_open(g.p.host);
@@ -1411,6 +1418,7 @@ TEST_CASE("network last person: a turn that fails at once leaves no map of his a
     REQUIRE(g.p.game().host()->play_here(1));
     OwnData data(g.host(), g.p.t.data, "openmoo2-net-last-at-once-host");
     g.host_sits_down();
+    g.reads(g.p.host);
     REQUIRE(g.p.connector->listen().has_value());
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
     data.take(test::turn_files());
@@ -1478,6 +1486,7 @@ TEST_CASE("network last person: a turn that fails builds no map of his, also whe
           "[app][net][hotseat]") {
     LastPerson g("openmoo2-net-no-map", 0);
     g.guest_sits_down();
+    g.reads(g.p.of(1));
     OwnData data(g.host(), g.p.t.data, "openmoo2-net-no-map-host");
     std::vector<std::string> names = test::turn_files();
     names.emplace_back("BUFFER0.LBX");  // the pictures of the map
@@ -1521,9 +1530,11 @@ TEST_CASE("network program: with one person at the host, what waits there says w
     data.give_back();
     g.host_sits_down();
     CHECK(g.host().data_notice.empty());
+    g.reads(g.p.host);
     // He is done, the other one ends the turn, and it fails: he reads why, and the other one plays on.
     g.presses_turn(g.p.host);
     g.guest_sits_down();
+    g.reads(g.p.of(1));
     CHECK(g.p.host.shown() == "hand-over");  // nobody here has a line to click
     data.take(test::turn_files());
     const auto before = LastPerson::date(g.host());
