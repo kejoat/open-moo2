@@ -1234,6 +1234,21 @@ void ScreenStack::tell_fresh() {
     }
 }
 
+// A step of the top screen. When it asks something else after it (Screen::binding_question), its buttons have changed
+// without the player: a click or letter meant for those before does nothing (Remake, #2479).
+void ScreenStack::tick_top() {
+    const std::uint64_t window = window_;
+    const std::optional<Asked> before = asked_now();
+    apply(screens_.back()->tick());
+    if (original() || finished() || phase_ != Phase::none || window != window_) {
+        return;
+    }
+    if (const std::optional<Asked> now = asked_now(); now && now != before) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': asks something else by itself, rests", screens_.back()->name());
+        rest_window();
+    }
+}
+
 // One clock tick: the fade, else the top screen.
 void ScreenStack::tick() {
     ++ticks_;
@@ -1267,7 +1282,7 @@ void ScreenStack::tick() {
     tell_fresh();
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
         tick_under_box();
-        apply(screens_.back()->tick());
+        tick_top();
         return;
     }
     // Animation speed: the top screen gets animation_speed_ / 100 clock steps per tick (at most 8, so a very high
@@ -1277,7 +1292,7 @@ void ScreenStack::tick() {
         animation_credit_ -= 100;
         const std::size_t depth = screens_.size();
         tick_under_box();
-        apply(screens_.back()->tick());
+        tick_top();
         if (screens_.size() != depth) {
             animation_credit_ = 0;
             break;
