@@ -2,6 +2,25 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q155",
+			"when": "later",
+			"issue": 2499,
+			"title": "Encyclopedia: what shall the picture show when you press stop?",
+			"asked": "2026-12-30",
+			"about": "You wished for a small play/stop button beside the picture, and no jump when it is pressed. All 172 turning pictures were measured. Different size and place can be put right by scaling. But the still pictures of the game show many things from another side: for 81 of the 172 there is no moment of the turning picture that looks the same. So stop can only be free of jumps when the turning picture simply halts, like a film. It is being built that way now (B); a word from you is enough for the other way.",
+			"pictures": [
+				{ "title": "Three technologies", "note": "Left while it turns, in the middle A after stop, right B after stop.", "images": [
+					{ "file": "q155-1.webp", "label": "Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side", "alt": "Nine pictures in three rows: turning, still picture, halted picture", "width": 1444, "height": 1152 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "The clear still picture", "means": "Stop shows the game's still picture, scaled to the same size and place. It is brighter and cleaner, but for about half of the pictures the thing jumps to another side." },
+				{ "key": "B", "name": "The turning picture halts", "means": "Stop holds the picture as it stands, like pause in a film. Nothing jumps, for none of the 172. The halted picture is a little darker and has fine lines. The setting \"still pictures\" then shows a halted picture too. The 39 buildings keep their clear picture." }
+			],
+			"recommend": "B",
+			"why": "It is exactly what you asked for: the same thing, the same size, the same place, no jump."
+		},
+		{
 			"id": "Q154",
 			"when": "later",
 			"issue": 2480,
