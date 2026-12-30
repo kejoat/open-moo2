@@ -13891,7 +13891,7 @@
 				"de": "In jedem Spielzug geht das Ereignis an das Reich, dem die Kolonie jetzt gehört, bevor die Nachrichten entstehen. Der neue Besitzer bleibt dann von anderen Unglücken verschont, bis es vorbei ist, der alte nicht mehr."
 			},
 			"play": "only_then",
-			"difficulty": "unknown",
+			"difficulty": "same",
 			"default": {
 				"remake": "on",
 				"classic": "off"
