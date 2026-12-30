@@ -5,7 +5,9 @@ that a new data-gated test cannot go unnoticed by the run before a merge (#230).
 import contextlib
 import io
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -353,20 +355,31 @@ class Helpers(unittest.TestCase):
             return S.parse_finds(p)
 
     def test_every_red_check_is_read(self):
-        """The JUnit report names one of them only (#2492)."""
+        """The JUnit report names one of them only (#2492). It calls a section test/section."""
         xml = self.CATCH.format(self.RED.format("leader-offer", 63) + self.RED.format("bombing", 7) +
-                                '<Section name="part"><Info filename="a" line="1">inside</Info><Exception filename="b.cpp" line="4">out of range</Exception></Section>'
+                                '<Section name=" part "><Info filename="a" line="1">inside</Info><Exception filename="b.cpp" line="4">out of range</Exception>'
+                                '<Section name="deeper"><Failure filename="b.cpp" line="7">deep</Failure></Section></Section>'
                                 '<Failure filename="b.cpp" line="5">said</Failure><FatalErrorCondition filename="b.cpp" line="6">SIGSEGV</FatalErrorCondition>')
-        self.assertEqual(self.finds(xml), {"good": [], "t": [
-            "leader-offer x.GAM | 63 pixels | CHECK( best == 0 ) with 63 == 0 at a_test.cpp(9)",
-            "bombing x.GAM | 7 pixels | CHECK( best == 0 ) with 7 == 0 at a_test.cpp(9)",
-            "part: inside | Exception out of range at b.cpp(4)", "Failure said at b.cpp(5)", "FatalErrorCondition SIGSEGV at b.cpp(6)"]})
+        self.assertEqual(self.finds(xml), ({
+            "t": ["leader-offer x.GAM | 63 pixels | CHECK( best == 0 ) with 63 == 0 at a_test.cpp(9)",
+                  "bombing x.GAM | 7 pixels | CHECK( best == 0 ) with 7 == 0 at a_test.cpp(9)",
+                  "Failure said at b.cpp(5)", "FatalErrorCondition SIGSEGV at b.cpp(6)"],
+            "t/part": ["inside | Exception out of range at b.cpp(4)"], "t/part/deeper": ["Failure deep at b.cpp(7)"]}, True))
 
     def test_an_exception_in_a_check_and_a_good_check(self):
         xml = self.CATCH.format('<Expression success="true" type="CHECK" filename="a.cpp" line="1"><Original>x</Original><Expanded>1</Expanded></Expression>'
                                 '<Expression success="false" type="REQUIRE" filename="a.cpp" line="2"><Original>f()</Original><Expanded>f()</Expanded>'
                                 '<Exception filename="a.cpp" line="2">broken</Exception></Expression>')
-        self.assertEqual(self.finds(xml)["t"], ["REQUIRE( f() ) with f(), Exception: broken at a.cpp(2)"])
+        self.assertEqual(self.finds(xml)[0]["t"], ["REQUIRE( f() ) with f(), Exception: broken at a.cpp(2)"])
+
+    def test_a_list_that_ends_in_the_middle_and_a_very_long_one(self):
+        xml = self.CATCH.format(self.RED.format("one", 1) + self.RED.format("two", 2) + self.RED.format("three", 3))
+        found, whole = self.finds(xml[:xml.index("three")])
+        self.assertEqual((len(found["t"]), whole), (2, False))
+        self.assertEqual(self.finds(""), ({}, False))
+        self.assertEqual((2, True), (lambda f: (len(f[0]["t"]), f[1]))(self.finds(self.CATCH.format(self.RED.format("odd \x01\uffff", 1) + self.RED.format("two", 2)))))
+        lines = self.finds(self.CATCH.format(self.RED.format("x", 1) * (S.MOST_FINDS + 7)))[0]["t"]
+        self.assertEqual((len(lines), lines[-1]), (S.MOST_FINDS + 1, "... and 7 more"))
 
     def report_of(self, *runs):
         out = io.StringIO()
@@ -377,29 +390,64 @@ class Helpers(unittest.TestCase):
         """English and German data are two runs of the same test: neither hides the other."""
         runs = [S.RunResult(r, tests=[S.TestResult("t", "failed", "first", r, 0.0, finds)]) for r, finds in (("en", ["case 1", "case 2"]), ("de", ["case 3"]))]
         text = self.report_of(*runs)
-        for line in ("all 3 red checks", "en: case 1", "en: case 2", "de: case 3"):
+        for line in ("every red check", "en: case 1", "en: case 2", "de: case 3"):
             self.assertIn(line, text)
-        many = S.RunResult("en", tests=[S.TestResult("t", "failed", "first", "en", 0.0, [f"case {k}" for k in range(S.MOST_FINDS + 7)])])
-        self.assertIn(f"case {S.MOST_FINDS - 1}\n      and 7 more", self.report_of(many))
-        self.assertNotIn("red checks", self.report_of(S.RunResult("en", tests=[S.TestResult("t", "failed", "first", "en", 0.0, ["one"])])))
+        one = S.RunResult("en", tests=[S.TestResult("t", "failed", "first", "en", 0.0, ["one"])])
+        self.assertNotIn("every red check", self.report_of(one))
+        one.tests[0].finds = [S.ONLY_FIRST]
+        self.assertIn(S.ONLY_FIRST, self.report_of(one))  # whatever hides the others is said
 
-    def test_a_program_with_several_red_checks(self):
-        """The whole way: a stand-in for the test program writes both reports as Catch2 does; without the second one that is told."""
-        program = ("import sys\nfrom pathlib import Path\nout = dict(a.split('::out=') for a in sys.argv if '::out=' in a)\n"
-                   "Path(out['junit']).write_text('<testsuites><testsuite tests=\"2\"><testcase name=\"t\"><failure message=\"m\">first</failure></testcase></testsuite></testsuites>')\n"
-                   "if 'WITHOUT' not in sys.argv[-1]: Path(out['xml']).write_text(%r)\nsys.exit(42)\n"
-                   % self.CATCH.format(self.RED.format("one", 1) + self.RED.format("two", 2)))
+    def run_of(self, body, filters=("t",), timeout=60):
+        """The whole way: a stand-in for the test program that writes both reports as Catch2 does. The last argument is the filter."""
+        program = ("import sys, time\nfrom pathlib import Path\nout = dict(a.split('::out=') for a in sys.argv if '::out=' in a)\n"
+                   "junit, every = Path(out['junit']), Path(out['xml'])\n" + body)
         with tempfile.TemporaryDirectory() as d:
             script, real = Path(d) / "program.py", S.subprocess.run
             script.write_text(program, encoding="utf-8")
             S.subprocess.run = lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)
             try:
-                results = [S.run_one({"id": f"r{k}", "tests": [t]}, script, Path(d), Path(d), Path(d), 60) for k, t in enumerate(("t", "WITHOUT"))]
+                return [S.run_one({"id": f"r{k}", "tests": [t]}, script, Path(d), Path(d), Path(d), timeout) for k, t in enumerate(filters)]
             finally:
                 S.subprocess.run = real
-        self.assertEqual([len(r.tests[0].finds) for r in results], [2, 1])
-        self.assertIn("two x.GAM", results[0].tests[0].finds[1])
-        self.assertIn("only the first red check is known", results[1].tests[0].finds[0])
+
+    def junit(self, *names):
+        cases = "".join(f'<testcase name="{n}"><failure message="m">first</failure></testcase>' for n in names)
+        return f"junit.write_text({f'<testsuites><testsuite tests=^2^>{cases}</testsuite></testsuites>'.replace('^', chr(34))!r})\n"
+
+    def test_a_program_with_several_red_checks(self):
+        two = self.CATCH.format(self.RED.format("one", 1) + self.RED.format("two", 2))
+        whole, without = self.run_of(self.junit("t") + f"if 'WITHOUT' not in sys.argv[-1]: every.write_text({two!r})\nsys.exit(42)\n", ("t", "WITHOUT"))
+        self.assertEqual(len(whole.tests[0].finds), 2)
+        self.assertIn("two x.GAM", whole.tests[0].finds[1])
+        self.assertEqual(without.tests[0].finds, [S.ONLY_FIRST, S.CUT_OFF])
+
+    def test_a_program_with_red_sections(self):
+        """A test in parts: the JUnit report has one line for each part, the other report one test with all of them (#2492)."""
+        parts = self.CATCH.format("".join(f'<Section name="{p}">{self.RED.format(p, 1)}{self.RED.format(p, 2)}</Section>' for p in ("first", "second")))
+        run, = self.run_of(self.junit("t/first", "t/second", "t/unknown") + f"every.write_text({parts!r})\nsys.exit(42)\n")
+        self.assertEqual([len(t.finds) for t in run.tests], [2, 2, 1])
+        self.assertIn("second x.GAM | 2 pixels", run.tests[1].finds[1])
+        self.assertEqual(run.tests[2].finds, [S.ONLY_FIRST])
+        text = self.report_of(run)
+        for line in ("first x.GAM | 2 pixels", "second x.GAM | 1 pixels", S.ONLY_FIRST):
+            self.assertIn(line, text)
+
+    def test_a_program_that_ends_in_the_middle_tells_what_it_found(self):
+        half = self.CATCH.format(self.RED.format("one", 1) + self.RED.format("two", 2) + self.RED.format("three", 3))
+        half = half[:half.index("three")]
+        crash, = self.run_of(f"every.write_text({half!r})\nsys.exit(3)\n")
+        slow, = self.run_of(f"every.write_text({half!r})\ntime.sleep(60)\n", timeout=4)
+        for run, problem in ((crash, "no test ran (exit code 3"), (slow, "timeout after 4 s")):
+            self.assertIn(problem, run.problem)
+            self.assertEqual(len(run.finds), 2)
+            text = self.report_of(run)
+            self.assertIn("red before that: t: two x.GAM | 2 pixels", text)
+            self.assertIn("result: NOT OK", text)
+
+    def test_a_name_in_another_script_does_not_end_the_report(self):
+        code = "import reference_suite as S\nimport sys\ntry: S.main(['--list'])\nexcept SystemExit: pass\nprint('\\u2192')\nprint('end')\n"
+        r = subprocess.run([sys.executable, "-c", code], cwd=Path(S.__file__).parent, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"}, check=False)
+        self.assertTrue(r.stdout.decode("cp1252").rstrip().endswith("end"), r.stderr[-300:])
 
 
 if __name__ == "__main__":

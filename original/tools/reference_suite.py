@@ -64,7 +64,10 @@ TABLE = Path(__file__).with_name("reference_suite.json")
 COUNTS = Path(__file__).with_name("reference_cases.json")
 DEFAULT_JOBS = 4
 MAX_JOBS = 32
-MOST_FINDS = 500  # so many red checks of one test are printed; the number of the others is told
+MOST_FINDS = 500  # so many red checks of one test are kept in one run; the number of the others is told
+NO_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+ONLY_FIRST = "only the first red check of this test is known, there may be more"
+CUT_OFF = "the list of the red checks ends in the middle, there may be more"
 EXIT_OK, EXIT_FAIL, EXIT_SETUP = 0, 1, 2
 
 
@@ -94,6 +97,7 @@ class RunResult:
     tests: list[TestResult] = field(default_factory=list)
     problem: str = ""  # the whole run failed: crash, nothing matched, no report
     first_try: RunResult | None = None  # of a run with "alone" that was red at first: that result, this one is the second
+    finds: list[str] = field(default_factory=list)  # red checks of a run that has no result of its tests
 
 
 def load_table(path: Path = TABLE) -> dict:
@@ -270,34 +274,79 @@ def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
     return out, assertions
 
 
-def parse_finds(path: Path) -> dict[str, list[str]]:
-    """Every failed check of every test, one line each, from Catch2's own XML report. The JUnit report names only one for each test case
-    (#2492); a test that compares many cases would hide all the others. A line holds the notes of the check (its case) first."""
+def parse_finds(path: Path) -> tuple[dict[str, list[str]], bool]:
+    """Every failed check of every test, one line each, from Catch2's own XML report, and whether that report is whole. The JUnit report
+    names only one for each test case (#2492); a test that compares many cases would hide all the others. A line holds the notes of the
+    check (its case) first. The checks of a section stand under the name that the JUnit report gives it: test/section/section.
+    The file is written while the tests run and read piece by piece, so a program that ended in the middle still tells what it had found."""
     def one_line(text: str | None, most: int = 300) -> str:
         words = " ".join((text or "").split())
         return words if len(words) <= most else words[:most] + " ..."
 
-    def walk(element: ET.Element, section: str, out: list[str]) -> None:
-        notes: list[str] = []
-        for e in element:
-            if e.tag == "Section":
-                walk(e, f"{section}{one_line(e.get('name'))}: ", out)
-            elif e.tag in ("Info", "Warning"):
-                notes.append(one_line(e.text))
-            elif e.tag in ("Expression", "Exception", "FatalErrorCondition", "Failure"):
-                if e.get("success") != "true":
-                    said = one_line(e.text)
-                    if e.tag == "Expression":
-                        said = f"{e.get('type')}( {one_line(e.findtext('Original'))} ) with {one_line(e.findtext('Expanded'))}"
-                        said += "".join(f", {x.tag}: {one_line(x.text)}" for x in e if x.tag not in ("Original", "Expanded"))
-                    place = f"{Path(e.get('filename', '?').replace(chr(92), '/')).name}({e.get('line', '?')})"
-                    out.append(section + " | ".join([*filter(None, notes), f"{e.tag if e.tag != 'Expression' else ''} {said} at {place}".strip()]))
-                notes = []
-
     finds: dict[str, list[str]] = {}
-    for case in ET.parse(path).getroot().iter("TestCase"):
-        walk(case, "", finds.setdefault(case.get("name", "?"), []))
-    return finds
+    left_out: dict[str, int] = {}
+    where: list[str] = []  # the test and its sections
+    notes: list[str] = []
+    inside = 0  # an exception may stand inside of a check
+
+    def note(e: ET.Element) -> None:
+        said = one_line(e.text)
+        if e.tag == "Expression":
+            said = f"{e.get('type')}( {one_line(e.findtext('Original'))} ) with {one_line(e.findtext('Expanded'))}"
+            said += "".join(f", {x.tag}: {one_line(x.text)}" for x in e if x.tag not in ("Original", "Expanded"))
+        place = f"{Path(e.get('filename', '?').replace(chr(92), '/')).name}({e.get('line', '?')})"
+        mine = finds.setdefault("/".join(where), [])
+        if len(mine) < MOST_FINDS:
+            mine.append(" | ".join([*filter(None, notes), f"{e.tag if e.tag != 'Expression' else ''} {said} at {place}".strip()]))
+        else:
+            left_out["/".join(where)] = left_out.get("/".join(where), 0) + 1
+
+    parser, whole = ET.XMLPullParser(("start", "end")), True
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            while piece := f.read(1 << 16):
+                parser.feed(NO_XML.sub("?", piece))  # a check may show any sign, also one that XML does not allow
+                for event, e in parser.read_events():
+                    if e.tag in ("TestCase", "Section"):
+                        notes.clear()
+                        if event == "start":
+                            where.append((e.get("name") or "?").strip())
+                        else:
+                            where.pop()
+                            e.clear()
+                    elif e.tag == "Expression" and event == "start":
+                        inside = 1
+                    elif event == "end" and e.tag in ("Info", "Warning"):
+                        notes.append(one_line(e.text))
+                        e.clear()
+                    elif event == "end" and (e.tag == "Expression" or not inside and e.tag in ("Exception", "FatalErrorCondition", "Failure")):
+                        if e.get("success") != "true":
+                            note(e)
+                        notes.clear()
+                        inside = 0
+                        e.clear()
+        parser.close()
+    except ET.ParseError:
+        whole = False
+    for name, more in left_out.items():
+        finds[name].append(f"... and {more} more")
+    return finds, whole
+
+
+def add_finds(result: "RunResult", report: Path) -> None:
+    """Gives every red test all its red checks. Without a result of the tests (a crash, the time limit) the run itself gets what was found until then."""
+    if not result.problem and not any(t.status == "failed" for t in result.tests):
+        return
+    try:
+        finds, whole = parse_finds(report)
+    except OSError as exc:
+        finds, whole = {}, False
+        log.warning("run %s: the list of all red checks cannot be read: %s", result.run_id, exc)
+    for t in result.tests:
+        if t.status == "failed":
+            t.finds = [*(finds.get(t.name) or [ONLY_FIRST]), *([] if whole else [CUT_OFF])]
+    if not result.tests:
+        result.finds = [f"{name}: {x}" for name, lines in finds.items() for x in lines]
 
 
 def find_game_program(tests: Path) -> Path:
@@ -368,6 +417,7 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
         said = " | ".join(said.strip().splitlines()[-20:])
         result.problem = f"timeout after {timeout} s" + (f"; said so far: {said}" if said else "")
         result.exit_code = -1
+        add_finds(result, every)
         return result
     result.seconds = time.monotonic() - started
     result.exit_code = proc.returncode
@@ -376,13 +426,6 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
             result.tests, result.assertions = parse_junit(report, run_id)
         except ET.ParseError as exc:
             result.problem = f"the report {report} is damaged: {exc}"
-    if any(t.status == "failed" for t in result.tests):
-        try:
-            finds = parse_finds(every)
-        except (OSError, ET.ParseError) as exc:
-            finds = {t.name: [f"only the first red check is known, the list of all cannot be read: {exc}"] for t in result.tests}
-        for t in result.tests:
-            t.finds = finds.get(t.name, []) if t.status == "failed" else []
     log.debug("run %s: exit code %d, %d tests, %.1f s", run_id, result.exit_code, len(result.tests), result.seconds)
     tail = (proc.stdout + proc.stderr).strip().splitlines()[-6:]
     if not result.tests and not result.problem and run.get("optional"):
@@ -391,6 +434,7 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
         result.problem = f"no test ran (exit code {proc.returncode}, filter {spec}): " + " | ".join(tail)
     elif proc.returncode not in (0,) and not any(t.status == "failed" for t in result.tests):
         result.problem = f"the program ended with exit code {proc.returncode} without a failed test: " + " | ".join(tail)
+    add_finds(result, every)
     return result
 
 
@@ -488,7 +532,7 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
         "failures": [{"test": t.name, "run": t.run, "runs": combined["failed_runs"][t.name], "detail": t.detail,
                       "finds": combined["finds"][t.name]} for t in combined["failed"]],
         "skips": [{"test": t.name, "reason": t.detail, "allowed": allowed_skip(t.name, table)} for t in combined["skipped"]],
-        "problems": [{"run": r.run_id, "problem": r.problem} for r in results if r.problem],
+        "problems": [{"run": r.run_id, "problem": r.problem, "finds": r.finds} for r in results if r.problem],
         "repeats": [tries for r in results if (tries := both_tries(r))],
     }
 
@@ -506,16 +550,16 @@ def print_report(rep: dict, out=None) -> None:
         emit(f"  run {run['id']}: {run['tests']} tests, {run['seconds']} s")
     for p in rep["problems"]:
         emit(f"PROBLEM in run {p['run']}: {p['problem']}")
+        for line in p["finds"]:
+            emit(f"      red before that: {line}")
     for f in rep["failures"]:
         first = " / ".join(ln.strip() for ln in f["detail"].splitlines()[:6])
         emit(f"FAILED [{', '.join(f['runs'])}] {f['test']}\n    {first[:600]}")
         every = [f"{run}: {find}" for run, finds in f["finds"].items() for find in finds]
-        if len(every) > 1:
-            emit(f"    all {len(every)} red checks of this test:")
-            for line in every[:MOST_FINDS]:
+        if len(every) > 1 or ONLY_FIRST in "".join(every):
+            emit("    every red check of this test:")
+            for line in every:
                 emit(f"      {line}")
-            if len(every) > MOST_FINDS:
-                emit(f"      and {len(every) - MOST_FINDS} more")
     for r in rep["repeats"]:
         emit(f"RAN TWICE, alone: {r['run']} (red at first; the second try counts)")
         for words, lines in (("first", r["first"]), ("second", r["second"])):
@@ -557,6 +601,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fewer", action="store_true", help="with --write-counts: also numbers smaller than the noted ones")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):  # a name in another script must not end the report in the middle
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
     try:
         table = load_table()
