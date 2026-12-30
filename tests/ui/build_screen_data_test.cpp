@@ -394,6 +394,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             auto view = save::to_build_screen_view(*save, *rules, block->current_player,
                                                    static_cast<std::uint16_t>(colony), save_path);
             REQUIRE(view);
+            view->as_original = true;  // the captures are the original's
             auto colony_view =
                 save::to_colony_view(*save, static_cast<std::uint16_t>(colony), block->current_player, {}, save_path);
             REQUIRE(colony_view);

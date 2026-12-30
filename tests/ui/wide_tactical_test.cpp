@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../sim/tactical_cases.inc"
+#include "lettered_fonts.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
@@ -707,6 +708,41 @@ TEST_CASE("tactical panel: a monster's upper bar loses its ends last (#252)", "[
     REQUIRE(shared < ui::kScreenSize.h - 1);
     CHECK(std::ranges::count(std::as_const(surface).pixels().row(shared), std::uint8_t{kLost}) > 0);
     CHECK(std::ranges::count(std::as_const(surface).pixels().row(shared + 1), std::uint8_t{kLost}) == 0);
+}
+
+TEST_CASE("tactical panel: a ship's name of wide letters stays in its window in the Remake (#1871)",
+          "[ui][tactical][classic]") {
+    ui::TacticalPanelArt art;
+    art.fonts = test::lettered_fonts();
+    // The columns the name takes; the window has those from 15 to 102.
+    const auto columns = [&art](const std::string& name, bool remake) {
+        const auto drawn = [&](const std::string& text) {
+            ui::TacticalPanel panel;
+            panel.shorten_names = remake;
+            panel.left.ship = 1;
+            panel.left.name = text;
+            ui::Surface surface;
+            ui::draw_tactical_panel(surface, art, panel, two_ships(25, 55), classic().combat, 0,
+                                    [](int) { return std::shared_ptr<const render::Sprite>{}; });
+            return surface;
+        };
+        const ui::Surface with = drawn(name);
+        const ui::Surface without = drawn("");
+        std::pair<std::int32_t, std::int32_t> out{640, -1};
+        for (std::int32_t y = 361; y <= 374; ++y) {
+            for (std::int32_t x = 0; x < 200; ++x) {
+                if (with.pixels().at({x, y}) != without.pixels().at({x, y})) {
+                    out = {std::min(out.first, x), std::max(out.second, x)};
+                }
+            }
+        }
+        return out;
+    };
+    const std::string wide(15, 'W');  // 90 columns without any space between the letters
+    CHECK(columns(wide, false).first < 15);
+    CHECK(columns(wide, true).first >= 15);
+    CHECK(columns(wide, true).second <= 102);
+    CHECK(columns("Wide", true) == columns("Wide", false));
 }
 
 // The warning takes the radar's place only in the turn of a human player's ship (0x2fd2e).
