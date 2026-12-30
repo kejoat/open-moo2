@@ -32,7 +32,7 @@ struct Places {
     render::Rect adds_row{};
     std::array<render::Rect, kAdds> adds{};
     render::Rect station{}, campaign{};  // the parts of the panel with their headings
-    render::Rect status{}, repair{}, show_me{};
+    render::Rect status{}, repair{}, show_me{}, list_all{};
     render::Point saved{};  // the right end of the lamp's word
 
     // The chosen station.

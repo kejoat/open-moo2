@@ -108,7 +108,7 @@ struct Places {
     render::Rect open{};               // what the open field asks, and below it how it is answered
     render::Rect cards_row{};
     render::Rect more_goals{};  // the way to all goals and events
-    render::Rect status{};
+    render::Rect status{}, list_all{};
     render::Point saved{};  // the right end of the lamp's word
 };
 // The places of a page of the guide.

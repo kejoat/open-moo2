@@ -84,6 +84,9 @@ MapRulesScreen::MapRulesScreen(std::shared_ptr<const EditorArt> art, std::shared
         place_->focus = kList;
     }
     keep_in_sight();
+    if (const auto aim = std::exchange(place_->aim, std::nullopt); aim && aim->station == p.station) {
+        show_target(*aim);
+    }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: goals and events, {} of them", rules().size());
 }
 
@@ -1127,21 +1130,35 @@ void MapRulesScreen::move_line(int by) {
 }
 
 // What the line at the bottom speaks of is chosen.
-void MapRulesScreen::show_point() {
+// The place of the point that is told: a goal or an event of this map, else on the page that can change it.
+Transition MapRulesScreen::show_point(bool here) {
     const std::vector<Point> all = points();
     if (all.empty()) {
-        return;
+        return Transition::stay();
     }
     const Point p = all[std::min(point_, all.size() - 1)];
+    const editor::Target target = work().target_of(p);
+    if (target.where == editor::Target::Where::rule && target.station == station()) {
+        show_target(target);
+    } else if (here) {
+        return Transition::stay();
+    } else if (can_show(work(), target)) {
+        return change_screen(aim_at(*desk_, target));
+    } else {
+        tell(file_words(target, german()));
+    }
+    return Transition::stay();
+}
+
+void MapRulesScreen::show_target(const editor::Target& target) {
     RuleRef rule;
     std::size_t line = 0;
-    Path at = p.at;
-    if (at.empty() && !p.task.empty()) {
-        for (const Rule& r : rules()) {
-            at = r.ref.kind == RuleKind::goal && r.id == p.task ? r.at : at;
+    if (target.at.empty() || !editor::rule_at(rules(), target.at, rule, line)) {
+        if (places().tabs.size() == 3) {
+            place_->rules.tab = Tab::list;
         }
-    }
-    if (at.empty() || !editor::rule_at(rules(), at, rule, line)) {
+        put_focus(rows().empty() ? kAddRule : kList);
+        keep_in_sight();
         return;
     }
     choose(rule);
@@ -1149,10 +1166,27 @@ void MapRulesScreen::show_point() {
         place_->rules.line = chosen()->lines[line].outer;
     }
     to_sentences(line > 0);
+    if (target.member.empty()) {
+        return;
+    }
+    // A certain field of that line: a star, below which its name is typed.
+    const Flow& f = flow(places());
+    for (std::size_t n = 0; n < f.fields.size(); ++n) {
+        if (f.fields[n].line == line && field_at(line, f.fields[n].piece).second == target.member) {
+            put_focus(kRuleField + static_cast<int>(n));
+            keep_in_sight();
+            const std::vector<Spot> all = spots();
+            if (std::ranges::find(all, kNameField, &Spot::id) != all.end()) {
+                put_focus(kNameField);
+            }
+            return;
+        }
+    }
 }
 
 Transition MapRulesScreen::change_screen(EditorPage page) {
     desk_->work->finish_typing();
+    place_->from_check = false;
     place_->page = page;
     place_->focus = 0;
     return Transition::replace(open_editor_page(art_, names_, desk_, language_, host_));
@@ -1162,6 +1196,9 @@ Transition MapRulesScreen::back() {
     if (taking()) {
         close_rows();
         return Transition::stay();
+    }
+    if (place_->from_check) {
+        return change_screen(EditorPage::check);
     }
     // One thing at a time: from a sentence back to the list.
     if (RulesPlace& p = place_->rules; places().tabs.size() == 3 && p.tab != Tab::list) {
@@ -1271,8 +1308,10 @@ Transition MapRulesScreen::press(int id) {
             }
             return Transition::stay();
         case kShowMe:
-            show_point();
-            return Transition::stay();
+            return show_point(false);
+        case chart_spot::kListAll:
+            place_->check.from = EditorPage::rules;
+            return change_screen(EditorPage::check);
         case kRemoveTask:
             if (const Rule* rule = chosen()) {
                 const RuleRef ref = rule->ref;
@@ -1647,12 +1686,15 @@ Transition MapRulesScreen::key(const InputEvent& e) {
             return Transition::stay();
         }
         case Key::function: {
-            constexpr int kHelpKey = 1, kPlayKey = 5, kNextKey = 8;
+            constexpr int kHelpKey = 1, kPlayKey = 5, kListKey = 7, kNextKey = 8;
+            if (e.number == kListKey) {
+                return press(chart_spot::kListAll);
+            }
             if (e.number == kNextKey) {
                 const std::size_t count = points().size();
                 point_ = count > 0 ? (std::min(point_, count - 1) + 1) % count : 0;
                 tell({});
-                show_point();
+                return show_point(true);
             }
             return e.number == kHelpKey ? press(kHelp) : e.number == kPlayKey ? press(kPlay) : Transition::stay();
         }

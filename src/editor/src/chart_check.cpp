@@ -5,12 +5,12 @@
 #include <algorithm>
 #include <array>
 #include <format>
-#include <set>
 #include <utility>
 
 #include "json_parts.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
+#include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 
 namespace openmoo2::editor {
@@ -123,6 +123,128 @@ bool speaks_of_nothing(Fault fault) {
     return std::ranges::find(kFaults, fault) != kFaults.end();
 }
 
+// ---- where a point is (show_me.hpp) ----
+
+// The faults whose first value is the name of a text.
+bool names_a_text(Fault fault) {
+    constexpr std::array kFaults{Fault::text_missing,        Fault::text_misspelt,
+                                 Fault::translation_missing, Fault::name_cut,
+                                 Fault::summary_long,        Fault::title_long,
+                                 Fault::text_empty,          Fault::unknown_placeholder,
+                                 Fault::letters_not_shown,   Fault::signs_of_german_letters,
+                                 Fault::text_too_long};
+    return std::ranges::find(kFaults, fault) != kFaults.end();
+}
+
+Path in_node(const Chart& chart, const std::string& station, std::initializer_list<Step> more) {
+    const ChartStation* s = chart.find(station);
+    if (s == nullptr) {
+        return {};
+    }
+    Path out{std::string{kMain}, std::string{kStations}, s->node};
+    out.insert(out.end(), more.begin(), more.end());
+    return out;
+}
+// The part of a list of the station with this id; without it the list itself.
+Path in_list(const Document& document, const Chart& chart, const std::string& station, std::string_view list,
+             std::string_view id) {
+    Path out = in_node(chart, station, {std::string{list}});
+    const JsonValue* all = out.empty() ? nullptr : document.find(out);
+    if (const std::size_t at = all != nullptr ? index_of(all->items, id) : kNoIndex; at != kNoIndex) {
+        out.emplace_back(at);
+    }
+    return out;
+}
+
+// The place of a finding in campaign.json; of a text the member that names it, for the file of a language says nothing
+// about where the player reads it.
+Path place_of(const Document& document, const Chart& chart, const std::vector<NamedText>& texts, const Finding& f) {
+    const campaign::Problem& p = f.problem;
+    if (p.fault == Fault::star_name && p.values.size() > 1) {
+        return in_list(document, chart, p.station, "places", p.values[1]);
+    }
+    if (names_a_text(p.fault) && !p.values.empty()) {
+        const auto text = std::ranges::find(texts, p.values.front(), &NamedText::key);
+        return text != texts.end() ? text->named : Path{};
+    }
+    const auto* file = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.front());
+    return file != nullptr && *file == kMain ? f.at : Path{};
+}
+
+// Whether the chart or the guide has told this mistake already, in better words: the reader says that a way is missing,
+// too, and that a map cannot be won. Everything else at the same station is a mistake of its own.
+bool told_before(const std::vector<Point>& points, const Chart& chart, const Finding& f, const std::string& station) {
+    constexpr std::array kSame{Fault::no_such_station, Fault::victory_leads_nowhere, Fault::result_leads_nowhere,
+                               Fault::no_way_fits,     Fault::nothing_wins,          Fault::star_name,
+                               Fault::star_taken};
+    const auto inside = [&](const Path& at) {
+        return !at.empty() && f.at.size() >= at.size() && std::equal(at.begin(), at.end(), f.at.begin());
+    };
+    constexpr std::size_t kNode = 3;  // campaign.json, nodes, its number
+    return std::ranges::any_of(points, [&](const Point& p) {
+        const bool begin = p.repair == Point::Repair::begin;
+        if (p.kind != Advice::Kind::stop || (begin ? std::string{} : p.station) != station) {
+            return false;
+        }
+        const ChartWay* way = p.way ? find_way(chart, *p.way) : nullptr;
+        return std::ranges::find(kSame, f.problem.fault) != kSame.end() ||
+               (f.problem.fault == Fault::none && f.at.size() <= (begin ? std::size_t{2} : kNode)) ||
+               (way != nullptr && inside(way->at));
+    });
+}
+
+// ---- other languages ----
+
+// "42 texts have no German version."
+Words not_translated_words(std::size_t count, const std::string& language) {
+    struct Name {
+        std::string_view code, en, de;
+    };
+    constexpr std::array<Name, 5> kNames{{{"en", "English", "englische"},
+                                          {"de", "German", "deutsche"},
+                                          {"fr", "French", "französische"},
+                                          {"es", "Spanish", "spanische"},
+                                          {"it", "Italian", "italienische"}}};
+    const std::string en = count == 1 ? "1 text has no" : std::format("{} texts have no", count);
+    const std::string de = count == 1 ? "1 Text hat keine" : std::format("{} Texte haben keine", count);
+    if (const auto name = std::ranges::find(kNames, language, &Name::code); name != kNames.end()) {
+        return {std::format("{} {} version.", en, name->en), std::format("{} {} Fassung.", de, name->de)};
+    }
+    return {std::format("{} version in the language \"{}\".", en, language),
+            std::format("{} Fassung in der Sprache \"{}\".", de, language)};
+}
+
+// One point for each language in which words are missing: fifty sentences would hide everything else.
+void other_languages(const Document& document, const std::vector<NamedText>& texts, const std::vector<Finding>& found,
+                     std::vector<Point>& out) {
+    const std::vector<std::string> languages = languages_of(document);
+    for (std::size_t i = 1; i < languages.size(); ++i) {  // the first is the main one
+        const std::string& language = languages[i];
+        std::vector<NamedText> missing = not_translated(document, texts, language);
+        // One that is there under a misspelt name has a sentence of its own; those a script shows only the reader
+        // knows.
+        for (const Finding& f : found) {
+            const campaign::Problem& p = f.problem;
+            if (p.values.size() < 2 || p.values[1] != language) {
+                continue;
+            }
+            if (p.fault == Fault::text_misspelt) {
+                std::erase_if(missing, [&](const NamedText& t) { return t.key == p.values.front(); });
+            } else if (p.fault == Fault::translation_missing &&
+                       std::ranges::find(texts, p.values.front(), &NamedText::key) == texts.end()) {
+                missing.push_back({.key = p.values.front()});
+            }
+        }
+        if (!missing.empty()) {
+            out.push_back({.kind = Advice::Kind::look,
+                           .text = not_translated_words(missing.size(), language),
+                           .station = missing.front().station,
+                           .where = missing.front().named,
+                           .file = campaign::text_file_name(language)});
+        }
+    }
+}
+
 // The ways at which the story stops.
 void open_ways(const Chart& chart, std::vector<Point>& out) {
     const std::vector<bool> can_come = reached(chart);
@@ -207,12 +329,7 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
             }
         }
     }
-    std::set<std::string, std::less<>> told;  // stations with a mistake that has its sentence already
-    for (const Point& p : out) {
-        if (p.kind == Advice::Kind::stop) {
-            told.insert(p.repair == Point::Repair::begin ? std::string{} : p.station);
-        }
-    }
+    const std::vector<NamedText> texts = named_texts(document);
     for (const Plan& plan : plans) {
         const GalaxyFacts* galaxy = known(plan);
         const bool several = chart.maps > 1;
@@ -229,31 +346,38 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .station = plan.map,
                            .repair = Point::Repair::plan,
                            .button = {"Make it anew", "Neu machen"},
-                           .plan = std::move(again)});
+                           .plan = std::move(again),
+                           .where = in_node(chart, plan.map, {std::string{"galaxy"}})});
         }
         Advice advice = galaxy != nullptr && !plan.title.empty() ? advice_for(plan, *galaxy) : Advice{};
         if (advice.kind == Advice::Kind::fine) {
             continue;
         }
-        if (advice.kind == Advice::Kind::stop) {
-            told.insert(plan.map);
-        }
+        Path where = in_list(document, chart, plan.map, "goals", advice.task);
         out.push_back({.kind = advice.kind,
                        .text = {on_map(advice.text.en), on_map(advice.text.de)},
                        .station = plan.map,
                        .repair = advice.repaired ? Point::Repair::plan : Point::Repair::none,
                        .button = std::move(advice.button),
                        .plan = std::move(advice.repaired),
-                       .task = std::move(advice.task)});
+                       .task = std::move(advice.task),
+                       .where = std::move(where)});
     }
+    const std::vector<Point> before = out;  // what the chart and the guide have said
     for (const Finding& f : found) {
         const std::string station = station_of(document, f);
         const bool blank = only_blank(f.problem);
-        if (f.problem.fault == Fault::never_reached || (blank && station == naming) ||
-            (!f.problem.warning && told.contains(station))) {
+        if (f.problem.fault == Fault::never_reached || f.problem.fault == Fault::translation_missing ||
+            (blank && station == naming) || (!f.problem.warning && told_before(before, chart, f, station))) {
             continue;
         }
+        Path where = place_of(document, chart, texts, f);
         if (const auto plan = std::ranges::find(plans, station, &Plan::map); blank && plan != plans.end()) {
+            // In every language the same repair: it is told once.
+            if (std::ranges::any_of(
+                    out, [&](const Point& p) { return p.station == station && p.button.en == "Take it off"; })) {
+                continue;
+            }
             Plan clean = *plan;
             for (Task& t : clean.tasks) {
                 t.name = trimmed(t.name);
@@ -264,8 +388,10 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .station = station,
                            .repair = Point::Repair::plan,
                            .button = {"Take it off", "Wegnehmen"},
-                           .plan = std::move(clean)});
-            told.insert(station);
+                           .plan = std::move(clean),
+                           .where = std::move(where),
+                           .file = f.problem.file,
+                           .line = f.problem.line});
             continue;
         }
         const auto way = last_way(chart, station, f.problem);
@@ -284,7 +410,10 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         out.push_back({.kind = f.problem.warning ? Advice::Kind::look : Advice::Kind::stop,
                        .text = words_of(chart, f.problem),
                        .station = station,
-                       .at = in_map(f.at)});
+                       .at = in_map(f.at),
+                       .where = std::move(where),
+                       .file = f.problem.file,
+                       .line = f.problem.line});
         // Something that is not there: the part that speaks of it can go.
         if (const Path part = part_to_take(out.back().at); !part.empty() && speaks_of_nothing(f.problem.fault)) {
             out.back().at = part;
@@ -292,6 +421,7 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
             out.back().button = {"Take it out", "Herausnehmen"};
         }
     }
+    other_languages(document, texts, found, out);
     std::ranges::stable_partition(out, [](const Point& p) { return p.kind == Advice::Kind::stop; });
     return out;
 }

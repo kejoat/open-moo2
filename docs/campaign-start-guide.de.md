@@ -10,6 +10,7 @@ stehen in [`design/campaign-start.md`](design/campaign-start.md), der Rest des F
 der Sprache des Spiels, Deutsch oder Englisch; es geht erst weiter, wenn keiner mehr da ist. `openmoo2-tool campaign check ORDNER --language de` sagt dasselbe und ändert nichts;
 `campaign format` schreibt deine Dateien außerdem ordentlich ([`tools/campaign.md`](tools/campaign.md), englisch). Drei Fehler sieht erst das Spiel mit seinen Daten: einen Sternnamen, der
 zu breit ist, eine Seite der Anleitung, die zu lang für ihr Fenster ist, und einen Stern, den es in der Galaxie nicht gibt. Welche Zahl welches Volk ist: `openmoo2-tool campaign numbers race`.
+Im Kampagnen-Editor zeigt **Liste** (oder F7) alle Fehler und Lücken auf einmal und führt an die Stelle, an der du sie änderst; was nur in deinen Dateien geht, steht dort mit Datei und Zeile.
 Was Ziele und Ereignisse nicht sagen können, kann ein Skript: [`modding/scripts.de.md`](modding/scripts.de.md).
 
 ## 1. Fest, einige, frei

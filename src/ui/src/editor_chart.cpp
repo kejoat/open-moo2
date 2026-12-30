@@ -92,6 +92,9 @@ ChartScreen::ChartScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<c
         place_->focus = kChart;
     }
     show_station();
+    if (const auto aim = std::exchange(place_->aim, std::nullopt)) {
+        show_target(*aim);
+    }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: the chart, {} stations", chart().stations.size());
 }
 
@@ -780,8 +783,58 @@ void ChartScreen::show_point_station(std::string station) {
     keep_in_sight();
 }
 
+// What a point is about: a way asks for its target, a text gets the cursor.
+void ChartScreen::show_target(const editor::Target& target) {
+    using Where = editor::Target::Where;
+    if (target.where == Where::way) {
+        begin_pick({target.station, target.number});
+        if (place_->chart.pick) {
+            return;
+        }
+    }
+    if (target.where == Where::campaign) {
+        place_->chart.tab = Tab::campaign;
+        put_focus(kCampaignTitle);
+        keep_in_sight();
+        return;
+    }
+    show_point_station(target.station);
+    const ChartStation* s = chosen();
+    const bool text = target.where == Where::title || target.where == Where::page || target.where == Where::answer;
+    if (s == nullptr || s->id != target.station || !text) {
+        return;
+    }
+    desk_->work->finish_typing();
+    ChartPlace& place = place_->chart;
+    place.tab = Tab::station;
+    if (target.where == Where::page && s->kind != StationKind::choice) {
+        place.page = std::min(target.number, std::max(s->pages, std::size_t{1}) - 1);
+    }
+    put_focus(kChart);  // the text of another page begins with a cursor of its own
+    put_focus(target.where == Where::title  ? kStationTitle
+              : target.where == Where::page ? kPage
+                                            : kReply + static_cast<int>(target.number));
+    keep_in_sight();
+}
+
+Transition ChartScreen::show(const editor::Target& target) {
+    if (!can_show(work(), target)) {  // its station at least, and the file in which it is changed
+        show_point_station(target.station);
+        tell(file_words(target, german()));
+        return Transition::stay();
+    }
+    const EditorPage page = aim_at(*desk_, target);
+    if (page != EditorPage::chart) {
+        return change_screen(page);
+    }
+    place_->focus = kChart;
+    show_target(*std::exchange(place_->aim, std::nullopt));
+    return Transition::stay();
+}
+
 Transition ChartScreen::change_screen(EditorPage page) {
     desk_->work->finish_typing();
+    place_->from_check = false;
     place_->page = page;
     place_->focus = 0;
     place_->chart.pick.reset();
@@ -854,6 +907,9 @@ Transition ChartScreen::back() {
     if (place_->chart.pick) {
         end_pick();
         return Transition::stay();
+    }
+    if (place_->from_check) {
+        return change_screen(EditorPage::check);
     }
     if (places().chart.w == 0) {
         show_tab(Tab::chart);
@@ -965,14 +1021,12 @@ Transition ChartScreen::press(int id) {
             if (place_->chart.pick) {
                 end_pick();
             } else if (const Point* p = point()) {
-                const Point found = *p;
-                if (found.way && !found.way->station.empty()) {
-                    begin_pick(*found.way);
-                } else {
-                    show_point_station(found.station);
-                }
+                return show(desk.target_of(*p));
             }
             return Transition::stay();
+        case kListAll:
+            place_->check.from = EditorPage::chart;
+            return change_screen(EditorPage::check);
         case kOverview:
             // Everything at once, and back to the cards that can be read.
             if (view(places()).shown + 1 == kChartDetails.size()) {
@@ -1129,9 +1183,11 @@ Transition ChartScreen::key(const InputEvent& e) {
             next_tab(e.key == Key::page_down ? 1 : -1);
             return Transition::stay();
         case Key::function: {
-            constexpr int kHelpKey = 1, kPlayKey = 5, kNextKey = 8;
+            constexpr int kHelpKey = 1, kPlayKey = 5, kListKey = 7, kNextKey = 8;
             if (e.number == kNextKey) {
                 next_point();
+            } else if (e.number == kListKey) {
+                return press(kListAll);
             }
             return e.number == kHelpKey ? press(kHelp) : e.number == kPlayKey ? press(kPlay) : Transition::stay();
         }
@@ -1738,11 +1794,18 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "and there are no points.",
               "Startet deine Kampagne von vorn. Eine Leiste über der Karte führt hierher zurück. Davon wird nichts "
               "gespeichert, und es gibt keine Punkte."}},
-        Help{kShowMe,
-             kShowMe,
-             {"Show me", "Zeigen"},
-             {"Goes to the station the line at the bottom is about. F8 goes to the next one.",
-              "Geht zu der Station, um die es in der Zeile unten geht. F8 geht zur nächsten."}},
+        Help{
+            kShowMe,
+            kShowMe,
+            {"Show me", "Zeigen"},
+            {"Goes to the place the line at the bottom is about: the way, the text or the goal. F8 tells the next one.",
+             "Geht zu der Stelle, um die es in der Zeile unten geht: zum Weg, zum Text oder zum Ziel. F8 nennt die "
+             "nächste."}},
+        Help{kListAll,
+             kListAll,
+             {"The list", "Die Liste"},
+             {"Shows everything that is wrong or missing at once. F7 does the same.",
+              "Zeigt alles auf einmal, was falsch ist oder fehlt. F7 tut dasselbe."}},
         Help{kUndo,
              kUndo,
              {"Undo", "Rückgängig"},

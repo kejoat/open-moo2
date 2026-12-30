@@ -73,7 +73,7 @@ struct EditorNames {
     std::vector<std::string> technologies{}, buildings{}, leaders{}, hulls{};
 };
 
-enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console, chart, rules };
+enum class EditorPage : std::uint8_t { name, who, galaxy, tasks, words, console, chart, rules, check };
 inline constexpr std::size_t kEditorPages = 5;  // of the guide
 
 // Where the author is on the chart (editor_chart.hpp).
@@ -116,6 +116,12 @@ struct RulesPlace {
     bool typing = false;                 // `raw` counts
 };
 
+// Where the author is in the list of mistakes and gaps (editor_check.hpp).
+struct CheckPlace {
+    EditorPage from = EditorPage::chart;  // the page it was opened from
+    std::size_t row = 0, first = 0;       // the chosen one, and the first in sight
+};
+
 // Where the author is. It outlives the screen, so a test game comes back to the same page and the same letter.
 struct EditorPlace {
     EditorPage page = EditorPage::name;
@@ -131,6 +137,9 @@ struct EditorPlace {
     TextEdit edit{};
     ChartPlace chart{};
     RulesPlace rules{};
+    CheckPlace check{};
+    std::optional<editor::Target> aim{};  // what SHOW ME wants to see: the page that opens next goes there
+    bool from_check = false;              // the page was opened by the list, so BACK leads there
 };
 // What the program does for the pages.
 struct EditorHost {

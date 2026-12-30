@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 #include "openmoo2/ui/access.hpp"
@@ -16,6 +17,79 @@ namespace openmoo2::ui::editor_parts {
 std::string shown_piece(editor::Piece piece, const EditorNames* names) {
     const bool sum = names != nullptr && piece.field == editor::FieldKind::count;
     return sum ? in_money(std::move(piece.text), names->money) : std::move(piece.text);
+}
+
+// ---- show me --------------------------------------------------------------------------------------------------------
+
+using Where = editor::Target::Where;
+
+bool can_show(const editor::Work& work, const editor::Target& target) {
+    const bool of_campaign = target.where == Where::campaign || (target.where == Where::way && target.station.empty());
+    return target.where != Where::file && (of_campaign || work.chart().find(target.station) != nullptr);
+}
+
+EditorPage aim_at(EditorDesk& desk, const editor::Target& target) {
+    EditorPlace& place = desk.place;
+    place.aim = target;
+    place.focus = 0;
+    const auto of_map = [&](EditorPage page) {
+        if (!desk.work->show_map(target.station)) {
+            place.aim = editor::Target{.where = Where::station, .station = target.station};
+            return EditorPage::chart;
+        }
+        place.from_chart = true;
+        place.guide = EditorPage::chart;
+        place.after_victory = false;
+        return page;
+    };
+    switch (target.where) {
+        case Where::rule:
+            if (place.rules.station != target.station) {
+                place.rules = {};
+                place.rules.station = target.station;
+            }
+            place.rules.from = EditorPage::chart;
+            (void)desk.work->show_map(target.station);
+            return EditorPage::rules;
+        case Where::words:
+            place.view = ConsoleView::words;
+            return of_map(EditorPage::console);
+        case Where::who:
+            return of_map(EditorPage::who);
+        case Where::galaxy:
+            return of_map(EditorPage::galaxy);
+        case Where::file:
+        case Where::campaign:
+        case Where::station:
+        case Where::way:
+        case Where::title:
+        case Where::page:
+        case Where::answer:
+            break;
+    }
+    return EditorPage::chart;
+}
+
+std::string file_words(const editor::Target& target, bool german) {
+    if (target.file.empty()) {
+        return german ? "Das wird in den Dateien der Kampagne geändert." : "That is changed in the campaign's files.";
+    }
+    std::string out =
+        std::format("{} {}", german ? "Geändert wird das in der Datei" : "That is changed in the file", target.file);
+    if (target.line != 0) {
+        out += std::format(", {} {}", german ? "Zeile" : "line", target.line);
+    }
+    return out + ".";
+}
+
+std::string cut_line(const ReadingFont& font, std::string text, std::int32_t room) {
+    if (font.width(text) <= room) {
+        return text;
+    }
+    while (!text.empty() && font.width(text + "...") > room) {
+        drop_last_character(text);
+    }
+    return text + "...";
 }
 
 // ---- typing ---------------------------------------------------------------------------------------------------------

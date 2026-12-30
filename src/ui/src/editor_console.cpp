@@ -70,6 +70,7 @@ Places EditorScreen::console_places() const {
     const std::int32_t in_status = out.status.y + (status - kButtonHeight) / 2;
     out.repair = {work.x + work.w - kEdge - 130, in_status, 130, kButtonHeight};
     out.take = {out.repair.x - 138, in_status, 130, kButtonHeight};
+    out.list_all = {out.repair.x - 14 - kListWidth, in_status, kListWidth, kButtonHeight};
     work.h -= status;
 
     // Tabs: over everything, or over the panel; the wide panel shows both of its parts.

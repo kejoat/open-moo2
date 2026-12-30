@@ -152,6 +152,8 @@ private:
     void show_tab(Tab tab);
     void next_point();
     void show_point_station(std::string station);
+    Transition show(const editor::Target& target);   // here, or on the page that can change it
+    void show_target(const editor::Target& target);  // on this page
     void tell(std::string text);
     [[nodiscard]] Transition change_screen(EditorPage page);
     Transition open_map(EditorPage page);
@@ -220,8 +222,8 @@ inline constexpr int kChart = 300;
 inline constexpr int kAdd = 310;       // map, scene, choice, ending
 inline constexpr int kOverview = 314;  // smaller cards, and back
 inline constexpr int kArrange = 315;
-inline constexpr int kPart = 320;  // chart, station, campaign
-inline constexpr int kShowMe = 325;
+inline constexpr int kPart = 320;                                      // chart, station, campaign
+inline constexpr int kShowMe = 325, kListAll = 326;                    // the last: every mistake at once
 inline constexpr int kStationTitle = 330, kPage = 331, kResult = 332;  // the text; good or bad end: + 0, + 1
 inline constexpr int kPageBefore = 340, kPageAfter = 341, kPageMore = 342, kPageLess = 343;
 inline constexpr int kAnswerMore = 344, kAnswerLess = 345;
