@@ -103,7 +103,11 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         s.ships.w16(ship, kShOfficer, kGuardianOfficer);
     }
     // The officer joins when there is room, else leaves the game.
-    out.officer = ship >= 0 && calls.officers(empire) < max_officers;
+    // On a map of a campaign he may serve already, this empire or another one: then he stays where he is (#2488).
+    constexpr int kLastServing = 3;
+    const bool serves =
+        s.leaders.u8(kGuardianOfficer, kLeStatus) <= kLastServing && s.leaders.i8(kGuardianOfficer, kLeEmployer) >= 0;
+    out.officer = !serves && ship >= 0 && calls.officers(empire) < max_officers;
     if (out.officer) {
         s.leaders.w8(kGuardianOfficer, kLeStatus, kAssigned);
         s.leaders.w16(kGuardianOfficer, kLePlace, ship);
@@ -111,6 +115,10 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         const std::vector<int> brought = calls.gifts(kGuardianOfficer, empire);
         if (calls.name_gifts) {  // the original gives them without a word
             out.techs = brought;
+        }
+    } else if (serves) {
+        if (ship >= 0) {
+            s.ships.w16(ship, kShOfficer, 0xFFFF);
         }
     } else {
         s.leaders.w16(kGuardianOfficer, kLePlace, 0xFFFF);

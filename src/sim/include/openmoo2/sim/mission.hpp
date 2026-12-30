@@ -7,6 +7,7 @@
 //
 // Numbers only: the campaign's ids, texts and values per difficulty are resolved by the layer above
 // (campaign/campaign.hpp). Nothing here draws random numbers; a game without a campaign never comes here.
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -148,6 +149,7 @@ struct CampaignOrder {
     int index = -1;   // goal, variable, ship group or scene
     int number = -1;  // design, technology or building
     std::int64_t amount = 0;
+    std::array<std::uint32_t, 2> skills{};  // of a leader who comes along: general and special; none = those he has
     bool hold = false;
     GoalState state = GoalState::reached;
     TreatyKind treaty = TreatyKind::none;

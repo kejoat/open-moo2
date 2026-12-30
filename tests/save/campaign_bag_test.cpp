@@ -3,9 +3,11 @@
 // What comes along into the next map of a campaign (#2488), with the rules of the game on a new game from made-up
 // names: money, technologies and leaders at every limit, nobody twice, and what stays in the bag.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,9 +15,13 @@
 
 #include "../new_game_input.hpp"
 #include "openmoo2/campaign/bag.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/leader_orders.hpp"
+#include "openmoo2/sim/leaders.hpp"
 
 using namespace openmoo2;
 using campaign::Bag;
@@ -52,6 +58,7 @@ struct NewMap {
         sim::NewGameSettings s;
         s.players = 3;
         s.tech_level = 1;
+        s.tactical_combat = true;  // else technologies for battles by hand are not in the game
         auto built = save::build_new_game_save(test::make_input(s, 1207, test::plain_picks()), "bag");
         REQUIRE(built.has_value());
         auto read = save::to_turn_state(*built, "bag");
@@ -459,7 +466,7 @@ TEST_CASE("campaign bag: only as many leaders come as there are places, offers m
     CHECK(sim::run_turn(*map.game, all_rules()).ok);
 }
 
-TEST_CASE("campaign bag: who dies or is let go is gone, who is hired anew counts as he is (#2488)",
+TEST_CASE("campaign bag: who dies or is let go is gone, who is hired anew keeps the higher experience (#2488)",
           "[save][campaign][bag]") {
     const Bag bag{.leaders = {{1, 600}, {2, 500}, {3, 400}, {8, 90}}};
     NewMap map;
@@ -473,5 +480,168 @@ TEST_CASE("campaign bag: who dies or is let go is gone, who is hired anew counts
     map.put(10, 0, 1);  // somebody else's
     map.put(11, kOffered, 0);
     CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders ==
-          std::vector<campaign::BagLeader>{{3, 400}, {8, 5}, {9, 0}});
+          std::vector<campaign::BagLeader>{{3, 400}, {8, 90}, {9, 0}});
+    map.game->leaders.w16(8, kExperience, 95);  // he has learned more here
+    CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders ==
+          std::vector<campaign::BagLeader>{{3, 400}, {8, 95}, {9, 0}});
+}
+
+TEST_CASE("campaign bag: who stayed behind, was hired anew and let go does not come any more (#2488)",
+          "[save][campaign][bag]") {
+    const Bag bag{.leaders = {{1, 600}, {8, 900}, {40, 700}}};
+    const auto dismiss = [](NewMap& map, int leader) {
+        const auto done = sim::run_leader_steps(
+            *map.game, all_rules(), sim::PlayerId{0},
+            {{.action = sim::LeaderAction::dismiss, .leader = static_cast<std::uint8_t>(leader)}}, true);
+        INFO(done.message);
+        REQUIRE(done.ok());
+        REQUIRE(map.game->leaders.u8(leader, kStatus) == kFree);
+    };
+    NewMap map;
+    const Bag along = map.bring(bag, leaders(1));
+    REQUIRE(numbers(along) == std::vector<int>{8});
+    campaign::watch_leaders(*map.game, 0, bag, along);
+    CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders.size() == 3);  // nobody has left
+    map.put(40, 0, 0);
+    dismiss(map, 40);
+    CHECK(numbers(campaign::bag_after(bag, along, *map.game, 0)) == std::vector<int>{1, 8});
+    map.put(40, 0, 0);  // and hired once more: as he is then
+    map.game->leaders.w16(40, kExperience, 7);
+    CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders ==
+          std::vector<campaign::BagLeader>{{1, 600}, {8, 900}, {40, 7}});
+    map.put(1, kOffered, 0);  // a refused offer is no dismissal: he has not served
+    dismiss(map, 1);
+    CHECK(numbers(campaign::bag_after(bag, along, *map.game, 0)) == std::vector<int>{1, 8, 40});
+    map.put(2, 0, 1);  // somebody else's
+    sim::note_let_go(map.game->players, 1, 2);
+    CHECK_FALSE(sim::was_let_go(map.game->players, 2));
+
+    // In a save, and with nobody waiting there is nothing to note.
+    const campaign::MapMarks marks{.ships = {}, .players = map.game->players.marks()};
+    const auto lines = campaign::mark_lines(marks);
+    CHECK(lines.size() == 2);
+    const auto back = campaign::parse_marks(lines, 0);
+    REQUIRE(back.has_value());
+    CHECK(back->players == marks.players);
+    REQUIRE(campaign::parse_mission(lines).has_value());
+    for (const std::string bad : {"service 1 0 1", "service 0 4 1", "service 0 3 17", "service 0 0 0", "service 0 0"}) {
+        INFO(bad);
+        CHECK_FALSE(campaign::parse_marks(std::vector<std::string>{bad}, 0).has_value());
+    }
+    NewMap plain;
+    const Bag all = plain.bring(bag, leaders({}));
+    campaign::watch_leaders(*plain.game, 0, bag, all);
+    dismiss(plain, 40);
+    CHECK(plain.game->players.marks().empty());
+    CHECK(numbers(campaign::bag_after(bag, all, *plain.game, 0)) == std::vector<int>{1, 8});
+}
+
+TEST_CASE("campaign bag: the two heroes whose skills every game draws keep theirs (#2488)", "[save][campaign][bag]") {
+    constexpr int kGeneral = 0x26, kSpecial = 0x2A, kValue = 0x32;
+    const std::array<std::uint32_t, 2> known = sim::leader_skill_bits(all_rules().leaders);
+    for (const int hero : sim::kLeadersWithDrawnSkills) {
+        CAPTURE(hero);
+        NewMap one;
+        one.put(hero, 0, 0);
+        one.game->leaders.w16(hero, kExperience, 300);
+        const std::array<std::uint32_t, 2> had{one.game->leaders.u32(hero, kGeneral),
+                                               one.game->leaders.u32(hero, kSpecial)};
+        const int value = one.game->leaders.u16(hero, kValue);
+        CHECK(value == sim::leader_hire_value(one.game->leaders, hero, all_rules().leaders, all_rules().research));
+        const Bag bag{.leaders = campaign::bag_after({}, {}, *one.game, 0).leaders};
+        REQUIRE(bag.leaders == std::vector<campaign::BagLeader>{{hero, 300, had}});
+
+        // Through a save, into a game that has drawn others.
+        const auto lines = campaign::bag_lines(campaign::kBagWord, bag);
+        REQUIRE(lines.size() == 1);
+        Bag read;
+        REQUIRE(campaign::read_bag_line(lines[0], read));
+        CHECK(read == bag);
+        NewMap two;
+        const std::uint32_t others = known[0] & ~had[0];
+        two.game->leaders.w32(hero, kGeneral, others);
+        two.game->leaders.w32(hero, kSpecial, 0);
+        two.game->leaders.w16(hero, kValue, 1);
+        const Bag along = two.bring(read, leaders({}));
+        CHECK(along.leaders == bag.leaders);
+        CHECK(two.game->leaders.u32(hero, kGeneral) == had[0]);
+        CHECK(two.game->leaders.u32(hero, kSpecial) == had[1]);
+        CHECK(two.game->leaders.u16(hero, kValue) == value);
+        // Bits that no skill has never get into a game.
+        NewMap three;
+        (void)three.bring({.leaders = {{hero, 5, {0xFFFF'FFFFU, 0xFFFF'FFFFU}}}}, leaders({}));
+        CHECK(three.game->leaders.u32(hero, kGeneral) == known[0]);
+        CHECK(three.game->leaders.u32(hero, kSpecial) == known[1]);
+        // A line without them is one of a leader whose skills the new game says.
+        Bag bare;
+        CHECK(campaign::read_bag_line(std::format("bag leader {} 300", hero), bare));
+        for (const std::string bad : {"5", "0 0", "4294967296 1", "1 2 3", "-1 2", "1 "}) {
+            INFO(bad);
+            Bag none;
+            CHECK_FALSE(campaign::read_bag_line(std::format("bag leader {} 300 {}", hero, bad), none));
+        }
+    }
+    Bag none;
+    CHECK_FALSE(campaign::read_bag_line("bag leader 12 300 1 1", none));  // everybody else has the same in each game
+}
+
+TEST_CASE("campaign bag: what the new map leaves out of the game waits in the bag (#2488)", "[save][campaign][bag]") {
+    constexpr int kInvaderApp = 0x34;
+    const auto& research = all_rules().research;
+    int battle = 0;  // a technology for battles by hand
+    for (int t = 1; t < sim::kResearchApps && battle == 0; ++t) {
+        const bool level = research.app_field[static_cast<std::size_t>(t)] >= sim::kFirstRepeatField;
+        const bool here = campaign::technology_cost(research, t).has_value() && !level && !NewMap{}.knows(t);
+        battle = here && research.app_flag[static_cast<std::size_t>(t)] == 0 && t != kInvaderApp ? t : 0;
+    }
+    REQUIRE(battle != 0);
+    const Bag bag{.technologies = {std::min(battle, kInvaderApp), std::max(battle, kInvaderApp)}};
+    for (const bool open : {true, false}) {
+        CAPTURE(open, battle);
+        NewMap map;
+        map.game->options.invader_attacks = open ? 1 : 0;
+        map.game->options.tactical_combat_off = open ? 0 : 1;
+        const Bag along = map.bring(bag, technologies({}));
+        CHECK(along.technologies == (open ? bag.technologies : std::vector<int>{}));
+        CHECK(map.knows(kInvaderApp) == open);
+        CHECK(map.knows(battle) == open);
+        CHECK(campaign::bag_after(bag, along, *map.game, 0).technologies.size() >= bag.technologies.size());
+    }
+}
+
+TEST_CASE("campaign bag: who gets all of a field can still research what the map before did not have (#2488)",
+          "[save][campaign][bag]") {
+    constexpr int kGetsAll = 0x8B5;
+    const auto& research = all_rules().research;
+    // The first field of a branch that is open on a new map and has several technologies.
+    const NewMap look;
+    int field = 0;
+    std::vector<int> all;
+    for (int f = 1; f < sim::kFirstRepeatField && field == 0; ++f) {
+        all.clear();
+        for (const int t : research.field_apps[static_cast<std::size_t>(f)]) {
+            if (t > 0 && look.game->players.u8(0, kTech + t) == 1) {
+                all.push_back(t);
+            }
+        }
+        field = look.field(f) == 2 && all.size() > 1 ? f : 0;
+    }
+    REQUIRE(field != 0);
+    std::ranges::sort(all);
+    const std::vector<int> without{all.begin(), all.end() - 1};
+    for (const bool gets_all : {true, false}) {
+        for (const bool whole : {true, false}) {
+            CAPTURE(field, gets_all, whole);
+            NewMap map;
+            map.game->players.w8(0, kGetsAll, gets_all ? 1 : 0);
+            const Bag bag{.technologies = whole ? all : without, .fields = {field}};
+            const Bag along = map.bring(bag, technologies({}));
+            CHECK(along.technologies == bag.technologies);
+            const bool finished = whole || !gets_all;
+            CHECK(map.field(field) == (finished ? 3 : 2));
+            // Only the one that did not come is left to research.
+            CHECK((map.game->players.u8(0, kTech + all.back()) == 1) == !whole);
+            CHECK(along.fields == (finished ? std::vector<int>{field} : std::vector<int>{}));
+        }
+    }
 }
