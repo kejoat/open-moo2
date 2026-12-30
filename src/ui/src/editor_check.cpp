@@ -104,7 +104,9 @@ std::vector<CheckScreen::Row> CheckScreen::rows_in(const Places& at) const {
     const ReadingFont& font = *at.font;
     for (const Point& p : work().points()) {
         const editor::Target target = work().target_of(p);
-        const editor::ChartStation* station = work().chart().find(target.station);
+        // A point of the whole campaign says so, though its place lies in a station.
+        const editor::ChartStation* station =
+            work().chart().find(target.where == editor::Target::Where::way ? target.station : p.station);
         Row row{.kind = p.kind,
                 .station = station == nullptr        ? say({"Campaign", "Kampagne"})
                            : !station->title.empty() ? station->title

@@ -289,6 +289,7 @@ TEST_CASE("check list: texts of another language are one line with their number"
     CHECK(one->points().front().text.en == "1 text has no German version.");
     CHECK(one->points().front().text.de == "1 Text hat keine deutsche Fassung.");
     CHECK(one->target_of(one->points().front()).where != Where::file);  // the first of them
+    CHECK(one->points().front().station.empty());  // it is about the campaign: no card is lit for it
 
     // Another language, too: each has a line of its own.
     const auto two = by_hand(

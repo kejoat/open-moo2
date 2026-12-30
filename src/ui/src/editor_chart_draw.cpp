@@ -677,8 +677,13 @@ void ChartScreen::draw_status(NativePainter& painter, const Places& at) {
     const bool plain = !note_.empty() || kind == Advice::Kind::fine || place_->chart.pick;
     ReadingInk ink(painter, *at.font, trouble ? kWrong : plain ? kAnswer : kind == Advice::Kind::look ? kWarn : kWrong);
     const std::int32_t left = at.status.x + kEdge;
-    const std::string words = status();
-    const std::size_t count = text_lines(words, right - left, at.font->measure()).size();
+    std::string words = status();
+    std::size_t count = text_lines(words, right - left, at.font->measure()).size();
+    if (count > 2 && p != nullptr &&
+        words.starts_with(said(p->text))) {  // the counter goes, not the end of the sentence
+        words = said(p->text);
+        count = text_lines(words, right - left, at.font->measure()).size();
+    }
     const std::int32_t rows = static_cast<std::int32_t>(std::min<std::size_t>(count, 2)) * at.font->pitch();
     ink.lines({left, at.status.y + (at.status.h - rows) / 2 + 1}, words, right - left, 2);
     heard(words, count > 2 ? right - left + 1 : 0, right - left);
