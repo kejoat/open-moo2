@@ -448,7 +448,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 - `number` ist eine Technologie oder eine Liste von höchstens 16; ohne `who` gilt es für alle.
 - **`allow` hilft immer:** Auch wenn das Feld der Technologie längst fertig ist, öffnet es sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen.
 - **`forbid` nimmt niemandem etwas weg.** Ein laufendes Projekt für eine Technologie, die jetzt gesperrt ist, endet, seine Punkte warten auf das nächste.
-- Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien sieht er, was gesperrt ist.
+- Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges, der wegen einer Sperre dort endet.
 - **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
 
 Die Zahlen: `openmoo2-tool campaign numbers technology`. Die Prüfung warnt, wenn ein nötiges Ziel auf eine Technologie wartet, die gesperrt ist und die nichts freigibt oder hergibt. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) sperrt eine und gibt sie auf der letzten Karte frei. Gebäude und Schiffsklassen (`"kind": "building"`, `"hull"`) gehören zum Format, aber diese Version des Spiels kann sie noch nicht sperren und sagt das.
