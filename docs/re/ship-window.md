@@ -115,7 +115,7 @@ every picture of `SHIPS.LBX` has one frame. *Verified.* An earlier note about "a
 - `ui::TacticalRun::scan` opens it in a battle.
 - Differences: in the Remake the name's window stands in the middle of the box, at (105, 3)-(220, 19), on the map and in a battle (#2430), the name in its middle, also while
   it is typed (#1888; the click area goes with it). The headings of the bonuses and of the crew stand in the middle, too (#2430). The field of the officer or emblem
-  mirrors the ship's, (230, 26)-(315, 105) instead of (236, 26)-(308, 105), its picture in the middle: 10 columns in each of the four gaps, the original has 10, 10, 16 and 17 (#2593). Classic keeps all of the original's places. In the Remake Escape closes the window when no name is typed, as every box of it; with Tactical Combat off the best equipment is
+  mirrors the ship's, (230, 26)-(315, 105) instead of (236, 26)-(308, 105), its picture in the middle; behind an officer it has the rows of the portrait: 10 columns in each of the four gaps, the original has 10, 10, 16 and 17 (#2593). Classic keeps all of the original's places. In the Remake Escape closes the window when no name is typed, as every box of it; with Tactical Combat off the best equipment is
   only shown, while the original writes it into the ship at that moment (the turn does it anyway).
 - Check: `tests/ui/ship_window_data_test.cpp` (`OPENMOO2_SHIP_WINDOW_CASES`) compares every pixel of the window.
 
