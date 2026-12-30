@@ -147,8 +147,8 @@ std::set<std::string_view> scenes_shown_by(const Document& d, const std::set<std
 }
 
 // Why an empire of a map cannot get another name: it speaks in a scene that another map shows, too, with its own empire
-// of this name, and the scene names both of them with one word. Empty = it can.
-std::string shared_speaker(const Document& d, std::string_view station, std::string_view empire) {
+// of this name, and the scene names both of them with one word. None = it can.
+std::optional<Words> shared_speaker(const Document& d, std::string_view station, std::string_view empire) {
     const std::set<std::string_view> here = scenes_shown_by(d, {station});
     for (const JsonValue& scene : scenes_of(d)) {
         const std::string_view id = string_in(scene, "id");
@@ -163,13 +163,17 @@ std::string shared_speaker(const Document& d, std::string_view station, std::str
         for (const JsonValue& other : stations_of(d)) {
             const std::string_view map = string_in(other, "id");
             if (map != station && scenes_shown_by(d, {map}).contains(id)) {
-                return std::format(
-                    "{} speaks in the scene {}, which {} shows, too: make a scene of its own for one of them first",
-                    empire, id, map);
+                return Words{
+                    std::format(
+                        "{} speaks in the scene {}, which {} shows, too: make a scene of its own for one of them first",
+                        empire, id, map),
+                    std::format("{} spricht in der Szene {}, die auch {} zeigt: Mach zuerst für eine der Karten eine "
+                                "eigene Szene",
+                                empire, id, map)};
             }
         }
     }
-    return {};
+    return std::nullopt;
 }
 
 // The commands that rename an id, collected from the whole document.
@@ -429,21 +433,23 @@ Ids ids_of(const Document& document, IdKind kind, std::string_view station) {
     return out;
 }
 
-ChangeResult rename_id(Document& document, IdKind kind, std::string_view station, std::string_view from,
-                       std::string_view to, std::string step) {
+Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::string_view station,
+                                          std::string_view from, std::string_view to, std::string step) {
     const Ids ids = ids_of(document, kind, station);
     if (!ids.contains(from)) {
-        return Unexpected{std::format("there is no {}", from)};
+        return Unexpected<Words>{{std::format("there is no {}", from), std::format("{} gibt es nicht", from)}};
     }
     if (from == to) {
         return std::monostate{};
     }
     if (!campaign::is_id(to) || ids.contains(to)) {
-        return Unexpected{std::format("{} {}", to, ids.contains(to) ? "is taken" : "is no id")};
+        const bool taken = ids.contains(to);
+        return Unexpected<Words>{{std::format("{} {}", to, taken ? "is taken" : "is no id"),
+                                  std::format("{} {}", to, taken ? "ist vergeben" : "ist kein Name für die Datei")}};
     }
     if (kind == IdKind::empire) {
-        if (std::string shared = shared_speaker(document, station, from); !shared.empty()) {
-            return Unexpected{std::move(shared)};
+        if (std::optional<Words> shared = shared_speaker(document, station, from)) {
+            return Unexpected<Words>{std::move(*shared)};
         }
     }
     // Tried on a copy: nothing is left of a renaming that the game does not like.
@@ -451,7 +457,7 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
     if (auto done = trial.change(step.empty() ? std::format("{} is called {}", shown_id(from), shown_id(to)) : step,
                                  Renaming{document, kind, station, from, to}.commands());
         !done) {
-        return done;
+        return Unexpected<Words>{{done.error(), done.error()}};
     }
     // Everything the game says about both, not only what it shows, sorted into kinds: none may have become larger.
     const auto told = [](const Document& d) {
@@ -461,7 +467,8 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
     };
     const std::vector<campaign::Problem> before = told(document), after = told(trial);
     if (after.size() >= campaign::EveryProblem::most) {
-        return Unexpected<std::string>{"the campaign has too many mistakes to see what the new name would break"};
+        return Unexpected<Words>{{"the campaign has too many mistakes to see what the new name would break",
+                                  "die Kampagne hat zu viele Fehler, um zu sehen, was der neue Name stört"}};
     }
     using KindOfProblem = std::tuple<bool, campaign::Fault, std::string, std::string>;
     std::map<KindOfProblem, std::size_t> had;
@@ -484,7 +491,8 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
         }
         const auto fresh =
             std::ranges::find_if(after, [&](const campaign::Problem& q) { return same(q) && !old.contains(q.text); });
-        return Unexpected{(fresh == after.end() ? p : *fresh).sentence()};
+        const campaign::Problem& told_now = fresh == after.end() ? p : *fresh;
+        return Unexpected<Words>{{told_now.sentence(false), told_now.sentence(true)}};
     }
     document = std::move(trial);
     return std::monostate{};
