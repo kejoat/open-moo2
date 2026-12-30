@@ -195,7 +195,8 @@ TEST_CASE("network turn with windows: the council of the last person meets at hi
             if (q.question->kind == Kind::council) {
                 ++meetings;
                 CHECK(q.question->human == static_cast<int>(person));
-                voted_for = q.question->council.candidate[0];
+                // As in sim::CouncilPlan: 0 is the first candidate, 1 the second, 2 abstains.
+                voted_for = q.question->council.candidate[1];
                 return std::optional{std::pair{1, 0}};
             }
             return std::optional{app::kNoBattleAnswer};
