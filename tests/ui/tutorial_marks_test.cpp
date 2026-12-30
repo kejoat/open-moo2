@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -535,7 +536,6 @@ TEST_CASE("tutorial marks: round a line the light stands close to its words, not
     }
 }
 
-TEST_CASE("tutorial marks: the frame of light stays in its window, whole also at the edge (#2501)", "[ui][tutorial]") {
 TEST_CASE("tutorial marks: a mark with a frame of its own has it in every look, and only one (#2613, #2617)",
           "[ui][tutorial]") {
     constexpr render::Rect kFrame{90, 90, 150, 70};
@@ -578,6 +578,28 @@ TEST_CASE("tutorial marks: a mark with a frame of its own has it in every look, 
     }
 }
 
+TEST_CASE("tutorial marks: buttons side by side get one frame that keeps out of their neighbours (#2617)",
+          "[ui][tutorial]") {
+    using Places = std::vector<render::Rect>;
+    // As in the window over a beaten colony: each reaches one row into the next one.
+    const render::Rect first{370, 280, 110, 26}, second{370, 305, 110, 26}, third{370, 330, 110, 26};
+    CHECK(ui::common_frame(Places{first, second}, Places{third}) == render::Rect{366, 276, 118, 55});
+    CHECK(ui::common_frame(Places{second, first}, Places{third}) == render::Rect{366, 276, 118, 55});
+    CHECK(ui::common_frame(Places{second, third}, Places{first}) == render::Rect{366, 305, 118, 55});
+    CHECK(ui::common_frame(Places{first, second}, Places{}) == render::Rect{366, 276, 118, 59});
+    // Three of them, whatever order a campaign names them in.
+    CHECK(ui::common_frame(Places{first, second, third}, Places{}) == render::Rect{366, 276, 118, 84});
+    CHECK(ui::common_frame(Places{first, third, second}, Places{}) == render::Rect{366, 276, 118, 84});
+    CHECK(ui::common_frame(Places{third, first, second}, Places{}) == render::Rect{366, 276, 118, 84});
+    // Beside each other, with one at the left and one at the right.
+    CHECK(ui::common_frame(Places{{100, 50, 40, 20}, {142, 50, 40, 20}}, Places{{58, 50, 40, 20}, {184, 50, 40, 20}}) ==
+          render::Rect{97, 46, 88, 28});
+    CHECK_FALSE(ui::common_frame(Places{first}, Places{}));
+    CHECK_FALSE(ui::common_frame(Places{first, third}, Places{second}));                // another one between them
+    CHECK_FALSE(ui::common_frame(Places{first, {370, 400, 110, 26}}, Places{second}));  // apart
+}
+
+TEST_CASE("tutorial marks: the frame of light stays in its window, whole also at the edge (#2501)", "[ui][tutorial]") {
     constexpr render::Rect kWindow{98, 60, 200, 66};  // ends two pixels beside the place, at the left and below
     const ui::Surface s =
         drawn({.kind = Kind::planet, .place = kPlace, .light = true, .light_in = kWindow}, 0, nullptr);

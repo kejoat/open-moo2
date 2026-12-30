@@ -79,6 +79,7 @@ private:
     [[nodiscard]] bool last_page() const noexcept;
     [[nodiscard]] bool only_reads() const noexcept;
     [[nodiscard]] Now look();
+    static void frame_together(const ui::Screen& screen, std::vector<ui::GuideAnswer>& answers);
     [[nodiscard]] ui::GuideAnswer ask(const campaign::GuidePlace& place, campaign::GuideButton button);
     [[nodiscard]] bool may_react(const Now& now, render::Point at);
     [[nodiscard]] bool shut(const Now& now) const;                    // only the marked place reacts now

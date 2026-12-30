@@ -140,6 +140,8 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 - **Calm pictures:** the mark stands still, fully lit. A star also has a steady ring of light round its brackets, as the map does not move to it then (#2463); stars, names and the boxes over the map lie before the ring, it never touches the frame of the map, and the box with the words leaves it free where there is another place.
 - **A button without a lit picture** (the grey ACCEPT of the rules and of the names) has the brackets always: it only gets a little brighter.
 - **The letters of a held button** stand one or two pixels beside those of the resting one. `draw_tutorial_mark` looks in both pictures for the place where the word fits, so no button needs a number of its own.
+- **Several buttons of one choice** (INVADE and BOMBARD, step 31 and its reminder) have one frame round all of them, in every look, and each word glows (#2617). `ui::common_frame` makes it where their own
+  frames would overlap; the side towards another button (CANCEL) lies on the edge between them. Buttons apart, or with another one between them, are marked one by one.
 - **Without colour:** with the signs for colour-blind players, and with calm pictures, the brackets stand round every kind of place.
 - The brackets are cut from the player's own picture at run time and fitted to the place; they are corners, never a closed frame.
 
