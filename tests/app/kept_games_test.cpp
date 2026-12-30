@@ -28,6 +28,7 @@
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
@@ -1376,6 +1377,48 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
     state.stars[0].x = 4321;
     REQUIRE(app::write_game_save(g.session, state, g.root / "CLOSED.omsave").empty());
     CHECK_FALSE(app::further_state(g.session, ten));
+}
+
+// Until batch 159 the mark of a game was made of the names as they stand in the save (#2149).
+TEST_CASE("continue: a NO that an older version remembered counts after the update (#2149)", "[app][saves][kept]") {
+    for (const std::string ruler : {"Mueller", "M#ller", "M\xFCller", "[a] & {b}"}) {
+        CAPTURE(ruler);
+        Game g = running_game("openmoo2-kept-continue-older", kRemake);
+        const fs::path ten = g.root / "SAVE10.omsave";
+        auto named = std::make_shared<save::SaveFile>(*g.session.save);
+        for (std::size_t i = 0; i < named->players.size(); ++i) {  // the made-up game has names of any bytes
+            named->players[i].leader = std::format("Ruler {}", i);
+            named->players[i].race = std::format("Race {}", i);
+        }
+        named->players[0].leader = ruler;
+        g.session.save = std::move(named);
+        load_state(g.session, 35200);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        load_state(g.session, 35101);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        const auto further = app::further_state(g.session, ten);
+        REQUIRE(further);
+        // The answer as that version wrote it.
+        const save::SaveFile& game = *g.session.save;
+        Sha256 sha;
+        for (std::size_t i = 0; i < game.star_count; ++i) {
+            sha.update(std::format("{} {}\n", game.stars[i].x, game.stars[i].y));
+        }
+        for (std::size_t i = 0; i < game.player_count; ++i) {
+            sha.update(std::format("{}\n{}\n", game.players[i].leader, game.players[i].race));
+        }
+        const std::string mark = to_hex(sha.finish()).substr(0, 16);
+        const std::string now = app::no_to(further->file, ten);
+        const std::string times = now.substr(now.find(':'));
+        CHECK((mark == now.substr(0, now.find(':'))) == (ruler == "Mueller"));
+        g.session.options.declined_states = mark + times;
+        CHECK_FALSE(app::further_state(g.session, ten));
+        // Only for the state it was about, and only for this game.
+        g.session.options.declined_states = mark + ":35-35200";
+        CHECK(app::further_state(g.session, ten));
+        g.session.options.declined_states = std::string(16, 'f') + times;
+        CHECK(app::further_state(g.session, ten));
+    }
 }
 
 TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[app][saves][kept]") {
