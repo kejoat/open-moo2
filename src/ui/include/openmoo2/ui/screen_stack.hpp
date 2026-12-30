@@ -126,7 +126,8 @@ public:
     // The window has lost the focus: a mouse button held now clicks nothing when it is let go, here or elsewhere.
     void forget_press();
     // A turn is over or a game is loaded (Remake): for kMarkRestTicks keys and clicks do nothing in the window that
-    // comes now, they were meant for the picture before. Windows a player opens or clicks through never rest.
+    // comes now, they were meant for the picture before. Windows a player opens or clicks through never rest. The same
+    // when the question of a window changes by itself (tick_top).
     void rest_window() noexcept {
         rests_until_ = ticks_ + kMarkRestTicks;
         begin_rest();
@@ -224,6 +225,7 @@ private:
     // Whether the canvas has a size the player has chosen and this screen shows more by it.
     [[nodiscard]] bool at_chosen(const Screen& base) const noexcept;
     void tick_under_box();  // the screen below a live box goes on
+    void tick_top();        // the top screen goes on; it rests when that has changed its question
     void tell_boxes();      // every screen hears which live box is right above it, and of a fade-out
     // The screen that has the button under a canvas pixel, and the button in that screen's coordinates.
     struct Held {

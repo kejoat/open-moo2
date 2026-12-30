@@ -859,6 +859,7 @@ After bombed_to_end(Game& g) {
         g.run(1);
     }
     REQUIRE(popup_of(g).bombing() == sim::BombingState::finished);
+    g.run(ui::kMarkRestTicks);  // the buttons have changed by themselves: a key counts after the rest (#2479)
     g.key(ui::Key::escape);
     REQUIRE(to_end(g, stardate));
     return after(g);

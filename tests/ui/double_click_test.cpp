@@ -163,6 +163,76 @@ TEST_CASE("a button of the beaten colony that comes under the pointer is not cli
     }
 }
 
+TEST_CASE("the button that comes under the pointer with the last bomb rests for a moment (#2479)",
+          "[ui][battle][clicks]") {
+    using Button = sim::ColonyPopupButton;
+    const bool classic = GENERATE(false, true);
+    const bool by_letter = GENERATE(false, true);  // the letter of INVADE in place of the click
+    CAPTURE(classic, by_letter);
+    std::vector<int> answers;
+    int bombs = 3;
+    auto art = std::make_shared<ui::ColonyPopupArt>();
+    art->keys[Button::invade] = 'i';
+    auto made = std::make_unique<ui::ColonyPopup>(
+        art, ui::ColonyPopup::Model{.view =
+                                        [&bombs] {
+                                            sim::ColonyPopupView v;
+                                            v.population = 5;
+                                            v.bombs = bombs;
+                                            v.attacker.counts[1] = 4;
+                                            return v;
+                                        },
+                                    .drop = [&bombs] { return --bombs; },
+                                    .answer = [&answers](int a) { answers.push_back(a); }});
+    const ui::ColonyPopup& popup = *made;
+    ui::ScreenStack stack;
+    stack.set_original_keys([classic] { return classic; });
+    stack.push(std::move(made));
+    wait(stack, 1);
+    const auto place_of = [&popup](Button b) {
+        const ui::MarkFields fields = popup.mark_fields();
+        const auto place = fields.named(static_cast<std::int64_t>(b));
+        REQUIRE(place);
+        return fields.places.at(*place);
+    };
+    const render::Point halt = middle(place_of(Button::halt));
+    const auto press = [&] {
+        if (by_letter) {
+            stack.handle({.key = Key::character, .character = 'i'});
+        } else {
+            click(stack, halt, 1);
+        }
+    };
+    SECTION("just before the last bomb the click is HALT") {
+        for (int n = 0; n < 600 && bombs > 1; ++n) {
+            stack.tick();
+        }
+        REQUIRE(bombs == 1);
+        click(stack, halt, 1);
+        CHECK(popup.bombing() == sim::BombingState::halted);
+        CHECK(answers.empty());
+    }
+    SECTION("within the moment it does nothing, after it it is INVADE") {
+        for (int n = 0; n < 600 && popup.bombing() != sim::BombingState::finished; ++n) {
+            stack.tick();
+        }
+        REQUIRE(popup.bombing() == sim::BombingState::finished);
+        REQUIRE(place_of(Button::invade).contains(halt));
+        press();
+        if (classic) {
+            CHECK(answers == std::vector<int>{3});  // as it was
+            return;
+        }
+        CHECK(answers.empty());
+        wait(stack, ui::kMarkRestTicks - 1);
+        press();
+        CHECK(answers.empty());
+        wait(stack, 1);
+        press();
+        CHECK(answers == std::vector<int>{3});
+    }
+}
+
 TEST_CASE("a double click on a page line of an audience's list chooses nothing on the next page (#2272)",
           "[ui][audience][clicks]") {
     const bool classic = GENERATE(false, true);
