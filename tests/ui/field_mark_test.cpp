@@ -991,11 +991,11 @@ TEST_CASE("mark: Shift and Enter press nothing in a window that names nothing, b
           "[ui][mark]") {
     Play play;
     play.window->fields_.places.clear();
-    play.wait();
+    play.wait(2 * ui::kMarkRestTicks);
     play.press(Key::enter, true);
     CHECK(play.seen.keys == 0);
-    play.window->text_ = true;  // the name of a design, of a ruler: Enter keeps it, with Shift, too
-    play.wait();
+    play.window->text_ = true;          // the name of a design, of a ruler: Enter keeps it, with Shift, too
+    play.wait(ui::kMarkRestTicks + 1);  // the rest begins with the first tick
     play.press(Key::enter, true);
     CHECK(play.seen.keys == 1);
     // In Classic it is Enter as ever.

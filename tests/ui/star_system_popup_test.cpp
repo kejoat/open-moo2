@@ -114,7 +114,9 @@ TEST_CASE("arrival report: Enter closes it and never opens the colony, the arrow
         CHECK(walk.stack.finished());
         // With a find its picture goes first, and a quick second press does nothing.
         openmoo2::test::KeyWalk with_find(report(std::make_shared<ui::FindBoxArt>()));
+        with_find.wait(1);  // the rest begins with the first tick
         with_find.press({k});
+        CHECK_FALSE(with_find.stack.top()->mark_fields().places.empty());  // the picture is gone
         with_find.press_quickly(k);
         CHECK_FALSE(with_find.stack.finished());
         with_find.press({k});
