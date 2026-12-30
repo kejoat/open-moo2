@@ -176,9 +176,11 @@ constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
 
 }  // namespace
 
-// The six fields that give all their technologies.
+bool field_gives_all(int field) noexcept {
+    return field == 0x16 || field == 0x17 || field == 0x1C || field == 0x1D || field == 0x37 || field == 0x39;
+}
 bool Research::is_special_field(int f) const {
-    return f == 0x16 || f == 0x17 || f == 0x1C || f == 0x1D || f == 0x37 || f == 0x39;
+    return field_gives_all(f);
 }
 
 // opt.research.repeat_each_tech (#1692): the ordinary fields of every race that does not get all their technologies.
@@ -455,6 +457,30 @@ bool Research::complete_field(int player, int f, int every_in) {
         return true;
     }
     return gain_app(player, u8(player, kOffTargetApp));
+}
+
+bool Research::bring_field(int player, int f, int levels) {
+    OPENMOO2_LOG_DEBUG("sim", "empire {} brings field {} along, {} levels", player, f, levels);
+    if (f >= kFirstRepeatField) {
+        const int now = u8(player, kOffHyper + f), kept = std::clamp(levels, now, 0xFF);
+        set_u8(player, kOffHyper + f, kept);
+        if (r_.fix_research_prices && kept != now) {
+            effect(ResearchEffectKind::reprice_designs, player, f);
+        }
+        return true;
+    }
+    if (is_special_field(f)) {
+        return complete_field(player, f, 1);
+    }
+    if (!advance_chain(player, f, 0)) {
+        return false;
+    }
+    if (u8(player, kOffTarget) == f) {
+        set_u8(player, kOffTarget, 0);
+        set_u8(player, kOffTargetApp, 0);
+        s_.players.w32(player, kOffAcc, 0);
+    }
+    return true;
 }
 
 std::optional<bool> Research::check_breakthrough(int player) {

@@ -47,7 +47,11 @@ std::shared_ptr<const Package> package_of(const std::string& json) {
     return *package;
 }
 
-const Bag kFull{.money = 250, .technologies = {3, 17, 211}, .leaders = {{0, 0}, {12, 340}, {66, 30'000}}};
+const Bag kFull{.money = 250,
+                .technologies = {3, 17, 211},
+                .fields = {1, 73},
+                .levels = {{75, 3}, {82, 255}},
+                .leaders = {{0, 0}, {12, 340}, {66, 30'000}}};
 
 }  // namespace
 
@@ -74,6 +78,12 @@ TEST_CASE("campaign bag: \"bring\" is read with a number or one for each level (
     CHECK(open.money->max.at(Level::normal) == kMaxNumber);
     CHECK(open.money->at_least.at(Level::normal) == 0);
     CHECK_FALSE(open.leaders->choose);
+    // The progress of the research comes with the technologies, unless the author says otherwise.
+    CHECK(all.technologies->progress);
+    for (const auto& [word, kept] : {std::pair{"kept", true}, std::pair{"reset", false}}) {
+        const auto said = package_of(two_maps(std::string{R"({ "technologies": { "progress": ")"} + word + "\" } }"));
+        CHECK(said->campaign.station("second")->map.bring.technologies->progress == kept);
+    }
     CHECK_FALSE(open.technologies);
     CHECK_FALSE(fills_bag(package_of(two_maps("{}"))->campaign));
     CHECK_FALSE(fills_bag(package_of(two_maps(""))->campaign));
@@ -99,6 +109,7 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
               "\"at_least\" (10) is more than \"max\" (9)", "ist mehr als \"max\" (9)"},
              {R"({ "money": { "most": 5 } })", "does not know \"most\"", "kennt \"most\" nicht"},
              {R"({ "technologies": { "max_cost": "all" } })", "without quotation marks", "ohne Anführungszeichen"},
+             {R"({ "technologies": { "progress": true } })", "must be one of kept, reset", "kann kept, reset sein"},
              {R"({ "technologies": true })", "must stand in brackets", "muss in Klammern"},
              {R"({ "leaders": { "choose": 68 } })", "from 0 to 67", "von 0 bis 67"},
              {R"({ "leaders": { "max": 2 } })", "does not know \"max\"", "kennt \"max\" nicht"},
@@ -186,6 +197,8 @@ TEST_CASE("campaign bag: its lines come back, in a save and in the file of a run
     CHECK(std::ranges::find(lines, "bag money 250") != lines.end());
     CHECK(std::ranges::find(lines, "bag technologies 3,17,211") != lines.end());
     CHECK(std::ranges::find(lines, "bag leader 12 340") != lines.end());
+    CHECK(std::ranges::find(lines, "bag fields 1,73") != lines.end());
+    CHECK(std::ranges::find(lines, "bag levels 75 3") != lines.end());
     CHECK(lines.back() == "again 2");  // a save looks for it there
     const auto back = parse_run(lines);
     REQUIRE(back);
@@ -236,6 +249,18 @@ TEST_CASE("campaign bag: made-up lines are refused, and a bag in a campaign that
                                   "bag technologies 3,,4",
                                   "bag technologies 3 4",
                                   "bag technologies -3",
+                                  "bag fields",
+                                  "bag fields 0",
+                                  "bag fields 74",
+                                  "bag fields 2,1",
+                                  "bag fields 82",
+                                  "bag levels",
+                                  "bag levels 75",
+                                  "bag levels 74 1",
+                                  "bag levels 83 1",
+                                  "bag levels 75 0",
+                                  "bag levels 75 256",
+                                  "bag levels 75 1 1",
                                   "bag leader",
                                   "bag leader 5",
                                   "bag leader -1 0",
@@ -254,6 +279,8 @@ TEST_CASE("campaign bag: made-up lines are refused, and a bag in a campaign that
     for (const auto& twice : std::vector<std::vector<std::string>>{{"bag money 5", "bag money 5"},
                                                                    {"bag technologies 5", "bag technologies 6"},
                                                                    {"bag leader 5 1", "bag leader 5 2"},
+                                                                   {"bag fields 5", "bag fields 6"},
+                                                                   {"bag levels 75 1", "bag levels 75 2"},
                                                                    {"bag leader 5 1", "bag leader 4 2"}}) {
         INFO(twice[0] << " | " << twice[1]);
         std::vector<std::string> lines = plain;

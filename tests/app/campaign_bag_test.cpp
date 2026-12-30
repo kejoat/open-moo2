@@ -250,6 +250,11 @@ TEST_CASE("campaign bag in the program: a page tells what has come along, before
         CHECK(boxes[0].text.find(german ? "- 2 Anführer" : "- 2 leaders") != std::string::npos);
         CHECK(boxes[0].text.find(german ? "- 1 Technologie" : "- 1 technology") != std::string::npos);
         CHECK(app::goal_boxes(s, game).size() == app::goal_boxes(s, *s.campaign).size());
+        const std::string research = german ? "- Die Forschung geht weiter" : "- Research goes on";
+        CHECK(boxes[0].text.find(research) == std::string::npos);
+        app::CampaignGame further = game;
+        further.along.fields = {4};
+        CHECK(app::briefing_boxes(s, further)[0].text.find(research) != std::string::npos);
     }
 }
 

@@ -397,7 +397,7 @@ Nothing, as long as you say nothing: every map begins like a new game. `bring` i
 | What | Fields, all may be left out | What comes |
 |---|---|---|
 | `money` | `percent` (0 to 100, else 100), `max`, `at_least` | so much of the money, but not more than `max` and not less than `at_least`, even when nothing is left. It comes on top of what every new game gives |
-| `technologies` | `max_cost` | those whose research costs at most so many points; without it all |
+| `technologies` | `max_cost`, `progress` | those whose research costs at most so many points; without `max_cost` all. With them the progress of the research, unless you write `"progress": "reset"` |
 | `leaders` | `choose` (0 to 67) | so many, with their experience and so with their level; without it all who find a place |
 
 An empty `{}` behind a name means: all of it. A name that is not there: nothing of it.
@@ -405,7 +405,9 @@ An empty `{}` behind a name means: all of it. A name that is not there: nothing 
 - **The bag:** every map that ends puts the money, the known technologies and the leaders in service into it. The next map takes out what its `bring` says, the rest waits for a later map. So the half of the money that stays behind at the pass of the sample is there again on the coast.
 - **A second try** at a map begins with the same bag.
 - **Leaders:** those with the most experience come first. Four ship officers and four colony leaders find a place, whoever finds none waits in the bag. An officer comes without his ship. Nobody is there twice: who comes along is taken out of the offers and the finds of the new map. Who has died or was let go does not come any more.
-- **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. The endless levels behind the last field of a branch do not come along. The fields of research begin as in every new game: a race that chooses one technology of a field can still research the others.
+- **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`.
+- **Research goes on where it stood:** a field that was finished on the map before is finished on this one, too, as far as `max_cost` allows, and so are the endless levels behind the last field of a branch, each with its own price. Points for a field that is not finished do not come along.
+  With `"progress": "reset"` only the technologies come, and the fields begin as in every new game: a race that chooses one technology of a field can then still research the others.
 - **It is there before `at_start`,** so your effects, events and shares of the start (`of_start`) find it.
 - **The player reads it** on a page before the briefing.
 - **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.

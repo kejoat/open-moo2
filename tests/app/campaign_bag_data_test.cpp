@@ -15,6 +15,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "story_program.hpp"
@@ -82,6 +83,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
     for (const Language language : {Language::english, Language::german}) {
         const bool german = language == Language::german;
         CAPTURE(german);
+        const std::string leaders = render::utf8_to_font_text(german ? "Anführer: " : "leaders: ");
         const std::string_view page = german ? "Was mitkommt: " : "What comes along: ";
         const fs::path saves = test::unique_root("campaign-caravan") / "saves";
         fs::remove_all(saves);
@@ -110,7 +112,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
             package->texts.find("pass.briefing", german ? "de" : "en").substr(0, 20);  // its first words
         CHECK(told < p.read_all.find(briefing));
         CHECK(p.read_all.find("- 250 ") != std::string::npos);
-        CHECK(p.read_all.find(german ? "- 2 Anführer: " : "- 2 leaders: ") != std::string::npos);
+        CHECK(p.read_all.find("- 2 " + leaders) != std::string::npos);
         CHECK(money(p.session) == usual + 250);
         CHECK(employers(p.session, 20) == std::vector<int>{0, 0, 400});
         CHECK(employers(p.session, 7) == std::vector<int>{0, 0, 80});
@@ -129,7 +131,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         REQUIRE(p.session.campaign->run.station == "coast");
         INFO(p.read_all);
         CHECK(p.read_all.find("- 310 ") != std::string::npos);  // the other half was only left behind
-        CHECK(p.read_all.find(german ? "- 3 Anführer: " : "- 3 leaders: ") != std::string::npos);
+        CHECK(p.read_all.find("- 3 " + leaders) != std::string::npos);
         CHECK(p.read_all.find(german ? " Technologien\n" : " technologies\n") != std::string::npos);
         CHECK(p.session.campaign->along.technologies.size() > 100);
         CHECK(money(p.session) == usual + 310);
