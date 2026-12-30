@@ -94,7 +94,8 @@ std::string difficulty_word(const Session& session, int difficulty) {
     return data_word(session, kWords.at(k), std::format("{}", k + 1), std::format("{}", k + 1));
 }
 
-// "Recommended", or how many rules are others than the recommended ones.
+// "Recommended", or how many rules are others than the recommended ones of today. In a game of an older version the
+// player need not have changed any of them: the list has grown since, so the page does not say "changed".
 std::string rules_words(const Session& session) {
     const auto enabled = active_rule_options(session);
     std::vector<std::string> on{enabled.begin(), enabled.end()};
@@ -113,8 +114,8 @@ std::string rules_words(const Session& session) {
         return words(session, std::format("Own choice, {} on", on.size()),
                      std::format("Eigene Wahl, {} an", on.size()));
     }
-    return words(session, std::format("Recommended, {} changed", other.size()),
-                 std::format("Empfohlen, {} geändert", other.size()));
+    return words(session, std::format("Recommended, {} different", other.size()),
+                 std::format("Empfohlen, {} anders", other.size()));
 }
 
 std::string mods_words(const Session& session) {
