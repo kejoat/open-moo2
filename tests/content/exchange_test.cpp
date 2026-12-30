@@ -541,7 +541,8 @@ TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)"
     const openmoo2::InsteadOfFlush quick([](const fs::path&) { return true; });
     SECTION("the import was broken off") {
         int tried = 0;
-        for (int step = 0;; ++step) {
+        bool more = true;  // no return in here: Catch2 would never hear of the sections below
+        for (int step = 0; more; ++step) {
             for (const std::string name : {"ADDED.LBX", "FIRST.LBX", "SECOND.LBX"}) {
                 for (const bool empty : {true, false}) {
                     for (const bool journal : {true, false}) {
@@ -549,8 +550,8 @@ TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)"
                                   << ", journal " << journal);
                         w.begin();
                         if (!killed(step, [&w] { w.import("b"); })) {
-                            CHECK(tried > 50);
-                            return;
+                            more = false;
+                            continue;
                         }
                         const fs::path file = (fs::exists(w.stage() / name) ? w.stage() : w.data()) / name;
                         if (!fs::exists(w.stage() / c::kManifestName) || read(file) != kB.at(name)) {
@@ -572,6 +573,7 @@ TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)"
                 }
             }
         }
+        CHECK(tried > 50);
     }
     SECTION("nobody may read it: the earlier game is the one that is proven") {
         const openmoo2::InsteadOfWaiting never([] { return false; });
