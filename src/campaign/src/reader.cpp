@@ -241,6 +241,10 @@ constexpr What kBriefing{"\"briefing\"", "\"briefing\""};
 constexpr What kGuide{"\"guide\"", "\"guide\""};
 constexpr What kGame{"\"game\"", "\"game\""};
 constexpr What kMedals{"\"medals\"", "\"medals\""};
+constexpr What kBring{"\"bring\"", "\"bring\""};
+constexpr What kBringMoney{"\"money\" in \"bring\"", "\"money\" in \"bring\""};
+constexpr What kBringTechnologies{"\"technologies\" in \"bring\"", "\"technologies\" in \"bring\""};
+constexpr What kBringLeaders{"\"leaders\" in \"bring\"", "\"leaders\" in \"bring\""};
 constexpr What kPackage{"\"package\"", "\"package\""};
 constexpr What kPlayer{"\"player\"", "\"player\""};
 constexpr What kOwnRaceWords{"\"own_race\"", "\"own_race\""};
@@ -1784,12 +1788,47 @@ private:
         }
     }
 
+    // What comes along into the map (#2488); ships and what belongs to them wait for a later version.
+    void bring(const JsonValue& v, Bring& out) {
+        out.line = v.line;
+        later_members(v, kBring, {"ships", "designs", "race_picks", "relations"});
+        only(v, kBring, {"money", "technologies", "leaders", "ships", "designs", "race_picks", "relations"});
+        if (const JsonValue* m = v.find("money"); m != nullptr && object(*m, kBringMoney)) {
+            only(*m, kBringMoney, {"percent", "max", "at_least"});
+            Bring::Money& money = out.money.emplace();
+            constexpr int kAll = 100;
+            money.percent = whole_in(*m, "percent", kAll, kAll);
+            money.max = number_in(*m, "max", 0, kMaxNumber, money.max);
+            money.at_least = number_in(*m, "at_least", 0, kMaxNumber, money.at_least);
+            for (std::size_t i = 0; i < kLevels; ++i) {
+                const std::int64_t least = money.at_least.values[i], most = money.max.values[i];
+                if (least > most) {
+                    both(m->line, std::format("\"at_least\" ({}) is more than \"max\" ({})", least, most),
+                         std::format("\"at_least\" ({}) ist mehr als \"max\" ({})", least, most));
+                    break;
+                }
+            }
+        }
+        if (const JsonValue* m = v.find("technologies"); m != nullptr && object(*m, kBringTechnologies)) {
+            only(*m, kBringTechnologies, {"max_cost"});
+            Bring::Technologies& technologies = out.technologies.emplace();
+            if (const JsonValue* cost = m->find("max_cost")) {
+                technologies.max_cost = number(*cost, "max_cost", 0, kMaxNumber);
+            }
+        }
+        if (const JsonValue* m = v.find("leaders"); m != nullptr && object(*m, kBringLeaders)) {
+            only(*m, kBringLeaders, {"choose"});
+            Bring::Leaders& leaders = out.leaders.emplace();
+            if (const JsonValue* choose = m->find("choose")) {
+                leaders.choose = number(*choose, "choose", 0, kMaxLeader + 1);
+            }
+        }
+    }
+
     void map_station(const JsonValue& v, Map& map) {
         conditions_ = 0;
-        for (const std::string_view key : {"map_of", "bring"}) {
-            if (const JsonValue* m = v.find(key)) {
-                later(m->line, Said{std::format("\"{}\" of a map", key), std::format("\"{}\" einer Karte", key)});
-            }
+        if (const JsonValue* m = v.find("map_of")) {
+            later(m->line, {"\"map_of\" of a map", "\"map_of\" einer Karte"});
         }
         only(v, kMap, {"date",     "id",       "kind",   "map_of",        "title",   "at",       "galaxy",   "game",
                        "empires",  "others",   "places", "designs",       "bring",   "at_start", "briefing", "goals",
@@ -1811,6 +1850,9 @@ private:
         }
         places(v, map);
         designs(v, map);
+        if (const JsonValue* b = v.find("bring"); b != nullptr && object(*b, kBring)) {
+            bring(*b, map.bring);
+        }
         map.at_start = effects(v, "at_start");
         if (const JsonValue* b = v.find("briefing"); b != nullptr && object(*b, kBriefing)) {
             only(*b, kBriefing, {"scene", "pages"});

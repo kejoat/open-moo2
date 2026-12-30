@@ -1055,7 +1055,17 @@ MapEnd after_running_map(const Session& session) {
     const CampaignGame& game = *session.campaign;
     const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
     MapEnd out{.result = campaign::judge_map(game.run, game.station(), game.mission, game.state, turns)};
-    out.next = campaign::after_map(game.package->campaign, game.run, game.station(), game.state, out.result);
+    campaign::Bag bag;
+    if (session.save && campaign::fills_bag(game.package->campaign)) {
+        if (const auto state = save::to_turn_state(*session.save, "bag")) {
+            bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human);
+        } else {  // he keeps what he had: better than nothing
+            OPENMOO2_LOG_ERROR("app", "campaign: the map fills no bag: {}", state.error().message);
+            bag = game.run.bag;
+        }
+    }
+    out.next =
+        campaign::after_map(game.package->campaign, game.run, game.station(), game.state, out.result, std::move(bag));
     return out;
 }
 
@@ -1566,6 +1576,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
         !error.empty()) {
         return Unexpected<std::string>{std::move(error)};
     }
+    // Before anything the author has the map do: his events and his script find it there.
+    sim::MissionStep brought;
+    if (const campaign::Bring& bring = out->station().map.bring; !bring.nothing()) {
+        out->along = campaign::bring_along(*state, *new_game_rules(session), out->mission, out->state, out->run.bag,
+                                           bring, out->run.level, brought);
+    }
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
     } else {
@@ -1610,6 +1626,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                             script.machine_fault())};
         }
     }
+    first.journal.insert(first.journal.begin(), brought.journal.begin(), brought.journal.end());
+    first.game_changed = first.game_changed || brought.game_changed;
     if (first.game_changed || named) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
@@ -1772,6 +1790,9 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     if (const int shift = date_shift(session); shift != 0) {
         sidecar.campaign_map.push_back(campaign::date_line(campaign::kUsualDate + shift));
     }
+    for (std::string& line : campaign::bag_lines(campaign::kAlongWord, session.campaign->along)) {
+        sidecar.campaign_map.push_back(std::move(line));
+    }
     sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state);
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
@@ -1872,6 +1893,11 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(step.error());
     }
     out->guide_step = *step;
+    auto along = campaign::parse_along(sidecar.campaign_map);
+    if (!along) {
+        return damaged(along.error());
+    }
+    out->along = std::move(*along);
     out->script = campaign::parse_script(sidecar.campaign_map, **package);
     out->package = std::move(*package);
     out->run = std::move(*run);

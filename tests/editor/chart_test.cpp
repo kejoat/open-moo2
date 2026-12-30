@@ -583,3 +583,53 @@ TEST_CASE("chart: whether the player may stay on a won map, for all and for one 
     const auto did = work->change_chart("stay", [&](const ChartEdit& edit) { return edit.set_play_on(end, false); });
     CHECK_FALSE(did.fault.en.empty());
 }
+
+TEST_CASE("chart: what comes along into a map is switched on and off, limits by hand stay (#2488)", "[editor][chart]") {
+    const auto work = new_work();
+    REQUIRE(work->tell_story("s", Story::two_maps).fault.en.empty());
+    std::string second;
+    for (const ChartStation& s : work->chart().stations) {
+        second = s.kind == StationKind::map && s.behind_map ? s.id : second;
+    }
+    REQUIRE_FALSE(second.empty());
+    // Nothing comes before the first one.
+    CHECK(std::ranges::count_if(work->chart().stations, [](const ChartStation& s) {
+              return s.kind == StationKind::map && !s.behind_map;
+          }) == 1);
+    const std::string before = work->document().file_text("campaign.json");
+    const auto set = [&](bool all) {
+        return work->change_chart("along", [&](const ChartEdit& edit) { return edit.set_bring(second, all); });
+    };
+    CHECK_FALSE(work->chart().find(second)->brings);
+    CHECK(set(true).fault.en.empty());
+    CHECK(work->chart().find(second)->brings);
+    CHECK_FALSE(work->chart().find(second)->brings_part);
+    CHECK_FALSE(work->chart().find(second)->by_hand);  // the guide can go on with the map
+    const auto package = campaign::open_package(work->document().files());
+    REQUIRE(package.has_value());
+    const campaign::Bring& bring = (*package)->campaign.station(second)->map.bring;
+    CHECK((bring.money && bring.technologies && bring.leaders));
+    CHECK(campaign::fills_bag((*package)->campaign));
+    CHECK(set(false).fault.en.empty());
+    CHECK(work->document().file_text("campaign.json") == before);
+
+    // Written by hand: shown as it is, and another change leaves it alone.
+    CHECK(set(true).fault.en.empty());
+    campaign::PackageFiles files = work->document().files();
+    for (auto& [name, text] : files.files) {
+        if (const std::size_t at = text.find("\"money\": {}"); at != std::string::npos) {
+            text.replace(at, 11, "\"money\": { \"percent\": 50 }");
+        }
+    }
+    const auto document = Document::open(files);
+    REQUIRE(document.has_value());
+    const Chart chart = read_chart(*document);
+    CHECK(chart.find(second)->brings);
+    CHECK(chart.find(second)->brings_part);
+    // Not for a station that is no map.
+    const auto ending = std::ranges::find(work->chart().stations, StationKind::ending, &ChartStation::kind);
+    REQUIRE(ending != work->chart().stations.end());
+    const std::string end = ending->id;
+    CHECK_FALSE(
+        work->change_chart("along", [&](const ChartEdit& edit) { return edit.set_bring(end, true); }).fault.en.empty());
+}

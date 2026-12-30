@@ -35,7 +35,10 @@ constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
 constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
               kColonyQueue = 0x115, kColonyNotice = 0x123, kColonyBuildings = 0x136, kBuildings = 49;
 constexpr int kMood = 100;  // attitudes go from -100 to 100
-constexpr int kLeaderStatus = 0x39, kLeaderEmployer = 0x3A, kLeaderFree = 0xFF;
+constexpr int kLeaderKind = 0x23, kLeaderExperience = 0x24, kLeaderAssigned = 0x35, kLeaderTimer = 0x37,
+              kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
+constexpr int kLeaderFree = 0xFF, kLeaderOffered = 4, kLeaderWaitsAtStar = 5, kLastServing = 3;  // states
+constexpr int kPendingOffer = 0x5A1, kStarSpecial = 0x28;
 
 bool plays(const TurnState& game, int empire) {
     return empire >= 0 && empire < game.num_players && game.players.u8(empire, kEliminated) == 0;
@@ -102,6 +105,8 @@ public:
                 return create_colony(o);
             case CampaignOrderKind::give_leader:
                 return give_leader(o);
+            case CampaignOrderKind::bring_leader:
+                return bring_leader(o);
             case CampaignOrderKind::set_treaty:
             case CampaignOrderKind::declare_war:
             case CampaignOrderKind::lock_treaty:
@@ -346,6 +351,57 @@ private:
         }
         settle(o.who);
         return error;
+    }
+
+    // He waits nowhere any more: not as an offer, not at a star.
+    void free_leader(int leader) {
+        RecordTable& leaders = g_.leaders;
+        for (int p = 0; p < g_.num_players; ++p) {
+            if (g_.players.i8(p, kPendingOffer) == leader) {
+                g_.players.w8(p, kPendingOffer, 0xFF);
+            }
+        }
+        const int star = leaders.i16(leader, kLeaderAssigned);
+        if (leaders.u8(leader, kLeaderStatus) == kLeaderWaitsAtStar && star >= 0 && star < g_.num_stars) {
+            g_.stars.w8(star, kStarSpecial, 0);  // he was the find there
+        }
+        leaders.w8(leader, kLeaderStatus, kLeaderFree);
+        leaders.w8(leader, kLeaderEmployer, 0xFF);
+        leaders.w16(leader, kLeaderAssigned, 0xFFFF);
+        leaders.w8(leader, kLeaderTimer, 0);
+    }
+
+    // A leader from the map before is there only once, wherever this map would have offered him (#2488). An offer to
+    // the same empire makes room for him; somebody who serves it already does not.
+    std::string bring_leader(const CampaignOrder& o) {
+        const RecordTable& leaders = g_.leaders;
+        const int kind = leaders.u8(o.number, kLeaderKind);
+        std::vector<int> offers;
+        int serving = 0;
+        for (int l = 0; l < leaders.count(); ++l) {
+            if (l == o.number || leaders.i8(l, kLeaderEmployer) != o.who || leaders.u8(l, kLeaderKind) != kind) {
+                continue;
+            }
+            const int status = leaders.u8(l, kLeaderStatus);
+            if (status == kLeaderOffered) {
+                offers.push_back(l);
+            } else if (status <= kLastServing) {
+                ++serving;
+            }
+        }
+        const int places = r_.leaders.max_per_kind;
+        if (serving >= places) {
+            return std::format("empire {} has {} of {} leaders of this kind: no place for leader {}", o.who, serving,
+                               places, o.number);
+        }
+        while (!offers.empty() && serving + static_cast<int>(offers.size()) >= places) {
+            free_leader(offers.back());
+            offers.pop_back();
+        }
+        free_leader(o.number);
+        const std::int64_t most = std::max(r_.leaders.max_experience, 0);
+        g_.leaders.w16(o.number, kLeaderExperience, std::clamp<std::int64_t>(o.amount, 0, most));
+        return give_leader(o);
     }
 
     // The planet at place `orbit` of the star, -1 none.
@@ -614,7 +670,8 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             }
             return o.number >= 0 && o.number < kTechnologies ? std::string{}
                                                              : std::format("there is no technology {}", o.number);
-        case CampaignOrderKind::give_leader: {
+        case CampaignOrderKind::give_leader:
+        case CampaignOrderKind::bring_leader: {
             if (!plays(game, o.who)) {
                 return std::format("empire {} is not in the game", o.who);
             }
@@ -624,7 +681,10 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             // Free is who is with nobody and waits nowhere: not dead, not stranded at a star, not about to offer.
             const int status = game.leaders.u8(o.number, kLeaderStatus);
             const int employer = game.leaders.i8(o.number, kLeaderEmployer);
-            return status == kLeaderFree && employer == -1
+            // Who comes along is also taken from an offer or from the star where he waits.
+            const bool waits = o.kind == CampaignOrderKind::bring_leader &&
+                               (status == kLeaderFree || status == kLeaderOffered || status == kLeaderWaitsAtStar);
+            return waits || (status == kLeaderFree && employer == -1)
                        ? std::string{}
                        : std::format("leader {} is not free (state {}, empire {})", o.number, status, employer);
         }
@@ -662,11 +722,11 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 21> kNames{
+    static constexpr std::array<std::string_view, 22> kNames{
         "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",     "add",
         "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",
         "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty",
-        "change_relation", "remove_ships",  "give_leader"};
+        "change_relation", "remove_ships",  "give_leader",   "bring_leader"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 2 (#2103), step 3 (#1937) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994), step 2 (#2103), step 3 (#1937), step 4 (#2101), step 6 (#1814) and the first half of step 5 (#2488).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -30,7 +30,8 @@ In short:
 | Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
 | Rooms: scenes, the steps `game_scene`, `game_video`, `scene`, the effect `scene` | built (step 3, #1937) |
 | Answers in a talk, a talk before the briefing, the date of a map, `after`, `asked_for`, playing on | built (step 4, #2101) |
-| The steps `picture` and `video` of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
+| Money, technologies and leaders come along into the next map (`bring`) | built (first half of step 5, #2488) |
+| The steps `picture` and `video` of a sequence, `map_of`, ships and designs in `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
 | Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
@@ -63,7 +64,8 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 | rooms of the game in which somebody speaks | built (#1937) | 3 |
 | a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | built (#2101) | 4 |
 | a date of its own for each map; playing on after the last required goal | built (#2101) | 4 |
-| money, ships, leaders, technologies come along, with limits | refused | 5 |
+| money, leaders, technologies come along, with limits | built (#2488) | 5 |
+| ships come along; the player chooses | refused | 5 |
 | goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | built (#1814) | 6 |
 | raids of a fixed size, a closed road for a fixed time, fleets that attack a named star or only stand there | nothing | 9 |
 | a star with a certain planet, find or guard near another star | seed and names only | 10 |
@@ -195,7 +197,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 2 (built, #2103) | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 (built, #1937) | Rooms: somebody speaks (4) | M | 1 |
 | 4 (built, #2101) | Answers, dates, playing on (new) | M | 3 |
-| 5 | What comes along (7) | M | 1 |
+| 5 (first half built, #2488) | What comes along (7) | M | 1 |
 | 6 (built, #1814) | The map counts (6) | M | - |
 | 7 | Goals window, tracker, recap (2) | M | 4 |
 | 8 | One file, and the list that shows it (8, #465) | M | - |
@@ -329,7 +331,9 @@ of the map and an order knows only the game; and the player may put a question o
 - **Tests:** a map played twice with the same answers gives the same bytes, also through a save in front of a question and in the replay; every answer once; an ordinary game gives the
   same bytes and draws as before; Classic knows none of it.
 
-### Step 5. What comes along
+### Step 5. What comes along (money, technologies and leaders built, #2488)
+
+How the first half came out stands in [`campaign.md`](campaign.md) section 26, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. Still to be built: ships with their designs and crews, `at_least` for them, the page on which the player chooses.
 
 - **Player:** a page before the briefing: what comes along, and where the author lets him choose, a list to mark ships and leaders. **Author:** `bring` of the next map as in
   `campaign.md` section 6, plus `"group"` for the ships that come, so goals can ask for them.

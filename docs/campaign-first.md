@@ -388,7 +388,7 @@ into its detailed [log](logging.md), which you get with `--log-file campaign.log
 ## Next
 
 - What the player may choose at the start, other ways for other races, a story in which he decides and which has several endings: [`campaign-start-guide.md`](campaign-start-guide.md).
-- The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (pictures of your own, what comes along to the next map).
+- The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (pictures of your own, ships that come along to the next map).
   An editor that knows JSON Schema helps while you type: write `"$schema": "campaign.schema.json"` at the top and put
   [this file](design/campaign-format/campaign.schema.json) beside yours.
 - When goals and events are not enough, a script can calculate: [`modding/scripts.md`](modding/scripts.md).

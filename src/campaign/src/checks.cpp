@@ -62,6 +62,7 @@ public:
         }
         if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
             chart();
+            bring_from_nowhere();
         }
         if (std::ranges::all_of(problems_, &Problem::warning)) {
             // Strict for a save, too (#1410): these parts are as old as their checks, so no older save can hold them.
@@ -754,6 +755,38 @@ private:
             if (mark[i] == 0) {
                 station_ = c_.stations[i].id;
                 problem(c_.stations[i].line, Fault::never_reached, {c_.stations[i].id}, true);
+            }
+        }
+        station_.clear();
+    }
+
+    // Something is to come along into a map that no way from another map leads to. Only a warning: the lower bound of
+    // the money gives something there all the same.
+    void bring_from_nowhere() {
+        std::set<std::string_view> behind;  // the stations behind a map
+        std::vector<const Station*> open;
+        const auto follow = [&](const Station& from) {
+            for (const Way& way : ways_of(from)) {
+                const Station* const next = c_.station(way.to);
+                if (next != nullptr && behind.insert(next->id).second) {
+                    open.push_back(next);
+                }
+            }
+        };
+        for (const Station& s : c_.stations) {
+            if (s.kind == StationKind::map) {
+                follow(s);
+            }
+        }
+        while (!open.empty()) {
+            const Station& s = *open.back();
+            open.pop_back();
+            follow(s);
+        }
+        for (const Station& s : c_.stations) {
+            if (!s.map.bring.nothing() && !behind.contains(s.id)) {
+                station_ = s.id;
+                problem(s.map.bring.line, Fault::nothing_to_bring, {}, true);
             }
         }
         station_.clear();

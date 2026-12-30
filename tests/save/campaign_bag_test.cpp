@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What comes along into the next map of a campaign (#2488), with the rules of the game on a new game from made-up
+// names: money, technologies and leaders at every limit, nobody twice, and what stays in the bag.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "../new_game_input.hpp"
+#include "openmoo2/campaign/bag.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+using campaign::Bag;
+using campaign::Bring;
+using campaign::Level;
+using campaign::same_number;
+
+namespace {
+
+constexpr int kTreasury = 0x32, kTech = 0x117, kPendingOffer = 0x5A1;
+constexpr int kKind = 0x23, kExperience = 0x24, kAssigned = 0x35, kStatus = 0x39, kEmployer = 0x3A;
+constexpr int kOffered = 4, kWaitsAtStar = 5, kFree = 0xFF, kDead = 0xFE, kStarSpecial = 0x28;
+
+const sim::TurnRules& all_rules() {
+    static const sim::TurnRules r = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto rules = sim::TurnRules::from_rule_file(*file);
+        REQUIRE(rules.has_value());
+        return *rules;
+    }();
+    return r;
+}
+
+// The start of a map: a new game of three empires, the human is empire 0. Nobody has a leader, all of them are free.
+struct NewMap {
+    std::unique_ptr<sim::TurnState> game;
+    sim::Mission mission{};
+    sim::MissionState state{};
+    sim::MissionStep step{};
+
+    NewMap() {
+        sim::NewGameSettings s;
+        s.players = 3;
+        s.tech_level = 1;
+        auto built = save::build_new_game_save(test::make_input(s, 1207, test::plain_picks()), "bag");
+        REQUIRE(built.has_value());
+        auto read = save::to_turn_state(*built, "bag");
+        REQUIRE(read.has_value());
+        game = std::make_unique<sim::TurnState>(std::move(*read));
+        game->hull_names = {"H0", "H1", "H2", "H3", "H4", "H5"};
+        for (int l = 0; l < game->leaders.count(); ++l) {
+            put(l, kFree, -1);
+        }
+        for (int p = 0; p < game->num_players; ++p) {
+            game->players.w8(p, kPendingOffer, 0xFF);
+        }
+    }
+    void put(int leader, int status, int employer) {
+        game->leaders.w8(leader, kStatus, status);
+        game->leaders.w8(leader, kEmployer, employer);
+    }
+    [[nodiscard]] std::int64_t money() const { return static_cast<std::int32_t>(game->players.u32(0, kTreasury)); }
+    [[nodiscard]] bool knows(int technology) const { return game->players.u8(0, kTech + technology) == 3; }
+    // Those who serve the empire.
+    [[nodiscard]] std::vector<int> serving(int empire = 0) const {
+        std::vector<int> out;
+        for (int l = 0; l < game->leaders.count(); ++l) {
+            if (game->leaders.i8(l, kEmployer) == empire && game->leaders.u8(l, kStatus) <= 3) {
+                out.push_back(l);
+            }
+        }
+        return out;
+    }
+    Bag bring(const Bag& bag, const Bring& what, Level level = Level::normal) {
+        return campaign::bring_along(*game, all_rules(), mission, state, bag, what, level, step);
+    }
+};
+
+Bring money(int percent, std::int64_t max = campaign::kMaxNumber, std::int64_t at_least = 0) {
+    Bring out;
+    out.money = {.percent = percent, .max = same_number(max), .at_least = same_number(at_least)};
+    return out;
+}
+Bring technologies(std::optional<std::int64_t> max_cost) {
+    Bring out;
+    out.technologies.emplace();
+    if (max_cost) {
+        out.technologies->max_cost = same_number(*max_cost);
+    }
+    return out;
+}
+Bring leaders(std::optional<std::int64_t> choose) {
+    Bring out;
+    out.leaders.emplace();
+    if (choose) {
+        out.leaders->choose = same_number(*choose);
+    }
+    return out;
+}
+std::vector<int> numbers(const Bag& bag) {
+    std::vector<int> out;
+    std::ranges::transform(bag.leaders, std::back_inserter(out), &campaign::BagLeader::number);
+    return out;
+}
+
+// Technologies the new game does not give, one for each price, the cheapest first.
+struct Priced {
+    int technology = 0;
+    std::int64_t cost = 0;
+};
+std::vector<Priced> priced(const NewMap& map) {
+    std::vector<Priced> out;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        const auto cost = campaign::technology_cost(all_rules().research, t);
+        const bool level = all_rules().research.app_field[static_cast<std::size_t>(t)] >= sim::kFirstRepeatField;
+        if (cost && !level && !map.knows(t) && std::ranges::find(out, *cost, &Priced::cost) == out.end()) {
+            out.push_back({t, *cost});
+        }
+    }
+    std::ranges::sort(out, {}, &Priced::cost);
+    REQUIRE(out.size() > 5);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("campaign bag: money comes along in its limits and is never below 0 (#2488)", "[save][campaign][bag]") {
+    struct Case {
+        std::int64_t in_bag;
+        Bring what;
+        std::int64_t comes;
+    };
+    const std::vector<Case> cases{
+        {1000, money(100), 1000},
+        {1000, money(50), 500},
+        {1000, money(0), 0},
+        {1001, money(50), 500},
+        {1000, money(100, 999), 999},
+        {1000, money(100, 1000), 1000},
+        {1000, money(100, 1001), 1000},
+        {1000, money(100, 0), 0},
+        {1000, money(50, 5000, 499), 500},
+        {1000, money(50, 5000, 500), 500},
+        {1000, money(50, 5000, 501), 501},
+        {0, money(100), 0},
+        {0, money(100, 5000, 100), 100},
+        {1000, Bring{}, 0},
+        {sim::kMissionMoneyMax, money(100), sim::kMissionMoneyMax},
+    };
+    for (const Case& c : cases) {
+        NewMap map;
+        const std::int64_t before = map.money();
+        const Bag along = map.bring({.money = c.in_bag}, c.what);
+        CAPTURE(c.in_bag, c.comes);
+        CHECK(along.money == c.comes);
+        // In addition to what every new game gives.
+        CHECK(map.money() == std::min(before + c.comes, sim::kMissionMoneyMax));
+        CHECK(map.step.game_changed == (c.comes > 0));
+        // What stays behind waits for a later map, and what is in the treasury at the end comes to it.
+        map.game->players.w32(0, kTreasury, 70);
+        const Bag after = campaign::bag_after({.money = c.in_bag}, along, *map.game, 0);
+        CHECK(after.money == std::min(std::max<std::int64_t>(c.in_bag - c.comes, 0) + 70, sim::kMissionMoneyMax));
+    }
+    // Debts are no money, neither at the end of a map nor in the bag.
+    NewMap map;
+    map.game->players.w32(0, kTreasury, -500);
+    CHECK(campaign::bag_after({}, {}, *map.game, 0).money == 0);
+    CHECK(campaign::bag_after({.money = 40}, {}, *map.game, 0).money == 40);
+    // Each level has its own limits.
+    Bring by_level = money(100);
+    by_level.money->max = {{300, 200, 100}};
+    CHECK(NewMap{}.bring({.money = 900}, by_level, Level::easy).money == 300);
+    CHECK(NewMap{}.bring({.money = 900}, by_level, Level::hard).money == 100);
+}
+
+TEST_CASE("campaign bag: technologies come along up to their cost (#2488)", "[save][campaign][bag]") {
+    const std::vector<Priced> wanted = priced(NewMap{});
+    Bag bag;
+    for (const Priced& p : wanted) {
+        bag.technologies.push_back(p.technology);
+    }
+    std::ranges::sort(bag.technologies);
+    const auto up_to = [&](std::int64_t limit) {
+        std::vector<int> out;
+        for (const Priced& p : wanted) {
+            if (p.cost <= limit) {
+                out.push_back(p.technology);
+            }
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    const std::int64_t third = wanted[2].cost;
+    for (const std::int64_t limit : {std::int64_t{0}, third - 1, third, third + 1, wanted.back().cost}) {
+        CAPTURE(limit);
+        NewMap map;
+        const std::uint32_t draws = map.game->rng.seed();
+        const Bag along = map.bring(bag, technologies(limit));
+        CHECK(along.technologies == up_to(limit));
+        CHECK(std::ranges::all_of(along.technologies, [&](int t) { return map.knows(t); }));
+        CHECK(std::ranges::none_of(wanted, [&](const Priced& p) { return p.cost > limit && map.knows(p.technology); }));
+        CHECK(map.step.journal.size() == along.technologies.size());
+        CHECK(map.game->rng.seed() == draws);  // the game's own random stream does not notice
+        CHECK(sim::run_turn(*map.game, all_rules()).ok);
+        // Nothing of the bag is lost, and what the map has taught is in it, too.
+        const std::vector<int> after = campaign::bag_after(bag, along, *map.game, 0).technologies;
+        CHECK(std::ranges::includes(after, bag.technologies));
+        CHECK(after.size() > bag.technologies.size());
+        CHECK(std::ranges::is_sorted(after));
+        CHECK(std::ranges::adjacent_find(after) == after.end());
+    }
+    CHECK(NewMap{}.bring(bag, technologies(std::nullopt)).technologies == bag.technologies);
+    CHECK(NewMap{}.bring(bag, money(100)).technologies.empty());
+}
+
+TEST_CASE("campaign bag: what nobody can research has no cost and comes only without a limit (#2488)",
+          "[save][campaign][bag]") {
+    const sim::ResearchRules& research = all_rules().research;
+    int foreign = 0;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        if (research.app_field[static_cast<std::size_t>(t)] == sim::kUnreachableField) {
+            foreign = t;
+        }
+    }
+    REQUIRE(foreign > 0);
+    CHECK_FALSE(campaign::technology_cost(research, foreign));
+    CHECK_FALSE(campaign::technology_cost(research, -1));
+    CHECK_FALSE(campaign::technology_cost(research, sim::kResearchApps));
+    const Bag bag{.technologies = {foreign}};
+    CHECK(NewMap{}.bring(bag, technologies(campaign::kMaxNumber)).technologies.empty());
+    CHECK(NewMap{}.bring(bag, technologies(std::nullopt)).technologies == bag.technologies);
+    // The endless levels behind the last field of a branch are no technologies: only a made-up file has one.
+    Bag levels;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        if (research.app_field[static_cast<std::size_t>(t)] >= sim::kFirstRepeatField) {
+            levels.technologies.push_back(t);
+        }
+    }
+    CHECK(NewMap{}.bring(levels, technologies(std::nullopt)).technologies.empty());
+}
+
+TEST_CASE("campaign bag: leaders come along with their experience, the most experienced first (#2488)",
+          "[save][campaign][bag]") {
+    const Bag bag{.leaders = {{3, 10}, {7, 400}, {9, 400}, {12, 90}}};
+    struct Case {
+        std::optional<std::int64_t> choose;
+        std::vector<int> come;
+    };
+    for (const Case& c : {Case{0, {}}, Case{1, {7}}, Case{2, {7, 9}}, Case{3, {7, 9, 12}}, Case{4, {3, 7, 9, 12}},
+                          Case{5, {3, 7, 9, 12}}, Case{std::nullopt, {3, 7, 9, 12}}}) {
+        CAPTURE(c.choose.value_or(-1));
+        NewMap map;
+        const Bag along = map.bring(bag, leaders(c.choose));
+        CHECK(numbers(along) == c.come);
+        CHECK(map.serving() == c.come);
+        for (const campaign::BagLeader& l : along.leaders) {
+            CHECK(map.game->leaders.u16(l.number, kExperience) == l.experience);
+        }
+        // Who was left behind is still in the bag at the end, who came along as he is then; each once.
+        for (const int l : c.come) {
+            map.game->leaders.w16(l, kExperience, 500);
+        }
+        const Bag after = campaign::bag_after(bag, along, *map.game, 0);
+        CHECK(numbers(after) == numbers(bag));
+        for (const campaign::BagLeader& l : after.leaders) {
+            const bool came = std::ranges::find(c.come, l.number) != c.come.end();
+            const auto before = std::ranges::find(bag.leaders, l.number, &campaign::BagLeader::number);
+            CHECK(l.experience == (came ? 500 : before->experience));
+        }
+    }
+    // Above what a leader can have: only a made-up file says so.
+    NewMap map;
+    CHECK(numbers(map.bring({.leaders = {{5, 30'000}}}, leaders(1))) == std::vector<int>{5});
+    CHECK(map.game->leaders.u16(5, kExperience) == all_rules().leaders.max_experience);
+}
+
+TEST_CASE("campaign bag: no leader is there twice, wherever the new map would have offered him (#2488)",
+          "[save][campaign][bag]") {
+    const Bag bag{.leaders = {{4, 77}}};
+    const auto alone = [](const NewMap& map) {
+        CHECK(map.serving() == std::vector<int>{4});
+        CHECK(map.game->leaders.u8(4, kStatus) == 0);
+        CHECK(map.game->leaders.i16(4, kAssigned) == -1);
+        for (int p = 0; p < map.game->num_players; ++p) {
+            CHECK(map.game->players.i8(p, kPendingOffer) != 4);
+            CHECK((p == 0 || map.serving(p).empty()));
+        }
+    };
+    for (const int empire : {0, 1, 2}) {  // in the list of an empire, or on his way there
+        CAPTURE(empire);
+        NewMap offered, on_his_way;
+        offered.put(4, kOffered, empire);
+        on_his_way.put(4, kFree, empire);
+        on_his_way.game->players.w8(empire, kPendingOffer, 4);
+        for (NewMap* map : {&offered, &on_his_way}) {
+            CHECK(numbers(map->bring(bag, leaders(1))) == std::vector<int>{4});
+            alone(*map);
+        }
+    }
+    for (const int kind : {0, 1}) {  // as the find at a star
+        CAPTURE(kind);
+        NewMap map;
+        constexpr int kStar = 5;
+        map.put(4, kWaitsAtStar, 0xFF);
+        map.game->leaders.w8(4, kKind, kind);
+        map.game->leaders.w16(4, kAssigned, kStar);
+        map.game->stars.w8(kStar, kStarSpecial, 8);
+        CHECK(numbers(map.bring(bag, leaders(1))) == std::vector<int>{4});
+        alone(map);
+        CHECK(map.game->stars.u8(kStar, kStarSpecial) == 0);  // and nobody looks for him there
+    }
+    // Whom another empire has already does not come, and is not lost.
+    NewMap taken;
+    taken.put(4, 0, 1);
+    const Bag along = taken.bring(bag, leaders(1));
+    CHECK(along.empty());
+    CHECK(taken.serving(1) == std::vector<int>{4});
+    CHECK_FALSE(taken.step.game_changed);
+    CHECK(numbers(campaign::bag_after(bag, along, *taken.game, 0)) == std::vector<int>{4});
+}
+
+TEST_CASE("campaign bag: only as many leaders come as there are places, offers make room (#2488)",
+          "[save][campaign][bag]") {
+    const int places = all_rules().leaders.max_per_kind;
+    REQUIRE(places == 4);
+    const Bag bag{.leaders = {{1, 600}, {2, 500}, {3, 400}, {4, 300}, {5, 200}, {6, 100}}};
+    NewMap map;
+    map.game->leaders.w8(6, kKind, 1);  // the only one of his kind
+    for (const int waiting : {20, 21, 22}) {
+        map.put(waiting, kOffered, 0);
+    }
+    const Bag along = map.bring(bag, leaders(std::nullopt));
+    CHECK(numbers(along) == std::vector<int>{1, 2, 3, 4, 6});
+    CHECK(map.serving() == std::vector<int>{1, 2, 3, 4, 6});
+    for (const int waiting : {20, 21, 22}) {  // nobody pays for one who has no place
+        CHECK(map.game->leaders.u8(waiting, kStatus) == kFree);
+        CHECK(map.game->leaders.i8(waiting, kEmployer) == -1);
+    }
+    CHECK(numbers(campaign::bag_after(bag, along, *map.game, 0)) == std::vector<int>{1, 2, 3, 4, 5, 6});
+    CHECK(sim::run_turn(*map.game, all_rules()).ok);
+}
+
+TEST_CASE("campaign bag: who dies or is let go is gone, who is hired anew counts as he is (#2488)",
+          "[save][campaign][bag]") {
+    const Bag bag{.leaders = {{1, 600}, {2, 500}, {3, 400}, {8, 90}}};
+    NewMap map;
+    const Bag along = map.bring(bag, leaders(3));
+    REQUIRE(numbers(along) == std::vector<int>{1, 2, 3});
+    map.put(1, kDead, 0);
+    map.put(2, kFree, -1);  // let go
+    map.put(8, 0, 0);       // stayed behind, and serves again
+    map.game->leaders.w16(8, kExperience, 5);
+    map.put(9, 1, 0);   // hired on this map
+    map.put(10, 0, 1);  // somebody else's
+    map.put(11, kOffered, 0);
+    CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders ==
+          std::vector<campaign::BagLeader>{{3, 400}, {8, 5}, {9, 0}});
+}

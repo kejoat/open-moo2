@@ -41,6 +41,7 @@ enum class Fault : std::uint8_t {
     true_at_once,          // goal or failure; "not" of something that is counted from the start of the map on
     start_is_enough,       // goal or failure; it asks for no more than there was at the start
     never_again,           // goal; required, and after the first loss nothing ends the map
+    nothing_to_bring,      // -; "bring" of a map that no other one comes before
     // somebody speaks
     scene_never_shown,     // scene
     speaker_between_maps,  // empire, scene; a sequence shows the scene, and no map is there

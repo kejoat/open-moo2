@@ -1052,6 +1052,12 @@ Transition ChartScreen::press(int id) {
                   say({"staying after the victory", "Bleiben nach dem Sieg"}),
                   [&](const ChartEdit& edit) { return edit.set_play_on(map != nullptr ? station : "", !now); }),
               false);
+    } else if (id == kMapBring) {
+        const ChartStation* const map = chosen();
+        const bool now = map != nullptr && map->brings;
+        after(desk.change_chart(say({"what comes along", "was mitkommt"}),
+                                [&](const ChartEdit& edit) { return edit.set_bring(station, !now); }),
+              false);
     } else if (id >= kMapPage && id < kMapPage + static_cast<int>(kMapPages)) {
         return open_map(static_cast<EditorPage>(static_cast<int>(EditorPage::who) + id - kMapPage));
     } else if (id >= kWay && id < kWay + 20) {
@@ -1725,6 +1731,15 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
               "reached. The map follows the campaign until you press here.",
               "Ob der Spieler nach dem Sieg auf dieser Karte bleiben darf, solange ein Ziel offen ist, das nicht sein "
               "muss. Die Karte hält es wie die Kampagne, bis du hier drückst."}},
+        Help{
+            kMapBring,
+            kMapBring,
+            {"What comes along", "Was mitkommt"},
+            {"The money, the technologies and the leaders the player has at the end of a map come along into this one. "
+             "What he does not get here waits for a later map. Limits can be written into the file by hand.",
+             "Das Geld, die Technologien und die Anführer, die der Spieler am Ende einer Karte hat, kommen in diese "
+             "mit. Was er hier nicht bekommt, wartet auf eine spätere Karte. Grenzen kannst du in die Datei "
+             "schreiben."}},
         Help{kRemoveTask,
              kRemoveTask,
              {"Remove a station", "Eine Station entfernen"},

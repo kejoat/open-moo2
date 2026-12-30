@@ -4,7 +4,7 @@
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); for maps into which money, technologies and leaders come along (section 13): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
@@ -381,3 +381,33 @@ Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](de
 | `race_pick`, `closed` | the table of section 3 |
 
 Races, technologies, buildings, leaders and parts of ships: `openmoo2-tool campaign numbers` lists the kinds, `openmoo2-tool campaign numbers race` the numbers of one kind with their names.
+
+## 13. What comes along into the next map
+
+Nothing, as long as you say nothing: every map begins like a new game. `bring` in a map says what comes along **into** it. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) has three maps in a row.
+
+```json
+"bring": {
+  "money": { "percent": 50, "max": { "easy": 400, "normal": 300, "hard": 200 }, "at_least": 50 },
+  "technologies": { "max_cost": 400 },
+  "leaders": { "choose": 2 }
+}
+```
+
+| What | Fields, all may be left out | What comes |
+|---|---|---|
+| `money` | `percent` (0 to 100, else 100), `max`, `at_least` | so much of the money, but not more than `max` and not less than `at_least`, even when nothing is left. It comes on top of what every new game gives |
+| `technologies` | `max_cost` | those whose research costs at most so many points; without it all |
+| `leaders` | `choose` (0 to 67) | so many, with their experience and so with their level; without it all who find a place |
+
+An empty `{}` behind a name means: all of it. A name that is not there: nothing of it.
+
+- **The bag:** every map that ends puts the money, the known technologies and the leaders in service into it. The next map takes out what its `bring` says, the rest waits for a later map. So the half of the money that stays behind at the pass of the sample is there again on the coast.
+- **A second try** at a map begins with the same bag.
+- **Leaders:** those with the most experience come first. Four ship officers and four colony leaders find a place, whoever finds none waits in the bag. An officer comes without his ship. Nobody is there twice: who comes along is taken out of the offers and the finds of the new map. Who has died or was let go does not come any more.
+- **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. The endless levels behind the last field of a branch do not come along. The fields of research begin as in every new game: a race that chooses one technology of a field can still research the others.
+- **It is there before `at_start`,** so your effects, events and shares of the start (`of_start`) find it.
+- **The player reads it** on a page before the briefing.
+- **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.
+
+The check warns when no map comes before the one with `bring`. `ships`, `designs`, `race_picks` and `relations` belong to the format, but this version of the game cannot play them yet and says so.

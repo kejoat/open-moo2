@@ -1,0 +1,12 @@
+{
+  "title": "Die Karawane",
+  "summary": "Drei Karten hintereinander. Was du sparst und lernst und wen du anwirbst, kommt mit: erst ein Teil davon, dann alles.",
+  "well.title": "Der Brunnen",
+  "well.briefing": "Fülle die Truhen der Karawane, {ruler}.\n\nWas du unterwegs lernst, ist so viel wert wie Geld. Die nächste Straße ist lang.",
+  "pass.title": "Der Pass",
+  "pass.briefing": "Der Pass ist eng: Die Hälfte des Geldes bleibt zurück, und nur zwei Gefährten können mit.\n\nHalte drei Sternsysteme, damit die Karawane rasten kann.",
+  "coast.title": "Die Küste",
+  "coast.briefing": "Die anderen haben dich eingeholt, und nichts ging verloren.\n\nHinter fünf weiteren Sternsystemen liegt das Meer.",
+  "sea.title": "Das Meer",
+  "sea.text": "Die Karawane legt ihre Last ab. Von jetzt an tragen andere sie weiter, auf Schiffen."
+}
