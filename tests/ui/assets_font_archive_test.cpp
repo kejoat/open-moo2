@@ -7,6 +7,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "openmoo2/formats/font.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/help_window.hpp"
 
 using namespace openmoo2;
 
@@ -128,6 +130,81 @@ TEST_CASE("assets: Classic keeps every picture of the original's fonts (#2149, n
         }
         CHECK(pictures > 800);
         CHECK(other == 0);
+    }
+}
+
+// Two words of a Spanish help file have a code that the original draws nothing for (#2447). The words here are made up.
+TEST_CASE("assets: the help shows no sign of ours for a code of the data", "[ui][assets][help]") {
+    constexpr std::size_t kRecord = 1403, kText = 103;
+    formats::Bytes table(4 + kRecord, 0);
+    const auto put = [&table](std::size_t at, std::string_view words) {
+        std::ranges::copy(words, table.begin() + static_cast<std::ptrdiff_t>(4 + at));
+    };
+    put(0, "ti\xA4tle");
+    put(kText, "one\xA4two $ {");
+    const auto dir = folder_with("help-codes", {"ESTRSPAN.LBX"});
+    const auto archive = test::make_lbx({table});
+    std::ofstream(dir / "SPA_HELP.LBX", std::ios::binary)
+        .write(reinterpret_cast<const char*>(archive.data()), static_cast<std::streamsize>(archive.size()));
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        content::DataFiles files(dir);
+        ui::Assets assets(files, classic);
+        const auto record = assets.help_record(0);
+        REQUIRE(record);
+        CHECK(record->title == (classic ? "ti\xA4tle" : "title"));
+        CHECK(record->text == (classic ? "one\xA4two $ {" : "onetwo $ {"));  // the letters of the data stay
+        const auto pages = ui::load_help_pages(assets, 0);
+        REQUIRE(pages);
+        CHECK(pages->front().text == record->text);
+        CHECK(pages->front().title == record->title);
+    }
+}
+
+TEST_CASE(
+    "assets: the help of every language shows nothing where the original draws nothing (#2447, needs MOO2_LBX_DIR)",
+    "[ui][native][assets][help][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    std::set<std::string> seen;
+    for (const DataLanguage language : {DataLanguage::english, DataLanguage::german, DataLanguage::french,
+                                        DataLanguage::spanish, DataLanguage::italian}) {
+        content::DataFiles files(content::from_utf8(dir));
+        files.choose_language(language);
+        ui::Assets remake(files, false);
+        const std::string archive = remake.font_archive_name();
+        if (!seen.insert(archive).second) {
+            continue;  // the data do not have this language
+        }
+        INFO(archive);
+        const auto bytes = files.entry(archive, 0);
+        REQUIRE(bytes);
+        const auto file = formats::parse_font_file(*bytes, archive);
+        REQUIRE(file);
+        const auto original = render::make_font_set(*file, archive);
+        REQUIRE(original);
+        const auto shown = remake.fonts();
+        REQUIRE(shown);
+        constexpr std::size_t kTextFont = 2, kTitleFont = 4;
+        // The codes of a text that have a picture in the Remake only.
+        const auto added = [&](const std::string& text, std::size_t face) {
+            return std::ranges::count_if(text, [&](char c) {
+                const auto code = static_cast<std::uint8_t>(c);
+                return code >= 0x20 && original->faces[face].advance[code] == 0 &&
+                       (*shown)->faces[face].advance[code] != 0;
+            });
+        };
+        const std::size_t records = ui::help_record_count(remake);
+        CHECK(records > 600);
+        for (std::size_t r = 0; r < records; ++r) {
+            const auto record = remake.help_record(r);
+            REQUIRE(record);
+            INFO("record " << r);
+            CHECK(added(record->title, kTitleFont) == 0);
+            CHECK(added(record->text, kTextFont) == 0);
+        }
     }
 }
 

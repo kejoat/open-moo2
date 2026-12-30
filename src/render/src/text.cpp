@@ -370,6 +370,11 @@ void use_data_letters(DataLanguage language) noexcept {
     data_letters = language;
 }
 
+std::string without_own_codes(std::string text) {
+    std::erase_if(text, [](char c) { return own_sign_of(static_cast<std::uint8_t>(c)) != '\0'; });
+    return text;
+}
+
 void use_own_signs(bool on) noexcept {
     own_signs = on;
 }

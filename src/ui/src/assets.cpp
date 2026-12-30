@@ -355,8 +355,8 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
     }
     HelpRecord out;
     out.data_title = help_field(*raw, 0, kHelpTitleLength);
-    out.title = shown_text(out.data_title);
-    out.text = shown_text(help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset));
+    out.title = shown_help(out.data_title);
+    out.text = shown_help(help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset));
     if (auto own = own_help(record)) {
         out.text = std::move(*own);
     }
@@ -489,6 +489,10 @@ bool Assets::set_natural_names(bool on) {
 
 std::string Assets::shown_text(std::string text) const {
     return natural_names_ ? natural_text(text) : std::move(text);
+}
+
+std::string Assets::shown_help(std::string text) const {
+    return shown_text(classic_ ? std::move(text) : render::without_own_codes(std::move(text)));
 }
 
 std::shared_ptr<const formats::StringTable> Assets::shown_table(

@@ -82,6 +82,9 @@ public:
     [[nodiscard]] bool natural_names() const noexcept { return natural_names_; }
     // A text read past these functions (a record of the help archive).
     [[nodiscard]] std::string shown_text(std::string text) const;
+    // The same for a title or text of the help archive: one of the Spanish files has two codes that the original draws
+    // nothing for and the Remake's fonts have a sign on (#2447). Classic keeps every byte.
+    [[nodiscard]] std::string shown_help(std::string text) const;
     // The English table of the E strings, which the data of the other languages hold too: for the few places where the
     // original prints an English word of its program whatever the language.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> english_e_strings();
