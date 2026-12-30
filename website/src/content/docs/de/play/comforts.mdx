@@ -121,12 +121,37 @@ ausgehen.
 | Tasten für Kolonien und Flotten ohne Auftrag | N und Umschalt + N springen zur nächsten | an | `keys_idle` |
 | Tasten für Schiffe einer Flotte | A, N, W, K, O | an | `keys_fleets` |
 | Schiffsentwürfe füllen | F oder FILL im Entwurfsbildschirm [füllt den Rest des Schiffs](/open-moo2/de/rules/ships/#entwürfe-vom-remake-füllen-lassen), Umschalt + D in der Bauliste alle freien Entwürfe | an | `design_fill` |
-| Mauszeiger | der des Systems oder der des Originals. Der des Originals wird zu einer kleinen Uhr, während ruhige Spielzüge von selbst aufeinander folgen, und beim Laden, wenn du die Maus bewegst | der des Systems | `pointer` |
-| Größe des Mauszeigers | 75 bis 400 Prozent, für beide Zeiger; der Punkt, der klickt, bleibt. Der des Systems wird höchstens 256 Pixel groß | 100 % | `pointer_size` |
+| Mauszeiger | der des Systems, des Originals, deines Volkes, eines der 13 Völker oder [eigene Bilder](#mauszeiger). Alle außer dem des Systems warten mit dir: Während ruhige Spielzüge von selbst aufeinander folgen, und beim Laden, wenn du die Maus bewegst, wird der des Originals zu einer kleinen Uhr, und die anderen zeigen ihr Bild für das Warten | der des Systems | `pointer` |
+| Größe des Mauszeigers | 75 bis 400 Prozent, für jeden Zeiger; der Punkt, der klickt, bleibt. Alle außer dem des Originals werden höchstens 256 Pixel groß | 100 % | `pointer_size` |
+| Bewegte Mauszeiger | die Mauszeiger der Völker bewegen sich ein wenig: beim Klick, über einem Schiff und beim Warten. Ein Klick zählt trotzdem sofort | an | `pointer_moves` |
 | Mausrad blättert in Listen | in den Listen der Bildschirme des Originals; die Fenster des Remakes blättern immer | an | `wheel_lists` |
 | Karte am Rand verschieben | die vergrößerte Karte wandert, solange der Zeiger den Rand berührt | aus | `edge_scroll` |
 | Karte stufenlos vergrößern | das Mausrad gleitet zu jeder Größe, bis fast dreimal so nah, und alles auf der Karte wächst mit | aus | `seamless_zoom` |
 | Karte mit Tiefe | bei der stufenlosen Karte bleiben ferne Sterne zurück, und Nebel haben einen zarten Schleier | an | `map_depth` |
+
+### Mauszeiger
+
+Jedes Volk hat eigene Zeiger: für den Alltag, den Angriff, den Scanner, das Entern, die Richtung, in die ein Schiff sich drehen
+würde, einen unerreichbaren Ort und das Warten. Die Fragen am Zeiger (was, von, nach, wer) bleiben die des Originals.
+
+- **Dein Volk** zeigt die Zeiger des Volkes, das du spielst. Bis ein Spiel begonnen hat, siehst du die des Originals.
+- **Der Name eines Volkes** zeigt immer dessen Zeiger, egal, wen du spielst.
+- **Eigene Bilder** nimmt PNG-Dateien aus dem Ordner `pictures/pointers`. Er liegt neben dem Ordner deiner Spielstände: unter
+  Windows `%APPDATA%\OpenMOO2\pictures\pointers`, unter Linux `~/.local/share/OpenMOO2/pictures/pointers`. Lege ihn an, wenn es ihn
+  nicht gibt.
+
+| Datei | Zeiger |
+| --- | --- |
+| `normal.png` | für den Alltag; es klickt die linke obere Ecke |
+| `attack.png`, `scan.png`, `boarding.png` | im Kampf über einem Schiff: Angriff, Scanner, Entern |
+| `move-n.png`, `move-ne.png`, `move-e.png`, `move-se.png`, `move-s.png`, `move-sw.png`, `move-w.png`, `move-nw.png` | im Kampf: wohin dein Schiff sich drehen würde, n = oben, e = rechts |
+| `denied.png` | hier geht nichts |
+| `waiting.png` | das Spiel arbeitet |
+
+Bei allen außer `normal.png` klickt die Mitte. Jedes Bild ist ein PNG, so breit wie hoch, mit 16 bis 256 Bildpunkten auf jeder Seite
+und höchstens 1 MB; durchsichtige Stellen bleiben durchsichtig. Du brauchst nicht alle: Für ein fehlendes steht der Zeiger des
+Originals, auch für eine Datei, die sich nicht verwenden lässt; das Spiel nennt sie dir dann. Hast du eine Datei geändert, wähle
+**Eigene Bilder** noch einmal. In Classic siehst du immer die Zeiger des Originals.
 
 ## Seite "Anzeige"
 

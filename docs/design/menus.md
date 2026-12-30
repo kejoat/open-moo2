@@ -290,14 +290,15 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
 |  | 5 | filling ship designs (#700, #1053) | `design_fill` | new |
-| Mouse | 6 | the game's pointer or the system's | `pointer` | - |
+| Mouse | 6 | the pointer: the system's, the game's, that of a race or own pictures, with a small picture beside the name (#2426) | `pointer` | - |
 |  | 7 | size of the pointer (#2425) | `pointer_size` | new |
-|  | 8 | wheel moves lists | `wheel_lists` | F |
-|  | 9 | map moves at the edge | `edge_scroll` | F |
-|  | 10 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 11 | the map looks deep (#1005) | `map_depth` | new |
-|  | 12 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 13 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 8 | the races' pointers move a little (#2440) | `pointer_moves` | new |
+|  | 9 | wheel moves lists | `wheel_lists` | F |
+|  | 10 | map moves at the edge | `edge_scroll` | F |
+|  | 11 | map zooms without steps (#600) | `seamless_zoom` | F |
+|  | 12 | the map looks deep (#1005) | `map_depth` | new |
+|  | 13 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 14 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
 13 rows, 2 headings.
 

@@ -157,11 +157,14 @@ at every size of the window, because a screen gets positions in pixels of its pi
   headless run can be compared with a capture of the original (docs/tools/input-script.md, #107).
 - `ui::original_pointer_place` gives the even column; Classic draws the pointer there, the Remake where the mouse is (#1018).
 - **Classic** shows the original's pointer, **Modern** the system pointer; `--pointer original|system` overrides
-  either (in Modern the original pointer also moves over the bars). Pictures always come from the player's data.
+  either (in Modern the original pointer also moves over the bars). These pictures always come from the player's data.
+- The Remake can show pointers of its own instead, one set for each race, or the player's (#2426, #2440):
+  [`../design/mouse-pointers.md`](../design/mouse-pointers.md). They go by the same numbers.
 
 ### The size of the pointer (#2425, Remake only)
 
-`pointer_size` (percent, 100 = as before; Classic always has 100, `effective_comfort_settings`) counts for both kinds:
+`pointer_size` (percent, 100 = as before; Classic always has 100, `effective_comfort_settings`) counts for every kind; here the first two, the sets of the races:
+[`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
 - **The original's pictures** are laid over the picture in the chosen size: `app::lay_pointer` with sharp edges in a wide window and over painted scenes, `ui::draw_pointer` with whole
   dots where the canvas is 640x480. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
