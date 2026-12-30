@@ -151,6 +151,37 @@ TEST_CASE("tutorial box: it leaves the light round the marked place free as long
     CHECK(render::intersect(layer.layout().value().box, box.mark->place).empty());
 }
 
+TEST_CASE("tutorial box: a click on it moves it aside also where only one place is free of light (#2501)",
+          "[ui][tutorial]") {
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Skip step", "End guide"};
+    box.close_fit = true;
+    box.keep.inside = {0, 0, 640, 480};
+    // Free are the two corners at the left. The place lies right below the upper one, which its light reaches.
+    layer.show(box, {640, 480});
+    const render::Rect low = layer.layout().value().box;
+    box.keep.box = {{low.x + low.w + 8, 0, 640, 480}};
+    box.mark = ui::TutorialMark{
+        .kind = ui::TutorialMarkKind::button, .place = {low.x, ui::kTutorialGap + low.h + 4, 100, 20}, .light = true};
+    layer.show(box, {640, 480});
+    const render::Rect first = layer.layout().value().box;
+    CHECK(render::intersect(first, ui::mark_light_area(*box.mark)).empty());
+    const render::Point body{first.x + 4, first.y + 4};
+    for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+        ui::InputEvent click;
+        click.type = type;
+        click.pos = body;
+        (void)layer.handle(click);
+    }
+    const render::Rect second = layer.layout().value().box;
+    CHECK(first == low);
+    CHECK(second.y == ui::kTutorialGap);
+    CHECK(render::intersect(second, box.mark->place).empty());
+}
+
 TEST_CASE("tutorial box: it leaves the flying ships free as long as there is another place (#532)", "[ui][tutorial]") {
     ui::TutorialLayer layer;
     ui::TutorialBox box;

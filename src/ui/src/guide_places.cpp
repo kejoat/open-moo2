@@ -94,6 +94,13 @@ void keep_light_in(GuideAnswer& out, render::Rect window) {
 // The whole box of a star in the middle of the picture.
 constexpr render::Rect kReportWindow{kArrivalReportOrigin.x, kArrivalReportOrigin.y, kPopupSize.w, kPopupSize.h};
 
+// The words of a marked line, for the light that stands close round them.
+void around_words(GuideAnswer& out, render::Rect words) {
+    if (out.mark && !words.empty()) {
+        out.mark->words = words;
+    }
+}
+
 bool asks(const GuideAsk& ask, GuideButton button) {
     return ask.part == GuidePart::button && ask.button == button;
 }
@@ -394,6 +401,7 @@ void ResearchBoxScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const
             }
             if (top >= 0) {
                 give(out, TutorialMarkKind::line, {origin.x, top, box.x + box.w - origin.x, bottom - top + 1});
+                around_words(out, line_words(p, i));
                 out.keep.push_back(box);
             }
             return;
@@ -415,6 +423,7 @@ void ColoniesListScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) cons
             const render::Rect field = list_name_field(row, layout_);
             // The words without the lines of the table.
             give(out, TutorialMarkKind::line, field, {{field.x, field.y + 3, field.w - 3, field.h - 7}});
+            around_words(out, name_words(row));
             if (state_.summary) {  // a right click has opened it: the next click anywhere only closes it
                 out.field = {0, 0, canvas_width(), canvas_height()};
             }
@@ -486,6 +495,7 @@ void BuildScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     const auto line = [&](const BuildListPlace& list, std::size_t i) {
         const render::Point at = list.at(i);
         give(out, TutorialMarkKind::line, {at.x, at.y, list.width, list.pitch});
+        around_words(out, line_words(list, at, code));
     };
     const std::vector<std::int16_t> buildings = build_building_list(art_->texts, view_);
     const std::vector<sim::BuildListEntry> ships = build_ship_list(view_, editor_);

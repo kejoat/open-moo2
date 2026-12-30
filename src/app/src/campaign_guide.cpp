@@ -548,6 +548,9 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
             if (answer.mark->ring_in) {
                 drawn(*answer.mark->ring_in);
             }
+            if (answer.mark->words) {
+                drawn(*answer.mark->words);
+            }
             if (answer.mark->light_in) {
                 drawn(*answer.mark->light_in);
             }
@@ -567,6 +570,15 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
                 const auto* fleet = dynamic_cast<const ui::FleetPanel*>(screen);
                 if (const auto strip = fleet != nullptr ? fleet->footer() : std::nullopt) {
                     below.mark->ring_out.push_back(screen->in_picture(strip->second));
+                }
+                // Under the box nothing would be seen of the ring: a frame over it, as the corners are (#2501).
+                const render::Rect& star = below.mark->place;
+                const render::Point centre{star.x + star.w / 2, star.y + star.h / 2};
+                if (question.light && std::ranges::any_of(below.mark->ring_out, [centre](const render::Rect& r) {
+                        return r.contains(centre);
+                    })) {
+                    below.mark->light_in = below.mark->ring_in;
+                    below.mark->ring_in.reset();
                 }
             }
             return below;
@@ -1006,7 +1018,11 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
     }
     const campaign::GuideStep& step = *current();
     const bool german = session_.language == Language::german;
-    const auto words = [&](std::string_view key) {
+    const auto words = [&](std::string_view wanted) {
+        // The sentences that say how a place is marked have a second text for the light (#2501).
+        const std::string key = settings_.comforts.tutorial_light
+                                    ? package_->texts.with_light(wanted, german ? "de" : "en")
+                                    : std::string{wanted};
         const campaign::Run& run = session_.campaign ? session_.campaign->run : session_.campaign_start->run;
         return campaign_say(session_, *package_, run,
                             session_.campaign ? session_.campaign->state.variables : run.variables, key);

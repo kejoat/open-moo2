@@ -296,6 +296,8 @@ public:
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
 private:
+    // The place the letters of an item in a list fill, for the guide (#2501); empty without the fonts.
+    [[nodiscard]] render::Rect line_words(const BuildListPlace& list, render::Point at, std::int16_t code) const;
     Transition react(const InputEvent& event);  // what handle() does with it
     // Input: OK and its question, button releases, list and queue clicks, the pointer.
     void canvas_changed() override;

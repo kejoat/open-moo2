@@ -847,7 +847,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #show_tips = true
 
 ## The tutorial and the guides of campaigns mark the place to click with light: a ring round a star, a frame
-## with round corners round everything else. Off: white corners.
+## with round corners round everything else. Off: the place glows or stands in white corners.
 ## Values: true or false. Default: false. Example: tutorial_light = true
 ## Only in the Remake.
 #tutorial_light = false

@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/units.hpp"
 
@@ -394,6 +395,22 @@ void ResearchBoxScreen::hover(render::Point at) noexcept {
             return;
         }
     }
+}
+
+render::Rect ResearchBoxScreen::line_words(std::size_t slot, std::size_t line) const {
+    if (!art_ || !art_->fonts || slot >= sim::kResearchColumns || line >= art_->slots[slot].lines.size()) {
+        return {};
+    }
+    ResearchColours ink{};
+    ink.fill(1);
+    const render::Point o = research_slot_origin(mode(), slot);
+    return letters_place(
+        {kResearchLineWidth + 2, art_->fonts->faces[kResearchTextFont].height + 2},
+        {o.x + kResearchLineDx, o.y + kResearchLineDy + kResearchLinePitch * static_cast<std::int32_t>(line)},
+        [&](render::Framebuffer8& on) {
+            render::draw_squeezed_text(on, *art_->fonts, text_style(kResearchTextFont, ink), {0, 0},
+                                       art_->slots[slot].lines[line].text, kResearchLineWidth);
+        });
 }
 
 MarkFields ResearchBoxScreen::mark_fields() const {

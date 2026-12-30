@@ -201,9 +201,11 @@ std::string long_pages(const Session& session, const campaign::Package& package)
         for (const campaign::GuideStep& step : s.map.guide.steps) {
             for (const std::string& page : step.pages) {
                 measure(page, s.id);
+                measure(page + std::string{campaign::kLightText}, s.id);
             }
             for (const campaign::GuidePlace& place : step.way) {
                 measure(place.text, s.id);
+                measure(place.text + std::string{campaign::kLightText}, s.id);
             }
         }
     }

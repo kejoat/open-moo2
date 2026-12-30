@@ -17,6 +17,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -969,6 +970,25 @@ render::Rect ColoniesListScreen::buy_field(std::size_t row) const {
     const auto& button = art_->buy[layout_.buy_picture(row)];
     const render::Size size = button ? button->size : render::Size{};
     return {kListBuyX + layout_.extra(), layout_.buy_y(row), size.w, size.h};
+}
+
+render::Rect ColoniesListScreen::name_words(std::size_t row) const {
+    const sim::ColoniesListRow* const shown = row_at(row);
+    if (shown == nullptr || !art_->fonts) {
+        return {};
+    }
+    render::ParagraphStyle style = list_style(2, false);
+    for (auto& colours : style.colours) {
+        colours.fill(1);
+    }
+    style.outline_style = 0;  // the shadow round the letters is no part of them
+    const std::int32_t width = (shown->event >= 0 ? 87 : 89) + layout_.name_growth;
+    const auto text =
+        render::squeeze_paragraph(*art_->fonts, style, colonies_list_name_text(art_->texts, *shown), width, 23);
+    const std::int32_t y = kListRowTop + kListRowPitch * static_cast<std::int32_t>(row);
+    return letters_place(
+        {width + 2, std::max(text.height(), 23) + 2}, {12, y + (23 - text.height()) / 2},
+        [&](render::Framebuffer8& on) { render::draw_paragraph(on, *art_->fonts, text, {0, 0}, nullptr); });
 }
 
 bool ColoniesListScreen::on_field(std::size_t row, render::Point at) const {

@@ -129,6 +129,29 @@ TEST_CASE("tutorial: every sentence names the button its step marks, in both lan
     CHECK(looked_at > 50);
 }
 
+TEST_CASE("tutorial: a sentence that names the white corners has a second one for the light, in both languages (#2501)",
+          "[campaign][tutorial]") {
+    auto files = campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+    REQUIRE(files.has_value());
+    const auto package = campaign::open_package(std::move(*files));
+    REQUIRE(package.has_value());
+    const campaign::Texts& texts = (*package)->texts;
+    for (const auto& [code, word] : {std::pair{"en", "corner"}, std::pair{"de", "Ecke"}}) {
+        int named = 0;
+        for (const std::string_view key : texts.keys(code)) {
+            const std::string light = texts.with_light(key, code);
+            INFO(code << ", text " << key << ", with light " << light);
+            CHECK(texts.find(light, code).find(word) == std::string::npos);
+            if (texts.find(key, code).find(word) != std::string::npos) {
+                CHECK(light != key);
+                CHECK(texts.find(light, code).find("ACCEPT") != std::string::npos);
+                ++named;
+            }
+        }
+        CHECK(named == 1);
+    }
+}
+
 // The player can move "List of keys" to another key or switch its comfort off, and these texts are shown as written.
 TEST_CASE("tutorial: no text names a function key, in both languages (#2200)", "[campaign][tutorial]") {
     auto files = campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");

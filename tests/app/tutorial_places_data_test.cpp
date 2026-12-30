@@ -132,8 +132,9 @@ TEST_CASE(
         Play play(data_dir(), folder("tutorial-frames"), 0, 60);
         play.session.language = size.german ? Language::german : Language::english;
         play.stack.set_canvas(size.canvas);
-        int stars = 0, planets = 0, exact = 0, words = 0, fields = 0;
+        int stars = 0, planets = 0, exact = 0, words = 0, fields = 0, corners = 0;
         play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            corners += box.text.find(size.german ? "Ecken" : "corners") != std::string::npos ? 1 : 0;
             if (!box.mark) {
                 return;
             }
@@ -206,7 +207,8 @@ TEST_CASE(
                 }
             }
         });
-        CHECK(stars == 3);  // the home star, the scout's and the fleet's
+        CHECK(corners == 1);  // the sentence that says how a place is marked; with light it is another (#2501)
+        CHECK(stars == 3);    // the home star, the scout's and the fleet's
         CHECK(planets == 1);
         CHECK((exact == 1 || data_dir().ends_with("-de")));
         CHECK(words == 1);
@@ -335,7 +337,7 @@ TEST_CASE(
         play.session.language = size.german ? Language::german : Language::english;
         play.settings.comforts.tutorial_light = true;
         play.stack.set_canvas(size.canvas);
-        int rings = 0, frames = 0, broken = 0, under_words = 0;
+        int rings = 0, frames = 0, broken = 0, under_words = 0, lines = 0, framed = 0;
         play_all(play, [&](const ui::TutorialBox& /*seen*/, const ui::Screen& top) {
             const ui::Surface bare = plain(play);
             ui::Surface again = bare;
@@ -345,6 +347,9 @@ TEST_CASE(
             if (box.mark) {
                 marks.push_back(*box.mark);
             }
+            INFO(box.text);
+            CHECK(box.text.find(size.german ? "Ecken" : "corners") == std::string::npos);
+            framed += box.text.find(size.german ? "umrahmt" : "framed") != std::string::npos ? 1 : 0;
             for (const ui::TutorialMark& mark : marks) {
                 INFO(box.title << " on '" << top.name() << "'");
                 REQUIRE(mark.light);
@@ -386,12 +391,27 @@ TEST_CASE(
                 }
                 CHECK(wrong == 0);
                 CHECK(dots > 100);
+                // The frame of a line stands round its words: they are where the letters get brighter with the mark.
+                if (mark.kind == Kind::line && mark.parts.size() < 2) {
+                    REQUIRE(mark.words);
+                    const render::Rect words = *mark.words;
+                    const render::Rect glow = changed(bare, dark, render::intersect(mark.place, grown(words, 1)));
+                    CAPTURE(words.x, words.y, words.w, words.h, glow.x, glow.y, glow.w, glow.h);
+                    CHECK(words.w > 10);
+                    CHECK(words.h > 5);
+                    CHECK(words.h < 20);
+                    CHECK(std::abs(glow.x - std::max(words.x, mark.place.x)) <= 1);
+                    CHECK(std::abs(glow.y - std::max(words.y, mark.place.y)) <= 1);
+                    CHECK(std::abs(glow.x + glow.w - words.x - words.w) <= 1);
+                    CHECK(std::abs(glow.y + glow.h - words.y - words.h) <= 1);
+                    ++lines;
+                }
                 under_words += hidden > 0 ? 1 : 0;
                 ++(mark.ring_in ? rings : frames);
                 // Two sides of the frame cross every column and row of its middle part; letters may take some away.
                 if (!mark.ring_in) {
-                    const auto seen = [](const std::vector<int>& lines) {
-                        return std::ranges::count_if(lines, [](int n) { return n >= 4; }) * 10 >= std::ssize(lines) * 7;
+                    const auto seen = [](const std::vector<int>& sides) {
+                        return std::ranges::count_if(sides, [](int n) { return n >= 4; }) * 10 >= std::ssize(sides) * 7;
                     };
                     if (!seen(columns) || !seen(rows)) {
                         ++broken;
@@ -400,11 +420,80 @@ TEST_CASE(
                 }
             }
         });
-        CAPTURE(rings, frames, broken, under_words);
+        CAPTURE(rings, frames, broken, under_words, lines);
+        CHECK(framed == 1);  // the sentence that says how a place is marked (#2501)
+        CHECK(lines == 3);   // the project, the colony's name, the freighters
         CHECK(rings == 3);
         CHECK(frames > 35);
         CHECK(broken == 0);
         CHECK(under_words <= 3);  // where a window leaves only a strip free, the words stand over a part of the light
+    }
+}
+
+TEST_CASE(
+    "tutorial places: with light a star under the fleet's box has a frame over it, as the corners are (#2501, needs "
+    "MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // Until the guide marks the star to fly to beside the open box of the fleet.
+    const auto to_the_star = [](Play& play) {
+        while (play.ticks < kMostTicks) {
+            play.step();
+            const auto& box = play.guide->layer().shown();
+            if (play.ticks % 4 == 0 && box && box->screen == "fleet-panel" && box->mark &&
+                box->mark->kind == Kind::star) {
+                return;
+            }
+        }
+        FAIL("the star was never marked");
+    };
+    const auto under_box = [](Play& play, const render::Rect& mark) {
+        const ui::Screen& panel = *play.stack.top();
+        return panel.in_picture(panel.live_box().value().box).contains({mark.x + mark.w / 2, mark.y + mark.h / 2});
+    };
+    // A star of the map that lies under that box, and is no place of the tutorial.
+    int hidden = -1;
+    {
+        Play play(data_dir(), folder("tutorial-under-1"), 0, 40);
+        to_the_star(play);
+        const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.under());
+        REQUIRE(map != nullptr);
+        const auto& stars = map->view().stars;
+        for (std::size_t i = 0; i < stars.size(); ++i) {
+            const render::Point at = map->viewport().to_screen(stars[i].x, stars[i].y);
+            if (i != 4 && i != 6 && i != 10 && under_box(play, {at.x, at.y, 1, 1})) {
+                hidden = static_cast<int>(i);
+            }
+        }
+        REQUIRE(hidden >= 0);
+    }
+    for (const bool light : {false, true}) {
+        CAPTURE(light, hidden);
+        const fs::path root = folder("tutorial-under-2");
+        const std::string home = R"("places": [{"id": "home", "star": 4})";
+        const std::string fly = R"("mark": "star", "place": "colony", "text": "note.send_scout")";
+        const fs::path campaign =
+            changed_copy(root, {{home, home + std::format(R"(, {{"id": "hidden", "star": {}}})", hidden)},
+                                {fly, R"("mark": "star", "place": "hidden", "text": "note.send_scout")"}});
+        Play play(data_dir(), root, 0, 40, campaign);
+        play.settings.comforts.tutorial_light = light;
+        to_the_star(play);
+        const ui::TutorialMark mark = *play.guide->layer().shown()->mark;
+        REQUIRE(under_box(play, mark.place));
+        CHECK(mark.ring_in.has_value() == !light);
+        const ui::Surface bare = plain(play);
+        ui::Surface shown = bare;
+        play.guide->draw(shown);
+        const render::Rect round = grown(mark.place, 10);
+        int seen = 0;
+        for (std::int32_t y = round.y; y < round.y + round.h; ++y) {
+            for (std::int32_t x = round.x; x < round.x + round.w; ++x) {
+                seen += in_picture(bare, {x, y}) && bare.pixels().at({x, y}) != shown.pixels().at({x, y}) ? 1 : 0;
+            }
+        }
+        CHECK(seen > (light ? 100 : 15));
     }
 }
 
