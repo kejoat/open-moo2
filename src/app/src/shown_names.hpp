@@ -5,6 +5,7 @@
 // "natural German names" shows them (#1051), and the own names of the player's mods for peoples and things (#2503).
 // What is stored (saves, recordings, the message log, waiting windows) keeps the names of the data; it goes through
 // here on its way to the screen, once. Without the option and without such a mod everything stays as it is.
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -46,6 +47,9 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string waiting_race(const Session& session, const save::Player& player);
 // A stored name of race `race` that is in no record.
 [[nodiscard]] std::string shown_race(const Session& session, const std::string& stored, std::uint8_t race);
+// The name of a people that no game is asked about (the pointers of the races in the settings), in UTF-8; empty without
+// data.
+[[nodiscard]] std::string shown_people(const Session& session, std::size_t race);
 // "Ruler, race" of a save in a list, in the codes of the fonts: only the race is called as a mod or the option has it.
 [[nodiscard]] std::string shown_owner(const Session& session, const SaveSlot& slot);
 // The race choice with the peoples' German names on its buttons (#1439): German data and the Remake only, else

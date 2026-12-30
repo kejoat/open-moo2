@@ -190,6 +190,16 @@ std::string shown_race(const Session& session, const std::string& stored, std::u
     return race_shown(session, stored, race);
 }
 
+std::string shown_people(const Session& session, std::size_t race) {
+    const auto strings =
+        session.assets
+            ? session.assets->data_e_strings()
+            : Expected<std::shared_ptr<const formats::StringTable>, std::string>{Unexpected<std::string>{"no data"}};
+    const auto name = strings ? (*strings)->at(kFirstRaceName + race)
+                              : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
+    return name ? data_name(session, race_shown(session, std::string{*name}, race)) : std::string{};
+}
+
 std::string shown_owner(const Session& session, const SaveSlot& slot) {
     return slot.owner.empty() ? std::string{}
                               : std::format("{}, {}", slot.ruler, race_shown(session, slot.race, slot.race_picture));

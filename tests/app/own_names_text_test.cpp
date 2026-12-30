@@ -289,6 +289,27 @@ TEST_CASE("own names: a people is called by the mod unless a player has typed it
     CHECK(app::stored_race(s, "Blues", 6) == "Blues");
 }
 
+TEST_CASE("own names: the pointers of the races are called in the settings as the mod calls the peoples (#2426, #2503)",
+          "[app][mods][names][pointer]") {
+    Data data;
+    CHECK(app::shown_people(data.session, 5) == "Reds");
+    CHECK(app::shown_people(data.session, 7) == "Folk7");
+    data.session.assets->set_own_names({.things = {}, .races = {{5, "Blues"}}});
+    CHECK(app::shown_people(data.session, 5) == "Blues");
+    CHECK(app::shown_people(data.session, 7) == "Folk7");
+    // Our own form of a German name, and the mod's before it.
+    Data german(true);
+    german.session.comforts.natural_names = false;
+    app::use_natural_names(german.session);
+    CHECK(app::shown_people(german.session, 9) != kNatural9);
+    german.session.comforts.natural_names = true;
+    app::use_natural_names(german.session);
+    CHECK(app::shown_people(german.session, 9) == kNatural9);
+    german.session.assets->set_own_names({.things = {}, .races = {{9, "Blues"}}});
+    CHECK(app::shown_people(german.session, 9) == "Blues");
+    CHECK(app::shown_people(app::Session{}, 5).empty());
+}
+
 TEST_CASE("own names: a star or a ruler named like a thing stays in every text (#2503)", "[app][mods][names]") {
     Data d;
     app::Session& s = d.session;

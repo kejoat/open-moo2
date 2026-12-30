@@ -107,7 +107,6 @@
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
-#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -409,22 +408,6 @@ ui::PointerSetPtr pointers_of(PointerStyle style, Session& session, OwnPointerFi
                ? ui::built_in_pointers(static_cast<std::size_t>(style) -
                                        static_cast<std::size_t>(PointerStyle::first_race))
                : nullptr;
-}
-
-// A people's name in the player's data, as the screens show it; empty without data.
-std::string race_name_of_data(const Session& session, std::size_t race) {
-    constexpr std::size_t kFirstRaceName = 645;  // E string
-    const auto strings =
-        session.assets
-            ? session.assets->data_e_strings()
-            : Expected<std::shared_ptr<const formats::StringTable>, std::string>{Unexpected<std::string>{"no data"}};
-    const auto name = strings ? (*strings)->at(kFirstRaceName + race)
-                              : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
-    if (!name) {
-        return {};
-    }
-    return data_name(session,
-                     natural_names(session) ? natural_name(*name, static_cast<int>(race)) : std::string{*name});
 }
 
 // The normal pointer of a choice, for its row in the settings; null = no picture.
@@ -6586,7 +6569,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                      });
                  },
              .named = options.pointer.has_value() && !options.pointer_from_config,
-             .race_name = [&session](std::size_t race) { return race_name_of_data(session, race); },
+             .race_name = [&session](std::size_t race) { return shown_people(session, race); },
              .picture =
                  [&](int number) {
                      return pointer_sample(static_cast<PointerStyle>(number), session, own_pointer_files);
