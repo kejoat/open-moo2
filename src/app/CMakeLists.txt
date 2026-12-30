@@ -26,6 +26,7 @@ openmoo2_add_module(app
         src/comforts.cpp
         src/edge_scroll.cpp
         src/find_notes.cpp
+        src/book_texts.cpp
         src/encyclopedia.cpp
         src/comforts_fleets.cpp
         src/data_names.cpp

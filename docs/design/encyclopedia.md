@@ -26,6 +26,13 @@ One arrangement for every size, made for wide windows:
 headings of ours by kind; what belongs to none stands below "Other". A search shows what it finds without headings. An arrow leads from the heading to the open page and to the
 entry under the pointer: it grows out of the dark, turns round a corner and ends in a full head; while the heading is out of sight it comes from the upper edge of the list.
 
+**Sentences of our own (#2470, S185):** below the data's text up to four sentences say what the rules do and that text does not say, or says wrongly (475 sentences on the pages of 209 technologies, and
+on those of their buildings and ship parts). Facts only: each rests on the code that runs the rules or a verified place of `docs/re`, and a second reader who had not written it checked it there.
+- `src/app/src/book_texts.inc` holds them in both languages, `book_texts_pages.inc` which stand where, `book_texts.cpp` puts them together. A new one goes to the end of the first file, its number to its pages in the second.
+- **No numbers of the rules** (a test): mods and switches change them, and the facts above show those of the running game. A sentence that rests on a value of the rule tables is marked and left out as soon as the
+  game has changed numbers; one that a rule option makes untrue names it and is left out while it is on. Who changes a rule looks for the sentences about it.
+- `{n}` in a sentence becomes the name of technology n in the player's own data, so no name of the game's tables is in the repository. Where a sentence says "the text above" it corrects the data's text.
+
 **Only what you have (#2415):** the first line of these lists switches off what the empire lacks. This is the list the original's technology review has. It is there
 where a list holds such things, and works with every choice of what is hidden; a search always finds everything.
 
