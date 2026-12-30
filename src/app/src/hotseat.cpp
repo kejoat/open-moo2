@@ -452,7 +452,7 @@ Expected<SeatNews, std::string> sit_for_far_person(Session& session, std::uint16
     if (!session.save || empire >= session.save->players.size()) {
         return failed("not in the game");
     }
-    look_for_missing_file(session);
+    look_again_without_click(session);
     if (const std::string error = check_report_data(session); !error.empty()) {
         return failed(error);
     }
@@ -948,17 +948,28 @@ void nobody_clicks(Session& session, ui::ScreenStack& screens) {
         return;
     }
     const bool nobody = all_elsewhere(session);
-    while (const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(screens.top())) {
-        const auto* const console = dynamic_cast<const ui::HandOverScreen*>(screens.under());
+    // The program can have more than one thing to say in a round: then the boxes lie on each other.
+    const std::vector<std::string_view> names = screens.names();
+    const auto under =
+        std::ranges::find_if(names.rbegin(), names.rend(), [](std::string_view name) { return name != "notice-box"; });
+    const auto boxes = static_cast<std::size_t>(under - names.rbegin());
+    if (boxes != 0 && under != names.rend()) {
+        const auto* const console = dynamic_cast<const ui::HandOverScreen*>(screens.find(*under));
         const bool over_console = console != nullptr && console->waits_for_others();
-        if (!over_console && !(nobody && screens.names().size() == 2)) {
+        if (!over_console && !(nobody && boxes + 1 == names.size())) {
             return;  // for somebody who sits here: a window of the turn, or what he has opened by hand
         }
-        OPENMOO2_LOG_INFO("app", "a box of {} letters goes onto the console: others play on", box->text().size());
-        keep_notices(session, {box->text()});
-        ui::InputEvent press;
-        press.type = ui::InputEvent::Type::key_down;
-        screens.request(screens.top()->handle(press));  // it closes as if somebody had read it
+        std::vector<std::string> words;
+        for (std::size_t n = 0; n < boxes; ++n) {
+            if (const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(screens.top())) {
+                words.insert(words.begin(), box->text());
+            }
+            ui::InputEvent press;
+            press.type = ui::InputEvent::Type::key_down;
+            screens.request(screens.top()->handle(press));  // it closes as if somebody had read it
+        }
+        OPENMOO2_LOG_INFO("app", "the words of {} boxes go onto the console: others play on", boxes);
+        keep_notices(session, std::move(words));
     }
     const std::string_view top = screens.top()->name();
     if (nobody && screens.names().size() == 1 && !screens.top()->waits_for_others() &&

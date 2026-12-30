@@ -23,6 +23,7 @@
 #include "net_computers.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -158,6 +159,45 @@ TEST_CASE(
         h.net.steps(5000);
         CHECK(seen == std::map<Kind, int>{{Kind::target, 1}, {Kind::attacked, 1}, {Kind::report, 1}});
         loaded = app::replay_image(*h.game->session.save);
+    }
+    {
+        // And one that loads it before anybody can join, then gives the seat to somebody elsewhere (--load with
+        // --host): the turn goes on with its record, once. The guest does not come, so his time for the question runs
+        // out.
+        const auto game = test::open(file, data_folder(), save::SidecarMode::modern, raw_tables(), folder);
+        app::Session& host = game->session;
+        REQUIRE(game->shown() == "turn-battles");
+        Millis now = 0;
+        const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+        const auto hosted = std::make_shared<app::HostedGame>(host, line, [&now] { return now; });
+        REQUIRE(hosted->open({1}).has_value());
+        host.net_game = hosted;
+        app::show_net_game(host, game->stack, "network game");
+        const auto date = [&host] { return save::full_stardate(*host.save); };
+        const auto before = date();
+        app::ProgramWords words;
+        const auto round = [&](int n) {
+            now += 16;
+            game->stack.tick();
+            app::windows_of_the_round(host, game->stack, words);
+            const std::string shown = game->shown();
+            if (n % 60 == 0 && (shown == "battle-attacked" || shown == "combat-report" || shown == "hand-over")) {
+                game->click({320, 300});
+            } else if (n % 60 == 0 && shown == "battle-target") {
+                game->key(ui::Key::escape);  // person 0 attacks nobody
+            }
+        };
+        for (int n = 1; n < 60'000 && date() == before; ++n) {
+            round(n);
+        }
+        INFO("the host shows " << game->shown());
+        CHECK(date() == before + 1);
+        for (int n = 1; n < 600; ++n) {
+            round(n);
+        }
+        CHECK(date() == before + 1);
+        CHECK(app::console_notice(host).find("another version") == std::string::npos);
+        host.net_game.reset();
     }
     // The name and the slot are those of the file.
     for (app::ReplayBytes* bytes : {&through, &loaded}) {

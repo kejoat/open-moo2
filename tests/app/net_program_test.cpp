@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
 #include <cstdint>
 #include <format>
@@ -1641,22 +1642,7 @@ TEST_CASE("network program: a game loaded in the middle of a turn keeps that tur
     REQUIRE(s->turn);
     CHECK(s->turn->again);
     CHECK(s->turn->council_winner == 2);
-    const auto before = LastPerson::date(*s);
-    app::ProgramWords words;
-    for (int n = 0; n < 3000 && LastPerson::date(*s) == before; ++n) {
-        now += 16;
-        screens.tick();
-        app::windows_of_the_round(*s, screens, words);
-    }
-    CHECK(LastPerson::date(*s) == before + 1);
-    for (int n = 0; n < 200; ++n) {  // once: nobody plays, so no other turn follows
-        now += 16;
-        screens.tick();
-        app::windows_of_the_round(*s, screens, words);
-    }
-    CHECK(LastPerson::date(*s) == before + 1);
-    CHECK_FALSE(s->turn);
-    CHECK(app::console_notice(*s).find("another version") == std::string::npos);
+    // That such a turn then goes on to its end is tried with a real one (net_turn_data_test.cpp).
     screens.reset(std::make_unique<Menu>());
     s->net_game.reset();
 }
@@ -1924,13 +1910,16 @@ TEST_CASE("network clicks: at a guest no box stops the others, it waits for his 
     CHECK_FALSE(covered);
     // There he reads all of it.
     std::string read;
-    int n = 0;
-    until(g.p, "the four boxes", [&] {
-        read += box_says(guest);
-        if (++n % 60 == 0 && box_open(guest)) {
+    for (int n = 1; n <= 1200; ++n) {
+        g.p.round();
+        read += n % 60 == 0 ? box_says(guest) + "|" : std::string{};
+        if (n % 60 == 0 && box_open(guest)) {
             click_at(*guest.screens, kSomewhere);
         }
-        return has(read, "second.png") && has(read, "No folder for the saves.") && has(read, "colour = blue") &&
-               has(read, "Your folder lacks a file.");
-    });
+    }
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THAT(read, ContainsSubstring("second.png"));
+    CHECK_THAT(read, ContainsSubstring("No folder for the saves."));
+    CHECK_THAT(read, ContainsSubstring("colour = blue"));
+    CHECK_THAT(read, ContainsSubstring("Your folder lacks a file."));
 }
