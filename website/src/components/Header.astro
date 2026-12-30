@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /*
- * Top bar (design: round 3 mockup 02): logo and name, Starlight's search, EN/DE switch, light/dark toggle, GitHub.
- * The mobile menu button of Starlight's frame sits at the right end on narrow screens.
+ * Top bar (design: round 3 mockup 02): button of the side menu, logo and name, Starlight's search, EN/DE switch,
+ * light/dark toggle, GitHub.
  */
 import Search from '@astrojs/starlight/components/Search.astro';
 import LanguageSelect from './LanguageSelect.astro';
 import ThemeSelect from './ThemeSelect.astro';
+import MenuButton from './MenuButton.astro';
 import Logo from './Logo.astro';
 import { page } from '../lib/paths';
 import { REPO, langOf } from '../data/site';
@@ -17,6 +18,7 @@ const home = page(lang, '/');
 ---
 
 <div class="mo-top">
+	<MenuButton />
 	<a class="mo-brand" href={home} aria-label={lang === 'de' ? 'OpenMOO2, Startseite' : 'OpenMOO2, home page'}>
 		<Logo size={28} /><span>OpenMOO2</span>
 	</a>

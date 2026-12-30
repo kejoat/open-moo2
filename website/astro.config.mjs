@@ -54,6 +54,7 @@ export default defineConfig({
 				ThemeProvider: './src/components/ThemeProvider.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',
 				LanguageSelect: './src/components/LanguageSelect.astro',
+				MobileMenuToggle: './src/components/MobileMenuToggle.astro',
 				MobileMenuFooter: './src/components/MobileMenuFooter.astro',
 			},
 			sidebar,

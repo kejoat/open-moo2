@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Test of the counting of visits in a real browser (#1897): npm run test:counting -- --out DIR [--browser PATH] [--no-build]
+// Test of the counting of visits (#1897) and of the side menu (#2509) in a real browser: npm run test:counting -- --out DIR [--browser PATH] [--no-build]
 // Builds the site three times into DIR (both services off, both on, GoatCounter alone; made-up identifiers) and opens it in an invisible Chrome or
 // Edge. Every request is answered by this program: the site's own from the build, the counting services by small stand-ins.
 // Nothing can leave the computer, because the browser gets a rule under which no name resolves. Pictures of the box go to DIR.
@@ -171,6 +171,12 @@ async function newTab(browser, { before = '', javascript = true, dir = 'on' } = 
 	return { ...(await open()), another: open };
 }
 
+/** How the side menu stands: seen, lying over the page, what the button says, page behind it out of reach. */
+const menuOf = (t) => t.run(`(() => { const m = document.getElementById('starlight__sidebar'); return { shown: m.getClientRects().length > 0, over: m.matches(':popover-open'),
+	expanded: document.querySelector('.mo-menu-button').getAttribute('aria-expanded'), inert: document.querySelector('.main-frame').inert }; })()`);
+const mouse = async (t, x, y) => {
+	for (const type of ['mousePressed', 'mouseReleased']) await t.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+};
 const COUNTED = ['kejoat.github.io' + SCRIPT, 'made-up.goatcounter.com/count', 'www.googletagmanager.com/gtag/js'];
 const tests = {
 	async 'first visit: the box, and no request, cookie or stored answer before it is answered'(b) {
@@ -288,11 +294,90 @@ const tests = {
 		await t.size(390, 800);
 		await t.go('/about/legal/');
 		assert.equal(await t.box(), true);
-		await t.click('.sl-menu-button');
-		assert.equal(await t.run("document.querySelector('#starlight__sidebar').matches(':popover-open')"), true);
+		await t.click('.mo-menu-button');
+		assert.deepEqual(await menuOf(t), { shown: true, over: true, expanded: 'true', inert: true });
 		assert.equal(await t.box(), false);
-		await t.click('.sl-menu-button');
+		await t.click('.mo-menu-button');
+		assert.deepEqual(await menuOf(t), { shown: false, over: false, expanded: 'false', inert: false });
 		assert.equal(await t.box(), true);
+	},
+	async 'menu beside the text: open at first, the button folds it, kept for the next page'(b) {
+		const t = await newTab(b);
+		await t.size(1366, 650);
+		await t.go('/about/legal/');
+		const textLeft = () => t.run("document.querySelector('.main-pane').getBoundingClientRect().left");
+		assert.deepEqual(await menuOf(t), { shown: true, over: false, expanded: 'true', inert: false });
+		assert.ok(await textLeft() > 200);
+		await t.click('.mo-menu-button');
+		assert.deepEqual(await menuOf(t), { shown: false, over: false, expanded: 'false', inert: false });
+		assert.equal(await textLeft(), 0);
+		await t.go('/de/remake/last-24-hours/');
+		assert.equal((await menuOf(t)).shown, false);
+		assert.equal(await t.run("document.querySelector('.mo-menu-button').getAttribute('aria-label')"), 'Menü');
+		await t.run("document.querySelector('.mo-menu-button').focus()");
+		await t.press('Enter', 13, { text: '\r' });
+		assert.equal((await menuOf(t)).shown, true);
+		assert.equal(await t.run("localStorage.getItem('openmoo2-menu')"), null);
+		// folded in the middle of a page: the text that is read stays where it is, there and back
+		await t.size(900, 650);
+		await t.go('/about/legal/');
+		await t.run("scrollBy({ top: document.querySelector('#privacy').getBoundingClientRect().top - 70, behavior: 'instant' })");
+		const heading = () => t.run("document.querySelector('#privacy').getBoundingClientRect().top");
+		for (let i = 0; i < 2; i++) {
+			await t.click('.mo-menu-button');
+			assert.ok(Math.abs((await heading()) - 70) < 3, `the text moved to ${await heading()}`);
+		}
+		// Escape from inside the menu: closed, the focus goes to the button
+		await t.run("document.querySelector('.mo-nav a').focus()");
+		await t.press('Escape', 27);
+		assert.equal((await menuOf(t)).shown, false);
+		assert.equal(await t.run("document.activeElement.matches('.mo-menu-button')"), true);
+	},
+	async 'very narrow phones: the whole top bar is inside the window'(b) {
+		for (const path of ['/', '/de/', '/about/legal/']) for (const width of [320, 340, 368, 369]) {
+			const t = await newTab(b);
+			await t.size(width, 640);
+			await t.go(path);
+			const right = await t.run("Math.max(...[...document.querySelectorAll('.mo-top > *')].map((e) => e.getBoundingClientRect().right))");
+			assert.ok(right <= width, `${path} ${width}: the bar ends at ${right}`);
+		}
+	},
+	async 'menu of the home page: closed at every visit, lies over the page, closes with Escape, a click beside it and a link'(b) {
+		for (const path of ['/', '/de/']) {
+			const t = await newTab(b, { before: "if (location.protocol === 'https:') localStorage.setItem('openmoo2-counting', 'no');" });
+			await t.size(1366, 650);
+			await t.go(path);
+			const closed = { shown: false, over: false, expanded: 'false', inert: false };
+			const open = { shown: true, over: true, expanded: 'true', inert: true };
+			const map = () => t.run("JSON.stringify(document.querySelector('.mo-map').getBoundingClientRect())");
+			const before = await map();
+			assert.deepEqual(await menuOf(t), closed);
+			// second stop of the Tab key, after the skip link; the closed menu is no stop
+			for (let i = 0; i < 2; i++) await t.press('Tab', 9);
+			assert.equal(await t.run("document.activeElement.matches('.mo-menu-button')"), true);
+			await t.press('Tab', 9);
+			assert.equal(await t.run("document.activeElement.matches('.mo-brand')"), true);
+			await t.run("document.querySelector('.mo-menu-button').focus()");
+			await t.press('Enter', 13, { text: '\r' });
+			assert.deepEqual(await menuOf(t), open);
+			assert.equal(await map(), before, 'the map moved');
+			await t.press('Tab', 9);
+			assert.equal(await t.run("document.activeElement.closest('#starlight__sidebar') !== null"), true);
+			await t.press('Escape', 27);
+			assert.deepEqual(await menuOf(t), closed);
+			assert.equal(await t.run("document.activeElement.matches('.mo-menu-button')"), true);
+			await t.click('.mo-menu-button');
+			await mouse(t, 900, 400);
+			await sleep(200);
+			assert.deepEqual(await menuOf(t), closed);
+			await t.click('.mo-menu-button');
+			const loads = t.count();
+			const [x, y] = await t.run("(() => { const r = document.querySelector('.mo-nav-home a').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()");
+			await mouse(t, x, y); // a real click: one by script would also reach a link that nobody can click
+			await t.reloaded(loads + 1);
+			assert.deepEqual(await menuOf(t), closed);
+			assert.equal(await t.run("localStorage.getItem('openmoo2-menu')"), null);
+		}
 	},
 	async 'print: no box, no button, no empty strip'(b) {
 		const t = await newTab(b);
@@ -301,6 +386,7 @@ const tests = {
 		await t.send('Emulation.setEmulatedMedia', { media: 'print' });
 		assert.equal(await t.run('getComputedStyle(document.body).paddingBottom'), '0px');
 		assert.equal(await t.box(), false);
+		assert.equal(await t.run("getComputedStyle(document.querySelector('.mo-menu-button')).display"), 'none');
 		assert.equal(await t.run("[...document.querySelectorAll('.mo-count-open')].some((e) => e.getClientRects().length > 0)"), false);
 	},
 	async 'low windows and large zoom: every part of the box can be reached'(b) {

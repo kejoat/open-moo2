@@ -256,8 +256,9 @@ summary:focus-visible {
 	flex: none;
 }
 @media (min-width: 50rem) {
+	/* the search box begins where the menu ends */
 	[data-has-sidebar] .mo-brand {
-		width: calc(var(--sl-sidebar-width) - var(--sl-nav-pad-x));
+		width: calc(var(--sl-sidebar-width) - var(--sl-nav-pad-x) - var(--sl-menu-button-size) - 0.75rem);
 	}
 }
 .mo-search {
@@ -333,12 +334,14 @@ summary:focus-visible {
 :root:not([data-theme='light']) .mo-sun {
 	display: none;
 }
-starlight-menu-button button {
-	border-radius: var(--mo-r);
-	border: 1px solid var(--mo-line2);
-	background: var(--mo-bg);
-	color: var(--mo-text);
-	box-shadow: none;
+.mo-menu-button {
+	flex: none;
+}
+/* very narrow phones: the sign alone stands for the name, else the bar is wider than the window */
+@media (max-width: 23rem) {
+	.mo-brand span {
+		display: none;
+	}
 }
 @media (max-width: 560px) {
 	.mo-gh {
@@ -352,6 +355,55 @@ starlight-menu-button button {
 	}
 	.mo-search {
 		flex: none;
+	}
+}
+
+/* ---- side menu and its button (#2509, src/scripts/menu.ts). A cross instead of the three lines while the menu lies over the page */
+.mo-menu-cross,
+:root:has(#starlight__sidebar:popover-open) .mo-menu-lines {
+	display: none;
+}
+:root:has(#starlight__sidebar:popover-open) .mo-menu-cross {
+	display: inline;
+}
+/* Starlight keeps room for its own button at the right end of the bar */
+.header {
+	padding-inline-end: var(--sl-nav-pad-x);
+}
+/* wide windows: folded away, the page takes its width */
+@media (min-width: 50rem) {
+	:root[data-has-sidebar][data-mo-menu='closed'] {
+		--sl-content-inline-start: 0rem;
+	}
+	[data-has-sidebar][data-mo-menu='closed'] #starlight__sidebar {
+		display: none;
+	}
+}
+/* pages without a menu of their own (home): the same menu over the left side of the page */
+.mo-menu-over {
+	inset: var(--sl-nav-height) auto 0 0;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	max-height: none;
+	margin: 0;
+	padding: 0.85rem var(--sl-sidebar-pad-x) 1rem;
+	border: 0;
+	background: var(--mo-bg);
+	color: var(--mo-text);
+	overflow-y: auto;
+}
+@media (min-width: 50rem) {
+	.mo-menu-over {
+		width: var(--sl-sidebar-width);
+		border-inline-end: 1px solid var(--mo-line);
+		box-shadow: 0.5rem 0 2rem rgb(0 0 0 / 35%);
+	}
+}
+/* without JavaScript the menu beside the text is always there, so its button would do nothing */
+@media (min-width: 50rem) and (scripting: none) {
+	[data-has-sidebar] .mo-menu-button {
+		visibility: hidden;
 	}
 }
 
@@ -789,9 +841,11 @@ body {
 		padding-bottom: 0;
 	}
 }
-/* the open menu of a phone lies over the box: the keyboard must not reach it there */
-:root:has(#starlight__sidebar:popover-open) .mo-ask {
-	display: none;
+/* the open menu of a phone lies over the box: the keyboard must not reach it there; in wide windows both have room */
+@media not (min-width: 50rem) {
+	:root:has(#starlight__sidebar:popover-open) .mo-ask {
+		display: none;
+	}
 }
 .mo-foot-count {
 	grid-column: 1 / -1;
@@ -813,6 +867,7 @@ body {
 	body {
 		padding-bottom: 0;
 	}
+	.mo-menu-button,
 	.mo-ask,
 	.mo-count-open,
 	.mo-foot-count {
