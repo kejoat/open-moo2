@@ -231,6 +231,12 @@ TEST_CASE("the end of the session during a turn: several people go on before it 
 TEST_CASE("an error ends the program: the last person sits elsewhere and can end his turn again (#2482)",
           "[app][saves][net]") {
     Game g = running_game("openmoo2-error-last-elsewhere", save::SidecarMode::modern);
+    auto game = std::make_shared<save::SaveFile>(*g.session.save);
+    REQUIRE_FALSE(game->players.empty());
+    game->player_count = 1;  // the made-up game has nobody, and random bytes in its records
+    game->players[0].raw[save::kSeatControlOffset] = save::kHumanControl;
+    game->players[0].raw[save::kSeatEliminatedOffset] = 0;
+    g.session.save = std::move(game);
     const std::vector<save::Seat> people = save::living_seats(*g.session.save);
     REQUIRE(people.size() == 1);
     app::send_elsewhere(g.session, people.front().empire);
