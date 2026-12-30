@@ -7,6 +7,7 @@
   "pass.briefing": "Der Pass ist eng: Die Hälfte des Geldes bleibt zurück, und nur zwei Gefährten können mit.\n\nHalte drei Sternsysteme, damit die Karawane rasten kann.",
   "coast.title": "Die Küste",
   "coast.briefing": "Die anderen haben dich eingeholt, und nichts ging verloren.\n\nHinter fünf weiteren Sternsystemen liegt das Meer.",
+  "coast.drawing": "In einer Truhe, die seit Jahren niemand geöffnet hat, liegt eine alte Zeichnung: {technology:170}.\nVon jetzt an können deine Leute das erforschen.",
   "sea.title": "Das Meer",
   "sea.text": "Die Karawane legt ihre Last ab. Von jetzt an tragen andere sie weiter, auf Schiffen."
 }

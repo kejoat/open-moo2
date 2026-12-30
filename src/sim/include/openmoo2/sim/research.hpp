@@ -66,6 +66,11 @@ struct ResearchState {
 // Whether the field gives all its technologies to everybody (the six fields a game begins with).
 [[nodiscard]] bool field_gives_all(int field) noexcept;
 
+// The three technologies every empire has from the beginning, whatever the level of the start: no field gives them.
+[[nodiscard]] bool start_technology(int app) noexcept;
+// The four that change the government with the gain, which nobody can take back.
+[[nodiscard]] bool government_technology(int app) noexcept;
+
 // The research rules on one ResearchState.
 class Research {
 public:
@@ -122,6 +127,14 @@ public:
     [[nodiscard]] bool bring_field(int player, int f, int levels);
     // What stays of `points` when field `f` is done: with ResearchRules::keep_surplus those beyond its cost, else 0.
     [[nodiscard]] std::int32_t surplus_after(int player, int f, std::int32_t points) const;
+    // ---- what a campaign locks (#2502) ----
+    // Locks a technology for the player or frees it. A locked one is not on offer and comes from nobody; one that is
+    // known stays known. A field that is held shut by locks alone is passed over and is not finished; when one of its
+    // technologies is free again it opens, also behind the point the branch has reached. A target that is locked is
+    // given up, its points stay. false = the original would not terminate.
+    [[nodiscard]] bool lock_app(int player, int app, bool locked);
+    // The player does not know the technology any more; its field opens again.
+    [[nodiscard]] bool take_app(int player, int app);
     // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
     // original would not terminate; otherwise true on a breakthrough, which takes all points; with
     // ResearchRules::keep_surplus only the cost of the field, the rest counts for the next one. With
@@ -164,6 +177,9 @@ private:
     [[nodiscard]] int kind_bonus(int player, int kind, int app, int w) const;
     void set_u8(int p, int off, int v) { s_.players.w8(p, off, v); }
     [[nodiscard]] bool is_special_field(int f) const;
+    // The branch of the field with locks in it: its first field with something on offer is open, those before it are
+    // finished, or shut when only locks hold them. Without a further field its endless levels are open, unless locked.
+    [[nodiscard]] bool settle_branch(int player, int field);
     // Field `f` gives this player its apps one after the other (ResearchRules::repeat_each_tech).
     [[nodiscard]] bool gives_one_by_one(int player, int f) const;
     // An app the player's race never gets at the start of a game (its government, no pollution, no food).

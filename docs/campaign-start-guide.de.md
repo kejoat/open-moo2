@@ -4,7 +4,7 @@
 
 Eine Kampagne kann alles festlegen, einiges offen lassen oder so frei sein wie ein normales neues Spiel. Diese Seite zeigt die Formen und Beispiele; die Gründe
 stehen in [`design/campaign-start.md`](design/campaign-start.md), der Rest des Formats in [`design/campaign.md`](design/campaign.md) (beide englisch). Zum Abschreiben:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); für eine Geschichte, die sich verzweigt: [`three-endings`](design/campaign-format/three-endings/campaign.json); für Ziele, die Kämpfe, Verluste und Hunger zählen (Abschnitt 9): [`the-count`](design/campaign-format/the-count/campaign.json); für Leute, die in den Räumen des Spiels sprechen (Abschnitt 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); für Karten, in die Geld, Technologien und Anführer mitkommen (Abschnitt 13): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Deine erste Kampagne?** Beginne mit [`campaign-first.de.md`](campaign-first.de.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); für eine Geschichte, die sich verzweigt: [`three-endings`](design/campaign-format/three-endings/campaign.json); für Ziele, die Kämpfe, Verluste und Hunger zählen (Abschnitt 9): [`the-count`](design/campaign-format/the-count/campaign.json); für Leute, die in den Räumen des Spiels sprechen (Abschnitt 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); für Karten, in die Geld, Technologien und Anführer mitkommen (Abschnitt 13) und in denen die Forschung Grenzen hat (Abschnitt 14): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Deine erste Kampagne?** Beginne mit [`campaign-first.de.md`](campaign-first.de.md).
 
 **Ausprobieren:** Leg den Ordner deiner Kampagne in den Ordner `campaigns` neben deinen Spielständen, oder starte sie mit `openmoo2 --campaign ORDNER`. Einen Fehler nennt das Programm mit Datei, Zeile und Wert, in
 der Sprache des Spiels, Deutsch oder Englisch; es geht erst weiter, wenn keiner mehr da ist. `openmoo2-tool campaign check ORDNER --language de` sagt dasselbe und ändert nichts;
@@ -413,3 +413,42 @@ Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts d
 - **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.
 
 Die Prüfung warnt, wenn vor der Karte mit `bring` keine andere kommt. `ships`, `designs`, `race_picks` und `relations` gehören zum Format, aber diese Version des Spiels kann sie noch nicht spielen und sagt das.
+
+## 14. Was die Forschung darf
+
+Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben in der Datei (neben `start`) gilt für jede Karte; derselbe Block in einer Karte geht vor, jedes Wort für sich. Was du weglässt, ist wie in jedem Spiel. Es gilt für alle Reiche der Karte, so läuft dem Spieler niemand davon.
+
+```json
+"research": { "endless": false, "max_cost": { "easy": 4500, "normal": 2750, "hard": 1500 }, "locked": [170] }
+```
+
+| Wort | Werte | Was es tut |
+|---|---|---|
+| `endless` | `true`, `false` | `false`: Die Stufen hinter dem letzten Feld eines Zweigs gibt es nicht, die Forschung endet mit diesem Feld |
+| `max_cost` | Forschungspunkte | alles, was mehr kostet, ist gesperrt, auch die endlosen Stufen |
+| `locked` | Zahlen von Technologien | niemand bekommt sie: nicht durch Forschung, Handel, Diebstahl, Funde oder Geschenke, und sie kommen nicht aus der Karte davor mit. Wer eine kennt, behält sie |
+
+**Ein Reich, das am Anfang anders ist,** sagt es in `empires`:
+
+```json
+{ "id": "stranger", "control": "computer", "knows": [170], "lacks": [168] }
+```
+
+- **`knows`:** Es hat diese vom Anfang der Karte an, auch wenn sie gesperrt sind: So kann ein Reich haben, was sonst niemand je bekommt.
+- **`lacks`:** Es hat diese nicht, was auch immer die Technologiestufe oder die Karte davor gegeben hat, und kann sie erforschen, wenn sie nicht gesperrt sind. Nicht möglich bei dem, was die Regierung ändert, und bei den drei Technologien, die jedes Volk von Anfang an hat.
+- Für den Anfang der Kampagne schreib es in ihre erste Karte.
+
+**Die Geschichte kann sperren und freigeben,** in `then` eines Ereignisses, eines Ziels oder einer Antwort und in `at_start`:
+
+```json
+{ "do": "allow", "kind": "technology", "number": 170 }
+{ "do": "forbid", "kind": "technology", "number": [40, 41], "who": "stranger" }
+```
+
+- `number` ist eine Technologie oder eine Liste von höchstens 16; ohne `who` gilt es für alle.
+- **`allow` hilft immer:** Auch wenn das Feld der Technologie längst fertig ist, öffnet es sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen.
+- **`forbid` nimmt niemandem etwas weg.** Ein laufendes Projekt für eine Technologie, die jetzt gesperrt ist, endet, seine Punkte warten auf das nächste.
+- Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien sieht er, was gesperrt ist.
+- **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
+
+Die Zahlen: `openmoo2-tool campaign numbers technology`. Die Prüfung warnt, wenn ein nötiges Ziel auf eine Technologie wartet, die gesperrt ist und die nichts freigibt oder hergibt. Das Beispiel [`the-caravan`](design/campaign-format/the-caravan/campaign.json) sperrt eine und gibt sie auf der letzten Karte frei. Gebäude und Schiffsklassen (`"kind": "building"`, `"hull"`) gehören zum Format, aber diese Version des Spiels kann sie noch nicht sperren und sagt das.

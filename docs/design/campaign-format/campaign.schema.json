@@ -35,6 +35,7 @@
       "type": "boolean",
       "description": "Whether the player may stay on a map he has won and play on, as long as a goal is open that need not be reached (default: true). A map can say otherwise."
     },
+    "research": { "$ref": "#/$defs/research", "description": "What research may do on every map that does not say otherwise." },
     "player": {
       "type": "object",
       "additionalProperties": false,
@@ -439,7 +440,7 @@
         "text": { "$ref": "#/$defs/textKey" },
         "state": { "enum": ["reached", "failed"] },
         "treaty": { "enum": ["none", "non_aggression", "alliance", "trade", "research"] },
-        "kind": { "enum": ["technology", "building", "hull"] },
+        "kind": { "enum": ["technology", "building", "hull"], "description": "allow and forbid; only technology can be played yet." },
         "order": {
           "enum": ["move", "attack_star", "stay", "free"],
           "description": "stay: the group is held in its place; free: the computer player may order it again."
@@ -452,7 +453,13 @@
           "maximum": 4,
           "description": "Place of the planet at the star, from the inside. Left out: the largest colony, the best free planet."
         },
-        "number": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "number": {
+          "description": "allow and forbid take several at once.",
+          "oneOf": [
+            { "type": "integer", "minimum": 0, "maximum": 999 },
+            { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 211 } }
+          ]
+        },
         "count": { "$ref": "#/$defs/number" },
         "amount": { "$ref": "#/$defs/number" },
         "turns": { "$ref": "#/$defs/number" },
@@ -675,7 +682,25 @@
         "instead": { "$ref": "#/$defs/race" },
         "banner": { "$ref": "#/$defs/banner" },
         "ruler": { "$ref": "#/$defs/textKey" },
-        "personality": { "type": "integer", "minimum": 0, "maximum": 5 }
+        "personality": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "knows": { "$ref": "#/$defs/technologies", "description": "Technologies it has from the start of the map on, also locked ones." },
+        "lacks": { "$ref": "#/$defs/technologies", "description": "Technologies it does not have at the start of the map, whatever the level of technology gives." }
+      }
+    },
+    "technologies": {
+      "type": "array",
+      "maxItems": 211,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1, "maximum": 211 }
+    },
+    "research": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What is left out is as in every game. A map goes before the campaign, each word alone.",
+      "properties": {
+        "endless": { "type": "boolean", "default": true, "description": "false: research ends with the last field of each branch." },
+        "max_cost": { "$ref": "#/$defs/number", "description": "What costs more research points is locked." },
+        "locked": { "$ref": "#/$defs/technologies", "description": "Nobody can research, trade, steal or find these until the effect allow frees them." }
       }
     },
     "place": {
@@ -846,6 +871,7 @@
         "others": { "oneOf": [{ "type": "integer", "minimum": 2, "maximum": 13 }, { "const": "as_chosen" }] },
         "places": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/place" } },
         "designs": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/design" } },
+        "research": { "$ref": "#/$defs/research" },
         "bring": { "$ref": "#/$defs/bring" },
         "at_start": { "$ref": "#/$defs/effects" },
         "briefing": {

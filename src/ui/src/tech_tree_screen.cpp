@@ -55,6 +55,8 @@ Style style_of(TreeLineKind kind) noexcept {
             return {&book_look::kFaint, "x"};
         case TreeLineKind::never:
             return {&book_look::kFaint, "/"};
+        case TreeLineKind::locked:
+            return {&book_look::kFaint, "#"};
         default:
             return {&book_look::kNotYet, "-"};
     }
@@ -456,14 +458,22 @@ void TechTreeScreen::draw(Surface& surface) {
         }
     }
     draw_scroll_bar(surface, art.scroll, scroll_);
-    constexpr std::array<std::pair<TreeLineKind, Bilingual>, 5> kLegend{
+    constexpr std::array<std::pair<TreeLineKind, Bilingual>, 6> kLegend{
         {{TreeLineKind::known, {"known", "bekannt"}},
          {TreeLineKind::researching, {"in research", "in Forschung"}},
          {TreeLineKind::open, {"open", "offen"}},
          {TreeLineKind::passed_over, {"passed over", "übergangen"}},
-         {TreeLineKind::never, {"not for your empire", "nicht für dein Reich"}}}};
+         {TreeLineKind::never, {"not for your empire", "nicht für dein Reich"}},
+         {TreeLineKind::locked, {"locked", "gesperrt"}}}};
+    // Only a campaign locks something; without one the row has its five words.
+    const bool locks = std::ranges::any_of(branches_, [](const TreeBranch& b) {
+        return std::ranges::find(b.lines, TreeLineKind::locked, &TreeLine::kind) != b.lines.end();
+    });
     std::int32_t x = layout_.legend.x;
     for (const auto& [kind, word] : kLegend) {
+        if (kind == TreeLineKind::locked && !locks) {
+            continue;
+        }
         const Style style = style_of(kind);
         painter.text(*style.look, {x, layout_.legend.y}, style.mark);
         x += 12;
