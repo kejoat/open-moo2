@@ -35,7 +35,7 @@ def main() -> None:
     main_file = json.dumps(TINY, indent=1).encode()
     tiny = [("campaign.json", main_file), ("text/en.json", b'{ "title": "Seed" }')]
     script = [("campaign.json", main_file.replace(b'"start"', b'"script": "script/main.lua", "start"', 1)), tiny[1],
-              ("script/main.lua", b"on('turn', function(t) return end)\n")]
+              ("script/main.lua", b"on('turn_end', function(event) end)\n")]
     seeds = {
         "whole": archive(tiny),
         "stored": archive(tiny, deflated=False),
