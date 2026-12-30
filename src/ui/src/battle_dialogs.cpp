@@ -212,7 +212,7 @@ Expected<std::shared_ptr<const ColonyPopupArt>, std::string> load_colony_popup_a
     };
     auto fonts = assets.fonts();
     auto strings = assets.e_strings();
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     auto notice = load_notice_box_art(assets);
     if (!fonts || !strings || !names || !notice) {
         return Unexpected<std::string>{!fonts     ? fonts.error()

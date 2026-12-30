@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Own names of a mod in the texts of the game and for peoples (#2503): what is shown has them, what is stored has those
+// of the data, a typed name stays, and each text is read once. Made-up data and names.
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../src/app/src/shown_names.hpp"
+#include "../formats/lbx_builder.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr std::size_t kTechnology40 = 83 + 40, kBuilding7 = 295 + 7, kBuilding8 = 295 + 8, kRaceName = 645;
+constexpr std::size_t kRaceByte = 0x25, kHelpRecord = 1403, kHelpText = 103;
+
+// One page of the help archive: a title and a text.
+std::string help_page(const std::string& title, const std::string& text) {
+    std::string out(kHelpRecord, '\0');
+    out.replace(0, title.size(), title);
+    out.replace(kHelpText, text.size(), text);
+    return out;
+}
+
+// Data in which building 7 is the "Mill", 8 the "Lamp", technology 40 the "Wheel" and race 5 the "Reds"; every other
+// name is "n<place>", every other text "e<number>" or "h<number>".
+struct Data {
+    fs::path root = test::unique_root("openmoo2-own-text");
+    app::Session session{};
+
+    Data() {
+        fs::create_directories(root);
+        std::string names;
+        for (std::size_t n = 0; n < 601; ++n) {
+            names += (n == kBuilding7      ? std::string{"Mill"}
+                      : n == kBuilding8    ? std::string{"Lamp"}
+                      : n == kTechnology40 ? std::string{"Wheel"}
+                                           : "n" + std::to_string(n)) +
+                     '\0';
+        }
+        test::write_galaxy_file(root / "TECHNAME.LBX", test::make_lbx({test::bytes_of(names)}));
+        std::vector<std::string> e, h;
+        for (std::size_t n = 0; n < 700; ++n) {
+            e.push_back(n >= kRaceName && n < kRaceName + 13 ? "Folk" + std::to_string(n - kRaceName)
+                                                             : "e" + std::to_string(n));
+            h.push_back("h" + std::to_string(n));
+        }
+        e[kRaceName + 5] = "Reds";
+        e[10] = "%s has no Mill for the Reds";
+        h[11] = "a Lamp or a Mill";
+        test::write_galaxy_file(root / "ESTRINGS.LBX", test::make_lbx({test::string_table(e)}));
+        test::write_galaxy_file(root / "HESTRNGS.LBX", test::make_lbx({test::string_table(h)}));
+        std::string help(4, '\0');
+        for (int n = 0; n < 250; ++n) {
+            help += n == 40    ? help_page("Whele", "The Wheel drives a Mill.")  // the data spell it otherwise here
+                    : n == 240 ? help_page("Mill", "A Mill needs a Lamp.")
+                               : help_page("t" + std::to_string(n), "x");
+        }
+        test::write_galaxy_file(root / "HELP.LBX", test::make_lbx({test::bytes_of(help)}));
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.files = std::make_unique<content::DataFiles>(root);
+        app::open_assets(session);
+        auto game = std::make_shared<save::SaveFile>();
+        game->players.resize(3);
+        game->players[0].race = "Reds";
+        game->players[0].raw[kRaceByte] = 5;
+        game->players[1].race = "Reds";  // typed for a people of one's own
+        game->players[1].raw[kRaceByte] = 6;
+        game->players[2].race = "Folk7";
+        game->players[2].raw[kRaceByte] = 7;
+        session.save = std::move(game);
+    }
+    ~Data() {
+        session.assets.reset();
+        session.files.reset();
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+    Data(const Data&) = delete;
+    Data& operator=(const Data&) = delete;
+
+    [[nodiscard]] std::string e(std::size_t number) { return std::string{*(*session.assets->e_strings())->at(number)}; }
+    [[nodiscard]] std::string h(std::size_t number) { return std::string{*(*session.assets->h_strings())->at(number)}; }
+};
+
+}  // namespace
+
+TEST_CASE("own names: the texts and help pages of the game have them, the ones for a save do not (#2503)",
+          "[app][mods][names]") {
+    Data d;
+    ui::Assets& a = *d.session.assets;
+    const auto plain = a.e_strings();
+    CHECK(plain->get() == a.data_e_strings()->get());  // without a mod the very same table
+    a.set_own_names({.things = {{kBuilding7, "Yard"}, {kTechnology40, "Gear"}}, .races = {{5, "Blues"}}});
+    CHECK(d.e(10) == "%s has no Yard for the Blues");
+    CHECK(d.h(11) == "a Lamp or a Yard");
+    CHECK(d.e(kRaceName + 5) == "Blues");
+    CHECK(std::string{*(*a.data_e_strings())->at(10)} == "%s has no Mill for the Reds");
+    CHECK(std::string{*(*a.data_h_strings())->at(11)} == "a Lamp or a Mill");
+    // The page of a technology has its name, however the data spell the title.
+    const auto page = a.help_record(40);
+    REQUIRE(page);
+    CHECK(page->title == "Gear");
+    CHECK(page->data_title == "Whele");
+    CHECK(page->text == "The Gear drives a Yard.");
+    CHECK(a.help_record(240)->title == "Yard");
+    CHECK(a.help_record(240)->text == "A Yard needs a Lamp.");
+    // Taken away again: the data's.
+    a.set_own_names({});
+    CHECK(d.e(10) == "%s has no Mill for the Reds");
+    CHECK(a.e_strings()->get() == plain->get());
+    // Classic takes none.
+    ui::Assets classic(*d.session.files, true);
+    classic.set_own_names({.things = {{kBuilding7, "Yard"}}, .races = {{5, "Blues"}}});
+    CHECK(classic.own_names().empty());
+    CHECK(classic.help_record(240)->title == "Mill");
+}
+
+TEST_CASE("own names: two things swap their names, and a text of the log is read once (#2503)", "[app][mods][names]") {
+    Data d;
+    d.session.assets->set_own_names({.things = {{kBuilding7, "Lamp"}, {kBuilding8, "Mill"}}, .races = {}});
+    CHECK(d.h(11) == "a Mill or a Lamp");
+    CHECK(app::shown_text(d.session, "The Mill burns, the Lamp shines.") == "The Lamp burns, the Mill shines.");
+    CHECK(app::own_text(d.session, "The Mill burns.", false) == "The Lamp burns.");
+    // What may wait in a save is only changed when it is shown.
+    CHECK(app::waiting_text(d.session, "The Mill burns.") == "The Mill burns.");
+}
+
+TEST_CASE("own names: a people is called by the mod unless a player has typed its name (#2503)", "[app][mods][names]") {
+    Data d;
+    app::Session& s = d.session;
+    CHECK(app::shown_race(s, *s.save, 0) == "Reds");
+    s.assets->set_own_names({.things = {}, .races = {{5, "Blues"}}});
+    CHECK(app::shown_race(s, *s.save, 0) == "Blues");
+    CHECK(app::shown_race(s, *s.save, 1) == "Reds");
+    CHECK(app::shown_race(s, *s.save, 2) == "Folk7");
+    CHECK(app::waiting_race(s, s.save->players[0]) == "Reds");
+    CHECK(s.save->players[0].race == "Reds");
+    // The names in the views of the windows.
+    sim::ReportView report;
+    report.allies = {"Folk7", "Reds"};
+    app::show_names(s, report);
+    CHECK(report.allies == std::vector<std::string>{"Folk7", "Blues"});
+    sim::HallOfFame hall;
+    hall.entries[0].race_name = hall.entries[1].race_name = "Reds";
+    hall.entries[0].race = 5;
+    hall.entries[1].race = 6;
+    app::show_names(s, hall);
+    CHECK(hall.entries[0].race_name == "Blues");
+    CHECK(hall.entries[1].race_name == "Reds");
+    // The name on the page of an own race: unchanged it is stored as the data have it.
+    CHECK(app::stored_race(s, "Blues", 5) == "Reds");
+    CHECK(app::stored_race(s, "Greens", 5) == "Greens");
+    CHECK(app::stored_race(s, "Blues", 6) == "Blues");
+}
+
+TEST_CASE("own names: a star or a ruler named like a thing stays in every text (#2503)", "[app][mods][names]") {
+    Data d;
+    app::Session& s = d.session;
+    s.assets->set_own_names({.things = {{kBuilding7, "Yard"}, {kBuilding8, "Torch"}}, .races = {}});
+    CHECK(app::shown_text(s, "Mill II: a Lamp") == "Yard II: a Torch");
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    game->stars.resize(1);
+    game->stars[0].name = "Mill";
+    s.save = std::move(game);
+    CHECK(app::shown_text(s, "Mill II: a Lamp") == "Mill II: a Torch");
+}

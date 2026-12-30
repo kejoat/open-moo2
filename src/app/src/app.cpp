@@ -3545,24 +3545,26 @@ void set_own_help(Session& session) {
         session.assets->set_own_help({});
         return;
     }
-    constexpr std::size_t kHullNames = 542;  // of the six hull classes in the technology name table
-    std::array<std::string, 6> hulls;
-    if (const auto names = session.assets->tech_names(); names && (*names)->size() >= kHullNames + hulls.size()) {
-        std::copy_n((*names)->begin() + kHullNames, hulls.size(), hulls.begin());
-    } else {
+    constexpr std::size_t kHullNames = 542, kHulls = 6;  // the hull classes in the technology name table
+    if (const auto names = session.assets->tech_names(); !names || (*names)->size() < kHullNames + kHulls) {
         OPENMOO2_LOG_WARN("app", "the help of the minefield stays the original's: no names of the hull classes");
         return;
     }
     constexpr unsigned kGermanData = 1;
     const Language language = session.assets->language() == kGermanData ? Language::german : Language::english;
     // The rules are asked for at every look: the data stay open when a game with other numbers follows (#2275).
-    session.assets->set_own_help(
-        [&session, hulls = std::move(hulls), language](std::size_t record) -> std::optional<std::string> {
-            if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding] || !session.rules) {
-                return std::nullopt;
-            }
-            return ui::minefield_help(play_rules(session)->combat, hulls, language);
-        });
+    session.assets->set_own_help([&session, language](std::size_t record) -> std::optional<std::string> {
+        if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding] || !session.rules) {
+            return std::nullopt;
+        }
+        const auto names = session.assets->shown_tech_names();  // the mods may change while the data stay open
+        if (!names) {
+            return std::nullopt;
+        }
+        std::array<std::string, kHulls> hulls;
+        std::copy_n((*names)->begin() + kHullNames, hulls.size(), hulls.begin());
+        return ui::minefield_help(play_rules(session)->combat, hulls, language);
+    });
 }
 
 }  // namespace

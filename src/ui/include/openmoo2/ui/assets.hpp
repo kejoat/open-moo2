@@ -17,6 +17,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/own_words.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -82,9 +83,15 @@ public:
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
     // The same as the data have them, for what is stored: the race names of a new game and of the hall of fame.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> data_e_strings();
+    // The H and R strings as the data have them, for a text that is stored; it goes through own_text() when it is
+    // shown.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> data_h_strings();
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> data_r_strings();
 
-    // More natural German names of three peoples (#1051) in every text these functions give; only with German data.
-    // True = something changed. Screens that are open keep the texts they have loaded.
+    // The texts and tables of these functions are for the screen: they have the own names of mods in them (#2503). What
+    // a game stores asks the ones that say "data". More natural German names of three peoples (#1051) in every text
+    // these functions give; only with German data. True = something changed. Screens that are open keep the texts they
+    // have loaded.
     bool set_natural_names(bool on);
     [[nodiscard]] bool natural_names() const noexcept { return natural_names_; }
     // A text read past these functions (a record of the help archive).
@@ -92,6 +99,8 @@ public:
     // The same for a title or text of the help archive: one of the Spanish files has two codes that the original draws
     // nothing for and the Remake's fonts have a sign on (#2447). Classic keeps every byte.
     [[nodiscard]] std::string shown_help(std::string text) const;
+    // The same for the title of help record `record`: that of a technology is its own name.
+    [[nodiscard]] std::string shown_help_title(std::size_t record, std::string title) const;
     // The English table of the E strings, which the data of the other languages hold too: for the few places where the
     // original prints an English word of its program whatever the language.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> english_e_strings();
@@ -106,10 +115,21 @@ public:
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> tech_names();
     // The same list with the own names of the player's mods in it (#2490); without any it is the very same one.
     [[nodiscard]] Expected<std::shared_ptr<const std::vector<std::string>>, std::string> shown_tech_names();
-    // By the place in the list, in the codes of the fonts. Classic takes none.
-    using OwnNames = std::map<std::size_t, std::string>;
+    // In the codes of the fonts. Classic takes none.
+    struct OwnNames {
+        std::map<std::size_t, std::string> things{};  // by the place in the list
+        std::map<std::size_t, std::string> races{};   // by the number of the race
+        [[nodiscard]] bool empty() const noexcept { return things.empty() && races.empty(); }
+        friend bool operator==(const OwnNames&, const OwnNames&) = default;
+    };
     void set_own_names(OwnNames names);
     [[nodiscard]] const OwnNames& own_names() const noexcept { return own_names_; }
+    // The own name of a race whose name is stored so; nothing when it has none, or when a player has typed the name.
+    [[nodiscard]] std::optional<std::string> own_race(std::size_t race, std::string_view stored) const;
+    // A finished text with the names of the data, with the own ones in their place (#2503); once for each text, for two
+    // things may swap their names. `keep` = names the players typed; `utf8` = the text is none in the game's codes.
+    [[nodiscard]] std::string own_text(std::string_view text, std::span<const std::string> keep = {},
+                                       bool utf8 = false) const;
     // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
     // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here
     // they come from the texts of the data that say the same.
@@ -152,8 +172,11 @@ public:
     // Message `number` of a message archive that interleaves the six languages (entry = 6 * number + language), e.g.
     // BILLTEXT.LBX.
     [[nodiscard]] Expected<std::string, std::string> language_message(std::string_view archive, std::size_t number);
+    [[nodiscard]] Expected<std::string, std::string> data_message(std::string_view archive, std::size_t number);
 
 private:
+    // Every name of the data with the one it has now, as own_text() looks for them.
+    [[nodiscard]] OwnWords words_for(bool utf8);
     // The bytes of help record `record`, whole.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> help_bytes(std::size_t record);
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
@@ -177,6 +200,8 @@ private:
     std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     OwnNames own_names_;
+    std::vector<std::string> race_names_;                               // of the data, while there are own names
+    OwnWords own_codes_, own_utf8_;                                     // for own_text(), empty without own names
     std::shared_ptr<const std::vector<std::string>> shown_tech_names_;  // tech_names_ with own_names_, made once
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
     std::shared_ptr<const std::vector<std::string>> weapon_notes_;

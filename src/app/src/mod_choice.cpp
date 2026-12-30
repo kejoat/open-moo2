@@ -930,9 +930,8 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         }
         if (!names.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
             line(names + " " +
-                 own("Names take effect as soon as this window is closed, for now in the lists and in the colony only.",
-                     "Namen gelten, sobald dieses Fenster geschlossen ist, vorerst nur in den Listen und in der "
-                     "Kolonie."));
+                 own("Names take effect as soon as this window is closed.",
+                     "Namen gelten, sobald dieses Fenster geschlossen ist."));
         }
         // Who wants the same number: the lower one has it.
         for (std::size_t k = 0; k < shelf.files.size(); ++k) {

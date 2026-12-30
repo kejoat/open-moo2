@@ -11,8 +11,8 @@ is the original game and never opens their folder.
 | look up `mod.json`, folders, limits, order and messages | [`package.md`](package.md) |
 | find the number you want to change | [`rules.md`](rules.md) |
 | replace music and sounds | [`sounds.md`](sounds.md) |
-| give buildings, technologies and ship parts other names | [`package.md`](package.md), "Names" |
-| see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) (numbers), [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md) (sounds) |
+| give buildings, technologies, ship parts and races other names | [`names.md`](names.md) |
+| see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) (numbers and a name), [`examples/mods/own-tones`](../../examples/mods/own-tones/README.md) (sounds) |
 | see other prices for the race picks | [`examples/mods/fair-picks`](../../examples/mods/fair-picks/README.md) |
 
 **A campaign with a script** is no mod but its own thing: [`scripts.md`](scripts.md).
@@ -22,8 +22,7 @@ is the original game and never opens their folder.
 - **Numbers of the rules:** 341 tables with nearly 10,000 numbers: cost and space of parts, damage, buildings, research, growth, chances of
   events, the galaxy, the council, the computer players.
 - **Music and sounds:** WAV, FLAC and OGG files in place of 28 pieces and 51 sounds.
-- **Names** of technologies, buildings, weapons and other parts, and ship sizes, in one or more languages. For now the lists and the colony show them, the other windows
-  follow; names of races are read and left out with a note.
+- **Names** of technologies, buildings, weapons and other parts, ship sizes and races, in one or more languages.
 - Not yet: pictures (such files may be in a mod already, in a folder of their own below `pictures/`; they are left out with a note) and scripts (such a mod is refused).
 - Not planned for 1.0: new races, technologies, buildings or ship sizes beside those of the original.
 

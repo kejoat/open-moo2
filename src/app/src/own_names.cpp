@@ -29,13 +29,17 @@ ui::Assets::OwnNames by_place(const mods::NameList& names) {
     ui::Assets::OwnNames out;
     for (const auto& [key, name] : names) {
         const auto thing = formats::named_thing(key);
-        if (!thing || thing->kind->race) {
+        if (!thing) {
             continue;
         }
         const std::string codes = render::utf8_to_font_text(name);
-        out.insert_or_assign(thing->place(), codes);
+        if (thing->kind->race) {
+            out.races.insert_or_assign(static_cast<std::size_t>(thing->number), codes);
+            continue;
+        }
+        out.things.insert_or_assign(thing->place(), codes);
         if (const auto several = formats::several_of(*thing); several && !names.contains(several->written())) {
-            out.insert_or_assign(several->place(), codes);
+            out.things.insert_or_assign(several->place(), codes);
         }
     }
     return out;
@@ -70,8 +74,8 @@ bool use_own_names(const Options& options, Session& session, std::chrono::millis
                           return f.wanted && std::ranges::any_of(f.read.problems, &package::Problem::held);
                       });
     if (names != session.assets->own_names()) {
-        OPENMOO2_LOG_INFO("app", "own names of mods: {} of the game's names have another one, held={}", names.size(),
-                          held);
+        OPENMOO2_LOG_INFO("app", "own names of mods: {} things and {} races have another name, held={}",
+                          names.things.size(), names.races.size(), held);
     }
     session.assets->set_own_names(std::move(names));
     return held;

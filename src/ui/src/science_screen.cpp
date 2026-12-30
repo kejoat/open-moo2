@@ -155,7 +155,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
                              .text = std::move(help->text)});
     }
     // The caption with its codes replaced by field, technology, race and planet.
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     auto caption = assets.language_message("BILLTEXT.LBX", words.message);
     auto fonts = assets.fonts();
     auto blends = assets.blend_colours();

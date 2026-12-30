@@ -295,7 +295,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
                                                                         const save::SaveFile& game,
                                                                         std::function<void(BattleAnswer)> reply) {
     auto e = session.assets->e_strings();
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     if (!e || !names) {
         return Unexpected<std::string>{!e ? e.error() : names.error()};
     }
@@ -500,7 +500,7 @@ Expected<ui::CombatReport, std::string> make_report(Session& session, const sim:
         return Unexpected<std::string>{namer.error()};
     }
     const std::function<std::string(int)>& side_name = *namer;
-    auto tech = session.assets->tech_names();
+    auto tech = session.assets->shown_tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};
     }
@@ -596,7 +596,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
     auto e = session.assets->e_strings();
     auto fonts = session.assets->fonts();
     auto notice = ui::load_notice_box_art(*session.assets);
-    auto tech = session.assets->tech_names();
+    auto tech = session.assets->shown_tech_names();
     auto namer = side_namer(session, game);
     if (!e || !fonts || !notice || !tech || !namer) {
         return Unexpected<std::string>{!e        ? e.error()

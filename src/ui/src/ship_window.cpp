@@ -505,7 +505,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
     };
     // Fonts, names, the window's messages, box and colours.
     keep(art->fonts, assets.fonts());
-    keep(art->texts.names, assets.tech_names());
+    keep(art->texts.names, assets.shown_tech_names());
     for (const int n : msg::kAll) {
         constexpr int kPerArchive = 0x50;  // the first archive holds 80 messages, the second the rest
         keep(art->texts.messages[n],

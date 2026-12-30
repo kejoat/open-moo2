@@ -201,12 +201,12 @@ std::string load_reference(Assets& assets, InfoArt& art) {
                 // The Remake's own words for a record stand here as in the help box (#2275).
                 auto own = assets.own_help(index);
                 out.records.push_back(
-                    {assets.shown_help(text_at(*records, from, kListTitle)),
+                    {assets.shown_help_title(index, text_at(*records, from, kListTitle)),
                      own ? std::move(*own)
                          : assets.shown_help(text_at(*records, from + kHelpText, kHelpRecord - kHelpText))});
             }
             InfoListEntry entry;
-            entry.text = assets.shown_help(text_at(*bytes, at, kListTitle));
+            entry.text = assets.shown_help_title(index, text_at(*bytes, at, kListTitle));
             std::erase(entry.text, '\b');  // a soft hyphen has no width in a list
             entry.height = kListPitch;
             entry.record = place->second;

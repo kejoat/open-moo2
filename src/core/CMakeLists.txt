@@ -31,6 +31,7 @@ openmoo2_add_module(core SOURCES
     src/long_path.cpp
     src/game_format.cpp
     src/german_names.cpp
+    src/own_words.cpp
     src/build_lists.cpp
     src/scouts.cpp
     src/battle_panel.cpp

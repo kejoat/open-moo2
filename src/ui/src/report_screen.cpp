@@ -312,7 +312,7 @@ std::string load_technology_lists(Assets& assets, const std::array<std::vector<s
     } else {
         keep(grid.error());
     }
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     if (!names) {
         return names.error();
     }

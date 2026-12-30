@@ -308,7 +308,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     } else {
         fail(h.error());
     }
-    if (auto names = assets.tech_names()) {
+    if (auto names = assets.shown_tech_names()) {
         art->texts.names = *names;
     } else {
         fail(names.error());

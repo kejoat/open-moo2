@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The own names of the switched-on mods for things of the game (#2490, docs/design/mods.md; Remake only): laid over the
-// name list of the open data, where the windows ask for them (ui::Assets::shown_tech_names). They count at once, also
-// in a running game, and are in no save and no recording. Classic looks into no folder.
+// The own names of the switched-on mods for things of the game (#2490, #2503, docs/design/mods.md; Remake only): laid
+// over the names of the open data, where the windows ask for them (ui::Assets::shown_tech_names, own_text, own_race).
+// They count at once, also in a running game, and are in no save and no recording. Classic looks into no folder.
 #include <chrono>
 
 #include "openmoo2/app/options.hpp"

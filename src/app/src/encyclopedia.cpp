@@ -132,7 +132,7 @@ public:
     }
 
     Expected<std::shared_ptr<const ui::Book>, std::string> build() {
-        auto names = assets_.tech_names();
+        auto names = assets_.shown_tech_names();
         if (!names) {
             return Unexpected<std::string>{names.error()};
         }
@@ -175,6 +175,8 @@ private:
                 page.also = key_of(read->data_title, data_language_);
             }
             page.name = std::move(read->title);
+        } else if (!assets_.own_names().empty()) {
+            page.also = key_of(read->data_title, data_language_);  // a mod may call it otherwise (#2503)
         }
         return !page.name.empty() && !page.text.empty();
     }
@@ -800,7 +802,7 @@ private:
 // The technology tree's branches with what the viewer knows, researches and passed over.
 std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book) {
     std::vector<ui::TreeBranch> out;
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     if (!names) {
         OPENMOO2_LOG_WARN("app", "technology tree: {}", names.error());
         return out;

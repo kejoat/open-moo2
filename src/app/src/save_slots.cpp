@@ -705,7 +705,7 @@ std::string default_save_name(Session& session) {
     // The word comes from the player's own data, so it has the game's language.
     std::string word = colonies == 1 ? "colony" : "colonies";
     if (session.assets) {
-        if (auto h = session.assets->h_strings()) {
+        if (auto h = session.assets->data_h_strings()) {
             if (auto text = (*h)->at(colonies == 1 ? 0xBC : 0xBD)) {
                 word = std::string{*text};
             }

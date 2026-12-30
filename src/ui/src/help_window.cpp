@@ -237,7 +237,7 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
     while (pages.size() < kHelpMaxPages && record < count) {
         const auto raw = bytes->subspan(kTableHeader + record * kRecordSize, kRecordSize);
         HelpPage page;
-        page.title = assets.shown_help(text_at(raw, 0, kTitleSize));
+        page.title = assets.shown_help_title(record, text_at(raw, 0, kTitleSize));
         if (page.title.starts_with(kNoTitle)) {
             page.title.clear();
         }

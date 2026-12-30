@@ -531,7 +531,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (auto t = message(jim, kMsgCancel)) {
         art->cancel = *t;
     }
-    if (auto names = assets.tech_names()) {
+    if (auto names = assets.shown_tech_names()) {
         art->tech_names = **names;
     }
 

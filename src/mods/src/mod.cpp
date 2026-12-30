@@ -350,27 +350,13 @@ private:
             return;
         }
         NameList& list = mod_->names[*language];
-        std::size_t races = 0;
         for (const auto& [key, value] : all->members) {
             const formats::ReadThing read = formats::read_named_thing(key);
             if (!read.inside) {
                 no_such_thing(key, read.thing.kind, value.line, fields);
             } else if (name_fits(key, *read.thing.kind, value, fields)) {
-                if (read.thing.kind->race) {
-                    ++races;
-                } else {
-                    list.emplace(key, value.string);
-                }
+                list.emplace(key, value.string);
             }
-        }
-        if (races > 0) {
-            fields.warning(0,
-                           std::format("names of races that are left out: {}. This version of OpenMOO2 cannot show "
-                                       "them yet.",
-                                       races),
-                           std::format("Namen von Völkern, die wegbleiben: {}. Diese Version von OpenMOO2 kann sie "
-                                       "noch nicht zeigen.",
-                                       races));
         }
     }
 
@@ -431,6 +417,12 @@ private:
                 std::format("\"{}\" enthält Zeichen, die es in der Schrift des Spiels nicht in jeder Sprache "
                             "gibt: {}",
                             key, signs));
+            return false;
+        }
+        // Such a name also comes into texts of the game, where this sign means a place to be filled.
+        if (text.find('%') != std::string::npos) {
+            fields.mistake(value.line, std::format("\"{}\" must not have the sign %", key),
+                           std::format("\"{}\" darf das Zeichen % nicht enthalten", key));
             return false;
         }
         // As it is drawn: a blank at which no line ends is a blank, an ellipsis is three signs.

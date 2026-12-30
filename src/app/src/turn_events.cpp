@@ -80,12 +80,13 @@ std::string race_name(const Session& s, int empire) {
                                                           : tr(s, "Monster", "Monster");
 }
 
-// A format of the player's own E or R strings with its names; empty when the data has none.
+// A format of the player's own E or R strings with its names; empty when the data has none. Everything here goes into
+// the log of the save, so all names are those of the data.
 std::string e_text(const Session& s, std::size_t n, std::span<const FormatArg> args) {
     if (!s.assets) {
         return {};
     }
-    auto table = s.assets->e_strings();
+    auto table = s.assets->data_e_strings();
     auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
     return format ? data_name(s, format_game_text(std::string{*format}, args)) : std::string{};
 }
@@ -93,7 +94,7 @@ std::string r_text(const Session& s, std::size_t n, std::span<const FormatArg> a
     if (!s.assets) {
         return {};
     }
-    auto table = s.assets->r_strings();
+    auto table = s.assets->data_r_strings();
     auto format = table ? (*table)->at(n) : decltype((*table)->at(n)){Unexpected{formats::TextError{}}};
     return format ? data_name(s, format_game_text(std::string{*format}, args)) : std::string{};
 }

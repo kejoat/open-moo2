@@ -220,7 +220,7 @@ std::string command_summary_text(Session& session, const sim::TurnState& state, 
         }
     };
     std::shared_ptr<const std::vector<std::string>> names;
-    if (auto loaded = session.assets->tech_names()) {
+    if (auto loaded = session.assets->shown_tech_names()) {
         names = *loaded;
     } else {
         OPENMOO2_LOG_WARN("app", "command summary: {}", loaded.error());
