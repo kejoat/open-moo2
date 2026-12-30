@@ -325,6 +325,50 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "tutorial places: the ring of the home star is whole in the area of a green empire, with calm pictures and with "
+    "light "
+    "(#2516, needs MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const MapAreaStyle style : {MapAreaStyle::off, MapAreaStyle::soft, MapAreaStyle::glow}) {
+        for (const bool light : {false, true}) {
+            CAPTURE(static_cast<int>(style), light);
+            Play play(data_dir(), folder("tutorial-green"), 0, 40);
+            play.session.overlays.areas = style;
+            play.settings.comforts.tutorial_light = light;
+            AccessSettings look;
+            look.calm = true;
+            ui::set_access_look(look);
+            const auto star = [&play] {
+                const auto& box = play.guide->layer().shown();
+                return play.ticks % 4 == 0 && box && box->screen == "galaxy-map" && box->mark && box->mark->ring_in;
+            };
+            while (!star() && play.ticks < kMostTicks) {
+                play.step();
+            }
+            const bool found = star();
+            const ui::Surface bare = plain(play);
+            ui::set_access_look({});
+            REQUIRE(found);
+            const render::Rect place = play.guide->layer().shown()->mark->place;
+            // The middle line of the ring, all the way round.
+            const double radius = std::hypot(place.w, place.h) / 2.0 + 14.0;
+            int lit = 0;
+            for (int i = 0; i < 100; ++i) {
+                const double turn = i * 0.0628318;
+                const render::Point at{
+                    static_cast<std::int32_t>(std::lround(place.x + (place.w - 1) / 2.0 + radius * std::cos(turn))),
+                    static_cast<std::int32_t>(std::lround(place.y + (place.h - 1) / 2.0 + radius * std::sin(turn)))};
+                lit += in_picture(bare, at) && ::light(play.surface, at) > ::light(bare, at) + 15.0 ? 1 : 0;
+            }
+            CHECK(lit >= 90);
+        }
+    }
+}
+
+TEST_CASE(
     "tutorial places: with light every mark has its ring or its whole frame, in its own window and beside the words "
     "(#2501, needs MOO2_LBX_DIR)",
     "[app][campaign][tutorial][data]") {

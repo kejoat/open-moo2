@@ -415,15 +415,14 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint3
     const render::Rect area = render::intersect(on_picture(painter.surface(), star_ring_area(place)), *mark.ring_in);
     const formats::Vga6Palette& colours = painter.surface().palette();
     // Letters and stars stay with a dark gap round them, so the name can be read where the ring crosses it. A single
-    // bright dot of the sky is neither. Nebulae and the areas of the empires are as bright as a dim name: with calm
-    // pictures alone they break the ring, inside of the brackets; where the ring is the only mark, a letter is what
-    // stands out from its surroundings, and only stars are bright (#2501).
+    // bright dot of the sky is neither. Nebulae and the areas of the empires are as bright as a dim name, so a letter
+    // is what stands out from its surroundings, and only stars are bright (#2501, #2516).
     const render::Framebuffer8 before = painter.surface().pixels();
     Letters letters(before, colours, area);
     const auto bright = [&](render::Point p) {
-        constexpr std::int32_t kBright = 24, kStar = 48;  // of 63; a nebula reaches 45
+        constexpr std::int32_t kStar = 48;  // of 63; a nebula reaches 45
         const formats::Vga6& c = colours[before.at(p)];
-        return std::max({c.r, c.g, c.b}) >= (mark.light ? kStar : kBright);
+        return std::max({c.r, c.g, c.b}) >= kStar;
     };
     const auto kept = [&](render::Point p) {
         constexpr std::int32_t kGap = 2, kDots = 4;
@@ -443,7 +442,7 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint3
         // The part goes into the key: the same dot gets another colour nearer to the middle of the ring.
         const auto key = static_cast<std::uint8_t>(part);
         const bool under = std::ranges::any_of(mark.ring_out, [p](const render::Rect& box) { return box.contains(p); });
-        if (part == 0 || under || kept(p) || (mark.light && letters.near(p))) {
+        if (part == 0 || under || kept(p) || letters.near(p)) {
             return {key, std::nullopt};
         }
         return {key, lit_up(c, part, level)};
