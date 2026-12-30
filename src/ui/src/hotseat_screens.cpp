@@ -580,12 +580,12 @@ Transition HandOverScreen::handle(const InputEvent& e) {
     if (!clicked && !meant) {
         return Transition::stay();
     }
-    return follow_ ? follow_() : Transition::pop();
+    return follow_ ? follow_() : watch_ ? Transition::stay() : Transition::pop();
 }
 
 Transition HandOverScreen::tick() {
     deaf_ = std::max(deaf_ - 1, 0);
-    return Transition::stay();
+    return watch_ ? watch_() : Transition::stay();
 }
 
 void HandOverScreen::draw(Surface& surface) {
@@ -710,7 +710,7 @@ Transition NextPlayerScreen::tick() {
             direction_ = -direction_;
         }
     }
-    return Transition::stay();
+    return watch_ ? watch_() : Transition::stay();
 }
 
 // Draws the box with its seats.

@@ -73,6 +73,7 @@
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/one_button.hpp"
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/own_pictures.hpp"
@@ -7592,6 +7593,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 session.undo.observe(session);
             }
         }
+        if (session.net_game) {
+            session.net_game->frame();  // a turn that is calculated looks after the lines itself
+        }
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
         if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string text = std::exchange(session.data_notice, {});
@@ -7857,6 +7861,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.while_turn_runs = {};
     session.before_turn_runs = {};
     session.before_load = {};
+    session.net_game.reset();  // the others hear that this program goes
     last_save.loop_ended();
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     kept_settings.finish();

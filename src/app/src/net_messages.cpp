@@ -169,6 +169,7 @@ void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     w.list(turn.missing, sim::kMostEmpires, "missing", one);
     w.maybe(turn.playing, "playing", one);
     w.maybe(turn.asked, "asked", one);
+    w.list(turn.gone, sim::kMostEmpires, "gone", one);
     w.list(turn.stand_in, sim::kMostEmpires, "played for", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
 }
@@ -721,6 +722,15 @@ NetBytes write_reply(const NetReply& reply) {
 NetRead<NetReply> read_reply(std::span<const std::uint8_t> bytes) {
     return read_plain<NetReply>(bytes, [](WireReader& r, NetReply& v) { reply_fields(r, v); });
 }
+std::optional<std::uint8_t> next_in_row(const TurnWord& turn) {
+    if (turn.running || turn.playing || turn.missing.empty()) {
+        return std::nullopt;
+    }
+    const auto there = std::ranges::find_if(
+        turn.missing, [&turn](std::uint8_t empire) { return std::ranges::find(turn.gone, empire) == turn.gone.end(); });
+    return there != turn.missing.end() ? *there : turn.missing.front();
+}
+
 NetBytes write_turn(const TurnWord& turn) {
     return write_plain(turn, NetKind::turn, [](WireWriter& w, const TurnWord& t) { turn_fields(w, t); });
 }

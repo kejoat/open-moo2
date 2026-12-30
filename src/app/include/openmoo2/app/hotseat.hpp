@@ -112,6 +112,8 @@ void note_humans(Session& session);
     Session& session, int empire, std::string_view english = "A battle needs your decision.",
     std::string_view german = "Ein Kampf braucht deine Entscheidung.",
     std::function<ui::Transition()> follow = {});  // what comes instead of the screen below; unset = that one
+// The console while the others play at their computers. In a network game what comes next opens by itself.
+[[nodiscard]] std::unique_ptr<ui::Screen> others_play_screen(Session& session, const std::string& name);
 
 // The banners of those whose turn is over, for the map's upper frame.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
