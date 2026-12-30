@@ -19,9 +19,14 @@ namespace openmoo2::ui {
 namespace {
 
 // All columns and rows are those of the 640x480 picture.
-constexpr std::int32_t kFrameTop = 418;                    // the pipe above RETURN
-constexpr std::int32_t kFrameLeft = 516, kFrameTo = 614;   // the left end of the frame, up to behind the plate
-constexpr std::int32_t kPlateRim = 538, kPlainPipe = 560;  // a column beside the plate, and one of the plain pipe
+constexpr std::int32_t kFrameTop = 418;                   // the pipe above RETURN
+constexpr std::int32_t kFrameLeft = 516, kFrameTo = 614;  // the left end of the frame, up to behind the plate
+constexpr std::int32_t kPlateRim = 538;                   // a column beside the plate
+// The pipes above and below the plates run from one end of the frame to the other: where RETURN's old left joint and
+// the right one of CODEX would meet, the plain columns between RETURN's two joints are repeated.
+constexpr std::int32_t kPlatesTop = 435, kPlatesEnd = 461;    // the rows between the pipes
+constexpr std::int32_t kJointsFrom = 521, kJointsTo = 564;    // the columns of the two joints
+constexpr std::int32_t kPlainFrom = 564, kPlainColumns = 31;  // the plain columns
 constexpr std::int32_t kWordRow = 444, kWordRows = 9;     // RETURN's letters; the rows above and below are free of them
 constexpr std::int32_t kPlateFrom = 547, kPlateTo = 611;  // the shining part of the plate
 constexpr formats::Vga6 kInk{2, 2, 2};                    // of the painted letters
@@ -60,14 +65,20 @@ void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colour
         picture.pixels()[static_cast<std::size_t>(y + moved.y) * static_cast<std::size_t>(picture.width()) +
                          static_cast<std::size_t>(x + moved.x)] = colour;
     };
-    // The left end of the frame moves with a plate in it; between the two plates the frame goes on plainly.
+    // The left end of the frame moves with a plate in it; between the two plates the frame goes on plainly, and so do
+    // the pipes above and below them, without a joint (#2480).
     for (std::int32_t y = kFrameTop; y < kScreenSize.h; ++y) {
         for (std::int32_t x = kFrameLeft; x < kFrameTo; ++x) {
             put(x - kCodexColumns, y, was(x, y));
         }
-        const bool plate = y >= kInfoReturn.y && y < kInfoReturn.y + kInfoReturn.h;
-        for (std::int32_t x = kFrameTo - kCodexColumns; x < kPlateFrom - 1; ++x) {
-            put(x, y, was(plate ? kPlateRim : kPlainPipe, y));
+        if (y >= kPlatesTop && y < kPlatesEnd) {
+            for (std::int32_t x = kFrameTo - kCodexColumns; x < kPlateFrom - 1; ++x) {
+                put(x, y, was(kPlateRim, y));
+            }
+            continue;
+        }
+        for (std::int32_t x = kJointsFrom; x < kJointsTo; ++x) {
+            put(x, y, was(kPlainFrom + (x - kJointsFrom) % kPlainColumns, y));
         }
     }
     // The word: the metal goes evenly from the free row above RETURN's letters to the one below them, ink on it.
@@ -125,7 +136,18 @@ render::Rect return_field(const InfoPlaces& places) noexcept {
 
 render::Sprite return_beside_codex(const render::Sprite& pressed) {
     const PixelImage whole = to_pixels(pressed);
-    const PixelImage part = cropped(whole, {kOldFrameEnd, 0, whole.size.w - kOldFrameEnd, whole.size.h});
+    PixelImage part = cropped(whole, {kOldFrameEnd, 0, whole.size.w - kOldFrameEnd, whole.size.h});
+    // Its first and last rows hold the edge of the old joint: nothing is drawn there, the pipes stay as they are.
+    const std::int32_t joint = std::min(kJointsTo - kInfoReturn.x - kOldFrameEnd, part.size.w);
+    for (std::int32_t y = 0; y < part.size.h; ++y) {
+        if (const std::int32_t row = kInfoReturn.y + y; row >= kPlatesTop && row < kPlatesEnd) {
+            continue;
+        }
+        for (std::int32_t x = 0; x < joint; ++x) {
+            part.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(part.size.w) +
+                        static_cast<std::size_t>(x)] = PixelImage::kClear;
+        }
+    }
     const auto over = [&part](std::uint8_t ground) {
         render::Framebuffer8 out(part.size, ground);
         for (std::size_t i = 0; i < part.pixels.size(); ++i) {
