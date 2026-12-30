@@ -41,7 +41,8 @@ inline constexpr TextLook kValue = text({34, 50, 24}, {1, 14, 1});
 inline constexpr TextLook kText = text({41, 41, 43}, {13, 13, 15});
 inline constexpr formats::Vga6 kAccent{34, 50, 24};  // below the open area
 
-inline constexpr TextLook kHeading = plain({52, 52, 55}, {20, 20, 22});  // a group of the list
+inline constexpr TextLook kHeading = plain({52, 52, 55}, {20, 20, 22});     // a group of the list
+inline constexpr TextLook kHeadingLit = plain({60, 60, 62}, {20, 20, 22});  // the one that is looked through (#2631)
 // The arrow from a group to its entry, each in one colour (#2629): under the pointer, and at the open page.
 inline constexpr formats::Vga6 kArrow{25, 42, 19};
 inline constexpr formats::Vga6 kArrowOpen{46, 57, 34};
