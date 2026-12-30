@@ -193,8 +193,6 @@ public:
     [[nodiscard]] const std::string& lost() const noexcept { return lost_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
-    // Counts the pauses of the turn: whoever looks at one again and again knows it by its number.
-    [[nodiscard]] int pauses() const noexcept { return pauses_; }
     // The attacks on treaty partners that got a YES in this turn (used while a question waits).
     [[nodiscard]] const std::shared_ptr<ConfirmedAttacks>& confirmed() const noexcept { return confirmed_; }
     // The waiting council and its rules (valid while wait() says `council`).
@@ -429,7 +427,6 @@ private:
         state_ = state;
         record_->waits = true;
         paused_ = true;
-        ++pauses_;
         cv_.notify_all();
         cv_.wait(lock, [this] { return state_ == State::running; });
         record_->waits = false;
@@ -724,7 +721,6 @@ private:
     std::string error_;
     std::string given_up_;                // why the turn cannot go on
     bool paused_ = false;                 // the player was asked something
-    int pauses_ = 0;                      // written while the lock is held, read while the turn stands
     std::shared_ptr<TurnRecord> kept_{};  // see kept()
     CoveredThread thread_;                // last: starts after every other member exists
 };
@@ -1025,12 +1021,11 @@ private:
     // or has it now. False: its window opens here.
     bool goes_elsewhere(const BattleQuestion& q, const std::function<void(BattleAnswer)>& answers) {
         TurnGuests* const guests = session_.guests.get();
-        if (guests == nullptr || worker_->pauses() == opens_here_) {
+        if (guests == nullptr) {
             return false;
         }
         if (!guests->waits()) {  // it is new, or whoever was asked sits here now
             if (!guests->takes(q)) {
-                opens_here_ = worker_->pauses();
                 return false;
             }
             if (!guests->fault().empty() && give_up(guests->fault())) {
@@ -1327,7 +1322,6 @@ private:
     std::shared_ptr<TurnWorker> worker_;
     int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
     bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
-    int opens_here_ = 0;      // the pause of the turn whose window opens at this computer (network play)
     ui::MapCamera camera_{};  // of the map in `backdrop_` when its human does not sit in the session
     std::unique_ptr<ui::Screen> backdrop_{};
 };
