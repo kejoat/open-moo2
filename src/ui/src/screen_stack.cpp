@@ -127,6 +127,10 @@ render::Size ScreenStack::picture_size() const noexcept {
     return screens_.empty() ? kScreenSize : picture_of(*screens_[visible_base()]);
 }
 
+const MapLayout* ScreenStack::shown_map() const noexcept {
+    return screens_.empty() ? nullptr : screens_[visible_base()]->shown_map();
+}
+
 bool ScreenStack::fills_height() const noexcept {
     return !screens_.empty() && screens_[visible_base()]->fills_height();
 }
