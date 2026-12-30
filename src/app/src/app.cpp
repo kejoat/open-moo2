@@ -6903,10 +6903,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.clock.count();
     };
     if (!classic_mode) {
-        // Only the Remake's sign needs it: the original keeps its pointer in a turn that the player ends himself.
+        // For the sign only, and off (PointerClock::with_sign): the original keeps its pointer in a turn that the
+        // player ends himself.
         session.before_turn_runs = [&] {
             try {
-                clock_laid = seen.kind != Seen::Kind::none && seen.kind != Seen::Kind::in_scene && lay_clock();
+                clock_laid = session.clock.with_sign && seen.kind != Seen::Kind::none &&
+                             seen.kind != Seen::Kind::in_scene && lay_clock();
             } catch (const std::exception& e) {
                 clock_laid = false;
                 laid_clock = 0;

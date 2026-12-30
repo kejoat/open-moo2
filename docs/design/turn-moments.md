@@ -27,8 +27,8 @@ in the look of the program's other messages, or at the lower edge where a messag
   (`until_it_stands`): at a question the game is saved as with its window open. A turn that has ended meanwhile counts, and its windows open after loading. Only
   when it failed, ended the game or several people play, the save holds the game before it (`LastSave::take_for_closing`).
 - A sign that cannot be drawn is left out with a line in the log: no error may leave the wait while the turn's thread writes.
-- With the game's own pointer the picture under the sign has the original's small clock at the mouse (#2477, [`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"). It is laid
-  before the turn's thread goes on (`Session::before_turn_runs`), because afterwards no screen may be asked; it reaches the window with the sign, so there is one change of the picture.
+- The pointer stays what it is, as in the original (#2477, [`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"). `PointerClock::with_sign` would put the original's clock there:
+  its picture is laid before the turn's thread goes on (`Session::before_turn_runs`), because afterwards no screen may be asked.
 - **Classic has none of it:** `TurnWorker` waits in one piece, as the original stands still.
 - To see it: `--headless --test-slow-turn 900 --busy-shot sign.png` with a script that presses T (hidden test options).
 
