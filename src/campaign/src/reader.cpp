@@ -189,14 +189,13 @@ constexpr std::array kConditions{
 };
 // Known to the format, not to this version.
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
-constexpr std::array<std::string_view, 6> kLaterEffects{"give_leader", "hand_over_star", "spawn_monster",
-                                                        "game_event",  "allow",          "forbid"};
+constexpr std::array<std::string_view, 4> kLaterEffects{"give_leader", "hand_over_star", "spawn_monster", "game_event"};
 // The names of the effects, for the one that is misspelt.
-constexpr std::array<std::string_view, 20> kEffects{
-    "message",       "scene",        "show_goal",   "end_goal",        "set_flag",
-    "add",           "end_map",      "give_money",  "reveal_star",     "create_ships",
-    "remove_group",  "remove_ships", "order",       "give_technology", "give_building",
-    "create_colony", "set_treaty",   "declare_war", "lock_treaty",     "change_relation"};
+constexpr std::array<std::string_view, 22> kEffects{
+    "message",     "scene",           "show_goal",     "end_goal",      "set_flag",     "add",
+    "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group", "remove_ships",
+    "order",       "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",
+    "lock_treaty", "change_relation", "allow",         "forbid"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -241,6 +240,7 @@ constexpr What kBriefing{"\"briefing\"", "\"briefing\""};
 constexpr What kGuide{"\"guide\"", "\"guide\""};
 constexpr What kGame{"\"game\"", "\"game\""};
 constexpr What kMedals{"\"medals\"", "\"medals\""};
+constexpr What kResearch{"\"research\"", "\"research\""};
 constexpr What kBring{"\"bring\"", "\"bring\""};
 constexpr What kBringMoney{"\"money\" in \"bring\"", "\"money\" in \"bring\""};
 constexpr What kBringTechnologies{"\"technologies\" in \"bring\"", "\"technologies\" in \"bring\""};
@@ -806,6 +806,13 @@ private:
                 effect(e, out);
             }
         }
+        if (out.size() > sim::kMissionOrdersPerTurn) {  // more would be left out in the game
+            both(v.line,
+                 std::format("\"{}\" does {} things at once, at most {} are possible", key, out.size(),
+                             sim::kMissionOrdersPerTurn),
+                 std::format("\"{}\" tut {} Dinge auf einmal, möglich sind höchstens {}", key, out.size(),
+                             sim::kMissionOrdersPerTurn));
+        }
         return out;
     }
 
@@ -891,7 +898,43 @@ private:
                  std::format("es gibt keine Wirkung \"{}\"{}", shown(name), help.de));
             return;
         }
+        if (name == "allow" || name == "forbid") {  // one order for each technology
+            for (const int technology : more_numbers_) {
+                out.number = technology;
+                list_out.push_back(out);
+            }
+            return;
+        }
         list_out.push_back(std::move(out));
+    }
+
+    // Technologies by their number, each once; one alone may stand without the brackets. Those that every race has from
+    // the beginning are none that an author can lock, give or take.
+    std::vector<int> technologies(const JsonValue& v, std::string_view key, std::size_t least, std::size_t most) {
+        std::vector<int> out;
+        const auto take = [&](const JsonValue& n) {
+            const int number = static_cast<int>(whole(n, key, 1, kMaxTechnology));
+            if (std::ranges::find(out, number) != out.end()) {
+                both(n.line, std::format("the technology {} stands in \"{}\" twice", number, key),
+                     std::format("die Technologie {} steht zweimal in \"{}\"", number, key));
+            } else if (sim::start_technology(number)) {
+                both(n.line,
+                     std::format("every race has the technology {} from the beginning, it cannot stand in \"{}\"",
+                                 number, key),
+                     std::format("die Technologie {} hat jedes Volk von Anfang an, sie kann nicht in \"{}\" stehen",
+                                 number, key));
+            } else {
+                out.push_back(number);
+            }
+        };
+        if (const JsonValue* m = v.find(key); m != nullptr && m->is_integer() && least > 0) {
+            take(*m);
+            return out;
+        }
+        for (const JsonValue& n : list(v, key, least, most)) {
+            take(n);
+        }
+        return out;
     }
 
     // Ships, presents and treaties; false = none of these effects.
@@ -933,6 +976,20 @@ private:
                 } else {
                     out.hold = word<bool>(*m, "order", {{"stay", true}, {"free", false}});
                 }
+            }
+        } else if (name == "allow" || name == "forbid") {
+            only(v, what, {"do", "kind", "number", "who"});
+            out.kind = CampaignOrderKind::lock_technology;
+            out.hold = name == "forbid";
+            out.who = v.find("who") != nullptr ? id_in(v, "who", what) : std::string{};
+            more_numbers_.clear();
+            const JsonValue* const kind = need(v, "kind", what);
+            if (kind != nullptr && kind->is_string() && (kind->string == "building" || kind->string == "hull")) {
+                later(kind->line, Said{std::format("\"{}\" of a {}", name, kind->string),
+                                       std::format("\"{}\" mit \"{}\"", name, kind->string)});
+            } else if (kind != nullptr) {
+                (void)word<bool>(*kind, "kind", {{"technology", true}});
+                more_numbers_ = technologies(v, "number", 1, kMaxParts);
             }
         } else if (name == "give_technology") {
             only(v, what, {"do", "who", "number"});
@@ -1138,7 +1195,23 @@ private:
             if (e.find("home") != nullptr) {
                 later(e.find("home")->line, {"\"home\" of an empire", "\"home\" eines Reiches"});
             }
-            only(e, kEmpire, {"id", "control", "race", "instead", "banner", "ruler", "personality", "home"});
+            only(e, kEmpire,
+                 {"id", "control", "race", "instead", "banner", "ruler", "personality", "home", "knows", "lacks"});
+            out.knows = technologies(e, "knows", 0, kMaxTechnology);
+            out.lacks = technologies(e, "lacks", 0, kMaxTechnology);
+            for (const int technology : out.lacks) {
+                if (std::ranges::find(out.knows, technology) != out.knows.end()) {
+                    both(e.line, std::format("the technology {} stands in \"knows\" and in \"lacks\"", technology),
+                         std::format("die Technologie {} steht in \"knows\" und in \"lacks\"", technology));
+                } else if (sim::government_technology(technology)) {
+                    both(e.line,
+                         std::format("the technology {} changes the government, so nobody can lose it (\"lacks\")",
+                                     technology),
+                         std::format(
+                             "die Technologie {} ändert die Regierung, darum kann sie niemand verlieren (\"lacks\")",
+                             technology));
+                }
+            }
             map.empires.push_back(std::move(out));
         }
     }
@@ -1788,6 +1861,25 @@ private:
         }
     }
 
+    // What research may do (#2502), of the campaign or of a map.
+    void research(const JsonValue& v, ResearchLimits& out) {
+        const JsonValue* const m = v.find("research");
+        if (m == nullptr || !object(*m, kResearch)) {
+            return;
+        }
+        out.line = m->line;
+        only(*m, kResearch, {"endless", "max_cost", "locked"});
+        if (const JsonValue* e = m->find("endless")) {
+            out.endless = truth(*e, "endless");
+        }
+        if (const JsonValue* cost = m->find("max_cost")) {
+            out.max_cost = number(*cost, "max_cost", 0, kMaxNumber);
+        }
+        if (m->find("locked") != nullptr) {
+            out.locked = technologies(*m, "locked", 0, kMaxTechnology);
+        }
+    }
+
     // What comes along into the map (#2488); ships and what belongs to them wait for a later version.
     void bring(const JsonValue& v, Bring& out) {
         out.line = v.line;
@@ -1831,9 +1923,9 @@ private:
         if (const JsonValue* m = v.find("map_of")) {
             later(m->line, {"\"map_of\" of a map", "\"map_of\" einer Karte"});
         }
-        only(v, kMap, {"date",     "id",       "kind",   "map_of",        "title",   "at",       "galaxy",   "game",
-                       "empires",  "others",   "places", "designs",       "bring",   "at_start", "briefing", "goals",
-                       "failures", "triggers", "guide",  "usual_victory", "play_on", "medals",   "links"});
+        only(v, kMap, {"date",    "id",       "kind",     "map_of",  "title",         "at",      "galaxy",   "game",
+                       "empires", "others",   "places",   "designs", "research",      "bring",   "at_start", "briefing",
+                       "goals",   "failures", "triggers", "guide",   "usual_victory", "play_on", "medals",   "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
@@ -1851,6 +1943,7 @@ private:
         }
         places(v, map);
         designs(v, map);
+        research(v, map.research);
         if (const JsonValue* b = v.find("bring"); b != nullptr && object(*b, kBring)) {
             bring(*b, map.bring);
         }
@@ -2276,7 +2369,7 @@ private:
         format(v);
         only(v, kFile,
              {"$schema", "format", "format_version", "package", "start", "saving", "play_on", "player", "difficulty",
-              "rules", "choices", "variables", "script", "scenes", "nodes"});
+              "rules", "choices", "variables", "script", "research", "scenes", "nodes"});
         package(v, out);
         start(v, out);
         out.saving =
@@ -2287,6 +2380,7 @@ private:
         rules(v, out);
         choices(v, out);
         variables(v, out);
+        research(v, out.research);
         if (const JsonValue* m = v.find("script")) {
             out.script = m->is_string() ? m->string : std::string{};
             if (out.script != kScriptFile) {
@@ -2323,10 +2417,11 @@ private:
     std::string_view file_;
     std::vector<Problem>& problems_;
     std::string station_{};
-    std::size_t conditions_ = 0;  // of the map that is read
-    bool saved_;                  // the files of a saved game (FilesFrom)
-    bool newer_ = false;          // a newer minor version: unknown members are only warnings
-    bool unsettled_ = false;      // Campaign::unsettled
+    std::size_t conditions_ = 0;       // of the map that is read
+    bool saved_;                       // the files of a saved game (FilesFrom)
+    bool newer_ = false;               // a newer minor version: unknown members are only warnings
+    bool unsettled_ = false;           // Campaign::unsettled
+    std::vector<int> more_numbers_{};  // the technologies of the effect that is read
     StartReader start_;
     // Members that were told as missing, and those that a misspelt name meant.
     struct Missing {

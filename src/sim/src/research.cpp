@@ -10,6 +10,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/research_view.hpp"
 
 namespace openmoo2::sim {
@@ -129,7 +130,7 @@ bool Research::may_get(int player, int a) const {
     if (a < 0 || a >= kResearchApps) {
         return false;
     }
-    if (app_state(player, a) == 3) {
+    if (app_state(player, a) == 3 || technology_locked(s_.players, player, a)) {
         return false;
     }
     // Some apps exist only for one government or one game option.
@@ -169,13 +170,19 @@ namespace {
 
 // Offsets in the player record.
 constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, kOffHyper = 0x1D1, kOffAcc = 0x1EB,
-              kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffGovernment = 0x89F,
-              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0, kOffNoFood = 0x8B1,
-              kOffPollutionProof = 0x8B6;
+              kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffAiDone = 0x59D,
+              kOffGovernment = 0x89F, kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0,
+              kOffNoFood = 0x8B1, kOffPollutionProof = 0x8B6;
 constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
 
 }  // namespace
 
+bool start_technology(int app) noexcept {
+    return app == 0x20 || app == 0x91 || app == 0xA6;
+}
+bool government_technology(int app) noexcept {
+    return app == 0x2A || app == 0x41 || app == 0x4D || app == 0x5C;
+}
 bool field_gives_all(int field) noexcept {
     return field == 0x16 || field == 0x17 || field == 0x1C || field == 0x1D || field == 0x37 || field == 0x39;
 }
@@ -201,6 +208,15 @@ bool Research::race_excludes(int player, int a) const {
 }
 
 bool Research::advance_chain(int player, int field, int keep) {
+    if (field > 0 && field < kUnreachableField && research_noted(s_.players, player)) {
+        if (keep == 0) {
+            set_u8(player, kOffFieldState + field, 3);
+            if (r_.fix_research_prices) {
+                effect(ResearchEffectKind::reprice_designs, player, field);
+            }
+        }
+        return settle_branch(player, field);
+    }
     int f = field;
     int local = 0;
     int selectable = 0;
@@ -258,6 +274,9 @@ void Research::reveal_app(int player, int f) {
             continue;
         }
         const int state = app_state(player, a);
+        if (state == 0 && technology_locked(s_.players, player, a)) {
+            continue;  // a campaign (#2502)
+        }
         // Hidden and of no use to the race. 1.31 reveals it all the same; whoever gets every technology of a field one
         // by one would have to pay for it.
         if (state == 0 && ((no_repair && a == kRepairApp) || (r_.repeat_each_tech && race_excludes(player, a)))) {
@@ -483,6 +502,130 @@ bool Research::bring_field(int player, int f, int levels) {
     return true;
 }
 
+// ---- what a campaign locks (#2502) ----
+
+bool Research::settle_branch(int player, int field) {
+    const auto next = [&](int f) { return r_.field_next[static_cast<std::size_t>(f)]; };
+    const auto apps = [&](int f) -> const auto& { return r_.field_apps[static_cast<std::size_t>(f)]; };
+    for (const int start : r_.column_chain_start) {
+        bool here = false;
+        for (int f = start, steps = 0; f > 0 && f < kResearchFields && steps < kResearchFields; f = next(f), ++steps) {
+            here = here || f == field;
+            if (f >= kFirstRepeatField) {
+                break;
+            }
+        }
+        for (int f = start, steps = 0; here && f > 0 && f < kResearchFields && steps < kResearchFields;
+             f = next(f), ++steps) {
+            if (f >= kFirstRepeatField) {
+                const bool shut = technology_locked(s_.players, player, apps(f)[0]);
+                set_u8(player, kOffFieldState + f, shut ? 0 : 2);
+                return true;
+            }
+            if (field_state(player, f) == 3) {
+                continue;
+            }
+            const auto on_offer = [&] {
+                return std::ranges::any_of(apps(f), [&](int a) { return a > 0 && app_state(player, a) == 1; });
+            };
+            if (!on_offer() && u8(player, kOffRandomResearch) != 0) {
+                reveal_app(player, f);  // the one that was drawn at the start is locked or gone
+            }
+            if (on_offer()) {
+                set_u8(player, kOffFieldState + f, 2);
+                return true;
+            }
+            const bool shut = std::ranges::any_of(
+                apps(f), [&](int a) { return app_state(player, a) != 3 && technology_locked(s_.players, player, a); });
+            set_u8(player, kOffFieldState + f, shut ? 0 : 3);
+        }
+        if (here) {
+            return true;
+        }
+    }
+    return true;  // a field no branch leads to
+}
+
+bool Research::lock_app(int player, int a, bool locked) {
+    if (a <= 0 || a >= kResearchApps || player < 0 || player >= kLockRow ||
+        technology_locked(s_.players, player, a) == locked) {
+        return true;
+    }
+    OPENMOO2_LOG_DEBUG("sim", "empire {}: technology {} is {}", player, a, locked ? "locked" : "free");
+    const std::uint32_t bit = std::uint32_t{1} << (a % 32);
+    const int lock = research_mark(player, a / 32), offer = research_mark(player, kTechnologyWords + a / 32);
+    const auto put = [&](int mark, bool on) {
+        const std::uint32_t old = s_.players.mark(mark);
+        s_.players.set_mark(mark, on ? old | bit : old & ~bit);
+    };
+    s_.players.set_mark(research_mark(player, kResearchNoted), 1);
+    const int f = r_.app_field[static_cast<std::size_t>(a)];
+    const bool field = f > 0 && f < kUnreachableField;
+    if (locked) {
+        put(offer, app_state(player, a) == 1);
+        put(lock, true);
+        if (app_state(player, a) == 1) {
+            set_u8(player, kOffAppState + a, 0);
+        }
+        if (u8(player, kOffTargetApp) == a) {
+            set_u8(player, kOffTarget, 0);
+            set_u8(player, kOffTargetApp, 0);
+            set_u8(player, kOffGainFlag, 1);  // a computer player looks for another one
+        }
+    } else {
+        const bool offered = (s_.players.mark(offer) & bit) != 0;
+        put(lock, false);
+        put(offer, false);
+        // For a race that cannot choose it was hidden, perhaps: what an author frees is on offer for it, too.
+        const bool hidden = u8(player, kOffRandomResearch) != 0 && may_get(player, a);
+        if (app_state(player, a) == 0 && (offered || hidden)) {
+            set_u8(player, kOffAppState + a, 1);
+            if (field && field_state(player, f) == 3) {
+                // The field was finished without it: it opens for this one, not for those that were passed over.
+                for (const int other : r_.field_apps[static_cast<std::size_t>(f)]) {
+                    if (other > 0 && other != a && app_state(player, other) == 1) {
+                        set_u8(player, kOffAppState + other, 0);
+                    }
+                }
+                set_u8(player, kOffFieldState + f, 0);
+            }
+            set_u8(player, kOffAiDone, 0);
+            set_u8(player, kOffGainFlag, 1);
+        }
+    }
+    return settle_branch(player, f);
+}
+
+bool Research::take_app(int player, int a) {
+    if (a <= 0 || a >= kResearchApps || player < 0 || player >= kLockRow || app_state(player, a) != 3) {
+        return true;
+    }
+    OPENMOO2_LOG_DEBUG("sim", "empire {} does not know technology {} any more", player, a);
+    s_.players.set_mark(research_mark(player, kResearchNoted), 1);
+    const bool locked = technology_locked(s_.players, player, a);
+    const int f = r_.app_field[static_cast<std::size_t>(a)];
+    const bool field = f > 0 && f < kUnreachableField;
+    set_u8(player, kOffAppState + a, field && !locked ? 1 : 0);
+    if (field && locked) {
+        const int offer = research_mark(player, kTechnologyWords + a / 32);
+        s_.players.set_mark(offer, s_.players.mark(offer) | (std::uint32_t{1} << (a % 32)));
+    }
+    if (field && field_state(player, f) == 3) {
+        set_u8(player, kOffFieldState + f, 0);
+    }
+    if (!settle_branch(player, f)) {
+        return false;
+    }
+    set_u8(player, kOffAiDone, 0);
+    set_u8(player, kOffGainFlag, 1);
+    // What hangs on it is worked out anew: the designs a game begins with, the lists, the marks of the stars, the sums.
+    effect(ResearchEffectKind::extra_recalc, player, f);
+    effect(ResearchEffectKind::recalc_design_lists, player, a);
+    effect(ResearchEffectKind::all_colonies_update, player, a);
+    effect(ResearchEffectKind::recalc_colonies, player, 0);
+    return true;
+}
+
 std::optional<bool> Research::check_breakthrough(int player) {
     const bool had_target = u8(player, kOffTarget) != 0;
     if (r_.repeat_each_tech && !drop_excluded(player)) {
@@ -530,7 +673,8 @@ namespace openmoo2::sim {
 namespace {
 
 // The AI's choice: player offsets, the kinds that are compared with the other empires.
-constexpr int kOffPersonality = 0x28, kOffGoalA = 0x205, kOffGoalB = 0x206, kOffAiDone = 0x59D;
+constexpr int kOffPersonality = 0x28, kOffGoalA = 0x205, kOffGoalB = 0x206;
+constexpr int kFirstLevelApp = 0xCC;  // of the repeatable fields
 constexpr std::array<int, 12> kRivalOrder = {0x19, 0x12, 0x0A, 0x13, 0x0C, 0x10, 0x0F, 0x1C, 0x18, 0x1A, 0x15, 0x21};
 constexpr std::uint64_t kMask = 0xFFFFFFFFULL;
 
@@ -1024,7 +1168,17 @@ std::optional<int> Research::ai_choose_target_app(int p) {
     }
     OPENMOO2_LOG_TRACE("sim", "empire {}: best research weight {}", p, best);
     if (best == 0) {
-        return hyper_app();
+        if (!research_noted(s_.players, p)) {
+            return hyper_app();
+        }
+        // Of the endless levels only those a campaign leaves open: the one that is drawn, else the first.
+        const auto open = [&](int a) { return !technology_locked(s_.players, p, a); };
+        int first = -1;
+        for (int a = kResearchApps - 1; a >= kFirstLevelApp; --a) {
+            first = open(a) ? a : first;
+        }
+        const int drawn = first < 0 ? -1 : hyper_app();
+        return drawn > 0 && open(drawn) ? drawn : first;
     }
     // Weighted pick over all apps.
     std::uint64_t total = 0;
@@ -1054,7 +1208,9 @@ std::optional<bool> Research::ai_select_target(int p) {
     if (!pick) {
         return std::nullopt;
     }
-    if (*pick < 0 && r_.fix_ai_pick_nothing_finishable) {
+    const bool nothing_left = *pick < 0 && research_noted(s_.players, p) && selectable_apps(p).empty();
+    if (*pick < 0 && (nothing_left || r_.fix_ai_pick_nothing_finishable)) {
+        set_u8(p, kOffAiDone, nothing_left ? 1 : u8(p, kOffAiDone));  // its people do something else then
         // Nothing can be finished now: no target, as between two fields, and the empire looks again next turn. The
         // numbers below would say for ever that it knows everything (#1267).
         set_u8(p, kOffTargetApp, 0);

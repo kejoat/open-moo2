@@ -33,7 +33,8 @@ In short:
 | Money, technologies and leaders come along into the next map (`bring`) | built (first half of step 5, #2488) |
 | The steps `picture` and `video` of a sequence, `map_of`, ships and designs in `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
-| Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
+| Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
+| What research may do: endless or not, a highest cost, locked technologies, `knows` and `lacks`, `allow` and `forbid` | built (#2502, S192) |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
 | A packed file, "play on", a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
@@ -166,7 +167,7 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 | orders `move`, `attack_star`, `peaceful` | the group flies there; flies there and attacks; stands there and neither fires nor is attacked by the rules of the turn |
 | `game_event`: `"event": "closed_road"`, `turns` | the game's own event with a fixed length; other events when a campaign needs them |
 | `give_leader`, `reserved_leaders` of a map | a leader enters the service; reserved leaders never offer themselves by chance |
-| `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` | a few people more or less, spies, a system, things that do not exist on this map |
+| `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` (technologies built, #2502) | a few people more or less, spies, a system, things that do not exist on this map |
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
 | `home` of an empire | who sits at which home star, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
 | `council` of a map | turn of the meeting, two candidates, extra votes by condition |

@@ -1031,8 +1031,9 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     }
     // A treaty that a campaign keeps as it is cannot be changed by him.
     for (std::size_t m = 0; m < campaign_marks.players.size(); ++m) {
-        constexpr std::size_t kRow = sim::kLockRow;
-        if (campaign_marks.players[m] != 0 && (m / kRow == k.me || m % kRow == k.me)) {
+        constexpr std::size_t kRow = sim::kLockRow, kResearch = sim::kResearchMarks, kNotes = sim::kResearchMarkRow;
+        const bool his = m < kResearch ? m / kRow == k.me || m % kRow == k.me : (m - kResearch) / kNotes == k.me;
+        if (campaign_marks.players[m] != 0 && his) {
             copy->campaign_marks.players.resize(m + 1, 0U);
             copy->campaign_marks.players[m] = campaign_marks.players[m];
         }
