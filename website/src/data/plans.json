@@ -144,6 +144,7 @@
 {"theme": "comfort", "issues": [2440], "en": "The new mouse pointers move a little", "de": "Die neuen Mauszeiger bewegen sich ein wenig"},
 {"theme": "comfort", "issues": [2417], "en": "Encyclopedia and technology tree in calm green, with a soft light on the line under the pointer", "de": "Enzyklopädie und Forschungsbaum in ruhigem Grün, mit einem sanften Licht auf der Zeile unter dem Zeiger"},
 {"theme": "comfort", "issues": [2418], "en": "The encyclopedia can hide technologies you do not have or cannot research yet", "de": "Die Enzyklopädie kann Technologien verbergen, die dir fehlen oder die du noch nicht erforschen kannst"},
-{"theme": "comfort", "issues": [2416], "en": "Information screen: your empire over time as curves, and this game with your battles, ships and colonies", "de": "Informationen: dein Reich im Lauf der Zeit als Kurven, und dieses Spiel mit deinen Kämpfen, Schiffen und Kolonien"}
+{"theme": "comfort", "issues": [2416], "en": "Information screen: your empire over time as curves, and this game with your battles, ships and colonies", "de": "Informationen: dein Reich im Lauf der Zeit als Kurven, und dieses Spiel mit deinen Kämpfen, Schiffen und Kolonien"},
+{"theme": "comfort", "issues": [2456], "en": "Help boxes of the new game screen: no picture of the button you just clicked, and the headline on one line", "de": "Hilfefenster beim neuen Spiel: ohne das Bild des Knopfs, den du gerade angeklickt hast, und mit der Überschrift in einer Zeile"}
 ]
 }

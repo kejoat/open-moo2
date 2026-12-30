@@ -6110,11 +6110,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
     stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
-        // The Remake wraps the lines of a table text that use no column; Classic keeps the original's single line.
+        // The Remake wraps the lines of a table text that use no column and leaves out the pictures of the new game
+        // screen's own buttons (#2456); Classic keeps the original's single line and its pictures.
         const bool classic = session.program_is_classic();
         std::unique_ptr<ui::Screen> out;
         if (session.assets) {
-            out = ui::open_help_window(*session.assets, record, look, !classic);
+            out = ui::open_help_window(*session.assets, record, look, !classic, !classic);
             add_book_button(session, out.get(), record);
         }
         return out;
