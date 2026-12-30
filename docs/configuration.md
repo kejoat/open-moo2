@@ -1321,7 +1321,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #access_messages_stay = false
 
-## Highlights and warnings no longer blink or pulse; they stay lit.
+## Highlights and warnings stay lit instead of blinking. Flashes in battles are weaker. Films and moving scenes
+## go on.
 ## Values: true or false. Default: false. Example: access_calm = true
 ## Only in the Remake.
 #access_calm = false
