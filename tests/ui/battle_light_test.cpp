@@ -937,6 +937,20 @@ TEST_CASE("battle light: the questions of a battle begin on NO, by keys and afte
     }
 }
 
+TEST_CASE("battle options: Escape closes the panel as soon as it can be seen (#2479)", "[ui][tactical][mark]") {
+    Fight f;
+    f.press(Key::right);
+    f.letter('o');  // the player has asked for the panel: it does not come up by itself and needs no rest
+    for (int n = 0; n < 60 && !f.screen->options().shown(); ++n) {
+        f.stack.tick();
+    }
+    REQUIRE(f.screen->options().shown());
+    f.stack.handle({.key = Key::escape});
+    CHECK_FALSE(f.screen->options().wanted());
+    f.wait(90);
+    CHECK_FALSE(f.screen->options().shown());
+}
+
 TEST_CASE("battle light: a letter counts at once for a ship the player has just chosen", "[ui][tactical][mark]") {
     Fight f;
     const int first = f.ship();
