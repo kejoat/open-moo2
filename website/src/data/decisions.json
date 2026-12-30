@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q151",
+			"when": "later",
+			"issue": 23,
+			"title": "How much of network play must be in version 1.0?",
+			"asked": "2026-12-30",
+			"about": "You decided that network play belongs to 1.0 with low priority (S16), and that live games and turns at different times are both worked on (S47). Not decided is what 1.0 waits for. The next pieces, which are under way, let people in one home network play a whole game, one after the other. Everything after that is still to be built.",
+			"options": [
+				{ "key": "A", "name": "Home network and internet", "means": "1.0 has the home network, turns of all people at the same time, a time limit for a turn, short messages, and games over the internet with a short code. Battles are calculated. Battles played live by two people, one turn a day and a list of open games come after 1.0. For the internet your own server has to run (S16)." },
+				{ "key": "B", "name": "Everything", "means": "1.0 waits for live battles, one turn a day and the server that calculates, too. Live battles alone are more work than all steps before." },
+				{ "key": "C", "name": "Only the home network", "means": "1.0 comes sooner. Friends far away can play together only in a later version." }
+			],
+			"recommend": "A",
+			"why": "It is the smallest version that is fun with friends who live far away. One of the two kinds of S47 would come later, so it changes that answer a little."
+		},
+		{
 			"id": "Q150",
 			"when": "later",
 			"issue": 292,
