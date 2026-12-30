@@ -120,9 +120,10 @@ struct InfoReference {
 // The format of a part whose text is the program's own (SummaryPart::r_string below 0), in the letters of the game's
 // fonts and the language of the game's data.
 [[nodiscard]] std::string own_summary_format(const sim::SummaryPart& part, bool german);
-// The texts of messages of the turn summary in the player's language.
+// The texts of messages of the turn summary in the player's language. `stored`: for the message log of the save, which
+// has the names of the data; without it with the own names of the player's mods, for a window.
 [[nodiscard]] Expected<std::vector<std::string>, std::string> summary_texts(
-    Assets& assets, std::span<const sim::SummaryMessage> messages);
+    Assets& assets, std::span<const sim::SummaryMessage> messages, bool stored = false);
 inline constexpr int kInfoTopicHover = 100;  // InfoState::hovered of the first topic
 
 // Everything the information screen draws, loaded once.

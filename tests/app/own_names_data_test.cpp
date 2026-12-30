@@ -19,10 +19,12 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/shown_names.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "keep_picture.hpp"
 #include "new_game_walk.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
@@ -323,6 +325,46 @@ TEST_CASE(
     fs::remove_all(root);
 }
 
+namespace {
+
+// All colonists of the first colony build the first building it can; its number.
+int build_something(app::Session& s) {
+    const std::uint16_t colony = largest_colony(s);
+    for (std::uint8_t pop = 0; pop < 20; ++pop) {
+        (void)app::issue_command(
+            s, {.player = s.viewer, .order = sim::MoveColonists{.colony = colony, .pop = pop, .job = 1}});
+    }
+    for (std::int16_t building = 1; building <= 48; ++building) {
+        if (app::issue_command(
+                s, {.player = s.viewer,
+                    .order = sim::SetBuildQueue{.colony = colony, .items = {building, -1, -1, -1, -1, -1, -1}}})
+                .ok()) {
+            return building;
+        }
+    }
+    return 0;
+}
+// The name of a building in the data, without the marks where it may be parted.
+std::string building_name(const app::Session& s, int building) {
+    const auto names = s.assets->tech_names();
+    REQUIRE(names);
+    std::string name = (**names)[295 + static_cast<std::size_t>(building)];
+    std::erase(name, '\b');
+    return app::data_name(s, name);
+}
+// The lines of the log that have this name in them, as they are stored and as the window shows them.
+std::pair<int, int> lines_with(const app::Session& s, const std::string& name) {
+    std::pair<int, int> out{0, 0};
+    for (const TurnEvent& e : s.log.events()) {
+        out.first += e.text.find(name) != std::string::npos ? 1 : 0;
+        out.second += app::shown_text(s, e.text).find(name) != std::string::npos ? 1 : 0;
+    }
+    return out;
+}
+
+}  // namespace
+
+// Once without a mod, once with one that names everything, once with one that lets two buildings swap their names.
 TEST_CASE("own names: turns, save and recording are the same with and without them (needs MOO2_LBX_DIR)",
           "[app][mods][names][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -330,33 +372,67 @@ TEST_CASE("own names: turns, save and recording are the same with and without th
         SKIP("MOO2_LBX_DIR is not set");
     }
     const fs::path root = test::unique_root("openmoo2-names-save");
-    write_names(root / "mods");
+    write_names(root / "all");
     std::vector<std::string> games;
-    for (const bool named : {false, true}) {
-        CAPTURE(named);
+    int built = 0;
+    for (const std::string mod : {"", "all", "swap"}) {
+        CAPTURE(mod);
         Menu game(dir, save::SidecarMode::modern);
-        game.session.comforts.replays = true;
-        if (named) {
-            switch_on(game.options, game.session, root / "mods");
+        app::Session& s = game.session;
+        s.comforts.replays = true;
+        s.comforts.message_log = true;
+        const int other = built == 7 ? 8 : 7;
+        if (mod == "swap") {
+            const auto& techs = test::shipped_rules().numbers->tables.at("ai.building_tech").values;
+            std::string names;
+            for (const auto& [from, to] : {std::pair{built, other}, std::pair{other, built}}) {
+                for (const std::string& thing :
+                     {"building:" + std::to_string(from),
+                      "technology:" + std::to_string(techs.at(static_cast<std::size_t>(from)))}) {
+                    names += (names.empty() ? "" : ", ") + ("\"" + thing + "\": \"" + building_name(s, to) + "\"");
+                }
+            }
+            test::ModFiles files = test::mod_files("test.swap", "");
+            files.emplace_back("names/en.json", "{" + names + "}");
+            test::write_mod(root / "swap" / "swap.ommod", files);
+        }
+        if (!mod.empty()) {
+            switch_on(game.options, s, root / mod);
         }
         begin(game);
-        for (int n = 0; n < 12; ++n) {
-            const std::string error = app::end_turn(game.session);
+        const int now = build_something(s);
+        REQUIRE(now != 0);
+        built = now;
+        for (int n = 0; n < 16; ++n) {
+            const std::string error = app::end_turn(s);
             INFO(error);
             REQUIRE(error.empty());
         }
-        REQUIRE(app::write_game_save(game.session, *game.session.save, root / "SAVE1.omsave").empty());
+        // The building is ready, and a line of the log says so with the name of the data.
+        const std::string name = building_name(s, built);
+        INFO(name);
+        CHECK(lines_with(s, name).first > 0);
+        if (mod == "swap") {
+            CHECK(lines_with(s, name).second == 0);
+            CHECK(lines_with(s, building_name(s, other)) == std::pair{0, lines_with(s, name).first});
+        }
+        REQUIRE(app::write_game_save(s, *s.save, root / "SAVE1.omsave").empty());
         games.push_back(bytes_of_file(root / "SAVE1.omsave"));
         // The recording plays, and its windows have the names, too.
-        const auto watched = app::ReplayPlayer::open(game.session);
+        const auto watched = app::ReplayPlayer::open(s);
         INFO((watched ? std::string{} : watched.error()));
         REQUIRE(watched.has_value());
-        CHECK((*watched)->session().assets->own_names() == game.session.assets->own_names());
+        CHECK((*watched)->session().assets->own_names() == s.assets->own_names());
         CHECK((*watched)->go_to((*watched)->turns() - 1));
         INFO((*watched)->problem());
         CHECK((*watched)->problem().empty());
+        // Switched off, the log is the one of the data again.
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(game.options, s));
+        CHECK(lines_with(s, name).second == lines_with(s, name).first);
     }
     CHECK_FALSE(games[0].empty());
-    CHECK((games[0] == games[1]));
+    CHECK((games[1] == games[0]));
+    CHECK((games[2] == games[0]));
     fs::remove_all(root);
 }

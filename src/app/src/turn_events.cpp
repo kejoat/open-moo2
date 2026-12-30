@@ -545,7 +545,7 @@ CollectedTurn collect_turn_events(Session& session) {
         for (const sim::MessageRecord& record : records) {
             messages.push_back(sim::summary_message(*state, viewer, record, spy_word_first));
         }
-        auto texts = ui::summary_texts(*session.assets, messages);
+        auto texts = ui::summary_texts(*session.assets, messages, true);
         if (texts && texts->size() == messages.size()) {
             for (std::size_t i = 0; i < messages.size(); ++i) {
                 if ((*texts)[i].empty()) {
