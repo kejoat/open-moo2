@@ -715,6 +715,73 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
         }
         return n;
     };
+    // No sentence of ours names a hidden technology, for each choice (#2470).
+    std::array<std::size_t, 3> left_out{};
+    for (const BookHide hide : {BookHide::nothing, BookHide::future, BookHide::unknown}) {
+        session.comforts.book_hide = hide;
+        const auto now = app::make_book(session);
+        REQUIRE(now.has_value());
+        REQUIRE((*now)->pages.size() == (*book)->pages.size());
+        std::set<int> hidden;
+        for (const ui::BookPage& p : (*now)->pages) {
+            if (p.area == ui::BookArea::technologies && ui::book_hidden(p.state, hide)) {
+                hidden.insert(p.turns);
+            }
+        }
+        for (const ui::BookPage& p : (*now)->pages) {
+            for (const app::OwnSentence* const s : app::own_sentences_of(p.turns)) {
+                // The sentence cut at its names, the longest piece of it, and whether one of the names is hidden.
+                std::string_view rest = s->english;
+                std::string_view longest;
+                bool names_hidden = false;
+                while (true) {
+                    const std::size_t open = rest.find('{');
+                    const std::string_view piece = rest.substr(0, open);
+                    longest = piece.size() > longest.size() ? piece : longest;
+                    if (open == std::string_view::npos) {
+                        break;
+                    }
+                    const std::size_t close = rest.find('}', open);
+                    names_hidden =
+                        names_hidden || hidden.contains(std::stoi(std::string{rest.substr(open + 1, close)}));
+                    rest.remove_prefix(close + 1);
+                }
+                if (s->of_tables || !s->untrue_with.empty()) {
+                    continue;
+                }
+                CAPTURE(static_cast<int>(hide), p.name, s->english);
+                CHECK((p.text.find(longest) == std::string::npos) == names_hidden);
+                left_out.at(static_cast<std::size_t>(hide)) += names_hidden ? std::size_t{1} : std::size_t{0};
+            }
+        }
+    }
+    CHECK(left_out[static_cast<std::size_t>(BookHide::nothing)] == 0);
+    CHECK(left_out[static_cast<std::size_t>(BookHide::future)] > 10);
+    CHECK(left_out[static_cast<std::size_t>(BookHide::unknown)] >=
+          left_out[static_cast<std::size_t>(BookHide::future)]);
+    // The same in an open window when the player changes the choice.
+    session.comforts.book_hide = BookHide::future;
+    auto window_of_texts = app::open_encyclopedia(session, 0);
+    REQUIRE(window_of_texts);
+    auto* const of_texts = dynamic_cast<ui::EncyclopediaScreen*>(window_of_texts->get());
+    REQUIRE(of_texts != nullptr);
+    const auto letters = [of_texts] {
+        std::size_t n = 0;
+        for (const ui::BookPage& p : of_texts->book().pages) {
+            n += p.text.size();
+        }
+        return n;
+    };
+    ui::Surface seen_there;
+    of_texts->draw(seen_there);
+    const std::size_t with_future_hidden = letters();
+    session.comforts.book_hide = BookHide::nothing;
+    of_texts->draw(seen_there);
+    CHECK(letters() > with_future_hidden);
+    session.comforts.book_hide = BookHide::future;
+    of_texts->draw(seen_there);
+    CHECK(letters() == with_future_hidden);
+    session.comforts.book_hide = BookHide::nothing;
     // What each choice leaves of the book and the tree (#2418): the general pages always stay, and no name of a hidden
     // technology stands anywhere.
     std::array<std::size_t, 3> technologies{};

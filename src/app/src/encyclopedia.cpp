@@ -180,13 +180,19 @@ private:
         return !page.name.empty() && !page.text.empty();
     }
 
-    // Below the text of the data: what the rules of this game do and that text does not say (#2470).
+    // Below the text of the data: what the rules of this game do and that text does not say (#2470). A sentence that
+    // names a technology the player has hidden (#2418) stays out: so the book is made for one choice of what is hidden.
     void add_own_text(BookPage& page, int tech) {
         const std::string more =
             own_text(tech, session_.language,
                      {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
                       .changed_numbers = !active_rule_changes(session_).empty(),
-                      .name = [this](int app) { return trimmed(app_name(app)); }});
+                      .name =
+                          [this](int app) {
+                              const auto state = state_of(session_, rules_.research, own_, app);
+                              return ui::book_hidden(state, session_.comforts.book_hide) ? std::string{}
+                                                                                         : trimmed(app_name(app));
+                          }});
         if (!more.empty()) {
             page.text += "\n\n" + more;
         }
@@ -955,20 +961,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
     // The book in the language of now, made anew when the player has chosen another one meanwhile (#1296).
     struct Kept {
         Language language;
+        BookHide hide;  // its sentences name nothing that is hidden (#2470)
         std::shared_ptr<const ui::Book> book;
     };
-    const ui::EncyclopediaScreen::BookSource now = [&session,
-                                                    kept = std::make_shared<Kept>(Kept{session.language, *book})] {
-        if (kept->language != session.language) {
-            kept->language = session.language;
-            if (auto again = make_book(session)) {
-                kept->book = std::move(*again);
-            } else {
-                OPENMOO2_LOG_WARN("app", "encyclopedia in another language: {}", again.error());
+    const ui::EncyclopediaScreen::BookSource now =
+        [&session, kept = std::make_shared<Kept>(Kept{session.language, session.comforts.book_hide, *book})] {
+            if (kept->language != session.language || kept->hide != session.comforts.book_hide) {
+                kept->language = session.language;
+                kept->hide = session.comforts.book_hide;
+                if (auto again = make_book(session)) {
+                    kept->book = std::move(*again);
+                } else {
+                    OPENMOO2_LOG_WARN("app", "encyclopedia for another choice of the player: {}", again.error());
+                }
             }
-        }
-        return kept->book;
-    };
+            return kept->book;
+        };
     // What every window of the encyclopedia asks the game for while it is open.
     const auto dress = [&session, now](ui::EncyclopediaScreen& window) {
         window.set_book_source(now);
