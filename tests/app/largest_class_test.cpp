@@ -292,6 +292,26 @@ TEST_CASE("largest class: in the Remake a support ship never stays under its nam
     CHECK(ships[1].second != 0);  // the original builds the colony ship twice
 }
 
+// The ships of a Remake game get their numbers as its rules say, but the window is Classic's (docs/design/modes.md).
+TEST_CASE(
+    "build screen: Classic with a game of the Remake looks and acts as the original, the game keeps its ways (#2128)",
+    "[app][commands]") {
+    app::Session s = game(save::SidecarMode::modern, {}, false);
+    s.program_mode = save::SidecarMode::classic;
+    const auto view = app::read_build_view(s, 0);
+    REQUIRE(view.has_value());
+    CHECK(view->as_original);
+    CHECK_FALSE(view->ships_at_click);
+    s.program_mode = save::SidecarMode::modern;
+    const auto remake = app::read_build_view(s, 0);
+    REQUIRE(remake.has_value());
+    CHECK_FALSE(remake->as_original);
+    const auto classic = app::read_build_view(game(save::SidecarMode::classic, {}, false), 0);
+    REQUIRE(classic.has_value());
+    CHECK(classic->as_original);
+    CHECK(classic->ships_at_click);
+}
+
 TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes the design again (#1818)",
           "[app][commands][undo]") {
     app::Session s = game(save::SidecarMode::modern, {kNew}, false);
