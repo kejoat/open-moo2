@@ -899,7 +899,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #pointer = auto
 
 ## Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as before.
-## Values: a whole number 50 to 400. Default: 100. Example: pointer_size = 150
+## Values: a whole number 50 to 200; more counts as 200. Default: 100. Example: pointer_size = 150
 ## Only in the Remake.
 #pointer_size = 100
 

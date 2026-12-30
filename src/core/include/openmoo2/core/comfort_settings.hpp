@@ -213,8 +213,8 @@ inline constexpr int kFadeSpeedMax = 400;
 inline constexpr int kAnimationSpeedMin = 25;
 inline constexpr int kAnimationSpeedMax = 400;
 inline constexpr int kPointerSizeMin = 50;
-inline constexpr int kPointerSizeMax = 400;
-inline constexpr int kPictureSizeMax = 16;  // 15360x8640 has room for 18; its automatic size is the largest anyway
+inline constexpr int kPointerSizeMax = 200;  // a larger number of an older file counts as this (#2615)
+inline constexpr int kPictureSizeMax = 16;   // 15360x8640 has room for 18; its automatic size is the largest anyway
 
 // The values of a fresh install: the original's look and behaviour, plus the comforts that wait for a key or the wheel.
 [[nodiscard]] inline ComfortSettings default_comfort_settings() noexcept {

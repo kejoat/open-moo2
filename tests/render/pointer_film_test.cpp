@@ -62,12 +62,12 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
     CHECK(side(480, 2160, 100) == 128);  // 4.5: of 4 and 5 the smaller one
     CHECK(side(540, 2160, 100) == 128);
     CHECK(side(480, 2160, 75) == 96);
-    CHECK(side(480, 2160, 125) == 192);
-    CHECK(side(480, 2160, 150) == 224);
+    CHECK(side(480, 2160, 125) == 160);  // from the size at 100, not of 5.6 pixels anew
+    CHECK(side(480, 2160, 150) == 192);
     CHECK(side(480, 2160, 200) == 256);  // never larger than a system takes
-    CHECK(side(480, 2160, 400) == 256);
+    CHECK(side(480, 4320, 200) == 256);
     CHECK(side(480, 2160, 100, 24) == 96);   // the original's pictures beside them
-    CHECK(side(480, 2160, 400, 24) == 240);  // whole dots here, too
+    CHECK(side(480, 4320, 200, 24) == 240);  // whole dots here, too
     // Our own drawings: half as large as at first (#2620), at 1080 and 2160 rows with whole pixels for a dot.
     constexpr std::int32_t kOurs = render::kPointerDots;
     CHECK(render::PointerFilm{}.dots == kOurs);
@@ -79,11 +79,44 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
     // Larger settings never give a smaller pointer.
     for (const std::int32_t shown : {480, 540, 720, 900, 1080, 1440, 2160, 4320}) {
         std::int32_t last = 0;
-        for (const int percent : {50, 75, 100, 125, 150, 200, 300, 400}) {
+        for (const int percent : {50, 75, 100, 125, 150, 200}) {
             const std::int32_t now = side(480, shown, percent);
             CHECK(now >= last);
             CHECK(now <= render::kMostPointerSide);
             last = now;
+        }
+    }
+}
+
+// Every size of the list has to be seen (#2615). 300 % was no larger than 200 % at 2160 rows: both ended at 256 pixels.
+TEST_CASE("pointer film: every size of the list is another one, in any usual window (#2615)", "[render][pointer]") {
+    for (const std::int32_t shown : {720, 800, 900, 1024, 1080, 1200, 1440, 1600, 2160, 2880, 4320}) {
+        for (const std::int32_t rows : {480, 540}) {
+            std::int32_t last = 0;
+            for (const int percent : {50, 75, 100, 125, 150, 200}) {
+                INFO(rows << " rows shown on " << shown << ", " << percent << " percent");
+                const std::int32_t now = render::pointer_side(render::kPointerDots, rows, shown, percent);
+                CHECK(now > last);
+                last = now;
+            }
+        }
+    }
+}
+
+// The original's pictures stand in where a set has none. At 100 % they are as before; at 125 and 150 % they were
+// equally large at 720, 1080 and 1440 rows.
+TEST_CASE("pointer film: the original's pictures differ in every size, too (#2615)", "[render][pointer]") {
+    const auto side = [](std::int32_t shown, int percent) { return render::pointer_side(24, 480, shown, percent); };
+    CHECK(side(480, 100) == 24);
+    CHECK(side(1080, 100) == 48);
+    CHECK(side(1440, 100) == 72);
+    CHECK(side(2160, 100) == 96);
+    for (const std::int32_t shown : {480, 540, 720, 900, 1080, 1200, 1440, 1600, 2160}) {
+        std::int32_t last = 0;
+        for (const int percent : {50, 75, 100, 125, 150, 200}) {
+            INFO(shown << " rows, " << percent << " percent");
+            CHECK(side(shown, percent) > last);
+            last = side(shown, percent);
         }
     }
 }

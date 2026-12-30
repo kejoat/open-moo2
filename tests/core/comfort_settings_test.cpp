@@ -617,7 +617,15 @@ TEST_CASE("pointer size: kept in the file, 100 in Classic (#2425)", "[core][sett
     CHECK_FALSE(effective_comfort_settings(s, true).pointer_moves);
     s.pointer_moves = false;
     CHECK_FALSE(parse_comfort_settings(format_comfort_settings(s)).settings.pointer_moves);
-    for (const char* wrong : {"49", "401", "large"}) {
+    // The largest size was 400 until #2615: such a file counts as 200, and nothing in it is a mistake.
+    for (const char* large : {"200", "201", "300", "400", "9999"}) {
+        const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + large);
+        CHECK(p.settings.pointer_size == 200);
+        CHECK(p.warnings.empty());
+        CHECK(effective_comfort_settings(p.settings, true).pointer_size == 100);
+    }
+    CHECK(parse_comfort_settings("pointer_size = 50\n").settings.pointer_size == 50);
+    for (const char* wrong : {"49", "-300", "large"}) {
         const ComfortParse p = parse_comfort_settings(std::string{"pointer_size = "} + wrong);
         CHECK(p.settings.pointer_size == 100);
         CHECK(p.warnings.size() == 1);
