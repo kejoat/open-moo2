@@ -135,7 +135,7 @@ The remake (`app::PointerClock`, one for the program's run):
   right before. Writing takes less than one picture here, so it only moves the counter.
 - **Remake** the same where the game's own pointer is on, and unlike the original also in a turn that the player ends, once it takes longer than half a second (#2506,
   [`../design/turn-moments.md`](../design/turn-moments.md) "The sign"): one step for each such turn. The system's pointer becomes the system's own waiting pointer there and stays as it is
-  elsewhere.
+  elsewhere; a set of pointers shows its own waiting picture wherever the original's shows the clock.
 - **Loading out of a battle** exists only in the Remake (the original has no menu there): the pointer then takes the clock of the battle's own pictures, 15 to 18.
 
 ## Which point counts

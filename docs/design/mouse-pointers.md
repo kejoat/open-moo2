@@ -50,7 +50,7 @@ and while the game paints or works a turn out.
 - **A click is never held up or moved.** The screens get it before anybody asks for the pointer, the place of the mouse is the place that counts (`Screen::system_pointer`, as with the
   system's arrow), and the dot that clicks is the same in every picture of a shape. The original's pictures in a battle, whose middle counts, are hung there with their middle.
 - **The waiting pointer** stands where the original has its clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"): over turns that start by themselves, and while a game is read if the mouse
-  was moving. Not in a turn the player ends, as there. Where a set has no waiting pointer the original's clock stands there; that of a battle (15 to 18, 18 pictures a second) goes to the window as one film.
+  was moving. Unlike there also in a turn that the player ends, once it takes longer than half a second (#2506, [`turn-moments.md`](turn-moments.md) "The sign"). Where a set has no waiting pointer the original's clock stands there; that of a battle (15 to 18, 18 pictures a second) goes to the window as one film.
 
 **Size.** At 100 % a dot of a drawing is as large as a dot of the original's pointer on the same screen, and the drawings have 32 instead of 24. Where a whole number of pixels for a dot is not more
 than an eighth away it is taken, so the drawings keep hard edges: 4 at 2160 rows (4.5 exactly), 2 at 1080. Else, in small windows, each pixel is the mean of what lies under it.
