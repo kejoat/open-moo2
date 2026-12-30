@@ -119,6 +119,14 @@ void another_game(app::Session& session) {
     session.own_files = std::make_shared<app::OwnFiles>();
 }
 
+// He sits down once: only then the seat is his for good, before that it is free again when he goes.
+void sits_once(Ready& r) {
+    app::Door door(r.net.guests.at(1)->line(), 1);
+    REQUIRE(door.sit().has_value());
+    app::leave_computer(*r.t.host);
+    r.net.steps(50);
+}
+
 // The next turn has begun.
 void next_date(app::Session& session) {
     auto next = std::make_shared<save::SaveFile>(*session.save);
@@ -731,6 +739,7 @@ TEST_CASE("network turn: another game while somebody plays for a guest leaves no
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
     app::NetGuest& guest = *r.net.guests.at(1);
+    sits_once(r);
     r.net.comes_back = false;
     const bool arrived = GENERATE(false, true);
     const bool another = GENERATE(false, true);
@@ -759,7 +768,7 @@ TEST_CASE("network turn: the last person of a game gets his seat back, too (#245
     Ready r("openmoo2-net-last-back");
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
-    r.net.steps(100);
+    sits_once(r);
     r.net.comes_back = false;
     r.net.guests.at(1)->leave();
     r.net.steps(100);
@@ -782,7 +791,7 @@ TEST_CASE("network turn: whoever comes back hears only of turns that somebody pl
     Ready r("openmoo2-net-played");
     r.joins(kSilent);
     app::NetHost& host = *r.net.host;
-    r.net.steps(100);
+    sits_once(r);
     r.net.comes_back = false;
     r.net.guests.at(1)->leave();
     r.net.steps(100);
