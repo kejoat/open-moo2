@@ -814,8 +814,8 @@ TEST_CASE("films: a press ends them in Classic, too, not the release", "[ui][vid
     }
 }
 
-// Seen in the original on 2026-12-29 (#2437): the box after a film opens 0.3 s after the press. A click over the film
-// is none of the box; a button still held then clicks it when it is let go.
+// Seen in the original on 2026-12-29 and 30 (#2437, #2486): a click over the film is none of the box, also when it is
+// held for 0.35 s (every trial); a button held for longer clicks the box when it is let go.
 TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui][video][chain][classic][clicks]") {
     using openmoo2::test::mouse_part;
     using Type = ui::InputEvent::Type;
@@ -857,16 +857,17 @@ TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui
         CAPTURE(chain);
         CHECK(left_open(true, chain, 0));
         CHECK(left_open(true, chain, 6));
-        CHECK(left_open(true, chain, 19));  // the box stands a third of a second after the press
-        CHECK_FALSE(left_open(true, chain, 20));
+        CHECK(left_open(true, chain, 21));  // 0.35 s
+        CHECK_FALSE(left_open(true, chain, 22));
         CHECK_FALSE(left_open(true, chain, 40));
         CHECK(left_open(false, chain, 6));
         CHECK(left_open(false, chain, 40));
     }
 }
 
-// Measured in the original on 2026-12-30 with a film of invaders and the offer of a leader after it: seconds from press
-// to press 0.12, 0.18, 0.25 (nothing), 0.32, 0.40, 0.50, 0.60 (hired), each held for 0.06; 0.25 held for 0.20: hired.
+// Measured in the original on 2026-12-30 with a film of invaders and the offer of a leader after it (80 trials, #2486):
+// the offer stands after 0.27 s (median). A second press of either button counts from 0.07 s before that on, also when
+// it is over at once; an earlier one is lost, also when it is held for 0.07 s over the opening of the offer.
 TEST_CASE("film and box: a quick second click does not reach the box in Classic",
           "[ui][video][chain][classic][clicks]") {
     using openmoo2::test::mouse_part;
@@ -909,13 +910,21 @@ TEST_CASE("film and box: a quick second click does not reach the box in Classic"
         CAPTURE(chain);
         CHECK(left_open(chain, 7, 4));
         CHECK(left_open(chain, 11, 4));
-        CHECK(left_open(chain, 15, 4));
+        CHECK_FALSE(left_open(chain, 12, 4));  // 0.20
+        CHECK_FALSE(left_open(chain, 15, 4));  // 0.25
         CHECK_FALSE(left_open(chain, 15, 12));
+        CHECK(left_open(chain, 7, 12));  // 0.12, held for 0.20: nothing
+        CHECK(left_open(chain, 11, 10));
+        CHECK_FALSE(left_open(chain, 11, 11));
         CHECK_FALSE(left_open(chain, 19, 4));
         CHECK_FALSE(left_open(chain, 24, 4));
         // The right button is let go over the same box; the seconds from press to press are those of the original.
-        CHECK(left_open(chain, 11, 4, MouseButton::left, MouseButton::right));        // 0.18: nothing
-        CHECK_FALSE(left_open(chain, 30, 4, MouseButton::left, MouseButton::right));  // 0.50
+        CHECK(left_open(chain, 11, 4, MouseButton::left, MouseButton::right));         // 0.18: nothing
+        CHECK(left_open(chain, 7, 12, MouseButton::left, MouseButton::right));         // 0.12, held for 0.20: nothing
+        CHECK_FALSE(left_open(chain, 11, 12, MouseButton::left, MouseButton::right));  // 0.18, held for 0.20
+        CHECK_FALSE(left_open(chain, 12, 4, MouseButton::left, MouseButton::right));   // 0.20
+        CHECK_FALSE(left_open(chain, 15, 4, MouseButton::left, MouseButton::right));   // 0.25
+        CHECK_FALSE(left_open(chain, 30, 4, MouseButton::left, MouseButton::right));   // 0.50
         // It stands sooner after a film that the right button has ended.
         CHECK(left_open(chain, 7, 4, MouseButton::right, MouseButton::right));         // 0.12: nothing
         CHECK_FALSE(left_open(chain, 11, 4, MouseButton::right, MouseButton::right));  // 0.18
