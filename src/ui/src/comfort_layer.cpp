@@ -223,40 +223,6 @@ void draw_message(Surface& surface, const render::FontSet& fonts, std::string_vi
     hint.draw(surface, on_whole(message_place(hint.size(), boxes_picture(surface, boxes), free, factor), boxes));
 }
 
-render::Rect lay_message(render::Rgba32Image& picture, const render::FontSet& fonts, std::string_view text,
-                         std::int32_t factor, bool top_taken) {
-    const Hint hint(fonts, text);
-    const render::Size words = hint.size();
-    const render::Size small{words.w + 2 * kPadX, words.h + 2 * kPadY};
-    const std::int32_t edge = top_taken ? kButtonBar : kMessageTop;
-    factor = std::max(1, std::min({factor, picture.size.w / small.w, picture.size.h / (small.h + edge)}));
-    const render::Rect box{(picture.size.w - small.w * factor) / 2,
-                           top_taken ? picture.size.h - (edge + small.h) * factor : edge * factor, small.w * factor,
-                           small.h * factor};
-    // Drawn beside the picture, with exactly its colours.
-    Surface beside;
-    formats::Vga6Palette palette{};
-    std::size_t next = 1;
-    for (const formats::Vga6& colour : {kBack, kDark, kLight, kLetters, kSoftEdge}) {
-        palette[next++] = colour;
-    }
-    beside.set_palette(palette);
-    hint.draw(beside, {{0, 0, small.w, small.h}, 1});
-    const formats::Palette colours = beside.rgb_palette();
-    const render::Rect seen = render::intersect(box, {0, 0, picture.size.w, picture.size.h});
-    for (std::int32_t y = seen.y; y < seen.y + seen.h; ++y) {
-        for (std::int32_t x = seen.x; x < seen.x + seen.w; ++x) {
-            const formats::Rgb& c = colours.colors[beside.pixels().at({(x - box.x) / factor, (y - box.y) / factor})];
-            const std::size_t at = static_cast<std::size_t>(y) * picture.pitch() + static_cast<std::size_t>(x) * 4;
-            picture.bytes[at] = c.r;
-            picture.bytes[at + 1] = c.g;
-            picture.bytes[at + 2] = c.b;
-            picture.bytes[at + 3] = 255;
-        }
-    }
-    return seen;
-}
-
 // Shows a message for a while.
 void ComfortLayer::message(std::string text, std::vector<render::Rect> about) {
     message_about_ = std::move(about);

@@ -312,6 +312,16 @@
    }
   },
   {
+   "id": "turn-line-de",
+   "why": "the line of a long turn in the letters of the German data (#2506); with the English data it runs with the other tests of game data",
+   "tests": [
+    "turn line: a long turn writes it*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de"
+   }
+  },
+  {
    "id": "pointer-clock",
    "why": "the original's clock at the pointer while a game is read (#2477), and the pointers of the races (#2426, #2440), in the running program",
    "tests": [

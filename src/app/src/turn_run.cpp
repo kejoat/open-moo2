@@ -947,6 +947,9 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
         return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
     }
+    [[nodiscard]] const ui::MapLayout* shown_map() const noexcept override {
+        return backdrop_ ? backdrop_->shown_map() : nullptr;
+    }
     // Without a map (for a moment) it keeps the size of the map before and after it.
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
         return !backdrop_ || backdrop_->shows_more(canvas, than);

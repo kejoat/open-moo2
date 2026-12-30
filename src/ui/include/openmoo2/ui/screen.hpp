@@ -31,6 +31,7 @@ namespace openmoo2::ui {
 class FrameSides;
 struct GuideAsk;
 struct GuideAnswer;
+struct MapLayout;
 struct TextTools;
 
 class Screen;
@@ -499,6 +500,8 @@ public:
     // of the steps asked for this window has.
     [[nodiscard]] virtual std::optional<OwnSize> own_size() const { return std::nullopt; }
     virtual void own_size_room(bool /*larger*/, bool /*finer*/, std::int32_t /*steps*/) {}
+    // Where the parts of the galaxy map stand, when this screen fills the picture with it.
+    [[nodiscard]] virtual const MapLayout* shown_map() const noexcept { return nullptr; }
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }

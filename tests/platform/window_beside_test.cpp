@@ -207,6 +207,8 @@ TEST_CASE("side loop: the pointer's size and picture work beside the window", "[
         window.present(picture_of(10), kPlain);
         found.shades.push_back(next_shade(window));
         sides.push_back(window.system_pointer_side());
+        window.show_wait_pointer(true);
+        window.show_wait_pointer(false);
         window.set_pointer_picture({}, {0, 0});
         window.present(picture_of(20), kPlain);
         found.shades.push_back(next_shade(window));
