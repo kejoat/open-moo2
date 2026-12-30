@@ -48,6 +48,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -272,6 +273,14 @@ std::string Comforts::tooltip(render::Point at) {
         const auto button = book->motion_rect();
         return button && button->contains(at) ? ui::book_motion_tooltip(book->moving(), session_.language)
                                               : std::string{};
+    }
+    if (const auto* info = dynamic_cast<const ui::InfoScreen*>(top)) {
+        constexpr auto kCodex = ui::BarButton::codex;
+        return info->codex_at(at)
+                   ? ui::bar_button_tooltip(
+                         kCodex, key_of_action(ui::bar_button_action(kCodex), session_.keys, session_.language),
+                         session_.language)
+                   : std::string{};
     }
     if (const auto* replay = dynamic_cast<const ReplayScreen*>(top)) {
         return replay->tooltip(at, settings_.keys);
