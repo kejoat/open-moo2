@@ -663,6 +663,9 @@ std::string check_run(const Package& package, const Run& run, const StationsOfSt
     if (run.sha256 != package.sha256 || run.variables.size() != package.campaign.variables.size()) {
         return "the run does not belong to the files";
     }
+    if (!run.bag.empty() && !fills_bag(package.campaign)) {
+        return "the run has a bag, but the campaign takes nothing along";
+    }
     for (const Decision& d : run.decisions) {
         const Station* const fork = package.campaign.station(d.station);
         if (fork == nullptr || fork->kind != StationKind::fork ||

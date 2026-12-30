@@ -714,6 +714,35 @@ TEST_CASE("editor, chart: the lamps for staying after the victory, by mouse and 
     CHECK(may() == std::pair{true, true});
 }
 
+TEST_CASE("editor, chart: the lamp for what comes along stands on a map behind another one (#2488)",
+          "[ui][editor][chart]") {
+    for (const render::Size size : {render::Size{640, 480}, render::Size{1280, 720}, render::Size{1600, 900}}) {
+        CAPTURE(size.w);
+        Table t(size);
+        REQUIRE(t.desk->work->tell_story("s", editor::Story::two_maps).fault.en.empty());
+        std::string first, second;
+        for (const editor::ChartStation& s : t.work().chart().stations) {
+            if (s.kind == StationKind::map) {
+                (s.behind_map ? second : first) = s.id;
+            }
+        }
+        REQUIRE_FALSE((first.empty() || second.empty()));
+        t.desk->place.chart.station = first;
+        if (t.has(kPart + 1)) {  // in a small window the station has a page of its own
+            t.press(kPart + 1);
+        }
+        CHECK(t.has(kMapPlayOn));
+        CHECK_FALSE(t.has(kMapBring));
+        t.desk->place.chart.station = second;
+        CHECK_FALSE(t.spot(kMapBring).on);
+        t.press(kMapBring);
+        CHECK(t.spot(kMapBring).on);
+        CHECK(t.work().chart().find(second)->brings);
+        t.click(kMapBring);
+        CHECK_FALSE(t.spot(kMapBring).on);
+    }
+}
+
 TEST_CASE("editor: F1 lists the keys of the page that is open, and F5 is the editor's (#2446)",
           "[ui][editor][comforts]") {
     const ComfortFeatures on;

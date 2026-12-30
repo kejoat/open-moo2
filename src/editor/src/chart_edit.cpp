@@ -782,6 +782,27 @@ ChartResult ChartEdit::set_play_on(std::string_view station, bool allowed) const
     return out;
 }
 
+ChartResult ChartEdit::set_bring(std::string_view station, bool all) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || s->kind != StationKind::map) {
+        return not_there();
+    }
+    ChartChange out{.chosen = s->id};
+    Path at = node_path(s->node, {std::string{"bring"}});
+    if (document_.find(at) != nullptr && s->brings != all) {  // also an empty one, or a slip by hand
+        out.commands.push_back(erase_value(at));
+    }
+    if (all && !s->brings) {
+        JsonValue what = object_of({});
+        for (const std::string_view name : kComesAlong) {
+            what.members.push_back({std::string{name}, object_of({})});
+        }
+        constexpr std::size_t kBehindTitle = 3;
+        out.commands.push_back(insert_value(std::move(at), std::move(what), kBehindTitle));
+    }
+    return out;
+}
+
 ChartEdit::OwnTitle ChartEdit::own_title(std::string_view station) const {
     const ChartStation* s = chart_.find(station);
     const JsonValue* file = document_.find({std::string{kMain}});

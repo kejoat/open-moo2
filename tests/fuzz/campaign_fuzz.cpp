@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/campaign/run_file.hpp"
@@ -131,7 +132,33 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
             }
         }
         (void)campaign::next_station(c, station, state.result, state.variables, level);
+        // What a map of any numbers leaves in the bag is one that a save gives back (#2488).
+        const campaign::Bag bag = campaign::bag_after({}, {}, game, 0);
+        const campaign::Bag more = campaign::bag_after(bag, bag, game, 0);
+        for (const campaign::Bag& b : {bag, more}) {
+            const auto back = campaign::parse_along(campaign::bag_lines(campaign::kAlongWord, b));
+            if (!back || !(*back == b)) {
+                __builtin_trap();
+            }
+        }
     }
+}
+
+// A bag of the input's numbers, for a campaign that has one.
+campaign::Bag made_up_bag(const campaign::Campaign& c, std::span<const std::uint8_t> data, std::size_t& at) {
+    campaign::Bag out;
+    if (!campaign::fills_bag(c)) {
+        return out;
+    }
+    const auto draw = [&] { return int{data[at++ % data.size()]}; };
+    out.money = std::int64_t{draw()} * draw() * draw();
+    for (int t = 1 + draw() % 8; t < sim::kResearchApps; t += 1 + draw()) {
+        out.technologies.push_back(t);
+    }
+    for (int l = draw() % 8; l < sim::kLeaderSlotCount; l += 1 + draw()) {
+        out.leaders.push_back({.number = l, .experience = 100 * draw()});
+    }
+    return out;
 }
 
 // What the list of the campaigns, a start and a load do with the files: every check of the texts and the names in them.
@@ -228,7 +255,8 @@ void tell(const campaign::Package& package, const campaign::Campaign& c, campaig
                 const std::string here = run.station;
                 run = campaign::after_map(
                     c, run, *station, state,
-                    {.station = station->id, .result = state.result, .turns = 5, .level = run.level});
+                    {.station = station->id, .result = state.result, .turns = 5, .level = run.level},
+                    made_up_bag(c, data, at));
                 if (run.station == here && !may_repeat) {
                     __builtin_trap();
                 }
@@ -311,6 +339,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (const auto run = campaign::parse_run(lines)) {
         const auto again = campaign::parse_run(campaign::run_lines(*run));
         if (!again || !(*again == *run)) {
+            __builtin_trap();
+        }
+    }
+    if (const auto along = campaign::parse_along(lines)) {
+        const auto again = campaign::parse_along(campaign::bag_lines(campaign::kAlongWord, *along));
+        if (!again || !(*again == *along)) {
             __builtin_trap();
         }
     }

@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What comes along (#2488) in the author's file and in a run: "bring" with every mistake, the warning for a map that
+// nothing comes before, the lines of a save and of the file of a run, and that a campaign without it stays as it was.
+#include "openmoo2/campaign/bag.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "campaign_support.hpp"
+#include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/run_file.hpp"
+#include "openmoo2/campaign/start.hpp"
+#include "openmoo2/campaign/texts.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+
+namespace {
+
+bool has(std::string_view text, std::string_view part) {
+    return text.find(part) != std::string_view::npos;
+}
+
+// Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
+std::string two_maps(const std::string& bring) {
+    std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
+    return test::with(json, "{ \"id\": \"good\"",
+                      R"({ "id": "second", "kind": "map", "title": "first.title",
+"galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+)" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
+                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+"links": [{ "on": "won", "to": "good" }] },
+{ "id": "good")");
+}
+
+std::shared_ptr<const Package> package_of(const std::string& json) {
+    const auto package = open_package(test::small_files(json));
+    if (!package) {
+        FAIL(sentences_of(package.error()));
+    }
+    return *package;
+}
+
+const Bag kFull{.money = 250, .technologies = {3, 17, 211}, .leaders = {{0, 0}, {12, 340}, {66, 30'000}}};
+
+}  // namespace
+
+TEST_CASE("campaign bag: \"bring\" is read with a number or one for each level (#2488)", "[campaign][bag]") {
+    const auto package = package_of(two_maps(
+        R"({ "money": { "percent": 50, "max": { "easy": 300, "normal": 200, "hard": 100 }, "at_least": 20 }, "technologies": { "max_cost": 400 }, "leaders": { "choose": 2 } })"));
+    CHECK(package->warnings.empty());
+    CHECK(fills_bag(package->campaign));
+    const Bring& all = package->campaign.station("second")->map.bring;
+    REQUIRE(all.money);
+    CHECK(all.money->percent == 50);
+    CHECK(all.money->max.at(Level::hard) == 100);
+    CHECK(all.money->at_least.at(Level::easy) == 20);
+    REQUIRE((all.technologies && all.technologies->max_cost));
+    CHECK(all.technologies->max_cost->at(Level::normal) == 400);
+    REQUIRE((all.leaders && all.leaders->choose));
+    CHECK(all.leaders->choose->at(Level::normal) == 2);
+
+    // What is left out has no limit; what is not named does not come.
+    const Bring open = package_of(two_maps(R"({ "money": {}, "leaders": {} })"))->campaign.station("second")->map.bring;
+    REQUIRE((open.money && open.leaders));
+    CHECK(open.money->percent == 100);
+    CHECK(open.money->max.at(Level::normal) == kMaxNumber);
+    CHECK(open.money->at_least.at(Level::normal) == 0);
+    CHECK_FALSE(open.leaders->choose);
+    CHECK_FALSE(open.technologies);
+    CHECK_FALSE(fills_bag(package_of(two_maps("{}"))->campaign));
+    CHECK_FALSE(fills_bag(package_of(two_maps(""))->campaign));
+}
+
+TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line (#2488)", "[campaign][bag]") {
+    struct Case {
+        std::string bring;
+        std::string_view en, de;
+    };
+    for (const Case& c : std::vector<Case>{
+             {"5", "\"bring\" must stand in brackets", "\"bring\" muss in Klammern"},
+             {R"({ "gold": {} })", "\"bring\" does not know \"gold\"", "\"bring\" kennt \"gold\" nicht"},
+             {R"({ "money": 100 })", "\"money\" in \"bring\" must stand in brackets", "muss in Klammern"},
+             {R"({ "money": { "percent": 101 } })", "from 0 to 100", "von 0 bis 100"},
+             {R"({ "money": { "percent": -1 } })", "from 0 to 100", "von 0 bis 100"},
+             {R"({ "money": { "max": -1 } })", "from 0 to 1000000000", "von 0 bis 1000000000"},
+             {R"({ "money": { "max": 1000000001 } })", "from 0 to 1000000000", "von 0 bis 1000000000"},
+             {R"({ "money": { "max": { "easy": 1, "normal": 2 } } })", "needs \"hard\"", "braucht \"hard\""},
+             {R"({ "money": { "at_least": 11, "max": 10 } })", "\"at_least\" (11) is more than \"max\" (10)",
+              "\"at_least\" (11) ist mehr als \"max\" (10)"},
+             {R"({ "money": { "at_least": 10, "max": { "easy": 30, "normal": 20, "hard": 9 } } })",
+              "\"at_least\" (10) is more than \"max\" (9)", "ist mehr als \"max\" (9)"},
+             {R"({ "money": { "most": 5 } })", "does not know \"most\"", "kennt \"most\" nicht"},
+             {R"({ "technologies": { "max_cost": "all" } })", "without quotation marks", "ohne Anführungszeichen"},
+             {R"({ "technologies": true })", "must stand in brackets", "muss in Klammern"},
+             {R"({ "leaders": { "choose": 68 } })", "from 0 to 67", "von 0 bis 67"},
+             {R"({ "leaders": { "max": 2 } })", "does not know \"max\"", "kennt \"max\" nicht"},
+             {R"({ "ships": { "choose": 4 } })", "cannot play that yet: \"ships\" of \"bring\"", "\"ships\""},
+             {R"({ "designs": true })", "cannot play that yet: \"designs\" of \"bring\"", "\"designs\""},
+             {R"({ "race_picks": true })", "cannot play that yet: \"race_picks\" of \"bring\"", "\"race_picks\""},
+             {R"({ "relations": true })", "cannot play that yet: \"relations\" of \"bring\"", "\"relations\""},
+         }) {
+        const ReadResult read = read_campaign(two_maps(c.bring));
+        INFO(c.bring << "\n" << sentences_of(read.problems) << "\n" << sentences_of(read.problems, true));
+        CHECK_FALSE(read.campaign);
+        REQUIRE(read.problems.size() == 1);
+        CHECK(has(read.problems[0].text, c.en));
+        CHECK(has(read.problems[0].text_de, c.de));
+        CHECK(read.problems[0].line > 0);
+        CHECK(read.problems[0].station == "second");
+    }
+    // The same amount twice is no mistake, and one mistake about three levels is told once.
+    CHECK(read_campaign(two_maps(R"({ "money": { "at_least": 10, "max": 10 } })")).campaign);
+    CHECK(read_campaign(two_maps(R"({ "money": { "at_least": 5, "max": 1 } })")).problems.size() == 1);
+}
+
+TEST_CASE("campaign bag: a map that no other one comes before is told, but only as a warning (#2488)",
+          "[campaign][bag]") {
+    const std::string first = test::with(two_maps(""), "\"places\": [", "\"bring\": { \"money\": {} },\n\"places\": [");
+    const ReadResult read = read_campaign(first);
+    REQUIRE(read.campaign);
+    REQUIRE(read.problems.size() == 1);
+    INFO(read.problems[0].sentence() << "\n" << read.problems[0].sentence(true));
+    CHECK(read.problems[0].warning);
+    CHECK(read.problems[0].fault == Fault::nothing_to_bring);
+    CHECK(has(read.problems[0].text, "Nothing can come along to \"first\""));
+    CHECK(read.problems[0].station == "first");
+    // Behind a map and a story between them something can come.
+    const std::string told = test::with(
+        test::with(two_maps(R"({ "money": {} })"), "\"to\": \"second\"", "\"to\": \"tale\""), "{ \"id\": \"second\"",
+        "{ \"id\": \"tale\", \"kind\": \"sequence\", \"title\": \"first.title\", \"steps\": [{ \"show\": \"text\", "
+        "\"text\": \"hello\" }], \"links\": [{ \"to\": \"second\" }] },\n{ \"id\": \"second\"");
+    CHECK(std::ranges::none_of(read_campaign(told).problems,
+                               [](const Problem& p) { return p.fault == Fault::nothing_to_bring; }));
+}
+
+TEST_CASE("campaign bag: the end of a map fills the run, a new try begins with the old bag (#2488)",
+          "[campaign][bag][run]") {
+    const auto package = package_of(two_maps(R"({ "money": {} })"));
+    const Campaign& c = package->campaign;
+    const Run begun = start_run(*package, Level::normal, 3);
+    CHECK(begun.bag.empty());
+    const Station& first = *c.station("first");
+    sim::MissionState state = start_map(begun, make_mission(c, first.map, begun.level));
+    const auto ended = [&](std::string result) {
+        state.result = std::move(result);
+        return after_map(c, begun, first, state, {.station = "first", .result = state.result, .turns = 4}, kFull);
+    };
+    const Run second = ended("won");
+    CHECK(second.station == "second");
+    CHECK(second.bag == kFull);
+    // Lost without a way: once more from the start, with what he had there.
+    const auto again =
+        package_of(test::with(two_maps(R"({ "money": {} })"), ", { \"on\": \"lost\", \"to\": \"bad\" }", ""));
+    const Station& map = *again->campaign.station("first");
+    state.result = "lost";
+    const Run retry =
+        after_map(again->campaign, begun, map, state, {.station = "first", .result = "lost", .turns = 4}, kFull);
+    CHECK(retry.station == "first");
+    CHECK(retry.attempts == 2);
+    CHECK(retry.bag.empty());
+    // Two ways to a station with different bags are two visits.
+    Run other = second;
+    other.bag.money = 1;
+    CHECK(same_visit(second, second));
+    CHECK_FALSE(same_visit(second, other));
+}
+
+TEST_CASE("campaign bag: its lines come back, in a save and in the file of a run (#2488)", "[campaign][bag][runs]") {
+    const auto package = package_of(two_maps(R"({ "money": {} })"));
+    Run run = start_run(*package, Level::normal, 3);
+    const std::vector<std::string> plain = run_lines(run);
+    CHECK(std::ranges::none_of(plain, [](const std::string& l) { return l.starts_with("bag"); }));
+    run.results.push_back({.station = "first", .result = "won", .turns = 4});
+    run.station = "second";
+    run.again = 2;
+    run.bag = kFull;
+    const std::vector<std::string> lines = run_lines(run);
+    CHECK(std::ranges::find(lines, "bag money 250") != lines.end());
+    CHECK(std::ranges::find(lines, "bag technologies 3,17,211") != lines.end());
+    CHECK(std::ranges::find(lines, "bag leader 12 340") != lines.end());
+    CHECK(lines.back() == "again 2");  // a save looks for it there
+    const auto back = parse_run(lines);
+    REQUIRE(back);
+    CHECK(*back == run);
+    CHECK(check_run(*package, *back).empty());
+
+    const RunFile file{.ruler = "R", .entrances = {{.run = run}}, .files = pack_files(package->files)};
+    const auto read = read_run_file(write_run_file(file));
+    REQUIRE(read);
+    CHECK(read->last().bag == kFull);
+    CHECK(begin_again(*read, 0, 9).last().bag == kFull);
+
+    // The full table of technologies fits into a line.
+    Run most = run;
+    most.bag.technologies.clear();
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        most.bag.technologies.push_back(t);
+    }
+    const auto full = parse_run(run_lines(most));
+    REQUIRE(full);
+    CHECK(full->bag == most.bag);
+}
+
+TEST_CASE("campaign bag: made-up lines are refused, and a bag in a campaign that takes nothing along (#2488)",
+          "[campaign][bag]") {
+    const auto package = package_of(two_maps(R"({ "money": {} })"));
+    Run run = start_run(*package, Level::normal, 3);
+    const std::vector<std::string> plain = run_lines(run);
+    for (const std::string bad : {"bag",
+                                  "bag ",
+                                  "bag gold 5",
+                                  "bag money",
+                                  "bag money 0",
+                                  "bag money -5",
+                                  "bag money 1000000001",
+                                  "bag money 5 ",
+                                  "bag money 5 5",
+                                  "bag money 0x5",
+                                  "bag money 99999999999999999999",
+                                  "bag  money 5",
+                                  "bag technologies",
+                                  "bag technologies 0",
+                                  "bag technologies 212",
+                                  "bag technologies 5,5",
+                                  "bag technologies 7,3",
+                                  "bag technologies 3,",
+                                  "bag technologies ,3",
+                                  "bag technologies 3,,4",
+                                  "bag technologies 3 4",
+                                  "bag technologies -3",
+                                  "bag leader",
+                                  "bag leader 5",
+                                  "bag leader -1 0",
+                                  "bag leader 67 0",
+                                  "bag leader 5 -1",
+                                  "bag leader 5 30001",
+                                  "bag leader 5 1 1",
+                                  "bag leader x 1"}) {
+        INFO(bad);
+        std::vector<std::string> lines = plain;
+        lines.push_back(bad);
+        CHECK_FALSE(parse_run(lines));
+        lines.back().replace(0, 3, "along");
+        CHECK_FALSE(parse_along(lines));
+    }
+    for (const auto& twice : std::vector<std::vector<std::string>>{{"bag money 5", "bag money 5"},
+                                                                   {"bag technologies 5", "bag technologies 6"},
+                                                                   {"bag leader 5 1", "bag leader 5 2"},
+                                                                   {"bag leader 5 1", "bag leader 4 2"}}) {
+        INFO(twice[0] << " | " << twice[1]);
+        std::vector<std::string> lines = plain;
+        lines.insert(lines.end(), twice.begin(), twice.end());
+        CHECK_FALSE(parse_run(lines));
+    }
+    // What came along is told among the lines of the map; those of others are passed over there.
+    const auto along = parse_along(std::vector<std::string>{"goal open 1 0", "along money 7", "ship 4 0 free"});
+    REQUIRE(along);
+    CHECK(along->money == 7);
+    CHECK(parse_mission(std::vector<std::string>{"along money 7"}));
+
+    run.bag.money = 5;
+    CHECK(check_run(*package, run).empty());
+    const auto without = package_of(two_maps(""));
+    Run stranger = start_run(*without, Level::normal, 3);
+    CHECK(check_run(*without, stranger).empty());
+    stranger.bag.money = 5;
+    CHECK(has(check_run(*without, stranger), "takes nothing along"));
+}

@@ -199,6 +199,26 @@ struct Place {
     std::uint32_t line = 0;
 };
 
+// What comes along into a map out of the bag of the run (bag.hpp, #2488). What is not named stays in the bag.
+struct Bring {
+    struct Money {
+        int percent = 100;                     // of what is in the bag
+        Number max = same_number(kMaxNumber);  // at most so much
+        Number at_least{};                     // and at least so much, also out of an empty bag
+    };
+    struct Technologies {
+        std::optional<Number> max_cost{};  // up to so many research points; none = all
+    };
+    struct Leaders {
+        std::optional<Number> choose{};  // so many; none = all who find a place
+    };
+    std::optional<Money> money{};
+    std::optional<Technologies> technologies{};
+    std::optional<Leaders> leaders{};
+    std::uint32_t line = 0;
+    [[nodiscard]] bool nothing() const noexcept { return !money && !technologies && !leaders; }
+};
+
 inline constexpr int kOthersAsChosen = -1;
 
 // The stardate x 10 with which the rules count, and what a map can show instead: 1000.0 to 9000.0.
@@ -219,6 +239,7 @@ struct Map {
     int others = 0;  // nameless empires up to this number in all; kOthersAsChosen = up to the chosen number
     std::vector<Place> places{};
     std::vector<Design> designs{};
+    Bring bring{};  // carried out before at_start
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};
     std::string first_scene{};  // told before the briefing; empty = none
@@ -370,6 +391,10 @@ struct FormatVersion {
     int major = 0, minor = 0;
 };
 [[nodiscard]] std::optional<FormatVersion> format_version(const JsonValue& file);
+
+// Whether something comes along into one of its maps: only then its run has a bag. A campaign without it is played and
+// saved as before there was one.
+[[nodiscard]] bool fills_bag(const Campaign& campaign) noexcept;
 
 // The scenes that the station shows, by its steps, its briefing or the effects of its map, and those a talk goes on
 // with: places in Campaign::scenes, each once.
