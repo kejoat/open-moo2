@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 
 namespace openmoo2::ui {
@@ -41,7 +42,20 @@ void BombingReportScreen::draw(Surface& surface) {
     if (!art_ || !fonts_) {
         return;
     }
-    const std::int32_t text_height = static_cast<std::int32_t>(lines_.size()) * kCombatReportLinePitch - 1;
+    // A line wider than the box goes on in the next row, as in the original's notice box (0xA5EBF). The lines of the
+    // player's data bring their own end.
+    std::string text;
+    for (const std::string& line : lines_) {
+        text += line;
+        if (!line.ends_with('\r') && !line.ends_with('\n')) {
+            text += '\n';
+        }
+    }
+    render::ParagraphStyle style;
+    style.font = kLineFont;
+    style.outline_style = 0;
+    render::ParagraphLayout body = render::fitted_paragraph(*fonts_, style, text, kNoticeTextWidth);
+    const std::int32_t text_height = static_cast<std::int32_t>(body.lines.size()) * kCombatReportLinePitch - 1;
     const NoticeLayout geo = draw_notice_frame(surface, *art_, text_height);
     render::TextStyle ts;
     ts.font = kLineFont;
@@ -56,11 +70,9 @@ void BombingReportScreen::draw(Surface& surface) {
     }
     const std::int32_t title_w = render::text_width(*fonts_, title, title_);
     render::draw_text(surface.pixels(), *fonts_, title, {kCentre - title_w / 2, geo.at.y + kTitleTop}, title_, nullptr);
-    std::int32_t y = geo.at.y + kTextTop;
-    for (const std::string& line : lines_) {
-        render::draw_text(surface.pixels(), *fonts_, ts, {kCombatReportTextLeft, y}, line, nullptr);
-        y += kCombatReportLinePitch;
-    }
+    body.style.colours.fill(ts.colours);
+    body.pitch = kCombatReportLinePitch;
+    render::draw_paragraph(surface.pixels(), *fonts_, body, {kCombatReportTextLeft, geo.at.y + kTextTop}, nullptr);
 }
 
 }  // namespace openmoo2::ui
