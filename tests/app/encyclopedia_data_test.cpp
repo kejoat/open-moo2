@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/book_texts.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
@@ -555,6 +556,32 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(facts_named(ui::BookArea::ship_parts, "In short:", "Kurz:") > 60);
         CHECK(facts_named(ui::BookArea::technologies, "In short:", "Kurz:") ==
               facts_named(ui::BookArea::ship_parts, "In short:", "Kurz:"));
+        // Our own sentences stand below the data's text on every page about the technology, with the data's names in
+        // them (#2470).
+        std::array<std::size_t, 3> with_sentences{};
+        for (const ui::BookPage& p : b.pages) {
+            if (p.turns == 0) {
+                continue;
+            }
+            CAPTURE(p.name, p.turns);
+            std::size_t missing = 0;
+            const auto mine = app::own_sentences_of(p.turns);
+            for (const app::OwnSentence* const s : mine) {
+                const std::string_view words = language == Language::german ? s->german : s->english;
+                missing += words.find('{') == std::string_view::npos &&
+                                   p.text.find(render::utf8_to_font_text(words)) == std::string::npos
+                               ? std::size_t{1}
+                               : std::size_t{0};
+            }
+            CHECK(missing == 0);
+            with_sentences.at(static_cast<std::size_t>(p.area)) += mine.empty() ? std::size_t{0} : std::size_t{1};
+            for (std::size_t at = p.text.find('{'); at != std::string::npos; at = p.text.find('{', at + 1)) {
+                CHECK_FALSE((at + 1 < p.text.size() && p.text[at + 1] >= '0' && p.text[at + 1] <= '9'));
+            }
+        }
+        CHECK(with_sentences[0] > 200);  // technologies
+        CHECK(with_sentences[1] > 35);   // buildings
+        CHECK(with_sentences[2] > 60);   // parts of ships
         // Every technology, building and part stands in a category with a name (#2469).
         for (const ui::BookPage& p : b.pages) {
             INFO(p.name);
