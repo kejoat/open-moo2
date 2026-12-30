@@ -280,6 +280,7 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
     l.long_bar = m.screen.long_bar();
     const std::size_t count = l.long_bar ? ui::kLongBar : ui::kPaintedBar;
     std::vector<MapLayout::BarShape> shapes;
+    int corners = 0;
     for (std::size_t k = 0; k < count; ++k) {
         shapes.push_back(l.bar_shape(k));
         const MapLayout::BarShape& s = shapes.back();
@@ -288,8 +289,10 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
         CHECK(s.plate->size.w == s.area.w);
         // From joint to joint in every row, and only the few dark dots of a joint between two buttons. Behind the last
         // one of the left side ZOOM stands.
-        std::int32_t top_first = 0;
-        std::int32_t top_last = 0;
+        constexpr std::int32_t kCorner = 6;  // rows of the round corners
+        constexpr std::int32_t kSide = 12;   // from here on the sides are the joints
+        std::vector<std::int32_t> firsts;
+        std::vector<std::int32_t> lasts;
         for (std::int32_t y = 0; y < s.area.h; ++y) {
             const auto inside = [&](const MapLayout::BarShape& b, std::int32_t x) {
                 return x >= b.area.x && x < b.area.x + b.area.w &&
@@ -304,26 +307,35 @@ TEST_CASE("map bar: the light covers each slanted button up to its joints, at ev
                 ++first;
             }
             CAPTURE(k, y, first, last);
-            CHECK(last - first + 1 >= 66);
+            CHECK(last - first + 1 >= (y < kCorner ? 56 : 66));
             if (k > 0 && k != count / 2) {
                 std::int32_t joint = 0;
-                while (joint < 9 && !inside(shapes[k - 1], first - 1 - joint)) {
+                while (joint < 20 && !inside(shapes[k - 1], first - 1 - joint)) {
                     ++joint;
                 }
                 CHECK(joint >= 1);
-                CHECK(joint <= (y == 0 ? 5 : 4));
+                CHECK(joint <= (y < kSide ? 14 : 4));
             }
-            // The upper corners are round (#2513): the first row is shorter than the second at both ends.
-            if (y == 0) {
-                top_first = first;
-                top_last = last;
-            } else if (y == 1) {
-                CHECK(top_first > first);
-                CHECK(top_last < last);
+            firsts.push_back(first);
+            lasts.push_back(last);
+        }
+        // The upper corners are round (#2513) and end at the curve round the slot, not at the bevel outside of it
+        // (#2594): the first row is much shorter than the button, and the edge goes out by small steps, without an ear.
+        CHECK((lasts.at(kSide) - firsts.at(kSide)) - (lasts.front() - firsts.front()) >= 8);
+        for (const auto& [edge, way] : {std::pair{&firsts, -1}, std::pair{&lasts, 1}}) {
+            CAPTURE(k, way);
+            CHECK((edge->at(1) - edge->at(0)) * way == 1);
+            for (std::size_t y = 1; y <= static_cast<std::size_t>(kSide); ++y) {
+                const std::int32_t out = (edge->at(y) - edge->at(y - 1)) * way;
+                CAPTURE(y, out);
+                CHECK(out <= 2);
+                CHECK(out >= (y < static_cast<std::size_t>(kCorner) ? 0 : -1));
             }
+            ++corners;
         }
     }
     CHECK_FALSE(l.bar_shape(count).plate);
+    CHECK(corners == 2 * static_cast<int>(count));
     // The place that is lit is the shape round the field a click counts in.
     std::size_t lit = 0;
     for (const ui::LitPart& part : marks.parts) {

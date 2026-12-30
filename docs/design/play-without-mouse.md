@@ -103,7 +103,7 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   or the next line. Is the place only a part of the line (the building of a colony, BUY, one of two keys), that part is lit once more, half as strong.
 - **The letters stand in its middle** (#2432). The original's fields often begin at the head of the letters; a click still counts there, the light lies some rows
   higher (`MarkFields::add_line`, the build screen by the height of its font). A line goes from rail to rail, in the queue of the build screen between its two rails.
-- **A button is lit as it is painted,** not as wide as its field: the slanted plates of the map's bar with their round upper corners (#2513; `MapLayout::bar_shape`, the
+- **A button is lit as it is painted,** not as wide as its field: the slanted plates of the map's bar with their round upper corners (#2513; the bright bevel outside of a corner's curve stays dark, #2594; `MapLayout::bar_shape`, the
   outline of each painted button is measured dot by dot and its ends move with the joints), the plate of GAME with the metal beside it, as far to the left of the word as to the right, the plates of the report, the fleet panel and the offer of a leader (`MarkFields::parts`).
 - **In a talk** the light is as wide as the longest line of the menu, so that it covers little of the ambassador (`audience_mark_width`).
 - **Seen on every ground:** dark ground gets brighter by 8 of 63 or more, black too, pictures (a face, a planet) by three quarters of their

@@ -110,19 +110,22 @@ std::array<Joint, 9> joints(const LongBar& bar) {
 // ---- the shape of the buttons ----
 
 // The outline of the painted buttons, dot by dot (#2513). Each edge is a list of steps: from this row on the last (or
-// the first) dot of the button lies in this column. The half-dark dots beside a joint belong to the joint, so the upper
-// corners are round as they are painted. A row of 0 ends a list.
+// the first) dot of the button lies in this column. The half-dark dots beside a joint belong to the joint. In the rows
+// 428 to 433 the edge is the curve round the dark slot: the bright bevel outside of it does not look like the button
+// (#2594), and the edge goes on from there to the side of the button. A row of 0 ends a list.
 struct EdgeStep {
     std::int32_t row = 0, column = 0;
 };
-using Edge = std::array<EdgeStep, 16>;
+using Edge = std::array<EdgeStep, 18>;
 
 // The first dots of the buttons, from COLONIES to INFO.
 constexpr std::array<Edge, kPaintedBar> kFirst{
-    {{{{428, 23},
-       {429, 21},
-       {430, 20},
-       {434, 19},
+    {{{{428, 26},
+       {429, 25},
+       {430, 24},
+       {431, 23},
+       {434, 21},
+       {435, 19},
        {436, 18},
        {437, 17},
        {438, 16},
@@ -135,9 +138,13 @@ constexpr std::array<Edge, kPaintedBar> kFirst{
        {458, 9},
        {461, 8},
        {465, 7}}},
-     {{{428, 95},
-       {429, 94},
-       {432, 93},
+     {{{428, 99},
+       {429, 98},
+       {430, 97},
+       {431, 96},
+       {433, 95},
+       {434, 94},
+       {435, 93},
        {436, 92},
        {437, 91},
        {438, 90},
@@ -148,9 +155,12 @@ constexpr std::array<Edge, kPaintedBar> kFirst{
        {456, 85},
        {459, 84},
        {465, 83}}},
-     {{{428, 168},
-       {429, 167},
-       {430, 166},
+     {{{428, 171},
+       {429, 170},
+       {430, 169},
+       {432, 168},
+       {434, 167},
+       {435, 166},
        {436, 165},
        {437, 164},
        {441, 163},
@@ -158,16 +168,15 @@ constexpr std::array<Edge, kPaintedBar> kFirst{
        {451, 161},
        {456, 160},
        {461, 159}}},
-     {{{428, 312}, {429, 311}, {452, 310}}},
-     {{{428, 383}, {429, 382}, {437, 383}, {440, 384}, {461, 385}}},
-     {{{428, 456}, {429, 455}, {433, 456}, {438, 457}, {439, 458}, {440, 459}, {447, 460}, {457, 461}}}}};
+     {{{428, 316}, {429, 315}, {430, 314}, {432, 313}, {434, 312}, {435, 311}, {452, 310}}},
+     {{{428, 388}, {429, 387}, {430, 386}, {431, 385}, {434, 384}, {461, 385}}},
+     {{{428, 461}, {429, 460}, {430, 459}, {447, 460}, {457, 461}}}}};
 // Their last dots.
 constexpr std::array<Edge, kPaintedBar> kLast{
-    {{{{428, 90},
-       {429, 91},
-       {433, 90},
-       {436, 89},
-       {437, 87},
+    {{{{428, 84},
+       {429, 85},
+       {430, 86},
+       {431, 87},
        {438, 86},
        {440, 85},
        {444, 84},
@@ -175,13 +184,27 @@ constexpr std::array<Edge, kPaintedBar> kLast{
        {453, 82},
        {458, 81},
        {467, 80}}},
-     {{{428, 162}, {429, 163}, {437, 161}, {438, 160}, {440, 159}, {446, 158}, {452, 157}, {464, 156}}},
-     {{{428, 234}, {429, 235}, {435, 234}, {436, 233}, {437, 232}}},
-     {{{428, 378}, {429, 380}, {443, 381}, {454, 382}}},
-     {{{428, 451}, {429, 452}, {430, 453}, {438, 454}, {441, 455}, {446, 456}, {452, 457}, {460, 458}}},
-     {{{428, 525},
-       {429, 527},
-       {433, 528},
+     {{{428, 157}, {429, 158}, {430, 159}, {432, 160}, {440, 159}, {446, 158}, {452, 157}, {464, 156}}},
+     {{{428, 229}, {429, 230}, {430, 231}, {431, 232}}},
+     {{{428, 374}, {429, 375}, {430, 376}, {431, 377}, {434, 378}, {435, 379}, {436, 380}, {443, 381}, {454, 382}}},
+     {{{428, 447},
+       {429, 448},
+       {430, 449},
+       {431, 450},
+       {434, 451},
+       {435, 452},
+       {436, 453},
+       {438, 454},
+       {441, 455},
+       {446, 456},
+       {452, 457},
+       {460, 458}}},
+     {{{428, 519},
+       {429, 520},
+       {430, 521},
+       {431, 522},
+       {434, 524},
+       {435, 526},
        {436, 527},
        {439, 528},
        {443, 529},
