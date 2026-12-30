@@ -48,8 +48,8 @@ struct MapLayout {
     [[nodiscard]] render::Rect place(render::Rect original) const noexcept;
     // The field of a new button of the bar; an empty one without them.
     [[nodiscard]] render::Rect bar_button(BarButton button) const noexcept;
-    // Button `k` of the bar from the left (0..5, on a long bar 0..7) as it is painted: a slanted plate between its
-    // joints, every dot of it 1. Null for a button that is not there.
+    // Button `k` of the bar from the left (0..5, on a long bar 0..7) as it is painted: a slanted plate with
+    // round upper corners between its joints, every dot of it 1. Null for a button that is not there.
     struct BarShape {
         render::Rect area{};
         std::shared_ptr<const render::Sprite> plate{};

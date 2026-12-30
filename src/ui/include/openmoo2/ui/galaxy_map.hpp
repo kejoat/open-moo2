@@ -46,7 +46,9 @@ inline constexpr std::int32_t kMapOrigin = 21;  // screen x and y of the view's 
 // The buttons of the map: the original's own mouse fields, read from its running program (2026-12-22, English and
 // German 1.31; docs/re/input-fields.md).
 inline constexpr render::Rect kGameButton{249, 5, 59, 17};  // the GAME plate of the upper frame
-inline constexpr render::Rect kGamePlate{254, 7, 50, 12};   // the dark plate round its word, the light's place
+// Where the light of GAME lies (#2513): the plate with the metal beside it, as far to the left of the word as to the
+// right. The original's own field ends two columns earlier.
+inline constexpr render::Rect kGameLight{249, 5, 61, 17};
 inline constexpr render::Rect kColoniesButton{17, 434, 63, 38};
 inline constexpr render::Rect kPlanetsButton{91, 434, 64, 38};
 inline constexpr render::Rect kFleetsButton{167, 434, 64, 38};

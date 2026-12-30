@@ -46,14 +46,15 @@ inline constexpr std::int32_t kBarRow = 422, kBarRows = 58;
     return button == BarButton::design ? 3 : 7;
 }
 
-// The rows of the buttons as they are painted, up to the rail below them.
-inline constexpr std::int32_t kBarButtonTop = 427, kBarButtonRows = 47;
+// The rows of the buttons as they are painted, from the rail above them to the one below.
+inline constexpr std::int32_t kBarButtonTop = 428, kBarButtonRows = 47;
 
 // Columns of a button in one row of the 640x480 picture, `to` behind the last one.
 struct BarSpan {
     std::int32_t from = 0, to = 0;
 };
-// The painted columns of the original's button `painted` (0..5): its joints lean and are not part of it.
+// The painted columns of the original's button `painted` (0..5), measured dot by dot: the leaning joints beside it and
+// the rails above and below are not part of it, its upper corners are round.
 [[nodiscard]] BarSpan painted_span(std::size_t painted, std::int32_t row) noexcept;
 
 // Where the long bar of a map `width` columns wide has its parts; rows are those of the 640x480 picture.
@@ -67,7 +68,7 @@ struct LongBar {
     // The joints left and right of button `k` (0..7) at the foot of the bar.
     [[nodiscard]] std::int32_t left(std::size_t k) const noexcept;
     [[nodiscard]] std::int32_t right(std::size_t k) const noexcept;
-    // The columns of button `k` (0..7) in a row, between its leaning joints.
+    // The columns of button `k` (0..7) in a row, with the outline of the painted buttons its joints come from.
     [[nodiscard]] BarSpan span(std::size_t k, std::int32_t row) const noexcept;
 };
 
