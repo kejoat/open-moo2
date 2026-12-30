@@ -2,20 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q158",
-			"when": "later",
-			"issue": 2525,
-			"title": "Campaign: does a leader stay on the ship when both come along into the next map?",
-			"asked": "2026-12-30",
-			"about": "In a campaign the author can let things come along from one map to the next. Money, technologies and leaders do so from batch 163 on; ships are planned next. A ship's officer may serve on one of the ships that come along. Today officers arrive without their ship and wait in the list of leaders. The question is only what happens when the officer and the ship both come. It is not urgent: the work on it begins after batch 164.",
-			"options": [
-				{ "key": "A", "name": "They stay together", "means": "The officer arrives on the ship they served on, and its bonus counts from the first turn. An officer whose ship does not come waits in the list of leaders." },
-				{ "key": "B", "name": "The officer always arrives without a ship", "means": "All officers wait in the list of leaders at the start of the map, and the player gives each of them a ship again." }
-			],
-			"recommend": "A",
-			"why": "It is what a player expects of a crew that goes on together, and it saves clicks at the start of every map. The player can still move the officer."
-		},
-		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
@@ -36,6 +22,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S201", "issue": 2525, "date": "2026-12-30", "title": "A leader stays on the ship when both come along into the next map; the author decides what comes", "decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.", "effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one." },
 		{ "id": "S200", "issue": 2506, "date": "2026-12-30", "title": "While a turn is calculated: a subtle line under GAME", "decision": "The line stands at the top, centred under GAME.", "effect": "Remake only: the box goes away, the pointer becomes the clock, and the line appears when a turn takes longer than half a second." },
 		{ "id": "S199", "issue": 2498, "date": "2026-12-30", "title": "The switch \"Epilepsy friendly\": shield and burning web a little weaker and slower", "decision": "With the switch on, the shield of a planet under fire and the burning web are dimmed a little, less than in the proposal, and their animation runs more slowly, so that nothing flickers. They do not stand still.", "effect": "Remake only, off at first; with the switch off nothing changes. The strength is chosen so that it stays under the guideline's limit. The game menu that is closed and opened again quickly was not commented on; the proposal for it is built with the same switch." },
 		{ "id": "S198", "issue": 2463, "date": "2026-12-30", "title": "Tutorial: the ring of light, and a version with it everywhere", "decision": "The ring stays for the star. In addition there is an option that shows the ring of light in the whole tutorial instead of the white corners: round for a star, an almost rectangular frame with rounded corners for everything else.", "effect": "Remake only, an option to switch on and off, off at first. It holds for the tutorial and for the guides of campaigns." },
