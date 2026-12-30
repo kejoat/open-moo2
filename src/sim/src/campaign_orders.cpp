@@ -33,6 +33,8 @@ constexpr int kFirstShipCode = -100;  // the build list's item of ship 0, the ne
 constexpr int kNoItem = -1, kTradeGoods = 0xFFFE;
 constexpr int kStarX = 0x0F, kStarY = 0x11, kStarExplored = 0x33, kStarOrbits = 0x4A, kOrbits = 5;
 constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
+constexpr int kPlanetClimate = 8, kPlanetMinerals = 0x0A, kPlanetFood = 0x0B, kPlanetSize = 5, kPlanetFarms = 0x0D,
+              kPlanetRoom = 0x0E, kClimates = 10, kMineralKinds = 5, kSizes = 5;
 constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
               kColonyQueue = 0x115, kColonyNotice = 0x123, kColonyBuildings = 0x136, kBuildings = 49;
 constexpr int kMood = 100;  // attitudes go from -100 to 100
@@ -116,6 +118,8 @@ public:
                 return run_technology_loss(g_, r_, o.who, o.number);
             case CampaignOrderKind::bring_field:
                 return run_field_brought(g_, r_, o.who, o.number, static_cast<int>(o.amount), o.hold);
+            case CampaignOrderKind::change_planet:
+                return change_planet(o);
             case CampaignOrderKind::set_treaty:
             case CampaignOrderKind::declare_war:
             case CampaignOrderKind::lock_treaty:
@@ -472,6 +476,42 @@ private:
         return error;
     }
 
+    // Another climate and other minerals for a planet nobody lives on, and another size if wanted. Its gravity and
+    // special stay.
+    std::string change_planet(const CampaignOrder& o) {
+        const int planet = o.star >= 0 && o.star < g_.num_stars ? planet_at(o.star, o.orbit) : -1;
+        if (planet < 0 || g_.planets.u8(planet, kPlanetKind) != kKindPlanet) {
+            return std::format("star {} has no planet at place {}", o.star, o.orbit);
+        }
+        if (o.number < 0 || o.number >= kClimates || o.amount < 0 || o.amount >= kMineralKinds) {
+            return std::format("there is no climate {} with minerals {}", o.number, o.amount);
+        }
+        if (o.index < -1 || o.index >= kSizes) {
+            return std::format("there is no size {}", o.index);
+        }
+        if (g_.planets.i16(planet, kPlanetColony) >= 0) {
+            return std::format("the planet at star {}, place {}, has a colony", o.star, o.orbit);
+        }
+        // The food of a planet is that of its climate and what its special adds.
+        const auto& foods = r_.economy.climate_food;
+        const int food = g_.planets.u8(planet, kPlanetFood) + econ::pick(foods, o.number) -
+                         econ::pick(foods, g_.planets.u8(planet, kPlanetClimate));
+        g_.planets.w8(planet, kPlanetFood, std::clamp(food, 0, 0xFF));
+        g_.planets.w8(planet, kPlanetClimate, o.number);
+        g_.planets.w8(planet, kPlanetMinerals, static_cast<int>(o.amount));
+        if (o.index >= 0) {
+            g_.planets.w8(planet, kPlanetSize, o.index);
+            // What hangs on the size; nothing where the planet had none (at a black hole).
+            for (const auto& [at, by_size] :
+                 {std::pair{kPlanetFarms, &r_.economy.size_farms}, std::pair{kPlanetRoom, &r_.economy.size_pop_base}}) {
+                if (g_.planets.u8(planet, at) != 0) {
+                    g_.planets.w8(planet, at, econ::pick(*by_size, o.index));
+                }
+            }
+        }
+        return {};
+    }
+
     std::string create_colony(const CampaignOrder& o) {
         if (std::string why = empire_and_star(o); !why.empty()) {
             return why;
@@ -798,12 +838,12 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 26> kNames{
+    static constexpr std::array<std::string_view, 27> kNames{
         "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",        "add",
         "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group",    "hold_group",
         "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",     "lock_treaty",
         "change_relation", "remove_ships",  "give_leader",   "bring_leader", "lock_technology", "limit_research",
-        "take_technology", "bring_field"};
+        "take_technology", "bring_field",   "change_planet"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

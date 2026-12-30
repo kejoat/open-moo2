@@ -377,6 +377,56 @@ TEST_CASE("campaign ships: the orders check first and change nothing when refuse
         return -1;
     };
     CHECK(s.colonies.u8(colony(1, home), kBuildings + 7) == 1);
+    // A planet nobody lives on becomes another one (#1809); an inhabited one, or none, is refused.
+    int changed = 0;
+    for (int star = 0; star < s.num_stars && changed == 0; ++star) {
+        for (int k = 0; k < 5 && changed == 0; ++k) {
+            const int planet = s.stars.i16(star, 0x4A + 2 * k);
+            if (planet < 0 || s.planets.u8(planet, 4) != 3 || s.planets.i16(planet, 0) >= 0) {
+                continue;
+            }
+            const auto to = [&](int climate, int minerals) {
+                return order(
+                    {.kind = Order::change_planet, .star = star, .orbit = k, .number = climate, .amount = minerals});
+            };
+            const int size = s.planets.u8(planet, 5);
+            must(to(2, 0));
+            const int bare = s.planets.u8(planet, 0x0B);
+            must(to(8, 3));
+            CHECK(s.planets.u8(planet, 8) == 8);
+            CHECK(s.planets.u8(planet, 0x0A) == 3);
+            CHECK(s.planets.u8(planet, 0x0B) == bare + 2);
+            CHECK(s.planets.u8(planet, 5) == size);
+            // Another size, with the places for farms that belong to it.
+            const auto sized = [&](int wanted) {
+                return order({.kind = Order::change_planet,
+                              .star = star,
+                              .orbit = k,
+                              .index = wanted,
+                              .number = 8,
+                              .amount = 3});
+            };
+            must(sized(0));
+            const int farms = s.planets.u8(planet, 0x0D);
+            must(sized(4));
+            CHECK(s.planets.u8(planet, 5) == 4);
+            CHECK((farms == 0 || s.planets.u8(planet, 0x0D) > farms));
+            CHECK_FALSE(sized(5).empty());
+            CHECK_FALSE(to(10, 3).empty());
+            CHECK_FALSE(to(8, 5).empty());
+            CHECK_FALSE(to(-1, 3).empty());
+            ++changed;
+        }
+    }
+    CHECK(changed == 1);
+    for (int k = 0; k < 5; ++k) {
+        const int planet = s.stars.i16(home, 0x4A + 2 * k);
+        if (planet >= 0 && s.planets.i16(planet, 0) >= 0) {
+            CHECK_FALSE(
+                order({.kind = Order::change_planet, .star = home, .orbit = k, .number = 8, .amount = 3}).empty());
+        }
+    }
+    CHECK_FALSE(order({.kind = Order::change_planet, .star = 999, .orbit = 0, .number = 8, .amount = 3}).empty());
     int founded = 0;
     for (int star = 0; star < s.num_stars && founded == 0; ++star) {
         if (s.stars.mask(star, 0x38) == 0 &&

@@ -28,7 +28,7 @@
   "note.arrived": "Your scout has arrived: three planets, and nobody lives here. Press CLOSE.",
   "note.not_here": "Your new colony ship could settle here at home. Your scout has found something better. Press CLOSE.",
   "note.send_colony": "You want to send your colony ship. Press SEND COLONY SHIP.",
-  "note.best": "The marked planet is the best one: 9 people can live there, more than on any other. The ocean planet gives each worker more, but has room for only 3. Click the marked one.",
+  "note.best": "The marked planet is the best one: good food, rich minerals, and room for 12 people, more than on any other. Click it.",
   "note.yes": "Press YES, and your settlers set off.",
   "step.settle.1": "Your scout has found planets. For this practice game you get a colony ship with settlers. Press PLANETS and choose the best planet for them.",
   "step.turns_2.1": "Your colony ship is on its way. Press TURN until it arrives; that takes two turns.",

@@ -55,6 +55,7 @@ struct Effect {
     std::string text{};    // the text key, or the name of the result
     int number = -1;       // technology or building
     int orbit = -1;        // place of the planet at the star, 0..4 from the inside
+    int size = -1;         // change_planet: 0..4, -1 = as it is
     Number amount{};
     bool hold = false;
     sim::GoalState state = sim::GoalState::reached;

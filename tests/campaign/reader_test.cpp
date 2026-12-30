@@ -336,7 +336,9 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
 { "do": "set_treaty", "who": "player", "whom": "third", "treaty": "alliance" },
 { "do": "declare_war", "who": "rival", "whom": "player" },
 { "do": "lock_treaty", "who": "rival", "whom": "player", "turns": 12 },
-{ "do": "change_relation", "who": "rival", "whom": "third", "amount": -30 })";
+{ "do": "change_relation", "who": "rival", "whom": "third", "amount": -30 },
+{ "do": "change_planet", "place": "gate", "orbit": 1, "climate": 8, "minerals": 3 },
+{ "do": "change_planet", "place": "gate", "orbit": 0, "climate": 2, "minerals": 0, "size": 4 })";
     const std::string json =
         with(with(with_effects(all, designs), "\"id\": \"rival\",",
                   "\"id\": \"rival\", \"race\": 5, \"banner\": 4, \"personality\": 1, \"ruler\": \"hello\","),
@@ -359,7 +361,7 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
     REQUIRE(mission.designs.size() == 2);
     CHECK(mission.designs[0].drive == 0);
     CHECK(mission.designs[1].kind == sim::CampaignDesign::Kind::colony_ship);
-    REQUIRE(mission.at_start.size() == 11);
+    REQUIRE(mission.at_start.size() == 13);
     const sim::CampaignOrder& ships = mission.at_start[0];
     CHECK(ships.kind == Order::create_ships);
     CHECK(ships.who == 1);
@@ -376,6 +378,12 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
     CHECK(mission.at_start[6].orbit == -1);
     CHECK(mission.at_start[7].treaty == sim::TreatyKind::alliance);
     CHECK(mission.at_start[9].amount == 12);
+    CHECK(mission.at_start[11].kind == Order::change_planet);
+    CHECK(mission.at_start[11].orbit == 1);
+    CHECK(mission.at_start[11].number == 8);
+    CHECK(mission.at_start[11].amount == 3);
+    CHECK(mission.at_start[11].index == -1);  // the size stays
+    CHECK(mission.at_start[12].index == 4);
     CHECK(mission.failures[0].when.index == 0);
     CHECK(mission.failures[0].when.star == 3);
     const std::vector<TextUse> uses = used_texts(*r.campaign);
