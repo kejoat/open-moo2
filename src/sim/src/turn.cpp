@@ -1319,6 +1319,7 @@ std::vector<int> event_tech_choices(const RecordTable& players, int num_players,
     if (!known(shield_app)) {
         out.push_back(shield_app);
     }
+    std::erase_if(out, [&](int a) { return technology_locked(players, victim, a); });  // a campaign (#2502)
     OPENMOO2_LOG_TRACE("sim", "an event offers empire {} the technologies [{}]", victim, joined(out));
     return out;
 }
@@ -3501,6 +3502,26 @@ std::string run_field_brought(TurnState& ts, const TurnRules& rules, int empire,
         with_research_designs(c, [&](Research& r) {
             if (!r.bring_field(empire, field, levels)) {
                 c.fail("research", "a field that comes along and that the original would not leave");
+            }
+        });
+    });
+}
+
+std::string run_technology_lock(TurnState& ts, const TurnRules& rules, int empire, int technology, bool locked) {
+    return run_quietly(ts, rules, [=](Ctx& c) {
+        with_research_designs(c, [&](Research& r) {
+            if (!r.lock_app(empire, technology, locked)) {
+                c.fail("research", "a lock of the research that the original would not leave");
+            }
+        });
+    });
+}
+
+std::string run_technology_loss(TurnState& ts, const TurnRules& rules, int empire, int technology) {
+    return run_quietly(ts, rules, [=](Ctx& c) {
+        with_research_designs(c, [&](Research& r) {
+            if (!r.take_app(empire, technology)) {
+                c.fail("research", "a technology that is taken and that the original would not leave");
             }
         });
     });

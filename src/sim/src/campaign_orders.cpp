@@ -107,6 +107,12 @@ public:
                 return give_leader(o);
             case CampaignOrderKind::bring_leader:
                 return bring_leader(o);
+            case CampaignOrderKind::lock_technology:
+                return lock(o.who, [&o](int technology) { return technology == o.number; }, o.hold);
+            case CampaignOrderKind::limit_research:
+                return limit_research(o);
+            case CampaignOrderKind::take_technology:
+                return run_technology_loss(g_, r_, o.who, o.number);
             case CampaignOrderKind::bring_field:
                 return run_field_brought(g_, r_, o.who, o.number, static_cast<int>(o.amount));
             case CampaignOrderKind::set_treaty:
@@ -328,6 +334,33 @@ private:
             g_.ships.set_mark(slot, ship_mark(o.index, o.hold));
         }
         return {};
+    }
+
+    // ---- research ----
+    // Locks or frees every technology that `which` names, for one empire or (-1) for all.
+    template <class Which>
+    std::string lock(int who, const Which& which, bool locked) {
+        for (int p = 0; p < g_.num_players; ++p) {
+            for (int t = 1; t < kTechnologies && plays(g_, p) && (who < 0 || who == p); ++t) {
+                if (!which(t) || start_technology(t) || technology_locked(g_.players, p, t) == locked) {
+                    continue;
+                }
+                if (std::string error = run_technology_lock(g_, r_, p, t, locked); !error.empty()) {
+                    return error;
+                }
+            }
+        }
+        return {};
+    }
+    // What costs too much, and the endless levels. What only comes from others has no cost.
+    std::string limit_research(const CampaignOrder& o) {
+        const auto beyond = [&](int technology) {
+            const int field = r_.research.app_field[static_cast<std::size_t>(technology)];
+            const bool costs = field > 0 && field < kResearchFields && field != kUnreachableField;
+            return costs &&
+                   ((o.amount >= 0 && r_.research.cost_of(field) > o.amount) || (o.hold && field >= kFirstRepeatField));
+        };
+        return lock(o.who, beyond, true);
     }
 
     // ---- presents ----
@@ -672,6 +705,23 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             }
             return o.number >= 0 && o.number < kTechnologies ? std::string{}
                                                              : std::format("there is no technology {}", o.number);
+        case CampaignOrderKind::lock_technology:
+        case CampaignOrderKind::limit_research:
+        case CampaignOrderKind::take_technology: {
+            const bool all = o.who == -1 && o.kind != CampaignOrderKind::take_technology;
+            if (!all && !plays(game, o.who)) {
+                return std::format("empire {} is not in the game", o.who);
+            }
+            if (o.kind == CampaignOrderKind::limit_research) {
+                return o.amount >= -1 ? std::string{} : std::format("a limit of {} points", o.amount);
+            }
+            if (o.number <= 0 || o.number >= kTechnologies || start_technology(o.number)) {
+                return std::format("technology {} cannot be locked or taken", o.number);
+            }
+            return o.kind == CampaignOrderKind::take_technology && government_technology(o.number)
+                       ? std::format("technology {} has changed the government", o.number)
+                       : std::string{};
+        }
         case CampaignOrderKind::bring_field: {
             constexpr int kFieldState = 0xC4, kOpen = 2, kMostLevels = 255;
             if (!plays(game, o.who)) {
@@ -737,11 +787,12 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 23> kNames{
-        "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",     "add",
-        "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group", "hold_group",
-        "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",  "lock_treaty",
-        "change_relation", "remove_ships",  "give_leader",   "bring_leader", "bring_field"};
+    static constexpr std::array<std::string_view, 26> kNames{
+        "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",        "add",
+        "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group",    "hold_group",
+        "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",     "lock_treaty",
+        "change_relation", "remove_ships",  "give_leader",   "bring_leader", "lock_technology", "limit_research",
+        "take_technology", "bring_field"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

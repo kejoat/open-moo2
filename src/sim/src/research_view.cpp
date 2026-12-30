@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <format>
 
+#include "openmoo2/sim/campaign_marks.hpp"
+
 namespace openmoo2::sim {
 
 namespace {
@@ -176,6 +178,16 @@ bool research_needs_choice(const ResearchState& state, int player) {
     constexpr int kFieldStates = 0xC4;  // + field: 3 = researched
     constexpr int kFieldDone = 3;
     const int target = state.players.u8(player, kTargetField);
+    if (research_noted(state.players, player)) {  // a campaign can leave nothing to choose (#2502)
+        constexpr int kOpen = 2;
+        bool open = false;
+        for (int f = 1; f < kResearchFields; ++f) {
+            open = open || state.players.u8(player, kFieldStates + f) == kOpen;
+        }
+        if (!open) {
+            return false;
+        }
+    }
     return target == 0 || state.players.u8(player, kFieldStates + target) == kFieldDone;
 }
 

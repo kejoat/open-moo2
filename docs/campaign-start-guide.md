@@ -4,7 +4,7 @@
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); for maps into which money, technologies and leaders come along (section 13): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); for maps into which money, technologies and leaders come along (section 13) and in which research has limits (section 14): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
@@ -413,3 +413,42 @@ An empty `{}` behind a name means: all of it. A name that is not there: nothing 
 - **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.
 
 The check warns when no map comes before the one with `bring`. `ships`, `designs`, `race_picks` and `relations` belong to the format, but this version of the game cannot play them yet and says so.
+
+## 14. What research may do
+
+You decide how far research goes in your story. `research` at the top of the file (beside `start`) holds for every map; the same block in a map goes before it, each word alone. What you leave out is as in every game. It holds for every empire of the map, so nobody runs away from the player.
+
+```json
+"research": { "endless": false, "max_cost": { "easy": 4500, "normal": 2750, "hard": 1500 }, "locked": [170] }
+```
+
+| Word | Values | What it does |
+|---|---|---|
+| `endless` | `true`, `false` | `false`: the levels behind the last field of a branch are not there, research ends with that field |
+| `max_cost` | research points | everything that costs more is locked, the endless levels, too |
+| `locked` | numbers of technologies | nobody can get these: not by research, trade, theft, finds or gifts, and they do not come along from the map before. Whoever knows one keeps it |
+
+**An empire that is different at the start** says so in `empires`:
+
+```json
+{ "id": "stranger", "control": "computer", "knows": [170], "lacks": [168] }
+```
+
+- **`knows`:** it has these from the start of the map on, also when they are locked: so one empire can have what nobody else ever gets.
+- **`lacks`:** it does not have these, whatever the level of technology or the map before has given, and can research them, unless they are locked. Not possible for what changes the government and for the three technologies every race has from the beginning.
+- For the start of the campaign write it into its first map.
+
+**The story can lock and free,** in `then` of an event, a goal or an answer, and in `at_start`:
+
+```json
+{ "do": "allow", "kind": "technology", "number": 170 }
+{ "do": "forbid", "kind": "technology", "number": [40, 41], "who": "stranger" }
+```
+
+- `number` is one technology or a list of up to 16; without `who` it holds for everybody.
+- **`allow` always helps:** also when the field of the technology was finished long ago, it opens again for this one. What the player passed over there stays passed over.
+- **`forbid` takes nothing away.** A running project for a technology that is locked now ends, its points wait for the next one.
+- Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies he sees what is locked.
+- **A field in which everything is locked** is passed over, and the branch goes on behind it. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.
+
+The numbers: `openmoo2-tool campaign numbers technology`. The check warns when a required goal waits for a technology that is locked and that nothing frees or gives. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) locks one and frees it on its last map. Buildings and classes of ships (`"kind": "building"`, `"hull"`) belong to the format, but this version of the game cannot lock them yet and says so.

@@ -464,7 +464,11 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
         }
     }
     for (std::size_t k = 0; k < marks.players.size(); ++k) {
-        if (marks.players[k] != 0) {
+        if (constexpr std::size_t kResearch = sim::kResearchMarks, kRow = sim::kResearchMarkRow;
+            marks.players[k] != 0 && k >= kResearch) {  // what is locked for an empire (#2502)
+            out.push_back(
+                std::format("research {} {} {}", (k - kResearch) / kRow, (k - kResearch) % kRow, marks.players[k]));
+        } else if (marks.players[k] != 0) {
             out.push_back(std::format("treaty {} {} {}", k / sim::kLockRow, k % sim::kLockRow, marks.players[k]));
         }
     }
@@ -477,7 +481,7 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string_view line = lines[i];
         const std::string_view key = key_of(line);
-        if (key != "ship" && key != "treaty") {
+        if (key != "ship" && key != "treaty" && key != "research") {
             continue;
         }
         const auto w = words_of(line, 4);
@@ -490,6 +494,10 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
         } else if (key == "treaty" && numbers && a >= 0 && a < sim::kLockRow && b >= 0 && b < sim::kLockRow &&
                    to_number(w[3], until) && until > 0 && until <= kLast) {
             players.set_mark(static_cast<int>(a) * sim::kLockRow + static_cast<int>(b),
+                             static_cast<std::uint32_t>(until));
+        } else if (key == "research" && numbers && a >= 0 && a < sim::kLockRow && b >= 0 && b <= sim::kResearchNoted &&
+                   to_number(w[3], until) && until > 0 && until <= (b == sim::kResearchNoted ? 1 : kLast)) {
+            players.set_mark(sim::research_mark(static_cast<int>(a), static_cast<int>(b)),
                              static_cast<std::uint32_t>(until));
         } else {
             return bad("map", i, line);
@@ -672,8 +680,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
             ok = read_asked(line, out.asked);
         } else if (key == "play_on") {
             ok = read_play_on(line, out);
-        } else if (key == "ship" || key == "treaty" || key == "guide" || key == "date" || key == kAlongWord ||
-                   key.starts_with("script")) {
+        } else if (key == "ship" || key == "treaty" || key == "research" || key == "guide" || key == "date" ||
+                   key == kAlongWord || key.starts_with("script")) {
             ok = true;  // parse_marks, parse_guide_step, parse_date, parse_along and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
