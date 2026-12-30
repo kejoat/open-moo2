@@ -16,12 +16,12 @@ Original und hat keine.
 Wähle im Hauptmenü **Kampagne**. Die Liste zeigt jede Kampagne mit ihrem Autor und worum es geht.
 
 - Die mitgelieferten stehen zuerst. Eigene legst du in den Ordner `campaigns` neben dem Ordner deiner Spielstände
-  (`%APPDATA%\OpenMOO2\campaigns` unter Windows), jede in einen eigenen Ordner.
+  (`%APPDATA%\OpenMOO2\campaigns` unter Windows): eine Datei `.omcampaign`, wie sie ist, oder einen Ordner.
 - Eine, die nicht spielbar ist, steht grau in der Liste, unter dem Titel, den ihr Autor ihr gegeben hat. Ist sie noch nicht
   fertig, steht genau das da, und **Details** (oder die Taste **D**) zeigt, was fehlt, mit Datei und Zeile. Auch wenn sie nach dem Entpacken einen Ordner zu
   tief liegt oder ihre Datei eine versteckte zweite Endung hat, steht es dort.
 - Rechts neben Autor und Version steht der Anfang der **Prüfzahl** der Kampagne. Ein Klick darauf oder die Taste **D** zeigt die
-  ganze Zahl. Wer dieselbe Zahl sieht, hat dieselben Dateien. Eine geänderte Kampagne hat eine andere Zahl.
+  ganze Zahl. Wer dieselbe Zahl sieht, hat dieselbe Kampagne. Eine geänderte hat eine andere Zahl. Bei einer Datei `.omcampaign` ist es die SHA-256 der Datei.
 - Unter der Liste wählst du **leicht**, **normal** oder **schwer**. Eine Kampagne kann auch nur einige davon haben. Manche fragen
   stattdessen im nächsten Fenster nach dem Schwierigkeitsgrad.
 
@@ -61,8 +61,8 @@ Was du hier wählst, gilt nur für diese Kampagne. Dein nächstes normales Spiel
 - **Eine Frage nach einem Skript:** Manche Kampagnen enthalten ein kleines Programm ihres Autors. Es kann dieses Spiel verändern
   und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Du wirst gefragt, bevor es zum ersten Mal läuft, und
   wieder, wenn es sich geändert hat. Macht es einen Fehler, sagt das Spiel das und geht ohne es weiter, und die Karte
-  lässt sich dann auch wie ein normales Spiel gewinnen. Lege die Kampagne von jemand anderem in den Ordner `campaigns`: Ein Start mit
-  `--campaign` auf der Befehlszeile gilt als dein Ja und fragt nicht.
+  lässt sich dann auch wie ein normales Spiel gewinnen. Lege die Kampagne von jemand anderem in den Ordner `campaigns`: Startest du einen Ordner mit
+  `--campaign` auf der Befehlszeile, gilt das als dein Ja, und niemand fragt. Bei einer Datei `.omcampaign` wirst du immer gefragt.
 - **Was du hast, kann mitkommen** in die nächste Karte: Geld, Technologien samt dem Fortschritt deiner Forschung, Anführer. Was und wie viel, bestimmt der Autor; eine Seite vor der Einleitung sagt dir, was
   mitgekommen ist. Anführer behalten ihre Erfahrung; dürfen nicht alle mit, kommen die mit der meisten. Was zurückbleibt, kann auf einer späteren Karte wieder da sein. Versuchst du eine Karte noch einmal, kommt dasselbe mit.
 - **Die Forschung kann Grenzen haben.** Eine Kampagne darf die endlosen Stufen weglassen, bei bestimmten Kosten aufhören oder einzelne Technologien sperren, bis in der Geschichte etwas geschieht. Das gilt für
@@ -194,4 +194,6 @@ den Vermerk "von Hand".
 eine eigene Sternzeit für eine Karte und Grenzen für das, was in die nächste mitkommt. Was du so schreibst, bleibt erhalten, wenn du im Editor weitermachst. [Deine erste Kampagne in einer halben Stunde](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.de.md) führt vom leeren
 Ordner zu einer Geschichte mit zwei Karten, ganz ohne Programmieren. [Die lange Anleitung](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-start-guide.de.md) erklärt, was der Spieler wählen darf, wie sich eine Geschichte verzweigt und wer darin spricht. `openmoo2-tool campaign check` nennt jeden Fehler mit Datei und Zeile.
 
-<PageNotes checked="in OpenMOO2 (30.12.2026)." words="Kampagne, gesperrte Technologie, Grenze der Forschung, mitkommen, mitnehmen, Anführer behalten, Geld behalten, Geschichte, Ereignis, Ereignisse, Zeitleiste, Ziele einer Karte, mehrere Karten, Entscheidung, Ende, Szene, Mission, Karte, Ziele, Einleitung, Volk wählen, eigenes Volk, von der Kampagne festgelegt, Schwierigkeitsgrad, Start, Ordner, Editor, Kampagne bauen, Karte bauen, Test" />
+**Um deine Kampagne weiterzugeben,** macht `openmoo2-tool campaign pack meine-kampagne meine-kampagne.omcampaign` aus ihrem Ordner eine Datei. Wer sie bekommt, legt sie in den Ordner `campaigns`; entpacken muss man nichts.
+
+<PageNotes checked="in OpenMOO2 (30.12.2026)." words="Kampagne, omcampaign, eine Datei, herunterladen, weitergeben, packen, Kampagne installieren, Prüfzahl, gesperrte Technologie, Grenze der Forschung, mitkommen, mitnehmen, Anführer behalten, Geld behalten, Geschichte, Ereignis, Ereignisse, Zeitleiste, Ziele einer Karte, mehrere Karten, Entscheidung, Ende, Szene, Mission, Karte, Ziele, Einleitung, Volk wählen, eigenes Volk, von der Kampagne festgelegt, Schwierigkeitsgrad, Start, Ordner, Editor, Kampagne bauen, Karte bauen, Test" />

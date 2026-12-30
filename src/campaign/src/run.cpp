@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/package/names.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 
@@ -115,7 +116,8 @@ Run start_run(const Package& package, Level level, std::uint32_t seed) {
             .sha256 = package.sha256,
             .seed = seed,
             .level = level,
-            .station = package.campaign.start};
+            .station = package.campaign.start,
+            .file_sha256 = package.files.file_sha256};
     for (const Variable& v : package.campaign.variables) {
         run.variables.push_back(v.start);
     }
@@ -315,7 +317,12 @@ std::vector<std::string> run_lines(const Run& run) {
         out.push_back(std::format("choice {} {}", d.station, d.option));
     }
     std::ranges::move(bag_lines(kBagWord, run.bag), std::back_inserter(out));
-    if (run.again != 0) {  // the last one: a save has it in a part of its own (save/remake_save, `AGIN`)
+    // The last two: a save has each in a part of its own (save/remake_save, `FILE` and `AGIN`), so that an older
+    // program says that a newer one wrote it.
+    if (!run.file_sha256.empty()) {
+        out.push_back(std::format("file {}", run.file_sha256));
+    }
+    if (run.again != 0) {
         out.push_back(std::format("again {}", run.again));
     }
     return out;
@@ -351,6 +358,12 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
             std::int64_t n = 0;
             if (!w.empty() && to_number(w[1], n) && n >= 1 && n <= std::numeric_limits<std::int32_t>::max()) {
                 out.again = static_cast<std::uint32_t>(n);
+                ok = true;
+            }
+        } else if (key == "file" && out.file_sha256.empty()) {
+            const auto w = words_of(line, 2);
+            if (!w.empty() && package::is_sha256(w[1])) {
+                out.file_sha256 = w[1];
                 ok = true;
             }
         } else if (key == "level" && !level) {
