@@ -16,6 +16,12 @@ target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2W
 # The tests of the closed room look inside it.
 find_package(openmoo2-lua CONFIG REQUIRED)
 target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
+# The tests of the module net look at its libraries.
+if(NOT APPLE)
+    find_package(unofficial-sodium CONFIG REQUIRED)
+    find_package(GameNetworkingSockets CONFIG REQUIRED)
+    target_link_libraries(openmoo2_tests PRIVATE GameNetworkingSockets::static unofficial-sodium::sodium)
+endif()
 openmoo2_configure_target(openmoo2_tests)
 if(MSVC)
     target_sources(openmoo2_tests PRIVATE long_paths.manifest)

@@ -101,6 +101,25 @@ class ProjectTest(unittest.TestCase):
         })
         self.assertEqual(rows["fmt"].project, "12.1")
 
+    def test_protobuf_counts_without_its_main_version(self):
+        """7.36.2 of vcpkg is v36.2 of the project; only v36.3 would be newer."""
+        def with_protobuf(project, newest="7.36.2"):
+            def fetch(url):
+                if url.endswith("/versions/baseline.json"):
+                    lists = json.loads(answer(url).body)
+                    lists["default"]["protobuf"] = {"baseline": newest if "/master/" in url else "7.36.2"}
+                    return cl.Answer(url, json.dumps(lists).encode())
+                if url.endswith("/ports/protobuf/vcpkg.json"):
+                    return cl.Answer(url, b"{}")
+                if "protocolbuffers/protobuf/releases/latest" in url:
+                    return cl.Answer(f"{cl.GITHUB}/protocolbuffers/protobuf/releases/tag/{project}", b"")
+                return answer(url)
+            self.write("vcpkg.json", json.dumps({"builtin-baseline": OLD, "dependencies": ["protobuf"]}))
+            return self.rows(fetch)[0]["protobuf"].state
+        self.assertEqual(with_protobuf("v36.2"), "current")
+        self.assertEqual(with_protobuf("v36.3"), "newer")
+        self.assertEqual(with_protobuf("v37.1", "7.37.1"), "newer")
+
     def test_a_preview_is_compared_with_previews(self):
         """An own port that is a preview: a newer preview counts, an older whole version does not."""
         self.write("cmake/vcpkg-ports/openmoo2-wuffs/vcpkg.json",

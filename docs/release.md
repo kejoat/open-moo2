@@ -72,6 +72,10 @@ A batch of its own, nothing else in it, one commit for each group (vcpkg, websit
   mode; apply the three patches anew (`newer-compilers` and `rooms-with-headphones` are gone when the project's own release has the repairs) and look for new calls of
   `getenv`, new files and new sound systems; then the tests `spatial*`, which would notice settings from outside. The loudness for two
   speakers follows its table `StereoConfig` (`src/platform/src/spatial_mixer.cpp`).
+  For GameNetworkingSockets (strangers can reach it from the internet, so a repair of a hole there means a release within days): the
+  project's list of changes, its commits with "security", "crash", "bounds" or "malicious", and NVD under "Game Networking Sockets"
+  (the project publishes no notices of its own); then the tests of `net` on Windows and Linux. It is compiled anew with every new protobuf.
+  For protobuf only notices for C++ count, for libsodium those for `crypto_scalarmult_ristretto255`, `crypto_secretstream`, AES-256-GCM, X25519 and Ed25519.
 - Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.
 - Downloads: change address **and** hash together. Actions: the full commit, with the exact version as comment.
 - `THIRD_PARTY_NOTICES.md` in the same commit: versions, new or changed licences, known notices. The script compares the

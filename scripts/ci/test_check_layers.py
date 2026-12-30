@@ -51,6 +51,14 @@ class CheckLayersTest(unittest.TestCase):
         self.assertEqual(len(self.run_check({"src/render/src/a.cpp": "#include <SDL3/SDL.h>\n"})), 1)
         self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "target_link_libraries(x SDL3::SDL3)\n"})), 1)
 
+    def test_libraries_of_network_play_only_in_net(self):
+        self.assertEqual(self.run_check({"src/net/src/a.cpp": "#include <steam/steamnetworkingsockets.h>\n#include <sodium.h>\n",
+                                         "src/net/CMakeLists.txt": "find_package(GameNetworkingSockets CONFIG REQUIRED)\n",
+                                         "tests/net/a_test.cpp": "#include <sodium.h>\n"}), [])
+        self.assertEqual(len(self.run_check({"src/app/src/a.cpp": "#include <sodium.h>\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "target_link_libraries(x unofficial-sodium::sodium)\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "", "tests/app/a_test.cpp": "#include <steam/steamtypes.h>\n"})), 1)
+
     def test_box_of_the_system_only_in_main(self):
         self.assertEqual(self.run_check({"src/app/main.cpp": "openmoo2::platform::show_error_box(a, b);\n",
                                          "src/platform/src/dialogs.cpp": "SDL_ShowSimpleMessageBox(a, b, c, d);\n"}), [])

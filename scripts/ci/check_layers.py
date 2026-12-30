@@ -8,6 +8,8 @@ Checks, for every module under src/:
     configure step for a link violation);
   * SDL3 (`#include <SDL3/...>`, `SDL3::` in CMake) only in src/platform and in tests/platform;
   * OpenAL Soft (`#include <AL/...>`) only in src/platform, and nobody links it: it is a file the player can exchange (#1878);
+  * GameNetworkingSockets and libsodium (`#include <steam/...>`, `<sodium.h>`, their CMake targets) only in src/net and
+    tests/net: everybody else talks to the interfaces of net/connection.hpp (S52, #2483);
   * the box of a failed start (`show_error_box`) is opened by main() of the game alone, never by a test (#1093).
 Run: python3 -I scripts/ci/check_layers.py [--verbose]. Exit code 1 lists every violation.
 """
@@ -32,6 +34,8 @@ BOX_FILES = {"src/app/main.cpp", "src/platform/include/openmoo2/platform/dialogs
 SDL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]SDL3?/")
 AL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]AL/")
 AL_LINK_RE = re.compile(r"\bOpenAL::|find_package\(\s*OpenAL", re.I)
+NET_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"](steam/|sodium[./])")
+NET_LINK_RE = re.compile(r"\bGameNetworkingSockets\b|\bunofficial-sodium\b")
 
 
 def check(root: Path) -> list[str]:
@@ -54,12 +58,16 @@ def check(root: Path) -> list[str]:
                     problems.append(f"{rel}: only platform may link SDL3")
                 if AL_LINK_RE.search(text):
                     problems.append(f"{rel}: nothing links OpenAL Soft, platform loads its file (#1878)")
+                if NET_LINK_RE.search(text) and module != "net":
+                    problems.append(f"{rel}: only net may link the libraries of network play (#2483)")
             elif path.suffix in SOURCE_SUFFIXES:
                 deps = [(m, "includes") for m in INCLUDE_RE.findall(text)]
                 if SDL_INCLUDE_RE.search(text) and module != "platform":
                     problems.append(f"{rel}: only platform may include SDL")
                 if AL_INCLUDE_RE.search(text) and module != "platform":
                     problems.append(f"{rel}: only platform may include OpenAL Soft")
+                if NET_INCLUDE_RE.search(text) and module != "net":
+                    problems.append(f"{rel}: only net may include the libraries of network play (#2483)")
                 if BOX_RE.search(text) and rel not in BOX_FILES:
                     problems.append(f"{rel}: only src/app/main.cpp may open a box of the system")
             else:
@@ -83,6 +91,9 @@ def check(root: Path) -> list[str]:
             rel = path.relative_to(root).as_posix()
             if SDL_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] != "platform":
                 problems.append(f"{rel}: only the platform tests may include SDL")
+            # tests/trial: where they were tried out (#2457); it goes when its files have moved into net.
+            if NET_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] not in ("net", "trial"):
+                problems.append(f"{rel}: only the net tests may include the libraries of network play")
             if BOX_RE.search(text):
                 problems.append(f"{rel}: no test may open a box of the system")
     return problems

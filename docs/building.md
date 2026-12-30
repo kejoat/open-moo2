@@ -20,6 +20,9 @@ tools and caches short: the libraries of vcpkg build deep trees below it, and Wi
 Above 60 characters the script warns before it begins; then set `OPENMOO2_LOCAL_DIR` to a short folder, for example
 `C:\om2local` (#1935).
 
+The first build compiles all libraries, later ones take them from the binary cache. The longest is protobuf, which comes with the library of
+network play (#2483): 12 minutes on one of our machines. On Windows the host triplet is the target's, so its tool is not built a second time.
+
 ## Build and test
 
 One command each (configure, build, test; low CPU priority, parallelism capped at max(2, cores / 4), override with
