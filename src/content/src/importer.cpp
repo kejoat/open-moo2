@@ -23,6 +23,7 @@
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/lbx.hpp"
@@ -159,12 +160,13 @@ void copy_bytes(const fs::path& from, const fs::path& to) {
             }
         }
     }
-    if (out) {
-        out.flush();
-    }
-    if (!out) {
-        std::error_code ignore;
+    // The disk has the content before the file has its name: else a power failure leaves an empty one in a whole game.
+    const bool all_written = [&] {
         out.close();
+        return static_cast<bool>(out) && flush_to_disk(part);
+    }();
+    if (!all_written) {
+        std::error_code ignore;
         fs::remove(part, ignore);  // do not leave half a file behind
         throw ImportError("io-error",
                           std::format("write error in '{}' after {} bytes (disk full?)", to_utf8(part), copied),
@@ -174,7 +176,6 @@ void copy_bytes(const fs::path& from, const fs::path& to) {
         throw ImportError("io-error", std::format("read error in '{}' after {} bytes", to_utf8(from), copied),
                           "read-error", {to_utf8(from), std::to_string(copied)});
     }
-    out.close();
     std::error_code ec;
     fs::remove(to, ec);
     move_file(part, to);
@@ -1126,15 +1127,17 @@ static ImportResult import_locked(const ImportOptions& options, const EditionTab
                               "cannot-create-data", {to_utf8(r.data_dir), ec.message()});
         }
         lock.take(r.data_dir);
-        if (target != Target::ours) {
+        settle_data(r.data_dir);  // a folder that was not there is held only now: another program may have been here
+        if (target != Target::ours && !has_list(r.data_dir)) {
             write_atomically(mark,
                              "OpenMOO2 is importing game data into this folder, or an import was stopped. "
                              "The next import goes on from here and removes this file.\n");
         }
     }
     // Over an earlier import the new files are staged first: the old data stays whole until all of them are checked.
-    // Only the list says so, whatever mark lies beside it: it is written when the last file is there.
-    const bool replaces = target == Target::ours && has_list(r.data_dir);
+    // Only the list says so, whatever mark lies beside it: it is written when the last file is there. It is asked now,
+    // with the folder held: the first import of another program may have ended since check_target().
+    const bool replaces = has_list(r.data_dir);
     const fs::path stage = r.data_dir / std::string(kStagedFolder);
     if (replaces && !options.dry_run) {
         fs::create_directories(stage, ec);
@@ -1226,7 +1229,7 @@ static ImportResult import_locked(const ImportOptions& options, const EditionTab
             for (const fs::path& p : strangers) {
                 fs::remove_all(p, ec);
             }
-            r.removed = exchange_data(r.data_dir, manifest_text(m));
+            r.removed = exchange_data(r.data_dir, manifest_text(m), staged);
             // An older version could leave files of another copy that no list names. The new data is in place already.
             try {
                 r.removed += remove_leftovers(r.data_dir, table, plan);
