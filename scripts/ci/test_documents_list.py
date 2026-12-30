@@ -71,8 +71,8 @@ def paths_in_cpp(source: str) -> set[str]:
         if path not in ("docs", "examples"):
             found.add(path)
         elif m := VARIABLE.match(code, at):
-            files = [x for x in names_in_the_loop(code, at, m[1]) or [] if "." in x]
-            found.update({f"{path}/{x}" if (ROOT / path / x).is_file() else f"{path}/{x}?" for x in files} or {path + "/?"})
+            files = [x for x in names_in_the_loop(code, at, m[1]) or [] if "." in x or x and (ROOT / path / x).is_dir()]
+            found.update({f"{path}/{x}" if (ROOT / path / x).exists() else f"{path}/{x}?" for x in files} or {path + "/?"})
         else:
             # Only the top folder: it has a name, and every place with that name says what is read.
             named = re.search(r"(\w+)\s*(?:=|\{)[^;=]*\Z", code[:at])
@@ -89,6 +89,12 @@ def paths_in_cpp(source: str) -> set[str]:
     for m, text in texts:
         path = document_in(text) if m.start() >= end else None
         if path is None:
+            whole, at = text, m.end()
+            while m.start() >= end and (n := NEXT.match(code, at)):  # "tests" / "fuzz" / "case.md"
+                whole, at = f"{whole}/{n[1]}", n.end()
+            if at > m.end() and whole.endswith(".md") and document_in(whole):
+                found.add(document_in(whole))
+                end = at
             continue
         if path in ("docs", "examples") or TOP.fullmatch(path) and not path.endswith((".md", "?")):
             chain = m.end()
@@ -96,7 +102,7 @@ def paths_in_cpp(source: str) -> set[str]:
                 chain = n.end()
             end = chain
             follow(path, m.end())
-        elif not re.search(r"\)\s*/\s*$", code[:m.start()]) or "/" in path:  # folder() / "README.md" is another file than ours
+        elif not re.search(r"\(\)\s*/\s*$", code[:m.start()]) or "/" in path:  # folder() / "README.md" is another file than ours
             found.add(path)
     return found
 
@@ -163,7 +169,8 @@ class List(unittest.TestCase):
         entries, found = documents.tested(), read_by_the_tests()
         missing = {path: files for path, files in found.items() if not on_the_list(path, entries)}
         self.assertEqual({}, missing, "add these paths to scripts/ci/tested_documents.txt and to the paths of ci.yml ('?' = this test cannot tell "
-                                      "which files are meant: write the whole path in one place)")
+                                      "which files are meant: write the whole path in one place). A made-up file of a test with the name of one of ours, such as "
+                                      "README.md: give it another name, never put it on the list")
 
     def test_nothing_old_is_on_the_list(self):
         used = {x for path in read_by_the_tests() for x in on_the_list(path, documents.tested())}
@@ -215,6 +222,8 @@ class Finder(unittest.TestCase):
                 ('format("{}/docs/design/new.md", DIR)', {"docs/design/new.md"}),
                 ('open("../docs/design/new+old.md")', {"docs/design/new+old.md"}),
                 ('read(DIR "/THIRD_PARTY_NOTICES.md"); read("tests/campaign/notes.md");', {"THIRD_PARTY_NOTICES.md", "tests/campaign/notes.md"}),
+                ('read(fs::path(DIR) / "THIRD_PARTY_NOTICES.md"); read(root / "tests" / "campaign" / "notes.md");', {"THIRD_PARTY_NOTICES.md", "tests/campaign/notes.md"}),
+                ('const auto docs = root / "docs";\nfor (auto n : {"campaign-first.md", "tools", "de"}) { read(docs / n); }', {"docs/campaign-first.md", "docs/tools"}),
                 ('read(tools_docs() / "README.md"); write("no/folder/of/ours.md"); write("notes.md");', set()),
                 ('R"(docs/raw.md)"', {"docs/raw.md"}),
                 ('// see "docs/a.md"\n/* "docs/b.md" */ int x; // docs/c.md', set()),
