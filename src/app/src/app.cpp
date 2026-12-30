@@ -1544,25 +1544,33 @@ static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Poi
     return {shift, {at.x - ui::frame_left(boxes.picture.w, shift.x), at.y - ui::frame_top(boxes.picture.h, shift.y)}};
 }
 
+// CODEX: the first page of the encyclopedia over the screen it is pressed on.
+static ui::Transition press_codex(Session& session) {
+    auto book = open_encyclopedia(session, 0);
+    return book ? ui::Transition::push(std::move(*book)) : cannot_open(session, book.error());
+}
+// A right click on such a button: its own help box.
+static ui::Transition explain_button(Session& session, ui::BarButtonHelp help) {
+    auto metal = ui::load_metal_art(*session.assets);
+    if (!metal) {
+        return cannot_open(session, metal.error());
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::HelpBoxScreen>((*metal)->help, std::move(help.title), std::move(help.text)));
+}
+
 // Remake (#1892): DESIGN and CODEX in the bar of the map, on windows from 16:9 on.
 static void install_bar_buttons(Session& session, ui::GalaxyMapScreen& map) {
-    map.set_bar_buttons({.shown = [&session] { return session.comforts.map_buttons && session.comforts.encyclopedia; },
-                         .codex = [&session]() -> ui::Transition {
-                             auto book = open_encyclopedia(session, 0);
-                             return book ? ui::Transition::push(std::move(*book)) : cannot_open(session, book.error());
-                         },
-                         .explain = [&session](ui::BarButton button) -> ui::Transition {
-                             auto metal = ui::load_metal_art(*session.assets);
-                             if (!metal) {
-                                 return cannot_open(session, metal.error());
-                             }
-                             const auto state = save::to_turn_state(*session.save, session.save_name);
-                             ui::BarButtonHelp help = ui::bar_button_help(
-                                 button, key_of_action(ui::bar_button_action(button), session.keys, session.language),
-                                 session.language, !state || state->options.tactical_combat_off == 0);
-                             return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
-                                 (*metal)->help, std::move(help.title), std::move(help.text)));
-                         }});
+    map.set_bar_buttons(
+        {.shown = [&session] { return session.comforts.map_buttons && session.comforts.encyclopedia; },
+         .codex = [&session] { return press_codex(session); },
+         .explain = [&session](ui::BarButton button) -> ui::Transition {
+             const auto state = save::to_turn_state(*session.save, session.save_name);
+             return explain_button(
+                 session, ui::bar_button_help(
+                              button, key_of_action(ui::bar_button_action(button), session.keys, session.language),
+                              session.language, !state || state->options.tactical_combat_off == 0));
+         }});
 }
 
 // The galaxy map of the loaded save with all its handlers: what each button of the map opens.
@@ -4290,6 +4298,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         screen->set_income_in_column();  // Classic keeps the original's line
         screen->set_own_pages(own_info_pages(session, *turn));
         screen->set_book([&session] { return session.comforts.encyclopedia; });
+        screen->set_codex({.open = [&session] { return press_codex(session); },
+                           .explain =
+                               [&session] {
+                                   const std::string_view key = ui::bar_button_action(ui::BarButton::codex);
+                                   return explain_button(
+                                       session, ui::info_codex_help(key_of_action(key, session.keys, session.language),
+                                                                    session.language));
+                               }});
     }
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).

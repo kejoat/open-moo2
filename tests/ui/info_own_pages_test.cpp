@@ -18,6 +18,7 @@
 #include "../../src/ui/src/info_draw.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "openmoo2/ui/info_codex.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
@@ -152,6 +153,97 @@ TEST_CASE("information screen: the menu of the Remake leads to every page it has
     }
     CHECK(screen_on(5, pages(5))->state().page == InfoPage::over_time);
     CHECK(screen_on(6, pages(5))->state().page == InfoPage::game_wars);
+}
+
+TEST_CASE("information screen: CODEX stands beside RETURN where no page has something else there (#2480)",
+          "[ui][info]") {
+    std::string done;
+    const ui::InfoScreen::Codex does{.open =
+                                         [&done] {
+                                             done += "open ";
+                                             return ui::Transition::stay();
+                                         },
+                                     .explain =
+                                         [&done] {
+                                             done += "explain ";
+                                             return ui::Transition::stay();
+                                         }};
+    struct Window {
+        render::Size size;
+        bool fits;
+    };
+    for (const Window w : {Window{{640, 480}, false},
+                           {{640, 512}, false},  // 5:4
+                           {{960, 720}, false},  // 4:3 waits for the owner (Q154)
+                           {{690, 480}, false},  // the history's buttons would touch it
+                           {{720, 480}, true},   // 3:2
+                           {{768, 480}, true},   // 16:10
+                           {{854, 480}, true},
+                           {{1280, 540}, true},
+                           {{1280, 720}, true}}) {
+        CAPTURE(w.size.w, w.size.h);
+        const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(w.size);
+        const render::Rect field = ui::codex_field(places);
+        const render::Point middle{field.x + field.w / 2, field.y + field.h / 2};
+        const auto screen = screen_on(0, pages(5));
+        screen->set_canvas(w.size);
+        CHECK_FALSE(screen->codex_at(middle));  // nobody has given it anything to do
+        const std::size_t places_without = screen->mark_fields().places.size();
+        screen->set_codex(does);
+        CHECK(screen->codex_at(middle) == w.fits);
+        CHECK(screen->mark_fields().places.size() == places_without + (w.fits ? 1 : 0));
+        CHECK((screen->click_sound(middle) == ui::ClickSound::button) == w.fits);
+        done.clear();
+        screen->handle(at(ui::InputEvent::Type::mouse_down, middle.x, middle.y));
+        ui::InputEvent right = at(ui::InputEvent::Type::mouse_down, middle.x, middle.y);
+        right.button = ui::MouseButton::right;
+        screen->handle(right);
+        CHECK(done == (w.fits ? "open explain " : ""));
+        const auto own = screen->help().own;
+        CHECK((std::ranges::find(own, field) != own.end()) == w.fits);
+        // No page has another place there, and RETURN keeps its own.
+        for (std::size_t p = 0; w.fits && p < ui::kAllInfoPages; ++p) {
+            CAPTURE(p);
+            const auto page = screen_on(p, pages(5));
+            page->set_codex(does);
+            page->set_canvas(w.size);
+            openmoo2::test::walk_held(*page);
+            const auto fields = page->mark_fields().places;
+            CHECK(std::ranges::count(fields, field) == 1);
+            CHECK(std::ranges::count_if(fields, [&field](const render::Rect& r) {
+                      return r.x < field.x + field.w && field.x < r.x + r.w && r.y < field.y + field.h &&
+                             field.y < r.y + r.h;
+                  }) == 1);
+            const render::Point back{field.x + field.w + 40, middle.y};
+            CHECK(page->handle(click(back.x, back.y)).kind == ui::Transition::Kind::pop);
+        }
+    }
+}
+
+TEST_CASE(
+    "information screen: no CODEX without the encyclopedia, also when it is switched while the screen is open, and "
+    "none in Classic (#2480)",
+    "[ui][info][classic]") {
+    const ui::InfoScreen::Codex does{.open = [] { return ui::Transition::stay(); }};
+    constexpr render::Size kWide{1280, 540};
+    const render::Rect field = ui::codex_field(ui::InfoPlaces::for_canvas(kWide));
+    const render::Point middle{field.x + field.w / 2, field.y + field.h / 2};
+    bool book = true;
+    const auto remake = screen_on(0, pages(5));
+    remake->set_book([&book] { return book; });
+    remake->set_codex(does);
+    remake->set_canvas(kWide);
+    CHECK(remake->codex_at(middle));
+    book = false;
+    remake->handle(at(ui::InputEvent::Type::mouse_move, 1, 1));
+    CHECK_FALSE(remake->codex_at(middle));
+    book = true;
+    remake->handle(at(ui::InputEvent::Type::mouse_move, 1, 1));
+    CHECK(remake->codex_at(middle));
+    const auto classic = screen_on(0, nullptr);  // Classic has no pages of the Remake
+    classic->set_codex(does);
+    classic->set_canvas(kWide);
+    CHECK_FALSE(classic->codex_at(middle));
 }
 
 TEST_CASE("own pages: a scale is round, has 0 in it and holds every value (#2416)", "[ui][info]") {

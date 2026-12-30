@@ -38,6 +38,7 @@ struct TechnologyPlaces {
 struct InfoPlaces {
     std::int32_t width = 640;
     std::int32_t height = 480;
+    bool codex = false;  // the button CODEX stands beside RETURN (info_codex.hpp)
 
     // Odd or too small widths are corrected.
     [[nodiscard]] static InfoPlaces for_width(std::int32_t canvas_width) noexcept;
