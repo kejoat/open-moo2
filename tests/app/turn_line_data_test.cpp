@@ -67,12 +67,13 @@ Difference difference(const render::Rgba32Image& a, const render::Rgba32Image& b
 struct Council {
     std::vector<std::pair<render::Size, Difference>> signs{};  // each sign's picture, against the one before it
 };
-Council play_council(const fs::path& folder, const std::string& data, const fs::path& save, render::Size window) {
+Council play_council(const fs::path& folder, const std::string& data, const fs::path& save, render::Size window,
+                     app::PointerStyle pointer = app::PointerStyle::system) {
     app::Options o;
     o.headless = o.mute = o.skip_intro = true;
     o.window_size = window;
     o.canvas_from_window = true;
-    o.pointer = app::PointerStyle::system;
+    o.pointer = pointer;
     o.language = Language::english;
     o.data_dir = data;
     o.load = content::to_utf8(save);
@@ -248,5 +249,10 @@ TEST_CASE("turn line: the waiting pointer comes again after a pause that shows n
     (void)play_council(root, dir, root / "START.GAM", {640, 480});
     CHECK(app::wait_pointers_shown() > app::busy_signs_shown());
     CHECK(app::wait_pointers_ended() == app::wait_pointers_shown());
+    // The pointers of a race wait with their own picture, which stays over the pause: handed over once for each sign.
+    (void)play_council(root, dir, root / "START.GAM", {640, 480}, app::PointerStyle::first_race);
+    CHECK(app::busy_signs_shown() > 0);
+    CHECK(app::clocks_shown() == app::busy_signs_shown());
+    CHECK(app::wait_pointers_shown() == 0);
     fs::remove_all(root);
 }
