@@ -395,6 +395,9 @@ void ProvenConnection::take_second(Data body) {
 void ProvenConnection::take_caller_proof(Data body) {
     // It may be gone meanwhile: used by somebody else, taken back, or guessed at too often.
     const auto still = find_(known_.name);
+    if (end_ != End::no) {
+        return;  // refused
+    }
     if (body.size() != his_proof_.size() || !found_ || !still || !still->same(known_) ||
         sodium_memcmp(body.data(), his_proof_.data(), his_proof_.size()) != 0) {
         refuse(End::wrong_word);

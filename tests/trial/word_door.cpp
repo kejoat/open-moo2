@@ -14,7 +14,6 @@ using openmoo2::net::Connection;
 struct WordHost::Visitor {
     std::string address{};
     std::unique_ptr<ProvenConnection> line{};
-    bool named = false;  // he has said which word or secret he means
 };
 
 namespace {
@@ -153,24 +152,35 @@ bool WordHost::shut_out(const std::string& address) {
     return found->second.times >= kWrongOfAddress;
 }
 
-bool WordHost::make_room(const std::string* address) {
-    std::vector<std::size_t> any;
-    std::optional<std::size_t> silent;
-    for (std::size_t n = 0; n < visitors_.size(); ++n) {
+bool WordHost::make_room() {
+    // Whoever has shown his proof or named the secret of a seat is safe, but only the newest lines of each seat: the
+    // name of a secret goes over the line openly, and somebody with a seat could fill all places with his own.
+    std::map<int, int> sure;
+    std::map<std::string, std::vector<std::size_t>> from;
+    std::size_t most = 0;
+    for (std::size_t n = visitors_.size(); n-- > 0;) {  // the newest first
         const Visitor& v = *visitors_[n];
-        // Whoever has shown his proof, or has named the secret of a seat, is no stranger.
-        if (v.line->agreed() || v.line->comes_back() || (address != nullptr && v.address != *address)) {
+        const bool knows = v.line->agreed() || v.line->comes_back();
+        const auto seat = knows ? seat_with(v.line->used()) : std::nullopt;
+        if (seat && ++sure[*seat] <= kSureOfSeat) {
             continue;
         }
-        any.push_back(n);
-        if (address != nullptr && !silent && v.line->used().size == 0) {
-            silent = n;
+        auto& his = from[v.address];
+        his.push_back(n);
+        most = std::max(most, his.size());
+    }
+    // The address with the most lines gives way. So nobody needs a fixed number, which would let one at the guest's own
+    // address push him out.
+    std::vector<std::size_t> any;
+    for (const auto& [address, lines] : from) {
+        if (lines.size() == most) {
+            any.insert(any.end(), lines.begin(), lines.end());
         }
     }
     if (any.empty()) {
         return false;
     }
-    const std::size_t goes = silent ? *silent : any[randombytes_uniform(static_cast<std::uint32_t>(any.size()))];
+    const std::size_t goes = any[randombytes_uniform(static_cast<std::uint32_t>(any.size()))];
     visitors_[goes]->line->refuse(End::busy);
     visitors_.erase(visitors_.begin() + static_cast<std::ptrdiff_t>(goes));
     return true;
@@ -189,15 +199,13 @@ void WordHost::let_visitors_in() {
         // has one comes back, whatever others at his address have typed.
         const auto finds = [this, his = visitor.get()](const Name& name) {
             const auto known = find(name);
-            if (!std::exchange(his->named, true) && (!known || known->word()) && shut_out(his->address)) {
+            if ((!known || known->word()) && shut_out(his->address)) {  // asked at the name and at the proof
                 his->line->refuse(End::busy);
             }
             return known;
         };
         visitor->line = std::make_unique<ProvenConnection>(std::move(line), finds, clock_, grow_);
-        const auto same = [&visitor](const auto& v) { return v->address == visitor->address; };
-        const bool two = std::ranges::count_if(visitors_, same) >= static_cast<std::ptrdiff_t>(kMostUnprovenOfAddress);
-        if ((two && !make_room(&visitor->address)) || (visitors_.size() >= kMostUnproven && !make_room(nullptr))) {
+        if (visitors_.size() >= kMostUnproven && !make_room()) {
             visitor->line->refuse(End::busy);
             continue;
         }
