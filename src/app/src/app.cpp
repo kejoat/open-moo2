@@ -6824,11 +6824,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     const render::Rgba32Image* laid_whole = nullptr;
     // The same picture with the clock of a wait that begins now, not shown yet. False: there is no pointer of ours.
-    const auto lay_clock = [&] {
-        if (drawn == Drawn::other || drawn_screen != stack.top() || !mouse || !own_pointer() || window.unseen()) {
+    // `box_has_closed`: the question over the screen went away in this round, its picture is still the one that is
+    // seen.
+    const auto lay_clock = [&](bool box_has_closed) {
+        if (drawn == Drawn::other || (!box_has_closed && drawn_screen != stack.top()) || !mouse || !own_pointer() ||
+            window.unseen()) {
             return false;
         }
         laid_clock = session.clock.shown() ? session.clock.number() : session.clock.next();
+        if (stack.has("tactical")) {  // its pictures of the pointer stay under the menu and the list of saves
+            laid_clock = PointerClock::in_battle(laid_clock);
+        }
+        OPENMOO2_LOG_DEBUG("app", "the clock at the pointer: picture {}", laid_clock);
         if (drawn == Drawn::whole) {
             laid_whole = &compose(true);
         } else {
@@ -6924,19 +6931,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.test_turn_time = std::chrono::milliseconds{options.test_slow_turn};
     // The original draws its pointer anew only when the mouse moves, so a hand that rests stays a hand while a game is
     // read (seen in the running original, docs/re/mouse-pointer.md "The clock"). While it is read no event is taken.
-    constexpr std::int64_t kStillMoving = 6;  // pictures
+    constexpr std::int64_t kStillMoving = 6;  // ticks, a tenth of a second at every rate of the monitor
+    std::int64_t ticks_done = 0;
     std::int64_t moved_at = -kStillMoving - 1;
     session.before_load = [&] {
         session.clock.hide();
         try {
-            if (frame - moved_at <= kStillMoving && lay_clock()) {
+            if (ticks_done - moved_at <= kStillMoving && lay_clock(true)) {
                 if (drawn == Drawn::whole) {
                     window.present(*laid_whole, p);
                 } else {
                     window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
                 }
                 ++g_clocks;
-                OPENMOO2_LOG_DEBUG("app", "a game is read: the clock {} at the pointer", session.clock.next());
             }
         } catch (const std::exception& e) {
             laid_clock = 0;
@@ -6950,7 +6957,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.before_turn_runs = [&] {
             try {
                 clock_laid = session.clock.with_sign && seen.kind != Seen::Kind::none &&
-                             seen.kind != Seen::Kind::in_scene && lay_clock();
+                             seen.kind != Seen::Kind::in_scene && lay_clock(false);
             } catch (const std::exception& e) {
                 clock_laid = false;
                 laid_clock = 0;
@@ -7074,7 +7081,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     pointer_outside = false;
                     if (const auto place = render::window_to_logical(p, e.pos); mouse != place) {
                         mouse = place;
-                        moved_at = frame;
+                        moved_at = ticks_done;
                     }
                     edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
@@ -7196,7 +7203,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         whole_canvas ? scripted.pos : render::Point{scripted.pos.x + o.x, scripted.pos.y + o.y};
                     mouse != place) {
                     mouse = place;
-                    moved_at = frame;
+                    moved_at = ticks_done;
                 }
                 scripted.pos = on_picture(*mouse);
                 edge_scroll.pointer(*mouse, p.logical, kEdgeScriptMargin);
@@ -7225,6 +7232,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         int ticks = 1;
         if (!beside) {
             tick_screens(stack, game_audio);
+            ++ticks_done;
             if (!guide.locks()) {
                 edge_scroll.tick(stack, comfort.comforts);
             }
@@ -7237,6 +7245,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             ticks = pacer.due(Clock::now(), stack.top());
             for (int n = ticks; n > 0; --n) {
                 tick_screens(stack, game_audio);
+                ++ticks_done;
                 if (!guide.locks()) {
                     edge_scroll.tick(stack, comfort.comforts);
                 }
@@ -7437,12 +7446,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const render::Rgba32Image& whole = compose(original_pointer);
             window.present(whole, p);
             drawn = Drawn::whole;
+            g_clocks += original_pointer && mouse && session.clock.shown() ? 1 : 0;
             tell_test(whole);
             note_seen(Seen::Kind::whole, &whole);
         } else {
             paint_canvas(original_pointer);
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
             drawn = Drawn::plain;
+            g_clocks += original_pointer && mouse && session.clock.shown() ? 1 : 0;
             if (options.test_picture) {
                 render::Rgba32Image shown;
                 render::to_rgba32(canvas, surface.rgb_palette(stack.fade_level()), shown);
