@@ -2,7 +2,9 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Tests of the packaging files and of build.ps1 that need no package: values that must agree between two files, and the
 script's behaviour in Windows PowerShell 5.1 (those run on Windows only)."""
+import contextlib
 import hashlib
+import io
 import os
 import re
 import shutil
@@ -15,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packaging"))
+import contents  # noqa: E402
+import first_start  # noqa: E402
 import library_source  # noqa: E402
 
 ISS = (ROOT / "packaging/windows/openmoo2.iss").read_text(encoding="utf-8-sig")
@@ -68,6 +72,216 @@ class SetupScriptTest(unittest.TestCase):
     def test_update_clears_every_campaign(self):
         for folder in (ROOT / "data/campaigns").iterdir():
             self.assertIn(f'Type: filesandordirs; Name: "{{app}}\\data\\campaigns\\{folder.name}"', ISS)
+
+
+    def test_a_portable_folder_stays_portable(self):
+        # Both ways through the pages, also unattended: the page opens, and Next (#2529)
+        code = ISS[ISS.index("[Code]"):]
+        keep = code[code.index("procedure KeepPortable;"):]
+        self.assertIn("FileExists(Dir + 'portable.txt')", keep[:keep.index("\nend;")])
+        self.assertIn("WizardSelectTasks('portable')", keep[:keep.index("\nend;")])
+        # The setup takes its own tick away again when another folder is chosen, and only that one.
+        self.assertRegex(keep, r"else if TickedBySetup then\s+begin\s+WizardSelectTasks\('!portable'\);\s+TickedBySetup := False;")
+        self.assertRegex(keep, r"if not WizardIsTaskSelected\('portable'\) then\s+begin\s+WizardSelectTasks\('portable'\);\s+TickedBySetup := True;")
+        for start in ("procedure CurPageChanged(", "function NextButtonClick("):
+            body = code[code.index(start):]
+            self.assertIn("KeepPortable;", body[:body.index("\nend;")], start)
+        following = code[code.index("function NextButtonClick("):]
+        self.assertLess(following.index("KeepPortable;"), following.index("not WizardIsTaskSelected('portable')"))
+
+    def test_icons_of_the_two_kinds_of_copy_have_different_names(self):
+        icons = re.findall(r'^Name: "\{autodesktop\}\\([^"]+)".*; Tasks: (.+)$', ISS, re.M)
+        installed = {name for name, tasks in icons if tasks == "desktopicon and not portable"}
+        portable = {name for name, tasks in icons if tasks == "desktopicon and portable"}
+        self.assertEqual(len(installed) + len(portable), len(icons), icons)
+        self.assertEqual({f"{name} (portable)" for name in installed}, portable)
+
+
+class ContentsTest(unittest.TestCase):
+    """packaging/contents.py on a made-up build and a made-up package (#2530, #2531)."""
+
+    TRIPLET = "x64-made-up"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="openmoo2 contents ")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.build, self.stage, self.list = self.root / "build", self.root / "stage", self.root / "contents.txt"
+        info = self.build / "installed/vcpkg/info"
+        info.mkdir(parents=True)
+        (self.build / "CMakeCache.txt").write_text(
+            f"VCPKG_INSTALLED_DIR:PATH={self.build / 'installed'}\nVCPKG_TARGET_TRIPLET:STRING={self.TRIPLET}\n", encoding="utf-8")
+        for port, files in {"fmt": ["lib/fmt.lib", "share/fmt/usage"], "openmoo2-inter": ["share/openmoo2-inter/Inter.ttf"],
+                            "catch2": ["lib/Catch2.lib"], "libx11": ["share/libx11/vcpkg_abi_info.txt", "share/libx11/usage"],
+                            "egl": ["share/egl/vcpkg-cmake-wrapper.cmake", "lib/pkgconfig/egl.pc"]}.items():
+            lines = [f"{self.TRIPLET}/", f"{self.TRIPLET}/share/"] + [f"{self.TRIPLET}/{f}" for f in files]
+            (info / f"{port}_1.0_{self.TRIPLET}.list").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (info / "zlib_1.0_another.list").write_text("another/lib/z.lib\n", encoding="utf-8")
+
+    def fill(self, system: str) -> None:
+        """What a good install step gives."""
+        shutil.rmtree(self.stage, ignore_errors=True)
+        for name in contents.wanted(self.build, system):
+            file = self.stage / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes((ROOT / name).read_bytes() if name.startswith("data/") else name.encode())
+
+    def run_it(self, *arguments) -> tuple[int, str]:
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = contents.main([str(a) for a in arguments])
+        return code, said.getvalue()
+
+    def check_stage(self, system: str) -> tuple[int, str]:
+        return self.run_it("stage", self.stage, "--build", self.build, "--system", system, "--list", self.list)
+
+    def test_only_libraries_that_bring_something_need_a_licence(self):
+        self.assertEqual(contents.libraries(self.build), ["fmt", "openmoo2-inter"])
+
+    def test_every_missing_file_is_named(self):
+        for system in ("windows", "linux"):
+            self.fill(system)
+            self.assertEqual(self.check_stage(system)[0], 0, system)
+            for name in ("data/campaigns/tutorial/campaign.json", "data/campaigns/tutorial/text/de.json",
+                         "data/rules/classic-1.31/galaxy.rules", "share/doc/OpenMOO2/licenses/fmt.txt",
+                         "share/doc/OpenMOO2/licenses/openmoo2-inter.txt", "share/doc/OpenMOO2/LICENSE",
+                         "bin/OpenAL32.dll" if system == "windows" else "lib/libopenal.so.1"):
+                with self.subTest(system=system, name=name):
+                    kept = (self.stage / name).read_bytes()
+                    (self.stage / name).unlink()
+                    code, said = self.check_stage(system)
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"gave no {name}\n", said)
+                    (self.stage / name).write_bytes(b"")  # an empty one is none
+                    self.assertEqual(self.check_stage(system)[0], 1)
+                    (self.stage / name).write_bytes(kept)
+
+    def test_a_file_the_setup_does_not_take_and_an_older_table(self):
+        self.fill("windows")
+        (self.stage / "extra").mkdir()
+        (self.stage / "extra/new.txt").write_text("new", encoding="utf-8")
+        (self.stage / "data/rules/classic-1.31/galaxy.rules").write_text("older", encoding="utf-8")
+        code, said = self.check_stage("windows")
+        self.assertEqual(code, 1)
+        self.assertIn("does not take extra/new.txt", said)
+        self.assertIn("galaxy.rules is not the file of these sources", said)
+
+    def package(self, system: str) -> Path:
+        """The finished package, as the setup script or the AppImage lays it out."""
+        out = self.root / f"package-{system}"
+        docs = out / ("docs" if system == "windows" else contents.DOCS)
+        if system == "windows":
+            shutil.copytree(self.stage / "bin", out)
+            shutil.copytree(self.stage / "data", out / "data")
+            shutil.copytree(self.stage / contents.DOCS, docs)
+        else:
+            shutil.copytree(self.stage, out)
+        for own in (ROOT / "packaging/licenses" / system).glob("*.txt"):
+            shutil.copy(own, docs / "licenses")
+        return out
+
+    def test_the_finished_package_is_compared_with_the_list(self):
+        for system in ("windows", "linux"):
+            self.fill(system)
+            self.assertEqual(self.check_stage(system)[0], 0)
+            package = self.package(system)
+            (package / "openmoo2.ini").write_text("of the player", encoding="utf-8")  # more files are no fault
+            code, said = self.run_it("package", package, "--list", self.list)
+            self.assertEqual(code, 0, said)
+            docs = "docs" if system == "windows" else contents.DOCS
+            own = next((ROOT / "packaging/licenses" / system).glob("*.txt")).name
+            for name in ("data/campaigns/tutorial/text/en.json", f"{docs}/licenses/fmt.txt", f"{docs}/licenses/{own}"):
+                with self.subTest(system=system, name=name):
+                    kept = (package / name).read_bytes()
+                    (package / name).unlink()
+                    code, said = self.run_it("package", package, "--list", self.list)
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"missing in the package: {name}\n", said)
+                    (package / name).write_bytes(kept[:-1])
+                    self.assertIn(f"not the file that was packed: {name}\n",
+                                  self.run_it("package", package, "--list", self.list)[1])
+                    (package / name).write_bytes(kept)
+
+    def test_both_packages_are_checked_twice(self):
+        for script, words in {
+            "packaging/windows/build-installer.ps1": ["packaging\\contents.py", "'stage'", "'--system', 'windows'"],
+            "packaging/windows/smoke-test.ps1": ["'contents.py' @('package'", "'first_start.py'"],
+            "packaging/linux/build-appimage.sh": ["packaging/contents.py", " stage ", "--system linux"]}.items():
+            text = (ROOT / script).read_text(encoding="utf-8")
+            for word in words:
+                self.assertIn(word, text, script)
+
+    def test_own_recipes_install_a_licence_text(self):
+        for recipe in (ROOT / "cmake/vcpkg-ports").glob("*/portfile.cmake"):
+            self.assertRegex(recipe.read_text(encoding="utf-8"), r"vcpkg_install_copyright\(|\bcopyright\b", recipe.parent.name)
+
+
+# A program that does what a good first start does; the word after it leaves one thing out.
+MADE_UP_PROGRAM = """
+import sys
+from pathlib import Path
+without = sys.argv[1]
+given = dict(zip(sys.argv[2:], sys.argv[3:]))
+settings = Path(given["--settings"])
+if without != "settings" and (without == "kept" or not settings.exists()):
+    settings.write_text("## all\\n[sound]\\n#music_volume = auto\\n", encoding="utf-8")
+log = settings.parent / "logs/openmoo2.log"
+if without != "log" and not (without == "second log" and log.exists()):
+    log.parent.mkdir(exist_ok=True)
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write("ends with code 0 after 1 s\\n")
+if without != "picture":
+    Path(given["--snap"]).write_bytes(b"\\x89PNG and more")
+if without != "screen":
+    print("import screen: data folder 'data' is empty")
+print("import screen closed without a game")
+sys.exit(3 if without == "code" else 0)
+"""
+
+
+class FirstStartTest(unittest.TestCase):
+    """packaging/first_start.py with made-up programs that leave one thing out (#2533)."""
+
+    def test_what_is_missing_is_named(self):
+        for without, said in {"nothing": None, "settings": "no settings file", "log": "the first start left no log", "second log": "the second start left no log", "picture": "drew no import screen",
+                              "screen": "does not say 'import screen: data folder'", "code": "ended with 3",
+                              "kept": "lost a setting of the player"}.items():
+            with self.subTest(without=without), tempfile.TemporaryDirectory(prefix="openmoo2 made up ") as folder:
+                program = Path(folder) / "program.py"
+                program.write_text(MADE_UP_PROGRAM, encoding="utf-8")
+                work = Path(folder) / "Jörg"
+                work.mkdir()
+                faults = first_start.check([sys.executable, "-I", str(program), without], work, "en")
+                if said is None:
+                    self.assertEqual(faults, [])
+                else:
+                    self.assertIn(said, "\n".join(faults))
+
+
+class DocumentNamesTest(unittest.TestCase):
+    """A package has none of the documents in docs/: a text of a program says where they are (#2532)."""
+
+    ADDRESS = "https://github.com/kejoat/open-moo2"
+
+    def test_every_text_that_names_a_document_has_the_address(self):
+        literals = re.compile(r'(?:"(?:[^"\\\n]|\\.)*"\s*)+')
+        named = 0
+        for file in sorted((ROOT / "src").rglob("*.cpp")):
+            if file.name == "tactical_screen.cpp":
+                continue  # the head of a file for developers, which our own tools read back
+            code = re.sub(r"^\s*(//|#include).*$", "", file.read_text(encoding="utf-8"), flags=re.M)
+            for text in literals.findall(code):
+                if re.search(r"\bdocs/[\w./-]+\.md", text):
+                    named += 1
+                    self.assertIn(self.ADDRESS, text, f"{file.relative_to(ROOT)}: {text[:200]}")
+        self.assertGreater(named, 3)
+
+    def test_the_players_folders_are_listed(self):
+        readme = (ROOT / "packaging/README.txt").read_text(encoding="utf-8").split("\nDeutsch\n")
+        self.assertEqual(len(readme), 2)
+        for part in [*readme, (ROOT / "docs/installation.md").read_text(encoding="utf-8")]:
+            for folder in ("mods", "campaigns", "pictures", "own-sounds"):
+                self.assertRegex(part, rf"\b{folder}\b", part[:60])
 
 
 class GuideTest(unittest.TestCase):

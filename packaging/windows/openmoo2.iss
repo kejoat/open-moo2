@@ -105,8 +105,11 @@ Source: "portable.txt"; DestDir: "{app}"; Tasks: portable; Flags: ignoreversion
 Name: "{autoprograms}\OpenMOO2"; Filename: "{app}\openmoo2.exe"; IconFilename: "{app}\openmoo2.ico"; Check: not WizardIsTaskSelected('portable')
 ; Classic (the original's 640x480 picture) is chosen per launch: its own shortcut, no setting
 Name: "{autoprograms}\OpenMOO2 Classic"; Filename: "{app}\openmoo2.exe"; Parameters: "--classic"; IconFilename: "{app}\openmoo2.ico"; Check: not WizardIsTaskSelected('portable')
-Name: "{autodesktop}\OpenMOO2"; Filename: "{app}\openmoo2.exe"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon
-Name: "{autodesktop}\OpenMOO2 Classic"; Filename: "{app}\openmoo2.exe"; Parameters: "--classic"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon
+Name: "{autodesktop}\OpenMOO2"; Filename: "{app}\openmoo2.exe"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon and not portable
+Name: "{autodesktop}\OpenMOO2 Classic"; Filename: "{app}\openmoo2.exe"; Parameters: "--classic"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon and not portable
+; A portable copy has icons of its own: those of an installed copy stay with it (#2529)
+Name: "{autodesktop}\OpenMOO2 (portable)"; Filename: "{app}\openmoo2.exe"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon and portable
+Name: "{autodesktop}\OpenMOO2 Classic (portable)"; Filename: "{app}\openmoo2.exe"; Parameters: "--classic"; IconFilename: "{app}\openmoo2.ico"; Tasks: desktopicon and portable
 
 [Run]
 Filename: "{app}\openmoo2.exe"; Description: "{cm:LaunchGame}"; Flags: nowait postinstall skipifsilent
@@ -137,6 +140,39 @@ begin
     RemoveDir(Dir);
 end;
 
+// The folder of a portable copy stays one (#2529): the task is ticked by itself, so an update makes no installed copy of it.
+// With an uninstaller there it is an installed copy to which somebody has added portable.txt by hand: that one stays installed.
+// Whoever goes back and takes another folder loses only the tick that the setup has made, never one of his own.
+var
+  TickedBySetup: Boolean;
+
+procedure KeepPortable;
+var
+  Dir: String;
+begin
+  Dir := AddBackslash(WizardDirValue);
+  if FileExists(Dir + 'portable.txt') and not FileExists(Dir + 'unins000.exe') then
+  begin
+    if not WizardIsTaskSelected('portable') then
+    begin
+      WizardSelectTasks('portable');
+      TickedBySetup := True;
+    end;
+  end
+  else if TickedBySetup then
+  begin
+    WizardSelectTasks('!portable');
+    TickedBySetup := False;
+  end;
+end;
+
+// The tick is seen when the page of the tasks opens.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectTasks then
+    KeepPortable;
+end;
+
 // Portable mode keeps everything in the program folder. It refuses the folder of an installed copy (its saves and settings
 // would seem lost) and one the player cannot write to. The question comes on the tasks page: on the folder page, which
 // stands before it, nobody has chosen portable mode yet. An unattended setup ends here with an exit code other than 0.
@@ -145,7 +181,10 @@ var
   Dir, Problem: String;
 begin
   Result := True;
-  if (CurPageID <> wpSelectTasks) or not WizardIsTaskSelected('portable') then
+  if CurPageID <> wpSelectTasks then
+    Exit;
+  KeepPortable;  // once more: the tick may have been taken away
+  if not WizardIsTaskSelected('portable') then
     Exit;
   Dir := WizardDirValue;
   Problem := '';

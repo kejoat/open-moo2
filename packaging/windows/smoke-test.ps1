@@ -6,8 +6,9 @@
 
 .DESCRIPTION
     It really installs and removes OpenMOO2, also for all users, so it refuses to run anywhere but on a machine that GitHub
-    provides for one run. Everything is unattended: install, update over an installed copy, portable mode in folders
-    it must refuse, uninstall, portable mode in a folder of its own. The first thing that is wrong ends it with an error.
+    provides for one run. Everything is unattended: install, a first start, update over an installed copy, portable mode in
+    folders it must refuse and in one of its own beside the installed copy, uninstall. The first thing that is wrong ends it
+    with an error. <PackageDir>\contents.txt (packaging\contents.py) says what the installed folder must hold.
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$PackageDir)
@@ -45,16 +46,28 @@ function Assert-PortableRefused([string]$what, [string]$folder, [string[]]$optio
     Write-Host "ok: $what (exit code $code)"
 }
 
+# Runs a check of the folder packaging; it names what is wrong itself.
+function Invoke-Check([string]$what, [string]$script, [string[]]$options) {
+    & python -I (Join-Path $PSScriptRoot "..\$script") @options
+    if ($LASTEXITCODE -ne 0) { throw "${what}: see above" }
+    Write-Host "ok: $what"
+}
+
+# The program a shortcut on the desktop starts.
+function Get-DesktopTarget([string]$name) {
+    $file = Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"
+    if (-not (Test-Path $file)) { throw "no shortcut on the desktop: $name" }
+    return (New-Object -ComObject WScript.Shell).CreateShortcut($file).TargetPath
+}
+
 # ---- install
 $dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2'
 $exe = Join-Path $dir 'openmoo2.exe'
-Install-Package 'installed for one user' @('/CURRENTUSER', "/DIR=`"$dir`"")
+Install-Package 'installed for one user' @('/CURRENTUSER', '/TASKS=desktopicon', "/DIR=`"$dir`"")
 $line = (& $exe --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $line -notlike "OpenMOO2 $version*") { throw "the installed program says '$line', expected version $version" }
-foreach ($f in 'docs\THIRD_PARTY_NOTICES.md', 'docs\LICENSE', 'docs\licenses\sdl3.txt', 'docs\licenses\inno-setup.txt',
-    'data\rules\classic-1.31\galaxy.rules', 'msvcp140.dll', 'vcruntime140.dll', 'OpenAL32.dll', 'docs\licenses\openmoo2-openal.txt') {
-    if (-not (Test-Path (Join-Path $dir $f))) { throw "missing in the install: $f" }
-}
+$list = Join-Path $PackageDir 'contents.txt'
+Invoke-Check 'every file is installed' 'contents.py' @('package', $dir, '--list', $list)
 # Both programs tell Windows that they can use long paths (#2094).
 foreach ($f in 'openmoo2.exe', 'openmoo2-tool.exe') {
     $bytes = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes((Join-Path $dir $f)))
@@ -63,6 +76,9 @@ foreach ($f in 'openmoo2.exe', 'openmoo2-tool.exe') {
 # A headless run without game data must not open the import screen and must end with 0.
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
+# A first start without game data on an invisible screen: settings file, log, import screen (#2533).
+Invoke-Check 'a first start in English' 'first_start.py' @('--', $exe)
+Invoke-Check 'a first start in German' 'first_start.py' @('--german', '--', $exe)
 
 # Without the sound library (a player may exchange or remove it) the program starts all the same.
 $library = Join-Path $dir 'OpenAL32.dll'
@@ -92,7 +108,7 @@ $oldText = Join-Path $dir 'data\campaigns\tutorial\text\fr.json'
 Copy-Item (Join-Path $dir 'data\campaigns\tutorial\text\en.json') $oldText
 Install-Package 'update without naming the folder' @('/CURRENTUSER')
 foreach ($old in $oldRules, $oldText) { if (Test-Path $old) { throw "the update left a file of the older version: $old" } }
-if (-not (Test-Path (Join-Path $dir 'data\campaigns\tutorial\text\en.json'))) { throw 'the update removed the tutorial' }
+Invoke-Check 'every file is there after the update' 'contents.py' @('package', $dir, '--list', $list)
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start after the update failed: $LASTEXITCODE" }
 
@@ -102,26 +118,40 @@ $programFiles = Join-Path $env:ProgramFiles 'OpenMOO2-portable'
 Assert-PortableRefused 'portable mode in Program Files, one user' $programFiles @('/CURRENTUSER', "/DIR=`"$programFiles`"")
 Assert-PortableRefused 'portable mode in Program Files, all users' $programFiles @('/ALLUSERS', "/DIR=`"$programFiles`"")
 
+# ---- portable mode in a folder of its own, and an update of it; the installed copy keeps its icons and its uninstaller (#2529)
+$portable = Join-Path $env:RUNNER_TEMP 'OpenMOO2-portable'
+Install-Package 'portable copy' @('/CURRENTUSER', '/TASKS="portable,desktopicon"', "/DIR=`"$portable`"")
+function Assert-Portable([string]$what) {
+    if (-not (Test-Path (Join-Path $portable 'portable.txt'))) { throw "${what}: portable.txt missing" }
+    if (Test-Path (Join-Path $portable 'unins000.exe')) { throw "${what}: a portable copy must have no uninstaller" }
+    foreach ($name in 'OpenMOO2', 'OpenMOO2 Classic') {
+        $target = Get-DesktopTarget $name
+        if ($target -ne $exe) { throw "${what}: the icon '$name' of the installed copy now starts $target" }
+        $target = Get-DesktopTarget "$name (portable)"
+        if ($target -ne (Join-Path $portable 'openmoo2.exe')) { throw "${what}: the icon '$name (portable)' starts $target" }
+    }
+    Write-Host "ok: $what"
+}
+Assert-Portable 'portable copy beside an installed one'
+Invoke-Check 'every file is in the portable copy' 'contents.py' @('package', $portable, '--list', $list)
+# Nothing is imported yet, so this command fails and names the folder in which it looked.
+$answer = (& (Join-Path $portable 'openmoo2-tool.exe') import verify 2>&1 | Out-String) -replace '\s+', ' '
+$data = Join-Path $portable 'userdata\data'
+if (-not $answer.Contains($data)) { throw "a portable copy must look for the game in $data, but says: $answer" }
+$save = Join-Path $portable 'userdata\saves\mine.txt'
+New-Item -ItemType File -Force $save | Out-Null
+# Without a word about portable mode: the folder says it.
+Install-Package 'update of the portable copy' @('/CURRENTUSER', '/TASKS=', "/DIR=`"$portable`"")
+if (-not (Test-Path $save)) { throw 'the update of a portable copy removed a file of the player' }
+Assert-Portable 'the updated copy is still portable'
+
 # ---- uninstall: the program goes, the player's files stay (the uninstaller's copy may still work after its exit code)
 $code = Invoke-Unattended (Join-Path $dir 'unins000.exe') @()
 if ($code -ne 0) { throw "uninstall failed: $code" }
 for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $exe) { throw 'the uninstaller left the program' }
 if (-not (Test-Path $settings) -or (Get-Content $settings -Raw).Trim() -ne '# of the player') { throw 'the settings of the player are gone' }
-Write-Host 'ok: uninstalled, the settings stayed'
-
-# ---- portable mode in a folder of its own, and an update of it
-$dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2-portable'
-Install-Package 'portable copy' @('/CURRENTUSER', '/TASKS=portable', "/DIR=`"$dir`"")
-if (-not (Test-Path (Join-Path $dir 'portable.txt'))) { throw 'portable.txt missing' }
-if (Test-Path (Join-Path $dir 'unins000.exe')) { throw 'a portable install must have no uninstaller' }
-# Nothing is imported yet, so this command fails and names the folder in which it looked.
-$answer = (& (Join-Path $dir 'openmoo2-tool.exe') import verify 2>&1 | Out-String) -replace '\s+', ' '
-$data = Join-Path $dir 'userdata\data'
-if (-not $answer.Contains($data)) { throw "a portable copy must look for the game in $data, but says: $answer" }
-$save = Join-Path $dir 'userdata\saves\mine.txt'
-New-Item -ItemType File -Force $save | Out-Null
-Install-Package 'update of the portable copy' @('/CURRENTUSER', '/TASKS=portable', "/DIR=`"$dir`"")
-if (-not (Test-Path $save)) { throw 'the update of a portable copy removed a file of the player' }
+if (-not (Test-Path (Join-Path $portable 'openmoo2.exe'))) { throw 'the uninstaller of the installed copy took the portable one away' }
+Write-Host 'ok: uninstalled, the settings and the portable copy stayed'
 Write-Host 'ok: every check of the setup passed'
 exit 0

@@ -69,7 +69,7 @@ Output goes to `local/build/<preset>`. Without the scripts: set `VCPKG_ROOT` and
 | `windows-asan` | MSVC | Debug + AddressSanitizer |
 | `linux-gcc-debug` / `linux-gcc-release` | g++ | debug has `_GLIBCXX_ASSERTIONS` |
 | `linux-clang-sanitize` | clang++ | Debug + AddressSanitizer + UndefinedBehaviorSanitizer, `-fno-sanitize-recover`; line tables only as debug information (reports name function, file and line; for a debugger with variables add `-DCMAKE_CXX_FLAGS_DEBUG=-g`), linked with lld where found, one program at a time (the largest link took 9.2 GB before, 6.9 GB now) |
-| `linux-clang-thread` | clang++ | Debug + ThreadSanitizer, by hand for what runs on two threads (`ctest -R "side loop"`, #2408) |
+| `linux-clang-thread` | clang++ | Debug + ThreadSanitizer, by hand for what runs on two threads (`ctest -R "side loop|import flow|stop: |errand|load page|turn"`, #2408, #2536) |
 | `macos-clang-debug` | Apple clang | only for the check whether it compiles ([`ci-runners.md`](ci-runners.md)); warnings are no errors |
 
 Windows and Linux are built for x64 only: the network library refuses libsodium on ARM.
@@ -187,8 +187,14 @@ bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/packa
 
 CI builds both only when started by hand: *Actions > Packages > Run workflow* with `build_packages` ticked (off by default;
 `.github/workflows/package.yml`). The run smoke-tests them (`packaging/windows/smoke-test.ps1`, on a throw-away machine
-only: silent install, version, notices, an update that keeps the player's files, portable mode and the folders it refuses,
-uninstall, a headless start that must not open the import screen) and keeps them as artifacts of the run for a few days.
+only: silent install, version, every file of the list, a first start, an update that keeps the player's files, portable mode beside an
+installed copy and the folders it refuses, uninstall, a headless start that must not open the import screen) and keeps them as artifacts of the run for a few days.
+**What a package must hold** says one list for both (`packaging/contents.py`, #2530, #2531), made from the build itself: the programs, every file
+below `data/`, the readme and notices, and the licence text of every library that vcpkg has built for it. A file that is missing stops the package. The list
+with check numbers lies beside the package as `contents.txt`, and the smoke tests compare the installed or unpacked package with it.
+**A first start** (`packaging/first_start.py`, #2533) runs the program with a window of SDL's invisible driver, without game data and with folders of
+its own: settings file, small log, import screen, a second start that keeps a changed setting. Both also run in every build (`smoke_package_layout`). By
+hand stay: a window on a real screen, the AppImage by double click (FUSE), an account whose name has an umlaut, "all users".
 Both scripts put the symbols of the programs into the folder `symbols` beside the package, and the run keeps them too:
 without the symbols of exactly that build a crash report shows addresses instead of names. For a release they must be
 kept as long as the release; they name folders of the machine that built them.
