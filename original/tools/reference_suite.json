@@ -317,10 +317,12 @@
    "tests": [
     "the clock at the pointer: while a game is read*",
     "pointer sets: whose pointer is shown when*",
-    "pointer sets: no pointer and no movement*"
+    "pointer sets: no pointer and no movement*",
+    "pointer sets: the waiting pointer while a game is read*"
    ],
    "env": {
-    "MOO2_LBX_DIR": "game"
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_BATTLE_SAVE_CASES": "refs:battle-save/cases.txt"
    }
   },
   {

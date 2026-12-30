@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The pointers of the races in the running program (#2426, #2440), with a script and the player's data: whose set is
 // shown when, that Classic never has one, and that no picture or movement changes what a click does.
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -9,11 +10,13 @@
 #include <iterator>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../made_up_png.hpp"
 #include "../new_game_input.hpp"
 #include "../test_tmp.hpp"
+#include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/own_pointers.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -66,27 +69,17 @@ public:
         fs::create_directories(folder / "saves");
         fs::create_directories(folder / "pictures" / "pointers");
         REQUIRE(save::write_original_save_file(folder / "saves" / "SAVE10.GAM", game_).has_value());
-        const std::vector<std::uint8_t> own = test::square_png(32, {250, 0, 250, 255});
-        std::ofstream(folder / "pictures" / "pointers" / "normal.png", std::ios::binary)
-            .write(reinterpret_cast<const char*>(own.data()), static_cast<std::streamsize>(own.size()));
+        put_own_pointer(folder);
         std::ofstream(folder / "script.txt", std::ios::binary) << "at 140 move 300 90\n"
                                                                   "at 200 key c\n"
                                                                   "at 250 move 300 200\n"
                                                                   "at 300 key c\n"
                                                                   "at 325 click 300 200\n"
                                                                   "at 400 key escape\n";
-        app::Options o;
-        o.headless = true;
-        o.mute = true;
-        o.skip_intro = true;
-        o.window_size = {640, 480};
+        app::Options o = options(folder);
         o.presentation = run.classic ? app::Presentation::classic : app::Presentation::modern;
         o.pointer = run.pointer;
         o.snap_pointer = run.with_pointer;
-        o.data_dir = data_;
-        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
-        o.save_dir = content::to_utf8(folder / "saves");
-        o.input_script = content::to_utf8(folder / "script.txt");
         std::vector<fs::path> files;
         for (const std::int64_t tick : {148, 262, 326, 332, 412}) {
             files.push_back(folder / (std::to_string(tick) + ".png"));
@@ -102,7 +95,44 @@ public:
         return out;
     }
 
+    // Loads the saved game `file`, saves it on the map and loads it again as `script` says. How often the clock has
+    // come at the pointer, and its last picture.
+    std::pair<std::int64_t, int> read_again(const std::string& name, app::PointerStyle pointer, const fs::path& file,
+                                            const std::string& script) {
+        const fs::path folder = root_ / name;
+        fs::create_directories(folder / "saves");
+        fs::create_directories(folder / "pictures" / "pointers");
+        put_own_pointer(folder);
+        fs::copy_file(file, folder / "saves" / file.filename());
+        std::ofstream(folder / "script.txt", std::ios::binary) << script;
+        app::Options o = options(folder);
+        o.pointer = pointer;
+        o.load = content::to_utf8(folder / "saves" / file.filename());
+        REQUIRE(app::run(o) == 0);
+        return {app::clocks_shown(), app::clock_picture()};
+    }
+
 private:
+    // One picture of the player's own, for the normal pointer.
+    static void put_own_pointer(const fs::path& folder) {
+        const std::vector<std::uint8_t> own = test::square_png(32, {250, 0, 250, 255});
+        std::ofstream(folder / "pictures" / "pointers" / "normal.png", std::ios::binary)
+            .write(reinterpret_cast<const char*>(own.data()), static_cast<std::streamsize>(own.size()));
+    }
+    // A silent run with folders of its own.
+    [[nodiscard]] app::Options options(const fs::path& folder) const {
+        app::Options o;
+        o.headless = true;
+        o.mute = true;
+        o.skip_intro = true;
+        o.window_size = {640, 480};
+        o.data_dir = data_;
+        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        o.save_dir = content::to_utf8(folder / "saves");
+        o.input_script = content::to_utf8(folder / "script.txt");
+        return o;
+    }
+
     std::string data_;
     save::SaveFile game_{};
     fs::path root_ = test::unique_root("pointer-sets", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
@@ -158,4 +188,36 @@ TEST_CASE("pointer sets: no pointer and no movement changes what a click does (#
         INFO(name);
         CHECK(runs.play({.name = name, .pointer = style, .with_pointer = false}) == system);
     }
+}
+
+// As with the original's pointers (pointer_clock_data_test.cpp), and in a battle with the numbers of a battle: there 7
+// to 10 are the ways of a ship, which a set without a waiting pointer of its own would show.
+TEST_CASE("pointer sets: the waiting pointer while a game is read, also out of a battle (#2426, needs MOO2_LBX_DIR)",
+          "[app][pointer][input-script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    // A turn with a battle by hand.
+    const auto all = test::read_cases(content::from_utf8(cases));
+    const auto found = std::ranges::find_if(
+        all, [](const test::Case& c) { return c.save.filename() == fs::path{"f3503-on-real-101pc-2.GAM"}; });
+    REQUIRE(found != all.end());
+    Runs runs(dir);
+    const std::string start = "at 10 key escape\nat 12 move 300 200\nat 40 key f5\n";
+    const std::string on_map = start + "at 70 key f9\nat 109 move 310 210\nat 110 key y\nat 200 move 5 5\n";
+    const std::string at_rest = start + "at 70 key f9\nat 110 key y\nat 200 move 5 5\n";
+    const std::string in_battle = start +
+                                  "at 70 key t\nat 310 key enter\nat 510 key enter\nat 710 key enter\n"
+                                  "at 910 key enter\nat 1140 move 300 200\nat 1150 key f9\nat 1199 move 310 210\n"
+                                  "at 1200 key y\nat 1260 move 5 5\n";
+    const auto race = race_style(kPlayed);
+    const auto own = app::PointerStyle::own_files;
+    CHECK(runs.read_again("race-map", race, found->save, on_map) == std::pair<std::int64_t, int>{1, 7});
+    CHECK(runs.read_again("race-rest", race, found->save, at_rest) == std::pair<std::int64_t, int>{0, 0});
+    CHECK(runs.read_again("race-battle", race, found->save, in_battle) == std::pair<std::int64_t, int>{1, 15});
+    CHECK(runs.read_again("own-battle", own, found->save, in_battle) == std::pair<std::int64_t, int>{1, 15});
+    CHECK(runs.read_again("system-battle", app::PointerStyle::system, found->save, in_battle) ==
+          std::pair<std::int64_t, int>{0, 0});
 }
