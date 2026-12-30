@@ -842,7 +842,10 @@ TEST_CASE("film and box: the click that ends the film leaves the box open", "[ui
         }
         mouse_part(stack, Type::mouse_up, {300, 200});
         const bool open = stack.size() == 2;
-        if (open) {  // the next click is the box's own
+        if (open) {  // the next click is the box's own, once that stands
+            for (int t = 0; t < 20; ++t) {
+                stack.tick();
+            }
             mouse_part(stack, Type::mouse_down, {300, 200});
             CHECK((stack.size() == 2) == (classic || !chain));  // the Remake's chain hears the press
             mouse_part(stack, Type::mouse_up, {300, 200});

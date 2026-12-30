@@ -1176,6 +1176,7 @@ TEST_CASE("ship design screen: Escape with a component line held leaves the edit
     stack.handle(escape);
     REQUIRE((s.part_box() != nullptr) == original);   // Classic: the key waits for the release (#2473)
     mouse(ui::InputEvent::Type::mouse_up, 495, 455);  // CANCEL; in Classic the click closes the box, the key the editor
+    stack.tick();
     CHECK(stack.size() == (original ? 1U : 2U));
 }
 
