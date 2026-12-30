@@ -133,7 +133,7 @@ const std::vector<std::string>& hard_words() {
                                                  "'",
                                                  "\"",
                                                  "\"\"",
-                                                 ";,\t"};
+                                                 ";,;"};  // no tab: the game takes none in a text
     return kWords;
 }
 
@@ -345,15 +345,21 @@ TEST_CASE("text table: a line that may not be is left out and told, the others a
     const TextTable all = b.table();
     const auto star = std::ranges::find_if(all.rows, [](const TextRow& r) { return limit_of(r).star; });
     REQUIRE(star != all.rows.end());
-    const std::string first = all.rows[0].key, second = all.rows[1].key, third = all.rows[2].key;
-    REQUIRE((star->key != first && star->key != second && star->key != third));
+    std::vector<const TextRow*> others;  // three texts that are no names of stars
+    for (const TextRow& r : all.rows) {
+        if (!limit_of(r).star) {
+            others.push_back(&r);
+        }
+    }
+    REQUIRE(others.size() >= 3);
+    const std::string first = others[0]->key, second = others[1]->key, third = others[2]->key;
 
-    std::string file = "key,where,en,de,fr\r\n";                          // 1: fr is no language of ours
-    file += first + ",x,\"" + all.rows[0].words + "\",Der Name,Nom\r\n";  // 2
-    file += "no.such.text,,,Hallo,\r\n";                                  // 3
-    file += second + ",,other words than ours,\"Zwei\r\nZeilen\",\r\n";   // 4 and 5, with another original
-    file += first + ",,,Noch einmal,\r\n";                                // 6
-    file += star->key + ",,,Ein viel zu langer Name,\r\n";                // 7
+    std::string file = "key,where,en,de,fr\r\n";                         // 1: fr is no language of ours
+    file += first + ",x,\"" + others[0]->words + "\",Der Name,Nom\r\n";  // 2
+    file += "no.such.text,,,Hallo,\r\n";                                 // 3
+    file += second + ",,other words than ours,\"Zwei\r\nZeilen\",\r\n";  // 4 and 5, with another original
+    file += first + ",,,Noch einmal,\r\n";                               // 6
+    file += star->key + ",,,Ein viel zu langer Name,\r\n";               // 7
     file += third + ",,,\"" + std::string(campaign::kMaxTextLength + 1, 'a') + "\",\r\n";  // 8
     file += "\r\n";                                                                        // 9
     file += "text/en.json,,,x,\r\n";                                                       // 10
