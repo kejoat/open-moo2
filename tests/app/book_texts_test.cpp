@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/render/text.hpp"
@@ -42,10 +43,10 @@ const app::OwnTextGame kPlain{.name = [](int app) { return std::format("<{}>", a
 
 TEST_CASE("book texts: every sentence is in both languages, without a number of the rules (#2470)", "[app][book]") {
     REQUIRE(app::own_sentences().size() > 400);
-    std::set<std::string_view> seen;
+    std::set<std::pair<std::string_view, std::string_view>> seen;  // the English may repeat: er, sie, es
     for (const app::OwnSentence& s : app::own_sentences()) {
         CAPTURE(s.english);
-        CHECK(seen.insert(s.english).second);
+        CHECK(seen.emplace(s.english, s.german).second);
         std::string english;
         std::string german;
         const auto names = named(s.english, english);
