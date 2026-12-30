@@ -35,6 +35,7 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
@@ -151,7 +152,7 @@ public:
                 session_.clock.count();  // as the original at its automatic save
             }
             lay_clock();
-            thread_ = std::thread([this] { run(); });
+            thread_ = CoveredThread([this] { run(); });
         }
         std::unique_lock lock(m_);
         if (answered_ && waiting()) {
@@ -298,7 +299,6 @@ private:
 
     // The turn thread: every hook of the turn asks the screen thread and waits.
     void run() {
-        const crash::ThreadCover cover;
         crash::test_crash_here("turn");
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
@@ -700,7 +700,7 @@ private:
     std::string given_up_;                // why the turn cannot go on
     bool paused_ = false;                 // the player was asked something
     std::shared_ptr<TurnRecord> kept_{};  // see kept()
-    std::thread thread_;                  // last: starts after every other member exists
+    CoveredThread thread_;                // last: starts after every other member exists
 };
 
 // What a turn that fails gives back.

@@ -10,6 +10,8 @@ Checks, for every module under src/:
   * OpenAL Soft (`#include <AL/...>`) only in src/platform, and nobody links it: it is a file the player can exchange (#1878);
   * GameNetworkingSockets and libsodium (`#include <steam/...>`, `<sodium.h>`, their CMake targets) only in src/net,
     tests/net and tests/fuzz: everybody else talks to the interfaces of net/connection.hpp (S52, #2483);
+  * threads are started in core/covered_thread.hpp alone, which gives each the cover for crash reports (#2612), and by
+    run_on_stack;
   * the box of a failed start (`show_error_box`) is opened by main() of the game alone, never by a test (#1093).
 Run: python3 -I scripts/ci/check_layers.py [--verbose]. Exit code 1 lists every violation.
 """
@@ -36,6 +38,21 @@ AL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]AL/")
 AL_LINK_RE = re.compile(r"\bOpenAL::|find_package\(\s*OpenAL", re.I)
 NET_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"](steam/|sodium[./])")
 NET_LINK_RE = re.compile(r"\bGameNetworkingSockets\b|\bunofficial-sodium\b")
+
+# Every way to start a thread. `std::thread::id` and the like start none.
+THREAD_RE = re.compile(r"\bstd::j?thread\b(?!\s*::)|\bstd::async\b")
+SYSTEM_THREAD_RE = re.compile(r"\b(?:_beginthread(?:ex)?|pthread_create|CreateThread|SDL_CreateThread\w*)\b")
+THREAD_FILE = "src/core/include/openmoo2/core/covered_thread.hpp"  # with the cover for crash reports
+SYSTEM_THREAD_FILE = "src/core/src/run_on_stack.cpp"  # likewise, on a stack of a stated size
+COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+
+
+def threads(text: str, rel: str) -> list[int]:
+    """The lines that start a thread, or name the type for it, in a file that may not."""
+    code = COMMENT_RE.sub(lambda m: "\n" * m[0].count("\n"), text)
+    found = [] if rel == THREAD_FILE else [m.start() for m in THREAD_RE.finditer(code)]
+    found += [] if rel == SYSTEM_THREAD_FILE else [m.start() for m in SYSTEM_THREAD_RE.finditer(code)]
+    return sorted({code.count("\n", 0, at) + 1 for at in found})
 
 
 def check(root: Path) -> list[str]:
@@ -70,6 +87,8 @@ def check(root: Path) -> list[str]:
                     problems.append(f"{rel}: only net may include the libraries of network play (#2483)")
                 if BOX_RE.search(text) and rel not in BOX_FILES:
                     problems.append(f"{rel}: only src/app/main.cpp may open a box of the system")
+                problems += [f"{rel}:{line}: threads are started by CoveredThread or covered_async alone "
+                             "(openmoo2/core/covered_thread.hpp), which bring the cover for crash reports" for line in threads(text, rel)]
             else:
                 continue
             for other, verb in deps:
