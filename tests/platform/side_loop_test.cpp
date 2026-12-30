@@ -22,10 +22,10 @@ struct MadeUp {
     SideLoop side;
     std::vector<int> place = std::vector<int>(5000, 0);
     std::vector<int> texture;
-    std::vector<int> seen;  // the number of each picture that was shown
-    int halves = 0;         // pictures of two numbers
-    int again = 0;          // the last one once more
-    int slices = 1;         // so many rounds until a picture is taken
+    std::vector<int> seen;       // the number of each picture that was shown
+    int halves = 0;              // pictures of two numbers
+    std::atomic<int> again = 0;  // the last one once more
+    int slices = 1;              // so many rounds until a picture is taken
     int left = 0;
     std::function<void()> look = [] {};
     std::function<void()> shows = [] {};
@@ -109,13 +109,16 @@ TEST_CASE("side loop: the last picture is shown on while the loop works", "[plat
         [&] {
             w.give(1);
             w.side.await_picture();
-            std::atomic<int> before = 0;
-            w.side.call([&] { before = w.again; });
-            std::this_thread::sleep_for(300ms);  // a turn is worked out
-            w.side.call([&] { during = w.again - before; });
+            // A turn is worked out until the window has shown it often enough; asking the window for it would wake it.
+            const int before = w.again;
+            const auto limit = std::chrono::steady_clock::now() + 60s;
+            while (w.again - before <= 5 && std::chrono::steady_clock::now() < limit) {
+                std::this_thread::sleep_for(1ms);
+            }
+            during = w.again - before;
         },
         w.window()));
-    CHECK(during > 5);  // about 300 where nothing else runs
+    CHECK(during > 5);
     CHECK(w.seen == std::vector{1});
 }
 
