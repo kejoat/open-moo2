@@ -8,8 +8,8 @@ Checks, for every module under src/:
     configure step for a link violation);
   * SDL3 (`#include <SDL3/...>`, `SDL3::` in CMake) only in src/platform and in tests/platform;
   * OpenAL Soft (`#include <AL/...>`) only in src/platform, and nobody links it: it is a file the player can exchange (#1878);
-  * GameNetworkingSockets and libsodium (`#include <steam/...>`, `<sodium.h>`, their CMake targets) only in src/net and
-    tests/net: everybody else talks to the interfaces of net/connection.hpp (S52, #2483);
+  * GameNetworkingSockets and libsodium (`#include <steam/...>`, `<sodium.h>`, their CMake targets) only in src/net,
+    tests/net and tests/fuzz: everybody else talks to the interfaces of net/connection.hpp (S52, #2483);
   * the box of a failed start (`show_error_box`) is opened by main() of the game alone, never by a test (#1093).
 Run: python3 -I scripts/ci/check_layers.py [--verbose]. Exit code 1 lists every violation.
 """

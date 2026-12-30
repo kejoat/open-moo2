@@ -156,10 +156,11 @@ try {
         $configureArgs = @('--preset', $Preset, '-B', $dir)
         if (-not $env:CI) {
             # Own vcpkg buildtrees/packages per build folder (the shared ones hold a lock that serialises parallel
-            # configures) at a short path (port builds can exceed MAX_PATH); finished ports come from the binary cache.
+            # configures) at a short path (port builds can exceed MAX_PATH); finished ports come from the binary cache,
+            # and what a library needed while it was built goes at once.
             $sha = [Security.Cryptography.SHA256]::Create()
             $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($dir.ToLowerInvariant()))[0..3] | ForEach-Object { $_.ToString('x2') })
-            $configureArgs += "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$Local\vt\$hash;--x-packages-root=$Local\vp\$hash"
+            $configureArgs += "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$Local\vt\$hash;--x-packages-root=$Local\vp\$hash;--clean-buildtrees-after-build;--clean-packages-after-build"
         }
         Invoke-Step cmake $configureArgs
     }

@@ -123,6 +123,12 @@ if(Python3_FOUND)
              COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/ci/check_mode_questions.py")
     # The C++ field tables of the save layer are generated from the Python reference tool; they must be current.
     add_test(NAME save_field_tables COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/gen_save_fields.py" --check)
+    if(UNIX AND NOT APPLE)  # opens ports: not on Windows, where the firewall could ask with a window
+        # A stranger sends nonsense to the port of the host while a guest talks to him (a hidden test, #2483).
+        add_test(NAME network_stranger COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/net/nonsense.py"
+                 --test "$<TARGET_FILE:openmoo2_tests>")
+        set_tests_properties(network_stranger PROPERTIES TIMEOUT 120)
+    endif()
     if(WIN32)  # scripts for Windows PowerShell: the Python job of CI runs on Linux and skips these (#1549)
         add_test(NAME build_script COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
                  -s "${PROJECT_SOURCE_DIR}/scripts/ci" -p test_packaging.py -k BuildScriptTest)

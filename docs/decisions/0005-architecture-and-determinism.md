@@ -25,7 +25,7 @@ seeded from the clock at a new game.
 
 - **Layers** (names as in a4): `core` < `formats` < `sim`, `package` (#158: files of strangers) < `content`, `save`, `campaign` (#620), `mods`, `scripting` < `editor` (#1498), `render`, `ui`,
   `audio` < `app`, `cli`, `viewer`; `platform` alone talks to SDL3 and OpenAL Soft; `net` (messages of a network game, #1971) below
-  `app`. Lower layers never
+  `app`, and it alone talks to GameNetworkingSockets and libsodium (#2483). Lower layers never
   link higher ones (checked in CI).
   Implementation note (#61, 2026-12-13): `ui` draws into `render`'s canvas, so in the checked layer table it sits one
   step above `render`, beside `platform` (as `ui` uses `render` in a4); see
