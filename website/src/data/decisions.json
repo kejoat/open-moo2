@@ -2,20 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q159",
-			"when": "later",
-			"issue": 2633,
-			"title": "Message log: shall a battle you fight by hand get a line, too?",
-			"asked": "2026-12-30",
-			"about": "The log of the Remake (key M) writes a line for each battle that is worked out at once: \"Battle at X: A against B; the attacker won. Ships lost: 2 and 5.\" A battle you fight yourself gets no such line. If you look later what happened in a turn, that battle is missing. It is not urgent.",
-			"options": [
-				{ "key": "A", "name": "Yes, the same line", "means": "Every battle stands in the log, whoever fought it. With several people, those who took part see it." },
-				{ "key": "B", "name": "No, leave it", "means": "The log tells only what you did not see yourself, as today." }
-			],
-			"recommend": "A",
-			"why": "The log is then complete, and it is a small change."
-		},
-		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
@@ -36,6 +22,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S202", "issue": 2633, "date": "2026-12-30", "title": "A battle fought by hand gets a line in the message log, too", "decision": "Yes, the same line as for a battle that is worked out at once.", "effect": "Remake only, one line for each person who took part (#2633)." },
 		{ "id": "S201", "issue": 2525, "date": "2026-12-30", "title": "A leader stays on the ship when both come along into the next map; the author decides what comes", "decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.", "effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one." },
 		{ "id": "S200", "issue": 2506, "date": "2026-12-30", "title": "While a turn is calculated: a subtle line under GAME", "decision": "The line stands at the top, centred under GAME.", "effect": "Remake only: the box goes away, the pointer becomes the clock, and the line appears when a turn takes longer than half a second." },
 		{ "id": "S199", "issue": 2498, "date": "2026-12-30", "title": "The switch \"Epilepsy friendly\": shield and burning web a little weaker and slower", "decision": "With the switch on, the shield of a planet under fire and the burning web are dimmed a little, less than in the proposal, and their animation runs more slowly, so that nothing flickers. They do not stand still.", "effect": "Remake only, off at first; with the switch off nothing changes. The strength is chosen so that it stays under the guideline's limit. The game menu that is closed and opened again quickly was not commented on; the proposal for it is built with the same switch." },
