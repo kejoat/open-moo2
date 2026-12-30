@@ -3,6 +3,7 @@
 // The picture of the list of mistakes and gaps (editor_check.hpp): rows with a lamp, the station and the sentence in
 // the reading font, inside the frame of the main screen.
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "editor_check_places.hpp"

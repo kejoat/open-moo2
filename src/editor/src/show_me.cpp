@@ -84,7 +84,8 @@ Target in_map(const Document& document, const ChartStation& s, bool guided, cons
         return {.where = Where::rule, .at = {at.begin() + kNode, at.end()}};
     }
     if (member == "places") {
-        const JsonValue* place = document.find({at.begin(), at.begin() + std::min(at.size(), kNode + 2)});
+        const JsonValue* place =
+            document.find({at.begin(), at.begin() + static_cast<std::ptrdiff_t>(std::min(at.size(), kNode + 2))});
         const JsonValue* map = document.find({at.begin(), at.begin() + kNode});
         if (const std::string id = place != nullptr ? text_in(*place, "id") : std::string{}; !id.empty()) {
             for (const JsonMember& list : map->members) {
