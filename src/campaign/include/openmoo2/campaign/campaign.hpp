@@ -37,7 +37,7 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxDesigns = 40, kMaxGroups = 64, kMaxSteps = 100, kFewestForkOptions = 2,
                              kMostForkOptions = 6, kMaxScenes = 200, kMaxTalk = 40, kMaxAnswers = 6;
 inline constexpr std::size_t kMaxAnswerEffects = 2000;           // of all answers that one map shows
-inline constexpr std::size_t kMaxAllAnswerEffects = 50'000;      // of all maps together, each counts what it shows
+inline constexpr std::size_t kMaxAllAnswerEffects = 50'000;      // of all maps and sequences, each counts what it shows
 inline constexpr std::size_t kMaxAllAnswerConditions = 100'000;  // the same for the conditions of answers
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
@@ -294,6 +294,7 @@ struct Fork {
     std::string text{};  // text key, may be empty
     std::vector<ForkOption> options{};
 };
+// What a new kind costs belongs into the table of design section 13, and into scenes_of().
 enum class StationKind : std::uint8_t { map, ending, sequence, fork };
 struct Station {
     std::string id{};
@@ -421,8 +422,8 @@ struct TooManyEffects {
     std::optional<std::size_t> together{};  // the first station with which all have more than kMaxAllAnswerEffects
 };
 [[nodiscard]] TooManyEffects fill_answer_effects(Campaign& campaign);
-// The conditions of all answers, each group and each of its parts; an answer counts for every map that shows its scene.
-// They are looked through once for each of these maps.
+// The conditions of all answers, each group and each of its parts; an answer counts for every map and every sequence
+// that shows its scene. They are looked through once for each of these stations.
 struct AnswerConditions {
     std::size_t together = 0;
     std::optional<std::size_t> over{};  // the first station with which there are more than kMaxAllAnswerConditions

@@ -670,6 +670,9 @@ private:
                          true);
                 }
             } else if (given.contains(result)) {
+                if (!room_for(problems_, true)) {
+                    continue;  // a map can have thousands of results, and each sentence is made of new
+                }
                 // On the race alone it was never a mistake: older campaigns stay playable.
                 tell(s.line,
                      std::format("for {} no link is sure to lead on after the result \"{}\": the map would start again",

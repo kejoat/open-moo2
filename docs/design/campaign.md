@@ -420,11 +420,23 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | The script | 64 KiB, one file |
 | Stations, variables, links per station | 200, 256, 16 |
 | Goals, failures, events, places per map | 12, 12, 200, 64 |
-| Conditions | 4 levels, 16 per group, 1000 per map; of all answers 100000 for all maps together, where a scene counts for every map that shows it (#2519) |
-| Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged; of all answers 2000 for one map and 50000 for all maps together, where a scene counts for every map that shows it (#2356) |
+| Conditions | 4 levels, 16 per group, 1000 per map; of all answers 100000 for all maps and sequences together, where a scene counts for each of them that shows it (#2553) |
+| Effects | 64 per event, 256 per evaluation, then the rest is dropped and logged; of all answers 2000 for one map and 50000 for all maps and sequences together, where a scene counts for each of them that shows it (#2356, #2553) |
 | PNG | 1920 x 1080, 8 bit, checked at the header |
 | Sound | WAV 16 bit, at most 48 kHz stereo, 10 minutes |
 | Video | 1920 x 1080, 30 pictures per second, 15 minutes |
+
+**What each kind of station costs.** What stands in the file once costs once, and the size of the file limits it. Scenes are shared: a small file can show the same ones at 200 stations, and the checks look through them for each. So every kind of
+station has a line here; a new kind gets one, and `scenes_of()` names all kinds without a default, so gcc and clang refuse to build until it stands there.
+
+| Kind | Scenes it can show | Effects of their answers | Conditions of their answers | Names in their texts | Only its own |
+|---|---|---|---|---|---|
+| map | that before its briefing, those its start, its goals and its events show, and all a talk goes on with | 2000 for the map, and they count for the 50000 | count for the 100000 | as many as a map can know, 79 for a scene | goals, failures, events, briefing, guide |
+| sequence | those of its steps, and all a talk goes on with | count for the 50000 | count for the 100000 | the same 79 | steps, `then` |
+| choice | none | none | none | none | 2 to 6 options with `needs` and `then` |
+| ending | none | none | none | none | up to 30 pages |
+
+Not counted: the lines of a talk, 56000 at most by the limits above (280 for a scene). Each is only asked who speaks, a few times for each station. The texts of a script belong to no station: their names are asked once against what any station knows (#2552).
 
 - **Nothing is unpacked** to the disk; files are read from the archive in memory, each up to its limit. (The zip reader
   in `formats` exists; its limits are those of the official patches and become parameters.)
