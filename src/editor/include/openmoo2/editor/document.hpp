@@ -84,7 +84,8 @@ public:
     [[nodiscard]] std::string file_text(std::string_view name) const;
     [[nodiscard]] campaign::PackageFiles files() const;
     // What the game says about files(), in its order; at most campaign::kMaxProblems mistakes, as many warnings, and as
-    // many texts that are not translated. `untold` gets how many mistakes and other warnings there are beyond that.
+    // many texts that are not translated and stations nobody comes to. `untold` gets how many mistakes and other
+    // warnings there are beyond that.
     [[nodiscard]] std::vector<Finding> check(std::size_t* untold = nullptr) const;
 
     // ---- changing ----

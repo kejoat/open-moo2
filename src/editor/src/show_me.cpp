@@ -9,6 +9,7 @@
 
 #include "json_parts.hpp"
 #include "openmoo2/editor/plan.hpp"
+#include "own_text.hpp"
 
 namespace openmoo2::editor {
 
@@ -126,6 +127,9 @@ Target in_station(const Document& document, const ChartStation& s, bool guided, 
     if (member == "title") {
         return {.where = Where::title};
     }
+    if (at.size() == kNode + 1 && (member == "options" || member == "steps" || member == "epilogue")) {
+        return {.where = Where::station};
+    }
     switch (s.kind) {
         case StationKind::map:
             return in_map(document, s, guided, at);
@@ -177,7 +181,10 @@ Target target_of(const Document& document, const Chart& chart, const Guided& gui
         return {.where = Where::way, .station = point.way->station, .number = point.way->way};
     }
     Target out;
-    if (word_at(point.where, 0) == kMain) {
+    // The words of another language are wrong: the field of the main one is right, and its text would be changed.
+    const bool other =
+        point.line != 0 && !point.file.empty() && point.file != kMain && point.file != words_file_of(document);
+    if (!other && word_at(point.where, 0) == kMain) {
         out = in_campaign(document, chart, guided, point.where);
     } else if (point.where.empty() && point.file.empty() && chart.find(point.station) != nullptr) {
         out.where = Where::station;

@@ -269,8 +269,13 @@ bool Work::look_at_next_map() {
 // The guide's own checks know a repair, so they go first; what the game itself refuses stops the start in any case.
 void Work::judge() {
     const std::vector<Finding> found = document_.check(&untold_);
-    more_behind_ = std::ranges::any_of(
-        found, [](const Finding& f) { return !f.problem.warning && f.problem.file == parts::kMain; });
+    more_behind_ = std::ranges::any_of(found, [](const Finding& f) {
+        using campaign::Fault;
+        const campaign::Problem& p = f.problem;
+        const bool unread = p.fault == Fault::none || p.fault == Fault::text_too_long ||
+                            p.fault == Fault::file_too_large || p.fault == Fault::language_missing;
+        return !p.warning && (p.file == parts::kMain || (p.file.starts_with("text/") && unread));
+    });
     points_ = points_of(
         document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); },
         naming_ ? std::string_view{map_} : std::string_view{});

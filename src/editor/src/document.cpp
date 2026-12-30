@@ -312,7 +312,8 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
     const campaign::EveryProblem every;
     const std::vector<Problem> problems = judge(now);
     std::vector<Finding> out;
-    std::array<std::size_t, 3> told{};  // mistakes, warnings, texts without a translation
+    // Mistakes, warnings; and two that the editor counts itself: texts without a translation, stations nobody comes to.
+    std::array<std::size_t, 4> told{};
     std::size_t left_out = 0;
     if (untold != nullptr) {
         *untold = 0;
@@ -337,9 +338,12 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
     std::vector<Problem> again = judge(std::move(apart));
     const bool match = std::ranges::equal(problems, again, same_problem);
     for (std::size_t i = 0; i < problems.size(); ++i) {
-        const bool other_language = problems[i].fault == Fault::translation_missing;
-        if (++told[other_language ? 2 : problems[i].warning ? 1 : 0] > campaign::kMaxProblems) {
-            left_out += other_language ? std::size_t{0} : std::size_t{1};
+        const std::size_t kind = problems[i].fault == Fault::translation_missing ? 2
+                                 : problems[i].fault == Fault::never_reached     ? 3
+                                 : problems[i].warning                           ? 1
+                                                                                 : 0;
+        if (++told[kind] > campaign::kMaxProblems) {
+            left_out += kind < 2 ? std::size_t{1} : std::size_t{0};
             continue;
         }
         Finding found{.problem = problems[i]};

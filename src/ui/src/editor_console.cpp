@@ -79,6 +79,9 @@ Places EditorScreen::console_places() const {
     for (std::int32_t i = 0; i < tabs; ++i) {
         out.tabs.push_back({side.x + kEdge + i * (tab_width + 6), side.y + 5, tab_width, kButtonHeight});
     }
+    if (narrow) {
+        out.list_all = {out.tabs.back().x + tab_width + 14, side.y + 5, kListWidth, kButtonHeight};
+    }
     out.saved = {side.x + (wide ? (side.w - kColumnGap) / 2 : side.w) - kEdge, side.y + 5};
 
     // How a field is answered: the question in two lines, below it a number or a name.
