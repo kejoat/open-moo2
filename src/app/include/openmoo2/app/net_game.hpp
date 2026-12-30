@@ -5,7 +5,7 @@
 // listens, the table of the game and the host's end of the lines; at the one of a guest the end of his line and the
 // door. The session holds it (Session::net_game), and the main loop gives it a moment in every round.
 //
-// What carries the packets is a net::Connector. Nothing in the program makes a network game yet; the tests do.
+// What carries the packets is a net::Connector. Only the start options for headless tests make a network game yet.
 #include <functional>
 #include <memory>
 #include <optional>
@@ -56,6 +56,8 @@ using NetClock = std::function<net::Millis()>;
 // The computer that decides.
 class HostedGame final : public NetGame {
 public:
+    static constexpr net::Millis kTurnAgain = 5000;  // a turn out of a save that waits for a file is tried again
+
     // `session` has to outlive it; it goes with Session::net_game at the latest.
     HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock = steady_millis,
                std::function<SeatSecret()> secret = random_secret, NetPatience patience = {});
@@ -90,6 +92,7 @@ private:
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
     std::set<std::uint16_t> shown_{};  // who sat elsewhere when the screen that waits was made
+    net::Millis turn_again_ = 0;
 };
 
 // The computer of a guest.

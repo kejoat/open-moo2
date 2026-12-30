@@ -401,6 +401,9 @@ public:
     }
     // Shows only what the program is working on and takes no input: Classic keeps a key for the window after it.
     [[nodiscard]] virtual bool only_works() const { return false; }
+    // Network play: it goes on by itself when people at other computers have done something. A box over it would stop
+    // them, because only the top screen has a clock, so what the program has to say waits or stands on this screen.
+    [[nodiscard]] virtual bool waits_for_others() const { return false; }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

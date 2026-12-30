@@ -88,6 +88,9 @@ private:
 [[nodiscard]] bool hotseat_game(const Session& session);
 // Whether a person whose empire lives sits at another computer; the session may still name one who has fallen.
 [[nodiscard]] bool person_elsewhere(const Session& session);
+// Whether `empire` is a living person who sits at another computer than this one: here, or at the computer of a guest,
+// where everybody else does.
+[[nodiscard]] bool sits_elsewhere(const Session& session, std::size_t empire);
 // Whether everybody who lives sits at other computers: this one only calculates and shows the console.
 [[nodiscard]] bool all_elsewhere(const Session& session);
 // Whether somebody has to sit down before a map may open, a log get a line or the news be told: several people, one at
@@ -157,6 +160,7 @@ void restore_seat_logs(Session& session);
 
 // What the program has to say about the turn's end waits for the human who sits down next.
 void keep_notices(Session& session, std::vector<std::string> notices);
+[[nodiscard]] std::string console_notice(const Session& session);
 
 // The talk with another human at the same computer (docs/re/hotseat.md "Talks of two humans"): the scene names him in
 // its header, and every order first goes to his side of the table, where he answers. Nothing happens with a computer

@@ -21,9 +21,12 @@
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "net_computers.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/races_screen.hpp"
 
 using namespace net_computers;
 using Kind = app::BattleQuestion::Kind;
@@ -214,5 +217,79 @@ TEST_CASE("network turn with windows: the council of the last person meets at hi
         }
     }
     CHECK(meetings == 1);
+    fs::remove_all(folder);
+}
+
+TEST_CASE("network turn with windows: nobody answers for a person at another computer (#2489, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (data_folder().empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-net-talk");
+    fs::create_directories(folder);
+    Host h(content::from_utf8(save), data_folder(), folder, 1,
+           [](const app::TurnQuestion&) { return std::optional{app::kNoBattleAnswer}; });
+    // The audience with `other` as somebody at this program clicks it.
+    const auto audience = [](app::Session& session, std::uint16_t other) {
+        auto screen = app::open_diplomacy_screen(session);
+        INFO((screen ? std::string{} : screen.error()));
+        REQUIRE(screen.has_value());
+        auto& races = dynamic_cast<ui::RacesScreen&>(**screen);
+        const auto& rows = races.view().rows;
+        const auto row = std::ranges::find_if(rows, [&](const auto& r) { return r.empire == other; });
+        REQUIRE(row != rows.end());
+        ui::InputEvent press;
+        press.type = ui::InputEvent::Type::mouse_down;
+        press.button = ui::MouseButton::left;
+        const auto middle = [](render::Rect r) { return render::Point{r.x + r.w / 2, r.y + r.h / 2}; };
+        press.pos = middle(ui::kRacesButtons[0]);
+        (void)races.handle(press);
+        REQUIRE(races.state().mode == ui::RacesMode::audience);
+        press.pos = middle(ui::races_portrait_rect(static_cast<std::size_t>(row - rows.begin())));
+        ui::Transition next = races.handle(press);
+        REQUIRE(next.next != nullptr);
+        const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(next.next.get());
+        return box != nullptr ? box->text() : std::string{next.next->name()};
+    };
+    REQUIRE(app::take_seat(h.game->session, 0, "talk").has_value());
+    CHECK(audience(h.game->session, 1) == "You cannot talk to a person at another computer yet.");
+    (void)app::finish_seat(h.game->session);
+    app::leave_computer(h.game->session);
+    // And the other way round.
+    REQUIRE(app::sit_down_far(*h.guest).empty());
+    CHECK(audience(*h.guest, 0) == "You cannot talk to a person at another computer yet.");
+    fs::remove_all(folder);
+}
+
+TEST_CASE(
+    "network turn with windows: a new game at the host opens no map of somebody elsewhere (#2489, needs MOO2_LBX_DIR)",
+    "[app][net][hotseat][data]") {
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (data_folder().empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-net-new-game");
+    fs::create_directories(folder);
+    const auto game =
+        test::open(content::from_utf8(save), data_folder(), save::SidecarMode::modern, raw_tables(), folder);
+    app::Session& host = game->session;
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    const auto hosted = std::make_shared<app::HostedGame>(host, line, [&now] { return ++now; });
+    REQUIRE(hosted->open({0, 1}).has_value());
+    host.net_game = hosted;
+    app::Options options;
+    options.data_dir = data_folder();
+    options.seed = 7;
+    sim::NewGameSettings settings;
+    settings.players = 3;
+    const auto screen = app::start_new_game(options, host, settings, app::NewGameChoices{0, "RULER", 0, {}, {}});
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    CHECK((*screen)->name() == "hand-over");
+    CHECK(app::person_elsewhere(host));  // the only person of the new game has his seat at the other computer
+    CHECK_FALSE(app::human_at_computer(host).has_value());
+    host.net_game.reset();
     fs::remove_all(folder);
 }

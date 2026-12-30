@@ -234,11 +234,16 @@ public:
     // Network play: asked in every tick what comes, because it depends on people at other computers. A click then does
     // not close the console.
     void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
+    [[nodiscard]] bool waits_for_others() const override { return watch_ != nullptr; }
+    // What the program has to say meanwhile, in the codes of the fonts, "" = nothing; it stands below the name.
+    void notice(std::function<std::string()> notice) { notice_ = std::move(notice); }
+    [[nodiscard]] std::string noticed() const { return notice_ ? notice_() : std::string{}; }
 
 private:
     MultiplayerArt art_;
     std::function<Transition()> follow_;
     std::function<Transition()> watch_{};
+    std::function<std::string()> notice_{};
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;
@@ -272,6 +277,7 @@ public:
     void set_pulse(int offset) noexcept { pulse_ = offset; }
     void set_hover(std::optional<std::size_t> row) noexcept { hover_ = row; }
     void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }  // as HandOverScreen
+    [[nodiscard]] bool waits_for_others() const override { return watch_ != nullptr; }
     // One place for every human whose turn is open.
     [[nodiscard]] MarkFields mark_fields() const override;
 

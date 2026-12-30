@@ -64,7 +64,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
-| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, seconds left | 1 KiB |
+| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, seconds left, whether the game is over | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
@@ -128,7 +128,7 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 
 **Where the game stands** goes to everybody who sits there as soon as it has changed: the host's program does not have to say it. The **number of the game** is another one after every load, new game or start of the host's program: the guest then forgets the windows and the question of the game before.
 
-**Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs; the last person of a game as soon as he is there. `take_back` is something else: it ends the seat. After `close()` the host goes on looking who has come, and sends everybody away with a goodbye.
+**Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs; the last person of a game when the turn begins to run that somebody has played for him. `take_back` is something else: it ends the seat. After `close()` the host goes on looking who has come, and sends everybody away with a goodbye.
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
 **Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.

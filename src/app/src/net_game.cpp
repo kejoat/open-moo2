@@ -66,6 +66,13 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
     if (!session_.save || !session_.program_is_remake()) {
         return Unexpected<std::string>{"a network game needs a game of the Remake"};
     }
+    const std::vector<save::Seat> people = save::living_seats(*session_.save);
+    for (const sim::PlayerId empire : elsewhere) {
+        if (std::ranges::find(people, std::uint16_t{empire}, &save::Seat::empire) == people.end()) {
+            return Unexpected<std::string>{
+                std::format("empire {} is no person who plays in this game, so nobody can join for it", empire)};
+        }
+    }
     auto place = connector_->listen();
     if (!place) {
         return place;
@@ -127,6 +134,13 @@ ui::Transition HostedGame::goes_on(const std::string& name) {
     }
     if (session_.far_people == shown_ && !std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
         return ui::Transition::stay();
+    }
+    if (session_.turn) {
+        const net::Millis now = clock_();
+        if (now < turn_again_) {
+            return ui::Transition::stay();
+        }
+        turn_again_ = now + kTurnAgain;
     }
     auto turn = open_next_player(session_, name);
     if (!turn) {
@@ -232,8 +246,8 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
     }
     const net::Millis now = clock_();
     const auto& turn = guest_->turn();
-    if (over_ || !guest_->here() || !session_.door || !guest_->empire() || !turn || turn->running || now < sit_at_ ||
-        (turn == old_ && now < old_until_)) {
+    if (over_ || !guest_->here() || !session_.door || !guest_->empire() || !turn || turn->running || turn->over ||
+        now < sit_at_ || (turn == old_ && now < old_until_)) {
         return ui::Transition::stay();
     }
     if (std::ranges::find(turn->stand_in, *guest_->empire()) != turn->stand_in.end()) {

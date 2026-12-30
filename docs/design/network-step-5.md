@@ -8,7 +8,7 @@ In short:
 - One computer opens a game and calculates it. The others join it by its address and play one after the other, each with their own screens, language and settings.
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
 - No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person can hold up the others themselves until pieces 3 and 4 are built (section 2, "The person at the deciding computer"); the others see that they wait for them.
-- **The library is not in the game yet.** It comes in with libsodium (S189, #2457) as soon as the repairs of its security check have been read once more. Lines between two computers have to be encrypted (S53), so until then a line only goes from one program to another **inside one computer**, for tests.
+- **The library is in the build** (S189, #2483), with libsodium. Until piece 6 a line only goes from one program to another **inside one computer**, for tests.
   Pieces 1 and 3 to 5 need no library, and for the two programs of piece 2 we take its line at once instead of one of our own that would be thrown away. Piece 6 opens the home network.
 
 ## 1. What the player sees
@@ -133,7 +133,9 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 
 - **The news belong to the turn that ran.** It gave them out, or left them for whoever sits down (`SeatMemory::news_wait`). A seat that changes hands in between loses none, and a save says it, too.
 - **A seat changes hands between two turns only.** The last person of a game never gets up from it. Who comes back while somebody plays for them gets the seat when that turn begins to run; its questions go to them already.
-- **After a load** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
+- **After a load or a new game** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
+- **Nobody waits for a click at a computer where nobody plays.** No box comes over a screen that goes on by itself when others have done something (`Screen::waits_for_others()`): what the program has to say stands on the console, and comes as a box when somebody sits there again.
+- **When the game is over,** or the deciding computer is in its main menu, everybody hears it with "turn", and nothing a guest asks for is carried out any more. What a guest sees then belongs to piece 3.
 
 **What a guest may do, and what comes of it**
 
