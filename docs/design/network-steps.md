@@ -246,7 +246,7 @@ If his time was over, AUTO or "nothing" has answered, and his log says so. Nobod
 | says "the other one agreed" | refused, that word is not taken from him |
 | impossible orders | refused by the same check as every order |
 | pulls the plug before a lost battle | the battle goes on without him |
-| asks a computer player a thousand times | one talk for each empire and a limit for each turn |
+| asks a computer player a thousand times | every question about a treaty has to be answered with yes or no, and costs what it costs at one computer |
 | sends the same order twice | carried out once |
 | **is the host** | sees everything and can change the game. That is the price of S46, said in one line on the page to join. An older save loaded by the host is told to all, with the number of the turn |
 

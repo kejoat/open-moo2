@@ -50,6 +50,18 @@ The same happens when the deciding computer loads or begins another game in the 
 - **Who it is** says the connection. The empire inside an order is written over.
 - **Each order is tried on his copy first.** What the copy refuses is refused with the copy's answer; "that belongs to somebody else" would tell that there is something. When the copy agrees and the game does not, he gets the code of the refusal without its sentence.
   Not tried on the copy: demands, gifts, exchanges and the answer to an empire's request, because they depend on what the other side thinks. The lists he picks from came from the game. A refusal of these has always the same code, because the kind of it would tell something, too.
+- **What an order brings along is compared with what this computer knows, never with itself.** Most orders name things by their number, and the rules look them up. Some carry a value that a screen took from somewhere. One function looks at those, `check_what_came()` in `door_check.cpp`, before anything else sees the order; what this computer has told a person in this turn stands in `ToldHim`. A new order with such a value gets its check there.
+
+  | Value | Compared with |
+  |---|---|
+  | the design of a ship or a refit whose slot has got another one since | what his six slots have held in this turn; the bytes of the game take its place, so only the letters of the name may differ. When the deciding program was started anew in the middle of his turn, he has to choose that ship again |
+  | the clicks of Classic's build screen | nothing: no game of Classic is played over a line, so they are refused |
+  | the two technologies of an exchange | the lines the empire has offered him in this turn |
+  | the number of wordings of a message | replaced by that of this computer's data |
+  | money, systems, technologies and empires in treaties, gifts, demands and answers to an empire | the lists the rules make themselves |
+
+- **Whose turn it is** the door asks for itself: while the person at the deciding computer lets another one answer in a talk, it is still the turn of the first.
+- **Whoever has heard a counter-offer has to answer it.** With any other request than that very proposal it is a no, as in the scene at one computer, where nobody gets out of the question without one.
 - **The agreement of another person** is never taken from an order. Until letters exist (step 8) such an order is refused.
 - **Beforehand** he only hears the counter-offer to a treaty he would propose. Whether a plain proposal would be accepted he hears when he makes it, and what any other order would bring tells the luck.
 - **What an empire offers in a talk** he hears only of one he has met.
@@ -70,7 +82,7 @@ The same happens when the deciding computer loads or begins another game in the 
 
 | What | At most | Beyond it |
 |---|---|---|
-| orders of one person in a turn; what a build screen orders by itself counts as a request only | 2000 | refused |
+| orders of one person in a turn; what a build screen orders by itself counts as a request only, a long order once more for every KiB | 2000 | refused |
 | requests of one person in a turn, orders included | 10,000 | refused; sitting down and the end of the turn always work. A window that gets no list for this reason is left out and holds nothing, so TURN goes on |
 | states he can go back to | 400, twice as many as his own program keeps | the oldest goes. A mark of a screen and what it orders by itself make no new state |
 | lines of each kind in `keep` and `done` | 8192 | nothing of it is taken |

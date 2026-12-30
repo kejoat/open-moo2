@@ -689,4 +689,28 @@ inline void same_game(const std::string& folder, std::size_t humans, const std::
     CHECK_FALSE(app::make_sidecar(*t.host).person_numbers.empty());
 }
 
+// Asks as the program of empire 1, with the right numbers.
+class Asker {
+public:
+    explicit Asker(app::HostTable& table) : table_(table) {}
+    app::Answer operator()(decltype(app::Request::what) what) {
+        return table_.answer(1, {.number = ++number_, .what = std::move(what)});
+    }
+
+private:
+    app::HostTable& table_;
+    std::uint32_t number_ = 0;
+};
+
+// The first person is through, so that the second may sit down.
+inline void first_is_done(app::Session& host) {
+    REQUIRE(app::take_seat(host, 0, "one door").has_value());
+    (void)app::finish_seat(host);
+    app::leave_computer(host);
+}
+
+inline app::Request::Order order_of(auto order) {
+    return {.text = sim::to_text(sim::Command{.player = 1, .order = std::move(order)})};
+}
+
 }  // namespace two_tables

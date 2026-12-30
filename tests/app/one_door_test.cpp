@@ -489,34 +489,6 @@ TEST_CASE("one door: the numbers of a person are saved with the game (#1722)", "
 
 // ---- a program that was changed, or is no OpenMOO2 at all ----
 
-namespace {
-
-// Asks as the program of empire 1, with the right numbers.
-class Asker {
-public:
-    explicit Asker(app::HostTable& table) : table_(table) {}
-    app::Answer operator()(decltype(app::Request::what) what) {
-        return table_.answer(1, {.number = ++number_, .what = std::move(what)});
-    }
-
-private:
-    app::HostTable& table_;
-    std::uint32_t number_ = 0;
-};
-
-// The first person is through, so that the second may sit down.
-void first_is_done(app::Session& host) {
-    REQUIRE(app::take_seat(host, 0, "one door").has_value());
-    (void)app::finish_seat(host);
-    app::leave_computer(host);
-}
-
-app::Request::Order order_of(auto order) {
-    return {.text = sim::to_text(sim::Command{.player = 1, .order = std::move(order)})};
-}
-
-}  // namespace
-
 TEST_CASE("one door: a preview tells the counter-offer and nothing else (#1722)", "[app][one-door]") {
     const fs::path data = test::make_galaxy_data("openmoo2-one-door-preview");
     TwoTables t(data, 2, {1});
@@ -541,6 +513,9 @@ TEST_CASE("one door: a preview tells the counter-offer and nothing else (#1722)"
             CHECK(told.result.offer_kind == would->offer_kind);
             CHECK(told.result.offer_bc == (would->offer_kind != 0 ? would->offer_bc : 0));
             plain += would->ok() && would->offer_kind == 0 && (would->answer != 0 || would->reply != 0) ? 1 : 0;
+            if (told.result.ok()) {
+                (void)ask(order_of(sim::ProposeTreaty{.other = other, .kind = kind}));  // his answer to the question
+            }
         }
     }
     CHECK(plain > 0);  // there was something to hide

@@ -13,6 +13,7 @@
 #include <variant>
 
 #include "battle_questions.hpp"
+#include "door_check.hpp"
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "home_star.hpp"
@@ -84,6 +85,13 @@ template <class T>
 void replace_own(std::vector<T>& all, sim::PlayerId empire, std::vector<T> own) {
     std::erase_if(all, [empire](const T& entry) { return entry.empire == empire; });
     std::ranges::move(own, std::back_inserter(all));
+}
+
+// Whose turn it is. While the person at this computer lets another one answer in a talk (AnswersInTalk), that one sits
+// here for a moment and not at his own computer, and the turn is still the viewer's.
+std::optional<std::uint16_t> whose_turn(const Session& session) {
+    return session.seats && session.seats->answering ? std::optional<std::uint16_t>{session.viewer}
+                                                     : human_at_computer(session);
 }
 
 // The two sides that a window of the turn is about when everybody at one computer may see it; -1 = none.
@@ -262,7 +270,9 @@ void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
 }
 
 void HostTable::take_back(sim::PlayerId empire) {
-    if (chairs_.contains(empire) && !session_.turn && human_at_computer(session_) == std::uint16_t{empire}) {
+    if (const auto chair = chairs_.find(empire);
+        chair != chairs_.end() && !session_.turn && whose_turn(session_) == std::uint16_t{empire}) {
+        (void)close_question(chair->second, empire, nullptr);
         leave_computer(session_);  // his line broke in the middle of his turn: nobody sits there now
     }
     chairs_.erase(empire);
@@ -294,7 +304,11 @@ Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
                           chair.last);
         return {.number = request.number, .code = Code::out_of_step};
     }
+    const bool closed = close_question(chair, empire, &request);
     Answer out = dispatch(chair, empire, request);
+    if (closed && out.code == Code::ok && out.copy.empty() && !std::holds_alternative<Request::Done>(request.what)) {
+        send_copy(chair, empire, out);
+    }
     out.number = request.number;
     chair.last = request.number;
     chair.last_answer = out;
@@ -311,7 +325,7 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         }
         return out;
     }
-    if (human_at_computer(session_) != empire || session_.turn) {
+    if (whose_turn(session_) != empire || session_.turn) {
         return {.code = Code::not_now};
     }
     if (const auto* o = std::get_if<Request::Done>(&request.what)) {
@@ -329,9 +343,11 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
                 .result = {.refusal = sim::CommandRefusal::unsupported, .message = "too many orders in one turn"}};
     }
     ++chair.requests;
-    chair.orders += orders ? 1 : 0;
+    // Each stays in the journal and in the recording, so a long one counts once more for every KiB.
+    constexpr std::size_t kKiB = 1024;
+    chair.orders += orders ? 1 + static_cast<int>(given->text.size() / kKiB) : 0;
     if (const auto* o = std::get_if<Request::Talk>(&request.what)) {
-        return talk(empire, o->other);
+        return talk(chair, empire, o->other);
     }
     if (const auto* o = std::get_if<Request::Preview>(&request.what)) {
         return order(chair, empire, o->text, true);
@@ -388,6 +404,7 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
 }
 
 void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside) {
+    note_designs(chair.told, *session_.save, empire);
     const auto shown = with_settled_terms(session_);
     save::PersonNumbers& numbers = session_.person_numbers[empire];
     auto copy = save::numbered_copy_for(*shown, empire, session_view_options(session_), session_.journal, numbers);
@@ -417,7 +434,7 @@ void HostTable::send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bo
 Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
     const auto seats = save::living_seats(*session_.save);
     const auto seat = std::ranges::find(seats, std::uint16_t{empire}, &save::Seat::empire);
-    const auto here = human_at_computer(session_);
+    const auto here = whose_turn(session_);
     if (seat == seats.end() || seat->done || session_.turn || (here && *here != empire)) {
         return {.code = Code::not_now};
     }
@@ -430,6 +447,7 @@ Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
         }
         chair.news = std::move(*news);
         chair.requests = chair.orders = 0;
+        chair.told = {};
     } else if (chair.news && save::reports_done(*session_.save, empire)) {
         chair.news.reset();  // he is through with the windows of this turn
     }
@@ -483,8 +501,10 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
     const auto refuse = [](sim::CommandRefusal why, std::string message = {}) {
         return Answer{.code = Code::refused, .result = {.refusal = why, .message = std::move(message)}};
     };
-    if (command->consent) {  // only the other one can say what he answers, from his own computer (step 8 of the plan)
-        return refuse(sim::CommandRefusal::not_possible, "the answer of another person does not come with an order");
+    if (auto fault = check_what_came(chair.told, *command)) {
+        OPENMOO2_LOG_WARN("app", "an order of empire {} brings what this computer does not know: {}", empire,
+                          fault->message);
+        return refuse(fault->refusal);
     }
     // Only the counter-offer to a treaty is asked for beforehand, as in the scene at one computer: what another order
     // would bring tells the luck.
@@ -537,6 +557,7 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
         return refuse(only_the_game_knows(*command) ? sim::CommandRefusal::not_possible : result.refusal);
     }
     if (preview) {
+        chair.told.asked = std::get<sim::ProposeTreaty>(command->order);
         // The counter-offer and nothing else: whether a plain proposal would be accepted he hears when he makes it.
         sim::CommandResult offer;
         if (result.offer_kind != 0) {
@@ -550,6 +571,7 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
         }
         return {.result = std::move(offer)};
     }
+    note_exchange(chair.told, *command, result);
     Answer out{.result = std::move(result), .drew = session_.save->header.rng_seed != luck};
     sim::CommandResult& r = out.result;
     r.message = std::move(told);
@@ -563,7 +585,40 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
     return out;
 }
 
-Answer HostTable::talk(sim::PlayerId empire, std::uint8_t other) {
+bool HostTable::close_question(Chair& chair, sim::PlayerId empire, const Request* next) {
+    if (!chair.told.asked || session_.turn || whose_turn(session_) != std::uint16_t{empire}) {
+        return false;
+    }
+    // What the screens note by themselves says nothing about the question.
+    if (next != nullptr &&
+        (std::holds_alternative<Request::Keep>(next->what) || std::holds_alternative<Request::Mark>(next->what))) {
+        return false;
+    }
+    const sim::ProposeTreaty asked = *std::exchange(chair.told.asked, std::nullopt);
+    if (const auto* given = next != nullptr ? std::get_if<Request::Order>(&next->what) : nullptr) {
+        const auto command = sim::parse_command(given->text);
+        const auto* same = command ? std::get_if<sim::ProposeTreaty>(&command->order) : nullptr;
+        if (same != nullptr && same->other == asked.other && same->kind == asked.kind &&
+            same->pay_kind == asked.pay_kind && same->pay_value == asked.pay_value) {
+            return false;  // his answer
+        }
+    }
+    sim::ProposeTreaty no = asked;
+    no.accept_counter = false;
+    const auto before = session_.save;
+    const Answer said = order(chair, empire, sim::to_text({.player = empire, .order = no}), false);
+    OPENMOO2_LOG_INFO("app", "empire {} does not answer the counter-offer of empire {}: that is a no ({})", empire,
+                      no.other, sim::to_string(said.result.refusal));
+    if (session_.save == before) {
+        return false;
+    }
+    // It was told and drawn, so he goes back to here at most.
+    chair.points.clear();
+    chair.points[chair.last] = UndoHistory::point_of(session_);
+    return true;
+}
+
+Answer HostTable::talk(Chair& chair, sim::PlayerId empire, std::uint8_t other) {
     constexpr std::size_t kMessage = 0x657;
     if (other >= session_.save->player_count || other == empire) {
         return {.code = Code::not_understood};
@@ -590,6 +645,7 @@ Answer HostTable::talk(sim::PlayerId empire, std::uint8_t other) {
         return {.code = Code::not_understood};
     }
     limit_talk(session_, other, *view);
+    chair.told.exchange[other].insert(view->offers.exchange.begin(), view->offers.exchange.end());
     return {.talk = TalkOffer{.talks = view->talks,
                               .dislikes = view->dislikes,
                               .refusal_message = view->refusal_message,
@@ -828,7 +884,7 @@ HostTable::Stand HostTable::stand() {
             out.missing.push_back(static_cast<std::uint8_t>(seat.empire));
         }
     }
-    if (const auto here = human_at_computer(session_)) {
+    if (const auto here = whose_turn(session_)) {
         out.playing = static_cast<std::uint8_t>(*here);
     }
     return out;
