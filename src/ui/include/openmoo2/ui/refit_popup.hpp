@@ -49,7 +49,8 @@ inline constexpr render::Rect kRefitBarField{468, 69, 12, 337};  // its mouse fi
 inline constexpr render::Point kRefitInfoAt{168, 248};
 inline constexpr std::int32_t kRefitInfoWidth = 305;
 inline constexpr std::int32_t kRefitInfoHeight = 169;
-inline constexpr std::int32_t kRefitDesignRowX = 161;  // mouse field x range 161..478
+inline constexpr std::int32_t kRefitShipInfoWidth = 283;  // the first popup prints its text narrower (0xC147F)
+inline constexpr std::int32_t kRefitDesignRowX = 161;     // mouse field x range 161..478
 inline constexpr std::int32_t kRefitDesignNameX = 183;
 inline constexpr int kRefitDesignLineField = 6;  // field index of the "design screen" line
 inline constexpr std::int32_t kRefitDesignColonX = 320;

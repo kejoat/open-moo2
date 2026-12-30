@@ -332,7 +332,9 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
         std::string crew = art.texts.h_string(kHCrewFirst + std::min<std::size_t>(s.crew_level, 4));
         header.text = s.officer < 1 ? std::format("{} : {}", s.name, crew)
                                     : std::format("{} : {} - {}", s.name, s.officer_name, crew);
-        draw_design_info(surface, *art.fonts, art.texts, s.design, kRefitInfoAt, &header);
+        draw_design_info(surface, *art.fonts, art.texts, s.design,
+                         {kRefitInfoAt.x, kRefitInfoAt.y, kRefitShipInfoWidth, kRefitInfoHeight}, &header,
+                         kDesignInfoColours, !view.as_original);
     }
 }
 
@@ -392,8 +394,9 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
     if (state.hover >= 0 && state.hover < 5 && view.refit_designs[static_cast<std::size_t>(state.hover)].named) {
         const auto design = static_cast<std::size_t>(state.hover);
         const DesignInfoHeader header{refit_price_line(view, state.ship, design)};
-        draw_design_info(surface, fonts, art.texts, view.refit_designs[design].record, kRefitInfoAt,
-                         header.text.empty() ? nullptr : &header);
+        draw_design_info(surface, fonts, art.texts, view.refit_designs[design].record,
+                         {kRefitInfoAt.x, kRefitInfoAt.y, kRefitInfoWidth, kRefitInfoHeight},
+                         header.text.empty() ? nullptr : &header, kDesignInfoColours, !view.as_original);
     } else if (state.hover == 5) {
         // The hint: wrapped to the box, every line centred, the block centred in the box (font 4).
         const render::TextStyle ts = style_of(4, kSetNormal);

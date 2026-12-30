@@ -8,9 +8,9 @@
 #include <array>
 #include <cstdint>
 #include <string>
-#include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -32,21 +32,21 @@ struct DesignInfoHeader {
     std::string text{};
 };
 
-// One line of the paragraph: pieces at x offsets from the paragraph's left edge.
-struct DesignInfoLine {
-    std::vector<std::pair<std::int32_t, std::string>> pieces{};
-};
-
-// The lines for a design record. `header` may be null.
-[[nodiscard]] std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, const BuildScreenTexts& texts,
+// The paragraph of a design record in a box of that size. As in the original (0x1031AA) one that is too high gets
+// the smallest font. `whole` (the Remake): the empty lines go when even that is too high (a
+// ship with eight long weapons and eight long specials, #1871), and a weapon that reaches into the second column with
+// its count has a line of its own; the original prints the next one right behind it. `header` may be null.
+[[nodiscard]] render::ParagraphLayout design_info_paragraph(const render::FontSet& fonts, const BuildScreenTexts& texts,
                                                             const std::array<std::uint8_t, 99>& design,
-                                                            const DesignInfoHeader* header);
+                                                            const DesignInfoHeader* header, render::Size room,
+                                                            bool whole = false);
 
 // `colours`: the colour slots of the text (the popups' light blue by default).
 inline constexpr std::array<std::uint8_t, 8> kDesignInfoColours{0xF5, 0xFD, 0xFC, 0, 0, 0, 0, 0};
-// Draws those lines at `at`.
+// Draws that paragraph into `room`.
 void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
-                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header,
-                      const std::array<std::uint8_t, 8>& colours = kDesignInfoColours);
+                      const std::array<std::uint8_t, 99>& design, const render::Rect& room,
+                      const DesignInfoHeader* header, const std::array<std::uint8_t, 8>& colours = kDesignInfoColours,
+                      bool whole = false);
 
 }  // namespace openmoo2::ui
