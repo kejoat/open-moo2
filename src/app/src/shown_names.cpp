@@ -4,10 +4,12 @@
 #include "shown_names.hpp"
 
 #include <algorithm>
+#include <format>
 #include <functional>
 #include <vector>
 
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/save.hpp"
@@ -156,6 +158,11 @@ std::string waiting_race(const Session& session, const save::Player& player) {
 
 std::string shown_race(const Session& session, const std::string& stored, std::uint8_t race) {
     return race_shown(session, stored, race);
+}
+
+std::string shown_owner(const Session& session, const SaveSlot& slot) {
+    return slot.owner.empty() ? std::string{}
+                              : std::format("{}, {}", slot.ruler, race_shown(session, slot.race, slot.race_picture));
 }
 
 std::string shown_race(const Session& session, const save::SaveFile& game, int empire) {

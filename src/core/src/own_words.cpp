@@ -42,8 +42,12 @@ std::size_t bytes_of_name(std::string_view text, std::string_view name) {
 OwnWords::OwnWords(std::vector<Word> words) {
     std::map<std::string, std::string> all;
     for (Word& w : words) {
+        // Some names of the data begin or end with a blank (#1841); in a text it is the blank to the next word. Another
+        // sign at the end, as in a word cut short, belongs to the name.
         std::string name = without_hyphens(w.name);
-        if (name.empty() || !is_word_letter(name.front()) || !is_word_letter(name.back())) {
+        name.erase(0, std::min(name.find_first_not_of(' '), name.size()));
+        name.erase(name.find_last_not_of(' ') + 1);
+        if (name.empty() || !is_word_letter(name.front())) {
             continue;
         }
         const bool stays = w.shown == w.name;

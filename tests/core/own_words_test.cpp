@@ -54,6 +54,18 @@ TEST_CASE("own words: what a player typed stays, and so does everything without 
     CHECK(of({{"Mill", "Mill"}, {"", "Yard"}, {" ", "Yard"}}).empty());
 }
 
+TEST_CASE("own words: a name of the data with a blank or another sign at an end (#2503)", "[core][names]") {
+    CHECK(of({{"Mill ", "Yard"}}).in_text("a Mill burns, Mills") == "a Yard burns, Mills");
+    CHECK(of({{" Mill", "Yard"}}).in_text("a Mill.") == "a Yard.");
+    CHECK(of({{"Mill ", "Yard"}, {"Mill", "Yard"}}).in_text("Mill") == "Yard");
+    CHECK(of({{"Mill ", "Mill "}}).empty());
+    // One that keeps its name still guards the shorter one in it.
+    CHECK(of({{"Steam Mill ", "Steam Mill "}, {"Mill", "Yard"}}).in_text("a Steam Mill, a Mill") ==
+          "a Steam Mill, a Yard");
+    CHECK(of({{"Steam-Eng.", "Pump"}}).in_text("a Steam-Eng. here, Steam-Eng") == "a Pump here, Steam-Eng");
+    CHECK(of({{"Gravit&", "Pull"}}).in_text("Gravit& zero") == "Pull zero");
+}
+
 TEST_CASE("own words: signs of the fonts, UTF-8 and soft hyphens", "[core][names]") {
     // The German fonts keep the umlauts on ASCII signs: those are letters of a word.
     CHECK(of({{"M#hle", "Werft"}}).in_text("die M#hle, M#hlen") == "die Werft, M#hlen");

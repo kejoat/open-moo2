@@ -481,7 +481,11 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<DataLang
     slot.name = shown_name(s.header.description, loaded->sidecar, names);
     if (const auto seats = save::living_seats(s); (seats.empty() ? 0 : seats.front().empire) < s.players.size()) {
         const save::Player& player = s.players[seats.empty() ? 0 : seats.front().empire];
-        slot.owner = shown_name(std::format("{}, {}", player.leader, player.race), loaded->sidecar, names);
+        constexpr std::size_t kRacePicture = 0x25;
+        slot.ruler = shown_name(player.leader, loaded->sidecar, names);
+        slot.race = shown_name(player.race, loaded->sidecar, names);
+        slot.race_picture = player.raw[kRacePicture];
+        slot.owner = std::format("{}, {}", slot.ruler, slot.race);
     }
     slot.stardate_x10 = save::full_stardate(s);
     slot.date_shift = shift_of_save(loaded->sidecar ? &*loaded->sidecar : nullptr);

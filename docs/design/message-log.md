@@ -130,7 +130,8 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 
 - **Remake save**: the ancillary section `mlog` ([`remake-save.md`](remake-save.md)), one line per message
   `turn kind place number text`; after a message about a colony a line `at <planet>`, after one about a fleet
-  `at <star> <empire>` (#1144). A program of before skips these lines and keeps the messages. A file without the section (every save of before) loads with an empty log; a program that
+  `at <star> <empire>` (#1144), and then, only when a ship, an officer, a ruler or a star in the text is called like a thing or a people of the game, a line
+  `names <bytes> <name> ...` (#2503): a mod's own name for the thing must not get into them, also when the ship is long gone. A program of before skips these lines and keeps the messages. A file without the section (every save of before) loads with an empty log; a program that
   does not know the section keeps it and writes it back (ancillary).
 - **Hot seat**: the section holds one group per empire, each after a line `@<empire>` (see `remake-save.md`); a file with one
   log (written before) loads into the drawer of the human of the game. After a load or a quick load every drawer has its own

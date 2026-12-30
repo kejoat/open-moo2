@@ -10,11 +10,15 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/shown_names.hpp"
+#include "../campaign/campaign_support.hpp"
 #include "../formats/lbx_builder.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/save/save.hpp"
@@ -31,6 +35,8 @@ constexpr std::size_t kTechnology40 = 83 + 40, kBuilding7 = 295 + 7, kBuilding8 
 constexpr int kBuiltText = 82, kTreatyText = 71;  // R strings of the turn summary
 constexpr std::size_t kRaceByte = 0x25, kHelpRecord = 1403, kHelpText = 103;
 
+const std::string kNatural9 = "Psilonier";  // our form of race 9 (#1051)
+
 // One page of the help archive: a title and a text.
 std::string help_page(const std::string& title, const std::string& text) {
     std::string out(kHelpRecord, '\0');
@@ -42,10 +48,12 @@ std::string help_page(const std::string& title, const std::string& text) {
 // Data in which building 7 is the "Mill", 8 the "Lamp", technology 40 the "Wheel" and race 5 the "Reds"; every other
 // name is "n<place>", every other text "e<number>" or "h<number>".
 struct Data {
-    fs::path root = test::unique_root("openmoo2-own-text");
+    fs::path root;
     app::Session session{};
 
-    Data() {
+    // `german`: the same as German data, in which race 9 has the name that the option for natural names changes.
+    explicit Data(bool german = false)
+        : root(test::unique_root(german ? "openmoo2-own-text-de" : "openmoo2-own-text")) {
         fs::create_directories(root);
         std::string names;
         for (std::size_t n = 0; n < 601; ++n) {
@@ -55,7 +63,7 @@ struct Data {
                                            : "n" + std::to_string(n)) +
                      '\0';
         }
-        test::write_galaxy_file(root / "TECHNAME.LBX", test::make_lbx({test::bytes_of(names)}));
+        test::write_galaxy_file(root / "TECHNAME.LBX", test::make_lbx({test::bytes_of(names), test::bytes_of(names)}));
         std::vector<std::string> e, h;
         for (std::size_t n = 0; n < 700; ++n) {
             e.push_back(n >= kRaceName && n < kRaceName + 13 ? "Folk" + std::to_string(n - kRaceName)
@@ -63,14 +71,20 @@ struct Data {
             h.push_back("h" + std::to_string(n));
         }
         e[kRaceName + 5] = "Reds";
+        if (german) {
+            e[kRaceName + 9] = kNatural9.substr(0, 6) + "s";
+        }
         e[10] = "%s has no Mill for the Reds";
         h[11] = "a Lamp or a Mill";
-        test::write_galaxy_file(root / "ESTRINGS.LBX", test::make_lbx({test::string_table(e)}));
-        test::write_galaxy_file(root / "HESTRNGS.LBX", test::make_lbx({test::string_table(h)}));
+        test::write_galaxy_file(root / (german ? "ESTRGERM.LBX" : "ESTRINGS.LBX"),
+                                test::make_lbx({test::string_table(e)}));
+        test::write_galaxy_file(root / (german ? "HGSTRNGS.LBX" : "HESTRNGS.LBX"),
+                                test::make_lbx({test::string_table(h)}));
         std::vector<std::string> r(200, "r");
         r[kBuiltText] = "%s: a %s is built.";
         r[kTreatyText] = "%s and %s are at peace.";
-        test::write_galaxy_file(root / "RSTRING0.LBX", test::make_lbx({test::string_table(r)}));
+        test::write_galaxy_file(root / (german ? "RSTRING1.LBX" : "RSTRING0.LBX"),
+                                test::make_lbx({test::string_table(r)}));
         test::write_galaxy_file(root / "KENTEXT1.LBX",
                                 test::make_lbx(std::vector<formats::Bytes>(6 * 200, test::make_table(1, 8, "and"))));
         std::string help(4, '\0');
@@ -227,6 +241,51 @@ TEST_CASE("own names: the summary of a turn calls a people as the mod does, the 
     view.messages = told;
     app::show_names(s, view);
     CHECK(texts(view.messages, false).front() == "Blues and Folk7 are at peace.");
+}
+
+TEST_CASE("own names: a list of saves changes the race and never the ruler (#2503)", "[app][mods][names]") {
+    Data d;
+    app::Session& s = d.session;
+    app::SaveSlot slot;
+    slot.ruler = "Mill of the Reds";
+    slot.race = "Reds";
+    slot.race_picture = 5;
+    slot.owner = "Mill of the Reds, Reds";
+    CHECK(app::shown_owner(s, slot) == slot.owner);
+    s.assets->set_own_names({.things = {{kBuilding7, "Yard"}}, .races = {{5, "Blues"}}});
+    CHECK(app::shown_owner(s, slot) == "Mill of the Reds, Blues");
+    slot.race_picture = 6;  // typed for a people of one's own
+    CHECK(app::shown_owner(s, slot) == slot.owner);
+    CHECK(app::shown_owner(s, app::SaveSlot{}).empty());
+}
+
+TEST_CASE("own names: a campaign's box that waited names the people of the mod, also in the German dative (#2503)",
+          "[app][mods][names][campaign]") {
+    Data d(true);
+    app::Session& s = d.session;
+    s.comforts.natural_names = true;
+    app::use_natural_names(s);
+    REQUIRE(app::natural_names(s));
+    campaign::PackageFiles files{{{"campaign.json", test::small_campaign()},
+                                  {"text/en.json", test::with(test::small_texts(), "{ \"title\"",
+                                                              R"({ "news": "Go to the {race_dat:9}.", "title")")}}};
+    const auto package = campaign::open_package(std::move(files), campaign::FilesFrom::author);
+    if (!package) {
+        FAIL(campaign::sentences_of(package.error()));
+    }
+    app::CampaignGame game{.package = *package, .run = campaign::start_run(**package, campaign::Level::normal, 5)};
+    game.run.station = "first";
+    const auto told = [&] {
+        const auto reports = app::news_reports(s, game, {{.kind = sim::MissionNews::Kind::message, .text = "news"}});
+        REQUIRE(reports.size() == 1);
+        return reports.front();
+    };
+    const std::string waits = told();
+    CHECK(waits == "Go to the " + kNatural9 + "n.");
+    CHECK(app::with_own_names(s, waits, false) == waits);
+    s.assets->set_own_names({.things = {}, .races = {{9, "Blues"}}});
+    CHECK(told() == waits);  // it may stand in a save
+    CHECK(app::with_own_names(s, waits, false) == "Go to the Blues.");
 }
 
 TEST_CASE("own names: a people is called by the mod unless a player has typed its name (#2503)", "[app][mods][names]") {
