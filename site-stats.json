@@ -1,115 +1,114 @@
 {
  "v": 1,
- "at": "2026-12-30T11:00:00Z",
+ "at": "2026-12-30T12:00:00Z",
  "git": {
-  "main": 517,
-  "written": 478,
-  "branches": 89,
-  "files": 1018,
-  "added": 57675,
-  "removed": 4161,
+  "main": 524,
+  "written": 471,
+  "branches": 87,
+  "files": 1027,
+  "added": 58330,
+  "removed": 4141,
   "trend": [
-   153,
-   55,
+   154,
+   53,
    274,
    188,
    0,
+   14,
+   124,
+   512,
+   703,
    1,
-   136,
-   486,
-   730,
-   0,
-   752,
+   751,
    446,
-   296,
-   517
+   298,
+   524
   ]
  },
  "issues": {
   "solved": {
-   "feature": 12,
-   "bug": 181,
-   "other": 41
+   "feature": 16,
+   "bug": 207,
+   "other": 53
   },
   "new": {
-   "feature": 51,
-   "bug": 95,
-   "other": 9
+   "feature": 48,
+   "bug": 58,
+   "other": 6
   },
   "dropped": 5,
   "goal": {
-   "open": 140,
-   "done": 1347
+   "open": 128,
+   "done": 1363
   },
   "trend_solved": [
-   33,
-   9,
+   36,
+   6,
    62,
    24,
    0,
    1,
    11,
-   259,
-   426,
+   290,
+   395,
    0,
    460,
    390,
    214,
-   234
+   276
   ],
   "trend_new": [
-   32,
-   4,
+   34,
+   2,
    68,
    34,
    0,
-   0,
-   4,
-   312,
-   671,
-   31,
+   1,
+   3,
+   317,
+   666,
+   44,
    367,
-   370,
-   283,
-   155
+   362,
+   322,
+   112
   ]
  },
  "builds": {
-  "jobs": 859,
-  "hours": 412,
+  "jobs": 824,
+  "hours": 388,
   "kinds": {
-   "branch": 249.0,
-   "joined": 76.7,
-   "landing": 25.1,
-   "proof": 24.0,
-   "other": 37.0
+   "branch": 234.4,
+   "joined": 71.8,
+   "landing": 25.7,
+   "proof": 18.4,
+   "other": 38.0
   },
   "steps": {
-   "windows": 183.0,
-   "linux": 79.0,
-   "test": 96.2,
+   "windows": 169.7,
+   "linux": 73.5,
+   "test": 93.9,
    "other": 49.3
   },
-  "windows_minutes": 68,
+  "windows_minutes": 71,
   "result": {
-   "green": 121,
-   "red": 79,
-   "stopped": 51
+   "green": 113,
+   "red": 77,
+   "stopped": 46
   },
-  "landed": 3,
+  "landed": 4,
   "failed": 1,
-  "landing_minutes": 141
+  "landing_minutes": 143
  },
  "own": {
   "wait_minutes": 21,
-  "build_minutes": 5
+  "build_minutes": 6
  },
  "machines": [
   {
    "name": "pc1",
-   "cpu": 44,
+   "cpu": 43,
    "hours": [
-    72,
     74,
     95,
     86,
@@ -132,7 +131,8 @@
     32,
     59,
     23,
-    38
+    38,
+    49
    ],
    "memory": 36,
    "memory_all": 64
@@ -141,7 +141,6 @@
    "name": "pc2",
    "cpu": 87,
    "hours": [
-    98,
     99,
     81,
     88,
@@ -164,7 +163,8 @@
     96,
     97,
     98,
-    95
+    95,
+    90
    ],
    "memory": 23,
    "memory_all": 32
@@ -173,7 +173,6 @@
    "name": "laptop",
    "cpu": 60,
    "hours": [
-    70,
     66,
     46,
     55,
@@ -196,16 +195,16 @@
     60,
     62,
     50,
-    73
+    73,
+    55
    ],
    "memory": 16,
    "memory_all": 16
   },
   {
    "name": "runner1",
-   "cpu": 57,
+   "cpu": 56,
    "hours": [
-    43,
     64,
     29,
     67,
@@ -228,16 +227,16 @@
     78,
     65,
     69,
-    66
+    66,
+    27
    ],
    "memory": null,
    "memory_all": 32
   },
   {
    "name": "runner2",
-   "cpu": 67,
+   "cpu": 66,
    "hours": [
-    72,
     78,
     70,
     76,
@@ -260,16 +259,16 @@
     65,
     72,
     70,
-    65
+    65,
+    62
    ],
    "memory": null,
    "memory_all": 32
   },
   {
    "name": "server",
-   "cpu": 78,
+   "cpu": 77,
    "hours": [
-    71,
     83,
     63,
     83,
@@ -292,7 +291,8 @@
     82,
     82,
     82,
-    77
+    77,
+    58
    ],
    "memory": 122,
    "memory_all": 126
