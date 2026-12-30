@@ -21,6 +21,11 @@ texts, English with all others, unless the player has chosen one.
 A language that lacks a file every game needs is not offered (`languages_to_choose`). Chosen all the same, or found by rule 2, the program names the missing file and does not
 go on in another language. Files of a language that is not played do not matter.
 
+**Older texts of the other languages (#2504).** Only the language an edition was made for has the whole table of 397 H strings. The tables of its other languages end at
+390 (all four in the German edition of 1.31) or at 393. The map asks for string 392 and the facts of a planet for 393 to 396, so until 30 December 2026 no map opened in
+English, French, Spanish or Italian with the German edition. `ui::Assets` fills an older table up with our own words (`src/ui/src/late_words.cpp`), in Classic too. A shorter
+table than any edition has is damaged and still named as a fault. **A new use of a string from 390 on needs its words there.**
+
 ## Where the player meets it
 
 - **After an import** a button **Texts of the game** (key T) goes round the languages of the copy; a sentence says which one it is and why. Only when nobody can tell (an unknown
@@ -90,4 +95,4 @@ those while such data are open. A text of the help archive loses these codes whe
 of them in two words, where the original draws nothing. A letter with an accent typed into a text of our own windows (note, search, build list) becomes its plain letter; searching finds it either way.
 In a text of ours, `utf8_to_font_text()` writes a letter of the open data's fonts as the sign that shows it (`render::use_data_letters()`, set by `ui::Assets`) and any other accented letter as the plain one (#1839).
 
-Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`, `tests/app/name_letters_test.cpp`.
+Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`, `tests/app/name_letters_test.cpp`, `tests/ui/late_words_test.cpp`; with the player's data `tests/ui/languages_data_test.cpp`, `tests/app/languages_map_data_test.cpp`.
