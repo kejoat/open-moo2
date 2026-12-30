@@ -72,8 +72,8 @@ inline constexpr std::int32_t kHighestRecordNumber = 1'000'000'000;  // of any n
 
 // The six numbers now.
 [[nodiscard]] TurnNumbers turn_numbers(const TurnState& game, int empire);
-// Before the first turn that is noted: the numbers and the planets it begins with. Does nothing to a record that has
-// begun.
+// Before a turn that is noted: the numbers and the planets a new record begins with. One that has begun stays as it is,
+// but for its planets when turns are missing since the last one noted (an older program played them).
 void begin_record(EmpireRecord& record, const TurnState& game, int empire);
 // After a turn, once: TurnState::effects are those of this turn, and counts_for_campaign was set before it. `scrapped`:
 // ships the empire has scrapped by order since the last call. For a record that has not begun: nothing.
