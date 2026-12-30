@@ -21,6 +21,8 @@ TEST_CASE("the clock at the pointer: four steps show the same picture, the 17th 
     CHECK(seen == std::vector<int>{7, 7, 7, 7, 8, 8, 8, 8, 9, 9, 9, 9, 10, 10, 10, 10, 7, 7});
     clock.hide();
     CHECK_FALSE(clock.shown());
+    CHECK(PointerClock::in_battle(7) == 15);
+    CHECK(PointerClock::in_battle(10) == 18);
 }
 
 // Recorded: seven turns from stardate 3500.4 on, the first by hand, the others by themselves, saved automatically at

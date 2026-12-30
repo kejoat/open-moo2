@@ -904,7 +904,7 @@ void begin_start() noexcept;
 void note_picture_shown(bool worked_out = true) noexcept;
 // How many pictures the main loop has worked out since begin_start() (#1852).
 [[nodiscard]] std::int64_t pictures_worked_out() noexcept;
-// How often a picture with the original's clock at the pointer has gone to the window since then (#2477).
+// How many pictures with the original's clock at the pointer have gone to the window since then (#2477).
 [[nodiscard]] std::int64_t clocks_shown() noexcept;
 // How often the sign that a turn is being worked out has come since then (#2121).
 [[nodiscard]] std::int64_t busy_signs_shown() noexcept;

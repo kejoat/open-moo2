@@ -27,6 +27,8 @@ public:
     constexpr void hide() noexcept { number_ = 0; }
     [[nodiscard]] constexpr bool shown() const noexcept { return number_ != 0; }
     [[nodiscard]] constexpr int number() const noexcept { return number_; }  // 0 = not shown
+    // The same clock among the pictures of a battle, 15 to 18: there 7 to 10 are the headings of a ship.
+    [[nodiscard]] static constexpr int in_battle(int number) noexcept { return number + 8; }
     // Whether the clock of turns that start by themselves stays over this screen: the map, its note and the turn. Any
     // other one has a pointer of its own, as in the original.
     [[nodiscard]] static constexpr bool stays_over(std::string_view screen) noexcept {
