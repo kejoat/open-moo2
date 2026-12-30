@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/research_view.hpp"
 
 namespace openmoo2::sim {
@@ -63,6 +64,8 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
                     entry.state = TreeAppState::researching;
                 } else if (have == kKnown && !step.repeatable) {
                     entry.state = TreeAppState::known;
+                } else if (own && technology_locked(state->players, player, app)) {
+                    entry.state = TreeAppState::locked;
                 } else if (step.finished) {
                     entry.state = TreeAppState::passed_over;
                 } else if (!step.repeatable && never(field, app, have)) {

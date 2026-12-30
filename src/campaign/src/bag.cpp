@@ -12,6 +12,7 @@
 #include <tuple>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::campaign {
@@ -101,9 +102,20 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
                 }
                 break;
             }
+            // A field that only locks hold shut is passed over (#2502); of one with locks something must come along.
+            const bool noted = sim::research_noted(game.players, who);
+            if (noted && state(field) < kOpen) {
+                field = rules.field_next[static_cast<std::size_t>(field)];
+                continue;
+            }
+            const bool something =
+                !noted || std::ranges::any_of(rules.field_apps[static_cast<std::size_t>(field)], [&](int t) {
+                    return std::ranges::binary_search(bag.technologies, t) &&
+                           !sim::technology_locked(game.players, who, t);
+                });
             // Those that give everything are finished as soon as their technologies come, whatever the author says.
-            const bool wanted = std::ranges::binary_search(bag.fields, field) && rules.cost_of(field) <= limit &&
-                                (progress || sim::field_gives_all(field));
+            const bool wanted = something && std::ranges::binary_search(bag.fields, field) &&
+                                rules.cost_of(field) <= limit && (progress || sim::field_gives_all(field));
             if (state(field) != kFinished && (!wanted || !finish(field, 0))) {
                 break;
             }
@@ -156,7 +168,7 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
             // What has no cost is above every limit. The endless levels at the end of a branch are no technologies.
             const std::int64_t cost = technology_cost(rules.research, t).value_or(kNoLimit);
             const bool level_only = rules.research.app_field[static_cast<std::size_t>(t)] >= sim::kFirstRepeatField;
-            if (cost <= limit && !level_only) {
+            if (cost <= limit && !level_only && !sim::technology_locked(game.players, who, t)) {
                 wanted.emplace_back(cost, t);
             }
         }

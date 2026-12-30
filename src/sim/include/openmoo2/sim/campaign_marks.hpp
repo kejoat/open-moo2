@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What a campaign notes beside the records of a game (docs/design/campaign.md section 5, issue #621; Remake only): the
-// group a ship belongs to, whether the group is held in its place, and until when a treaty is locked. The notes are
+// group a ship belongs to, whether the group is held in its place, until when a treaty is locked, and which
+// technologies an empire cannot get (#2502). The notes are
 // the marks of the ship and the player table (RecordTable::mark), so they go with the tables wherever a port borrows
 // them. A game without a campaign has no marks, and every question here answers "no" at once.
 #include <cstdint>
 
 #include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/research_rules.hpp"
 
 namespace openmoo2::sim {
 
@@ -38,6 +40,25 @@ inline constexpr int kLockRow = 16;  // marks of the player table: empire x 16 +
 inline void lock_treaty(RecordTable& players, int a, int b, std::uint32_t until) {
     players.set_mark(a * kLockRow + b, until);
     players.set_mark(b * kLockRow + a, until);
+}
+
+// ---- research (#2502) ----
+// Behind the treaties 16 marks for each empire: a bit for each technology that is locked, a bit for each of them that
+// was on offer before, and one mark that says that something was noted at all.
+inline constexpr int kResearchMarks = kLockRow * kLockRow, kResearchMarkRow = 16, kTechnologyWords = 7,
+                     kResearchNoted = 2 * kTechnologyWords;
+static_assert(kTechnologyWords * 32 >= kResearchApps && kResearchNoted < kResearchMarkRow);
+[[nodiscard]] constexpr int research_mark(int empire, int word) noexcept {
+    return kResearchMarks + empire * kResearchMarkRow + word;
+}
+// Whether a campaign has changed what the empire can research: only then its fields are no plain chain any more.
+[[nodiscard]] inline bool research_noted(const RecordTable& players, int empire) noexcept {
+    return empire >= 0 && empire < kLockRow && players.mark(research_mark(empire, kResearchNoted)) != 0;
+}
+// Whether the empire can neither research the technology nor get it from anybody.
+[[nodiscard]] inline bool technology_locked(const RecordTable& players, int empire, int app) noexcept {
+    return app > 0 && app < kResearchApps && research_noted(players, empire) &&
+           (players.mark(research_mark(empire, app / 32)) >> (app % 32) & 1U) != 0;
 }
 
 // Takes the marks of ships that are gone, so that the next ship in the slot has none; a ship that a human got (his
