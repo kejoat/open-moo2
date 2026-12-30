@@ -240,6 +240,11 @@ TEST_CASE("encyclopedia: an arrow has one colour and leaves room before the name
             REQUIRE(found.size() == 1);
             CHECK(found.begin()->first == colour);
             CHECK(found.begin()->second > 40);
+            std::int32_t free = 0;
+            while (free < place.w && colours_in(surface, {place.x + place.w - 1 - free, place.y, 1, place.h}).empty()) {
+                ++free;
+            }
+            CHECK(free == 4);  // it was 2
         };
         check_arrow(0, 2, kBright);
         // The pointer on an entry of the next group: a second, weaker arrow.

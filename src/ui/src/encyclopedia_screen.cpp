@@ -1239,7 +1239,7 @@ void EncyclopediaScreen::draw_arrow(NativePainter& painter, std::size_t entry, b
     constexpr std::int32_t kHead = 4;
     const std::int32_t x = line->x + kStem;
     const std::int32_t y = line->y + kBookRow / 2 - 1;
-    const std::int32_t tip = layout_.list.x - 2;
+    const std::int32_t tip = layout_.list.x - 4;  // room before the name (#2630)
     render::Framebuffer8& s = painter.surface().pixels();
     const std::uint8_t colour = painter.colour(chosen ? book_look::kArrowOpen : book_look::kArrow);
     if (const int group = list_[row_of_[entry]].group; group >= 0) {
