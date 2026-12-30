@@ -268,6 +268,11 @@ TEST_CASE("text: in Classic our own signs take free codes only (#2149)", "[rende
     }
 }
 
+TEST_CASE("text: a text of the data loses the codes that only we use (#2447)", "[render][text]") {
+    CHECK(render::without_own_codes("a\xA4"
+                                    "b \xCB\xFE$c{|}\x08\xE4") == "ab $c{|}\x08\xE4");  // letters and signs stay
+}
+
 TEST_CASE("text: our own signs keep their picture in fonts that show letters there (#1565)", "[render][text]") {
     render::FontSet french;
     render::FontSet english;

@@ -86,7 +86,8 @@ a letter. What is typed goes into these signs, what is drawn, copied and searche
 The fonts of each language show its letters in the place of ASCII signs ([`../re/formats/lbx-text.md`](../re/formats/lbx-text.md) "Letters beyond ASCII").
 `render::font_letters()` is the one table; searching, sorting and our own sentences turn names into UTF-8 with it. The French, Spanish and Italian fonts have no picture for
 `& < = >` and others any more, which our own windows write: `render::with_own_signs()` brings them back from the English fonts on free codes, and `utf8_to_font_text()` takes
-those while such data are open. A letter with an accent typed into a text of our own windows (note, search, build list) becomes its plain letter; searching finds it either way.
+those while such data are open. A text of the help archive loses these codes when the Remake reads it (`ui::Assets::shown_help`, #2447): the Spanish file of 1.30 has one
+of them in two words, where the original draws nothing. A letter with an accent typed into a text of our own windows (note, search, build list) becomes its plain letter; searching finds it either way.
 In a text of ours, `utf8_to_font_text()` writes a letter of the open data's fonts as the sign that shows it (`render::use_data_letters()`, set by `ui::Assets`) and any other accented letter as the plain one (#1839).
 
 Tests: `tests/content/data_language_test.cpp`, `tests/app/import_screen_test.cpp`, `tests/app/settings_host_test.cpp`, `tests/render/text_test.cpp`, `tests/app/name_letters_test.cpp`.
