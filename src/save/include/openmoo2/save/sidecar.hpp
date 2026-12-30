@@ -180,7 +180,11 @@ struct Sidecar {
 [[nodiscard]] Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar,
                                                                     std::string_view name = "<memory>");
 
-// "<save path>.openmoo2".
+// Whether a file is a backup by its name, in any letter case: SAVE3.GAM.backup, SAVE3.GAM.backup-2.
+[[nodiscard]] bool is_backup(const std::filesystem::path& file);
+
+// "<save path>.openmoo2". Where the disk tells capital from small letters, a companion with the same name in other
+// letters is taken when there is none of exactly this name and no other save it is named after (#2244).
 [[nodiscard]] std::filesystem::path sidecar_path(const std::filesystem::path& save_path);
 // A missing file is not an error: it returns nullopt, and the save is then Classic.
 [[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path);

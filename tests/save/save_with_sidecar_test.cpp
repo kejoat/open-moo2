@@ -497,6 +497,65 @@ TEST_CASE("save+sidecar: a save that cannot be moved stays whole, and so does th
     CHECK_FALSE(back->sidecar.has_value());
 }
 
+TEST_CASE("save+sidecar: a companion in another letter case is found, kept and moved (#2244)", "[save][sidecar]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-case");
+    fs::create_directories(dir);
+    write_text(dir / "probe", "x");
+    if (fs::exists(dir / "PROBE")) {
+        SKIP("this disk does not tell capital from small letters");
+    }
+    fs::remove(dir / "probe");
+    const SaveFile s = original_save();
+    const auto names = [&] {
+        std::vector<std::string> out;
+        for (const auto& e : fs::directory_iterator(dir)) {
+            out.push_back(e.path().filename().string());
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    // As a stick gives it back: the short name in small letters, the long one as it was.
+    REQUIRE(write_save_with_sidecar(dir / "SAVE3.GAM", s, modern_settings()).empty());
+    fs::rename(dir / "SAVE3.GAM", dir / "save3.gam");
+    auto loaded = load_save_with_sidecar(dir / "save3.gam");
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->match == SidecarMatch::ok);
+    CHECK(loaded->mode() == SidecarMode::modern);
+    CHECK(loaded->warnings.empty());
+    // Written over: the same file is taken, there are not two of them.
+    Sidecar other = modern_settings();
+    other.options = {"fix.economy.two"};
+    REQUIRE(write_save_with_sidecar(dir / "save3.gam", s, other).empty());
+    CHECK(names() == std::vector<std::string>{"SAVE3.GAM.openmoo2", "save3.gam"});
+    loaded = load_save_with_sidecar(dir / "save3.gam");
+    REQUIRE((loaded.has_value() && loaded->sidecar.has_value()));
+    CHECK(loaded->match == SidecarMatch::ok);
+    // Moved, and moved back under the first name: it goes along both times.
+    REQUIRE(move_save_with_sidecar(dir / "save3.gam", dir / "B.GAM").empty());
+    CHECK(names() == std::vector<std::string>{"B.GAM", "B.GAM.openmoo2"});
+    REQUIRE(move_save_with_sidecar(dir / "B.GAM", dir / "b.gam").empty());
+    loaded = load_save_with_sidecar(dir / "b.gam");
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->match == SidecarMatch::ok);
+    CHECK(names().size() == 2);
+    // Two saves whose names differ only in the letters: each one has its own, and none takes that of the other.
+    REQUIRE(write_save_with_sidecar(dir / "C.GAM", s, modern_settings()).empty());
+    fs::copy_file(dir / "C.GAM", dir / "c.gam");
+    loaded = load_save_with_sidecar(dir / "c.gam");
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->match == SidecarMatch::none);
+    REQUIRE(replace_save_files(dir / "c.gam", serialize_original_save(s, "c.gam").value(), nullptr).empty());
+    CHECK(fs::exists(dir / "C.GAM.openmoo2"));
+    // A backup, too; and of two companions the one that fits the save.
+    fs::rename(dir / "C.GAM", dir / "c.gam.backup");
+    fs::rename(dir / "C.GAM.openmoo2", dir / "C.GAM.openmoo2.BACKUP");
+    CHECK(sidecar_path(dir / "c.gam.backup") == dir / "C.GAM.openmoo2.BACKUP");
+    REQUIRE(write_save_with_sidecar(dir / "d.gam", s, modern_settings()).empty());
+    fs::rename(dir / "d.gam.openmoo2", dir / "D.gam.openmoo2");
+    write_text(dir / "D.GAM.openmoo2", "of another save");
+    CHECK(sidecar_path(dir / "d.gam") == dir / "D.gam.openmoo2");
+}
+
 TEST_CASE("save+sidecar: a newer sidecar is trusted but warns", "[save][sidecar]") {
     const fs::path dir = test::unique_root("openmoo2-sidecar-newer");
     fs::create_directories(dir);

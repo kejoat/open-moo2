@@ -6,13 +6,17 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <string>
 #include <system_error>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -70,7 +74,61 @@ bool is_version(std::string_view s) {
     return parts == 3;
 }
 
+// Two names without regard to the case of the letters a to z, as the names of files are written on this system.
+template <class Name>
+bool same_but_case(const Name& a, const Name& b) {
+    const auto small = [](auto c) { return c >= 'A' && c <= 'Z' ? static_cast<decltype(c)>(c - 'A' + 'a') : c; };
+    return std::ranges::equal(a, b, {}, small, small);
+}
+
+// The companion of a save whose exact name `wanted` nothing has: the same name in other letters. One that is named
+// exactly after another save belongs to that one. Of several the one that fits the save counts, else the first.
+// `suffix_at` = where kSidecarSuffix begins in the file name.
+std::filesystem::path in_other_case(const std::filesystem::path& save_path, const std::filesystem::path& wanted,
+                                    std::size_t suffix_at) {
+    namespace fs = std::filesystem;
+    const auto name = wanted.filename().native();
+    const auto save_name = save_path.filename().native();
+    const fs::path dir = wanted.parent_path();
+    std::vector<fs::path> found;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir.empty() ? fs::path{"."} : dir, ec), end; !ec && it != end; it.increment(ec)) {
+        auto own = it->path().filename().native();
+        std::error_code one;
+        if (!same_but_case(own, name) || !it->is_regular_file(one)) {
+            continue;
+        }
+        const fs::path file = dir / own;
+        own.erase(suffix_at, kSidecarSuffix.size());
+        if (own == save_name || !fs::exists(dir / own, one)) {
+            found.push_back(file);
+        }
+    }
+    if (found.empty()) {
+        return wanted;
+    }
+    std::ranges::sort(found);
+    if (found.size() > 1) {
+        if (const auto save = read_file_text(save_path, kMaxOriginalFile)) {
+            for (const fs::path& file : found) {
+                const auto sidecar = read_sidecar_file(file);
+                if (sidecar && match_sidecar(*sidecar, bytes_of(*save)) == SidecarMatch::ok) {
+                    return file;
+                }
+            }
+        }
+    }
+    return found.front();
+}
+
 }  // namespace
+
+bool is_backup(const std::filesystem::path& file) {
+    const std::string end = path_to_text(file.extension());
+    constexpr std::string_view kEnd = ".backup";
+    return file.has_stem() && same_but_case(std::string_view{end}.substr(0, kEnd.size()), kEnd) &&
+           (end.size() == kEnd.size() || end[kEnd.size()] == '-');
+}
 
 bool is_invader_prices(std::string_view value) noexcept {
     std::size_t count = 0;
@@ -366,14 +424,21 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
 
 std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
     // A backup has the end of its name behind both: SAVE3.GAM.openmoo2.backup, SAVE3.GAM.openmoo2.backup-2.
-    const std::string end = path_to_text(save_path.extension());
-    const bool backup = (end == ".backup" || end.starts_with(".backup-")) && save_path.has_stem();
-    std::filesystem::path p = backup ? save_path.parent_path() / save_path.stem() : save_path;
+    const bool backup = is_backup(save_path);
+    const std::filesystem::path save = backup ? save_path.parent_path() / save_path.stem() : save_path;
+    std::filesystem::path p = save;
     p += kSidecarSuffix;
     if (backup) {
-        p += end;
+        p += save_path.extension();
     }
-    return p;
+    // Windows finds a file in any letter case by itself, and a Remake save needs no companion.
+    std::error_code ec;
+    if (kNamesAreText || !save_path.has_filename() ||
+        same_but_case(std::string_view{path_to_text(save.extension())}, std::string_view{kRemakeSuffix}) ||
+        std::filesystem::exists(p, ec)) {
+        return p;
+    }
+    return in_other_case(save_path, p, save.filename().native().size());
 }
 
 Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::filesystem::path& path) {
