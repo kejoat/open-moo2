@@ -25,6 +25,7 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -119,6 +120,7 @@ Played play(const Run& how) {
     o.snap_pointer = true;
     o.snap_at.emplace_back(70, content::to_utf8(later));
     REQUIRE(app::run(o) == 0);
+    ui::set_access_look({});  // of the settings file: the next test begins without
     std::ifstream shown(later, std::ios::binary);
     const std::string picture{std::istreambuf_iterator<char>(shown), std::istreambuf_iterator<char>()};
     CHECK(fs::exists(data / "busy.png") == (app::busy_signs_shown() > 0));
@@ -215,10 +217,12 @@ TEST_CASE("a long turn that the player ends has a waiting pointer in the Remake,
             CHECK(app::clocks_shown() == (own ? 1 : 0));
             CHECK(app::wait_pointers_shown() == (own ? 0 : 1));
             CHECK(app::wait_pointers_ended() == app::wait_pointers_shown());  // the arrow is back after it
-            // A turn that is over at once shows nothing of it.
+            // A turn that is over at once shows nothing of it. With the sanitizers it can take half a second, too: then
+            // it has its sign, and the pointer goes with that.
             CHECK(play({.script = moved, .columns = columns, .pointer = pointer}).turns == 1);
-            CHECK(app::clocks_shown() == 0);
-            CHECK(app::wait_pointers_shown() == 0);
+            const std::int64_t signs = app::busy_signs_shown();
+            CHECK(app::clocks_shown() == (own ? signs : 0));
+            CHECK(app::wait_pointers_shown() == (own ? 0 : signs));
         }
     }
     for (const app::PointerStyle pointer : {app::PointerStyle::original, app::PointerStyle::system}) {
@@ -245,7 +249,7 @@ TEST_CASE("a long turn shows the waiting picture of a race's pointers or of the 
             CHECK(app::wait_pointers_shown() == 0);
             const Played quick = play({.script = moved, .columns = columns, .pointer = pointer});
             CHECK(quick.turns == 1);
-            CHECK(app::clocks_shown() == 0);
+            CHECK(app::clocks_shown() == app::busy_signs_shown());  // none, or on a slow machine that of its sign
             // Afterwards the usual pointer of the set is back.
             CHECK(slow.later.size() > 1000);
             CHECK((slow.later == quick.later));
