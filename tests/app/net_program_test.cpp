@@ -917,7 +917,7 @@ struct LastPerson {
     // LOAD in the running program of the host.
     void host_loads(const fs::path& file) {
         app::Options options;
-        options.data_dir = content::to_utf8(p.t.data);
+        options.data_dir = content::to_utf8(host().files->dir());
         auto game = app::load_game(options, host(), file);
         INFO((game ? std::string{} : game.error()));
         REQUIRE(game.has_value());
@@ -1068,7 +1068,9 @@ TEST_CASE("network last person: whoever plays on for him here hears the news of 
     } else {
         g.p.joined(1).guest().leave();  // before he has sat down
         g.p.connector->stop_listening();
-        g.p.host.round();
+        for (int n = 0; n < 10; ++n) {
+            g.p.pass_round_of_host();  // until his goodbye is there
+        }
         REQUIRE(g.p.game().host()->play_here(1));
     }
     g.one_sits_down();
