@@ -337,7 +337,8 @@ void draw_field_mark(Surface& surface, const MarkFields& fields, const render::R
         }
         parted = true;
         if (!part.keeps) {
-            light_place(surface, part.area, light, false, part.strong);
+            const formats::Vga6& own = part.light ? kLights.at(static_cast<std::size_t>(*part.light)) : light;
+            light_place(surface, part.area, own, false, part.strong, nullptr, part.plate);
             continue;
         }
         constexpr double kGroundOnly = 2;

@@ -857,22 +857,18 @@ MarkFields InfoScreen::mark_fields() const {
     } else if (state_.page == InfoPage::reference) {
         out.add_button(info::reference_back(*art_, state_));
     }
-    // The plate of RETURN is white already, so the dark ring round it lights up the more.
-    constexpr double kRing = 3;
-    const render::Rect back = return_field(state_.places);
-    constexpr std::int32_t kBefore = 1, kBehind = 3;  // of the field, so that the ring is as wide at both sides
-    // CODEX has the same plate, so the same light.
+    // Of RETURN and CODEX only the plate, without the frame; the plate and its word are grey, so in the light of metal
+    // (#2517). CODEX has RETURN's plate, only further left (#2480).
+    const render::Rect plate{546 + state_.places.extra(), 439 + state_.places.down(), 65, 20};
     if (state_.places.codex) {
-        const render::Rect codex = codex_field(state_.places);
         out.parts.push_back({.place = out.places.size(),
-                             .area = {codex.x + kBefore, codex.y, codex.w - kBefore, codex.h},
-                             .strong = kRing});
-        out.add_button(codex);
+                             .area = {plate.x - kCodexColumns, plate.y, plate.w, plate.h},
+                             .light = MarkLight::metal,
+                             .plate = true});
+        out.add_button(codex_field(state_.places));
     }
-    out.parts.push_back({.place = out.places.size(),
-                         .area = {back.x + kBefore, back.y, back.w - kBefore - kBehind, back.h},
-                         .strong = kRing});
-    out.add_button(back);
+    out.parts.push_back({.place = out.places.size(), .area = plate, .light = MarkLight::metal, .plate = true});
+    out.add_button(return_field(state_.places));
     if (state_.places.codex && out.areas.back().begin + 2 == out.places.size()) {
         out.areas.back().first = out.places.size() - 1;  // no button of the page: Tab comes to RETURN first, as ever
     }
