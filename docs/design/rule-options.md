@@ -849,9 +849,9 @@ one. 1.31 sets the building's byte and then asks whether the colony can build it
 - **A base that finds no place ends the repeat** (`end_base_repeat`): scrapped in the turn (an enemy warship or a monster at the star, settlers of two empires there) or given back by the player (NO). Item and marker leave the
   queue, so only one base is lost, as in 1.31. A bought one stays.
 - **A base that waits** because no colony record is free (250 colonies in the whole game) keeps the list as it is (#2474): the next base, repeated, listed again or bought, stays first with its production until the
-  finished one has settled; what stands behind it waits, too. 1.31 builds it over the waiting one, and it is lost. For computer empires it stays that way.
+  finished one has settled; what stands behind it waits, too, and the notice says so. 1.31 builds it over the waiting one, and it is lost. For computer empires it stays that way.
 - **Computer empires** never set the marker, and neither does the automatic builder: their strength does not change.
-- **Running games:** open. It is read when a base is finished and leaves nothing behind. **Recordings:** the switch stands in their list of options; without it no byte differs, so `kTurnCalculation` stays.
+- **Running games:** open. It is read when a base is finished and leaves nothing behind. **Recordings:** the switch stands in their list of options; without it no byte differs. What it does changed with #2474, so `kTurnCalculation` is 18.
 - Tests: `tests/sim/colony_faults_test.cpp` ("a settlement base set to repeat"), whole turns.
 
 **`opt.turn.beaten_at_once`** (#2004; Remake only, on in new games; Classic keeps the original's order in every case): 1.31 looks for empires without a colony once, at the end of the battles (step 25). A star that

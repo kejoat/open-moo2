@@ -340,7 +340,8 @@ public:
     [[nodiscard]] std::int64_t shown_page() const override { return box_waiting() ? 1 : ended_ ? 2 : 0; }
     // The options panel: a press on it is not meant for the map that comes back, nor the other way round.
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
-        return options_.shown() ? std::optional<std::int64_t>{0} : std::nullopt;
+        // From the click on that opens it, so it does not come up by itself (#2479).
+        return options_.shown() || options_.wanted() ? std::optional<std::int64_t>{0} : std::nullopt;
     }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
