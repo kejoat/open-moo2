@@ -9,7 +9,7 @@ In short:
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
 - No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person can hold up the others themselves until pieces 3 and 4 are built (section 2, "The person at the deciding computer"); the others see that they wait for them.
 - **The library is not in the game yet.** It comes in with libsodium (S189, #2457) as soon as the repairs of its security check have been read once more. Lines between two computers have to be encrypted (S53), so until then a line only goes from one program to another **inside one computer**, for tests.
-  Pieces 1 to 5 need no library; piece 6 opens the home network.
+  Pieces 1 and 3 to 5 need no library, and for the two programs of piece 2 we take its line at once instead of one of our own that would be thrown away. Piece 6 opens the home network.
 
 ## 1. What the player sees
 
@@ -82,7 +82,7 @@ Then the same room without the buttons of the other side. When it does not work,
  +-----------------------------------+
 ```
 
-The order is that of the rows; whoever is gone is passed over and comes at the end. When a person's turn comes, their map opens by itself. While the turn runs, the line under the title says "The turn is calculated" or "Ben decides about a battle".
+The order is that of the rows; whoever is gone is passed over and comes at the end (`next_in_row`). At the deciding computer nobody sits down for a guest or while somebody plays, and the turn begins by itself when the last person is through, wherever they sit. When a person's turn comes, their map opens by itself. While the turn runs, the line under the title says "The turn is calculated" or "Ben decides about a battle".
 
 **A question of a turn** opens at the computer of the person it is for, as at one computer. Windows that only tell something come one after the other and hold up nobody: the turn goes on.
 
@@ -206,7 +206,7 @@ Everything else on this page is a default of this plan, not a decision of the ow
 - **What others see** stands in the room before anybody can join: the address, names, races, settings. Nothing about the computer goes out ([`network-messages.md`](network-messages.md) section 4).
 - **Every message is checked as today,** and the new ones (room, choice of a race) get the same: a largest size, checked numbers, a place in the random tests.
 - **Limits:** eight lines without a seat or a proof, two for each address; as many seats as the game has people; sizes and requests as today; times as in section 2.
-- **The library is the one of S189, and no other.** Until it is in, the code between two programs of one computer uses only what the operating system has, and refuses every address but 127.0.0.1. It is not made for more: it does not encrypt.
+- **The library is the one of S189, and no other.** Until piece 6 the program takes and calls 127.0.0.1 only.
 - **Tests** listen on 127.0.0.1 with a port the system gives, so no window of the firewall opens.
 - Before players get it: a check by somebody who has not built it.
 
@@ -217,7 +217,7 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 | # | Piece | Afterwards | Tests |
 |---|---|---|---|
 | 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; a question answered, late, never, over a cut; a bombing, the council, windows that only tell; the same bytes as the hotseat game; a save while the turn waits for a guest, also as a file with real windows; the memory checks. **Not tried:** the other kinds of question one by one through the turn's screen (their form is tested in steps 2 and 3), and a tool that looks for races between threads: the project has none, the two threads were only read |
-| 2 | **A line between two programs of one computer,** the start options, the secrets | two real programs play a whole game | sockets on 127.0.0.1; two `--headless` programs, their game compared with the hotseat one; other addresses refused |
+| 2, begun | **The network game in the running program:** the main loop, whose map opens when, the turn that begins by itself, the start options, two programs on one computer over the line of the library (#2482) | two real programs play a whole game | two whole programs with their screens in one test, a bad line between them, the same bytes as at one computer; then two `--headless` programs; other addresses refused |
 | 3 | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit |
 | 4 | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close; seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
 | 5 | **The page to join, reasons, own race** in the room | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
