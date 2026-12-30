@@ -78,6 +78,9 @@ private:
 
 // The session's game is one of several humans at one computer.
 [[nodiscard]] bool hotseat_game(const Session& session);
+// Whether people sit down one after the other: several at one computer, or somebody at another one. That can be the
+// last person of a game, too, which counts as one of a single person then, because only such a game has a council.
+[[nodiscard]] bool played_by_seats(const Session& session);
 
 // Whether the human has not looked yet at what this turn has for him. His log hears of new fleets at that look (#1170).
 [[nodiscard]] bool first_look_open(const save::SaveFile& game, std::uint16_t empire);

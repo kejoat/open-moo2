@@ -758,7 +758,7 @@ bool take_back(Session& session, const std::string& err, const BeforeTurn& befor
     }
     session.log = before.log;      // the battles of the turn that did not happen
     forget_battle_lines(session);  // nor those a save made in this turn had already, nor in the logs of the others
-    if (hotseat_game(session)) {
+    if (played_by_seats(session)) {
         // The last human goes on with his turn and can end it again.
         auto same = std::make_shared<save::SaveFile>(*session.save);
         save::set_turn_done(*same, session.viewer, false);
@@ -775,7 +775,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     if (!err.empty() && !replace) {
         return ui::Transition::stay();
     }
-    if (err.empty() && hotseat_game(session) && !session.game_end) {
+    if (err.empty() && played_by_seats(session) && !session.game_end) {
         auto seats = open_next_player(session, name);  // the next human picks himself before anything is shown
         if (seats) {
             // The original fades the old map out; the choice of the next player then stands there at once, the map of
@@ -883,7 +883,7 @@ public:
           name_(std::move(name)),
           before_(std::move(before)),
           worker_(std::move(worker)),
-          private_seats_(hotseat_game(session) && session.program_is_remake()) {
+          private_seats_(played_by_seats(session) && session.program_is_remake()) {
         session_.battle_choice_palette.reset();        // the map of a new turn has its own palette again
         const auto here = human_at_computer(session);  // after loading: nobody, also when all are done (#570)
         at_computer_ = here ? static_cast<int>(*here) : -1;
@@ -1001,6 +1001,12 @@ private:
         auto next = next_map(session_, name_, failed_, true);
         if (failed_.empty() || !next.next) {
             return next;
+        }
+        if (!session_.turn && session_.far_people.contains(session_.viewer)) {
+            // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map.
+            if (auto console = open_next_player(session_, name_)) {
+                return ui::Transition::replace(std::move(*console));
+            }
         }
         if (private_seats_ && !again) {
             // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.

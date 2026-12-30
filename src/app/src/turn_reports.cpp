@@ -556,7 +556,7 @@ bool plays_on(const sim::TurnState& state, int empire) {
 
 // Shows a box, or with several people keeps it until the one it is for sits down.
 void give_box(Session& session, int empire, const std::string& text) {
-    if (!hotseat_game(session)) {
+    if (!played_by_seats(session)) {
         session.pending_reports.push_back(lost_planet_words(session, text));  // it is shown here
         return;
     }

@@ -33,6 +33,16 @@ SeatSecret random_secret() {
     return out;
 }
 
+void look_after_net_game(Session& session) {
+    if (!session.net_game) {
+        return;
+    }
+    session.net_game->frame();
+    if (session.net_game->over()) {
+        session.net_game.reset();
+    }
+}
+
 // ---- the computer that decides ----
 
 HostedGame::HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock,
@@ -100,11 +110,18 @@ void HostedGame::frame() {
     }
 }
 
+void HostedGame::begins_waiting() {
+    if (host_) {
+        (void)table_.stand();  // notices another game, and puts the people elsewhere back into the session
+    }
+    shown_ = session_.far_people;
+}
+
 ui::Transition HostedGame::goes_on(const std::string& name) {
-    if (!host_ || !session_.save || human_at_computer(session_)) {
+    if (!session_.save || (host_ && human_at_computer(session_))) {
         return ui::Transition::stay();
     }
-    if (!std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
+    if (session_.far_people == shown_ && !std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
         return ui::Transition::stay();
     }
     auto turn = open_next_player(session_, name);
@@ -135,6 +152,31 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
                                             return clock_();
                                         },
                                         secret, patience);
+    if (!session.program_is_remake() || session.save) {
+        fault_ = "a network game is joined from the main menu of the Remake";
+        over_ = true;
+    }
+    game_ = session.own_files;
+}
+
+// For the door. An order waits for a line that was just cut, and is refused when it does not come back soon: the window
+// must not stand still while the other computer is off.
+std::optional<Answer> JoinedGame::ask(const Request& request) {
+    if (!guest_->here()) {
+        const net::Millis since = gone_.value_or(clock_());
+        gone_ = since;
+        while (!guest_->here() && !guest_->final() && clock_() < since + kShortBreak) {
+            if (!guest_->joining()) {
+                guest_->start();
+            }
+            guest_->pump(guest_->wait());
+        }
+        if (!guest_->here()) {
+            return std::nullopt;
+        }
+    }
+    gone_.reset();
+    return guest_->line()(request);
 }
 
 JoinedGame::~JoinedGame() {
@@ -142,14 +184,26 @@ JoinedGame::~JoinedGame() {
 }
 
 void JoinedGame::frame() {
+    if (!over_ && session_.own_files != game_) {
+        // He has loaded or begun a game of his own: that one is his, and nothing of the other computer touches it.
+        OPENMOO2_LOG_INFO("app", "another game is open here: this program leaves the network game");
+        guest_->leave();
+        over_ = true;
+    }
+    if (over_) {
+        return;
+    }
     const net::Millis now = clock_();
     guest_->pump(now);
     if (guest_->here()) {
+        gone_.reset();
         if (!session_.door && guest_->empire()) {
-            session_.door = std::make_shared<Door>(guest_->line(), *guest_->empire());
+            session_.door =
+                std::make_shared<Door>([this](const Request& request) { return ask(request); }, *guest_->empire());
         }
         return;
     }
+    gone_ = gone_.value_or(now);
     if (!guest_->joining() && !guest_->final() && now >= again_at_) {
         again_at_ = now + kAgainEvery;
         guest_->start();
@@ -169,9 +223,12 @@ ui::Transition JoinedGame::goes_on(const std::string& name) {
     }
     const net::Millis now = clock_();
     const auto& turn = guest_->turn();
-    if (!guest_->here() || !session_.door || !turn || turn->running || now < sit_at_ ||
+    if (over_ || !guest_->here() || !session_.door || !guest_->empire() || !turn || turn->running || now < sit_at_ ||
         (turn == old_ && now < old_until_)) {
         return ui::Transition::stay();
+    }
+    if (std::ranges::find(turn->stand_in, *guest_->empire()) != turn->stand_in.end()) {
+        return ui::Transition::stay();  // somebody still plays for him
     }
     // He plays already when his program has come back in the middle of his turn.
     const std::optional<std::uint8_t> next = turn->playing ? turn->playing : next_in_row(*turn);
