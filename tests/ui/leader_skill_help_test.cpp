@@ -196,12 +196,15 @@ TEST_CASE("leader notice: a quick Enter or Space does not close what has just co
             press();
             REQUIRE(f.stack.size() == 1);
             CHECK(f.stack.top() == below);
-            CHECK_FALSE(below->mark_fields().places.empty());  // the notice is still there
+            const std::vector<render::Rect> lines_of_notice = below->mark_fields().places;
+            CHECK_FALSE(lines_of_notice.empty());  // the notice is still there
             for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
                 f.stack.tick();
             }
             press();
-            CHECK((at_star ? below->mark_fields().places.empty() : f.stack.finished()));
+            // At the star the report below it has places of its own (#2562).
+            CHECK(
+                (at_star ? !f.stack.finished() && below->mark_fields().places != lines_of_notice : f.stack.finished()));
         }
     }
 }
