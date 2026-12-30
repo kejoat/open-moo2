@@ -148,10 +148,11 @@ TEST_CASE("campaign bag in the program: three maps in a row, through saves and t
     enter_map(s, package, campaign::start_run(*package, campaign::Level::normal, 5));
     CHECK(s.campaign->along.empty());
     app::note_station(s, *package, s.campaign->run, {.ruler = "R"});
-    const auto [cheap, dear] = cheap_and_dear(s);
+    const std::pair<int, int> prices = cheap_and_dear(s);
+    const int cheap = prices.first, dear = prices.second;
     const std::int64_t usual = money(s);
     play(s);
-    change(s, [&, cheap = cheap, dear = dear](sim::TurnState& state) {
+    change(s, [&](sim::TurnState& state) {
         state.players.w32(0, kTreasury, 1000);
         state.players.w8(0, kTech + cheap, 3);
         state.players.w8(0, kTech + dear, 3);
