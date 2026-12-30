@@ -213,6 +213,29 @@ std::string book_motion_tooltip(bool moving, Language language) {
     return de ? "Bilder drehen lassen, auf allen Seiten" : "Let the pictures turn, on all pages";
 }
 
+// What CODEX does, without its key.
+static BarButtonHelp about_codex(bool de) {
+    return {.title = de ? "Enzyklopädie" : "Encyclopedia",
+            .text = de ? "CODEX öffnet die Enzyklopädie. Dort schlägst du Technologien, Gebäude, Schiffsteile und "
+                         "Völker nach und siehst den Forschungsbaum."
+                       : "CODEX opens the encyclopedia. There you look up technologies, buildings, ship parts and "
+                         "races, and see the technology tree."};
+}
+static std::string about_key(const std::string& key, bool de) {
+    if (key.empty()) {
+        return {};
+    }
+    return de ? std::format(" Die Taste {} macht dasselbe.", key) : std::format(" The key {} does the same.", key);
+}
+
+BarButtonHelp info_codex_help(const std::string& key, Language language) {
+    const bool de = language == Language::german;
+    BarButtonHelp out = about_codex(de);
+    out.text += about_key(key, de);
+    out.text += de ? "\n\nDer Knopf CODEX ist neu in OpenMOO2." : "\n\nThe button CODEX is new in OpenMOO2.";
+    return out;
+}
+
 BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language language, bool own_ships) {
     const bool de = language == Language::german;
     BarButtonHelp out;
@@ -230,17 +253,9 @@ BarButtonHelp bar_button_help(BarButton button, const std::string& key, Language
                             "ships itself, and you can only look at them here.";
         }
     } else {
-        out.title = de ? "Enzyklopädie" : "Encyclopedia";
-        out.text =
-            de ? "CODEX öffnet die Enzyklopädie. Dort schlägst du Technologien, Gebäude, Schiffsteile und Völker "
-                 "nach und siehst den Forschungsbaum."
-               : "CODEX opens the encyclopedia. There you look up technologies, buildings, ship parts and races, "
-                 "and see the technology tree.";
+        out = about_codex(de);
     }
-    if (!key.empty()) {
-        out.text +=
-            de ? std::format(" Die Taste {} macht dasselbe.", key) : std::format(" The key {} does the same.", key);
-    }
+    out.text += about_key(key, de);
     out.text +=
         de ? "\n\nDie Knöpfe DESIGN und CODEX sind neu in OpenMOO2. In den Einstellungen (F10), Seite Anzeige, kannst "
              "du sie ausschalten."

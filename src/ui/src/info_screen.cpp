@@ -17,6 +17,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/info_codex.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/pointer.hpp"
 
@@ -58,7 +59,6 @@ constexpr std::int32_t kGraphButtonY = 427;
 constexpr render::Point kMoreAt{385, 427};
 constexpr std::int32_t kPageWordsGap = 10;  // "page 1 of 4" left of it ...
 constexpr std::size_t kFullPages = 8;       // ... with more empires than the original has
-constexpr render::Rect kReturnField{535, 434, 91, 30};
 // Names of the places for the mark: those of a page, and those of the traits on one page of the race statistics.
 constexpr std::int64_t kNamesPerPage = 1'000'000;
 constexpr std::size_t kTraitNames = 1000;
@@ -544,6 +544,31 @@ void InfoScreen::set_own_pages(std::shared_ptr<const OwnPages> own) {
     state_.own = std::move(own);
     state_.page = page_in_menu(menu_of(state_), static_cast<InfoPage>(std::min(view_.page, kAllInfoPages - 1)));
     state_.looked_turn.reset();
+    make_frame();
+}
+
+void InfoScreen::set_codex(Codex codex) {
+    codex_ = std::move(codex);
+    make_frame();
+}
+
+bool InfoScreen::codex_at(render::Point at) const noexcept {
+    return state_.places.codex && codex_field(state_.places).contains(at);
+}
+
+void InfoScreen::make_frame() {
+    InfoPlaces& places = state_.places;
+    places.codex = codex_.open && state_.own && state_.own->book && codex_fits({places.width, places.height});
+    state_.wide_background = nullptr;
+    if (places.original_size() || !art_->background) {
+        return;
+    }
+    render::Sprite frame =
+        make_wide_info_background(*art_->background, {places.width, places.height}, InfoFrame::information);
+    if (places.codex && art_->palette) {
+        frame = with_codex(frame, places, *art_->palette);
+    }
+    state_.wide_background = std::make_shared<const render::Sprite>(std::move(frame));
 }
 
 // Another switch since the last look: the menu with or without the two lists that the encyclopedia holds, too. A page
@@ -556,6 +581,7 @@ void InfoScreen::look_at_book() {
     own->book = !own->book;
     state_.own = std::move(own);
     OPENMOO2_LOG_DEBUG("ui", "info screen: the encyclopedia is {} now", state_.own->book ? "on" : "off");
+    make_frame();
     if (const InfoPage page = page_in_menu(menu_of(state_), state_.page); page != state_.page) {
         turn_to(page);
     }
@@ -588,10 +614,7 @@ void InfoScreen::canvas_changed() {
     const std::int32_t before = std::exchange(state_.places, InfoPlaces::for_canvas(frame_size())).down();
     const bool other_rows = state_.places.down() != before;
     place_technology_lists(art_->technology, state_.technology, frame_size());
-    state_.wide_background = !state_.places.original_size() && art_->background
-                                 ? std::make_shared<const render::Sprite>(make_wide_info_background(
-                                       *art_->background, frame_size(), InfoFrame::information))
-                                 : nullptr;
+    make_frame();
     auto placed = std::make_shared<InfoArt>(*art_);
     if (other_rows && art_->background) {
         set_released_tabs(placed->technology, *art_->background, state_.places.down());
@@ -623,13 +646,16 @@ Transition InfoScreen::leave() {
 // Buttons react on release.
 std::vector<HeldButton> InfoScreen::held_buttons() const {
     std::vector<HeldButton> out{held_button(
-        art_->return_pressed, {kReturnField.x + state_.places.extra(), kReturnField.y + state_.places.down()})};
+        art_->return_pressed, {kInfoReturn.x + state_.places.extra(), kInfoReturn.y + state_.places.down()})};
     const auto page = static_cast<std::size_t>(state_.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         out.push_back(held_choice(art_->page_buttons.at(static_cast<std::size_t>(next_page(state_, p)))[1],
                                   kPageButtonAt[p], art_->page_buttons.at(page)[0],
                                   kPageButtonAt[info_place(state_.page)]));
         out.back().stays = false;  // let go beside them the page stays (the original lights the first button then)
+    }
+    if (state_.places.codex) {
+        out.push_back({.field = codex_field(state_.places)});  // as RETURN it looks the same while it is held
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
@@ -671,7 +697,7 @@ ClickSound InfoScreen::click_sound(render::Point at) const {
         }
     }
     const std::int32_t down = state_.places.down();
-    bool button = kReturnField.contains({at.x - state_.places.extra(), at.y - down});
+    bool button = codex_at(at) || kInfoReturn.contains({at.x - state_.places.extra(), at.y - down});
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
             button = button || on(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + down});
@@ -816,9 +842,16 @@ MarkFields InfoScreen::mark_fields() const {
     }
     // The plate of RETURN is white already, so the dark ring round it lights up the more.
     constexpr double kRing = 3;
-    const render::Rect back{kReturnField.x + state_.places.extra(), kReturnField.y + down, kReturnField.w,
-                            kReturnField.h};
+    const render::Rect back{kInfoReturn.x + state_.places.extra(), kInfoReturn.y + down, kInfoReturn.w, kInfoReturn.h};
     constexpr std::int32_t kBefore = 1, kBehind = 3;  // of the field, so that the ring is as wide at both sides
+    // CODEX has the same plate, so the same light.
+    if (state_.places.codex) {
+        const render::Rect codex = codex_field(state_.places);
+        out.parts.push_back({.place = out.places.size(),
+                             .area = {codex.x + kBefore, codex.y, codex.w - kBefore, codex.h},
+                             .strong = kRing});
+        out.add_button(codex);
+    }
     out.parts.push_back({.place = out.places.size(),
                          .area = {back.x + kBefore, back.y, back.w - kBefore - kBehind, back.h},
                          .strong = kRing});
@@ -932,8 +965,13 @@ Transition InfoScreen::handle(const InputEvent& event) {
         hover(event.pos);  // another entry is under the pointer now
         return Transition::stay();
     }
+    if (event.type == InputEvent::Type::mouse_down && codex_at(event.pos)) {
+        const auto& does = event.button == MouseButton::left ? codex_.open : codex_.explain;
+        OPENMOO2_LOG_DEBUG("ui", "info screen: CODEX, mouse button {}", static_cast<int>(event.button));
+        return does ? does() : Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
-        if (kReturnField.contains({event.pos.x - state_.places.extra(), event.pos.y - state_.places.down()})) {
+        if (kInfoReturn.contains({event.pos.x - state_.places.extra(), event.pos.y - state_.places.down()})) {
             return leave();
         }
         const bool was_open = info::opened_row(state_).has_value();
@@ -956,6 +994,9 @@ ScreenHelp InfoScreen::help() const {
     }
     for (HelpArea& a : out.areas) {  // it and the income reach down to the edge
         a.y2 = static_cast<std::int16_t>(a.y2 + (a.y2 == kScreenSize.h - 1 ? state_.places.down() : 0));
+    }
+    if (state_.places.codex) {
+        out.own.push_back(codex_field(state_.places));
     }
     return out;
 }
