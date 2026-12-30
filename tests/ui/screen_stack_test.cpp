@@ -23,6 +23,7 @@
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/research_help.hpp"
+#include "openmoo2/ui/run_status_screen.hpp"
 #include "openmoo2/ui/turn_note.hpp"
 
 using namespace openmoo2;
@@ -1811,5 +1812,48 @@ TEST_CASE("screen stack: Classic's message stays open after the click that broug
         CHECK(s.open);
         test::mouse_part(stack, test::MouseType::mouse_up, {x, 100});
         CHECK_FALSE(s.open);
+    }
+}
+
+// A run of turns opens its box anew for each turn, so a rest that begins with a window would never end (#2600).
+TEST_CASE("screen stack: every Enter and Space stops a run of turns, but for the one that began it",
+          "[ui][screens][mark]") {
+    constexpr int kTurn = 7;  // ticks from one box to the next
+    // How many runs the key stops that comes so many ticks after the start.
+    const auto stopped = [](ui::Key pressed, bool began_by_enter, int at) {
+        int stops = 0;
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<test::Ground>());
+        for (int n = 0; n < 2 * ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::enter;
+        if (began_by_enter) {
+            stack.handle(e);
+        }
+        for (int n = 0; n <= at; ++n) {
+            if (n % kTurn == 0) {
+                if (n > 0) {
+                    stack.request(ui::Transition::pop());
+                }
+                stack.push(std::make_unique<ui::RunStatusScreen>(
+                    nullptr, "title", "text", [] { return ui::Transition::stay(); }, [&stops] { ++stops; }));
+            }
+            if (n < at) {
+                stack.tick();
+            }
+        }
+        e.key = pressed;
+        stack.handle(e);
+        return stops;
+    };
+    for (const ui::Key pressed : {ui::Key::enter, ui::Key::space}) {
+        for (int at = 0; at < 4 * ui::kMarkRestTicks; ++at) {
+            CAPTURE(at);
+            CHECK(stopped(pressed, false, at) == 1);
+            CHECK(stopped(pressed, true, at) == (at >= ui::kMarkRestTicks ? 1 : 0));
+        }
     }
 }

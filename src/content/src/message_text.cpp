@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <utility>
 
 #include "openmoo2/content/edition.hpp"
 
@@ -242,11 +243,23 @@ std::string fill(std::string_view text, const std::vector<std::string>& values) 
     return out;
 }
 
+// The importer's own sentences name the switch of the command line; a page has none (#2605).
+std::string without_switch(std::string text) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 3> kWords{
+        {{" with another --source", " as another source"}, {" with --source", ""}, {" --source", " source"}}};
+    for (const auto& [from, to] : kWords) {
+        for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) {
+            text.replace(at, from.size(), to);
+        }
+    }
+    return text;
+}
+
 }  // namespace
 
 std::string localized_text(const Message& message, UiLanguage language) {
     if (language != UiLanguage::de || message.key.empty()) {
-        return message.text;
+        return without_switch(message.text);
     }
     for (const Template& t : kGerman) {
         if (t.key == message.key) {
@@ -260,7 +273,7 @@ std::string localized_text(const Message& message, UiLanguage language) {
             return fill(t.german, values);
         }
     }
-    return message.text;
+    return without_switch(message.text);
 }
 
 std::string edition_name(std::string_view label, UiLanguage language) {

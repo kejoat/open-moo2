@@ -17,6 +17,7 @@
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/own_sounds.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -885,6 +886,14 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         const std::string names = names_text(mod, names_code(session), german);
         row.about = std::format("{}, {} {}, {}", author, own("version", "Version"), head.version.text(), head.licence);
         const auto line = [&row](const std::string& text) { row.text += (row.text.empty() ? "" : "\n") + text; };
+        // Sounds whose head is good and that were refused when they were played (#2605).
+        std::vector<std::string> wrong;
+        for (const mods::ModSound& s : mod.sounds) {
+            if (const auto why = found_wrong(s.where.file, s.file)) {
+                const package::Problem told{.file = s.file, .text = {why->en, why->de}};
+                wrong.push_back(shortened(told.sentence(session.language), kLongestTold));
+            }
+        }
         // First what the program has to say, then the author's words: the window may have no room for all of them.
         if (shelf.fixed) {
             line(own("Chosen with --mod for this run: switch and order cannot be changed here.",
@@ -927,6 +936,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                             "Töne gelten, sobald dieses Fenster geschlossen ist.")
                       : own("But \"Own sounds\" is off on the page Sound of the options.",
                             "Aber \"Eigene Töne\" ist in den Optionen auf der Seite Audio aus.")));
+            if (!wrong.empty()) {  // the first one, DETAILS has the others
+                line(own("Not played: ", "Wird nicht gespielt: ") + wrong.front() + ".");
+            }
         }
         if (!names.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
             line(names + " " +
@@ -985,7 +997,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             detail(names);
         }
         // Three notes of both kinds together: the box is no higher than the screen.
-        std::vector<std::string> notes;
+        std::vector<std::string> notes = wrong;
         for (const package::Problem& p : f.read.problems) {
             notes.push_back(shortened(p.sentence(session.language), kLongestTold));
         }

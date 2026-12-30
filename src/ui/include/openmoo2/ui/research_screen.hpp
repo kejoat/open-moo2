@@ -159,6 +159,8 @@ public:
         return advisor() ? std::optional<std::int64_t>{state_.list && list_close_ticks_ == 0 ? 1 : 0} : std::nullopt;
     }
     Transition tick() override;
+    // A picked slot blinks or a list closes: Classic keeps a key for what is open then (#2603).
+    [[nodiscard]] bool only_works() const override { return pick_ticks_ > 0 || list_close_ticks_ > 0; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

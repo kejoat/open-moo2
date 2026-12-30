@@ -45,8 +45,10 @@ bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& ima
                   render::Point at) noexcept;
 // The same in another size (Remake, #2425): `percent` of the picture, with whole pixels. The point `hot` right and down
 // from `at` is the one that clicks (Screen::pointer_hot); it shows the same dot of the picture at every size.
+// `thin_lines`: a smaller picture keeps the rows and columns with the rarest colours, so the hands of the clock stay
+// (#2602); else those at even distances.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number, render::Point at,
-                  int percent, std::int32_t hot) noexcept;
+                  int percent, std::int32_t hot, bool thin_lines = false) noexcept;
 
 // The pointer of a screen (docs/re/mouse-pointer.md "The pictures of each screen"). Most take the images of one of the
 // palettes of the font archive; others have a small picture of their own, which stands here for every number. nullptr

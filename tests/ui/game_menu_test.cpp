@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "click_parts.hpp"
 #include "field_stack.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
@@ -965,5 +966,67 @@ TEST_CASE("game menu: a volume bar follows the pointer only while it lies under 
         drag(other, {kMusic, {144 + 40 + 20, 25 + 307 + 10}});
         REQUIRE_FALSE(other.finished());
         CHECK(menu.state().page == ui::GameMenuPage::settings);
+    }
+}
+
+// The click counts first, then the key, for the window that is open then (docs/re/input-fields.md): not for the panel
+// that slides. The original was not looked at in this window.
+TEST_CASE("game menu: Classic's keys wait while the panel moves (#2603)", "[ui][game-menu][classic][clicks]") {
+    // The map: it writes down its keys.
+    struct Map final : ui::Screen {
+        explicit Map(std::string& to) : keys(&to) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return "map"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            if (e.type == ui::InputEvent::Type::key_down) {
+                *keys += e.character;
+            }
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+        std::string* keys;
+    };
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        std::string keys;
+        Log log;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<Map>(keys));
+        auto made = std::make_unique<ui::GameMenuScreen>(blank_art(false), ui::GameMenuState{}, actions(log));
+        const ui::GameMenuScreen& menu = *made;
+        stack.push(std::move(made));
+        // Pressed while it opens: Classic's menu gets it when it stands.
+        stack.tick();
+        test::type_letters(stack, "l");
+        for (int n = 0; n < 2 * ui::kGameMenuSlideSteps; ++n) {
+            stack.tick();
+        }
+        REQUIRE(stack.size() == 2);
+        CHECK(menu.state().page == (classic ? ui::GameMenuPage::load : ui::GameMenuPage::main));
+    }
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        std::string keys;
+        Log log;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<Map>(keys));
+        stack.push(std::make_unique<ui::GameMenuScreen>(blank_art(false), ui::GameMenuState{}, actions(log)));
+        for (int n = 0; n < 2 * ui::kGameMenuSlideSteps; ++n) {
+            stack.tick();
+        }
+        const render::Point back{295 + 40, 332 + 10};  // RETURN
+        test::mouse_part(stack, test::MouseType::mouse_down, back);
+        if (classic) {
+            test::type_letters(stack, "p");
+        }
+        test::mouse_part(stack, test::MouseType::mouse_up, back);
+        CHECK(stack.size() == 2);  // it slides away
+        test::type_letters(stack, "q");
+        for (int n = 0; n < 2 * ui::kGameMenuSlideSteps; ++n) {
+            stack.tick();
+        }
+        CHECK(stack.size() == 1);
+        CHECK(keys == (classic ? "pq" : ""));
     }
 }

@@ -17,6 +17,7 @@
 #include "openmoo2/ui/book_buttons.hpp"
 #include "openmoo2/ui/text_input.hpp"
 #include "text_edit_draw.hpp"
+#include "word_division.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -158,8 +159,15 @@ std::vector<std::string> value_lines(std::string_view value, std::int32_t first,
             // Below the label there may be more room: only a line that begins with the word divides it anywhere.
             const bool last_way = line.empty() && (!out.empty() || rest <= first);
             auto [start, left] = divided(word, before, room, width, false);
-            if (start.empty() && last_way) {
-                std::tie(start, left) = divided(word, before, room, width, true);
+            if (start.empty() && last_way) {  // where a reader would divide it, else after any letter
+                const std::size_t at = word_division(
+                    word, [&](std::size_t to) { return width(without_marks(word.substr(0, to)) + "-") <= room; });
+                if (at > 0) {
+                    start = without_marks(word.substr(0, at)) + "-";
+                    left = word.substr(at);
+                } else {
+                    std::tie(start, left) = divided(word, before, room, width, true);
+                }
             }
             if (start.empty() && last_way) {  // a single letter
                 line = without_marks(word);

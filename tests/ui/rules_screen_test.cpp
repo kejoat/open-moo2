@@ -893,3 +893,37 @@ TEST_CASE("rules screen: a running game shows how many picks it was started with
         CHECK(screen.remark(**locked) == (language == Language::german ? "fest" : "locked"));
     }
 }
+
+TEST_CASE("rules screen: the help of a row that cannot change asks for no click (#2605)", "[ui][rules]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        const std::string hint = german ? "Ein Klick" : "Click for";
+        for (const bool running : {false, true}) {
+            CAPTURE(german, running);
+            ui::RulesScreen screen(
+                nullptr, rule_option_registry(), RuleMode::remake, {},
+                [](const std::vector<std::string>&) { return ui::Transition::stay(); }, language);
+            if (running) {
+                screen.set_running({});
+            }
+            screen.show_page(ui::RulesPage::changes);
+            std::size_t picks = 0;
+            std::size_t hints = 0;
+            for (std::size_t n = 0; n < screen.page_rows().size(); ++n) {
+                (void)screen.handle(key(ui::Key::down));
+                REQUIRE(screen.state().cursor == n);
+                const std::string text = screen.explained_text();
+                const std::string_view id = screen.page_rows()[n]->id;
+                const bool open = !running || running_mark(id) == RunningMark::open;
+                if (id.starts_with("opt.newgame.race_picks")) {
+                    ++picks;
+                    CHECK((text.find(hint) != std::string::npos) == open);
+                    CHECK(text.ends_with('.'));
+                }
+                hints += !open && text.find(hint) != std::string::npos ? 1U : 0U;
+            }
+            CHECK(picks == 1);
+            CHECK(hints == 0);
+        }
+    }
+}

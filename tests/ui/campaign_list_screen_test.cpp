@@ -304,6 +304,20 @@ TEST_CASE("campaign list: the light and Enter are at the button of Tab or at the
     to_back();
     (void)list.handle(mouse(InputEvent::Type::mouse_move, campaign_level_rect(1)));
     starts(2);
+    // Also an arrow that has no further line to go to (#2604).
+    (void)list.handle(key(Key::down));
+    to_back();
+    (void)list.handle(key(Key::down));
+    starts(3);
+    for (int n = 0; n < 3; ++n) {
+        (void)list.handle(key(Key::up));
+    }
+    to_back();
+    (void)list.handle(key(Key::up));
+    starts(0);
+    for (int n = 0; n < 2; ++n) {
+        (void)list.handle(key(Key::down));
+    }
     // A hand that rests while the picture gets another size is no movement.
     to_back();
     InputEvent rests = mouse(InputEvent::Type::mouse_move, campaign_level_rect(1));

@@ -30,6 +30,11 @@ public:
     [[nodiscard]] constexpr int number() const noexcept { return number_; }  // 0 = not shown
     // The same clock among the pictures of a battle, 15 to 18: there 7 to 10 are the headings of a ship.
     [[nodiscard]] static constexpr int in_battle(int number) noexcept { return number + 8; }
+    // Whether this number is the clock, among the pictures of a battle or of any other screen.
+    [[nodiscard]] static constexpr bool is_clock(int number, bool battle) noexcept {
+        const int first = battle ? in_battle(kFirstPicture) : kFirstPicture;
+        return number >= first && number < first + kSteps / kStepsPerPicture;
+    }
     // Whether the clock of turns that start by themselves stays over this screen: the map, its note and the turn. Any
     // other one has a pointer of its own, as in the original.
     [[nodiscard]] static constexpr bool stays_over(std::string_view screen) noexcept {

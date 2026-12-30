@@ -78,6 +78,7 @@ empire has is the brightest green and what it does not have the dark one; the si
 | Game functions | help records | - |
 | Rules | own short texts (English, German) | upkeep surcharges, settled stars the council needs |
 
+A word that no line can hold and that has no mark of the data is divided at a joint with a linking s, else at a syllable, with at least three letters on each side (`ui/src/word_division`, #2601).
 Numbers are those of the running game's rule set, so fixes and options are included. Ship values are the base values
 before miniaturisation. Buildings and ship parts cost industry, not
 money; the few buildings whose price changes (in place of a smaller one, or built again) say so in words. A technology no research branch leads to

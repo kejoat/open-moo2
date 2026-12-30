@@ -285,6 +285,17 @@ render::Rect choice_rect(std::int32_t top, std::size_t index, std::int32_t colum
             kLeftRight - kLeftBoxX + 4, kChoicePitch};
 }
 
+// A help text without the sentence that a click brings the next value, for a row no click can change (#2605).
+std::string without_click_hint(std::string text) {
+    for (const std::string_view hint : {" Click for the next ", " Ein Klick "}) {
+        if (const std::size_t at = text.find(hint); at != std::string::npos) {
+            const std::size_t end = text.find('.', at);
+            text.erase(at, end == std::string::npos ? end : end + 1 - at);
+        }
+    }
+    return text;
+}
+
 }  // namespace
 
 std::size_t rules_group(std::string_view id) noexcept {
@@ -1364,10 +1375,10 @@ std::string RulesScreen::explained_text() const {
             text += std::format(" {}", money(language_ == Language::german ? step->help_de : step->help_en));
         }
         if (locked(d)) {
-            return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), text);
+            return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), without_click_hint(text));
         }
         if (whole_height() && !row_is_open(d)) {
-            return std::format("{} {}", kSetByCampaignHelp.in(language_), text);
+            return std::format("{} {}", kSetByCampaignHelp.in(language_), without_click_hint(text));
         }
         if (idle(d)) {
             return std::format("{} {}", kGalaxyIdle.in(language_), text);
