@@ -279,6 +279,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.",
     "# The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir\n"
     "# wins.",
+    // Until #2415: it did not say that the information screen changes with it.
+    "# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree. Your own\n"
+    "# keys: key_encyclopedia.",
 });
 
 }  // namespace
