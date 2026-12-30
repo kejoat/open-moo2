@@ -350,6 +350,14 @@ Expected<std::span<const std::uint8_t>, std::string> Assets::help_entry(std::siz
     if (!bytes && n != 0) {
         bytes = files_->entry(kHelpArchives[0], entry);
     }
+    if (bytes && entry == 0) {  // an older help has its pages at other numbers (#2504)
+        if (!filled_help_) {
+            filled_help_ = filled_help(*bytes, files_->language());
+        }
+        if (!filled_help_->empty()) {
+            return std::span<const std::uint8_t>{*filled_help_};
+        }
+    }
     return bytes;
 }
 
