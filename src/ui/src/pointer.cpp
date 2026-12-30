@@ -9,6 +9,12 @@
 
 namespace openmoo2::ui {
 
+bool has_pointer_picture(const formats::PaletteEntry& images, int number) noexcept {
+    return number >= 1 && number <= kPointerCount &&
+           std::ranges::any_of(images.cursors[static_cast<std::size_t>(number - 1)],
+                               [](std::uint8_t dot) { return dot != 0; });
+}
+
 // Draws a mouse pointer of the data; false for an unknown number.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
                   render::Point at) noexcept {
