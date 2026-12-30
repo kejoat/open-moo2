@@ -129,6 +129,7 @@ home" are the systems within 6 parsecs that can be settled at once.
 - Wormholes end at 4, 8, 12 or 16 systems by size, as in the original, and need a system without another find: so "abundant" has a few less than "lots".
 - Even with planets in abundance the limit of 250 bodies besides gas giants, which is what the table of the colonies holds, is reached in the hugest galaxies only. Then
   bodies are taken away by lot, but never those of a home, the planet of Orion or a planet with a find of its own (#2634, #2635); until 2026-12-30 these two could go, and the star went on telling of them.
+  A rule table of the player's own with a limit so small that these would leave nothing to take spares the homes only.
   Which galaxies reach the limit has not changed, and all others are the same for the same start number. The original's way of choosing stays where neither the repair `fix.galaxy.generator_quirks` nor a step of
   "Planets" is chosen (Classic), and a campaign's map with a fixed seed is the one its author saw (`GalaxySettings::limit_as_before`). A game begun before keeps its galaxy: Orion without a planet stays so.
 
