@@ -1940,6 +1940,32 @@ For a player:
 - Do not move a repeated item with a ship right behind it: the ship is gone, and so is its place (*verified*).
 - Send a leader to the pool before the ship is refitted: taking the refit out of the list costs the ship, and the leader is paid for nothing (*verified*).
 
+### What batch 161 added (2026-12-29, English 1.31 unless named)
+
+*verified* = seen in the running original; *read* = read in the program only.
+
+- **After a turn the map behind the windows is not quite the new one** (#1780, *verified*, seven turns of played games): owners of stars and foreign fleets are noted near the end of the turn's
+  calculation, before contacts and research, and again only when the last window has closed. So an empire met in this turn, the reach of a new scanner and the view of a leader who knows the galaxy show on the free map only
+  ([`docs/re/galaxy-map.md`](../docs/re/galaxy-map.md)).
+- **A leader's offer after a turn** (#2349, *verified*): on the two easiest levels the box waits with its answer; from Average on (0xC7ADA, difficulty byte 0x191CB0 not below 2) it closes at once.
+- **Audiences** (#2406, *verified*): entrance, statement, greeting, reply, refusal and the room of the invaders go on when the left button is let go; the click that ends a greeting never answers the request. The scene of a finished research
+  field goes on at the press.
+- **Build screen** (#2346 to #2348, *verified*, 18 cases): the panel of the largest hull class shows the design in the sixth slot, also a colony, outpost or transport ship put there by a click; a repeat marker has a panel of its own (0xB3466); a box that a
+  key opens stands over a panel about the first item of the list ([`docs/re/build-screen.md`](../docs/re/build-screen.md)).
+- **Names of support ships** (#2423, *verified* in five languages): from tables of the program (0x174FEE, 0x17510E, 0x17504E, 16 bytes for each language), not from the technologies.
+- **Lines between two rows** (#2424, *verified*): in the job columns of the colonies list the line belongs to the lower row; where two fields of the reference share one, the first counts.
+- **Words of an ambassador** (#2398, #2399, *verified*): an empire that joins its ally's war may name the wrong enemy, because the enemy's number is written at the ally's place (R250); a refusal over ships in a system names the first star of the map
+  after any later event between the two, because every event writes that word (+0x67F, R251).
+- **Peace after a refused election of one's own** (#2402, *verified*): an enemy can still come and offer it. Each battle between the two sets the attacker's count of the war (+0x717) back to 0, so whoever attacks every turn never offers peace.
+- **Battles in a network game** (#2352, *hypothesis*, read; no network game was run): each computer shows only the fights its person takes part in, the host's too.
+
+For a player:
+
+- Point at the line of the largest ship on the build screen before you click a colony, outpost or transport ship: afterwards that line builds a second one of those (*verified*, Tactical Combat off).
+- BUY pays for the first item of the list, whatever line you point at (*verified*).
+- "No room" in a full build list hides every other reason; take one item out to learn whether a yard is missing, too (*verified*).
+- Whoever has complained about your colonies near its own keeps refusing treaties for that reason; the system it names is often wrong (*verified*).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.
