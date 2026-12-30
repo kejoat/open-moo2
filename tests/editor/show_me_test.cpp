@@ -317,9 +317,11 @@ TEST_CASE("check list: missing translations and other mistakes hide nothing", "[
     CHECK(work->untold() == 0);
 
     // Two mistakes at one station are two lines: a way that is missing says nothing about the goals.
+    // Only the defeat has a way: without any the reader would not come to the goals.
     const auto both = by_hand(
         *new_work(),
-        {erase_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}})),
+        {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}),
+                   json(R"([{ "on": "lost", "to": "end" }])")),
          insert_value(
              main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}, std::size_t{0}}),
              json(R"({ "id": "gone", "need": "optional", "when": { "is": "eliminated", "who": "nobody" } })"))});
