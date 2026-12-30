@@ -355,6 +355,21 @@ TEST_CASE("chart page review: SHOW ME and F8 lead to what can be seen", "[ui][ed
         CHECK(t.has(kStationTitle));
         CHECK(t.has(t.focus()));
     }
+    {
+        INFO("the message of an undo stands where SHOW ME stood");
+        Table t({1280, 720});
+        (void)lonely(t);
+        t.click_card("map");
+        t.click(kAdd + 1);  // one more step, which is taken back: the lonely scene stays
+        for (int n = 0; n < 120 && t.focus() != kShowMe; ++n) {
+            t.fields.key(Key::tab);
+        }
+        REQUIRE(t.focus() == kShowMe);
+        t.fields.ctrl('z');
+        CHECK(t.chart().status().find("Taken back") != std::string::npos);
+        REQUIRE_FALSE(t.work().points().empty());
+        CHECK(t.has(t.focus()));
+    }
     // From the text of a page to a map: the keys are at something that is there.
     Table t({1280, 720});
     (void)lonely(t);
