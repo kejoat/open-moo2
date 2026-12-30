@@ -398,10 +398,21 @@ struct Window::Impl {
     TextKeys text;
     bool pointer_visible = true;
     std::unique_ptr<SDL_Cursor, CursorDeleter> pointer;  // a picture of ours; null = the system's arrow
-    bool ctrl = false;                                   // Ctrl is down, as far as the events have been read
-    bool minimised_unseen = false;                       // a test run says that the window is minimised
-    bool never_seen = false;                             // WindowOptions::unseen
-    std::int32_t wheel_rest = 0;                         // 120ths of a row that make no whole row yet
+    // The film at the pointer (set_pointer_film) and the picture of it that is shown; `then` null = none runs.
+    struct PointerPlay {
+        render::PointerFilmPtr once{};
+        render::PointerFilmPtr then{};
+        std::int32_t side_once = 0;  // in the pixels a cursor counts in
+        std::int32_t side_then = 0;
+        std::chrono::steady_clock::time_point begun{};
+        render::PointerPicture seen{};
+    };
+    PointerPlay play;
+    int pointer_pictures = 0;       // of films, shown so far
+    bool ctrl = false;              // Ctrl is down, as far as the events have been read
+    bool minimised_unseen = false;  // a test run says that the window is minimised
+    bool never_seen = false;        // WindowOptions::unseen
+    std::int32_t wheel_rest = 0;    // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
     detail::MonitorPasses passes;
@@ -1007,6 +1018,7 @@ std::vector<Event> Window::poll_events() {
         impl_->display->monitors_changed(now_ms());
     }
     impl_->display->look(now_ms());
+    turn_pointer();
     return events;
 }
 
@@ -1814,6 +1826,7 @@ void Window::run_beside(const std::function<void()>& loop) {
             impl_->even.set(impl_->refresh > 0 ? impl_->refresh : refresh_of(impl_->window.get()), impl_->vsync);
             impl_->pace.set_turn(impl_->even.turn());
         }
+        turn_pointer();
         note_state();
     };
     bool ran = false;
@@ -1848,6 +1861,70 @@ void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Poi
         on_window_thread([&] { set_pointer_picture(picture, hot); });
         return;
     }
+    impl_->play = {};
+    show_pointer(picture, hot);
+    OPENMOO2_LOG_DEBUG("platform", "pointer picture {}x{}, clicks at {},{}", picture.size.w, picture.size.h, hot.x,
+                       hot.y);
+}
+
+void Window::set_pointer_film(render::PointerFilmPtr once, std::int32_t side_once, render::PointerFilmPtr then,
+                              std::int32_t side_then, std::chrono::milliseconds since) {
+    if (impl_->side.aside()) {
+        on_window_thread([&] { set_pointer_film(std::move(once), side_once, std::move(then), side_then, since); });
+        return;
+    }
+    if (!then || then->pictures.empty()) {
+        set_pointer_picture({}, {});
+        return;
+    }
+    // Where a monitor's scale is no matter of the program's (Wayland, macOS), a cursor counts in larger units.
+    const float density = SDL_GetWindowPixelDensity(impl_->window.get());
+    const auto in_units = [density](std::int32_t side) {
+        return density > 0.0F ? std::max(static_cast<std::int32_t>(std::lround(static_cast<float>(side) / density)), 1)
+                              : side;
+    };
+    impl_->play = {.once = std::move(once),
+                   .then = std::move(then),
+                   .side_once = in_units(side_once),
+                   .side_then = in_units(side_then),
+                   .begun = std::chrono::steady_clock::now() - since,
+                   .seen = {}};
+    turn_pointer();
+}
+
+// The window's thread, in every round: the next picture of the film when its time has come.
+void Window::turn_pointer() {
+    auto& play = impl_->play;
+    if (!play.then) {
+        return;
+    }
+    const auto since =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - play.begun);
+    const render::PointerPicture now = render::pointer_picture(play.once.get(), *play.then, since);
+    if (now == play.seen) {
+        return;
+    }
+    play.seen = now;
+    try {
+        const render::Rgba32Image& dots = now.film->pictures[now.at];
+        const std::int32_t side = now.film == play.then.get() ? play.side_then : play.side_once;
+        show_pointer(render::pointer_in_size(dots, side),
+                     render::pointer_hot_in_size(now.film->hot, dots.size.w, side));
+        ++impl_->pointer_pictures;
+    } catch (const std::exception& e) {  // no memory for it: the last picture stays
+        OPENMOO2_LOG_WARN("platform", "the pointer stands still: {}", e.what());
+        play = {};
+    }
+}
+
+int Window::pointer_pictures_unseen() const {
+    int shown = 0;
+    on_window_thread([&] { shown = impl_->pointer_pictures; });
+    return shown;
+}
+
+// Hands a picture to the system as its pointer; an empty one = the system's arrow.
+void Window::show_pointer(const render::Rgba32Image& picture, render::Point hot) {
     std::unique_ptr<SDL_Cursor, CursorDeleter> next;
     if (picture.size.w > 0 && picture.size.h > 0) {
         // SDL only reads the pixels and copies them.
@@ -1863,8 +1940,6 @@ void Window::set_pointer_picture(const render::Rgba32Image& picture, render::Poi
     if (!SDL_SetCursor(next ? next.get() : SDL_GetDefaultCursor())) {
         detail::warn_sdl_error("SDL_SetCursor", std::format("{}x{}", picture.size.w, picture.size.h));
     }
-    OPENMOO2_LOG_DEBUG("platform", "pointer picture {}x{}, clicks at {},{}", picture.size.w, picture.size.h, hot.x,
-                       hot.y);
     impl_->pointer = std::move(next);  // the one before goes only now, when it is not shown any more
 }
 

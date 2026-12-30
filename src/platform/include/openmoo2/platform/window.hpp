@@ -21,6 +21,7 @@
 #include "openmoo2/platform/frame_tries.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/pointer_film.hpp"
 #include "openmoo2/render/scaling.hpp"
 
 struct SDL_Texture;
@@ -251,6 +252,8 @@ public:
     [[nodiscard]] int renderers_unseen() const;
     [[nodiscard]] bool paced_by_clock_unseen() const;
     [[nodiscard]] int turns_unseen() const;
+    // And how many pictures of a pointer film it has shown.
+    [[nodiscard]] int pointer_pictures_unseen() const;
     // Windows signs out or shuts down (session_end.hpp): `ended` runs inside poll_events(), beside a loop on the loop's
     // thread, at its next wait for the window (side_loop.hpp). The program may be gone right after it.
     void on_session_end(std::function<void()> ended);
@@ -259,6 +262,11 @@ public:
     // A picture of our own in place of the system's arrow (#2425); the system moves it as its own, without delay.
     // `hot`: the pixel that clicks. An empty picture = the system's arrow again, which SDL gives in one size only.
     void set_pointer_picture(const render::Rgba32Image& picture, render::Point hot);
+    // The same with pictures that may move (#2440): `once` from its first to its last (null = nothing before), then
+    // `then` over and over, `since` = how long ago they began. The window's own thread changes them when their time has
+    // come, also while the loop beside it is busy. `side_once` and `side_then`: of the square in pixels of the window.
+    void set_pointer_film(render::PointerFilmPtr once, std::int32_t side_once, render::PointerFilmPtr then,
+                          std::int32_t side_then, std::chrono::milliseconds since);
     // The side of the square the system's arrow has on this window's monitor, in the pixels such a picture counts in.
     [[nodiscard]] std::int32_t system_pointer_side() const;
     [[nodiscard]] const std::string& renderer_name() const noexcept;
@@ -282,6 +290,8 @@ public:
 private:
     // The window's thread beside the loop: what it notes for the loop, and the next picture.
     void note_state();
+    void turn_pointer();
+    void show_pointer(const render::Rgba32Image& picture, render::Point hot);
     bool show_next(bool full);
     bool take_next();
     void probe_card();

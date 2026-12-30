@@ -92,15 +92,16 @@ struct Running {
                               options.vsync = on;
                               keeper.take_program([on](ProgramSettings& p) { p.vsync = on; });
                           }};
-        host.original_pointer = {.get = [this] { return app::pointer_style(options) == app::PointerStyle::original; },
-                                 .set =
-                                     [this](bool original) {
-                                         options.pointer =
-                                             original ? app::PointerStyle::original : app::PointerStyle::system;
-                                         keeper.take_program([original](ProgramSettings& p) {
-                                             p.pointer = original ? PointerChoice::original : PointerChoice::automatic;
-                                         });
-                                     }};
+        host.pointer = {.get = [this] { return static_cast<int>(app::pointer_style(options)); },
+                        .set =
+                            [this](int number) {
+                                const auto style = static_cast<app::PointerStyle>(number);
+                                options.pointer = style;
+                                keeper.take_program([style](ProgramSettings& p) {
+                                    p.pointer = style == app::PointerStyle::system ? PointerChoice::automatic
+                                                                                   : app::choice_of(style);
+                                });
+                            }};
     }
     Running(const Running&) = delete;
     Running& operator=(const Running&) = delete;

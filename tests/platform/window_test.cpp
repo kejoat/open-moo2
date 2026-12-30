@@ -525,6 +525,13 @@ TEST_CASE("pointer size: the window gets an arrow of ours, and the system's agai
     CHECK(app::arrow_side(384, 200) == 384);
     CHECK(app::arrow_side(256, 125) == 256);
     CHECK(app::arrow_side(384, 50) == 192);
+    // A pointer of another kind stood there meanwhile (#2426): the arrow, or the system's own, is set anew.
+    app::PointerSize after;
+    after.forget();
+    CHECK(after.news(32, 100) == 0);
+    after.forget();
+    CHECK(after.news(32, 200) == 64);
+    CHECK_FALSE(after.news(32, 200));
     // Another arrow on a monitor with another scale, none while nothing changes.
     app::PointerSize moved;
     CHECK_FALSE(moved.news(32, 100));

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/inflate.hpp"
@@ -69,6 +70,60 @@ int paeth(int a, int b, int c) {
     return pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
 }
 
+// What the head and the lists of a file say; a pixel has `channels` bytes.
+struct PngForm {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    int colour_type = -1;
+    std::size_t channels = 0;
+    Bytes plte{};
+    Bytes trns{};
+};
+
+// Reads a file: `begin(form)` once its size is known to be within the limits and its data are unpacked, then
+// `row(form, y, bytes)` for each row, which may refuse it with a text.
+template <class Begin, class Row>
+Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, const Begin& begin, const Row& row);
+
+// The colour of a pixel; false = its number is beyond the list of colours.
+bool png_colour(const PngForm& form, const std::uint8_t* px, std::uint8_t* out) {
+    if (form.colour_type == 0 || form.colour_type == 4) {
+        out[0] = out[1] = out[2] = px[0];
+    } else if (form.colour_type == 3) {
+        if (static_cast<std::size_t>(px[0]) * 3 + 2 >= form.plte.size()) {
+            return false;
+        }
+        std::copy_n(&form.plte[static_cast<std::size_t>(px[0]) * 3], 3, out);
+    } else {
+        std::copy_n(px, 3, out);
+    }
+    return true;
+}
+
+// How far a pixel covers: its own channel, or what the list of clear colours says (two bytes for each value there).
+std::uint8_t png_cover(const PngForm& form, const std::uint8_t* px) {
+    const Bytes& clear = form.trns;
+    switch (form.colour_type) {
+        case 4:
+            return px[1];
+        case 6:
+            return px[3];
+        case 3:
+            return px[0] < clear.size() ? clear[px[0]] : std::uint8_t{255};
+        case 0:
+            return clear.size() == 2 && clear[0] == 0 && clear[1] == px[0] ? std::uint8_t{0} : std::uint8_t{255};
+        default:
+            return clear.size() == 6 && clear[0] == 0 && clear[1] == px[0] && clear[2] == 0 && clear[3] == px[1] &&
+                           clear[4] == 0 && clear[5] == px[2]
+                       ? std::uint8_t{0}
+                       : std::uint8_t{255};
+    }
+}
+
+std::string beyond_list(std::uint8_t index) {
+    return std::format("palette index {} is beyond the PLTE chunk", index);
+}
+
 }  // namespace
 
 Expected<Bytes, std::string> inflate_zlib(std::span<const std::uint8_t> data, std::size_t max_size) {
@@ -99,15 +154,19 @@ Expected<PngSize, std::string> png_size(std::span<const std::uint8_t> data) {
     return size;
 }
 
-Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
+namespace {
+
+template <class Begin, class Row>
+Expected<PngForm, std::string> read_png(std::span<const std::uint8_t> data, const Begin& begin, const Row& row) {
     if (!has_signature(data)) {
         return Unexpected<std::string>{"not a PNG file (bad signature)"};
     }
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    int colour_type = -1;
+    PngForm form;
+    std::uint32_t& width = form.width;
+    std::uint32_t& height = form.height;
+    int& colour_type = form.colour_type;
     Bytes idat;
-    Bytes plte;
+    Bytes& plte = form.plte;
     // Walk the chunks (each CRC checked), then inflate, then undo the row filters.
     std::size_t pos = 8;
     bool seen_ihdr = false;
@@ -138,6 +197,8 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
             seen_ihdr = true;
         } else if (tag == "PLTE") {
             plte.assign(body, body + len);
+        } else if (tag == "tRNS") {
+            form.trns.assign(body, body + len);
         } else if (tag == "IDAT") {
             idat.insert(idat.end(), body, body + len);
         } else if (tag == "IEND") {
@@ -151,7 +212,7 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
     if (width == 0 || height == 0 || width > kMaxPngSide || height > kMaxPngSide) {
         return Unexpected<std::string>{std::format("PNG size {}x{} is outside 1..{}", width, height, kMaxPngSide)};
     }
-    std::size_t channels = 0;
+    std::size_t& channels = form.channels;
     switch (colour_type) {
         case 0:
             channels = 1;
@@ -185,10 +246,7 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
     }
     Bytes prev(stride, 0);
     Bytes cur(stride, 0);
-    RgbImage img;
-    img.width = width;
-    img.height = height;
-    img.rgb.resize(static_cast<std::size_t>(width) * height * 3);
+    begin(form);
     for (std::uint32_t y = 0; y < height; ++y) {
         const std::uint8_t* line = &(*raw)[y * (stride + 1)];
         const int filter = line[0];
@@ -217,24 +275,65 @@ Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
             }
             cur[i] = static_cast<std::uint8_t>(v);
         }
-        for (std::uint32_t x = 0; x < width; ++x) {
-            std::uint8_t* out = &img.rgb[(static_cast<std::size_t>(y) * width + x) * 3];
-            const std::uint8_t* px = &cur[x * channels];
-            if (colour_type == 0 || colour_type == 4) {
-                out[0] = out[1] = out[2] = px[0];
-            } else if (colour_type == 3) {
-                if (static_cast<std::size_t>(px[0]) * 3 + 2 >= plte.size()) {
-                    return Unexpected<std::string>{std::format("palette index {} is beyond the PLTE chunk", px[0])};
-                }
-                std::copy_n(&plte[static_cast<std::size_t>(px[0]) * 3], 3, out);
-            } else {
-                std::copy_n(px, 3, out);
-            }
+        if (std::string why = row(form, y, cur); !why.empty()) {
+            return Unexpected<std::string>{std::move(why)};
         }
         std::swap(prev, cur);
     }
     OPENMOO2_LOG_TRACE("formats", "PNG decoded: {}x{}, colour type {}, {} bytes", width, height, colour_type,
                        data.size());
+    return form;
+}
+
+}  // namespace
+
+Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
+    RgbImage img;
+    const auto form = read_png(
+        data,
+        [&img](const PngForm& f) {
+            img.width = f.width;
+            img.height = f.height;
+            img.rgb.resize(static_cast<std::size_t>(f.width) * f.height * 3);
+        },
+        [&img](const PngForm& f, std::uint32_t y, const Bytes& row) {
+            for (std::uint32_t x = 0; x < f.width; ++x) {
+                const std::uint8_t* px = &row[x * f.channels];
+                if (!png_colour(f, px, &img.rgb[(static_cast<std::size_t>(y) * f.width + x) * 3])) {
+                    return beyond_list(px[0]);
+                }
+            }
+            return std::string{};
+        });
+    if (!form) {
+        return Unexpected<std::string>{form.error()};
+    }
+    return img;
+}
+
+Expected<RgbaImage, std::string> decode_png_rgba(std::span<const std::uint8_t> data) {
+    RgbaImage img;
+    const auto form = read_png(
+        data,
+        [&img](const PngForm& f) {
+            img.width = f.width;
+            img.height = f.height;
+            img.rgba.resize(static_cast<std::size_t>(f.width) * f.height * 4);
+        },
+        [&img](const PngForm& f, std::uint32_t y, const Bytes& row) {
+            for (std::uint32_t x = 0; x < f.width; ++x) {
+                const std::uint8_t* px = &row[x * f.channels];
+                std::uint8_t* out = &img.rgba[(static_cast<std::size_t>(y) * f.width + x) * 4];
+                if (!png_colour(f, px, out)) {
+                    return beyond_list(px[0]);
+                }
+                out[3] = png_cover(f, px);
+            }
+            return std::string{};
+        });
+    if (!form) {
+        return Unexpected<std::string>{form.error()};
+    }
     return img;
 }
 

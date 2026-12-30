@@ -157,6 +157,7 @@ openmoo2_add_module(ui
         src/picks_again_screen.cpp
         src/monster_demand_screen.cpp
         src/pointer.cpp
+        src/pointer_set.cpp
         src/research_advisor.cpp
         src/research_list.cpp
         src/research_screen.cpp

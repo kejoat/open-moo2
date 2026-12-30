@@ -391,9 +391,13 @@ std::vector<SettingRow> make_rows() {
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
     rows.push_back(choice_row("pointer_size", {"Size of the pointer", "Größe des Mauszeigers"},
-        {"How large the mouse pointer is. 100% = as your system or the original game shows it. The one of the system grows to 256 pixels at most.",
-         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt. Der des Systems wird höchstens 256 Pixel groß."},
+        {"How large the mouse pointer is. 100% = as your system or the original game shows it. All but the original's grow to 256 pixels at most.",
+         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt. Alle außer dem des Originals werden höchstens 256 Pixel groß."},
         kPointerSizes, &ComfortSettings::pointer_size));
+    rows.push_back(switch_row("pointer_moves", {"Moving pointers", "Bewegte Mauszeiger"},
+        {"The pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once. Off = they stand still.",
+         "Die Mauszeiger der Völker bewegen sich ein wenig: beim Klick, über einem Schiff und beim Warten. Ein Klick zählt trotzdem sofort. Aus = sie stehen still."},
+        &ComfortSettings::pointer_moves));
     rows.push_back(switch_row("video_letterbox", {"Enlarge the films", "Filme vergrößern"},
         {"The intro and the endings are as large as the window allows. Off = the size of the original.",
          "Intro und Endfilme sind so groß, wie das Fenster es zulässt. Aus = Größe wie im Original."},

@@ -286,6 +286,10 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     // Until #2415: it did not say that the information screen changes with it.
     "# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree. Your own\n"
     "# keys: key_encyclopedia.",
+    // Until #2426: the pointers of the races and the player's own.
+    "# The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the\n"
+    "# Remake. --pointer wins.",
+    "# Values: auto, original or system. Default: auto. Example: pointer = original",
 });
 
 }  // namespace

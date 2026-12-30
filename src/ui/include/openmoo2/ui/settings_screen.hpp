@@ -188,6 +188,15 @@ private:
     SettingsHandler handler_;
     SettingsList list_;
     std::vector<SettingsLine> lines_;
+    // The picture beside a value (SettingRow::picture) in the colours of the screen, made when it is another one.
+    struct SmallPicture {
+        render::PointerFilmPtr of{};
+        formats::Vga6Palette palette{};
+        std::int32_t side = 0;
+        std::vector<std::int16_t> dots{};  // -1 = clear
+    };
+    void draw_small_picture(Surface& surface, const render::PointerFilmPtr& film, render::Point right_middle);
+    SmallPicture small_{};
     SettingsLayout layout_;
     ListScroller scroller_;
     ButtonRow buttons_;

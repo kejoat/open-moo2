@@ -57,5 +57,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (image.has_value() && image->rgb.size() != std::size_t{3} * image->width * image->height) {
         __builtin_trap();
     }
+    // With its transparency (#2426) the same file is good or not.
+    const auto with = decode_png_rgba(bytes);
+    if (with.has_value() != image.has_value() ||
+        (with.has_value() && with->rgba.size() != std::size_t{4} * with->width * with->height)) {
+        __builtin_trap();
+    }
     return 0;
 }
