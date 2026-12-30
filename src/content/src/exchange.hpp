@@ -31,9 +31,11 @@ void write_atomically(const std::filesystem::path& target, const std::string& te
 // of it: then nothing may be written, for that file may be the last copy.
 void settle_data(const std::filesystem::path& dir);
 
-// The staged files, complete and checked, take the places of the old ones; `list` is their list. Files the new import
-// does not have go. Anything that fails turns the exchange round, and what then cannot go back does so with the next
-// start or import. Returns how many old files went without a new one.
-std::size_t exchange_data(const std::filesystem::path& dir, const std::string& list);
+// The files `staged`, complete and checked, take the places of the old ones; `list` is the new list. Files that the new
+// import does not have go, all of them only when the disk has the new game. Anything that fails turns the exchange
+// round, and what then cannot go back does so with the next start or import. Returns how many old files went without a
+// new one.
+std::size_t exchange_data(const std::filesystem::path& dir, const std::string& list,
+                          const std::set<std::string>& staged);
 
 }  // namespace openmoo2::content

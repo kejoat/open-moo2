@@ -6,22 +6,26 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <system_error>
 #include <thread>
 #include <vector>
 
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/folder_lock.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace fs = std::filesystem;
@@ -183,6 +187,48 @@ private:
     int step_ = 0;
     bool refused_ = false;
     c::ExchangeSteps steps_;
+};
+
+// The disk as a power failure finds it: what no flush has asked for is lost, though the program could read it.
+class Disk {
+public:
+    Disk()
+        : flush_([this](const fs::path& p) {
+              if (fs::is_directory(p)) {
+                  names_open_.erase(p);
+              } else {
+                  safe_.insert(read(p));
+              }
+              return true;
+          }) {}
+    // Before a move: the disk does not know the new names yet.
+    void moves(const fs::path& from, const fs::path& to) {
+        names_open_.insert(from.parent_path());
+        names_open_.insert(to.parent_path());
+    }
+    // Every file whose content the disk never got is empty now.
+    void power_fails(const fs::path& folder) const {
+        for (const auto& entry : fs::recursive_directory_iterator(folder)) {
+            if (entry.is_regular_file() && !safe_.contains(read(entry.path()))) {
+                fs::resize_file(entry.path(), 0);
+            }
+        }
+    }
+    // The disk has the whole game and its list, and knows where they are.
+    [[nodiscard]] bool has(const World& w, const Game& game) const {
+        const auto is_safe = [&](const auto& f) {
+            return safe_.contains(f.second) && read(w.data() / f.first) == f.second;
+        };
+        return names_open_.empty() && safe_.contains(read(w.data() / c::kManifestName)) &&
+               std::ranges::all_of(game, is_safe);
+    }
+    // Nothing was flushed: an older version has written the files.
+    void forget() { safe_.clear(); }
+
+private:
+    std::set<std::string> safe_{};
+    std::set<fs::path> names_open_{};
+    openmoo2::InsteadOfFlush flush_;
 };
 
 template <class Work>
@@ -400,6 +446,249 @@ TEST_CASE("exchange: what older versions and a late end have left", "[content][i
         w.import("b");
         CHECK(w.settled(kB));
     }
+}
+
+TEST_CASE("exchange: the power fails before every step (#2544)", "[content][import][exchange]") {
+    const World w("exchange-power");
+    int removed = 0;
+    // Counts the removals of an earlier file; before each the disk must have the new game.
+    const auto watch = [&](Disk& disk) {
+        return [&](const fs::path& from, const fs::path& to) {
+            if (to.empty()) {
+                if (from.parent_path() == w.old()) {
+                    ++removed;
+                    CHECK(disk.has(w, kB));
+                }
+            } else {
+                disk.moves(from, to);
+            }
+            return true;
+        };
+    };
+    {
+        Disk disk;
+        w.begin();
+        const c::ExchangeSteps steps(watch(disk));
+        w.import("b");
+        CHECK(removed == 3);
+    }
+    {  // right after a first import, which has nothing to go back to
+        fs::remove_all(w.data());
+        const Disk disk;
+        w.import("b");
+        disk.power_fails(w.data());
+        CHECK(w.settled(kB));
+    }
+    for (int step = 0;; ++step) {
+        INFO("the power fails before step " << step);
+        for (const bool older : {false, true}) {
+            Disk disk;
+            w.begin();
+            if (!killed(step, [&w] { w.import("b"); })) {
+                CHECK(step > 12);
+                CHECK(removed > 10);
+                return;
+            }
+            if (older) {  // not the power: only the program ended, and it had flushed nothing
+                disk.forget();
+            } else {
+                disk.power_fails(w.data());
+            }
+            REQUIRE(fault(w) == "");
+            const c::ExchangeSteps steps(watch(disk));
+            (void)c::finish_staged_import(w.data());
+            REQUIRE(unsettled(w) == "");
+        }
+    }
+}
+
+TEST_CASE("exchange: a disk that takes nothing more costs no game (#2544)", "[content][import][exchange]") {
+    const World w("exchange-flush");
+    int ended = 0;
+    for (int from = 0;; ++from) {
+        INFO("the disk refuses from flush " << from);
+        w.begin();
+        bool refused = false;
+        {
+            int flush = 0;
+            const openmoo2::InsteadOfFlush disk([&](const fs::path&) {
+                refused = refused || flush >= from;
+                return flush++ < from;
+            });
+            if (!fails([&w] { w.import("b"); }) && refused) {  // the new game counts, the earlier files stay
+                ++ended;
+                CHECK(c::verify_data(w.data()).passed());
+                CHECK(c::data_state(w.data()) == c::DataState::usable);
+                CHECK(fs::exists(w.old() / "FIRST.LBX"));
+                (void)c::finish_staged_import(w.data());
+                CHECK(fs::exists(w.old() / "FIRST.LBX"));
+            }
+            REQUIRE(fault(w) == "");
+        }
+        (void)c::finish_staged_import(w.data());
+        REQUIRE(unsettled(w) == "");
+        if (!refused) {
+            CHECK(w.settled(kB));
+            CHECK(from > 10);
+            CHECK(ended > 0);
+            return;
+        }
+    }
+}
+
+TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)", "[content][import][exchange]") {
+    const World w("exchange-lost");
+    const openmoo2::InsteadOfFlush quick([](const fs::path&) { return true; });
+    SECTION("the import was broken off") {
+        int tried = 0;
+        for (int step = 0;; ++step) {
+            for (const std::string name : {"ADDED.LBX", "FIRST.LBX", "SECOND.LBX"}) {
+                for (const bool empty : {true, false}) {
+                    for (const bool journal : {true, false}) {
+                        INFO(name << (empty ? " is empty" : " is gone") << ", killed before step " << step
+                                  << ", journal " << journal);
+                        w.begin();
+                        if (!killed(step, [&w] { w.import("b"); })) {
+                            CHECK(tried > 50);
+                            return;
+                        }
+                        const fs::path file = (fs::exists(w.stage() / name) ? w.stage() : w.data()) / name;
+                        if (!fs::exists(w.stage() / c::kManifestName) || read(file) != kB.at(name)) {
+                            continue;  // the exchange has not begun, or it has ended
+                        }
+                        ++tried;
+                        if (empty) {
+                            fs::resize_file(file, 0);
+                        } else {
+                            fs::remove(file);
+                        }
+                        if (!journal) {
+                            fs::remove(w.stage() / c::kExchangeName);
+                        }
+                        REQUIRE(fault(w) == "");
+                        CHECK_FALSE(c::finish_staged_import(w.data()));
+                        REQUIRE(w.settled(kA));
+                    }
+                }
+            }
+        }
+    }
+    SECTION("nobody may read it: the earlier game is the one that is proven") {
+        const openmoo2::InsteadOfWaiting never([] { return false; });
+        // The first file has its place, the second one waits.
+        const auto between = [&w] {
+            return fs::exists(w.stage() / c::kManifestName) && fs::exists(w.old() / "FIRST.LBX") &&
+                   !fs::exists(w.stage() / "FIRST.LBX") && fs::exists(w.stage() / "SECOND.LBX");
+        };
+        for (int step = 0; !between(); ++step) {
+            w.begin();
+            REQUIRE(killed(step, [&w] { w.import("b"); }));
+        }
+        const openmoo2::test::HeldFile held(w.stage() / "SECOND.LBX");
+        const bool holds = held.holds();
+        CHECK(c::finish_staged_import(w.data()) == !holds);
+        CHECK(w.settled(holds ? kA : kB));
+    }
+    SECTION("a virus scanner takes it away while the import is still running") {
+        const openmoo2::InsteadOfWaiting never([] { return false; });
+        {
+            const c::ExchangeSteps steps([&w](const fs::path&, const fs::path& to) {
+                if (to == w.stage() / c::kManifestName) {
+                    fs::remove(w.stage() / "FIRST.LBX");
+                }
+                return true;
+            });
+            CHECK(fails([&w] { w.import("b"); }));
+        }
+        CHECK(w.settled(kA));
+    }
+}
+
+TEST_CASE("exchange: an older version left a file waiting and began another exchange (#2544)",
+          "[content][import][exchange]") {
+    const World w("exchange-older-two");
+    const openmoo2::InsteadOfFlush quick([](const fs::path&) { return true; });
+    w.import("c");
+    fs::copy_file(w.data() / c::kManifestName, w.root / "list-c");
+    // The first file of `a` waits, that of `b` has its place, and all of `c` is staged.
+    const auto two_begun = [&w] {
+        w.begin();
+        fs::create_directories(w.old());
+        fs::rename(w.data() / "FIRST.LBX", w.old() / "FIRST.LBX");
+        write(w.data() / "FIRST.LBX", kB.at("FIRST.LBX"));
+        for (const std::string name : {"ADDED.LBX", "ALIKE.LBX", "FIRST.LBX"}) {
+            write(w.stage() / name, kC.at(name));
+        }
+        fs::copy_file(w.root / "list-c", w.stage() / c::kManifestName);
+    };
+    two_begun();
+    CHECK(c::data_state(w.data()) == c::DataState::unfinished);
+    CHECK(c::finish_staged_import(w.data()));
+    CHECK(w.settled(kC));
+    for (const std::string held : {"ADDED.LBX", "ALIKE.LBX", "FIRST.LBX", "GONE.LBX", "import-manifest.json"}) {
+        for (int from = 0; from < 20; ++from) {
+            INFO(held << " is held from step " << from);
+            two_begun();
+            {
+                const Held other({held}, from);
+                (void)c::finish_staged_import(w.data());
+                REQUIRE(fault(w) == "");
+                // All of `a` is still there, or `c` is in its place.
+                REQUIRE((w.complete(kA, w.old()) || w.complete(kC, w.data())));
+            }
+            (void)c::finish_staged_import(w.data());
+            REQUIRE((w.settled(kA) || w.settled(kC)));
+        }
+    }
+    int step = 0;
+    for (bool more = true; more; ++step) {
+        INFO("killed before step " << step);
+        two_begun();
+        more = killed(step, [&w] { (void)c::finish_staged_import(w.data()); });
+        REQUIRE(fault(w) == "");
+        (void)c::finish_staged_import(w.data());
+        REQUIRE(w.settled(kC));
+    }
+    CHECK(step > 8);
+    // A file of `c` was lost with the power: the way back finds the first file of `a`.
+    two_begun();
+    fs::resize_file(w.stage() / "ADDED.LBX", 0);
+    CHECK_FALSE(c::finish_staged_import(w.data()));
+    CHECK(w.settled(kA));
+}
+
+TEST_CASE("exchange: the first import of another program ends in between (#2544)", "[content][import][exchange]") {
+    const World w("exchange-two-first");
+    fs::remove_all(w.data());
+    const bool stopped = GENERATE(true, false);
+    const bool killed_too = GENERATE(false, true);  // it began a second import, and that one was killed
+    CAPTURE(stopped, killed_too);
+    bool other = false;
+    c::ImportOptions opt;
+    opt.source = w.root / "c";
+    opt.data_dir = w.data();
+    opt.allow_unknown = true;
+    opt.text_sources = {w.root / "b"};
+    // The further source is looked at after the data folder and before the folder is held: it was not there yet.
+    opt.on_file = [&](std::string_view name) {
+        if (!other && name == c::to_utf8(w.root / "b")) {
+            other = true;
+            CHECK_FALSE(fs::exists(w.data()));
+            w.import("a");
+            for (int step = 0; killed_too && !fs::exists(w.old() / "SECOND.LBX"); ++step) {
+                w.begin();
+                REQUIRE(killed(step, [&w] { w.import("b"); }));
+            }
+        }
+    };
+    opt.progress = [stopped](std::string_view stage, std::size_t done, std::size_t total) {
+        if (stopped && stage == "copy" && done == total) {
+            throw c::ImportError("cancelled", "stopped");
+        }
+    };
+    CHECK(fails([&] { (void)c::import_data(opt, w.table); }) == stopped);
+    REQUIRE(other);
+    CHECK(w.settled(stopped ? (killed_too ? kB : kA) : kC));
 }
 
 TEST_CASE("exchange: one program at a time changes the data folder (#2544)", "[content][import][exchange]") {

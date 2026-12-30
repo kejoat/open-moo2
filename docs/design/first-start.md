@@ -111,20 +111,29 @@ and `import-new` together. Before the first file moves, `import-new/exchange.txt
 | State | What lies where | The next start | A new import |
 |---|---|---|---|
 | 1 At rest | the list `import-manifest.json` and its files; perhaps loose files of a stopped import in `import-new` | nothing | goes on with the loose files that are right |
-| 2 Forward | the new list is in `import-new`; no `way-back.txt` | moves the rest, the list last | the same first, then begins |
+| 2 Forward | the new list is in `import-new`; no `way-back.txt` | reads every new file (rows 2a, 2b), moves the rest, the list last | the same first, then begins |
+| 2a Contents lost | as 2, but a new file is empty, cut or cannot be read (a power failure) | turns the exchange: the earlier game is back, state 3 and then 1 | the same first, then begins |
+| 2b Staged file missing | as 2, but a new file is neither in `import-new` nor in its place (a virus scanner) | as 2a | as 2a; in the import that is still running the exchange turns, too |
 | 3 Back | `import-new/way-back.txt` (`exchange.txt` renamed: that turns the exchange) | the new files go to `import-new`, the old ones to their places, then both lists of names go | the same first; while a file is held it is refused and writes nothing |
 | 4 Ended | the new list and its files; leftovers in `import-old` | removes them | the same first; refused while one is held, for an exchange begins with an empty `import-old` |
 | 5 Left by a version before #2544 | the old list, files that it wants in `import-old`, no direction | those that the list names with this check number go back | the same first; refused while one is held |
+| 5a The same, and that version was then killed in another exchange | as 2, and `import-old` has a file that the old list wants while others lie in its place and in `import-new` | that file goes back first, then as 2 | the same first; refused while it is held |
 | 6 First import | the mark `import-unfinished.txt`, no list | the import screen | goes on in the folder itself. A mark beside a list goes when every file is right |
 
 - **Which way:** an exchange that cannot go on (a held file, a full disk) turns round, and stays so when the program ends. Each step can be repeated, so a kill or a held file in the
   middle of either way changes nothing: the files say what is still to do. Only when `exchange.txt` itself cannot be renamed the next start goes forward again; both games are there then.
+- **A power failure:** the disk has the content of each new file and of each list before it gets its name (`flush_to_disk`). Before the new list takes its place, all files of the new game and the
+  folders are flushed again, for an older version may have written some; then the list. Only after that the earlier files go. A disk that refuses turns the exchange; when it refuses at the
+  last flush, the earlier files stay until a start has read the new ones and flushed them. So a power failure costs the import at most. This counts on a file system that keeps the order of renames
+  (NTFS, ext4, APFS and others with a journal). The sums are read only after an exchange that was broken off or could not tidy up; any other start reads none.
 - **A mixture is never played:** `earlier_files_wait` is true while old files are not in their places. Then `data_state` is `unfinished`, the page after the import says that a new start puts them back, and
   the mixture is not offered as a game for the patch. The new file that is still held but had no predecessor harms nobody: the earlier game is whole, and the next start takes it away.
 - **One program at a time:** an import holds the folder (`core/folder_lock.hpp`) from before its first look to its end, a start only when there is something to do. A second import is refused with
-  `data-folder-busy`; a start waits up to ten seconds and then looks at the state as it is.
+  `data-folder-busy`; a start waits up to ten seconds and then looks at the state as it is. On Linux and macOS a folder that is not there cannot be held: the import makes it, holds it and only then
+  asks whether it has a list, for another first import may have ended meanwhile.
 - **Tests** (`tests/content/exchange_test.cpp`): the program is killed before every step and once more in the start that follows; thirteen sets of files are held from every step on, through a start, a
-  stopped and a whole further import. `ExchangeSteps` stands for the other program, so this runs on every system; `importer_test.cpp` holds real files on Windows.
+  stopped and a whole further import. The power fails before every step, and what no flush has asked for is empty then (`InsteadOfFlush`); the disk refuses from every flush on; each new file is emptied
+  or taken away at every step. `ExchangeSteps` stands for the other program, so this runs on every system; `importer_test.cpp` holds real files on Windows.
 
 ## Tests
 
