@@ -88,6 +88,38 @@ TEST_CASE("empire record: the numbers of every turn, once each", "[sim][record]"
     CHECK(r.turns.front().turn == 10);
 }
 
+TEST_CASE("empire record: what happened to planets in turns an older program played is not guessed (#2485)",
+          "[sim][record]") {
+    EmpireRecord r;
+    begin_record(r, *game_at(6), kMe);
+    note_turn(r, *game_at(7), kMe, 0);
+    const auto later = [](int turn) {  // planet 9 was lost and planet 11 conquered meanwhile
+        auto s = game_at(turn);
+        s->colonies.w8(1, 0, kKnown);
+        s->colonies.w8(2, 0, kMe);
+        return s;
+    };
+    begin_record(r, *later(9), kMe);
+    CHECK(r.planets == std::vector<std::uint16_t>{4, 11});
+    auto s = later(10);
+    s->num_colonies = 4;
+    s->colonies.w8(3, 0, kMe);  // founded in the turn that is noted
+    s->colonies.w16(3, 2, 20);
+    note_turn(r, *s, kMe, 0);
+    CHECK(r.founded == 1);
+    CHECK(r.conquered == 0);
+    CHECK(r.colonies_lost == 0);
+    CHECK(r.since == 6);
+    // Without a gap a colony founded by an order, before the turn runs, counts as ever.
+    s->num_colonies = 5;
+    s->colonies.w8(4, 0, kMe);
+    s->colonies.w16(4, 2, 21);
+    begin_record(r, *s, kMe);
+    s->stardate += 1;
+    note_turn(r, *s, kMe, 0);
+    CHECK(r.founded == 2);
+}
+
 TEST_CASE("empire record: colonies founded, conquered and lost, ships built and scrapped", "[sim][record]") {
     EmpireRecord r;
     begin_record(r, *game_at(0), kMe);
