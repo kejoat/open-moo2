@@ -44,11 +44,10 @@ public:
 
     // Whether another program has changed the folder since it was read or written; also when it cannot be read.
     [[nodiscard]] bool changed_outside() const;
-    // `german`: the language of the error of the next two.
     // TAKE IT: the document becomes what the folder holds, as one step to undo; what it was goes to the copies.
-    [[nodiscard]] ChangeResult take_outside(Document& document, const Moment& when, bool german = false);
+    [[nodiscard]] ChangeResult take_outside(Document& document, const Moment& when);
     // KEEP MINE: what the folder holds goes to the copies, and the next save() writes over it.
-    [[nodiscard]] ChangeResult keep_mine(const Moment& when, bool german = false);
+    [[nodiscard]] ChangeResult keep_mine(const Moment& when);
 
     [[nodiscard]] Copies* copies() noexcept { return copies_ ? &*copies_ : nullptr; }
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return folder_; }

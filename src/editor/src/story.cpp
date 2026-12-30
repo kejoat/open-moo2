@@ -30,7 +30,7 @@ public:
         if (kind == StationKind::map && fault_.en.empty()) {
             auto made = new_map_(card);
             if (!made) {
-                fault_ = {made.error(), made.error()};
+                fault_ = made.error();
             } else {
                 map = std::move(*made);
             }
@@ -92,7 +92,7 @@ private:
     [[nodiscard]] std::string_view say(Said words) const { return german_ ? words.de : words.en; }
     void write(std::vector<Command> commands) {
         if (const auto done = document_.change("story", std::move(commands)); !done) {
-            fault_ = {done.error(), done.error()};
+            fault_ = done.error();
         }
         look();
     }

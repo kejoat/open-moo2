@@ -42,7 +42,7 @@ class Work {
 public:
     // Makes the galaxy of a plan as the game will; `rules` = what the campaign says about its rules, as JSON, "" = the
     // recommended ones. The error is a sentence for the author.
-    using Look = std::function<Expected<GalaxyFacts, std::string>(const Plan&, const std::string& rules)>;
+    using Look = std::function<Expected<GalaxyFacts, Words>(const Plan&, const std::string& rules)>;
     enum class Lamp : std::uint8_t {
         untouched,  // new, and nothing was done yet: nothing lies on the disk
         saved,
@@ -54,9 +54,9 @@ public:
 
     // A new campaign that can be played at once; `campaigns` = the player's folder, `seed` where the search for a fair
     // galaxy begins. Nothing is written before the first change or keep().
-    [[nodiscard]] static Expected<std::unique_ptr<Work>, std::string> begin(std::string_view language,
-                                                                            std::filesystem::path campaigns,
-                                                                            std::uint32_t seed, Look look);
+    [[nodiscard]] static Expected<std::unique_ptr<Work>, Words> begin(std::string_view language,
+                                                                      std::filesystem::path campaigns,
+                                                                      std::uint32_t seed, Look look);
     // One that lies in work_folder(). The error: why it cannot be opened.
     [[nodiscard]] static Expected<std::unique_ptr<Work>, Words> open(const std::filesystem::path& folder,
                                                                      std::filesystem::path campaigns, Look look);
@@ -108,9 +108,9 @@ public:
     Did tell_story(std::string step, Story story);
     Did repair(std::string step, Point point);  // a copy: the points are made anew by it
     // What stands in a text of the chart while it is typed; `own` = what it gets when it is left empty.
-    std::string type_title(std::string step, std::string_view station, const std::string& words);  // "" = the campaign
+    Words type_title(std::string step, std::string_view station, const std::string& words);  // "" = the campaign
     // `named` = where campaign.json names the text (ChartText).
-    std::string type_text(std::string step, const Path& named, const std::string& words, const Words& own);
+    Words type_text(std::string step, const Path& named, const std::string& words, const Words& own);
 
     // ---- goals and events (rules.hpp) ----
     struct RuleDid {
@@ -128,8 +128,7 @@ public:
                                          const std::string& now, const std::string& words);
     // The name of a place while it is typed; a place gets one with the first letter, and loses it when it is left
     // empty.
-    std::string type_place(std::string step, std::string_view station, std::string_view place,
-                           const std::string& words);
+    Words type_place(std::string step, std::string_view station, std::string_view place, const std::string& words);
     // The mistakes of a map, its worst first.
     [[nodiscard]] std::vector<Point> points_of_map(std::string_view station) const;
 
@@ -140,9 +139,9 @@ public:
     Did begin_language(std::string step, std::string_view language);
     // What stands in a text while it is typed, in the main language and in another one. An empty one gets back what it
     // said, and in another language it is no version any more.
-    std::string type_row(std::string step, const TextRow& row, const std::string& words);
-    std::string type_translation(std::string step, const std::string& key, std::string_view language,
-                                 const std::string& words);
+    Words type_row(std::string step, const TextRow& row, const std::string& words);
+    Words type_translation(std::string step, const std::string& key, std::string_view language,
+                           const std::string& words);
     // The file with the table of this campaign; empty = it was never saved.
     [[nodiscard]] std::filesystem::path table_path() const;
     // Writes the table; what somebody else has put into the file is kept beside it. The error: why it cannot be.
@@ -153,18 +152,18 @@ public:
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
     // why nothing was changed, empty = done.
-    std::string change(std::string step, Plan to);
+    Words change(std::string step, Plan to);
     // One field of a goal gets the value it has in `value`. The same field again and again is one step, until another
     // change or finish_typing().
-    std::string set_field(std::string step, const Task& value, FieldKind field);
+    Words set_field(std::string step, const Task& value, FieldKind field);
     // What stands in a field of text while it is typed; `place` for Text::place.
-    std::string type(Text text, std::string step, const std::string& words, std::string_view place = {});
+    Words type(Text text, std::string step, const std::string& words, std::string_view place = {});
     // The field is left. An empty text of a box gets the program's own again.
     void finish_typing();
     // Another galaxy, and the one before it (as long as the editor is open).
-    std::string another_galaxy(std::string step, std::uint32_t seed);
+    Words another_galaxy(std::string step, std::uint32_t seed);
     [[nodiscard]] bool has_galaxy_before() const noexcept;
-    std::string galaxy_before(std::string step);
+    Words galaxy_before(std::string step);
 
     [[nodiscard]] std::string undo_name() const { return document_.undo_name(); }
     [[nodiscard]] std::string redo_name() const { return document_.redo_name(); }
@@ -185,8 +184,8 @@ public:
     bool rescue();
     // The window got the focus: whether somebody else has worked on the files.
     void look_outside();
-    std::string take_outside();
-    std::string keep_mine();
+    Words take_outside();
+    Words keep_mine();
     // The folder of the campaign; empty = nothing was written yet.
     [[nodiscard]] std::filesystem::path folder() const {
         return storage_ ? storage_->folder() : std::filesystem::path{};
@@ -197,14 +196,13 @@ private:
         : document_(std::move(document)), campaigns_(std::move(campaigns)), look_(std::move(look)) {}
     // Reads chart and plan again after the document has changed.
     void renew();
-    [[nodiscard]] Expected<GalaxyFacts, std::string> galaxy_of(const Plan& plan);
+    [[nodiscard]] Expected<GalaxyFacts, Words> galaxy_of(const Plan& plan);
     [[nodiscard]] const GalaxyFacts* known_galaxy(const Plan& plan) const;
     // The commands for a map and, with another people for the player, for all other maps.
-    [[nodiscard]] Expected<std::vector<Command>, std::string> commands_for(const Plan& to);
-    [[nodiscard]] Expected<Document, std::string> new_map(Card card);
+    [[nodiscard]] Expected<std::vector<Command>, Words> commands_for(const Plan& to);
+    [[nodiscard]] Expected<Document, Words> new_map(Card card);
     // A plan with the first fair galaxy from its seed on.
-    [[nodiscard]] static Expected<GalaxyFacts, std::string> fair_plan(Plan& plan, const Look& look,
-                                                                      const std::string& rules);
+    [[nodiscard]] static Expected<GalaxyFacts, Words> fair_plan(Plan& plan, const Look& look, const std::string& rules);
     // What decides about the galaxy of a plan in this campaign.
     [[nodiscard]] std::string mark_of(const Plan& plan) const;
     Did done(ChartResult change, std::string step);
@@ -216,7 +214,6 @@ private:
     void leave_rules(bool finish = true);
     // Why an opponent cannot go: something else speaks of it.
     [[nodiscard]] std::optional<Words> still_named(const std::vector<Command>& commands) const;
-    [[nodiscard]] bool german() const { return plan_.language == "de"; }
 
     Document document_;
     std::filesystem::path campaigns_;

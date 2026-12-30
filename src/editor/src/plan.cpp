@@ -681,7 +681,7 @@ std::string free_id(std::string_view base, const std::vector<std::string>& taken
     return id;
 }
 
-Expected<Document, std::string> new_document(const Plan& plan, std::string_view id) {
+Expected<Document, Words> new_document(const Plan& plan, std::string_view id) {
     const bool german = plan.language == "de";
     std::string file = replaced(std::string{kSkeleton}, "%LANGUAGE%", plan.language);
     file = replaced(std::move(file), "%ID%", id);
@@ -694,14 +694,15 @@ Expected<Document, std::string> new_document(const Plan& plan, std::string_view 
                                          json_string(german ? "Das Ende" : "The end")));
     auto document = Document::open(files);
     if (!document) {
-        return Unexpected<std::string>{campaign::sentences_of(document.error())};
+        return Unexpected<Words>{
+            {campaign::sentences_of(document.error()), campaign::sentences_of(document.error(), true)}};
     }
     if (const auto changed = change_plan(*document, "new", plan); !changed) {
-        return Unexpected<std::string>{changed.error()};
+        return Unexpected<Words>{changed.error()};
     }
     auto fresh = Document::open(document->files());  // without the step
     if (!fresh) {
-        return Unexpected<std::string>{campaign::sentences_of(fresh.error())};
+        return Unexpected<Words>{{campaign::sentences_of(fresh.error()), campaign::sentences_of(fresh.error(), true)}};
     }
     return std::move(*fresh);
 }
@@ -790,10 +791,10 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
     return out;
 }
 
-Expected<std::vector<Command>, std::string> plan_changes(const Document& document, const Plan& to) {
+Expected<std::vector<Command>, Words> plan_changes(const Document& document, const Plan& to) {
     const auto from = read_plan(document, to.map);
     if (!from) {
-        return Unexpected<std::string>{from.error().en};
+        return Unexpected<Words>{from.error()};
     }
     const Parts parts = parts_of(document, to.map);
     return Changes{document, parts, *from, to}.all();
@@ -802,7 +803,7 @@ Expected<std::vector<Command>, std::string> plan_changes(const Document& documen
 ChangeResult change_plan(Document& document, std::string step, const Plan& to) {
     auto commands = plan_changes(document, to);
     if (!commands) {
-        return Unexpected<std::string>{commands.error()};
+        return Unexpected<Words>{commands.error()};
     }
     return commands->empty() ? ChangeResult{std::monostate{}} : document.change(std::move(step), std::move(*commands));
 }

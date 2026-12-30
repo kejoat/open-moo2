@@ -92,7 +92,7 @@ struct Hands {
     void write(std::vector<editor::Command> commands) {
         editor::Document document = desk->work->document();
         const auto done = document.change("by hand", std::move(commands));
-        INFO((done ? std::string{} : done.error()));
+        INFO((done ? std::string{} : done.error().en));
         REQUIRE(done.has_value());
         const fs::path folder = editor::work_folder(root) / "hand";
         for (const auto& [name, text] : document.files().files) {

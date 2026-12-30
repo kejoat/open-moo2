@@ -43,13 +43,13 @@ inline editor::GalaxyFacts made_up_galaxy(const editor::Plan& plan) {
 }
 
 inline editor::Work::Look made_up_look(int* looks = nullptr) {
-    return
-        [looks](const editor::Plan& plan, const std::string& /*rules*/) -> Expected<editor::GalaxyFacts, std::string> {
-            if (looks != nullptr) {
-                ++*looks;
-            }
-            return made_up_galaxy(plan);
-        };
+    return [looks](const editor::Plan& plan,
+                   const std::string& /*rules*/) -> Expected<editor::GalaxyFacts, editor::Words> {
+        if (looks != nullptr) {
+            ++*looks;
+        }
+        return made_up_galaxy(plan);
+    };
 }
 
 }  // namespace openmoo2::test
