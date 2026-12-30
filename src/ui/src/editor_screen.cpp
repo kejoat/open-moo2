@@ -197,6 +197,7 @@ std::vector<EditorScreen::Spot> EditorScreen::spots() const {
             return out;
         case EditorPage::chart:
         case EditorPage::rules:
+        case EditorPage::check:
             return out;  // screens of their own
     }
     if (place_->page == EditorPage::name || place_->page == EditorPage::words) {
@@ -493,6 +494,7 @@ void EditorScreen::go(EditorPage page) {
         case EditorPage::console:
         case EditorPage::chart:
         case EditorPage::rules:
+        case EditorPage::check:
             break;  // screens of their own (change_screen)
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(page));
