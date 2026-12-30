@@ -40,3 +40,6 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | decisions/q160-1.webp | 1. Shield of a planet: Shield, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
 | decisions/q160-2.webp | 2. Burning web: Web, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
 | decisions/q160-3.webp | 3. Game menu: Menu, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
+| decisions/q161-1.webp | 1. The whole bar: Today and all 13 samples, whole bar, for question Q161 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
+| decisions/q161-2.webp | 2. Left side: COLONIES, PLANETS, FLEETS, for question Q161 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
+| decisions/q161-3.webp | 3. Right side: DESIGN, ZOOM, LEADERS, RACES, INFO, for question Q161 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |
