@@ -71,9 +71,6 @@ struct LongBar {
     [[nodiscard]] BarSpan span(std::size_t k, std::int32_t row) const noexcept;
 };
 
-// The word CODEX in the letters of the bar, upright and closer together: how strong the ink is, 0 to 256, on 9 rows.
-[[nodiscard]] PixelImage codex_letters();
-
 // The map's frame picture with a whole Z in ZOOM (#2421, Remake at every size): in the original's its foot is only a
 // grey line. A picture of another size stays as it is.
 [[nodiscard]] render::Sprite with_whole_z(render::Sprite frame);
