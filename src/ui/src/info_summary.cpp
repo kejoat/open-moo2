@@ -314,16 +314,18 @@ std::string own_summary_format(const sim::SummaryPart& part, bool german) {
 
 // The texts of the turn's messages from the player's strings.
 Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
-                                                              std::span<const sim::SummaryMessage> messages) {
+                                                              std::span<const sim::SummaryMessage> messages,
+                                                              bool stored) {
     std::vector<std::string> out;
     if (messages.empty()) {
         return out;
     }
-    auto r = assets.r_strings();
-    auto e = assets.e_strings();
-    auto h = assets.h_strings();
-    auto names = assets.shown_tech_names();
-    auto and_word = assets.language_message("KENTEXT1.LBX", info::kAndWord);
+    auto r = stored ? assets.data_r_strings() : assets.r_strings();
+    auto e = stored ? assets.data_e_strings() : assets.e_strings();
+    auto h = stored ? assets.data_h_strings() : assets.h_strings();
+    auto names = stored ? assets.tech_names() : assets.shown_tech_names();
+    auto and_word = stored ? assets.data_message("KENTEXT1.LBX", info::kAndWord)
+                           : assets.language_message("KENTEXT1.LBX", info::kAndWord);
     for (const std::string* error : {r ? nullptr : &r.error(), e ? nullptr : &e.error(), h ? nullptr : &h.error(),
                                      names ? nullptr : &names.error(), and_word ? nullptr : &and_word.error()}) {
         if (error != nullptr) {

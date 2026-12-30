@@ -17,7 +17,9 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -25,6 +27,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr std::size_t kTechnology40 = 83 + 40, kBuilding7 = 295 + 7, kBuilding8 = 295 + 8, kRaceName = 645;
+constexpr int kBuiltText = 82, kTreatyText = 71;  // R strings of the turn summary
 constexpr std::size_t kRaceByte = 0x25, kHelpRecord = 1403, kHelpText = 103;
 
 // One page of the help archive: a title and a text.
@@ -63,6 +66,12 @@ struct Data {
         h[11] = "a Lamp or a Mill";
         test::write_galaxy_file(root / "ESTRINGS.LBX", test::make_lbx({test::string_table(e)}));
         test::write_galaxy_file(root / "HESTRNGS.LBX", test::make_lbx({test::string_table(h)}));
+        std::vector<std::string> r(200, "r");
+        r[kBuiltText] = "%s: a %s is built.";
+        r[kTreatyText] = "%s and %s are at peace.";
+        test::write_galaxy_file(root / "RSTRING0.LBX", test::make_lbx({test::string_table(r)}));
+        test::write_galaxy_file(root / "KENTEXT1.LBX",
+                                test::make_lbx(std::vector<formats::Bytes>(6 * 200, test::make_table(1, 8, "and"))));
         std::string help(4, '\0');
         for (int n = 0; n < 250; ++n) {
             help += n == 40    ? help_page("Whele", "The Wheel drives a Mill.")  // the data spell it otherwise here
@@ -141,6 +150,26 @@ TEST_CASE("own names: two things swap their names, and a text of the log is read
     CHECK(app::with_own_names(d.session, "The Mill burns.", false) == "The Lamp burns.");
     // What may wait in a save is only changed when it is shown.
     CHECK(app::waiting_text(d.session, "The Mill burns.") == "The Mill burns.");
+}
+
+TEST_CASE("own names: the log of a save has the names of the data, the window of the turn the own ones (#2503)",
+          "[app][mods][names]") {
+    using Kind = sim::SummaryValue::Kind;
+    Data d;
+    ui::Assets& a = *d.session.assets;
+    const std::vector<sim::SummaryMessage> built{
+        {.parts = {{kBuiltText, {{.kind = Kind::name, .name = "Sol"}, {.kind = Kind::building, .value = 7}}}}}};
+    // Two buildings swap their names: a line that had the own one would be turned back when it is shown.
+    a.set_own_names({.things = {{kBuilding7, "Lamp"}, {kBuilding8, "Mill"}}, .races = {}});
+    const auto window = ui::summary_texts(a, built);
+    const auto log = ui::summary_texts(a, built, true);
+    REQUIRE(window);
+    REQUIRE(log);
+    CHECK(window->front() == "Sol: a Lamp is built.");
+    CHECK(log->front() == "Sol: a Mill is built.");
+    CHECK(app::shown_text(d.session, log->front()) == window->front());
+    a.set_own_names({});
+    CHECK(app::shown_text(d.session, log->front()) == "Sol: a Mill is built.");
 }
 
 TEST_CASE("own names: a people is called by the mod unless a player has typed its name (#2503)", "[app][mods][names]") {
