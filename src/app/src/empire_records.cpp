@@ -268,9 +268,7 @@ std::shared_ptr<const ui::OwnPages> own_info_pages(const Session& session, const
     // The page shows this moment: the numbers as they are now, colonies founded and ships scrapped since the turn
     // began.
     const int viewer = session.viewer;
-    if (record.empty()) {
-        sim::begin_record(record, now, viewer);
-    }
+    sim::begin_record(record, now, viewer);
     sim::note_turn(record, now, viewer, scrapped_by_order(session, now.stardate, viewer));
 
     auto out = std::make_shared<ui::OwnPages>();

@@ -265,6 +265,11 @@ TurnNumbers turn_numbers(const TurnState& game, int empire) {
 
 void begin_record(EmpireRecord& record, const TurnState& game, int empire) {
     if (!record.empty()) {
+        // Turns are missing: an older program has played them. How planets changed hands there nobody knows, so the
+        // colonies are counted on from those of now (#2485).
+        if (record.has_planets && !record.turns.empty() && record.turns.back().turn < turn_numbers(game, empire).turn) {
+            record.planets = planets_of(game, empire);
+        }
         return;
     }
     record = {};
