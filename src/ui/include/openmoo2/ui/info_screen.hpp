@@ -176,7 +176,8 @@ struct RaceTraitPlaces {
 [[nodiscard]] std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_places(
     const sim::InfoChart& chart, bool remake);
 
-// Empty dots between an empire's sign on the history page and its name or the end of its curve (#2514).
+// Dots between the white shape of an empire's sign on the history page and its name or the end of its curve (#2514);
+// the one beside the shape is its black rim.
 inline constexpr std::int32_t kSignRoom = 3;
 // Where the sign of empire `k` stands at the end of its curve when no other is in its way: four empires share the
 // columns behind the end, fewer where the page ends. `end`: the place of the first column, `right`: the last column a
