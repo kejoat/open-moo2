@@ -246,7 +246,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
 |  | 2 | bug fixes: opens the list, 191 today, 190 in the Remake | (opens a window) | R |
-|  | 3 | rule changes: opens the list, 39 lines today (ship initiative since #940, one line for each setting of the galaxy since #1693) | (opens a window) | R |
+|  | 3 | rule changes: opens the list, 40 lines today (ship initiative since #940, one line for each setting of the galaxy since #1693) | (opens a window) | R |
 |  | 4 | galaxy: opens the Galaxy window, which leads to the rules | (opens a window) | new (#1691) |
 | Battles | 5 | fast animations | `battle_fast` | B |
 |  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
@@ -378,7 +378,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
 | `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |
 
-The rule options themselves (191 fixes, 80 changes, among them two ways of two rules each, four steps of one rule, six numbers of race picks and 42 steps of the eleven settings of the galaxy, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (191 fixes, 81 changes, among them two ways of two rules each, four steps of one rule, six numbers of race picks and 42 steps of the eleven settings of the galaxy, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Words: one thing, one word (#1936)
