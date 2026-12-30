@@ -24,7 +24,8 @@
 namespace openmoo2::app {
 
 void FileNotices::add(FileNotice::Kind kind, const std::filesystem::path& file, formats::PictureFault fault) {
-    const bool again = kind == FileNotice::Kind::hall_unread;  // the page is empty each time he opens it
+    // The page is empty each time the player opens it, and the folder is looked at each time he picks his pointers.
+    const bool again = kind == FileNotice::Kind::hall_unread || kind == FileNotice::Kind::pointer_refused;
     if (told_.insert(kind).second || again) {
         waiting_.push_back({.kind = kind, .file = file, .fault = fault});
     }
@@ -138,6 +139,21 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                                     picture, picture_fault_text(notice.fault, true))
                       : std::format("Your picture {} cannot be shown. {} Until then you see another picture.", picture,
                                     picture_fault_text(notice.fault, false));
+        }
+        case FileNotice::Kind::pointer_refused: {
+            constexpr std::size_t kMostLetters = 40;
+            const std::string picture = shortened(name, kMostLetters);
+            return de ? std::format(
+                            "Dein Mauszeiger {} lässt sich nicht verwenden. Es muss ein gewöhnliches PNG sein, so "
+                            "breit "
+                            "wie hoch, mit 16 bis 256 Bildpunkten auf jeder Seite und höchstens 1 MB. Bis dahin siehst "
+                            "du an seiner Stelle den des Originals.",
+                            picture)
+                      : std::format(
+                            "Your mouse pointer {} cannot be used. It has to be an ordinary PNG, as wide as high, with "
+                            "16 to 256 pixels on each side and at most 1 MB. Until then you see the original's in its "
+                            "place.",
+                            picture);
         }
         case FileNotice::Kind::sound_refused: {
             constexpr std::size_t kMostLetters = 40;

@@ -32,6 +32,7 @@ struct FileNotice {
         hall_not_saved,      // the score of a finished game
         picture_refused,     // an own picture whose content cannot be used (#1177)
         sound_refused,       // an own sound whose file cannot be used (#1883)
+        pointer_refused,     // an own mouse pointer whose file cannot be used (#2426)
         places_refused,      // an own picture of the council without its text file, or with a wrong one
         settings_refused,    // at the start: nothing in the file can be used, the defaults count
         hall_damaged,        // the hall of fame is opened or filled, and its file is no table

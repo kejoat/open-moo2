@@ -49,7 +49,18 @@ TEST_CASE("the pointer option picks the mouse pointer, default original in Class
     CHECK(app::pointer_style(parse({}).options) == app::PointerStyle::system);
     CHECK(app::pointer_style(parse({"--classic", "--pointer", "system"}).options) == app::PointerStyle::system);
     CHECK(app::pointer_style(parse({"--modern", "--pointer", "original"}).options) == app::PointerStyle::original);
-    CHECK(parse({"--pointer", "hand"}).error.find("'original' or 'system'") != std::string::npos);
+    // The Remake's sets (#2426). Classic keeps the original's pointer, whatever was chosen.
+    for (const auto& [word, style] :
+         {std::pair<const char*, int>{"own_race", 2}, {"race_1", 3}, {"race_13", 15}, {"own_files", 16}}) {
+        INFO(word);
+        CHECK(app::pointer_style(parse({"--pointer", word}).options) == static_cast<app::PointerStyle>(style));
+        CHECK(app::pointer_style(parse({"--classic", "--pointer", word}).options) == app::PointerStyle::original);
+    }
+    for (const char* const wrong : {"auto", "race_0", "race_14", "race", ""}) {
+        INFO(wrong);
+        CHECK(parse({"--pointer", wrong}).error.find("--pointer needs") != std::string::npos);
+    }
+    CHECK(parse({"--pointer", "hand"}).error.find("got 'hand'") != std::string::npos);
     CHECK(parse({"--pointer"}).error.find("needs a value") != std::string::npos);
 }
 

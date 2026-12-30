@@ -20,6 +20,7 @@
 #include "openmoo2/app/picture_row.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/platform/window.hpp"
+#include "openmoo2/render/pointer_film.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -49,7 +50,16 @@ struct SettingsHost {
         bool named = false;
     };
     ProgramSwitch vsync{};
-    ProgramSwitch original_pointer{};
+    // The mouse pointer (#2426): the number of a PointerStyle.
+    struct PointerRow {
+        std::function<int()> get{};
+        std::function<void(int)> set{};
+        bool named = false;
+        std::function<std::string(std::size_t race)> race_name{};  // UTF-8; unset or empty = a number
+        std::function<render::PointerFilmPtr(int)> picture{};      // the normal pointer of a choice
+        std::function<std::optional<ui::Bilingual>()> note{};      // about the choice of the moment
+    };
+    PointerRow pointer{};
     std::function<std::vector<std::string>()> sound_devices{};  // their names, asked at every picture of a page
     std::function<int()> sound_channels{};                      // of the device in use; unset = two
     std::function<bool()> sound_rooms{};  // whether echoes of rooms work here; unset = nothing is played, all rows
