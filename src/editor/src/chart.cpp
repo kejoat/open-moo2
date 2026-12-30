@@ -7,7 +7,10 @@
 #include <format>
 #include <map>
 #include <set>
+#include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "json_parts.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -27,6 +30,41 @@ bool play_on_in(const JsonValue& v, const JsonValue* campaign) {
         return own->boolean;
     }
     return campaign == nullptr || play_on_in(*campaign, nullptr);
+}
+
+// Whether something comes along into the map, and whether not everything does.
+std::pair<bool, bool> bring_in(const JsonValue& v) {
+    const JsonValue* bring = v.find("bring");
+    if (bring == nullptr || !bring->is_object() || bring->members.empty()) {
+        return {false, false};
+    }
+    const bool all = std::ranges::all_of(kComesAlong, [&](std::string_view name) {
+        const JsonValue* part = bring->find(name);
+        return part != nullptr && part->is_object() && part->members.empty();
+    });
+    return {true, !all || bring->members.size() != kComesAlong.size()};
+}
+
+// Marks what lies behind a map on any way.
+void mark_behind_maps(Chart& chart) {
+    std::vector<std::string> open;
+    const auto follow = [&](const ChartStation& s) {
+        for (const ChartWay& w : s.ways) {
+            open.push_back(w.to);
+        }
+    };
+    for (const ChartStation& s : chart.stations) {
+        if (s.kind == StationKind::map) {
+            follow(s);
+        }
+    }
+    while (!open.empty()) {
+        const auto at = std::ranges::find(chart.stations, open.back(), &ChartStation::id);
+        open.pop_back();
+        if (at != chart.stations.end() && !std::exchange(at->behind_map, true)) {
+            follow(*at);
+        }
+    }
 }
 
 using Index = std::map<std::string_view, std::size_t>;
@@ -214,6 +252,7 @@ struct Reader {
             case StationKind::map:
                 s.by_hand = !read_plan(document, s.id).has_value();
                 s.play_on = play_on_in(v, document.find({std::string{kMain}}));
+                std::tie(s.brings, s.brings_part) = bring_in(v);
                 links(v, s);
                 break;
             case StationKind::scene: {
@@ -369,6 +408,7 @@ Chart read_chart(const Document& document) {
     for (ChartStation& s : out.stations) {
         clean(s.ways);
     }
+    mark_behind_maps(out);
     out.play_on = play_on_in(*read.file, nullptr);
     const JsonValue* player = read.file->find("player");
     out.by_hand =

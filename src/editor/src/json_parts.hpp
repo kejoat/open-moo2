@@ -3,6 +3,7 @@
 #pragma once
 // Looking into the trees of a campaign and making new parts of them, for the editor's own files.
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -19,6 +20,7 @@
 namespace openmoo2::editor::parts {
 
 inline constexpr std::string_view kMain = "campaign.json", kStations = "nodes";
+inline constexpr std::array<std::string_view, 3> kComesAlong{"money", "technologies", "leaders"};  // in "bring"
 inline constexpr std::size_t kNoIndex = static_cast<std::size_t>(-1);
 
 // ---- making ----
