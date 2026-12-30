@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::ui {
@@ -88,6 +89,7 @@ Places CheckScreen::places() const {
 
     out.heading = {work.x + kEdge, work.y + 8};
     out.saved = {work.x + work.w - kEdge, work.y + 5};
+    out.texts = {out.saved.x - 230, work.y + 4, 90, kButtonHeight};
     out.list = {work.x + kEdge, work.y + kHeadingRows + 4, work.w - 2 * kEdge, work.h - kHeadingRows - 4 - kEdge};
     // The titles get a column of their own where the sentences keep enough room. No line is longer than about 90
     // letters: longer ones are hard to follow.
@@ -160,7 +162,8 @@ std::size_t CheckScreen::chosen() const {
 std::vector<CheckScreen::Spot> CheckScreen::spots() const {
     const Places at = places();
     std::vector<Spot> out{
-        {.id = kPoints, .kind = Spot::Kind::map, .rect = at.list, .enabled = !work().points().empty()}};
+        {.id = kPoints, .kind = Spot::Kind::map, .rect = at.list, .enabled = !work().points().empty()},
+        {.id = texts_spot::kTextsPage, .rect = at.texts, .label = say({"Texts", "Texte"})}};
     status_spots(out, at);
     key_spots(out, at);
     return out;
@@ -489,6 +492,9 @@ Transition CheckScreen::press(int id) {
         case kRepair:
             repair();
             return Transition::stay();
+        case texts_spot::kTextsPage:
+            place_->texts.from = EditorPage::check;
+            return change_screen(EditorPage::texts);
         case kShowMe:
             return show_me();
         case kPlay:
@@ -537,7 +543,10 @@ Transition CheckScreen::key(const InputEvent& e) {
             walk(e.key == Key::end ? kAll : -kAll);
             return Transition::stay();
         case Key::function: {
-            constexpr int kHelpKey = 1, kPlayKey = 5, kNextKey = 8;
+            constexpr int kHelpKey = 1, kPlayKey = 5, kTextsKey = 6, kNextKey = 8;
+            if (e.number == kTextsKey) {
+                return press(texts_spot::kTextsPage);
+            }
             if (e.number == kNextKey) {  // round the end, as on the other pages
                 const std::size_t count = work().points().size();
                 choose(count > 0 ? (chosen() + 1) % count : 0);
@@ -758,6 +767,13 @@ std::optional<std::pair<std::string, std::string>> CheckScreen::help_of(int id) 
              {"Show me", "Zeigen"},
              {"Opens the page where this can be changed, at the right place.",
               "Öffnet die Seite, auf der sich das ändern lässt, an der richtigen Stelle."}},
+        Help{texts_spot::kTextsPage,
+             texts_spot::kTextsPage,
+             {"All texts", "Alle Texte"},
+             {"Shows every text of the campaign with two languages side by side. "
+              "F6 does the same.",
+              "Zeigt jeden Text der Kampagne mit zwei Sprachen nebeneinander. "
+              "F6 tut dasselbe."}},
         Help{kRepair,
              kRepair,
              {"Repair", "Reparieren"},

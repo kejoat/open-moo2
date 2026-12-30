@@ -276,8 +276,8 @@ TEST_CASE("show me: what no page can change is named with its file and line", "[
     const auto no_file = by_hand(
         *base, {set_value(main_at({std::string{"package"}, std::string{"languages"}}), json(R"(["en", "de"])"))});
     const Target language = target(*no_file, "at all");
-    CHECK(language.where == Where::file);
-    CHECK(language.file == "text/de.json");
+    CHECK(language.where == Where::texts);  // the table begins the file (#2515)
+    CHECK(language.member == "de");
     CHECK_FALSE(stops(*no_file));
 }
 
@@ -297,7 +297,8 @@ TEST_CASE("check list: texts of another language are one line with their number"
     CHECK(one->points().front().kind == Advice::Kind::look);
     CHECK(one->points().front().text.en == "1 text has no German version.");
     CHECK(one->points().front().text.de == "1 Text hat keine deutsche Fassung.");
-    CHECK(one->target_of(one->points().front()).where != Where::file);  // the first of them
+    CHECK(one->target_of(one->points().front()).where == Where::texts);  // the table with both languages (#2515)
+    CHECK(one->target_of(one->points().front()).member == "de");
     CHECK(one->points().front().station.empty());  // it is about the campaign: no card is lit for it
 
     // Another language, too: each has a line of its own.

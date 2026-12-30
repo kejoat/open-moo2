@@ -18,6 +18,7 @@
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/editor_check.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "openmoo2/ui/units.hpp"
@@ -106,6 +107,10 @@ std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art, s
     }
     if (desk->place.page == EditorPage::check) {
         return std::make_unique<CheckScreen>(std::move(art), std::move(names), std::move(desk), language,
+                                             std::move(host));
+    }
+    if (desk->place.page == EditorPage::texts) {
+        return std::make_unique<TextsScreen>(std::move(art), std::move(names), std::move(desk), language,
                                              std::move(host));
     }
     if (desk->place.page == EditorPage::rules) {
@@ -198,6 +203,7 @@ std::vector<EditorScreen::Spot> EditorScreen::spots() const {
         case EditorPage::chart:
         case EditorPage::rules:
         case EditorPage::check:
+        case EditorPage::texts:
             return out;  // screens of their own
     }
     if (place_->page == EditorPage::name || place_->page == EditorPage::words) {
@@ -441,7 +447,7 @@ void EditorScreen::status_spots(std::vector<Spot>& out) const {
         const editor::Words& button = work().advice().button;
         out.push_back({.id = kRepair, .rect = at.repair, .label = german() ? button.de : button.en});
     }
-    if (console_ && work().lamp() != Lamp::outside && !work().points().empty()) {
+    if (console_ && work().lamp() != Lamp::outside) {
         out.push_back({.id = chart_spot::kListAll, .rect = at.list_all, .label = say(editor_parts::kListWord)});
     }
 }
@@ -495,6 +501,7 @@ void EditorScreen::go(EditorPage page) {
         case EditorPage::chart:
         case EditorPage::rules:
         case EditorPage::check:
+        case EditorPage::texts:
             break;  // screens of their own (change_screen)
     }
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(page));
@@ -937,6 +944,9 @@ Transition EditorScreen::press(int id) {
         case chart_spot::kListAll:
             editor_parts::open_check(*desk_, EditorPage::console);
             return change_screen(EditorPage::check);
+        case texts_spot::kTextsPage:
+            place_->texts.from = EditorPage::console;
+            return change_screen(EditorPage::texts);
         case kNext:
             if (place_->page == EditorPage::words) {
                 desk.keep();  // DONE: also the program's own proposal, unchanged (#2296)
@@ -1112,8 +1122,11 @@ Transition EditorScreen::key(const InputEvent& e) {
             return Transition::stay();
         }
         case Key::function: {
-            constexpr int kListKey = 7;
-            return console_ && e.number == kListKey ? press(chart_spot::kListAll) : Transition::stay();
+            constexpr int kTextsKey = 6, kListKey = 7;
+            return !console_               ? Transition::stay()
+                   : e.number == kListKey  ? press(chart_spot::kListAll)
+                   : e.number == kTextsKey ? press(texts_spot::kTextsPage)
+                                           : Transition::stay();
         }
         default:
             break;

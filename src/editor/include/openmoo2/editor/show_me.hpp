@@ -27,7 +27,8 @@ struct Target {
         words,   // what the player reads before a map
         who,     // who plays on a map
         galaxy,
-        rule,  // the part of a map's goals and events at `at`, empty = all of them; `member` = its field
+        texts,  // the texts of the language `member` beside those of the main one
+        rule,   // the part of a map's goals and events at `at`, empty = all of them; `member` = its field
     };
     Where where = Where::file;
     std::string station{};

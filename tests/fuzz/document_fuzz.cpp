@@ -67,7 +67,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (const editor::Point& p : editor::points_of(*document, chart, found, {}, no_galaxy)) {
         const editor::Target target = editor::target_of(*document, chart, [](std::string_view) { return true; }, p);
         using Where = editor::Target::Where;
-        const bool of_campaign = target.where == Where::campaign || target.where == Where::way;
+        const bool of_campaign =
+            target.where == Where::campaign || target.where == Where::way || target.where == Where::texts;
         must(target.where == Where::file || of_campaign || chart.find(target.station) != nullptr);
         must(!p.text.en.empty() && !p.text.de.empty());
     }

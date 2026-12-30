@@ -27,6 +27,7 @@
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -243,7 +244,7 @@ TEST_CASE("editor, list of mistakes: opened from every large page, and back to i
 
 TEST_CASE("editor, list of mistakes: nothing is missing", "[ui][editor][showme]") {
     Hands h;
-    CHECK_FALSE(h.has(kListAll));
+    CHECK(h.has(kListAll));  // behind it lies the way to all texts, too
     h.open_list();
     CHECK(h.list().rows().empty());
     CHECK(h.list().status() == "No mistake found.");
@@ -506,8 +507,15 @@ TEST_CASE("editor, list of mistakes: texts of another language belong to the who
     REQUIRE(h.list().rows().size() == 1);
     CHECK(h.list().rows().front().station == "Campaign");
     h.fields.key(Key::enter);
-    CHECK(h.page<ChartScreen>().station() == scene);
-    CHECK(h.page<ChartScreen>().focus() == chart_spot::kPage);
+    // In the table of all texts, ready to be written there (#2515).
+    TextsScreen& texts = h.page<TextsScreen>();
+    CHECK(texts.table().rows[texts.chosen()].station == scene);
+    CHECK(texts.focus() == texts_spot::kOtherText);
+    h.fields.type("Hallo");
+    h.fields.key(Key::escape);
+    h.fields.key(Key::escape);
+    REQUIRE(h.on_list());
+    CHECK(h.work().points().empty());
 }
 
 TEST_CASE("editor, list of mistakes: the mouse alone", "[ui][editor][showme]") {

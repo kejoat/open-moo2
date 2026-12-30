@@ -928,9 +928,9 @@ TypingKey key_while_typing(std::string_view screen, const ui::InputEvent& key, c
     if (action == ui::ComfortAction::help || action == ui::ComfortAction::quick_save) {
         return TypingKey::program;
     }
-    // F5, F7 and F8 are the campaign editor's own keys, also while a text field is open there (#2446, #2491).
-    const bool of_editor = screen == ui::kEditorName && meant && !meant->ctrl && !meant->alt &&
-                           (meant->number == 5 || meant->number == 7 || meant->number == 8);
+    // F5 to F8 are the campaign editor's own keys, also while a text field is open there (#2446, #2491, #2515).
+    const bool of_editor =
+        screen == ui::kEditorName && meant && !meant->ctrl && !meant->alt && meant->number >= 5 && meant->number <= 8;
     return of_editor ? TypingKey::program : TypingKey::nobody;
 }
 

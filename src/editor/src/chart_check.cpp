@@ -281,7 +281,8 @@ void other_languages(const Document& document, const std::vector<NamedText>& tex
             out.push_back({.kind = Advice::Kind::look,
                            .text = not_translated_words(missing.size(), language),
                            .where = missing.front().named,
-                           .file = campaign::text_file_name(language)});
+                           .file = campaign::text_file_name(language),
+                           .language = language});
         }
     }
 }
@@ -483,6 +484,9 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                        .where = std::move(where),
                        .file = f.problem.file,
                        .line = f.problem.line});
+        if (f.problem.fault == Fault::language_missing && f.problem.warning && !f.problem.values.empty()) {
+            out.back().language = f.problem.values.front();  // the main one is no matter of translating
+        }
         // Something that is not there: the part that speaks of it can go.
         if (const Path part = part_to_take(out.back().at); !part.empty() && speaks_of_nothing(f.problem.fault)) {
             out.back().at = part;
