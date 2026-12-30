@@ -2074,69 +2074,69 @@ TEST_CASE("network clicks: at a guest no box stops the others, it waits for his 
     CHECK_THAT(read, ContainsSubstring("No folder for the saves."));
     CHECK_THAT(read, ContainsSubstring("colour = blue"));
     CHECK_THAT(read, ContainsSubstring("Your folder lacks a file."));
+}
 
-    // The others play on without him: his program must not wait for ever without a word (#2493).
-    TEST_CASE("network last person: a guest whose empire has fallen is told so, once (#2493)", "[app][net][hotseat]") {
-        LastPerson g("openmoo2-net-fallen-told", 1);
-        Program& guest = g.p.of(1);
-        const auto box = [&] { return dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top()); };
-        until(g.p, "the box", [&] { return box() != nullptr && !guest.screens->fading(); });
-        CHECK(box()->words().title == "Your empire has fallen");
-        REQUIRE(box()->options().size() == 2);
-        for (int n = 0; n < 60; ++n) {
-            g.p.round();  // he reads
-        }
-        const auto stay = box()->option_rect(0);
-        REQUIRE(stay.has_value());
-        click_at(*guest.screens, {stay->x + stay->w / 2, stay->y + stay->h / 2});
-        for (int n = 0; n < 300; ++n) {
-            g.p.round();
-            CHECK(box() == nullptr);
-        }
-        REQUIRE(guest.shown() == "hand-over");
-        REQUIRE(says(guest).rows.size() == 1);
-        CHECK(says(guest).rows[0].name == g.host().save->players[0].leader);
-        // The person at the host plays on, and the box does not come again after the next turn.
-        g.host_plays();
-        g.next_turn("the next turn");
-        for (int n = 0; n < 300; ++n) {
-            g.p.round();
-            CHECK(guest.shown() == "hand-over");
-        }
+// The others play on without him: his program must not wait for ever without a word (#2493).
+TEST_CASE("network last person: a guest whose empire has fallen is told so, once (#2493)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-fallen-told", 1);
+    Program& guest = g.p.of(1);
+    const auto box = [&] { return dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top()); };
+    until(g.p, "the box", [&] { return box() != nullptr && !guest.screens->fading(); });
+    CHECK(box()->words().title == "Your empire has fallen");
+    REQUIRE(box()->options().size() == 2);
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();  // he reads
     }
+    const auto stay = box()->option_rect(0);
+    REQUIRE(stay.has_value());
+    click_at(*guest.screens, {stay->x + stay->w / 2, stay->y + stay->h / 2});
+    for (int n = 0; n < 300; ++n) {
+        g.p.round();
+        CHECK(box() == nullptr);
+    }
+    REQUIRE(guest.shown() == "hand-over");
+    REQUIRE(says(guest).rows.size() == 1);
+    CHECK(says(guest).rows[0].name == g.host().save->players[0].leader);
+    // The person at the host plays on, and the box does not come again after the next turn.
+    g.host_plays();
+    g.next_turn("the next turn");
+    for (int n = 0; n < 300; ++n) {
+        g.p.round();
+        CHECK(guest.shown() == "hand-over");
+    }
+}
 
-    TEST_CASE("network last person: a guest hears that another state of the game is open (#2493)",
-              "[app][net][hotseat]") {
-        LastPerson g("openmoo2-net-other-state", 0);
-        Program& guest = g.p.of(1);
-        const bool on_map = GENERATE(false, true);  // the load comes while he plays
-        CAPTURE(on_map);
+TEST_CASE("network last person: a guest hears that another state of the game is open (#2493)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-other-state", 0);
+    Program& guest = g.p.of(1);
+    const bool on_map = GENERATE(false, true);  // the load comes while he plays
+    CAPTURE(on_map);
+    g.guest_sits_down();
+    const fs::path file = g.saved("BEFORE");
+    const auto then = LastPerson::date(g.host());
+    g.guest_plays();
+    g.next_turn("a turn");
+    if (on_map) {
         g.guest_sits_down();
-        const fs::path file = g.saved("BEFORE");
-        const auto then = LastPerson::date(g.host());
-        g.guest_plays();
-        g.next_turn("a turn");
-        if (on_map) {
-            g.guest_sits_down();
-        }
-        g.host_loads(file);
-        REQUIRE(LastPerson::date(g.host()) == then);
-        std::string told;
-        int n = 0;
-        until(g.p, "the word", [&] {
-            const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(guest.screens->top());
-            told = box != nullptr ? box->text() : told;
-            if (!told.starts_with("Another state") && ++n % 60 == 0) {
-                if (box_open(guest)) {
-                    click_at(*guest.screens, kSomewhere);
-                } else if (on_map && guest.shown() == "galaxy-map" && LastPerson::date(*guest.session) != then) {
-                    click_at(*guest.screens, kTurnButton);  // of the turn that is gone: he sits down again
-                }
-            }
-            return told.starts_with("Another state");
-        });
-        CHECK(told == std::format("Another state of the game was opened at the other computer: stardate {}.{}.",
-                                  then / 10, then % 10));
-        CHECK(LastPerson::date(*guest.session) == then);
-        CHECK(LastPerson::date(g.host()) == then);
     }
+    g.host_loads(file);
+    REQUIRE(LastPerson::date(g.host()) == then);
+    std::string told;
+    int n = 0;
+    until(g.p, "the word", [&] {
+        const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(guest.screens->top());
+        told = box != nullptr ? box->text() : told;
+        if (!told.starts_with("Another state") && ++n % 60 == 0) {
+            if (box_open(guest)) {
+                click_at(*guest.screens, kSomewhere);
+            } else if (on_map && guest.shown() == "galaxy-map" && LastPerson::date(*guest.session) != then) {
+                click_at(*guest.screens, kTurnButton);  // of the turn that is gone: he sits down again
+            }
+        }
+        return told.starts_with("Another state");
+    });
+    CHECK(told == std::format("Another state of the game was opened at the other computer: stardate {}.{}.", then / 10,
+                              then % 10));
+    CHECK(LastPerson::date(*guest.session) == then);
+    CHECK(LastPerson::date(g.host()) == then);
+}
