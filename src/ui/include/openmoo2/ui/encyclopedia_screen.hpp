@@ -97,8 +97,8 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;  // what its keys stand on
     // The parts of the window: Tab goes from one to the next, the arrows stay inside, Enter presses. Letters search in
     // each of them.
-    // `mine` = the switch "only what you have" above a list.
-    enum class BookPart : std::uint8_t { list, links, chapters, mine, buttons };
+    // `motion` = the button beside a turning picture, `mine` = the switch "only what you have" above a list.
+    enum class BookPart : std::uint8_t { list, links, motion, chapters, mine, buttons };
     [[nodiscard]] BookPart part() const noexcept { return part_; }
     void draw(Surface& surface) override;
 
@@ -112,9 +112,19 @@ public:
     void set_hides(std::function<BookHide()> hides);
 
     // Where the turning pictures come from (#2471), read when their page is opened; null = the page keeps its still
-    // one. `moves` is asked at every look: false = every page shows its still one. The calm pictures do that as well.
+    // one. `moves` is asked at every look: false = the picture is held where it is, as with the calm pictures.
     using TurningSource = std::function<std::shared_ptr<const TurningPicture>(int app)>;
     void set_turning(TurningSource source, std::function<bool()> moves);
+    // The button that holds the turning pictures and lets them go on (#2499). `there`: false = it would do nothing now,
+    // because the animations are off.
+    struct MotionSwitch {
+        std::function<bool()> there{};
+        std::function<void()> press{};
+    };
+    void set_motion_switch(MotionSwitch button) { motion_switch_ = std::move(button); }
+    // Its place beside the picture, none on a page without a turning one or while that is out of sight.
+    [[nodiscard]] std::optional<render::Rect> motion_rect() const;
+    [[nodiscard]] bool moving() const noexcept { return moving_; }
     // The frame that is drawn now, none while the page has a still picture.
     [[nodiscard]] std::optional<std::size_t> turning_frame() const;
 
@@ -175,6 +185,9 @@ private:
     void look_at_hides();
     [[nodiscard]] bool pictures_move() const;
     void look_at_motion();
+    [[nodiscard]] bool has_motion_switch() const;
+    void press_motion();
+    void draw_motion(NativePainter& painter) const;
     void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
@@ -257,8 +270,9 @@ private:
     TurningSource turning_source_{};
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page
-    bool moving_ = false;                              // at the last look: pictures may move
-    std::size_t step_ = 0;                             // of its round
+    MotionSwitch motion_switch_{};
+    bool moving_ = false;   // at the last look: pictures may move
+    std::size_t step_ = 0;  // of its round
     OriginalClock clock_{};
     bool stale_ = true;  // the rows need laying out again
 };

@@ -44,6 +44,11 @@ inline constexpr std::uint16_t kTurningColours = 192;  // here the still picture
     std::span<const std::shared_ptr<const render::Sprite>> frames, const formats::PalettePart& palette,
     const formats::PalettePart& scene = {});
 
+// The frame that shows its thing most nearly from the side from which the still picture of the same technology shows it
+// (#2499). The two have other sizes, so their shapes are compared in one size; `colours`: those of the still one.
+[[nodiscard]] std::size_t nearest_frame(const TurningPicture& turning, const PixelImage& still,
+                                        const formats::PalettePart& colours);
+
 // The original's clock of 18.2 passes a second, from a screen clock of 60: true when a pass is due.
 class OriginalClock {
 public:
