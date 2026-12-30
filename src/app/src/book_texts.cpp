@@ -55,7 +55,7 @@ std::span<const OwnSentence> own_sentences() noexcept {
 
 std::vector<const OwnSentence*> own_sentences_of(int app) {
     std::vector<const OwnSentence*> out;
-    const auto* const page = std::ranges::find(kPages, app, &Page::app);
+    const auto page = std::ranges::find(kPages, app, &Page::app);  // no pointer with MSVC
     if (page != kPages.end()) {
         for (const std::int16_t n : page->sentences) {
             if (n >= 0) {
