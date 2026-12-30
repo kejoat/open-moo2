@@ -16,7 +16,7 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 | own pictures | `own_files` | the player's own files, see below |
 
 A file from before knows only the first three words, and they mean the same as then. `--pointer WORD` takes the same words for one run. The row shows the normal pointer of the
-choice beside its name, and the pointer itself changes at once.
+choice beside its name, half as large and in the 256 colours of the screen below (the main menu has no violet and no olive), and the pointer itself changes at once in its own colours.
 
 `pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
 
