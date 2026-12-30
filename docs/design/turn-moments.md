@@ -48,7 +48,8 @@ in the look of the program's other messages, or at the lower edge where a messag
   the sources, so a new window with such a question fails it until it has its own line there.
 - **Buttons that change by themselves rest, too** (#2479): when the last bomb falls on a beaten colony, INVADE comes to the place of HALT. As soon as the question of the
   top window changes in its own clock tick, keys and clicks do nothing for the same third of a second (`ScreenStack::tick_top`). So it is with every window that has a
-  `binding_question`: also when the lines of a talk or of the council come up behind an entrance or the count of the votes.
+  `binding_question`: also when the lines of a talk come up behind an entrance that ends by itself. What a click or key brings does not rest: the council's menus, the advisor behind a
+  closed list, the options panel of a battle.
 - **TURN itself** rests as long on the map of a new turn (`ScreenStack::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
   turn per third of a second. Everything else on the map works at once.
 - Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then

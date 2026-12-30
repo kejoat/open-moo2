@@ -360,6 +360,18 @@ std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, Play
     return w ? std::optional{question_of(ts, *w)} : std::nullopt;
 }
 
+bool base_holds_list(const TurnState& ts, PlayerId player, int star) {
+    for (int k = 0; k < 5; ++k) {
+        const int planet = star_planet(ts.stars, star, k);
+        const int colony = planet < 0 ? kNone : ts.planets.i16(planet, 0);
+        if (colony >= 0 && ts.colonies.i8(colony, 0) == static_cast<int>(player) &&
+            ts.colonies.u8(colony, kColonyBase) != 0 && ts.colonies.i16(colony, kColonyQueue) == kColonyBaseBuilding) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool colony_ship_has_place(const TurnState& ts, const TurnRules& rules, PlayerId player) {
     for (int ship = 0; ship < ts.num_ships; ++ship) {
         const int star = ts.ships.i16(ship, kShipStar);
