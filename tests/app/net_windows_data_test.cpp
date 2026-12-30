@@ -3,12 +3,14 @@
 // The windows of a turn at the computer of a guest (#2493, docs/design/network-step-5.md section 1): two programs with
 // their screens, clicks in both, a bad line between them, and the same turn at one computer beside them. Owner's PC
 // only: MOO2_LBX_DIR names the data folder, OPENMOO2_HOTSEAT_BATTLE_SAVE a save in which the fleets of the people 0 and
-// 1 stand at one star and person 1 will be asked (net_turn_data_test.cpp).
+// 1 stand at one star and person 1 will be asked (net_turn_data_test.cpp). OPENMOO2_PICTURES_DIR: a git-ignored folder
+// that gets pictures of what the guest sees.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -17,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/net_windows.hpp"
 #include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
@@ -27,6 +30,8 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "two_tables.hpp"
@@ -318,6 +323,27 @@ struct Two {
     std::int64_t before = save::full_stardate(*host->session.save);
 };
 
+// What the guest sees now, with the sign of a broken line, as a file for looking at it.
+void look(Two& p, const std::string& name) {
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    if (folder.empty()) {
+        return;
+    }
+    ui::Surface surface;
+    p.guest_screens->draw(surface);
+    app::NetSign sign;
+    sign.draw(surface, *p.guest, p.guest_screens->top());
+    const formats::Palette palette = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    for (const std::uint8_t i : surface.pixels().pixels()) {
+        rgb.insert(rgb.end(), {palette.colors[i].r, palette.colors[i].g, palette.colors[i].b});
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                             static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+    std::ofstream(content::from_utf8(folder) / (name + ".png"), std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+}
+
 // The same turn at one computer: person 0 ends it, then person 1, who attacks person 0.
 app::ReplayBytes at_one_computer(const fs::path& save, const fs::path& folder, std::string* way = nullptr) {
     Way::begin();
@@ -396,6 +422,7 @@ TEST_CASE("network windows: a guest's battle opens in his program as at one comp
         p.both_end_their_turn();
         p.until_there("battle-target");
         CHECK(p.guest->net_game == p.joined);
+        look(p, german ? "target-de" : "target");
         const std::string offered = offers(*p.guest_screens);
         CHECK(std::ranges::count(offered, 'x') ==
               std::ranges::count(way.substr(0, way.find(';')), 'x'));  // as many places as there
@@ -503,6 +530,11 @@ TEST_CASE("network windows: without a connection a box asks how it goes on (#249
     p.host->click(kFirstLine);
     p.until("the host's map", [&] { return p.host->shown() == "galaxy-map" && !p.host->stack.fading(); });
     p.rest();
+    for (const Language language : {Language::german, Language::english}) {
+        p.guest->language = language;
+        p.rest();
+        look(p, language == Language::german ? "console-de" : "console");
+    }
     p.host->click(kTurn);
     p.until_there("galaxy-map");
     const auto cut = [&] {
@@ -511,10 +543,12 @@ TEST_CASE("network windows: without a connection a box asks how it goes on (#249
         const Millis since = p.now;
         CHECK(p.there() == "galaxy-map");  // his screen stays as it is, with a sign over it
         CHECK(p.joined->sign().starts_with("No connection, trying again ("));
+        look(p, "sign");
         p.until("the box", [&] { return p.there() == "choice-box"; });
         CHECK(p.now - since >= app::JoinedGame::kTriesFor - 5000);
         CHECK(p.joined->sign() == "No connection");
         p.rest();
+        look(p, "no-connection");
     };
     cut();
     // Another minute.
@@ -576,6 +610,7 @@ TEST_CASE("network windows: the GAME menu of a guest saves nothing and says so (
     const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(p.guest_screens->top());
     REQUIRE(box != nullptr);
     CHECK(box->text() == "This game is saved by the other computer, the one that runs it.");
+    look(p, "no-save");
     p.click_there(kAnywhere);
     p.until_there("game-menu");
     CHECK_FALSE(fs::exists(p.guest->save_dir));
@@ -626,9 +661,11 @@ TEST_CASE(
     p.until("the box", [&] { return p.there() == "choice-box"; });
     p.rest();
     CHECK(p.there() == "choice-box");
+    look(p, "game-over");
     p.key_there('1');
     p.rest();
     CHECK(p.there() == "hand-over");
+    look(p, "console-over");
     const auto* console = dynamic_cast<const ui::HandOverScreen*>(p.guest_screens->top());
     REQUIRE(console != nullptr);
     CHECK(console->others().line == "The game is over");
