@@ -61,6 +61,25 @@ static_assert(kTechnologyWords * 32 >= kResearchApps && kResearchNoted < kResear
            (players.mark(research_mark(empire, app / 32)) >> (app % 32) & 1U) != 0;
 }
 
+// ---- leaders who wait in the bag (#2488) ----
+// Behind those of the research: a bit for each leader who served the empire that is watched and was let go. His record
+// does not tell it, for he is as free as one who never came. Watched is the human, while somebody waits in his bag.
+inline constexpr int kServiceMarks = kResearchMarks + kLockRow * kResearchMarkRow, kLeaderWords = 3;
+inline void watch_service(RecordTable& players, int empire) {
+    players.set_mark(kServiceMarks + kLeaderWords, static_cast<std::uint32_t>(empire + 1));
+}
+inline void note_let_go(RecordTable& players, int empire, int leader) {
+    if (empire >= 0 && leader >= 0 && leader < kLeaderWords * 32 &&
+        players.mark(kServiceMarks + kLeaderWords) == static_cast<std::uint32_t>(empire + 1)) {
+        const int word = kServiceMarks + leader / 32;
+        players.set_mark(word, players.mark(word) | (std::uint32_t{1} << (leader % 32)));
+    }
+}
+[[nodiscard]] inline bool was_let_go(const RecordTable& players, int leader) noexcept {
+    return leader >= 0 && leader < kLeaderWords * 32 &&
+           (players.mark(kServiceMarks + leader / 32) >> (leader % 32) & 1U) != 0;
+}
+
 // Takes the marks of ships that are gone, so that the next ship in the slot has none; a ship that a human got (his
 // empire took over another one) is not held any more.
 void tidy_ship_marks(TurnState& state);
