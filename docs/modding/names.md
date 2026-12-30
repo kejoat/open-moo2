@@ -40,7 +40,8 @@ names stay on your screen, a mod needs only the number. `openmoo2-tool mod check
 - One line, not empty, without a blank at its ends, no longer than the table says. That is the longest name of its kind in the five languages of the game.
 - Letters without an accent, German umlauts and ß, digits and ordinary signs. Not `$ # | [ ] { }`, which the German game shows as umlauts, and not `%`. Dashes and quotation
   marks are drawn in their simple form, an ellipsis counts as three letters.
-- Short names look best. One very long name makes a whole list small, and a narrow panel cuts it off at its edge.
+- Short names look best. One very long name makes a whole list small, a narrow panel cuts it off at its edge, and from about 24 letters on a name can run into the next column on the design
+  screen and in the review of technologies.
 
 With one mistake in it nothing of the mod counts.
 
@@ -60,8 +61,9 @@ others what is different there. Of two mods that name the same thing the lower o
 In all windows, and in the texts and help pages of the game that hold the old one as a whole word. Three things stay:
 
 - **Words that could mean two things.** When the game calls two things the same and only one of them has a new name, its texts keep the old one, for nobody can say which is meant.
-  That happens with a building whose technology you have not renamed.
-- **What a player has typed or a ship was given:** names of rulers, stars, ships, designs and own races. A ship that the game has called after its size keeps that name.
+  That happens with a building whose technology you have not renamed. The technologies 204 to 211 are called by plain words, which stay in every text; their own names stand in lists only.
+- **What a player has typed or a game was begun with:** names of rulers, stars, ships, designs and own races. A ship that the game has called after its size keeps that name, and a
+  game that was begun with another language of the original keeps the names of its races.
 - **The words of OpenMOO2 itself.** A question about saving, loading or deleting always says the truth.
 
 In a German text a name is put in as it is, without another ending.

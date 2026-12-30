@@ -18,7 +18,8 @@
 namespace openmoo2::ui {
 namespace {
 
-constexpr std::size_t kFirstRaceName = 645, kRaces = 13;                                    // E strings
+constexpr std::size_t kFirstRaceName = 645, kRaces = 13;                      // E strings
+constexpr std::size_t kFirstPlainWord = 83 + 204, kLastPlainWord = 83 + 211;  // technologies of the name list
 constexpr std::size_t kColonyShipName = 124, kOutpostShipName = 192, kTransportName = 272;  // of the technology names
 // Entry 0 of the help archives: a header, then one record per page (docs/re/formats/lbx-text.md "Help records").
 constexpr std::size_t kHelpTableHeader = 4;
@@ -592,7 +593,9 @@ OwnWords Assets::words_for(bool utf8) {
                 if (place < (*names)->size()) {
                     const auto own = own_names_.things.find(place);
                     const std::string& name = (**names)[place];
-                    add(name, own == own_names_.things.end() ? name : own->second);
+                    // The names of the last technologies are plain words, which the data also use as headings.
+                    const bool plain = place >= kFirstPlainWord && place <= kLastPlainWord;
+                    add(name, plain || own == own_names_.things.end() ? name : own->second);
                     things.insert(place);
                     known.insert(name);
                 }

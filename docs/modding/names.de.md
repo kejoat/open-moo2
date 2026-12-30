@@ -40,7 +40,8 @@ Namen bleiben auf deinem Bildschirm, ein Mod braucht nur die Zahl. `openmoo2-too
 - Eine Zeile, nicht leer, ohne Leerzeichen am Anfang oder Ende, nicht länger als in der Tabelle. Das ist der längste Name seiner Art in den fünf Sprachen des Spiels.
 - Buchstaben ohne Akzent, Umlaute und ß, Ziffern und gewöhnliche Zeichen. Nicht `$ # | [ ] { }`, die das deutsche Spiel als Umlaute zeigt, und nicht `%`. Striche und
   Anführungszeichen erscheinen in ihrer einfachen Form, Auslassungspunkte zählen als drei Buchstaben.
-- Kurze Namen sehen am besten aus. Ein einziger sehr langer Name macht eine ganze Liste klein, und ein schmales Feld schneidet ihn an seinem Rand ab.
+- Kurze Namen sehen am besten aus. Ein einziger sehr langer Name macht eine ganze Liste klein, ein schmales Feld schneidet ihn an seinem Rand ab, und ab etwa 24 Buchstaben kann ein
+  Name beim Schiffsentwurf und in der Übersicht der Technologien in die nächste Spalte laufen.
 
 Mit einem Fehler darin zählt nichts vom Mod.
 
@@ -60,9 +61,10 @@ was dort anders ist. Benennen zwei Mods dasselbe, gewinnt der untere in der List
 In allen Fenstern und in den Texten und Hilfeseiten des Spiels, die den alten als ganzes Wort enthalten. Drei Dinge bleiben:
 
 - **Wörter, die zweierlei bedeuten können.** Nennt das Spiel zwei Dinge gleich und nur eines davon hat einen neuen Namen, behalten seine Texte den alten, denn niemand kann sagen,
-  welches gemeint ist. Das trifft ein Gebäude, dessen Technologie du nicht umbenannt hast.
-- **Was ein Spieler getippt hat oder ein Schiff bekommen hat:** Namen von Herrschern, Sternen, Schiffen, Entwürfen und eigenen Völkern. Ein Schiff, das das Spiel nach seiner Größe
-  benannt hat, behält diesen Namen.
+  welches gemeint ist. Das trifft ein Gebäude, dessen Technologie du nicht umbenannt hast. Die Technologien 204 bis 211 heißen wie gewöhnliche Wörter, die in jedem Text bleiben; ihre
+  eigenen Namen stehen nur in Listen.
+- **Was ein Spieler getippt hat oder womit ein Spiel begann:** Namen von Herrschern, Sternen, Schiffen, Entwürfen und eigenen Völkern. Ein Schiff, das das Spiel nach seiner Größe
+  benannt hat, behält diesen Namen, und ein Spiel, das mit einer anderen Sprache des Originals begonnen wurde, die Namen seiner Völker.
 - **Die Worte von OpenMOO2 selbst.** Eine Frage nach dem Speichern, Laden oder Löschen sagt immer die Wahrheit.
 
 In einem deutschen Text steht ein Name so, wie er ist, ohne andere Endung.
