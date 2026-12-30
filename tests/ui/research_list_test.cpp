@@ -5,6 +5,7 @@
 #include "openmoo2/ui/research_list.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 
 #include "lost_press.hpp"
@@ -289,5 +290,45 @@ TEST_CASE("research advisor: the second half of a double click chooses nothing",
     click_as({200, 60}, 2);
     CHECK(app == 0);
     click_as({200, 60}, 1);
+    CHECK(app == 10);
+}
+
+TEST_CASE("research advisor: a field takes the click as soon as the list is closed (#2479)", "[ui][research]") {
+    const Dialog d("research-after-list", ui::ResearchMode::advisor);
+    const bool by_escape = GENERATE(false, true);
+    CAPTURE(by_escape);
+    std::uint16_t app = 0;
+    auto made = std::make_unique<ui::ResearchBoxScreen>(d.art, d.view);
+    made->set_pick_handler([&app](std::uint8_t, std::uint16_t a) {
+        app = a;
+        return ui::Transition::stay();
+    });
+    const ui::ResearchBoxScreen& screen = *made;
+    ui::ScreenStack stack;
+    stack.push(std::move(made));
+    const auto tick = [&stack](int count) {
+        for (int i = 0; i < count; ++i) {
+            stack.tick();
+        }
+    };
+    const auto click_at = [&stack](render::Point at) {
+        stack.handle(mouse(ui::InputEvent::Type::mouse_down, at));
+        stack.handle(mouse(ui::InputEvent::Type::mouse_up, at));
+    };
+    tick(60);
+    click_at({183, 31});  // the head of the column
+    REQUIRE(screen.state().list);
+    tick(60);
+    if (by_escape) {
+        stack.handle({.key = ui::Key::escape});
+    } else {
+        click_at({20, 20});
+    }
+    for (int n = 0; n < 60 && screen.state().list; ++n) {
+        tick(1);
+    }
+    REQUIRE_FALSE(screen.state().list);
+    click_at({200, 60});
+    tick(80);
     CHECK(app == 10);
 }

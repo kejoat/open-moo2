@@ -173,7 +173,7 @@ TEST_CASE(
                                         DataLanguage::spanish, DataLanguage::italian}) {
         content::DataFiles files(content::from_utf8(dir));
         files.choose_language(language);
-        ui::Assets remake(files, false);
+        ui::Assets remake(files, false), classic(files, true);
         const std::string archive = remake.font_archive_name();
         if (!seen.insert(archive).second) {
             continue;  // the data do not have this language
@@ -204,6 +204,15 @@ TEST_CASE(
             INFO("record " << r);
             CHECK(added(record->title, kTitleFont) == 0);
             CHECK(added(record->text, kTextFont) == 0);
+            // And nothing is left out that the original draws.
+            const auto whole = classic.help_record(r);
+            REQUIRE(whole);
+            const auto drawn = [&](const std::string& text, std::size_t face) {
+                return std::ranges::count_if(
+                    text, [&](char c) { return original->faces[face].advance[static_cast<std::uint8_t>(c)] != 0; });
+            };
+            CHECK(drawn(record->title, kTitleFont) == drawn(whole->title, kTitleFont));
+            CHECK(drawn(record->text, kTextFont) == drawn(whole->text, kTextFont));
         }
     }
 }
