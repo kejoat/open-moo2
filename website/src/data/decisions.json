@@ -2,6 +2,27 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q154",
+			"when": "later",
+			"issue": 2480,
+			"title": "CODEX beside RETURN: what about the narrowest window (4:3)?",
+			"asked": "2026-12-30",
+			"about": "The CODEX button comes beside RETURN on the Information screen, as you proposed. Nothing blocks it in any window that is wider than 4:3, so also on your screen. Only in a 4:3 window (640x480) one page is in the way: the History Graph has four small buttons of the original at the bottom, and CODEX would cover TECH and a part of FLEET. All other pages have room there too.",
+			"pictures": [
+				{ "title": "CODEX beside RETURN", "note": "Drawings over captures of the running program, English and German.", "images": [
+					{ "file": "q154-1.webp", "label": "4:3 (640x480): left the page where it does not fit, right another page", "alt": "Two pictures of the Information screen, on the left one CODEX covers small buttons", "width": 1286, "height": 480 },
+					{ "file": "q154-2.webp", "label": "The shape of your screen: there is room on every page", "alt": "Two pictures of the wide Information screen with CODEX beside RETURN", "width": 1280, "height": 1086 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "A line in the menu instead", "means": "In 4:3 windows the menu at the left gets a sixth line \"Encyclopedia\"; the button beside RETURN is not shown there." },
+				{ "key": "B", "name": "Button on all pages but this one", "means": "In 4:3 windows CODEX stands beside RETURN too, but it goes away while the History Graph is open." },
+				{ "key": "C", "name": "Nothing in 4:3", "means": "In 4:3 windows the key H and the help boxes stay the only way." }
+			],
+			"recommend": "B",
+			"why": "One place for the button in every window, and nothing of the original is covered. A button that is missing on one page is less strange than another way for one window size."
+		},
+		{
 			"id": "Q148",
 			"when": "later",
 			"issue": 2463,

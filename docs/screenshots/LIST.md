@@ -38,3 +38,5 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q148-1.webp | The step with "Calm pictures" on: A: with the steady ring, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q148-2.webp | The step with "Calm pictures" on: B: only the brackets, as today, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
+| decisions/q154-1.webp | CODEX beside RETURN: 4:3 (640x480): left the page where it does not fit, right another page, for question Q154 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
+| decisions/q154-2.webp | CODEX beside RETURN: The shape of your screen: there is room on every page, for question Q154 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
