@@ -23,6 +23,7 @@
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/research_help.hpp"
+#include "openmoo2/ui/turn_note.hpp"
 
 using namespace openmoo2;
 
@@ -1581,6 +1582,37 @@ TEST_CASE("screen stack: every place of Classic waits for the release, but for w
     CHECK(played(true, {{kDown, 50}, {kMove, 550}, {kMove, 560}, {kUp, 560}}) == "downL50 downL550 upL560 ");
     CHECK(played(true, {{kDown, 550}, {kMove, 560}, {kUp, 560}}) == "downL550 upL560 ");
     CHECK(played(false, {{kDown, 200}, {kMove, 550}, {kUp, 550}}) == "downL200 upL550 ");
+}
+
+// Between turns that go on by themselves the note stands for a third of a second: the press itself stops them, for a
+// release may come too late. The map below hears no click (#2437).
+TEST_CASE("screen stack: a press stops turns that go on by themselves, in Classic, too",
+          "[ui][screens][classic][clicks]") {
+    using Type = ui::InputEvent::Type;
+    for (const bool classic : {true, false}) {
+        for (const auto button : {ui::MouseButton::left, ui::MouseButton::right}) {
+            CAPTURE(classic, button == ui::MouseButton::left);
+            std::string log;
+            std::vector<bool> told;
+            ui::ScreenStack stack;
+            stack.set_original_keys([classic] { return classic; });
+            stack.push(std::make_unique<Parts>(log));
+            stack.push(std::make_unique<ui::TurnNoteScreen>(nullptr, [&told](bool go_on) { told.push_back(go_on); }));
+            for (int n = 0; n + 2 < ui::TurnNoteScreen::kTicks; ++n) {
+                stack.tick();
+            }
+            REQUIRE(told.empty());
+            test::mouse_part(stack, Type::mouse_down, {300, 50}, button);
+            CHECK(told == std::vector<bool>{false});
+            CHECK(stack.size() == 1);
+            for (int n = 0; n < ui::TurnNoteScreen::kTicks; ++n) {  // held on
+                stack.tick();
+            }
+            test::mouse_part(stack, Type::mouse_up, {300, 50}, button);
+            CHECK(told.size() == 1);
+            CHECK(log.find("down") == std::string::npos);
+        }
+    }
 }
 
 // Seen in the original on 2026-12-29 (#2473): the click comes first, then the keys in their order, each for the window
