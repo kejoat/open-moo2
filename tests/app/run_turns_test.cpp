@@ -173,7 +173,6 @@ TEST_CASE("run turns: between two turns the box is on top or no picture is shown
     g.settings.comforts = on;
     CHECK_FALSE(app::between_run_turns(g.session, g.stack->top()));
     REQUIRE(g.comforts->key(shift_t()));
-    int boxes = 0;
     int between = 0;
     for (int n = 0; n < 200 && g.session.run.active; ++n) {
         g.stack->tick();
@@ -185,7 +184,6 @@ TEST_CASE("run turns: between two turns the box is on top or no picture is shown
         const bool away = app::between_run_turns(g.session, g.stack->top());
         INFO("tick " << n << ", on top " << g.stack->top()->name());
         CHECK(box != away);
-        boxes += box ? 1 : 0;
         between += away ? 1 : 0;
     }
     CHECK(between > 0);
