@@ -19,9 +19,9 @@ namespace openmoo2::formats::detail {
                                                     std::string de);
 [[nodiscard]] Unexpected<SoundProblem> unread_sound(const ByteSource& file, const DiscError& why);
 [[nodiscard]] Unexpected<SoundProblem> sound_too_late(const ByteSource& file, std::uint64_t at);
-// Too long or too short for its place.
+// Too long or too short for its place. `whole` = false: the reader has stopped at `frames`, and more may come.
 [[nodiscard]] std::optional<Unexpected<SoundProblem>> wrong_length(const ByteSource& file, std::uint64_t frames,
-                                                                   std::uint32_t rate, bool music);
+                                                                   std::uint32_t rate, bool music, bool whole = true);
 [[nodiscard]] constexpr std::uint32_t longest_seconds(bool music) noexcept {
     return music ? kLongestMusicSeconds : kLongestEffectSeconds;
 }
