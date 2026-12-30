@@ -74,6 +74,8 @@ method, and nobody could get in or read along; what they found around it is repa
 | Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
 | `can_take_part()` before the pages to open and to join | the sentence comes before the attempt, not after |
 
+**Which address the others use.** The room names the address of the deciding computer in the home network, never a global one, and as long as the game is not opened to others only lines from private addresses are taken ([`network-step-5.md`](network-step-5.md) section 5). So inside a home every device counts for itself. Global addresses come only with the switch in the room that opens the game to others. Then all devices of one home count as one, and five wrong words of one of them keep the others out for ten minutes if they come for the first time. That is intended: the half of an address that names the device costs a stranger nothing.
+
 ## 5. Which encryption library
 
 | | libsodium | OpenSSL | BCrypt (part of Windows) |

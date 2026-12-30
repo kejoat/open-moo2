@@ -206,7 +206,7 @@ they read in their log what happened, without the picture. Piece 4.
 | a place for whoever comes back when many strangers are at the door | the oldest without a right hello goes, not the new one | 1 |
 | a real source for the secrets | that of the operating system | 2 |
 | the interface of a line | why it ended, for the sentence on the page; `stop_listening()` says "nobody new comes in, whoever is there stays" | 2 |
-| limits by address | two lines without a proof for each address, five wrong codes end it for ten minutes, 2000 for one code close the seat until it is offered again. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
+| limits by address | 64 lines without a proof in all, and when they are taken one of the address with the most goes; five wrong codes from one address end it for ten minutes, 2000 for one code close the seat until it is offered again. They stand with the code, before `NetHost`, which gets proven lines only; its own limits stay for the lines inside one computer | 6 |
 | two programs side by side | hidden start options `--host PORT`, `--join ADDRESS`; 127.0.0.1 only | 2 |
 | windows of the questions at the guest, their numbers checked before they are shown; the console while waiting | troops, record and sides are compared with the copy; what does not fit is left out and logged | 3 |
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
@@ -235,7 +235,7 @@ Everything else on this page is a default of this plan, not a decision of the ow
 - **Only the home network.** It takes lines from private addresses only (those of home networks, and this computer). A switch in the room, off at every new game, opens it to others, with a sentence on what that means. The program asks no router to open a port.
 - **What others see** stands in the room before anybody can join: the address, names, races, settings. Nothing about the computer goes out ([`network-messages.md`](network-messages.md) section 4).
 - **Every message is checked as today,** and the new ones (room, choice of a race) get the same: a largest size, checked numbers, a place in the random tests.
-- **Limits:** eight lines without a seat or a proof, two for each address; as many seats as the game has people; sizes and requests as today; times as in section 2.
+- **Limits:** for lines without a proof and for wrong codes as in [`network-library.md`](network-library.md) section 4; as many seats as the game has people; sizes and requests as today; times as in section 2.
 - **The library is the one of S189, and no other.** Until piece 6 the program takes and calls 127.0.0.1 only.
 - **Tests** listen on 127.0.0.1 with a port the system gives, so no window of the firewall opens.
 - Before players get it: a check by somebody who has not built it.

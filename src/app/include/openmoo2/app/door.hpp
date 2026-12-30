@@ -208,8 +208,8 @@ private:
 // with it (door_check.hpp).
 struct ToldHim {
     std::vector<sim::DesignRecordBytes> designs{};  // what his design slots have held
-    // By empire: the lines of its exchange, the technology he gets and the one it wants for it. His screen keeps older
-    // ones until an order builds them anew, so every line counts that he was offered.
+    // By empire: the lines of its exchange, the technology he gets and the one it wants for it. His screen keeps the
+    // list of the scene until an order builds it anew, so until then every line counts that he was offered.
     std::map<std::uint8_t, std::set<std::pair<std::uint16_t, std::uint16_t>>> exchange{};
     // The proposal whose counter-offer he has heard and not answered yet.
     std::optional<sim::ProposeTreaty> asked{};

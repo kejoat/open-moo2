@@ -56,12 +56,13 @@ The same happens when the deciding computer loads or begins another game in the 
   |---|---|
   | the design of a ship or a refit whose slot has got another one since | what his six slots have held in this turn; the bytes of the game take its place, so only the letters of the name may differ. When the deciding program was started anew in the middle of his turn, he has to choose that ship again |
   | the clicks of Classic's build screen | nothing: no game of Classic is played over a line, so they are refused |
-  | the two technologies of an exchange | the lines the empire has offered him in this turn |
+  | the two technologies of an exchange | the lines the empire has offered him in this turn, until an order brings a new list |
+  | the colony shown before, from which the design of a build screen starts its luck | the colonies in his copy; any other number counts like none, because an honest program can still name one that is lost |
   | the number of wordings of a message | replaced by that of this computer's data |
   | money, systems, technologies and empires in treaties, gifts, demands and answers to an empire | the lists the rules make themselves |
 
 - **Whose turn it is** the door asks for itself: while the person at the deciding computer lets another one answer in a talk, it is still the turn of the first.
-- **Whoever has heard a counter-offer has to answer it.** With any other request than that very proposal it is a no, as in the scene at one computer, where nobody gets out of the question without one.
+- **Whoever has heard a counter-offer has to answer it.** With any other request than that very proposal it is a no, as in the scene at one computer, where nobody gets out of the question without one. An answer that is refused is none: the question stays open.
 - **The agreement of another person** is never taken from an order. Until letters exist (step 8) such an order is refused.
 - **Beforehand** he only hears the counter-offer to a treaty he would propose. Whether a plain proposal would be accepted he hears when he makes it, and what any other order would bring tells the luck.
 - **What an empire offers in a talk** he hears only of one he has met.
