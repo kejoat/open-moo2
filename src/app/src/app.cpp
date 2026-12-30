@@ -6872,6 +6872,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (look_drawn.battle) {  // its pictures of the pointer stay under the menu and the list of saves
             laid_clock = PointerClock::in_battle(laid_clock);
         }
+        if (!ui::has_pointer_picture(*surface.pointer_images(), laid_clock)) {  // the pointer would vanish
+            laid_clock = 0;
+            return false;
+        }
         OPENMOO2_LOG_DEBUG("app", "the clock at the pointer: picture {}", laid_clock);
         if (drawn == Drawn::whole) {
             laid_whole = &compose(true, true);

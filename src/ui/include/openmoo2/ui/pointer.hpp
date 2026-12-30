@@ -36,6 +36,9 @@ inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
     return {mouse.x - (mouse.x & 1), mouse.y};
 }
 
+// Whether the set of a screen has a picture under this number; some are empty.
+[[nodiscard]] bool has_pointer_picture(const formats::PaletteEntry& images, int number) noexcept;
+
 // Draws cursor `number` (1..kPointerCount) of `images` with its top-left corner at `at` (target pixels; parts outside
 // the target are cut). Returns false and draws nothing for a number outside 1..kPointerCount.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,

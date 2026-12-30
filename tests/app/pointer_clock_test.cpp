@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
+#include "openmoo2/ui/pointer.hpp"
+
 using openmoo2::app::PointerClock;
 
 TEST_CASE("the clock at the pointer: four steps show the same picture, the 17th is the first again (#2477)",
@@ -52,4 +54,14 @@ TEST_CASE("the clock at the pointer stays over the map, its note and the turn on
     CHECK(PointerClock::stays_over("turn-battles"));
     CHECK_FALSE(PointerClock::stays_over("colony"));
     CHECK_FALSE(PointerClock::stays_over("message-box"));
+}
+
+TEST_CASE("the clock at the pointer: a set can have no picture for it (#2506)", "[app][pointer]") {
+    openmoo2::formats::PaletteEntry images{};
+    images.cursors[7 - 1][300] = 5;
+    CHECK(openmoo2::ui::has_pointer_picture(images, 7));
+    for (const int number : {-1, 0, 6, 8, 20, 21}) {
+        INFO(number);
+        CHECK_FALSE(openmoo2::ui::has_pointer_picture(images, number));
+    }
 }
