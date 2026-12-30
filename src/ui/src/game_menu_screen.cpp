@@ -54,7 +54,7 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
         colours_.emplace(*art_->made_for);
     }
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
-    if (!art_->main_menu && state_.options.animations) {
+    if (slides()) {
         state_.slide = 0;
     }
 }
@@ -324,10 +324,16 @@ void GameMenuScreen::open_page(GameMenuPage page) {
     }
 }
 
+// Whether the panel slides in and out. Not with `epilepsy`: its bright rows pass the same place one after the other,
+// more than three times a second when the menu is closed and opened again (#2498).
+bool GameMenuScreen::slides() const noexcept {
+    return !art_->main_menu && state_.options.animations && !access_look().epilepsy;
+}
+
 // Slides the panel out, or closes at once.
 Transition GameMenuScreen::close() {
     OPENMOO2_LOG_DEBUG("ui", "game menu closes");
-    if (!art_->main_menu && state_.options.animations) {
+    if (slides()) {
         closing_ = true;
         slide_step_ = 0;
         return Transition::stay();

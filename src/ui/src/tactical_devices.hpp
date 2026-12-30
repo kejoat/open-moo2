@@ -25,6 +25,7 @@ struct TacticalDeviceArt {
     render::BlendTable tractor{};
     render::BlendTable hole{};
     render::BlendTable web{};
+    render::BlendTable dim_web{};  // the same a little weaker, for `epilepsy`
     [[nodiscard]] const render::Sprite* picture(int entry, int frame) const;  // null: there is none
 };
 

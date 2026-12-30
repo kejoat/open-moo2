@@ -3,6 +3,8 @@
 // Which comfort settings each mode really uses. The text form is in config_file.cpp.
 #include "openmoo2/core/comfort_settings.hpp"
 
+#include <algorithm>
+
 namespace openmoo2 {
 
 ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool classic) noexcept {
@@ -10,6 +12,10 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
         ComfortSettings s = stored;
         if (s.access.no_fades) {
             s.fade_speed = 0;
+        }
+        if (s.access.epilepsy) {  // the file takes more than the page offers; there a shield comes and goes too often
+            constexpr int kFastest = 200;
+            s.animation_speed = std::min(s.animation_speed, kFastest);
         }
         s.music_volume = volume_in_use(stored.music_volume, classic);
         s.effects_volume = volume_in_use(stored.effects_volume, classic);

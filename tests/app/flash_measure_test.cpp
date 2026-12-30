@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "../flash_check.hpp"
+#include "flash_battles.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -29,14 +30,11 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/ground.hpp"
-#include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
-#include "openmoo2/ui/tactical_beams.hpp"
-#include "openmoo2/ui/tactical_screen.hpp"
 
 using namespace openmoo2;
 
@@ -95,12 +93,13 @@ test::FlashCheck watch(std::unique_ptr<ui::Screen> screen, int speed, int count)
     return check;
 }
 
-// Every speed, without and with "Calm pictures".
+// Every speed, without a switch, with "Calm pictures" and with "Epilepsy friendly".
 template <class Look>
 void each_way(const std::string& name, const Look& look) {
-    for (const std::string_view how : {"", " calm"}) {
+    for (const std::string_view how : {"", " calm", " epilepsy"}) {
         AccessSettings access;
         access.calm = how == " calm";
+        access.epilepsy = how == " epilepsy";
         ui::set_access_look(access);
         for (const int speed : {100, 200, 400}) {
             tell(std::format("{} {} %{}", name, speed, how), look(speed));
@@ -111,7 +110,8 @@ void each_way(const std::string& name, const Look& look) {
 
 }  // namespace
 
-// The shield of a planet while ships fire at it without a pause: volleys of eight weapons that stay in the shield.
+// The shield of a planet while ships fire at it without a pause: volleys of eight weapons that stay in the shield, for
+// one kind of planet also of one and three.
 TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     const std::string battles = content::environment_variable("OPENMOO2_TACTICAL_BATTLES");
@@ -120,83 +120,41 @@ TEST_CASE("measure: the shield of a planet under many beams", "[.][flash-shield]
     }
     content::DataFiles files{content::from_utf8(data)};
     ui::Assets assets(files);
-    // The state before the battle; the file goes on with what came out.
-    std::ifstream lines(content::from_utf8(battles) / "cap-colT.case");
-    std::string text;
-    for (std::string line; std::getline(lines, line) && !line.starts_with("=== end");) {
-        std::erase(line, '\r');
-        text += line.starts_with("expect ") || line.starts_with("option ") ? "" : line + "\n";
-    }
-    const auto parsed = sim::parse_tactical_state(text);
-    REQUIRE(parsed);
-    constexpr std::array<int, 5> kMiddle{30, 40, 60, 70, 80};  // of the planet's picture, by its size
+    const sim::TacticalState state = test::battle_before(content::from_utf8(battles) / "cap-colT.case");
     for (int size = 0; size < 5; ++size) {
         for (int type = 0; type < 10; ++type) {
-            ui::TacticalSetup setup = ui::tactical_setup_at(parsed->state, 0, {});
-            setup.planet_type = type;
-            setup.planet_size = size;
-            ui::TacticalShip* planet = nullptr;
-            ui::TacticalShip* ship = nullptr;
-            for (ui::TacticalShip& s : setup.ships) {
-                planet = s.slot == 0 ? &s : planet;
-                ship = s.slot == 2 ? &s : ship;
-            }
-            REQUIRE(planet != nullptr);
-            REQUIRE(ship != nullptr);
-            // The planet left of the middle, the ship to its right.
-            ship->x = planet->x + 14;
-            ship->y = planet->y + 3;
-            setup.view_x = std::max(0, planet->x - 8);
-            setup.view_y = std::max(0, planet->y - 5);
-            const auto art = ui::load_tactical_art(assets, setup);
-            REQUIRE(art);
-            for (const int weapon : {3, 8, 12}) {
-                if (weapon != 3 && type != 0) {  // the other planets only with one weapon
+            for (const auto& [weapon, shots] : {std::pair{3, 8}, {8, 8}, {12, 8}, {3, 1}, {3, 3}}) {
+                if (type != (shots == 8 ? 0 : 1) && (weapon != 3 || shots != 8)) {  // the other planets only with one
                     continue;
                 }
-                ui::TacticalVolley v;
-                v.event.kind = sim::TacticalEvent::Kind::volley;
-                v.event.ship = 2;
-                v.event.target = 0;
-                v.event.x = ship->x * 20;
-                v.event.y = ship->y * 20;
-                v.event.x2 = planet->x * 20;
-                v.event.y2 = planet->y * 20;
-                v.event.centre = 20;
-                v.event.centre2 = kMiddle.at(static_cast<std::size_t>(size));
-                for (int k = 0; k < 8; ++k) {
-                    v.event.shots.push_back({.weapon = weapon, .count = 1, .absorbed = 20, .shield_hit = true});
-                }
-                v.view_x = setup.view_x * 20;
-                v.view_y = setup.view_y * 20;
-                v.from = {.size = 1, .hull = 1, .picture = ship->picture};
-                v.to = {.size = std::min(size + 4, 7), .hull = 3, .owner = 1, .edge = 2};
-                const auto frames = ui::plan_beams(v, (*art)->beams.get());
-                REQUIRE(frames.size() > 20);
-                each_way(std::format("shield: size {} planet {} weapon {}", size, type, weapon), [&](int speed) {
-                    test::FlashCheck check(kTicks);
-                    std::size_t last = frames.size();
-                    ui::Surface surface;
-                    for (int n = 0; n < 4 * kTicks; ++n) {
-                        const auto at = static_cast<std::size_t>(std::int64_t{n} * 182 * speed / 100 / (10 * kTicks)) %
-                                        frames.size();
-                        std::string name;
-                        if (at != last) {
-                            surface = {};
-                            ui::draw_tactical(surface, **art, setup);
-                            surface.set_clip(ui::tactical_map_clip(surface));
-                            ui::draw_beam_frame(surface, **art, nullptr, setup, frames[at]);
-                            surface.clear_clip();
-                            if (type == 0 && weapon == 3 && speed == 100 && n < kTicks) {
-                                name =
-                                    std::format("shield-{}{}-{:02}", size, ui::access_look().calm ? "-calm" : "", at);
-                            }
-                        }
-                        last = at;
-                        look_at(check, surface, name);
-                    }
-                    return check;
-                });
+                const test::ShieldFire fire(assets, state, size, type, weapon, shots);
+                each_way(std::format("shield: size {} planet {} weapon {} x{}", size, type, weapon, shots),
+                         [&](int speed) {
+                             test::FlashCheck check(kTicks);
+                             std::size_t last = fire.frames.size();
+                             int step = -1;  // of the slow pictures
+                             ui::Surface surface;
+                             for (int n = 0; n < 4 * kTicks; ++n) {
+                                 ui::tick_access_clock();
+                                 const std::size_t at = fire.at(n, speed);
+                                 std::string name;
+                                 if (at != last || ui::access_slow_step() != step) {
+                                     surface = {};
+                                     fire.draw(surface, at);
+                                     if (type <= 1 && weapon == 3 && shots == 8 && speed == 100) {
+                                         name = std::format("shield-{}-{}{}-{:02}", size, type,
+                                                            ui::access_look().epilepsy ? "-epilepsy"
+                                                            : ui::access_look().calm   ? "-calm"
+                                                                                       : "",
+                                                            at);
+                                     }
+                                 }
+                                 last = at;
+                                 step = ui::access_slow_step();
+                                 look_at(check, surface, name);
+                             }
+                             return check;
+                         });
             }
         }
     }

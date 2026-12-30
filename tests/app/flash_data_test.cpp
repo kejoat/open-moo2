@@ -14,15 +14,19 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "../flash_check.hpp"
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
+#include "flash_battles.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/news_screen.hpp"
@@ -55,10 +59,10 @@ test::FlashCheck made_up(int width, int height, const std::function<int(int)>& s
 
 // The program without a window, a picture after every tick from `from` on.
 test::FlashCheck watch(app::Options o, const fs::path& folder, int from, int count,
-                       std::vector<std::string>* screens = nullptr) {
+                       std::vector<std::string>* screens = nullptr, render::Size window = {640, 480}) {
     fs::create_directories(folder / "saves");
     o.headless = o.mute = true;
-    o.window_size = {640, 480};
+    o.window_size = window;
     o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     o.save_dir = content::to_utf8(folder / "saves");
     o.frames = from + count;
@@ -325,6 +329,101 @@ TEST_CASE("flashes: the box of running turns does not go on and off (needs MOO2_
     const auto last = std::find(screens.rbegin(), screens.rend(), "run-turns").base() - 1;
     CHECK(last - first >= 7);  // a picture for each turn
     CHECK(std::ranges::all_of(first, last, [](const std::string& name) { return name == "run-turns"; }));
+    fs::remove_all(root);
+}
+
+namespace {
+
+// A run of the program with these settings and keys, a picture for every tick from `from` on.
+test::FlashCheck run_with(app::Options o, const fs::path& folder, bool wide, int speed, bool epilepsy,
+                          const std::string& keys, int from, int count) {
+    fs::create_directories(folder);
+    std::ofstream(folder / "openmoo2.ini", std::ios::binary)
+        << "[graphics]\nwidescreen = fill\nanimation_speed = " << speed
+        << "\n[accessibility]\naccess_epilepsy = " << (epilepsy ? "true" : "false") << "\n";
+    std::ofstream(folder / "keys.txt", std::ios::binary) << keys;
+    o.settings_file = content::to_utf8(folder / "openmoo2.ini");
+    o.input_script = content::to_utf8(folder / "keys.txt");
+    o.skip_intro = true;
+    if (wide) {
+        o.canvas_from_window = true;
+    }
+    return watch(std::move(o), folder, from, count, nullptr, wide ? render::Size{1280, 540} : render::Size{640, 480});
+}
+
+}  // namespace
+
+// "Epilepsy friendly" keeps what was over the guideline under it, in its view and in the smaller one of a large monitor
+// close by (#2498). Without the switch each place is over it: the test looks at the right moment.
+TEST_CASE(
+    "flashes: with \"Epilepsy friendly\" shields, webs and the game menu stay under the limit (needs MOO2_LBX_DIR)",
+    "[app][flash][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    const std::string battles = content::environment_variable("OPENMOO2_TACTICAL_BATTLES");
+    if (data.empty() || save.empty() || battles.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_SPEECH_SAVE or OPENMOO2_TACTICAL_BATTLES is not set");
+    }
+    const auto told = [](const std::string& name, const test::FlashCheck& check) {
+        std::cout << std::format("flashes: {}: {} a second, {:.3f} of a view, near {:.3f}\n", name, check.rate(),
+                                 check.worst(), check.worst_near());
+    };
+    content::DataFiles files{content::from_utf8(data)};
+    ui::Assets assets(files);
+    const sim::TacticalState state = test::battle_before(content::from_utf8(battles) / "cap-colT.case");
+    for (const int size : {3, 4}) {
+        const test::ShieldFire fire(assets, state, size, 1, 3, 8);
+        for (const auto& [speed, on] : {std::pair{100, false}, {100, true}, {200, true}}) {
+            ui::set_access_look({.epilepsy = on});
+            test::FlashCheck check(kTicks);
+            render::Rgba32Image picture;
+            for (int n = 0; n < 3 * kTicks; ++n) {
+                ui::tick_access_clock();
+                ui::Surface surface;
+                fire.draw(surface, fire.at(n, speed));
+                render::to_rgba32(surface.pixels(), surface.rgb_palette(), picture);
+                check.add(picture.bytes.data(), picture.size.w, picture.size.h, 4);
+            }
+            ui::set_access_look({});
+            const std::string name = std::format("shield of planet size {}, {} %, switch {}", size, speed, on);
+            CAPTURE(name);
+            told(name, check);
+            const bool over = !on && size == 4;  // the largest planet
+            CHECK((check.worst_near() > kMostOfView) == over);
+            CHECK((check.worst() > kMostOfView) == over);
+        }
+    }
+    const fs::path root = test::unique_root("openmoo2-flash-epilepsy");
+    fs::create_directories(root);
+    test::write_battle_with(content::from_utf8(battles) / "cap-mix3.case", root / "webs.case", 5, 0x23);
+    app::Options web;
+    web.data_dir = data;
+    web.tactical = content::to_utf8(root / "webs.case");
+    app::Options game;
+    game.data_dir = data;
+    game.load = save;
+    for (const auto& [speed, on, wide] :
+         {std::tuple{100, false, true}, {100, true, true}, {200, true, true}, {100, true, false}}) {
+        const std::string name = std::format("webs, {} %, switch {}, wide {}", speed, on, wide);
+        CAPTURE(name);
+        const auto check = run_with(web, root / std::format("web-{}{}{}", speed, on, wide), wide, speed, on,
+                                    "at 5 key a\nat 60 key a\n", 600, 15 * kTicks);
+        told(name, check);
+        CHECK(check.moved() > 100);
+        CHECK((check.worst() > kMostOfView) == !on);
+        CHECK((check.worst_near() > kMostOfView) == !on);
+    }
+    for (const bool on : {false, true}) {
+        const std::string name = std::format("the game menu closed and opened, switch {}", on);
+        CAPTURE(name);
+        const auto check = run_with(
+            game, root / std::format("menu-{}", on), false, 100, on,
+            "at 25 key enter\nat 180 key g\nat 230 key escape\nat 250 key g\nat 290 key escape\n", 100, 5 * kTicks);
+        told(name, check);
+        CHECK(check.moved() > 2);
+        CHECK((check.worst() > kMostOfView) == !on);
+        CHECK((check.worst_near() > kMostOfView) == !on);
+    }
     fs::remove_all(root);
 }
 

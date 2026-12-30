@@ -266,6 +266,7 @@ void draw_beam_frame(Surface& surface, const TacticalArt& map, const TacticalPan
         }
     };
     for (Op op : frame.ops) {
+        op.frame = hit_picture(op.frame, op.under_fire);
         if (!(op.kind != Op::Kind::number)) {
             settle();
         } else if (!flashes) {
