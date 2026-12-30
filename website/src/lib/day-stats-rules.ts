@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// What the file with the numbers of the last 24 hours may hold (#2505): numbers, one time and the neutral machine names, nothing else.
+// What the two files with numbers may hold, the last 24 hours (#2505) and every single day (#2510): numbers, times and the neutral machine names,
+// nothing else.
 // A part whose source did not answer is null and shown as a dash.
 type Num = number | null;
 type Kinds = { feature: number; bug: number; other: number };
@@ -20,9 +21,28 @@ export interface DayStats {
 	machines: Machine[];
 }
 
+/** One finished day, 00:00 to 24:00 in Vienna. The lists of minutes hold every single build, so that typical minutes of many days can be found. */
+export interface Day {
+	day: string;
+	git: { main: number; written: number; branches: number; files: number; added: number; removed: number } | null;
+	issues: { solved: Kinds; new: Kinds; dropped: number; goal: { open: number; done: number } } | null;
+	builds: {
+		jobs: number; hours: number;
+		kinds: { branch: number; joined: number; landing: number; proof: number; other: number };
+		/** null: on the first days one step did the compiling and the tests */
+		steps: { windows: number; linux: number; test: number; other: number } | null;
+		result: { green: number; red: number; stopped: number }; landed: number; failed: number; windows: number[]; landing: number[];
+	} | null;
+	own: { wait: number[]; build: number[] } | null;
+	/** hours: 23, 24 or 25 values; null = only the average is published (always for pc1) or nothing was measured */
+	machines: { name: string; cpu: Num; hours: Num[] | null; memory: Num }[];
+}
+export interface DaysFile { v: number; days: Day[] }
+
 const MACHINES = ['pc1', 'pc2', 'laptop', 'runner1', 'runner2', 'server'];
-/** Shape of a part: 'n' a number, '?' a number or null, 14 or 24 a list of that length, an object its fields. */
-type Shape = 'n' | '?' | 14 | 24 | { [field: string]: Shape };
+/** Shape of a part: 'n' a number, '?' a number or null, 14 or 24 a list of that length, 'list' a list of numbers,
+ *  'day' the hours of one day or null, an object its fields. */
+type Shape = 'n' | '?' | 14 | 24 | 'list' | 'day' | { [field: string]: Shape };
 const KINDS: Shape = { feature: 'n', bug: 'n', other: 'n' };
 const PARTS: { [part: string]: Shape } = {
 	git: { main: 'n', written: 'n', branches: 'n', files: 'n', added: 'n', removed: 'n', trend: 14 },
@@ -40,6 +60,8 @@ function fits(v: unknown, shape: Shape): boolean {
 	if (shape === 'n') return isNumber(v);
 	if (shape === '?') return v === null || isNumber(v);
 	if (typeof shape === 'number') return Array.isArray(v) && v.length === shape && v.every((x) => isNumber(x) || (shape === 24 && x === null));
+	if (shape === 'list') return Array.isArray(v) && v.every(isNumber);
+	if (shape === 'day') return v === null || (Array.isArray(v) && v.length >= 23 && v.length <= 25 && v.every((x) => x === null || isNumber(x)));
 	if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
 	const o = v as Record<string, unknown>;
 	return Object.keys(o).length === Object.keys(shape).length && Object.entries(shape).every(([k, s]) => k in o && fits(o[k], s));
@@ -52,10 +74,47 @@ export function isDayStats(v: unknown): v is DayStats {
 	if (d.v !== 1 || typeof d.at !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00:00Z$/.test(d.at)) return false;
 	if (Object.keys(d).length !== Object.keys(PARTS).length + 3) return false;
 	if (!Object.entries(PARTS).every(([k, s]) => k in d && (d[k] === null || fits(d[k], s)))) return false;
-	if (!Array.isArray(d.machines) || d.machines.length !== MACHINES.length) return false;
-	return d.machines.every((m: unknown, i: number) => {
+	return areMachines(d.machines, MACHINE);
+}
+
+/** True for the six machines in their order, each with exactly the fields of the shape. */
+function areMachines(v: unknown, shape: Shape): boolean {
+	if (!Array.isArray(v) || v.length !== MACHINES.length) return false;
+	return v.every((m: unknown, i: number) => {
 		if (typeof m !== 'object' || m === null) return false;
 		const { name, ...rest } = m as Record<string, unknown>;
-		return name === MACHINES[i] && fits(rest, MACHINE);
+		return name === MACHINES[i] && fits(rest, shape);
+	});
+}
+
+const { trend: _commits, ...GIT_DAY } = PARTS.git as { [field: string]: Shape };
+const { trend_solved: _solved, trend_new: _new, ...ISSUES_DAY } = PARTS.issues as { [field: string]: Shape };
+const { windows_minutes: _windows, landing_minutes: _landing, steps: STEPS, ...BUILDS } = PARTS.builds as { [field: string]: Shape };
+const DAY_PARTS: { [part: string]: Shape } = { git: GIT_DAY, issues: ISSUES_DAY, builds: { ...BUILDS, windows: 'list', landing: 'list' }, own: { wait: 'list', build: 'list' } };
+const DAY_MACHINE: Shape = { cpu: '?', hours: 'day', memory: '?' };
+
+/** The day after a day like 2026-12-24. */
+export const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** True when the file holds the days without a gap, exactly the known fields, only numbers, and no hours of pc1. */
+export function isDaysFile(v: unknown): v is DaysFile {
+	if (typeof v !== 'object' || v === null) return false;
+	const f = v as Record<string, unknown>;
+	if (f.v !== 1 || Object.keys(f).length !== 2 || !Array.isArray(f.days) || f.days.length === 0) return false;
+	let expected: unknown = (f.days[0] as Record<string, unknown> | null)?.day;
+	if (typeof expected !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(expected) || Number.isNaN(Date.parse(expected))) return false;
+	return f.days.every((x: unknown) => {
+		if (typeof x !== 'object' || x === null) return false;
+		const d = x as Record<string, unknown>;
+		if (d.day !== expected || Object.keys(d).length !== Object.keys(DAY_PARTS).length + 2) return false;
+		expected = nextDay(d.day as string);
+		const parts = Object.entries(DAY_PARTS).every(([k, s]) => {
+			if (!(k in d)) return false;
+			if (d[k] === null) return true;
+			if (k !== 'builds') return fits(d[k], s);
+			const { steps, ...rest } = d[k] as Record<string, unknown>;
+			return steps !== undefined && (steps === null || fits(steps, STEPS!)) && fits(rest, s);
+		});
+		return parts && areMachines(d.machines, DAY_MACHINE) && (d.machines as Day['machines'])[0]!.hours === null;
 	});
 }
