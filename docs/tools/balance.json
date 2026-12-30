@@ -1134,6 +1134,132 @@
     "person_taken 50 (9 and 4 times)",
     "person_taken 100 (34 and 30 times)"
    ]
+  },
+  "163": {
+   "program": "1689db569c25a74a365a96fb6618b79748cb7c0f187c376cd85afcb2776fbef8",
+   "games": 1200,
+   "switches": "fix.ai.better_shield fix.ai.character_picks fix.ai.colony_worth_flags fix.ai.design_rival fix.ai.fighter_space fix.ai.heavy_mount fix.ai.secret_attacks fix.ai.settlers_when_behind fix.ai.shortage_as_wealth fix.ai.spy_groups fix.ai.spy_targets fix.ai.strong_ships fix.colony.base_needs_place fix.colony.bought_item_locked fix.colony.conquered_purchase fix.colony.lost_refit_officer fix.colony.refit_taken_back fix.colony.repeat_cancel_after_purchase fix.colony.settler_job_check fix.colony.spy_without_room fix.combat.battle_signs fix.combat.black_hole_retreat fix.combat.board_once fix.combat.broken_cloak fix.combat.broken_weapon_fires fix.combat.capture_crew fix.combat.captured_carrier_fighters fix.combat.captured_retreat fix.combat.captured_ship_rests fix.combat.damage_quirks fix.combat.defence_range_at_moment fix.combat.explosion_draws fix.combat.fast_ships_without_drive fix.combat.fighter_aim_point fix.combat.fighter_beam_maximum fix.combat.fighters_own_target fix.combat.fighters_reload fix.combat.fled_ship_saved fix.combat.frozen_ship_out fix.combat.guardian_must_fall fix.combat.hidden_ship_untouchable fix.combat.immobile_ship_end fix.combat.initiative_fraction fix.combat.jump_breaks_beam fix.combat.jump_reach fix.combat.keep_target fix.combat.last_ship_ends_turn fix.combat.lost_colony_retreat fix.combat.minefield_winner fix.combat.missile_field_share fix.combat.modes_hold_fire fix.combat.out_of_range_reads fix.combat.planet_range fix.combat.point_defence_off fix.combat.raid_last_system fix.combat.repaired_parts_work fix.combat.screen_independent_rules fix.combat.ship_without_shots fix.combat.ships_on_the_map fix.combat.sphere_reach fix.combat.strong_volleys fix.combat.system_exact_damage fix.combat.turn_missile_warning fix.design.largest_class_simple fix.design.miniaturization_loop fix.design.own_prices fix.design.refit_condition fix.design.refit_value fix.design.research_prices fix.design.tech_of_player_zero fix.diplomacy.council_memory fix.diplomacy.counter_overflow fix.diplomacy.demand_dear_tech fix.diplomacy.exchange_demanded_tech fix.diplomacy.exchange_is_yes fix.diplomacy.growth_after_350 fix.diplomacy.human_exchange_list fix.diplomacy.joint_war_price fix.diplomacy.only_own_goods fix.diplomacy.outdated_requests fix.diplomacy.person_after_computer fix.diplomacy.relation_overflow fix.diplomacy.right_names fix.diplomacy.spy_truce_pair fix.diplomacy.surrender_technologies fix.diplomacy.treaty_end_penalty fix.economy.food_from_production fix.economy.job_memory fix.economy.scrap_count fix.events.diplomatic_events fix.events.finished_stays_finished fix.events.flux_test fix.events.large_empires fix.events.monster_end_told fix.events.monster_news fix.events.new_owner fix.events.no_research_field fix.events.pirate_loot fix.events.supernova_no_research fix.events.waste_for_all fix.fleets.captured_not_relocated fix.fleets.chain_bounds fix.fleets.consumed_ship_revive fix.fleets.settlers_together fix.fleets.turns_after_lost_colony fix.galaxy.generator_quirks fix.galaxy.home_planet_minimum fix.galaxy.lone_wormhole fix.galaxy.nebula_kind_repeat fix.galaxy.nebula_mark fix.galaxy.neighbour_promise fix.invaders.bomb_arc fix.invaders.counts_less fix.invaders.tables_in_save fix.invaders.waves_go_on fix.leaders.captured_on_the_way fix.leaders.discovery_first fix.leaders.gone_stays_gone fix.leaders.mind_reader_guard fix.leaders.mind_reader_level fix.leaders.navigator_at_once fix.leaders.navigator_text fix.leaders.no_offers_to_fallen fix.leaders.only_serving fix.leaders.spy_hunter fix.leaders.traveller_survives fix.newgame.advanced_start_lists fix.newgame.mutation_choices fix.popup.colony_numbers fix.popup.colony_ship_count fix.popup.freighter_box fix.research.ai_pick_nothing_finishable fix.research.ai_quirks fix.research.chain_self_loop fix.research.first_turn_points fix.research.repair_tech_offer fix.specials.claimed_system_keeps_planets fix.turn.economy_step_first fix.turn.order_of_people fix.ui.artifact_technologies fix.ui.battle_report_names fix.ui.build_time fix.ui.captured_label fix.ui.fleet_scroll_bar fix.ui.guardian_technologies fix.ui.hidden_ship_counts fix.ui.last_race_text fix.ui.list_put_back fix.ui.load_list_month fix.ui.load_slot_number fix.ui.lone_repeat fix.ui.map_stays fix.ui.message_to_colony fix.ui.modem_info_button_disabled fix.ui.no_false_vesa_message fix.ui.no_last_race_button_multiplayer fix.ui.no_transport_text fix.ui.panel_after_order fix.ui.panel_place fix.ui.planet_numbers fix.ui.planets_both_ships fix.ui.planets_send_choice fix.ui.points_after_landing fix.ui.queue_moves fix.ui.race_selection_custom_button fix.ui.race_traits_all fix.ui.redraw_bounds_checks fix.ui.refused_boarding_list fix.ui.relocate_unexplored fix.ui.repeat_cost_shown fix.ui.research_turns fix.ui.right_button_after_load fix.ui.score_icons fix.ui.scrap_message fix.ui.serious_reports fix.ui.settlers_lost fix.ui.ship_numbers fix.ui.spy_points fix.ui.star_and_planet_icons fix.ui.system_question_side fix.ui.trip_report fix.ui.troop_numbers fix.ui.unexplored_star_name fix.ui.unseen_guard fix.ui.values_in_sentences opt.colony.repeat_settlement_base opt.combat.special_destroys_with_initiative opt.council.as_early_as_usual opt.events.come_again opt.newgame.room_for_ships opt.turn.beaten_at_once opt.ui.refit_price_shown",
+   "sum": {
+    "all.colonies": {
+     "50": [-0.1, 0.5, 1200],
+     "100": [-0.7, 0.9, 1200],
+     "150": [0.1, 1.1, 1200],
+     "200": [0.2, 1.3, 1200],
+     "250": [-1.5, 1.4, 1200],
+     "300": [-4.8, 1.7, 1200]
+    },
+    "all.hulls": {
+     "50": [1.1, 1.9, 1200],
+     "100": [-0.9, 2.5, 1200],
+     "150": [-2.5, 3.0, 1200],
+     "200": [2.1, 3.6, 1200],
+     "250": [-6.8, 4.4, 1200],
+     "300": [-19.4, 5.9, 1200]
+    },
+    "all.industry": {
+     "50": [-1.9, 1.3, 1200],
+     "100": [-0.3, 1.7, 1200],
+     "150": [0.7, 2.1, 1200],
+     "200": [-2.1, 2.6, 1200],
+     "250": [-8.6, 3.3, 1200],
+     "300": [-16.9, 3.8, 1200]
+    },
+    "all.largest": {
+     "50": [-0.2, 0.5, 1200],
+     "100": [-0.9, 1.0, 1200],
+     "150": [-2.0, 1.4, 1200],
+     "200": [-4.5, 2.0, 1200],
+     "250": [-8.6, 2.6, 1200],
+     "300": [-14.3, 3.0, 1200]
+    },
+    "all.money": {
+     "50": [-3.6, 1.7, 1200],
+     "100": [-9.0, 2.5, 1200],
+     "150": [-12.0, 3.2, 1200],
+     "200": [-16.8, 3.2, 1200],
+     "250": [-23.5, 3.5, 1200],
+     "300": [-30.8, 3.5, 1200]
+    },
+    "all.people": {
+     "50": [-0.0, 0.3, 1200],
+     "100": [-0.3, 0.5, 1200],
+     "150": [-0.8, 0.8, 1200],
+     "200": [-2.0, 1.1, 1200],
+     "250": [-5.7, 1.6, 1200],
+     "300": [-11.0, 2.1, 1200]
+    },
+    "all.research": {
+     "50": [-0.8, 1.4, 1200],
+     "100": [1.7, 1.8, 1200],
+     "150": [1.4, 2.3, 1200],
+     "200": [-3.6, 3.1, 1200],
+     "250": [-10.9, 3.6, 1200],
+     "300": [-19.8, 4.2, 1200]
+    },
+    "all.strength": {
+     "50": [0.4, 4.4, 1200],
+     "100": [0.4, 5.7, 1200],
+     "150": [24.9, 74.7, 1200],
+     "200": [46.2, 69.3, 1200],
+     "250": [-12.8, 20.1, 1200],
+     "300": [-15.8, 12.2, 1200]
+    },
+    "all.techs": {
+     "50": [0.4, 0.2, 1200],
+     "100": [0.4, 0.4, 1200],
+     "150": [0.5, 0.6, 1200],
+     "200": [0.5, 0.9, 1200],
+     "250": [-0.2, 1.3, 1200],
+     "300": [-2.1, 1.5, 1200]
+    },
+    "person.person_attacked": {
+     "150": [1.0, 16.8, 600],
+     "200": [4.0, 11.8, 600],
+     "250": [4.6, 9.3, 600],
+     "300": [-1.7, 7.4, 600]
+    },
+    "person.person_attacks": {
+     "100": [84.4, 103.0, 600],
+     "150": [11.0, 35.2, 600],
+     "200": [4.4, 20.7, 600],
+     "250": [2.4, 16.9, 600],
+     "300": [-6.2, 14.2, 600]
+    },
+    "person.person_colonies": {
+     "50": [0.2, 1.2, 600],
+     "100": [-0.1, 2.3, 600],
+     "150": [0.0, 3.2, 600],
+     "200": [-1.9, 4.4, 600],
+     "250": [-1.3, 6.2, 600],
+     "300": [7.5, 8.6, 600]
+    },
+    "person.person_lives": {
+     "50": [-0.2, 0.3, 600],
+     "100": [-0.2, 0.7, 600],
+     "150": [-0.2, 2.0, 600],
+     "200": [-3.8, 2.9, 600],
+     "250": [-5.3, 3.7, 600],
+     "300": [-4.1, 4.6, 600]
+    },
+    "person.person_people": {
+     "50": [-0.0, 0.8, 600],
+     "100": [-0.6, 1.3, 600],
+     "150": [-1.4, 2.4, 600],
+     "200": [-1.6, 4.4, 600],
+     "250": [-1.9, 6.4, 600],
+     "300": [9.2, 9.5, 600]
+    },
+    "person.person_taken": {
+     "150": [-9.8, 23.1, 600],
+     "200": [-1.3, 16.9, 600],
+     "250": [7.6, 14.6, 600],
+     "300": [-1.3, 13.0, 600]
+    }
+   },
+   "rare": [
+    "person_taken 50 (9 and 4 times)",
+    "person_taken 100 (34 and 30 times)"
+   ]
   }
  }
 }
