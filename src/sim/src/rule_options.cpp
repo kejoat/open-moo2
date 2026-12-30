@@ -70,6 +70,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "cannot have with it. Fix: it chooses among the weapons that take the mount.",
      "1.31: Ab der dritten Schwierigkeitsstufe baut ein Computergegner eine Strahlenwaffe mit schwerer Lafette ein, "
      "die es für dich so nicht gibt. Behoben: Er wählt unter den Waffen, die diese Lafette haben dürfen."},
+    {"fix.ai.revenge_plan", F, false, true, "A plan of revenge is not forgotten", "Ein Racheplan wird nicht vergessen",
+     "1.31: a computer player whom you anger again and again plans an attack on one of your planets, but forgets it "
+     "in the next turn, before a fleet can leave. Fix: a fleet has 20 turns to leave, unless there is war before. Not "
+     "recommended for now: whoever provokes computer players has to expect more secret attacks.",
+     "1.31: Ein Computergegner, den du immer wieder verärgerst, plant einen Angriff auf einen deiner Planeten, "
+     "vergisst ihn aber im nächsten Spielzug, bevor eine Flotte aufbrechen kann. Behoben: Eine Flotte hat 20 "
+     "Spielzüge Zeit zum Aufbruch, wenn nicht vorher Krieg ist. Vorerst nicht empfohlen: Wer Computergegner reizt, "
+     "muss "
+     "mit mehr geheimen Angriffen rechnen."},
     {"fix.ai.secret_attacks", F, false, true, "Secret attacks also after the first",
      "Geheime Angriffe auch nach dem ersten",
      "1.31: when a computer player plans an attack in secret, only its first plan of the game can send a fleet, and "
@@ -1943,7 +1952,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 6> kHeldBack{
+constexpr std::array<std::string_view, 7> kHeldBack{
+    "fix.ai.revenge_plan",              // more secret attacks on people: measured, the owner's decision (#2583)
     "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)

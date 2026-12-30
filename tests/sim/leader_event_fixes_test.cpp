@@ -131,6 +131,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.ai.spy_groups", [](const TurnRules& r) { return r.ai.fix_spy_groups && r.espionage.fix_spy_groups; }},
         {"fix.ai.spy_targets", [](const TurnRules& r) { return r.espionage.fix_spy_targets; }},
         {"fix.ai.strong_ships", [](const TurnRules& r) { return r.ai.fix_strong_ships; }},
+        {"fix.ai.revenge_plan", [](const TurnRules& r) { return r.diplomacy.fix_revenge_plan; }},
         {"fix.ai.secret_attacks",
          [](const TurnRules& r) { return r.diplomacy.fix_secret_attacks && r.ai.fix_secret_attacks; }},
         {"fix.design.largest_class_simple", [](const TurnRules& r) { return r.design.fix_largest_class_simple; }},

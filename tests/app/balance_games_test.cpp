@@ -9,8 +9,12 @@
 //          computer empire), classic (the game is one of Classic), idle (no person, but the turn in the turn that a
 //          person's plan needs, without a step: the game must stay the same to the last number, or that turn leaves
 //          something behind), and options every arm has (opt.galaxy...)
-//   ARM    NAME=none|rec[,+ID][,-ID][,dice]: the original's rules or the recommended ones of the Remake, with switches
-//          more or less; dice draws a few random numbers more, which tells how much chance alone changes.
+//   ARM    NAME=none|rec[,+ID][,-ID][,dice][,spies]: the original's rules or the recommended ones of the Remake, with
+//   switches
+//          more or less; dice draws a few random numbers more, which tells how much chance alone changes; with
+//          spies the person has eight of them sabotage every empire he knows, turn after turn, and so gives reasons for
+//          anger (#2583). Only there the scene before a secret attack draws its random numbers as in the game: without
+//          it the games of the batches stay comparable with each other.
 // The person's plan is the same in every arm: colonies, research and fleets as the planners of the original order them,
 // yes to every offer, no to every demand, attacks on whom he is at war with.
 #include <algorithm>
@@ -38,6 +42,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test;
@@ -58,7 +63,7 @@ constexpr std::array<int, 7> kOffers{0x53, 0x54, 0x55, 0x61, 0x62, 0x63, 0x64};
 struct ArmRules {
     std::string name;
     std::vector<std::string> options{};
-    bool dice = false;
+    bool dice = false, spies = false;
 };
 
 // One line of the list.
@@ -97,7 +102,7 @@ std::vector<std::string> split(const std::string& text, char at) {
     return out;
 }
 
-// NAME=none|rec[,+ID][,-ID][,dice] with the options every arm has.
+// NAME=none|rec[,+ID][,-ID][,dice][,spies] with the options every arm has.
 ArmRules read_arm(const std::string& text, const std::vector<std::string>& every_arm) {
     const std::size_t is = text.find('=');
     INFO("arm " << text);
@@ -113,6 +118,10 @@ ArmRules read_arm(const std::string& text, const std::vector<std::string>& every
     for (std::size_t i = 1; i < parts.size(); ++i) {
         if (parts[i] == "dice") {
             arm.dice = true;
+            continue;
+        }
+        if (parts[i] == "spies") {
+            arm.spies = true;
             continue;
         }
         const std::string id = parts[i].substr(1);
@@ -188,6 +197,16 @@ void idle_turn(TurnState& ts, const sim::TurnRules& plan) {
         ts.players.w8(p, dip::kCtl, control[static_cast<std::size_t>(p)]);
     }
     ts.rng.set_log(&ts.draws);  // of the turn that waits
+}
+
+// Eight spies of the person sabotage every empire he knows (the arm's word "spies").
+void person_spies(TurnState& ts) {
+    constexpr int kSpyByte = 0xE57, kSabotage = 0x40, kSpies = 8;
+    for (int a = 1; alive(ts, 0) && a < ts.num_players; ++a) {
+        if (alive(ts, a) && ts.players.u8_of(0, dip::kContact, a) == 1) {
+            ts.players.w8_of(0, kSpyByte, a, kSabotage | kSpies);
+        }
+    }
 }
 
 // The person's orders before a turn ends (see the head of the file). The planners take the other empires for people and
@@ -335,7 +354,7 @@ std::pair<int, int> target_of_person(const TurnState& ts, const sim::EconomyStat
 
 // The hooks of a whole turn: the person's part, the additional random numbers and the counts.
 sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const sim::TurnRules& rules,
-                         const sim::TurnRules& plain, std::ostream& out) {
+                         const sim::TurnRules& plain, std::ostream& out, ui::Assets& assets) {
     sim::TurnHooks h;
     const auto with_bonus = [&job](int step) {  // the economy steps count the person as a computer player
         return job.person && !job.plain &&
@@ -346,6 +365,9 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
         if (step == sim::kStepScreenCallbackAssign) {
             if (job.person) {
                 person_plays(ts, rules, plain);
+                if (set.spies) {
+                    person_spies(ts);
+                }
             } else if (arm.turn == 1) {
                 ts.players.w8(0, dip::kCtl, kPlanner);
             }
@@ -386,6 +408,11 @@ sim::TurnHooks hooks_for(const Job& job, const ArmRules& set, Arm& arm, const si
             arm.first_attack = arm.first_attack == 0 ? arm.turn : arm.first_attack;
         }
     };
+    if (set.spies) {  // the scene before a secret attack draws one of its wordings, as in the game
+        h.battle_speech = [&assets](TurnState&, sim::EconomyState&, int, int, int message) {
+            return int{ui::audience_wordings(assets, static_cast<std::size_t>(message))};
+        };
+    }
     if (job.person) {
         h.battle_target = [](TurnState& ts, sim::EconomyState& tables, int star, int human) {
             return target_of_person(ts, tables, star, human);
@@ -443,7 +470,8 @@ bool play(const Job& job, const ArmRules& set, const std::string& data,
     const auto start = std::chrono::steady_clock::now();
     for (int t = 1; t <= job.turns; ++t) {
         arm.turn = t;
-        const std::string error = app::end_turn(g.session, hooks_for(job, set, arm, *rules, *plain, out));
+        const std::string error =
+            app::end_turn(g.session, hooks_for(job, set, arm, *rules, *plain, out, *g.session.assets));
         if (!error.empty()) {
             why = "error " + error;
             break;
