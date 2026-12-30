@@ -381,7 +381,7 @@ TEST_CASE(
         play.session.language = size.german ? Language::german : Language::english;
         play.settings.comforts.tutorial_light = true;
         play.stack.set_canvas(size.canvas);
-        int rings = 0, frames = 0, broken = 0, under_words = 0, lines = 0, framed = 0;
+        int rings = 0, frames = 0, broken = 0, under_words = 0, lines = 0, framed = 0, named = 0;
         play_all(play, [&](const ui::TutorialBox& /*seen*/, const ui::Screen& top) {
             const ui::Surface bare = plain(play);
             ui::Surface again = bare;
@@ -434,9 +434,9 @@ TEST_CASE(
                     }
                 }
                 CHECK(wrong == 0);
-                CHECK(dots > 100);
+                CHECK((mark.framed ? dots == 0 : dots > 100));
                 // The frame of a line stands round its words: they are where the letters get brighter with the mark.
-                if (mark.kind == Kind::line && mark.parts.size() < 2) {
+                if (mark.kind == Kind::line && mark.parts.size() < 2 && !mark.frame) {
                     REQUIRE(mark.words);
                     const render::Rect words = *mark.words;
                     const render::Rect glow = changed(bare, dark, render::intersect(mark.place, grown(words, 1)));
@@ -450,10 +450,11 @@ TEST_CASE(
                     CHECK(std::abs(glow.y + glow.h - words.y - words.h) <= 1);
                     ++lines;
                 }
+                named += mark.frame && top.name() == "colonies-list" ? 1 : 0;
                 under_words += hidden > 0 ? 1 : 0;
                 ++(mark.ring_in ? rings : frames);
                 // Two sides of the frame cross every column and row of its middle part; letters may take some away.
-                if (!mark.ring_in) {
+                if (!mark.ring_in && !mark.framed) {
                     const auto seen = [](const std::vector<int>& sides) {
                         return std::ranges::count_if(sides, [](int n) { return n >= 4; }) * 10 >= std::ssize(sides) * 7;
                     };
@@ -466,7 +467,8 @@ TEST_CASE(
         });
         CAPTURE(rings, frames, broken, under_words, lines);
         CHECK(framed == 1);  // the sentence that says how a place is marked (#2501)
-        CHECK(lines == 3);   // the project, the colony's name, the freighters
+        CHECK(lines == 2);   // the project and the freighters
+        CHECK(named == 1);   // the whole field of the colony's name (#2613)
         CHECK(rings == 3);
         CHECK(frames > 35);
         CHECK(broken == 0);

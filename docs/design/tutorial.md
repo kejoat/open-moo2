@@ -133,7 +133,7 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 | planet | the same brackets | as in the star box; also for a line of the list of the planets, a portrait, a ship in the fleet box, a colonist and a row of work; on a planet they lie on the brackets the game draws under the pointer (#1807), round words they stand as far from the letters on every side (#1806) |
 | fleet | the same brackets, close; the icon plays its frames | the icon plays them under the pointer |
 | figure (research) | picture and number get brighter | the map's red figures glow the same way |
-| line (names of the colonies) | the words get brighter, not the lines of the table | the list writes the chosen colony brighter |
+| line (names of the colonies) | the words get brighter, not the lines of the table; the corners stand round the whole name field of the row, in every look (#2613) | the list writes the chosen colony brighter |
 | colonists | the people get brighter, not the rows | the game lets the colonist under the pointer blink |
 
 - **Pace:** 2.6 seconds from bright to bright, eight steps; a new place begins lit.
@@ -149,7 +149,7 @@ A wish of the owner, a switch of its own: `tutorial_light` (Settings, Gameplay, 
 editor keeps its corners. With the switch off no picture changes.
 
 - **A star of the map** has the ring of the calm pictures (#2463), here with every setting. **Everything else** has a frame of the same light, colour, width and softness, with round corners,
-  4 pixels outside of the place. Round a line of a list (the project, the name of a colony, an item to build) it stands close to the words, wherever the field ends that can be clicked: 3 pixels above and below the
+  4 pixels outside of the place. Round the name of a colony it follows the lines of the whole name field (#2613). Round a line of the other lists (the project, an item to build) it stands close to the words, wherever the field ends that can be clicked: 3 pixels above and below the
   letters, 7 beside them (`TutorialMark::words`; every screen measures its own letters). Several places in one mark (the banners) have one frame round all, as the corners do.
 - **Every marked place has it,** also the buttons, figures and lines that have no corners today; their letters and pictures glow as before.
 - **It comes and goes with the mark,** and at its darkest a little stays, as with the corners. With calm pictures it stands still.

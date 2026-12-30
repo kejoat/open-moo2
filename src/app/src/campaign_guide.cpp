@@ -554,6 +554,9 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
             if (answer.mark->light_in) {
                 drawn(*answer.mark->light_in);
             }
+            if (answer.mark->frame) {
+                drawn(*answer.mark->frame);
+            }
             answer.mark->on_boxes = of.on_boxes();
         }
     };

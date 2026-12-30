@@ -423,7 +423,9 @@ void ColoniesListScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) cons
             const render::Rect field = list_name_field(row, layout_);
             // The words without the lines of the table.
             give(out, TutorialMarkKind::line, field, {{field.x, field.y + 3, field.w - 3, field.h - 7}});
-            around_words(out, name_words(row));
+            // The frame goes along the lines of the whole cell, at the left as far out as the name needs (#2613).
+            constexpr std::int32_t kOut = 4, kLineDown = 1, kLineHigh = 27;
+            out.mark->frame = render::Rect{field.x - kOut, field.y + kLineDown, field.w + 1, kLineHigh};
             if (state_.summary) {  // a right click has opened it: the next click anywhere only closes it
                 out.field = {0, 0, canvas_width(), canvas_height()};
             }

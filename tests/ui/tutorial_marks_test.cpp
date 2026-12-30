@@ -536,6 +536,48 @@ TEST_CASE("tutorial marks: round a line the light stands close to its words, not
 }
 
 TEST_CASE("tutorial marks: the frame of light stays in its window, whole also at the edge (#2501)", "[ui][tutorial]") {
+TEST_CASE("tutorial marks: a mark with a frame of its own has it in every look, and only one (#2613, #2617)",
+          "[ui][tutorial]") {
+    constexpr render::Rect kFrame{90, 90, 150, 70};
+    const ui::TutorialMarkArt art = brackets();
+    ui::TutorialMark mark{.kind = Kind::line, .place = kPlace, .words = kPlace};
+    const auto on_corner = [&] { return drawn(mark, 0, &art).pixels().at({kFrame.x, kFrame.y}); };
+    CHECK(on_corner() == 5);
+    mark.frame = kFrame;
+    CHECK(on_corner() != 5);
+    const ui::Surface corners = drawn(mark, 0, &art);
+    CHECK(corners.pixels().at({kFrame.x + kFrame.w - 1, kFrame.y + kFrame.h - 1}) != 5);
+    CHECK(corners.pixels().at({kFrame.x + 70, kFrame.y}) == 5);  // corners, no closed frame
+    mark.light = true;
+    const ui::Surface light = drawn(mark, 0, &art);
+    CHECK(light.pixels().at({kFrame.x + 70, kFrame.y}) > 45);
+    CHECK(light.pixels().at({kFrame.x + 70, kFrame.y + kFrame.h - 1}) > 45);
+    CHECK(light.pixels().at({130, 96}) == 5);  // none round the place itself
+    CHECK(render::intersect(ui::mark_light_area(mark), kFrame) == kFrame);
+    // What looks like letters on the line itself, as the corners of a table do, does not break it.
+    ui::Surface table = screen();
+    for (std::int32_t k = 0; k < 4; ++k) {
+        table.pixels().fill_rect({kFrame.x + 60 + k * 6, kFrame.y - 3, 2, 7}, 45);
+    }
+    const formats::Vga6Palette palette = table.palette();
+    ui::NativePainter painter(table, palette, nullptr);
+    ui::draw_tutorial_mark(painter, nullptr, mark, 0);
+    for (std::int32_t x = kFrame.x + 12; x < kFrame.x + kFrame.w - 12; ++x) {
+        CHECK(table.pixels().at({x, kFrame.y}) > 45);
+    }
+    // The one beside it glows, and has no frame.
+    mark.frame.reset();
+    mark.framed = true;
+    CHECK(ui::mark_light_area(mark).empty());
+    for (const bool lit : {false, true}) {
+        mark.light = lit;
+        const Access signs(false, true);
+        const ui::Surface s = drawn(mark, 0, &art);
+        CHECK(lit_dots(s, {80, 80, 170, 15}) == 0);
+        CHECK(s.pixels().at({115, 110}) > 30);
+    }
+}
+
     constexpr render::Rect kWindow{98, 60, 200, 66};  // ends two pixels beside the place, at the left and below
     const ui::Surface s =
         drawn({.kind = Kind::planet, .place = kPlace, .light = true, .light_in = kWindow}, 0, nullptr);
