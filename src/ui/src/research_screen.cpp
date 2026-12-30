@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -434,6 +435,8 @@ MarkFields ResearchBoxScreen::mark_fields() const {
                 out.steps.push_back(*arrow);
             }
         }
+        // Enter does nothing on an entry, Shift + Enter explains it (#2561). The arrows stay first (release_list).
+        std::ranges::copy(research_list_fields(art_->lists[list.slot], mode(), list), std::back_inserter(out.places));
         return out;
     }
     std::optional<std::size_t> first;

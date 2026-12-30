@@ -4,10 +4,14 @@
 // (research_fixture.hpp). Data-gated comparison with captures: research_screen_data_test.cpp.
 #include "openmoo2/ui/research_list.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <memory>
+#include <utility>
+#include <vector>
 
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/research_screen.hpp"
@@ -202,6 +206,53 @@ TEST_CASE("research box: a right click on a technology opens its help (#274)", "
     CHECK_FALSE(screen.state().list->marked);
     CHECK_FALSE(screen.handle(right({20, 20})).next);
     CHECK(screen.state().list);  // a right click beside the list does not close it
+}
+
+TEST_CASE("research list: Shift + Enter explains an entry, Enter does nothing there (#2561)", "[ui][research][mark]") {
+    using ui::Key;
+    Dialog d("research-list-keys", ui::ResearchMode::box);
+    auto art = std::make_shared<ui::ResearchBoxArt>(*d.art);
+    auto help = std::make_shared<ui::ResearchHelpArt>();
+    help->texts = {{10, {.title = "Ten", .text = "A"}}, {11, {.title = "Eleven", .text = "B"}}};
+    art->help = help;
+    auto made = std::make_unique<ui::ResearchBoxScreen>(art, d.view);
+    const auto& screen = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.choose(0);  // the head of the first column
+    REQUIRE(screen.state().list);
+    const auto entries = [&] {
+        return ui::research_list_fields(art->lists[0], ui::ResearchMode::box, *screen.state().list);
+    };
+    // Every entry has its own field, and the arrow for the next page comes before them.
+    const auto shown = entries();
+    REQUIRE(shown.size() >= 4);
+    std::vector<std::pair<std::size_t, std::size_t>> met;
+    for (const render::Rect& r : shown) {
+        const auto at = ui::research_list_entry_at(art->lists[0], ui::ResearchMode::box, *screen.state().list,
+                                                   {r.x + r.w / 2, r.y + r.h / 2});
+        REQUIRE(at);
+        met.push_back(*at);
+    }
+    CHECK(std::ranges::adjacent_find(met) == met.end());
+    CHECK(std::ranges::is_sorted(met));
+    CHECK(screen.mark_fields().places.size() == shown.size() + 1);
+    CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+    for (const std::uint16_t app : {std::uint16_t{10}, std::uint16_t{11}}) {
+        walk.go_to(app - 9U);
+        walk.explain();
+        REQUIRE(walk.stack.size() == 2);
+        CHECK(dynamic_cast<const ui::ResearchHelpBox&>(*walk.stack.top()).app() == app);
+        walk.press({Key::escape});
+        REQUIRE(walk.stack.size() == 1);
+    }
+    walk.press({Key::enter});
+    REQUIRE(screen.state().list);
+    CHECK(screen.state().list->page == 0);
+    // The other page has entries of its own; there the arrow back comes first.
+    walk.press({Key::page_down});
+    REQUIRE(screen.state().list->page == 1);
+    CHECK(screen.marked() == 0);
+    CHECK(screen.mark_fields().places.size() == entries().size() + 1);
 }
 
 TEST_CASE("research advisor: the dialog stands beside the scientist and wants an answer", "[ui][research]") {

@@ -374,8 +374,8 @@ void ScreenStack::handle(const InputEvent& event) {
     const bool explains = mark_explains(event) && !screens_.back()->takes_text() &&
                           (!fields_now().places.empty() || screens_.back()->lit_point());
     const Screen& top = *screens_.back();
-    if (mark_explains(event) && !explains && !top.takes_lines() && fields_now().chosen) {
-        return;  // a window that takes the arrows itself: its lit line has no explanation, and must not be pressed
+    if (mark_explains(event) && !explains && !top.takes_lines() && (!top.takes_text() || fields_now().chosen)) {
+        return;  // nothing here has an explanation, and what the window has lit must not be pressed (#2557)
     }
     const bool types =
         (event.key == Key::space && top.takes_text()) || (event.key == Key::enter && event.shift && top.takes_lines());

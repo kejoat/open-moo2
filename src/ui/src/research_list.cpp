@@ -135,6 +135,19 @@ std::optional<std::pair<std::size_t, std::size_t>> research_list_entry_at(const 
     return std::nullopt;
 }
 
+// Where research_list_entry_at() finds each of them.
+std::vector<render::Rect> research_list_fields(const ResearchListArt& list, ResearchMode mode,
+                                               const ResearchListState& state) {
+    const std::int32_t left = research_list_at(mode, state.slot).x + kGroupX;
+    std::vector<render::Rect> out;
+    for (const ResearchListGroupArt& group : list.groups) {
+        for (std::size_t i = 0; group.page == state.page && i < group.entries.size() && i < kHitTop.size(); ++i) {
+            out.push_back({left, group.y + kHitTop[i], kGroupWidth - kEntryIndent, kHitBottom[i] - kHitTop[i] + 1});
+        }
+    }
+    return out;
+}
+
 // The bent line that marks a hovered entry.
 void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t top, std::int32_t row,
                         std::int32_t length, std::uint8_t colour) {

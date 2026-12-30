@@ -19,8 +19,11 @@ random draw. The original's queue keeps its seven places.
 - **Editor:** a click on the left adds a building (or takes it out again), a click on the right picks an entry up, the next
   click puts it there, a second click on the same entry removes it. FROM QUEUE takes what the colony has ordered and what
   waits there, without ships.
-- **With the keyboard alone** (#1352): in the editor Tab goes from the name to the buildings, to the list and back, the arrows
-  and paging keys mark a row, Space does what a click on it does; letters always go into the name. Where the colonies are
+- **With the keyboard alone** (#1352): in the editor Tab goes from the name to the buildings, to the list, to the buttons and back, the arrows
+  and paging keys mark a row, Space does what a click on it does; letters always go into the name. On the buttons (#2559) the arrows go
+  round those that can be pressed, Enter and Space press the lit one; everywhere else Enter is ACCEPT. After FROM QUEUE and CLEAR, which are
+  dim then, the light is on the list, or on the buildings when the list is empty. Escape puts a picked entry back first (#2556). In the
+  window of the lists the arrows and paging keys choose (#2563). Where the colonies are
   chosen the arrows mark one and Space switches it, A marks all, N none.
 - **A list holds** each building once and at the end trade goods or housing, if wanted. Ships and spies are not in lists:
   designs change and belong to one game.

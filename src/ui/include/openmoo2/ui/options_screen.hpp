@@ -68,6 +68,7 @@ public:
     [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
     // The button that is held or was chosen with the arrow keys.
     [[nodiscard]] std::optional<std::size_t> active() const noexcept { return pressed_ ? pressed_ : chosen_; }
+    [[nodiscard]] std::optional<render::Point> lit_point() const override;  // the button the arrows have chosen
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point at) const;

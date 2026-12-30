@@ -9,6 +9,7 @@
 
 #include "click_parts.hpp"
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
@@ -83,6 +84,68 @@ std::uint8_t at(const ui::Surface& s, std::int32_t x, std::int32_t y) {
 }
 
 }  // namespace
+
+TEST_CASE("arrival report: Enter closes it and never opens the colony, the arrows reach every planet (#2554, #2562)",
+          "[ui][popup][mark]") {
+    using ui::Key;
+    const auto art = load(test_view(true), "popup-arrival-keys");
+    int opened = 0;
+    std::vector<int> asked;
+    const auto report = [&](std::shared_ptr<const ui::FindBoxArt> find = nullptr) {
+        auto out = std::make_unique<ui::ArrivalReportScreen>(art, std::move(find), [&](std::uint16_t) {
+            ++opened;
+            return ui::Transition::stay();
+        });
+        out->set_planet_facts([&](std::uint8_t orbit) {
+            asked.push_back(orbit);
+            return ui::Transition::stay();
+        });
+        return out;
+    };
+    const render::Rect close{ui::kArrivalReportOrigin.x + ui::kPopupCloseButton.x,
+                             ui::kArrivalReportOrigin.y + ui::kPopupCloseButton.y, ui::kPopupCloseButton.w,
+                             ui::kPopupCloseButton.h};
+    for (const Key k : {Key::enter, Key::space}) {
+        openmoo2::test::KeyWalk walk(report());
+        walk.press({k});  // the first key after the mouse shows the light, on CLOSE
+        CHECK_FALSE(walk.stack.finished());
+        CHECK(walk.stack.marked_place() == close);
+        walk.press({k});
+        CHECK(walk.stack.finished());
+        // With a find its picture goes first, and a quick second press does nothing.
+        openmoo2::test::KeyWalk with_find(report(std::make_shared<ui::FindBoxArt>()));
+        with_find.press({k});
+        with_find.press_quickly(k);
+        CHECK_FALSE(with_find.stack.finished());
+        with_find.press({k});
+        CHECK(with_find.stack.finished());
+    }
+    CHECK(opened == 0);
+    // The planets explain themselves, the own colony opens.
+    auto made = report();
+    const ui::MarkFields fields = made->mark_fields();
+    REQUIRE_FALSE(fields.places.empty());
+    CHECK(openmoo2::test::arrows_reach_all(fields));
+    openmoo2::test::KeyWalk walk(std::move(made));
+    for (const int orbit : {0, 2, 3}) {
+        const auto place = fields.named(orbit);
+        REQUIRE(place);
+        walk.go_to(*place);
+        walk.explain();
+    }
+    CHECK(asked == std::vector<int>{0, 2, 3});
+    CHECK_FALSE(walk.stack.finished());
+    walk.choose(*fields.named(0));
+    CHECK(opened == 1);
+    // Classic has no light, and there Escape does nothing.
+    auto original = report();
+    original->set_original(true);
+    CHECK(original->mark_fields().places.empty());
+    openmoo2::test::KeyWalk classic(std::move(original), true);
+    classic.press({Key::tab, Key::down, Key::escape});
+    CHECK_FALSE(classic.stack.marked_place());
+    CHECK_FALSE(classic.stack.finished());
+}
 
 TEST_CASE("star system popup: the box sits in the quadrant away from the star", "[ui][popup]") {
     CHECK(ui::popup_origin({244, 104}) == render::Point{180, 148});

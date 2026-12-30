@@ -799,6 +799,51 @@ TEST_CASE("main menu: Shift + Enter explains the lit button and does not press i
     }
 }
 
+TEST_CASE("game menu and options screen: Shift + Enter explains the lit button and does not press it (#2557)",
+          "[ui][menus][mark]") {
+    using ui::Key;
+    std::vector<std::string> calls;
+    const auto page = [&calls](MenuWord w) {
+        calls.emplace_back(ui::menu_word(w).en);
+        return ui::Transition::stay();
+    };
+    const auto explain = [&calls](MenuWord w) {
+        calls.push_back("? " + std::string{ui::menu_word(w).en});
+        return ui::Transition::stay();
+    };
+    const auto game = [&]() -> std::unique_ptr<ui::Screen> {
+        ui::GameMenuState state;
+        state.options.animations = false;
+        ui::GameMenuActions actions;
+        actions.page = page;
+        actions.explain = explain;
+        return std::make_unique<ui::GameMenuScreen>(game_art(), std::move(state), std::move(actions));
+    };
+    const auto options = [&]() -> std::unique_ptr<ui::Screen> {
+        return std::make_unique<ui::OptionsScreen>(options_art(), page, explain);
+    };
+    for (const bool menu : {true, false}) {
+        CAPTURE(menu);
+        openmoo2::test::KeyWalk walk(menu ? game() : options());
+        walk.explain();  // nothing is lit yet
+        CHECK(calls.empty());
+        CHECK_FALSE(walk.stack.top()->lit_point());
+        if (menu) {
+            walk.press({Key::up, Key::up});  // from RETURN to the button above it
+        } else {
+            walk.press({Key::down});
+        }
+        CHECK(walk.stack.top()->lit_point());
+        walk.wait(ui::kMarkRestTicks);
+        walk.explain();
+        CHECK(calls == std::vector<std::string>{menu ? "? ACCESSIBILITY" : "? GRAPHICS"});
+        walk.press({Key::enter});  // the light has stayed where it was
+        REQUIRE(calls.size() == 2);
+        CHECK(calls.back() == (menu ? "ACCESSIBILITY" : "GRAPHICS"));
+        calls.clear();
+    }
+}
+
 TEST_CASE("main menu: a button held across the end of the opening presses nothing in the Remake", "[ui][menus]") {
     const bool remake = GENERATE(false, true);
     CAPTURE(remake);

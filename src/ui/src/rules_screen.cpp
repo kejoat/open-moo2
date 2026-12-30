@@ -1276,7 +1276,7 @@ Transition RulesScreen::key(const InputEvent& e) {
             to_other_column(e.key == Key::right);
             break;
         case Key::space:
-            if (state_.cursor && *state_.cursor < rows_.size()) {
+            if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {  // only what is lit (#2558)
                 toggle(*rows_[*state_.cursor]);
             }
             break;

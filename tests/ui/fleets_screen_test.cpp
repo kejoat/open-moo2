@@ -4,6 +4,7 @@
 // buttons that follow the state (docs/re/fleets-screen.md). Data-gated comparison with captures: fleets_data_test.cpp.
 #include "openmoo2/ui/fleets_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -878,9 +879,9 @@ TEST_CASE("fleets screen: ships are marked and sent to a star with keys alone in
         CHECK(screen.selected_slots() == std::vector<std::uint16_t>{7});
         walk.explain();
         CHECK(windows == std::vector<std::uint16_t>{7});
-        // Now the stars are places, too, each with a spot of its own.
+        // Now the stars are places instead of the fleets, each with a spot of its own.
         const auto fields = screen.mark_fields();
-        CHECK(fields.places.size() == before + screen.view().stars.size());
+        CHECK(fields.places.size() == before - screen.view().icons.size() + screen.view().stars.size());
         CHECK(openmoo2::test::arrows_reach_all(fields));
         for (std::size_t s = 0; s < screen.view().stars.size(); ++s) {
             orders.clear();
@@ -893,6 +894,31 @@ TEST_CASE("fleets screen: ships are marked and sent to a star with keys alone in
             CHECK(move->star == s);
         }
     }
+}
+
+TEST_CASE("fleets screen: a foreign fleet is shown with keys alone, and an own one again (#2564)",
+          "[ui][fleets][mark]") {
+    sim::FleetsView view = order_view();
+    view.icons.push_back(view.icons[2]);  // another fleet at the same place: the mouse finds only the upper one
+    view.ships.push_back(view.ships[2]);
+    const auto art = screen_art();
+    auto made = std::make_unique<ui::FleetsScreen>(view, art);
+    const auto& screen = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    const auto place_of = [&](std::size_t fleet) {
+        const auto places = screen.mark_fields().places;
+        const auto at = std::ranges::find(places, ui::fleets_icon_field(view, *art, fleet));
+        REQUIRE(at != places.end());
+        return static_cast<std::size_t>(at - places.begin());
+    };
+    REQUIRE(screen.state().icon == 0);
+    CHECK(std::ranges::count(screen.mark_fields().places, ui::fleets_icon_field(view, *art, 2)) == 1);
+    walk.choose(place_of(2));
+    CHECK(screen.state().icon == 2);
+    CHECK(walk.stack.marked_place() == ui::fleets_icon_field(view, *art, 2));  // the light stays with the fleet
+    CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+    walk.choose(place_of(1));
+    CHECK(screen.state().icon == 1);
 }
 
 TEST_CASE("fleets screen: a large fleet scrolls under the mark row by row (#1441)", "[ui][fleets][mark]") {

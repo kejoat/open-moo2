@@ -983,8 +983,29 @@ TEST_CASE("mark: Enter with Shift, Ctrl or Alt is no way round the rest", "[ui][
         CHECK(play.seen.keys == 0);
         play.wait();
         play.stack.handle(e);
-        CHECK(play.seen.keys == 1);
+        CHECK(play.seen.keys == (which == 0 ? 0U : 1U));  // Shift + Enter explains or does nothing (#2557)
     }
+}
+
+TEST_CASE("mark: Shift and Enter press nothing in a window that names nothing, but reach a text field (#2557)",
+          "[ui][mark]") {
+    Play play;
+    play.window->fields_.places.clear();
+    play.wait();
+    play.press(Key::enter, true);
+    CHECK(play.seen.keys == 0);
+    play.window->text_ = true;  // the name of a design, of a ruler: Enter keeps it, with Shift, too
+    play.wait();
+    play.press(Key::enter, true);
+    CHECK(play.seen.keys == 1);
+    // In Classic it is Enter as ever.
+    Play plain(Window::Acts::at_release, true);
+    Play shifted(Window::Acts::at_release, true);
+    plain.press(Key::enter);
+    shifted.press(Key::enter, true);
+    CHECK(plain.seen.keys + plain.seen.events.size() > 0);
+    CHECK(plain.seen.keys == shifted.seen.keys);
+    CHECK(plain.seen.events == shifted.seen.events);
 }
 
 TEST_CASE("mark: Shift and Enter save no name that is being typed over places before the rest is over (#1420)",

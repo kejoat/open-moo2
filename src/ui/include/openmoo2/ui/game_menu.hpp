@@ -207,6 +207,7 @@ public:
     // The lists of LOAD and SAVE: every slot, the two buttons, the arrows between several lists. The first page
     // has keys of its own (remake_key).
     [[nodiscard]] MarkFields mark_fields() const override;
+    [[nodiscard]] std::optional<render::Point> lit_point() const override;  // the button its arrows have chosen
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;

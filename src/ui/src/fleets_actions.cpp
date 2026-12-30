@@ -385,6 +385,27 @@ std::int32_t FleetsScreen::icon_at(render::Point at) const {
     return -1;
 }
 
+// Where a click finds this fleet and no other: its icon, or a small spot of what is free of it, nearest to its middle.
+std::optional<render::Rect> FleetsScreen::icon_spot(std::size_t icon) const {
+    const render::Rect f = fleets_icon_field(view_, *art_, icon);
+    const render::Point middle{f.x + f.w / 2, f.y + f.h / 2};
+    std::optional<render::Point> best;
+    std::int32_t least = 1000;
+    for (std::int32_t y = f.y; y < f.y + f.h; ++y) {
+        for (std::int32_t x = f.x; x < f.x + f.w; ++x) {
+            const std::int32_t far = std::max(std::abs(x - middle.x), std::abs(y - middle.y));
+            if (far < least && icon_at({x, y}) == static_cast<std::int32_t>(icon)) {
+                best = {x, y};
+                least = far;
+            }
+        }
+    }
+    if (!best) {
+        return std::nullopt;
+    }
+    return least == 0 ? f : render::Rect{best->x - 1, best->y - 1, 3, 3};
+}
+
 // What the pointer is on stays scanned until it is on something else.
 void FleetsScreen::scan(render::Point at) {
     pointed_ = own_fleet() ? cell_at(at) : -1;
@@ -545,7 +566,9 @@ Transition FleetsScreen::press(const InputEvent& event) {
 
 // The buttons react on release.
 MarkFields FleetsScreen::mark_fields() const {
-    constexpr std::int64_t kShips = std::int64_t{1} << 32;  // MarkFields::names: stars below it, ships from it on
+    // MarkFields::names: stars, then ships, then the fleets of the small map.
+    constexpr std::int64_t kShips = std::int64_t{1} << 32;
+    constexpr std::int64_t kFleets = std::int64_t{2} << 32;
     MarkFields out;
     const std::vector<std::size_t> listed = fleets_listed(view_, state_);
     if (own_fleet() && state_.mode != FleetsMode::relocate) {
@@ -571,6 +594,13 @@ MarkFields FleetsScreen::mark_fields() const {
         }
     }
     if (state_.mode == FleetsMode::orders && std::ranges::find(state_.selected, true) == state_.selected.end()) {
+        // No ship waits for a star: a press on a fleet shows it, also a foreign one (#2564). The shown one stays a
+        // place, so that the mark stays with it.
+        for (std::size_t i = 0; i < view_.icons.size(); ++i) {
+            if (const auto spot = icon_spot(i)) {
+                out.add(*spot, kFleets + static_cast<std::int64_t>(i));
+            }
+        }
         return out;
     }
     std::vector<render::Rect> fields;

@@ -170,6 +170,7 @@ public:
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }
+    [[nodiscard]] bool carrying() const noexcept { return state_.carried.has_value(); }  // spies on the pointer
     [[nodiscard]] const sim::RacesView& view() const noexcept { return view_; }
 
     // A portrait click in the AUDIENCE / REPORT mode opens the scene of that listed empire (row of the view); the app

@@ -8,7 +8,8 @@ Classic.
 
 The galaxy map plays the game from the first recorded turn, only to watch: nothing on it can be clicked, and nothing
 is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 turns, three speeds, the view and Leave
-(keys: Space, Left / Right, Page Up / Page Down, + or -, V, Escape).
+(keys: Space, Left / Right, Page Up / Page Down, +, V, Escape). + is the button of the speeds and goes round; - goes one speed
+down and stops at the slowest (#2566).
 
 **V in the replay (#2428):** while the game runs, the key that opened the replay leaves it, as Escape does. After the end of a game it changes whose view is
 shown, and only Escape leaves. The player's own key (`key_replay`) does the same; V itself works there, too. A key that is held counts once, so it never opens and

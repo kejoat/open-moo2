@@ -357,9 +357,12 @@ Transition BuildListsScreen::key(const InputEvent& e) {
             return press(0);
         case Key::up:
         case Key::down:
+        case Key::page_up:
+        case Key::page_down:
+        case Key::home:
+        case Key::end:
             if (rows() > 0) {
-                const std::size_t now = selected_.value_or(0);
-                select(e.key == Key::up ? now - (now > 0 ? 1 : 0) : std::min(now + 1, rows() - 1));
+                select(row_after(e.key, selected_.value_or(0), rows(), kBuildListRows));
                 hover_.reset();
             }
             break;
@@ -550,6 +553,9 @@ void BuildListEditScreen::items_changed() {
     buttons_.enable(0, !queue_.empty() && queue_ != list_.items);
     buttons_.enable(1, !list_.items.empty());
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
+    if (part_ == Part::buttons && !buttons_.enabled(button_focus_)) {  // the lit button is dead: on to what it did
+        part_ = list_.items.empty() ? Part::all : Part::items;
+    }
 }
 
 // A click on the left list: takes the item out, or puts it in (at the picked place).
@@ -630,19 +636,55 @@ static FieldPlace name_place(const TextWidth& width) {
     return {{kPanel.at.x + kTextLeft + word, line_top(0) + kTextDown}, kPanel.rect().w - 2 * kTextLeft - word};
 }
 
-// Typing the name; Tab goes on to the two lists and back; Escape cancels, Enter accepts.
+// The keyboard on the buttons (#2559): the arrows go round those that can be pressed, Enter and Space press the lit
+// one.
+std::optional<Transition> BuildListEditScreen::button_key(const InputEvent& e) {
+    const std::size_t count = buttons_.count();
+    switch (e.key) {
+        case Key::right:
+        case Key::down:
+        case Key::left:
+        case Key::up: {
+            const std::size_t by = e.key == Key::right || e.key == Key::down ? 1 : count - 1;
+            do {
+                button_focus_ = (button_focus_ + by) % count;
+            } while (!buttons_.enabled(button_focus_));  // CANCEL is always there
+            return Transition::stay();
+        }
+        case Key::enter:
+        case Key::space:
+            return press(button_focus_);
+        default:
+            return std::nullopt;
+    }
+}
+
+// Typing the name; Tab goes on to the two lists, the buttons and back; Escape puts a picked entry back, else cancels;
+// Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
-    if (part_ != Part::name && (moves_row(e.key) || e.key == Key::space)) {
+    if (part_ == Part::buttons) {
+        if (auto done = button_key(e)) {
+            return std::move(*done);
+        }
+    }
+    if ((part_ == Part::all || part_ == Part::items) && (moves_row(e.key) || e.key == Key::space)) {
         step(e);
         return Transition::stay();
     }
     switch (e.key) {
         case Key::tab:
-            part_ = static_cast<Part>((static_cast<int>(part_) + (e.shift ? 2 : 1)) % 3);
+            part_ = static_cast<Part>((static_cast<int>(part_) + (e.shift ? kParts - 1 : 1)) % kParts);
+            for (button_focus_ = 0; !buttons_.enabled(button_focus_);) {
+                ++button_focus_;  // CANCEL is always there
+            }
             all_focus_ = all_scroller_.nearest_seen(all_focus_);  // the wheel may have moved the lists
             item_focus_ = item_scroller_.nearest_seen(item_focus_);
             return Transition::stay();
         case Key::escape:
+            if (picked_) {  // the entry goes back first, as on the build screen (#2556)
+                picked_.reset();
+                return Transition::stay();
+            }
             return Transition::pop();
         case Key::enter:
             return press(2);
@@ -651,6 +693,9 @@ Transition BuildListEditScreen::type(const InputEvent& e) {
             break;
     }
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
+    if (part_ == Part::buttons && !buttons_.enabled(button_focus_)) {
+        part_ = Part::name;  // ACCEPT went with the last letter of the name
+    }
     return Transition::stay();
 }
 
@@ -720,6 +765,10 @@ ClickSound BuildListEditScreen::click_sound(render::Point at) const {
 MarkFields BuildListEditScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::orange;
+    if (part_ == Part::buttons) {
+        out.chosen = buttons_.rect(button_focus_);
+        return out;
+    }
     const bool left = part_ == Part::all;
     const ListScroller& scroller = left ? all_scroller_ : item_scroller_;
     const std::size_t focus = left ? all_focus_ : item_focus_;

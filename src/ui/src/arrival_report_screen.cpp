@@ -143,6 +143,20 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The picture of a find has no places: every key closes it. In the box CLOSE comes first, so Enter alone closes the
+// report and never opens a colony that lies in the middle of the screen (#2554, #2562).
+MarkFields ArrivalReportScreen::mark_fields() const {
+    if (first_) {
+        return first_->mark_fields();
+    }
+    if (find_ || original_) {
+        return {};
+    }
+    MarkFields out = popup_.mark_fields();
+    out.first = out.named(MarkFields::button_name(popup_.close_field())).value_or(out.first);
+    return out;
+}
+
 // The planet drawn last has the first mouse field, and the original takes "no field" for that one (asteroid fields have
 // none). Only planets have facts, not gas giants.
 Transition ArrivalReportScreen::facts_of_last_planet() const {

@@ -104,6 +104,9 @@ struct ResearchListState {
                                                                                         ResearchMode mode,
                                                                                         const ResearchListState& state,
                                                                                         render::Point at) noexcept;
+// The fields of the shown page's entries, in their order.
+[[nodiscard]] std::vector<render::Rect> research_list_fields(const ResearchListArt& list, ResearchMode mode,
+                                                             const ResearchListState& state);
 
 // The bent mark in front of a line: from row `top` down to the middle row of the line, its foot `length` pixels long.
 void draw_research_mark(render::Framebuffer8& fb, std::int32_t x, std::int32_t top, std::int32_t row,

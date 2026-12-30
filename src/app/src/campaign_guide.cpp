@@ -883,7 +883,7 @@ void CampaignGuide::do_step() {
     }
     if (now.where == Now::Where::free) {
         if (among(kNotes, name)) {
-            // The report knows only Escape and a click on CLOSE.
+            // In the report the first Enter may only show the light; Escape closes it at once.
             const bool box = name == "arrival-report";
             stack_.next_key_counts();
             act_({.type = ui::InputEvent::Type::key_down, .key = box ? ui::Key::escape : ui::Key::enter});

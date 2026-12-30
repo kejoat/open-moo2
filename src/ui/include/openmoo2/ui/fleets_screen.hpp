@@ -236,7 +236,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
-    // The ships in sight, the buttons, and the stars while a click on one does something.
+    // The ships in sight, the buttons, and the stars while a click on one does something, else the fleets of the map.
     [[nodiscard]] MarkFields mark_fields() const override;
     // A star means something else in each mode, and once the first star of a relocation is picked.
     [[nodiscard]] std::int64_t shown_page() const override {
@@ -292,6 +292,7 @@ private:
     [[nodiscard]] std::int32_t cell_at(render::Point at) const;  // index of the ship in the fleet, -1 none
     [[nodiscard]] std::int32_t star_at(render::Point at) const;
     [[nodiscard]] std::int32_t icon_at(render::Point at) const;
+    [[nodiscard]] std::optional<render::Rect> icon_spot(std::size_t icon) const;  // none: it lies wholly under others
     // Input and the orders with their questions and messages.
     Transition press(const InputEvent& event);
     Transition click(render::Point at);

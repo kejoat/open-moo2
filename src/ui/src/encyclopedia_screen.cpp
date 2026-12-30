@@ -771,7 +771,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
                 edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools());
                 return Transition::stay();
             }
-            return back();
+            return e.repeat ? Transition::stay() : back();
         case Key::tab:
             next_part(e.shift);
             return Transition::stay();
@@ -813,7 +813,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             break;
     }
     if (e.key == Key::backspace && query_.empty()) {
-        return back();
+        return e.repeat ? Transition::stay() : back();  // held down it only empties the search (#2555)
     }
     if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
         part_ = BookPart::list;

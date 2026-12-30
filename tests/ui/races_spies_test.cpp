@@ -450,6 +450,27 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("races screen: Escape puts carried spies back first in the Remake, Classic leaves at once (#2565)",
+          "[ui][races][mark]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Asked asked;
+        auto made = open(with_spies(), asked);
+        auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        click(screen, 177, 108);
+        REQUIRE(screen.carrying());
+        walk.press({ui::Key::escape});
+        CHECK(walk.stack.finished() == classic);
+        if (!classic) {
+            CHECK(numbers(screen) == std::array{21, 5, 0, 7, 9, 0});
+            walk.press({ui::Key::escape});
+            CHECK(walk.stack.finished());
+        }
+        CHECK(asked.all.empty());
+    }
+}
+
 TEST_CASE("races screen: the question at the pointer has the size of the pointer (#2425)", "[ui][races][pointer]") {
     render::Sprite who{.size = {24, 24}};
     who.coding = render::Sprite::Coding::raw;

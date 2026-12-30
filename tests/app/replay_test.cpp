@@ -93,6 +93,19 @@ TEST_CASE("replay: its key leaves in a running game and changes the view after t
     CHECK(app::replay_key(escape, true) == ReplayButton::leave);
 }
 
+TEST_CASE("replay: - goes one speed down and stops at the slowest, + is the button (#2566)", "[app][replay]") {
+    ui::InputEvent sign;
+    sign.key = ui::Key::character;
+    sign.character = '+';
+    CHECK(app::replay_key(sign, false) == app::ReplayButton::speed);
+    CHECK_FALSE(app::replay_slower(sign, 1));
+    sign.character = '-';
+    CHECK_FALSE(app::replay_key(sign, false));
+    CHECK(app::replay_slower(sign, 2) == 1);
+    CHECK(app::replay_slower(sign, 1) == 0);
+    CHECK(app::replay_slower(sign, 0) == 0);
+}
+
 TEST_CASE("replay: a patch turns one image into the other, a damaged one is refused", "[app][replay]") {
     app::ReplayBytes from(100, 1);
     app::ReplayBytes to = from;
