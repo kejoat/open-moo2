@@ -19,6 +19,7 @@
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
@@ -548,6 +549,33 @@ TEST_CASE("editor, list of mistakes: the mouse alone", "[ui][editor][showme]") {
     h.click(kShowMe);
     REQUIRE(h.page<MapRulesScreen>().chosen() != nullptr);
     CHECK(h.page<MapRulesScreen>().chosen()->ref.number == 1);
+}
+
+TEST_CASE("editor, list of mistakes: a button held when the window loses the focus is forgotten (#1507)",
+          "[ui][editor][showme][lost-press]") {
+    Hands h([](editor::Work& work) { return many_mistakes(work, 20); });
+    int acts = 0;
+    const auto make = [&] {
+        h.desk->place = {.page = EditorPage::check};
+        EditorHost host;
+        host.play = host.leave = [&acts] {
+            ++acts;
+            return Transition::stay();
+        };
+        return std::make_unique<CheckScreen>(nullptr, nullptr, h.desk, Language::english, std::move(host));
+    };
+    lost_press::More more;
+    more.grid = false;
+    more.acts = [&] { return acts + static_cast<int>(h.work().document().steps()); };
+    more.shows = [](const Screen& screen) {
+        const auto& list = dynamic_cast<const CheckScreen&>(screen);
+        const auto row = list.row_rect(0);
+        return std::format("{} {} {} {}", list.focus(), list.chosen(), row ? row->y : -1, list.status());
+    };
+    for (const EditorScreen::Spot& s : make()->spots()) {  // the buttons, and the middle of the list
+        more.points.push_back({s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2});
+    }
+    lost_press::check<CheckScreen>(make, more);
 }
 
 TEST_CASE("editor, chart: SHOW ME in the line at the bottom leads to the field, too", "[ui][editor][chart][showme]") {

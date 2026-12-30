@@ -21,6 +21,7 @@
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -200,6 +201,36 @@ TEST_CASE("editor, all texts: the same with the mouse alone", "[ui][editor][text
     CHECK(t.page().chosen() == 0);
     t.click(kBack);
     CHECK_FALSE(t.here());
+}
+
+TEST_CASE("editor, all texts: a button held when the window loses the focus is forgotten (#1507)",
+          "[ui][editor][texts][lost-press]") {
+    Table t;
+    REQUIRE(t.work().begin_language("s", "de").fault.empty());
+    int acts = 0;
+    const auto make = [&] {
+        t.desk->place = {.page = EditorPage::texts};
+        EditorHost host;
+        host.play = host.leave = [&acts] {
+            ++acts;
+            return Transition::stay();
+        };
+        return std::make_unique<TextsScreen>(nullptr, nullptr, t.desk, Language::english, std::move(host));
+    };
+    lost_press::More more;
+    more.grid = false;
+    more.acts = [&] {
+        return acts + static_cast<int>(t.work().document().steps()) + (fs::exists(t.work().table_path()) ? 1 : 0);
+    };
+    more.shows = [](const Screen& screen) {
+        const auto& texts = dynamic_cast<const TextsScreen&>(screen);
+        const auto row = texts.row_rect(0);
+        return std::format("{} {} {} {}", texts.focus(), texts.chosen(), row ? row->y : -1, texts.status());
+    };
+    for (const EditorScreen::Spot& s : make()->spots()) {  // the buttons, both fields, and the middle of the list
+        more.points.push_back({s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2});
+    }
+    lost_press::check<TextsScreen>(make, more);
 }
 
 TEST_CASE("editor, all texts: the main language can be changed here, too, and is never left empty",
