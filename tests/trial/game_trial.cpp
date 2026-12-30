@@ -243,10 +243,7 @@ TEST_CASE("the host", "[host]") {
         (void)step();
     }
     host->close();
-    // The goodbye goes out, also over a slow line and when it is lost at first; the library ends with this program.
-    for (const Millis end = now() + 1000 + 6 * static_cast<Millis>(weather().delay); now() < end;) {
-        (void)tick();
-    }
+    // The goodbye is on its way; the end of the library waits for it.
     CHECK(marks == expected);
     CHECK(lines >= 1);
     CHECK_FALSE(door.word(kFar));  // used once
@@ -301,8 +298,10 @@ TEST_CASE("the guest", "[guest]") {
     std::uint32_t last = 0;
     std::uint32_t answered = 0;
     Millis heard = now();
+    bool goodbye = false;
     while (true) {
         guest.pump(tick());
+        trial::Library::look_after();
         if (const app::NetQuestion* q = guest.question(); q != nullptr && q->number != answered) {
             const app::BattleQuestion& asked = *q->asked.question;
             const auto copy = app::copy_from_bytes(q->asked.copy);
@@ -317,11 +316,15 @@ TEST_CASE("the guest", "[guest]") {
             CHECK(guest.reply(answered, says));
         }
         if (played > 0 && guest.ended() == Ended::left) {
-            break;  // the host has said goodbye
+            goodbye = true;
+            break;
         }
         if (!guest.here()) {
             INFO(net::to_string(guest.ended()) << " after " << played << " turns");
             REQUIRE_FALSE(guest.final());
+            if (played > 0 && now() - heard > 60'000 && (weather().lost > 10 || weather().delay > 500)) {
+                break;  // on a very bad line the goodbye may be lost: the host waits three seconds for it
+            }
             REQUIRE(now() - heard < 120'000);
             (void)guest.join();
             continue;
@@ -340,5 +343,6 @@ TEST_CASE("the guest", "[guest]") {
         }
         REQUIRE(now() - heard < 900'000);
     }
-    WARN("guest: " << played << " turns played, " << questions << " questions answered, " << lines << " lines");
+    WARN("guest: " << played << " turns played, " << questions << " questions answered, " << lines << " lines, goodbye "
+                   << (goodbye ? "heard" : "lost"));
 }

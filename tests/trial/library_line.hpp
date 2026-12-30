@@ -3,6 +3,7 @@
 #pragma once
 // A net::Connector over GameNetworkingSockets, for the trial of #2457 (docs/design/network-library.md). The library
 // runs a thread of its own; everything here is called by one thread and never waits. It listens on 127.0.0.1 only.
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -31,6 +32,14 @@ public:
     Library& operator=(const Library&) = delete;
     // False when the library did not start: then nothing listens and nobody can be called.
     [[nodiscard]] static bool started() noexcept;
+    // To be called in every frame as long as there are lines, or were some: a line that is closed still sends its last
+    // words (a goodbye, a refusal), at most for three seconds. accept() and connect() do it, too; the end of the
+    // library waits for them.
+    static void look_after();
+    // Lines that still do so.
+    [[nodiscard]] static std::size_t leaving() noexcept;
+    // Another weather from now on.
+    static void weather(const Weather& weather);
 };
 
 // What the library says about a connection.
@@ -55,7 +64,8 @@ public:
     LibraryConnector& operator=(const LibraryConnector&) = delete;
 
     openmoo2::Expected<std::string, std::string> listen() override;
-    // Nobody new comes in; whoever is there stays.
+    // Nobody new comes in; whoever is there stays, and listen() lets new ones in again. accept() still has to be
+    // called.
     void stop_listening() override;
     std::unique_ptr<openmoo2::net::Connection> accept() override;
     // `place`: numbers only, "127.0.0.1:4000". A name is no place, so nobody is asked for one.

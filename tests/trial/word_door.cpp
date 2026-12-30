@@ -14,6 +14,7 @@ using openmoo2::net::Connection;
 struct WordHost::Visitor {
     std::string address{};
     std::unique_ptr<ProvenConnection> line{};
+    bool named = false;  // he has said which word or secret he means
 };
 
 namespace {
@@ -78,7 +79,11 @@ WordHost::Offer WordHost::offer_of(int seat) const {
     if (found == seats_.end()) {
         return Offer::none;
     }
-    return found->second.word ? Offer::waits : found->second.secret ? Offer::used : Offer::closed;
+    return found->second.word ? Offer::waits : found->second.closed ? Offer::closed : Offer::used;
+}
+int WordHost::wrong_tries(int seat) const {
+    const auto found = seats_.find(seat);
+    return found == seats_.end() ? 0 : found->second.wrong;
 }
 void WordHost::take_back(int seat) {
     seats_.erase(seat);
@@ -131,9 +136,8 @@ void WordHost::count_wrong(const std::string& address, const Known& used) {
     if (const auto number = used.word() ? seat_with(used) : std::nullopt) {
         Seat& seat = seats_[*number];
         if (++seat.wrong >= kWrongOfWord) {
-            // Every new word gives a stranger the same chance again, so there is an end to it.
-            seat.word = ++seat.words < kMostWords ? new_word() : std::nullopt;
-            seat.wrong = 0;
+            seat.word.reset();
+            seat.closed = true;
         }
     }
 }
@@ -149,22 +153,53 @@ bool WordHost::shut_out(const std::string& address) {
     return found->second.times >= kWrongOfAddress;
 }
 
-// Whoever has come gets a place among those without a proof, or hears why not.
-void WordHost::let_visitors_in() {
-    while (auto line = below_.accept()) {
-        auto visitor = std::make_unique<Visitor>();
-        visitor->address = address_(*line);
-        const auto same = [&visitor](const auto& v) { return v->address == visitor->address; };
-        const auto of_address = static_cast<std::size_t>(std::ranges::count_if(visitors_, same));
-        const auto finds = [this](const Name& name) { return find(name); };
-        visitor->line = std::make_unique<ProvenConnection>(std::move(line), finds, clock_, grow_);
-        if (shut_out(visitor->address) || of_address >= kMostUnprovenOfAddress) {
-            visitor->line->refuse(End::busy);
+bool WordHost::make_room(const std::string* address) {
+    std::vector<std::size_t> any;
+    std::optional<std::size_t> silent;
+    for (std::size_t n = 0; n < visitors_.size(); ++n) {
+        const Visitor& v = *visitors_[n];
+        // Whoever has shown his proof, or has named the secret of a seat, is no stranger.
+        if (v.line->agreed() || v.line->comes_back() || (address != nullptr && v.address != *address)) {
             continue;
         }
-        if (visitors_.size() >= kMostUnproven) {
-            visitors_.front()->line->refuse(End::busy);
-            visitors_.erase(visitors_.begin());
+        any.push_back(n);
+        if (address != nullptr && !silent && v.line->used().size == 0) {
+            silent = n;
+        }
+    }
+    if (any.empty()) {
+        return false;
+    }
+    const std::size_t goes = silent ? *silent : any[randombytes_uniform(static_cast<std::uint32_t>(any.size()))];
+    visitors_[goes]->line->refuse(End::busy);
+    visitors_.erase(visitors_.begin() + static_cast<std::ptrdiff_t>(goes));
+    return true;
+}
+
+// Whoever has come gets a place among those without a proof, or hears why not.
+void WordHost::let_visitors_in() {
+    for (std::size_t n = 0; n < kMostUnproven; ++n) {
+        auto line = below_.accept();
+        if (!line) {
+            return;
+        }
+        auto visitor = std::make_unique<Visitor>();
+        visitor->address = address_(*line);
+        // After too many wrong words no word is heard from an address. The secret of a seat cannot be guessed: whoever
+        // has one comes back, whatever others at his address have typed.
+        const auto finds = [this, his = visitor.get()](const Name& name) {
+            const auto known = find(name);
+            if (!std::exchange(his->named, true) && (!known || known->word()) && shut_out(his->address)) {
+                his->line->refuse(End::busy);
+            }
+            return known;
+        };
+        visitor->line = std::make_unique<ProvenConnection>(std::move(line), finds, clock_, grow_);
+        const auto same = [&visitor](const auto& v) { return v->address == visitor->address; };
+        const bool two = std::ranges::count_if(visitors_, same) >= static_cast<std::ptrdiff_t>(kMostUnprovenOfAddress);
+        if ((two && !make_room(&visitor->address)) || (visitors_.size() >= kMostUnproven && !make_room(nullptr))) {
+            visitor->line->refuse(End::busy);
+            continue;
         }
         visitors_.push_back(std::move(visitor));
     }
@@ -187,12 +222,13 @@ std::unique_ptr<Connection> WordHost::give_on(Visitor& visitor) {
     }
     seat.word.reset();  // it has done its work
     seat.wrong = 0;
-    seat.words = 0;
+    seat.closed = false;
     return std::make_unique<Seated>(std::move(visitor.line), *number);
 }
 
+// First everybody who is there says what he has to say, then new ones come in: else a stream of strangers could push
+// out a guest whose next packet is here already.
 std::unique_ptr<Connection> WordHost::accept() {
-    let_visitors_in();
     for (std::size_t n = 0; n < visitors_.size();) {
         ProvenConnection& line = *visitors_[n]->line;
         const bool agreed_before = line.agreed();
@@ -217,6 +253,7 @@ std::unique_ptr<Connection> WordHost::accept() {
             }
         }
     }
+    let_visitors_in();
     return nullptr;
 }
 
@@ -280,6 +317,13 @@ private:
 WordGuest::WordGuest(openmoo2::net::Connector& below, ProvenConnection::Clock clock, ProvenConnection::Grow grow)
     : below_(below), clock_(std::move(clock)), grow_(std::move(grow)) {}
 
+bool WordGuest::try_again() {
+    if (!secret()) {
+        return false;
+    }
+    told_->why = End::no;
+    return true;
+}
 bool WordGuest::use(std::string_view typed) {
     const auto known = known_from_word(typed);
     if (known) {
