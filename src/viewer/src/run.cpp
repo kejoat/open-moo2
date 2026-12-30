@@ -229,7 +229,8 @@ std::string_view viewer_usage() noexcept {
            "  --version, --help\n"
            "\n"
            "Compare mode exit codes: 0 all compared pixels equal, 1 pixels differ or a file/layer error, 2 usage.\n"
-           "Keys in the window: F1 shows them. Examples: docs/tools/viewer.md.\n";
+           "Keys in the window: F1 shows them. Examples: "
+           "https://github.com/kejoat/open-moo2/blob/main/docs/tools/viewer.md\n";
 }
 
 // The window: scripted keys, then the event loop until quit or the frame count; optionally a last picture.
