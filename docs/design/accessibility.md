@@ -58,7 +58,7 @@ Code: `ColourSight`, `choose_colour_sight`, `fit_colour_sight`, `apply_colour_si
 | one-computer game: whose turn is next | the empire's colour | the shape beside the banner |
 | star box: colony flags | the owner | the shape at the flag |
 | colony screen: planet lines of the system panel | the owner | the shape left of the line |
-| information screen: history curves and their legend | which empire | shape at the legend and at the curve's end, with three empty dots to the name and to the line (`kSignRoom`, #2514); shapes that would cover each other stand four side by side (three where the page ends), the next rows in turn above and below, as far as the graph reaches; a lit curve's shape stands alone at its own end (#2301) |
+| information screen: history curves and their legend | which empire | shape at the legend and at the curve's end, three dots from its white shape to the name and to the line, two from its black rim (`kSignRoom`, #2514); a name that would reach the sign on its right gets smaller letters; shapes that would cover each other stand four side by side (three where the page ends), the next rows in turn above and below, as far as the graph reaches; a lit curve's shape stands alone at its own end (#2301) |
 | races screen: portrait frames | the empire's colour on the map | the shape in the portrait's corner |
 | audience: star map dots | the owner | the shape on the dot |
 | colony screen: list of the targets of colonists | a blockaded colony or one with the plague | "! " before the name (orange with `line_colours`, #1598) |

@@ -114,6 +114,10 @@ struct NamePlaces {
     std::size_t font = 4;
     std::int32_t down = 0;   // of the smaller letters in their line
     std::int32_t width = 0;  // of a name, 0 = as long as it is
+    // The room of name `k` of `count`. In the original's columns only a sign on its right needs some.
+    [[nodiscard]] std::int32_t room(std::size_t k, std::size_t count) const noexcept {
+        return count > 3 * kNameRows || k + kNameRows < count ? width : 0;
+    }
 };
 NamePlaces name_places(std::size_t count, const InfoPlaces& places) {
     if (count > 3 * kNameRows) {
@@ -123,7 +127,9 @@ NamePlaces name_places(std::size_t count, const InfoPlaces& places) {
         const bool room = step >= kWideNames;
         return {226 + sign, step, room ? 4U : 2U, room ? 0 : 3, step - 6 - sign};
     }
-    return {places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233)), count <= 6 ? 150 : 122};
+    const std::int32_t step = count <= 6 ? 150 : 122;
+    return {places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233)), step, 4, 0,
+            access_signs() ? step - 6 - kSignBox - kSignRoom : 0};
 }
 render::Point name_place(const NamePlaces& p, std::size_t k) {
     return {p.left + p.step * static_cast<std::int32_t>(k / kNameRows),
@@ -139,9 +145,8 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
         render::TextStyle text = style(places.font, empire_text(surface, e.colour));
         std::string name = e.race;
         std::int32_t down = places.down;
-        const auto too_long = [&] {
-            return places.width > 0 && render::text_width(*art.fonts, text, name) > places.width;
-        };
+        const std::int32_t room = places.room(k, view.graph_empires.size());
+        const auto too_long = [&] { return room > 0 && render::text_width(*art.fonts, text, name) > room; };
         for (const std::size_t font : {std::size_t{2}, std::size_t{1}}) {  // a long name gets smaller letters ...
             if (too_long()) {
                 text.font = font;
