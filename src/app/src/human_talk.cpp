@@ -349,13 +349,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
     // The demand of a system shows it, with the map (0x1B3B5; seen in the original on 2026-12-30, #2068).
     const auto demand = std::get_if<sim::Demand>(&command.order);
     const bool of_system = demand != nullptr && demand->kind == kSystemDemand;
+    ui::AudienceSystem system;
     if (of_system) {
         scene->view.star_dots = stars_of_asker(session, command.player, other);
+        system = describe_system(session, other, demand->target);
+        own->counter_menu.heading = system.heading;  // that of an offered system, not of the other demands
     }
     auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(scene->view), own, shown.text, pointer,
                                                           std::move(answered), exchange != nullptr);
     if (of_system) {
-        screen->show_system(describe_system(session, other, demand->target));
+        screen->show_system(std::move(system));
     }
     screen->hold(std::make_shared<AnswersInTalk>(session, other));
     screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
