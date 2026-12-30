@@ -125,11 +125,11 @@ void let_leave(HSteamNetConnection line, std::shared_ptr<LibraryPort> door, bool
                    .known = known});
 }
 
-std::vector<SteamNetworkingConfigValue_t> settings(int first_packets) {
-    std::vector<SteamNetworkingConfigValue_t> out;
-    const auto number = [&out](ESteamNetworkingConfigValue what, int value) {
-        out.emplace_back().SetInt32(what, value);
-    };
+// An array: gcc 13 warns without reason when a vector of these grows in an optimised build.
+std::array<SteamNetworkingConfigValue_t, 8> settings(int first_packets) {
+    std::array<SteamNetworkingConfigValue_t, 8> out{};
+    std::size_t next = 0;
+    const auto number = [&](ESteamNetworkingConfigValue what, int value) { out.at(next++).SetInt32(what, value); };
     number(k_ESteamNetworkingConfig_Unencrypted, 0);  // never without encryption (S53)
     number(k_ESteamNetworkingConfig_TimeoutInitial, kSilence);
     number(k_ESteamNetworkingConfig_TimeoutConnected, kSilence);
@@ -137,8 +137,7 @@ std::vector<SteamNetworkingConfigValue_t> settings(int first_packets) {
     number(k_ESteamNetworkingConfig_RecvMaxMessageSize, first_packets > 0 ? first_packets : static_cast<int>(kPacket));
     number(k_ESteamNetworkingConfig_SendRateMin, kRate);
     number(k_ESteamNetworkingConfig_SendRateMax, kRate);
-    out.emplace_back().SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
-                              reinterpret_cast<void*>(&changed));
+    out.at(next).SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged, reinterpret_cast<void*>(&changed));
     return out;
 }
 
