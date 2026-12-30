@@ -16,6 +16,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_check.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
@@ -85,6 +86,7 @@ EditorScreen::EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr
       console_(place_->page == EditorPage::console),
       backdrop_(std::make_unique<editor_parts::Backdrop>()) {
     map_ = plan().map;
+    place_->aim.reset();  // these pages begin at their first part
     place_->after_victory = place_->after_victory && shows_end();
     if (place_->focus == 0 && console_) {
         show_view(place_->view);
@@ -100,6 +102,10 @@ std::unique_ptr<Screen> open_editor_page(std::shared_ptr<const EditorArt> art, s
                                          std::shared_ptr<EditorDesk> desk, Language language, EditorHost host) {
     if (desk->place.page == EditorPage::chart) {
         return std::make_unique<ChartScreen>(std::move(art), std::move(names), std::move(desk), language,
+                                             std::move(host));
+    }
+    if (desk->place.page == EditorPage::check) {
+        return std::make_unique<CheckScreen>(std::move(art), std::move(names), std::move(desk), language,
                                              std::move(host));
     }
     if (desk->place.page == EditorPage::rules) {
@@ -433,6 +439,9 @@ void EditorScreen::status_spots(std::vector<Spot>& out) const {
     } else if (note_.empty() && work().advice().repaired) {
         const editor::Words& button = work().advice().button;
         out.push_back({.id = kRepair, .rect = at.repair, .label = german() ? button.de : button.en});
+    }
+    if (console_ && work().lamp() != Lamp::outside && !work().points().empty()) {
+        out.push_back({.id = chart_spot::kListAll, .rect = at.list_all, .label = say(editor_parts::kListWord)});
     }
 }
 
@@ -838,12 +847,16 @@ Transition EditorScreen::play() {
 // The page "console" is a screen of its own for the same desk: it fills the picture, the guide is a box.
 Transition EditorScreen::change_screen(EditorPage page) {
     desk_->work->finish_typing();
+    place_->from_check = false;
     place_->page = page;
     place_->focus = 0;
     return Transition::replace(open_editor_page(art_, names_, desk_, language_, host_));
 }
 
 Transition EditorScreen::back() {
+    if (place_->from_check) {
+        return change_screen(EditorPage::check);
+    }
     if (console_) {
         return change_screen(place_->guide);
     }
@@ -919,6 +932,9 @@ Transition EditorScreen::press(int id) {
                 place_->chart.from = place_->page;
             }
             return change_screen(EditorPage::chart);
+        case chart_spot::kListAll:
+            place_->check.from = EditorPage::console;
+            return change_screen(EditorPage::check);
         case kNext:
             if (place_->page == EditorPage::words) {
                 desk.keep();  // DONE: also the program's own proposal, unchanged (#2296)
@@ -1092,6 +1108,10 @@ Transition EditorScreen::key(const InputEvent& e) {
                 go(static_cast<EditorPage>(static_cast<int>(place_->page) + (down ? 1 : -1)));
             }
             return Transition::stay();
+        }
+        case Key::function: {
+            constexpr int kListKey = 7;
+            return console_ && e.number == kListKey ? press(chart_spot::kListAll) : Transition::stay();
         }
         default:
             break;

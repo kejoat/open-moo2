@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, step E5, the chart (#1948), section 3.13, and step E6, goals and events (#2100), section 3.14.** What it is, looks like and offers is decided and written in
+Status 2026-12-28: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, step E4, the size (#1726), section 3.12, step E5, the chart (#1948), section 3.13, step E6, goals and events (#2100), section 3.14, and of step E7 the list of mistakes and gaps (#2491), section 3.15.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -295,8 +295,28 @@ on every map, also on one made by hand.
 - **Changed for it in the guide:** effects at the start that are no strength of an opponent, events, defeats and more goals than five no longer make a map one by hand; a victory by an event counts; the home of an opponent may be a goal.
 - **Keys:** the arrows walk through the list, Enter goes on to the sentences, Left and Right take the next value, digits write a number, Delete takes out; on the time line Left and Right go from mark to mark, with Shift they move the event. Page Up and
   Page Down change the tabs, F1 lists the keys of this page, F5 plays, F8 goes to the next point.
-- **Not in it:** conditions on the ways between stations (they need the chart), the briefing with several pages, scenes (E8; one that is in the file can be shown by an event), designs of ships of one's own (nine ready-made kinds are offered), and a list of all
-  mistakes (E7).
+- **Not in it:** conditions on the ways between stations (they need the chart), the briefing with several pages, scenes (E8; one that is in the file can be shown by an event), and designs of ships of one's own (nine ready-made kinds are offered).
+
+### 3.15 What the first half of step E7 has built (#2491)
+
+**One list of everything that is wrong or missing,** for the whole campaign. LIST or F7 on the three large pages (the chart, the map with its goals and words, goals and events) opens it; BACK leads where it was opened from. The five pages of the guide
+have no list: they are about one map and tell its worst mistake.
+
+| Part | Where |
+|---|---|
+| The points themselves, as before, now with their place in `campaign.json` and the reader's file and line | `editor/chart_check` |
+| Every text the campaign names, with the member that names it; which of them a language lacks | `editor/named_texts` |
+| What a point leads to: a way, a title, a page, an answer, the words before a map, who plays, the galaxy, a goal or event, else file and line | `editor/show_me` |
+| Which page that is, and the way back to the list | `ui/editor_parts` (`aim_at`), `EditorPlace::aim`, `from_check` |
+| The page: places, input, drawing | `ui/editor_check`, `editor_check_draw` |
+
+- **What stops the campaign comes first** (red), then the hints (yellow), each with its station and its sentence in full. A repair is a button at the bottom, one step to undo.
+- **SHOW ME leads to the place itself:** a way asks for its target, a text gets the cursor, a goal or event is chosen with the line that is meant, and a star whose name does not fit gets the cursor in its name. BACK from there leads to the list again, to the
+  same line. SHOW ME in the line at the bottom of the other pages does the same (it chose only the station before).
+- **What no page can change** (scenes, conditions on ways, a map made by hand, the description of the campaign) stands there with its file and line. The line is that of the saved file.
+- **Another language is one line,** with the number of texts it lacks: fifty sentences would hide everything else. It is never a duty. SHOW ME leads to the first of them.
+- **Nothing hides anything else:** a way that is missing no longer keeps other mistakes of its station out of the list. The reader tells at most fifty mistakes and fifty hints; how many more there are is said below the list.
+- **Keys:** the arrows walk through the list, Page Up and Page Down, Home and End, Enter = SHOW ME, F8 the next one, F5 plays, F1 lists the keys of the page. A double click on a line is SHOW ME, too.
 
 ## 4. Windows that were not drawn yet
 
@@ -348,7 +368,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 | E4 | **The size** (built, #1726): a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
 | E5 | **The chart** (built, #1948) in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
 | E6 | **Goals and events on the star map** (built, #2100), extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
-| E7 | **Checks and texts**: the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
+| E7 | **Checks and texts**: the list with *show me* (built, #2491), the table with two languages, export and import as a table | translate; find what is missing | M | nothing |
 | E8 | **Scenes and talks** with the real rooms as preview (11) | somebody speaks, the player answers | M | steps 3 and 4 |
 | E9 | **Play from here** at every station: flags, what came along | test the end without playing the beginning | S to M | steps 2 and 5 |
 | E10 | **Pack, open a copy**, the button in the list | give it to others | S | step 8 |

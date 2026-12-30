@@ -1,0 +1,346 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// One list of all mistakes and gaps of a campaign (#2491), without its page: each kind of mistake leads to the place
+// where its author changes it, texts of another language are counted instead of told one by one, and nothing is hidden
+// by something else.
+#include "openmoo2/editor/show_me.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "made_up_galaxy.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/json.hpp"
+#include "openmoo2/editor/advice.hpp"
+#include "openmoo2/editor/named_texts.hpp"
+#include "openmoo2/editor/work.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::editor;
+using Where = Target::Where;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::unique_ptr<Work> new_work() {
+    auto work = Work::begin("en", test::unique_root("show-me"), 100, test::made_up_look());
+    REQUIRE(work.has_value());
+    return std::move(*work);
+}
+JsonValue json(std::string_view text) {
+    const JsonParseResult read = parse_json(text);
+    INFO(text);
+    REQUIRE(read.value.has_value());
+    return *read.value;
+}
+Path main_at(std::vector<Step> more) {
+    more.insert(more.begin(), std::string{"campaign.json"});
+    return more;
+}
+Path node_at(const Work& work, const std::string& station, std::vector<Step> more = {}) {
+    const ChartStation* s = work.chart().find(station);
+    REQUIRE(s != nullptr);
+    more.insert(more.begin(), {std::string{"nodes"}, s->node});
+    return main_at(std::move(more));
+}
+Path text_at(const std::string& key, const std::string& language = "en") {
+    return {std::format("text/{}.json", language), key};
+}
+// Somebody has written these changes into the files by hand; the campaign is opened again.
+std::unique_ptr<Work> by_hand(const Work& work, std::vector<Command> commands) {
+    Document document = work.document();
+    const auto done = document.change("by hand", std::move(commands));
+    INFO((done ? std::string{} : done.error()));
+    REQUIRE(done.has_value());
+    const fs::path root = test::unique_root("show-me-hand"), folder = work_folder(root) / "hand";
+    for (const auto& [name, text] : document.files().files) {
+        fs::create_directories((folder / name).parent_path());
+        std::ofstream(folder / name, std::ios::binary) << text;
+    }
+    auto opened = Work::open(folder, root, test::made_up_look());
+    REQUIRE(opened.has_value());
+    return std::move(*opened);
+}
+std::string added(Work& work, StationKind kind, const std::string& station) {
+    const Work::Did did = work.add_station("add", kind, station);
+    INFO(did.fault.en);
+    REQUIRE(did.fault.en.empty());
+    return did.station;
+}
+// The name of the text that a member of campaign.json names.
+std::string key_at(const Work& work, const Path& named) {
+    const JsonValue* v = work.document().find(named);
+    REQUIRE(v != nullptr);
+    REQUIRE(v->is_string());
+    return v->string;
+}
+std::string all_of(const Work& work) {
+    std::string out;
+    for (const Point& p : work.points()) {
+        out += p.text.en + "\n";
+    }
+    return out;
+}
+// Where the one point goes whose sentence has these words.
+Target target(const Work& work, std::string_view words) {
+    const auto has = [&](const Point& p) { return p.text.en.find(words) != std::string::npos; };
+    INFO("looked for: " << words << "\n" << all_of(work));
+    REQUIRE(std::ranges::count_if(work.points(), has) == 1);
+    return work.target_of(*std::ranges::find_if(work.points(), has));
+}
+bool stops(const Work& work) {
+    return std::ranges::any_of(work.points(), [](const Point& p) { return p.kind == Advice::Kind::stop; });
+}
+constexpr std::string_view kNobody = "Hello {empire:nobody}!";  // a placeholder nothing fills
+
+}  // namespace
+
+TEST_CASE("show me: a way, a title, a page and an answer are found on the chart", "[editor][showme]") {
+    const auto base = new_work();
+    const std::string choice = added(*base, StationKind::choice, "map");
+    const std::string scene = added(*base, StationKind::scene, "map");
+    REQUIRE(base->change_chart("p", [&](const ChartEdit& e) { return e.add_page(scene); }).fault.en.empty());
+
+    // An answer that leads nowhere: the way itself.
+    const auto open = by_hand(
+        *base, {erase_value(node_at(*base, choice, {std::string{"options"}, std::size_t{1}, std::string{"to"}}))});
+    const Target way = target(*open, "leads nowhere yet");
+    CHECK(way.where == Where::way);
+    CHECK(way.station == choice);
+    CHECK(way.number == 1);
+
+    const Path title = node_at(*base, choice, {std::string{"title"}});
+    const auto unnamed = by_hand(*base, {set_value(text_at(key_at(*base, title)), text_value(""))});
+    const Target name = target(*unnamed, "is empty");
+    CHECK(name.where == Where::title);
+    CHECK(name.station == choice);
+
+    const Path page = node_at(*base, scene, {std::string{"steps"}, std::size_t{1}, std::string{"text"}});
+    const auto wrong_page = by_hand(*base, {set_value(text_at(key_at(*base, page)), text_value(kNobody))});
+    const Target second = target(*wrong_page, "empire:nobody");
+    CHECK(second.where == Where::page);
+    CHECK(second.station == scene);
+    CHECK(second.number == 1);
+
+    const Path answer = node_at(*base, choice, {std::string{"options"}, std::size_t{1}, std::string{"text"}});
+    const auto wrong_answer = by_hand(*base, {set_value(text_at(key_at(*base, answer)), text_value(kNobody))});
+    const Target words = target(*wrong_answer, "empire:nobody");
+    CHECK(words.where == Where::answer);
+    CHECK(words.station == choice);
+    CHECK(words.number == 1);
+
+    const Path question = node_at(*base, choice, {std::string{"text"}});
+    const auto wrong_question = by_hand(*base, {set_value(text_at(key_at(*base, question)), text_value(kNobody))});
+    CHECK(target(*wrong_question, "empire:nobody").where == Where::page);
+}
+
+TEST_CASE("show me: the name of the campaign, the start, a station nobody comes to", "[editor][showme]") {
+    const auto base = new_work();
+    // The first map has the title of the campaign until it gets one of its own: the campaign is meant.
+    const auto unnamed = by_hand(*base, {set_value(text_at("title"), text_value(std::string(70, 'a')))});
+    CHECK(target(*unnamed, "too long").where == Where::campaign);
+
+    const auto no_start = by_hand(*base, {erase_value(main_at({std::string{"start"}}))});
+    const Target start = target(*no_start, "no beginning");
+    CHECK(start.where == Where::way);
+    CHECK(start.station.empty());
+
+    const std::string scene = added(*base, StationKind::scene, "map");
+    const auto alone = by_hand(
+        *base, {set_value(node_at(*base, "map", {std::string{"links"}}), json(R"([{ "on": "won", "to": "end" }])"))});
+    const Target lonely = target(*alone, "Nobody ever gets to");
+    CHECK(lonely.where == Where::station);
+    CHECK(lonely.station == scene);
+}
+
+TEST_CASE("show me: the pages of a map", "[editor][showme]") {
+    const auto base = new_work();
+    const Path briefing =
+        node_at(*base, "map", {std::string{"briefing"}, std::string{"pages"}, std::size_t{0}, std::string{"text"}});
+    const auto words = by_hand(*base, {set_value(text_at(key_at(*base, briefing)), text_value(kNobody))});
+    const Target before = target(*words, "empire:nobody");
+    CHECK(before.where == Where::words);
+    CHECK(before.station == "map");
+
+    std::string other = base->plan().fingerprint;
+    other.back() = other.back() == '0' ? '1' : '0';
+    const auto galaxy = by_hand(
+        *base,
+        {set_value(node_at(*base, "map", {std::string{"galaxy"}, std::string{"fingerprint"}}), text_value(other))});
+    CHECK(target(*galaxy, "another galaxy").where == Where::galaxy);
+
+    const auto race =
+        by_hand(*base, {set_value(node_at(*base, "map", {std::string{"empires"}, std::size_t{1}, std::string{"race"}}),
+                                  number_value(base->plan().race))});
+    REQUIRE(stops(*race));
+    const Target who = race->target_of(race->points().front());
+    INFO(all_of(*race));
+    CHECK(who.where == Where::who);
+    CHECK(who.station == "map");
+
+    const auto no_goal = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}}), json("[]"))});
+    const Target goals = target(*no_goal, "Nobody can win this map");
+    CHECK(goals.where == Where::rule);
+    CHECK(goals.station == "map");
+}
+
+TEST_CASE("show me: goals, events and the name of a star", "[editor][showme]") {
+    const auto base = new_work();
+    // A goal about an opponent that is not there.
+    const std::size_t goals = base->plan().tasks.size();
+    const auto goal = by_hand(
+        *base, {insert_value(
+                   node_at(*base, "map", {std::string{"goals"}, goals}),
+                   json(R"({ "id": "gone", "need": "optional", "when": { "is": "eliminated", "who": "nobody" } })"))});
+    const Target gone = target(*goal, "nobody");
+    CHECK(gone.where == Where::rule);
+    REQUIRE(gone.at.size() >= 2);
+    CHECK(gone.at[0] == Step{std::string{"goals"}});
+    CHECK(gone.at[1] == Step{goals});
+
+    // The words of an event.
+    REQUIRE(base->change_rules("e", "map", [](const RuleEdit& e) { return e.add_event(EventCard::message); })
+                .fault.en.empty());
+    const Path text =
+        node_at(*base, "map",
+                {std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}, std::string{"text"}});
+    const auto message = by_hand(*base, {set_value(text_at(key_at(*base, text)), text_value(kNobody))});
+    const Target event = target(*message, "empire:nobody");
+    CHECK(event.where == Where::rule);
+    REQUIRE_FALSE(event.at.empty());
+    CHECK(event.at[0] == Step{std::string{"triggers"}});
+
+    // A star with a name that has no room is named in the goal that speaks of it.
+    Plan plan = base->plan();
+    plan.tasks.push_back(*new_task(Card::settle, plan, base->galaxy(), false));
+    plan.tasks.back().name = "Lantern";
+    REQUIRE(base->change("s", plan).empty());
+    const Path star = name_named(base->document(), base->plan().tasks.back().place, "map");
+    REQUIRE_FALSE(star.empty());
+    const auto two =
+        by_hand(*base, {set_value(main_at({std::string{"package"}, std::string{"languages"}}), json(R"(["en", "de"])")),
+                        set_value({std::string{"text/de.json"}}, json("{}")),
+                        set_value(text_at(key_at(*base, star), "de"), text_value("Ein viel zu langer Name"))});
+    const auto long_name = std::ranges::find_if(
+        two->points(), [](const Point& p) { return p.kind == Advice::Kind::stop && p.file == "text/de.json"; });
+    INFO(all_of(*two));
+    REQUIRE(long_name != two->points().end());
+    const Target named = two->target_of(*long_name);
+    CHECK(named.where == Where::rule);
+    CHECK(named.member == "place");
+    REQUIRE(named.at.size() >= 2);
+    CHECK(named.at[1] == Step{base->plan().tasks.size() - 1});
+}
+
+TEST_CASE("show me: what no page can change is named with its file and line", "[editor][showme]") {
+    const auto base = new_work();
+    const auto summary =
+        by_hand(*base, {insert_value(main_at({std::string{"package"}, std::string{"summary"}}), text_value("summary")),
+                        set_value(text_at("summary"), text_value(std::string(500, 'a')))});
+    REQUIRE(summary->points().size() == 1);
+    const Target about = summary->target_of(summary->points().front());
+    CHECK(about.where == Where::file);
+    CHECK(about.file == "text/en.json");
+    CHECK(about.line > 1);
+
+    // A map made by hand has no pages of the guide.
+    const Path briefing =
+        node_at(*base, "map", {std::string{"briefing"}, std::string{"pages"}, std::size_t{0}, std::string{"text"}});
+    const auto hand =
+        by_hand(*base, {set_value(node_at(*base, "map", {std::string{"game"}}), json(R"({ "random_events": false })")),
+                        set_value(text_at(key_at(*base, briefing)), text_value(kNobody))});
+    REQUIRE(hand->plan_of("map") == nullptr);
+    const Target words = target(*hand, "empire:nobody");
+    CHECK(words.where == Where::file);
+    CHECK(words.file == "text/en.json");
+    CHECK(words.station == "map");
+
+    const auto no_file = by_hand(
+        *base, {set_value(main_at({std::string{"package"}, std::string{"languages"}}), json(R"(["en", "de"])"))});
+    const Target language = target(*no_file, "at all");
+    CHECK(language.where == Where::file);
+    CHECK(language.file == "text/de.json");
+    CHECK_FALSE(stops(*no_file));
+}
+
+TEST_CASE("check list: texts of another language are one line with their number", "[editor][showme]") {
+    const auto base = new_work();
+    const std::string scene = added(*base, StationKind::scene, "map");
+    const std::vector<NamedText> texts = named_texts(base->document());
+    REQUIRE(texts.size() > 5);
+    JsonValue words = json("{}");
+    for (std::size_t i = 0; i + 1 < texts.size(); ++i) {
+        words.members.push_back({texts[i].key, text_value("Wort")});
+    }
+    const Path languages = main_at({std::string{"package"}, std::string{"languages"}});
+    const auto one = by_hand(
+        *base, {set_value(languages, json(R"(["en", "de"])")), set_value({std::string{"text/de.json"}}, words)});
+    REQUIRE(one->points().size() == 1);
+    CHECK(one->points().front().kind == Advice::Kind::look);
+    CHECK(one->points().front().text.en == "1 text has no German version.");
+    CHECK(one->points().front().text.de == "1 Text hat keine deutsche Fassung.");
+    CHECK(one->target_of(one->points().front()).where != Where::file);  // the first of them
+
+    // Another language, too: each has a line of its own.
+    const auto two = by_hand(
+        *base, {set_value(languages, json(R"(["en", "de", "pl"])")), set_value({std::string{"text/de.json"}}, words),
+                set_value({std::string{"text/pl.json"}}, json("{}"))});
+    REQUIRE(two->points().size() == 2);
+    CHECK(two->points()[1].text.en == std::format("{} texts have no version in the language \"pl\".", texts.size()));
+    CHECK_FALSE(stops(*two));
+}
+
+TEST_CASE("check list: missing translations and other mistakes hide nothing", "[editor][showme]") {
+    const auto base = new_work();
+    std::string last = "map";
+    for (int n = 0; n < 40; ++n) {
+        last = added(*base, StationKind::scene, last);
+    }
+    const Path languages = main_at({std::string{"package"}, std::string{"languages"}});
+    const Path text = node_at(*base, last, {std::string{"steps"}, std::size_t{0}, std::string{"text"}});
+    const auto work = by_hand(
+        *base, {set_value(languages, json(R"(["en", "de"])")), set_value({std::string{"text/de.json"}}, json("{}")),
+                set_value(text_at(key_at(*base, text)), text_value(kNobody))});
+    // More than fifty texts are not translated, and the reader tells the placeholder after them.
+    REQUIRE(named_texts(work->document()).size() > campaign::kMaxProblems);
+    CHECK(work->points().size() == 2);
+    CHECK(target(*work, "empire:nobody").station == last);
+    CHECK(work->untold() == 0);
+
+    // Two mistakes at one station are two lines: a way that is missing says nothing about the goals.
+    const auto both = by_hand(
+        *new_work(),
+        {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}), json("[]")),
+         insert_value(
+             main_at({std::string{"nodes"}, std::size_t{0}, std::string{"goals"}, std::size_t{0}}),
+             json(R"({ "id": "gone", "need": "optional", "when": { "is": "eliminated", "who": "nobody" } })"))});
+    INFO(all_of(*both));
+    CHECK(std::ranges::count(both->points(), Advice::Kind::stop, &Point::kind) == 2);
+    CHECK(target(*both, "a way or an ending is missing").where == Where::way);
+    CHECK(target(*both, "nobody").where == Where::rule);
+}
+
+TEST_CASE("check list: more than fifty mistakes say how many are left", "[editor][showme]") {
+    const auto base = new_work();
+    JsonValue events = json("[]");
+    constexpr std::size_t kWrong = 60;
+    for (std::size_t n = 0; n < kWrong; ++n) {
+        events.items.push_back(
+            json(std::format(R"({{ "id": "gone_{}", "when": {{ "is": "eliminated", "who": "nobody" }},
+            "then": [{{ "do": "end_map", "outcome": "won" }}] }})",
+                             n)));
+    }
+    const auto work = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"triggers"}}), events)});
+    const auto told = static_cast<std::size_t>(std::ranges::count(work->points(), Advice::Kind::stop, &Point::kind));
+    CHECK(told == campaign::kMaxProblems);
+    CHECK(work->untold() == kWrong - campaign::kMaxProblems);
+}

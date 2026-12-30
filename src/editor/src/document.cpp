@@ -4,6 +4,7 @@
 #include "openmoo2/editor/document.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <iterator>
 #include <map>
@@ -11,6 +12,7 @@
 #include <set>
 #include <utility>
 
+#include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/json_write.hpp"
@@ -304,10 +306,17 @@ PackageFiles Document::files() const {
     return out;
 }
 
-std::vector<Finding> Document::check() const {
+std::vector<Finding> Document::check(std::size_t* untold) const {
     const PackageFiles now = files();
+    // Everything is asked for: a language that has just been begun must not push the other warnings out of the list.
+    const campaign::EveryProblem every;
     const std::vector<Problem> problems = judge(now);
     std::vector<Finding> out;
+    std::array<std::size_t, 3> told{};  // mistakes, warnings, texts without a translation
+    std::size_t left_out = 0;
+    if (untold != nullptr) {
+        *untold = 0;
+    }
     if (problems.empty()) {
         return out;
     }
@@ -328,6 +337,11 @@ std::vector<Finding> Document::check() const {
     std::vector<Problem> again = judge(std::move(apart));
     const bool match = std::ranges::equal(problems, again, same_problem);
     for (std::size_t i = 0; i < problems.size(); ++i) {
+        const bool other_language = problems[i].fault == Fault::translation_missing;
+        if (++told[other_language ? 2 : problems[i].warning ? 1 : 0] > campaign::kMaxProblems) {
+            left_out += other_language ? std::size_t{0} : std::size_t{1};
+            continue;
+        }
         Finding found{.problem = problems[i]};
         const std::string& name = found.problem.file;
         if (found.problem.line != 0 && shown.contains(name)) {
@@ -337,6 +351,9 @@ std::vector<Finding> Document::check() const {
             found.at = {name};
         }
         out.push_back(std::move(found));
+    }
+    if (untold != nullptr) {
+        *untold = left_out;
     }
     return out;
 }

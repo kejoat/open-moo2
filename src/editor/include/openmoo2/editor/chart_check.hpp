@@ -36,6 +36,11 @@ struct Point {
     std::optional<Plan> plan{};
     Path at{};           // of a mistake in the goals and events: the part it is about, from the map on
     std::string task{};  // the goal the guide's advice is about
+    // Where it stands in campaign.json: of a text the member that names it (show_me.hpp makes a page of it) ...
+    Path where{};
+    // ... and what the reader names: the file, and its line when it is saved; "" = it comes from the editor itself.
+    std::string file{};
+    std::uint32_t line = 0;
 };
 
 // The galaxy of a plan if it was looked at already, else null.

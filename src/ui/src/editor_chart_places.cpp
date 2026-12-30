@@ -232,6 +232,7 @@ Places ChartScreen::places() const {
     constexpr std::int32_t kWide = 130, kNarrow = 96;
     out.repair = {work.x + work.w - kEdge - kWide, in_status, kWide, kButtonHeight};
     out.show_me = {out.repair.x - 14 - kNarrow, in_status, kNarrow, kButtonHeight};
+    out.list_all = {out.show_me.x - 14 - kListWidth, in_status, kListWidth, kButtonHeight};
     work.h -= status;
 
     const render::Rect side = narrow ? work : out.frame.side();
@@ -239,6 +240,9 @@ Places ChartScreen::places() const {
     const std::int32_t tab_width = narrow ? 112 : std::min((side.w - 2 * kEdge - 6 - 62) / 2, 100);
     for (std::int32_t i = 0; i < tabs; ++i) {
         out.tabs.push_back({side.x + kEdge + i * (tab_width + 6), side.y + 5, tab_width, kButtonHeight});
+    }
+    if (narrow) {  // the line at the bottom needs its room for the sentence
+        out.list_all = {out.tabs.back().x + tab_width + 14, side.y + 5, kListWidth, kButtonHeight};
     }
     out.saved = {side.x + (wide ? (side.w - kColumnGap) / 2 : side.w) - kEdge, side.y + 5};
 
@@ -471,6 +475,9 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
 }
 
 void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
+    if (!work().points().empty() && work().lamp() != editor::Work::Lamp::outside && !place_->chart.pick) {
+        out.push_back({.id = kListAll, .rect = at.list_all, .label = say(kListWord)});
+    }
     if (work().lamp() == editor::Work::Lamp::outside) {
         out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});
         out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
@@ -485,7 +492,7 @@ void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
         return;
     }
     if (const editor::Point* p = note_.empty() ? point() : nullptr) {
-        if (!p->station.empty()) {
+        if (!p->station.empty() || can_show(work(), work().target_of(*p))) {
             out.push_back({.id = kShowMe, .rect = at.show_me, .label = say({"Show me", "Zeigen"})});
         }
         if (p->repair != editor::Point::Repair::none) {

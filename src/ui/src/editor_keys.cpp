@@ -6,6 +6,7 @@
 #include <array>
 
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_check.hpp"
 #include "openmoo2/ui/editor_rules.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
 
@@ -32,7 +33,7 @@ constexpr std::array<KeyHelp, 12> kGuide{{
     {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr, "editor"},
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
-constexpr std::array<KeyHelp, 13> kConsole{{
+constexpr std::array<KeyHelp, 14> kConsole{{
     {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Page Down / Up", "Bild ab / auf", "Map, goals, words in turn", "Karte, Ziele, Text reihum", nullptr, "editor"},
@@ -45,12 +46,13 @@ constexpr std::array<KeyHelp, 13> kConsole{{
      "editor"},
     {"0 to 9", "0 bis 9", "In a goal: type its number", "In einem Ziel: die Zahl tippen", nullptr, "editor"},
     {"Del", "Entf", "In a goal: remove it", "In einem Ziel: es entfernen", nullptr, "editor"},
+    {"F7", "F7", "All that is wrong or missing", "Alles, was falsch ist oder fehlt", nullptr, "editor"},
     {"Ctrl + Z / Y", "Strg + Z / Y", "Undo / do it again", "Rückgängig / wieder tun", nullptr, "editor"},
     {"Ctrl and + / -", "Strg und + / -", "Everything larger / smaller", "Alles größer / kleiner", nullptr, "editor"},
     {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr, "editor"},
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
-constexpr std::array<KeyHelp, 14> kChart{{
+constexpr std::array<KeyHelp, 15> kChart{{
     {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Arrows, Enter", "Pfeile, Enter", "From station to station, open it", "Von Station zu Station, öffnen", nullptr,
@@ -62,13 +64,14 @@ constexpr std::array<KeyHelp, 14> kChart{{
      "editor"},
     {"Tab", "Tab", "To the next part, with Shift back", "Zum nächsten Teil, mit Umschalt zurück", nullptr, "editor"},
     {"F5", "F5", "Play it", "Spielen", nullptr, "editor"},
+    {"F7", "F7", "All that is wrong or missing", "Alles, was falsch ist oder fehlt", nullptr, "editor"},
     {"F8", "F8", "To the next thing that is missing", "Zum Nächsten, was noch fehlt", nullptr, "editor"},
     {"Ctrl + Z / Y", "Strg + Z / Y", "Undo / do it again", "Rückgängig / wieder tun", nullptr, "editor"},
     {"Ctrl and + / -", "Strg und + / -", "Everything larger / smaller", "Alles größer / kleiner", nullptr, "editor"},
     {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr, "editor"},
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
-constexpr std::array<KeyHelp, 20> kRules{{
+constexpr std::array<KeyHelp, 21> kRules{{
     {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
     {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
     {"Up / Down", "Auf / Ab", "In the list: the goals and events", "In der Liste: Ziele, Ereignisse", nullptr,
@@ -89,10 +92,25 @@ constexpr std::array<KeyHelp, 20> kRules{{
      nullptr, "editor"},
     {"Tab", "Tab", "To the next part, with Shift back", "Zum nächsten Teil, mit Umschalt zurück", nullptr, "editor"},
     {"F5", "F5", "Play it", "Spielen", nullptr, "editor"},
+    {"F7", "F7", "All that is wrong or missing", "Alles, was falsch ist oder fehlt", nullptr, "editor"},
     {"F8", "F8", "To the next thing that is missing", "Zum Nächsten, was noch fehlt", nullptr, "editor"},
     {"Ctrl + Z / Y", "Strg + Z / Y", "Undo / do it again", "Rückgängig / wieder tun", nullptr, "editor"},
     {"Ctrl and + / -", "Strg und + / -", "Everything larger / smaller", "Alles größer / kleiner", nullptr, "editor"},
     {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr, "editor"},
+    {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
+}};
+
+constexpr std::array<KeyHelp, 11> kCheck{{
+    {"F1", "F1", "This list", "Diese Liste", nullptr, "help"},
+    {"Right click", "Rechtsklick", "Explains almost everything", "Erklärt fast alles", nullptr, "editor"},
+    {"Up / Down", "Auf / Ab", "To the line above / below", "Zur Zeile darüber / darunter", nullptr, "editor"},
+    {"Page Down / Up", "Bild ab / auf", "Several lines at once", "Mehrere Zeilen auf einmal", nullptr, "editor"},
+    {"Home / End", "Pos1 / Ende", "To the first / last line", "Ganz nach oben / unten", nullptr, "editor"},
+    {"Enter", "Enter", "Shows where to change it", "Zeigt, wo sich das ändern lässt", nullptr, "editor"},
+    {"Tab", "Tab", "To the next part, with Shift back", "Zum nächsten Teil, mit Umschalt zurück", nullptr, "editor"},
+    {"F5", "F5", "Play it", "Spielen", nullptr, "editor"},
+    {"Ctrl + Z / Y", "Strg + Z / Y", "Undo / do it again", "Rückgängig / wieder tun", nullptr, "editor"},
+    {"Ctrl and + / -", "Strg und + / -", "Everything larger / smaller", "Alles größer / kleiner", nullptr, "editor"},
     {"Esc", "Esc", "Back", "Zurück", nullptr, "editor"},
 }};
 
@@ -106,6 +124,8 @@ std::span<const KeyHelp> editor_key_help(EditorKeys page) noexcept {
             return kConsole;
         case EditorKeys::chart:
             return kChart;
+        case EditorKeys::check:
+            return kCheck;
         case EditorKeys::rules:
             break;
     }
@@ -118,6 +138,9 @@ std::span<const KeyHelp> editor_keys_of(const Screen& screen) noexcept {
     }
     if (dynamic_cast<const MapRulesScreen*>(&screen) != nullptr) {
         return kRules;
+    }
+    if (dynamic_cast<const CheckScreen*>(&screen) != nullptr) {
+        return kCheck;
     }
     if (dynamic_cast<const EditorScreen*>(&screen) != nullptr) {  // the large page is the one with a wide canvas
         return editor_key_help(screen.wide() ? EditorKeys::console : EditorKeys::guide);
