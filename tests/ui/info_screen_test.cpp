@@ -492,16 +492,17 @@ TEST_CASE("information screen: with an income of 0 every maintenance bar has its
 
 // Thirteen curves that end on one spot: every sign has a spot of its own inside the graph (#2297).
 TEST_CASE("information screen: the signs of curves that end together do not cover each other", "[ui][info]") {
-    constexpr std::int32_t kTop = 140, kBottom = 390, kX = 588;
-    for (const std::int32_t y : {kBottom, kTop, 265}) {
-        CAPTURE(y);
-        const std::vector<render::Point> ends(13, render::Point{kX, y});
-        const std::vector<render::Point> signs = ui::history_sign_places(ends, kTop, kBottom);
+    // Four side by side, three where the page ends (#2514).
+    constexpr std::int32_t kTop = 140, kBottom = 390, kX = 400, kFarX = 596, kRight = 615;
+    for (const auto& [x, y] : {std::pair{kX, kBottom}, {kX, kTop}, {kX, 265}, {kFarX, kBottom}, {kFarX, 265}}) {
+        CAPTURE(x, y);
+        const std::vector<render::Point> ends(13, render::Point{x, y});
+        const std::vector<render::Point> signs = ui::history_sign_places(ends, kTop, kBottom, kRight);
         REQUIRE(signs.size() == 13);
         for (std::size_t a = 0; a < signs.size(); ++a) {
-            CHECK((signs[a].x >= kX && signs[a].x <= kX + 3 * ui::kSignBox));
+            CHECK((signs[a].x >= x && signs[a].x <= std::min(x + 3 * ui::kSignBox, kRight)));
             CHECK((signs[a].y >= kTop && signs[a].y <= kBottom));
-            CHECK(std::abs(signs[a].y - y) <= 3 * ui::kSignBox);
+            CHECK(std::abs(signs[a].y - y) <= 4 * ui::kSignBox);
             for (std::size_t b = a + 1; b < signs.size(); ++b) {
                 CHECK((std::abs(signs[a].x - signs[b].x) >= ui::kSignBox ||
                        std::abs(signs[a].y - signs[b].y) >= ui::kSignBox));
@@ -510,7 +511,7 @@ TEST_CASE("information screen: the signs of curves that end together do not cove
     }
     // Signs that cover nothing stay where they were: side by side in fours.
     const std::vector<render::Point> apart{{kX, 390}, {kX, 390}, {kX, 390}, {kX, 390}, {kX, 300}};
-    CHECK(ui::history_sign_places(apart, kTop, kBottom) ==
+    CHECK(ui::history_sign_places(apart, kTop, kBottom, kRight) ==
           std::vector<render::Point>{{kX, 390}, {kX + 9, 390}, {kX + 18, 390}, {kX + 27, 390}, {kX, 300}});
 }
 
@@ -569,17 +570,45 @@ TEST_CASE("information screen: thirteen curves at one spot show thirteen shapes"
         }
         return true;
     };
-    constexpr std::int32_t kEnd = 269, kAxis = 390;  // where four turns of value 0 end
+    // Four turns of value 0 end in column 268, with the shadow 269. Then come three empty dots, and the shape is seven
+    // wide (#2514).
+    constexpr std::int32_t kEnd = 269 + 3 + 4, kAxis = 390;
     ui::Surface all;
     ui::draw_info(all, *art, view, state);
     for (std::int32_t k = 0; k < 13; ++k) {
         CAPTURE(k);
         CHECK(shape_at(all, static_cast<std::size_t>(k), kEnd + k % 4 * ui::kSignBox, kAxis - k / 4 * ui::kSignBox));
     }
+    // The same three dots between a sign of the list and its name: the names begin in column 238, 77 columns apart.
+    for (std::int32_t k = 0; k < 13; ++k) {
+        CAPTURE(k);
+        CHECK(shape_at(all, static_cast<std::size_t>(k), 238 - 3 - 4 + k / 3 * 77, 71 + k % 3 * 19));
+    }
     state.lit = 11;
     ui::Surface lit;
     ui::draw_info(lit, *art, view, state);
     CHECK(shape_at(lit, 11, kEnd + 3 * ui::kSignBox, kAxis));
+    ui::set_access_look(before);
+}
+
+// A click and the light of the keyboard take a name with its own sign, not with that of the next column (#2514).
+TEST_CASE("information screen: the place of a name holds its own sign and no other", "[ui][info][mark]") {
+    const AccessSettings before = ui::access_look();
+    ui::set_access_look({.signs = true});
+    const auto art = hand_made_art();
+    art->fonts = std::make_shared<render::FontSet>();
+    sim::InfoView view = view_on(ui::InfoPage::history, 13);
+    view.graph_empires.resize(13);
+    const ui::InfoScreen screen(view, art);
+    const ui::MarkFields fields = screen.mark_fields();
+    const auto sign = [](std::int32_t k) { return render::Rect{228 + k / 3 * 77, 68 + k % 3 * 19, 7, 7}; };
+    for (std::int32_t k = 0; k < 13; ++k) {
+        CAPTURE(k);
+        const auto field = std::ranges::find_if(
+            fields.places, [&](const render::Rect& r) { return render::intersect(r, sign(k)) == sign(k); });
+        REQUIRE(field != fields.places.end());
+        CHECK(render::intersect(*field, sign(k + 3)).w <= 0);
+    }
     ui::set_access_look(before);
 }
 
