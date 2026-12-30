@@ -291,6 +291,8 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_replay fuzz/replay_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/replay-seeds)
         openmoo2_add_fuzzer(fuzz_order fuzz/order_fuzz.cpp LIBS openmoo2::sim SEEDS tests/fuzz/order-seeds)
         openmoo2_add_fuzzer(fuzz_campaign fuzz/campaign_fuzz.cpp LIBS openmoo2::campaign SEEDS tests/fuzz/campaign-seeds)
+        openmoo2_add_fuzzer(fuzz_campaign_file fuzz/campaign_file_fuzz.cpp LIBS openmoo2::campaign
+                            SEEDS tests/fuzz/campaign-file-seeds)
         openmoo2_add_fuzzer(fuzz_campaign_script fuzz/campaign_script_fuzz.cpp LIBS openmoo2::campaign openmoo2::content
                             openmoo2::save Catch2::Catch2 SEEDS tests/fuzz/campaign-script-seeds)
         target_compile_definitions(fuzz_campaign_script PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

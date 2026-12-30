@@ -52,6 +52,7 @@ struct Run {
     Choices choices{};                      // the answers at the start; none in a campaign that asks nothing
     std::vector<Decision> decisions{};      // at the forks behind the player, in their order
     Bag bag{};                              // what can come along into this map or a later one (bag.hpp)
+    std::string file_sha256{};  // of the one file the campaign was started from (#465); empty = from a folder
     friend bool operator==(const Run&, const Run&) = default;
 };
 

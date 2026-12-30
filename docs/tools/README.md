@@ -50,7 +50,9 @@ action and what may not be published.
 | `import detect`, `import run`, `import verify` | find your game, copy its data files for OpenMOO2, check them ([`import.md`](import.md)) |
 | `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
 | `picture windows FILE` | where the round windows of your own painting of a hall are ([`picture.md`](picture.md)) |
-| `campaign check FOLDER` | whether the game can play a campaign, and every mistake with file and line, in English or German ([`campaign.md`](campaign.md)) |
+| `campaign check FILE\|FOLDER` | whether the game can play a campaign, and every mistake with file and line, in English or German ([`campaign.md`](campaign.md)) |
+| `campaign info FILE\|FOLDER` | what a campaign is: title, authors, licence, languages, maps, files, check numbers ([`campaign.md`](campaign.md)) |
+| `campaign pack FOLDER FILE.omcampaign` | your campaign as the one file you give away ([`campaign.md`](campaign.md)) |
 | `campaign numbers` | which number is which race, technology, building in your copy of the game ([`campaign.md`](campaign.md)) |
 | `campaign stars SAVE` | which number is which star on a map ([`campaign.md`](campaign.md)) |
 | `campaign format FILE` | the files of a campaign you write by hand, tidily and with what the game finds wrong in it ([`campaign.md`](campaign.md)) |

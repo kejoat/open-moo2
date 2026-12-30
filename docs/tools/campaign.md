@@ -9,11 +9,12 @@ campaign editor, `src/editor`, #1498) and `campaign_numbers.cpp`.
 Says whether the game can play the campaign, and names every mistake and warning with file, line and station. It reads only (#1748).
 
 ```
-usage: openmoo2-tool [--json] campaign check FOLDER [--language en|de]
+usage: openmoo2-tool [--json] campaign check FILE|FOLDER [--language en|de]
 ```
 
 ```
 openmoo2-tool campaign check my-campaign                          # the folder, or its campaign.json
+openmoo2-tool campaign check my-campaign.omcampaign               # one file, as somebody gave it to you
 openmoo2-tool campaign check my-campaign --language de            # the sentences in German
 ```
 
@@ -26,8 +27,38 @@ openmoo2-tool campaign check my-campaign --language de            # the sentence
   20, 100 and the numbers of the script, those on a line with `turn` first (`turns_left_out` in the JSON and a sentence when some were left out); a battle also without its place or sides, and `goal_reached` once for each goal. A name the campaign does not have, and a fault that comes with every answer, are mistakes; one that comes only with some answers is a warning.
   A script that calculates very much is not tried on every map; the command says so.
 
-With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256`, `script` (`null`, or `bytes`, `events`, `trials`,
+With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256`, `file_sha256` (empty for a folder), `script` (`null`, or `bytes`, `events`, `trials`,
 `cut_short`, `turns_left_out` and `most_instructions`) and `warnings` (a list of `file`, `line`, `station`, `text`).
+
+## `campaign pack`
+
+Makes the one file you give away (#465). It ends in `.omcampaign`, and whoever gets it puts it into the folder `campaigns` as it is.
+
+```
+usage: openmoo2-tool [--json] campaign pack FOLDER FILE.omcampaign [--force] [--language en|de]
+```
+
+```
+openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
+```
+
+- **Only a campaign that can be played is packed.** With a mistake nothing is written, and you read the same sentences as from `campaign check`. Warnings are shown and do not stop it.
+- **Into the file go** `campaign.json`, `text/<language>.json`, `script/main.lua`, and `readme.txt` and `licence.txt` when you have them. What else lies in the folder stays out and is named.
+- **The same folder always gives the same file** with the same check number. The tool reads what it has made like a stranger's file before it writes it.
+- An existing file is replaced only with `--force`.
+
+A zip you make by hand works, too, when `campaign.json` lies at the top of it and not in a folder: change the ending to `.omcampaign` and check that file.
+
+## `campaign info`
+
+What a campaign is, of a folder or of one file: title, authors, licence, languages, how many maps, the size of the script, the files and the two check numbers. It reads only.
+
+```
+usage: openmoo2-tool [--json] campaign info FILE|FOLDER [--language en|de]
+```
+
+`file_sha256` is the SHA-256 of the file as it lies on the disk, the number the list of campaigns shows; any program that computes SHA-256 gives the same. `sha256` is that of the texts the game reads out
+of it. A folder has only the second one, for it may change at any time.
 
 ## `campaign numbers`
 

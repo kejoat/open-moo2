@@ -36,7 +36,8 @@ In short:
 | Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
 | What research may do: endless or not, a highest cost, locked technologies, `knows` and `lacks`, `allow` and `forbid` | built (#2502, S192) |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
-| A packed file, "play on", a new difficulty between maps, medals on a card, a best list | not there |
+| A campaign as one file: read, listed, started, `campaign pack` and `info`, its number in the run | built (first half of step 8, #465) |
+| Dropping a file on the window, official campaigns, a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
 **Found while reading, not written down before:**

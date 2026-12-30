@@ -83,6 +83,7 @@ static_assert(kRemakeTableNames.size() == kOriginalTables.size());
 // Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the player table with 13 empires,
 // the colony and ship tables in a game with more room.
 constexpr std::string_view kRunNumber = "again ";  // the line of campaign/run that stands in `AGIN`
+constexpr std::string_view kRunFile = "file ";     // and the one before it, in `FILE`
 
 std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     if (t.name == "star") {
@@ -605,14 +606,18 @@ private:
             }
             return campaign_lines(s, "the campaign's run", out_.campaign_run);
         }
-        if (tag == "AGIN") {
+        if (tag == "AGIN" || tag == "FILE") {  // one line of the run each; the file's stands before the number
+            const std::string_view key = tag == "AGIN" ? kRunNumber : kRunFile;
+            const std::string_view what =
+                tag == "AGIN" ? "the number of the campaign's run" : "the number of the campaign's file";
             std::vector<std::string> number;
-            if (auto e = campaign_lines(s, "the number of the campaign's run", number)) {
+            if (auto e = campaign_lines(s, what, number)) {
                 return e;
             }
-            const bool there = !out_.campaign_run.empty() && out_.campaign_run.back().starts_with(kRunNumber);
-            if (number.size() != 1 || !number.front().starts_with(kRunNumber) || out_.campaign_run.empty() || there) {
-                return err(RemakeErrorCode::bad_value, s.at, "the number of the campaign's run stands there wrongly");
+            const bool there = !out_.campaign_run.empty() && (out_.campaign_run.back().starts_with(key) ||
+                                                              out_.campaign_run.back().starts_with(kRunNumber));
+            if (number.size() != 1 || !number.front().starts_with(key) || out_.campaign_run.empty() || there) {
+                return err(RemakeErrorCode::bad_value, s.at, std::format("{} stands there wrongly", what));
             }
             out_.campaign_run.push_back(std::move(number.front()));
             return std::nullopt;
@@ -1764,16 +1769,19 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "RULE", text);
     }
-    // A run begun again has its number in a part of its own (#2103): a program from before that says that a newer one
-    // wrote the save. In `CAMP` it would call the save damaged.
-    std::vector<std::string> campaign_run = save.campaign_run, run_number;
-    if (campaign_run.size() > 1 && campaign_run.back().starts_with(kRunNumber)) {
-        run_number.push_back(std::move(campaign_run.back()));
-        campaign_run.pop_back();
+    // A run begun again has its number in a part of its own (#2103), and so has the number of the file its campaign was
+    // started from (#465): a program from before that says that a newer one wrote the save. In `CAMP` it would call the
+    // save damaged.
+    std::vector<std::string> campaign_run = save.campaign_run, run_number, run_file;
+    for (const auto& [key, own] : {std::pair{kRunNumber, &run_number}, std::pair{kRunFile, &run_file}}) {
+        if (campaign_run.size() > 1 && campaign_run.back().starts_with(key)) {
+            own->push_back(std::move(campaign_run.back()));
+            campaign_run.pop_back();
+        }
     }
     for (const auto& [tag, lines] :
-         {std::pair{"CAMP", &std::as_const(campaign_run)}, std::pair{"AGIN", &std::as_const(run_number)},
-          std::pair{"MISN", &save.campaign_map}}) {
+         {std::pair{"CAMP", &std::as_const(campaign_run)}, std::pair{"FILE", &std::as_const(run_file)},
+          std::pair{"AGIN", &std::as_const(run_number)}, std::pair{"MISN", &save.campaign_map}}) {
         std::string text;
         for (const std::string& line : *lines) {
             text += line;

@@ -245,7 +245,9 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     const auto word = [](bool yes) { return yes ? "yes" : "no"; };
     Bytes out{kRunMagic.begin(), kRunMagic.end()};
     append(out, kRunFormatMajor, 2);
-    append(out, kRunFormatMinor, 2);
+    const bool later = std::ranges::any_of(
+        file.entrances, [](const Entrance& e) { return !e.run.bag.empty() || !e.run.file_sha256.empty(); });
+    append(out, later ? kRunFormatMinor : 0U, 2);
     append_section(
         out, kMeta,
         text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\nplayed {}\ncurrent {}\n",
