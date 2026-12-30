@@ -592,11 +592,16 @@ TEST_CASE("network turn: a speech whose texts are missing does not go on as if t
 
 TEST_CASE("network turn: an answer that has arrived counts when the host's program stood still (#2455)", "[app][net]") {
     Ready r("openmoo2-net-asleep");
-    r.joins([](const app::TurnQuestion& q) { return std::optional{Asked::attack(q)}; });
+    bool answers = false;
+    r.joins(
+        [&answers](const app::TurnQuestion& q) { return answers ? std::optional{Asked::attack(q)} : std::nullopt; });
     app::NetHost& host = *r.net.host;
     const int turn = host.turn_begins();
     REQUIRE(host.takes(r.target()));
-    // He answers, and then this computer sleeps before it has looked at its lines.
+    r.net.steps(500);
+    REQUIRE(r.net.guests.at(1)->question() != nullptr);
+    // He answers, but this computer sleeps before it has looked at its lines again.
+    answers = true;
     for (int n = 0; n < 200; ++n) {
         r.net.step_of_guests();
     }
