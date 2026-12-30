@@ -180,6 +180,14 @@ Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::arc
     return shared;
 }
 
+bool DataFiles::is_open(std::string_view name) const {
+    return open_.contains(to_upper_ascii(name));
+}
+
+void DataFiles::let_go(std::string_view name) {
+    open_.erase(to_upper_ascii(name));
+}
+
 // Whether a second try of this archive may wait; notes the time.
 bool DataFiles::may_wait(const std::string& name) {
     const auto now = std::chrono::steady_clock::now();

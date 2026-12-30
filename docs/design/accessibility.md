@@ -89,7 +89,7 @@ The space battle, its boxes, the ground battle and the popup over a beaten colon
 | damage bars | how much is lost (grey instead of colour) | `signs`: the lost part is a thin line |
 | ground battle: headings of the two boxes | the empire | `signs`: its shape left of the heading |
 
-With `calm`: the current ship's blob on the radar no longer pulses (four white corners say which one it is), the ring
+With `calm`: the picture of a technology in the encyclopedia stands still (#2471), the current ship's blob on the radar no longer pulses (four white corners say which one it is), the ring
 round the selected ship and the missile warning stand still, the lights of the warning box before a battle are held.
 Explosions, beams, shields and reflecting fields (and in the ground battle the rifle beams and explosions, over a
 colony the bomb hits) are drawn at 55 percent over what lies under them: all of them are still there, and the damage

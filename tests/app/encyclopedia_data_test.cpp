@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <set>
 #include <string>
@@ -874,6 +875,10 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         screen.draw(surface);
         drawing += std::chrono::steady_clock::now() - start;
         CHECK(screen.turning_frame().has_value() == ((*book)->pages[i].turns > 0));
+        // Nothing of the picture stays in memory but the frames of the open page (review of #2471).
+        if (const int app = (*book)->pages[i].turns; app > 0) {
+            CHECK_FALSE(session.files->is_open(std::format("TANM_{:03}.LBX", app)));
+        }
     }
     CHECK(apps.size() > 190);
     // The same page again and again, as while its picture turns: nothing is laid out anew.
