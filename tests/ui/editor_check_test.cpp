@@ -222,7 +222,7 @@ TEST_CASE("editor, list of mistakes: opened from every large page, and back to i
             }
             REQUIRE(h.on_list());
             CHECK(h.list().rows().size() == 2);
-            CHECK(h.list().status().starts_with("2 mistakes stop the campaign."));
+            CHECK(h.list().status() == "2 mistakes stop the campaign. More may come up after that.");
             if (keys) {
                 h.fields.key(Key::escape);
             } else {
@@ -268,19 +268,27 @@ TEST_CASE("editor, list of mistakes: SHOW ME leads to the chart, to the right fi
             REQUIRE(
                 work.change_chart("p", [&](const editor::ChartEdit& e) { return e.add_page(scene); }).fault.en.empty());
         };
+        const auto option = [](std::size_t number, const char* member) {
+            return std::vector<Step>{std::string{"options"}, number, std::string{member}};
+        };
         {
             Hands h(
                 [&](editor::Work& work) {
                     story(work);
-                    return std::vector{
-                        editor::erase_value(
-                            node(work, choice, {std::string{"options"}, std::size_t{1}, std::string{"to"}})),
-                        words(work, node(work, choice, {std::string{"title"}}), ""),
-                        words(work, node(work, scene, {std::string{"steps"}, std::size_t{1}, std::string{"text"}}),
-                              kNobody)};
+                    return std::vector{editor::erase_value(node(work, choice, option(1, "to")))};
                 },
                 canvas);
             h.round("leads nowhere yet", [&] { CHECK(h.page<ChartScreen>().picking() == editor::WayRef{choice, 1}); });
+        }
+        {
+            Hands h(
+                [&](editor::Work& work) {
+                    story(work);
+                    const std::vector<Step> second{std::string{"steps"}, std::size_t{1}, std::string{"text"}};
+                    return std::vector{words(work, node(work, choice, {std::string{"title"}}), ""),
+                                       words(work, node(work, scene, second), kNobody)};
+                },
+                canvas);
             h.round("is empty", [&] {
                 CHECK(h.page<ChartScreen>().station() == choice);
                 CHECK(h.page<ChartScreen>().focus() == chart_spot::kStationTitle);
