@@ -4,3 +4,6 @@
 deadlock:libdbus-1.so
 # The library that gives sounds a place: how its own threads hand over memory cannot be seen from outside.
 race:libopenal.so
+# The library of network play (GameNetworkingSockets, #2489) takes two locks of its own in both orders. One of them it
+# only waits for a limited time, so it cannot stand still for ever. No code of ours uses this kind of lock.
+deadlock:std::recursive_timed_mutex
