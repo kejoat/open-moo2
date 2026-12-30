@@ -41,7 +41,9 @@ Runs without a window (`--headless`) have one thread and one picture for every t
 ## The pace
 
 `platform/even_pace.hpp`. A new picture goes out at once, and the monitor makes it wait for its turn. When none has come shortly before the turn, the last one is
-shown again: 3 ms before it, and only half a millisecond where there are 12 ms or more between two pictures, for a round of the game may need nearly all of them. Where nothing makes the program wait (`vsync = false`, or a system that does not do it, as for a covered window) the clock keeps the same pace; in front again the monitor is asked anew.
+shown again: 3 ms before it. Measured on 2026-12-30 at 5120x2160 while the game painted for 50 ms: from then until everything is drawn it takes 1.0 ms in the middle and 3.0 at most, for the
+system wakes a thread up to about 2 ms late. With half a millisecond three of four came too late, with 3 ms none of 1200. A round of the game of 14 to 16 ms at 60 Hz still has its new picture
+for each turn (59 to 60 a second, as with one thread). Where nothing makes the program wait (`vsync = false`, or a system that does not do it, as for a covered window) the clock keeps the same pace; in front again the monitor is asked anew.
 
 - **A still screen has the same pace as a moving one.** A change of the pace is what is seen. Showing the same picture again costs one textured rectangle; the game itself draws only after a tick or an input.
 - **A graphics card that cannot keep up** (a fifth of 240 pictures late) gets every second or third turn: slower, but even, and never below 48 pictures a second. That is chosen once and
