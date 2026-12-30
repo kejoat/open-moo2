@@ -372,7 +372,7 @@ void register_mod_commands(Tool& tool) {
               .usage = "",
               .examples = "  openmoo2-tool mod sounds\n"
                           "The names are those of the files in a mod; each may end in .flac or .ogg instead of .wav.\n"
-                          "docs/modding/sounds.md says what a file must be.\n",
+                          "What a file must be: https://github.com/kejoat/open-moo2/blob/main/docs/modding/sounds.md\n",
               .run = run_sounds});
 }
 

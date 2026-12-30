@@ -241,7 +241,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         } else if (a == "--order") {
             o.orders.emplace_back(value());
             if (result.error.empty() && o.orders.back().empty()) {
-                result.error = "--order needs a command, e.g. \"buy 0 2\" (docs/design/commands.md)";
+                result.error =
+                    "--order needs a command, e.g. \"buy 0 2\" "
+                    "(https://github.com/kejoat/open-moo2/blob/main/docs/design/commands.md)";
             }
         } else if (a == "--save-to") {
             o.save_to = std::string{value()};
@@ -657,7 +659,9 @@ std::string_view usage_text() noexcept {
            "                   warnings and errors only unless this or OPENMOO2_LOG is given\n"
            "  --log-file PATH  write the detailed log to this file (docs/logging.md)\n"
            "  --version        print the version and exit\n"
-           "  --help           print this text and exit\n";
+           "  --help           print this text and exit\n"
+           "\n"
+           "The files docs/... and original/... named here lie at https://github.com/kejoat/open-moo2\n";
 }
 
 }  // namespace openmoo2::app

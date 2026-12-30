@@ -20,6 +20,8 @@ Where your files are
            the folder "logs"; for a bug report see docs/logging.md on the project page.
   Windows: %APPDATA%\OpenMOO2 (data, saves)
   Linux:   ~/.local/share/OpenMOO2 (data, saves) and ~/.config/OpenMOO2 (openmoo2.ini, logs)
+  Beside the folder "saves" you can make these ones for files of your own (only in the Remake):
+           mods, campaigns, pictures (with pictures/pointers for mouse pointers) and own-sounds.
   Portable mode (a file portable.txt next to the program, on Linux next to the AppImage): the folder "userdata"
            beside it. In earlier versions the file did nothing beside an AppImage. If yours has been there already,
            copy the contents of the two Linux folders above into "userdata" to keep your saves and settings.
@@ -61,6 +63,8 @@ Wo die eigenen Dateien liegen
            Protokolle liegen daneben im Ordner "logs"; für Fehlerberichte siehe docs/logging.md auf der Projektseite.
   Windows: %APPDATA%\OpenMOO2 (data, saves)
   Linux:   ~/.local/share/OpenMOO2 (data, saves) und ~/.config/OpenMOO2 (openmoo2.ini, logs)
+  Neben dem Ordner "saves" kannst du diese Ordner für eigene Dateien anlegen (nur im Remake):
+           mods, campaigns, pictures (darin pointers für Mauszeiger) und own-sounds.
   Portabler Modus (eine Datei portable.txt neben dem Programm, unter Linux neben dem AppImage): der Ordner
            "userdata" daneben. In früheren Versionen bewirkte die Datei neben einem AppImage nichts. Lag sie bei dir
            schon dort, kopiere den Inhalt der beiden Linux-Ordner von oben nach "userdata"; dann bleiben deine

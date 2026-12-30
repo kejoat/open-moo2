@@ -1350,7 +1350,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #save_dir =
 
 [log]
-## What the program writes down for bug reports (docs/logging.md). The small log with starts, exits and errors
+## What the program writes down for bug reports
+## (https://github.com/kejoat/open-moo2/blob/main/docs/logging.md). The small log with starts, exits and errors
 ## is always kept, in the folder logs beside this file.
 
 ## Also write the detailed log, logs/openmoo2-detail.log: every step with its values. Switch it on before you
