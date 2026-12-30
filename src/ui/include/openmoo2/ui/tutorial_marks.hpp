@@ -54,6 +54,11 @@ struct TutorialMark {
     // clicked is often larger than what one sees.
     std::optional<render::Rect> words{};
     // The window the place lies in, when others stand beside it: the light goes no further.
+    // Where the frame stands when that is not close round `place`: the line it follows, round the whole cell of a list
+    // (#2613) or round several buttons (#2617). Such a mark has it in every look, as corners or as light.
+    std::optional<render::Rect> frame{};
+    // It stands in the frame of the mark beside it and has none of its own.
+    bool framed = false;
     std::optional<render::Rect> light_in{};
 };
 

@@ -48,8 +48,12 @@ render::Rect grown(const render::Rect& r, std::int32_t by) noexcept {
 
 // The middle of the frame of light (#2501): round what one sees. Beside words there is more room than above them, where
 // the next line begins; so the round corners do not cut the first and the last letter.
+constexpr std::int32_t kAway = 4;  // from a place to its frame
 render::Rect frame_line(const TutorialMark& mark) noexcept {
-    constexpr std::int32_t kAway = 4, kBeside = 7, kAbove = 3;
+    constexpr std::int32_t kBeside = 7, kAbove = 3;
+    if (mark.frame) {
+        return *mark.frame;
+    }
     if (mark.words) {
         const render::Rect& w = *mark.words;
         return {w.x - kBeside, w.y - kAbove, w.w + 2 * kBeside, w.h + 2 * kAbove};
@@ -328,7 +332,7 @@ private:
 // picture without the mark. It stays in the window of the place and moves inwards where that ends.
 void draw_light_frame(NativePainter& painter, const TutorialMark& mark, const render::Framebuffer8& before,
                       std::int32_t level) {
-    constexpr double kCorner = 9.0;
+    constexpr double kCorner = 9.0, kLineHalf = 2.0;
     const auto soft = static_cast<std::int32_t>(kRingSoft);
     const Surface& surface = painter.surface();
     const render::Rect window =
@@ -348,7 +352,9 @@ void draw_light_frame(NativePainter& painter, const TutorialMark& mark, const re
             std::abs(std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0) - corner);
         const std::int32_t part = light_part(off);
         const auto key = static_cast<std::uint8_t>(part);  // as in the ring
-        if (part == 0 || letters.near(p)) {
+        // A frame with a line of its own keeps clear of the words: there the corners of a table are no letters (#2613).
+        const bool line_itself = mark.frame && off < kLineHalf;
+        if (part == 0 || (!line_itself && letters.near(p))) {
             return {key, std::nullopt};
         }
         return {key, lit_up(painter.surface().palette()[now], part, level)};
@@ -398,7 +404,7 @@ render::Rect star_ring_area(const render::Rect& place) noexcept {
 }
 
 render::Rect mark_light_area(const TutorialMark& mark) noexcept {
-    if (!mark.light) {
+    if (!mark.light || mark.framed) {
         return {};
     }
     return mark.ring_in ? star_ring_area(mark.place) : grown(frame_line(mark), static_cast<std::int32_t>(kRingSoft));
@@ -493,3 +499,10 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
 }
 
 }  // namespace openmoo2::ui
+    if (mark.framed) {
+        return;
+    }
+    if (art != nullptr && mark.frame) {
+        draw_brackets_round(painter, *art, *mark.frame, level);
+        return;
+    }
