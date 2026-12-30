@@ -8,6 +8,7 @@ import json
 import re
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -54,6 +55,12 @@ class Table(unittest.TestCase):
     def test_every_skip_allowance_has_a_reason(self):
         for entry in self.table["allowed_skips"]:
             self.assertTrue(entry["test"] and entry["reason"], entry)
+
+    def test_what_runs_alone_has_a_reason(self):
+        alone = {r["id"]: r["alone"] for r in self.table["runs"] if "alone" in r}
+        self.assertIn("beside-run", alone)
+        for run, why in alone.items():
+            self.assertTrue(isinstance(why, str) and why.strip(), run)
 
     def test_every_excluded_variable_has_a_reason(self):
         for var, why in self.table["excluded"].items():
@@ -170,6 +177,81 @@ class Counts(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["timeout"], 7)
         self.assertIn("timeout after 7 s", result.problem)
         self.assertIn("place: report, secret: spies", result.problem)
+
+
+class Alone(unittest.TestCase):
+    """Runs that measure real time have the PC for themselves: after all others, one after the other."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def result(self, run, status="passed", detail="", said=""):
+        return S.RunResult(run["id"], tests=[S.TestResult("counts", status, detail, run["id"], said=said)])
+
+    def test_they_come_last_and_one_after_the_other(self):
+        runs = [{"id": "time-1", "alone": "why"}, {"id": "a"}, {"id": "b"}, {"id": "time-2", "alone": "why"}, {"id": "c"}, {"id": "d"}]
+        lock, both, working, seen = threading.Lock(), threading.Barrier(2), [], []
+
+        def one(run, *_):
+            with lock:
+                working.append(run["id"])
+                seen.append((run["id"], list(working)))
+            if run["id"] in ("a", "b"):
+                both.wait(30)  # these two work at the same time, else the test would say nothing
+            with lock:
+                working.remove(run["id"])
+            return self.result(run)
+        with mock.patch.object(S, "run_one", one):
+            results = S.run_all(runs, self.dir, self.dir, self.dir, self.dir, 9, 4)
+        self.assertEqual([r.run_id for r in results], [r["id"] for r in runs])
+        self.assertEqual(seen[-2:], [("time-1", ["time-1"]), ("time-2", ["time-2"])])
+        self.assertEqual(sorted(x[0] for x in seen[:-2]), ["a", "b", "c", "d"])
+        self.assertTrue(any(len(with_it) > 1 for _, with_it in seen[:-2]))
+
+    def suite(self, tries, alone=True):
+        """The whole command with one run whose tries end like this; exit code and what it said."""
+        left, scratches = list(tries), []
+
+        def one(run, exe, refs, game, scratch, timeout):
+            scratches.append(scratch)
+            return self.result(run, *left.pop(0))
+        table = {"runs": [{"id": "time", "tests": ["a*"], **({"alone": "why"} if alone else {})}], "excluded": {}, "allowed_skips": []}
+        out = io.StringIO()
+        with mock.patch.multiple(S, load_table=lambda: table, run_one=one, MAIN=self.dir, find_test_program=lambda d: d, load_counts=dict), \
+                contextlib.redirect_stdout(out):
+            code = S.main(["--build-dir", str(self.dir), "--refs", str(self.dir), "--game", str(self.dir)])
+        self.assertEqual(len(set(scratches)), len(scratches))  # the second try has a folder of its own
+        return code, out.getvalue(), len(left)
+
+    def test_a_red_one_runs_once_more_and_both_numbers_are_told(self):
+        red = ("failed", "CHECK( pictures > 400 )\n384 > 400", "384 pictures")
+        code, said, left = self.suite([red, ("passed", "", "481 pictures")])
+        self.assertEqual((code, left), (S.EXIT_OK, 0))
+        for words in ("RAN TWICE, alone: time", "first try: failed: counts; CHECK( pictures > 400 ) / 384 > 400; 384 pictures",
+                      "second try: passed: counts; 481 pictures", "failed 0", "result: OK"):
+            self.assertIn(words, said)
+        code, said, left = self.suite([red, ("failed", "390 > 400", "390 pictures"), ("passed",)])
+        self.assertEqual((code, left), (S.EXIT_FAIL, 1))  # not a third time
+        self.assertIn("384 pictures", said)
+        self.assertIn("second try: failed: counts; 390 > 400; 390 pictures", said)
+        self.assertIn("result: NOT OK", said)
+
+    def test_a_green_one_and_one_without_the_mark_run_once(self):
+        code, said, left = self.suite([("passed",), ("passed",)])
+        self.assertEqual((code, left), (S.EXIT_OK, 1))
+        self.assertNotIn("RAN TWICE", said)
+        code, said, left = self.suite([("failed", "a real fault"), ("passed",)], alone=False)
+        self.assertEqual((code, left), (S.EXIT_FAIL, 1))
+        self.assertNotIn("RAN TWICE", said)
+
+    def test_what_a_test_printed_is_kept(self):
+        report = self.dir / "r.xml"
+        report.write_text('<testsuites><testsuite tests="3"><testcase name="a"><system-out>\nrun: 391 pictures\nrun: 384 pictures\n</system-out>'
+                          '<failure>384 > 400</failure></testcase><testcase name="b"/></testsuite></testsuites>', encoding="utf-8")
+        tests, _ = S.parse_junit(report, "r")
+        self.assertEqual([t.said for t in tests], ["run: 391 pictures | run: 384 pictures", ""])
 
 
 class Recorded(unittest.TestCase):

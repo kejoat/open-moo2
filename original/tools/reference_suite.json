@@ -313,6 +313,7 @@
   },
   {
    "id": "turn-line",
+   "alone": "counts the signs of turns that take longer than half a second",
    "why": "the line and the waiting pointer of a long turn, also over a council in the player's own picture and after a pause that shows nothing (#2506)",
    "tests": [
     "turn line: *"
@@ -324,6 +325,7 @@
   },
   {
    "id": "turn-line-de",
+   "alone": "counts the signs of turns that take longer than half a second",
    "why": "the same with the German data",
    "tests": [
     "turn line: *"
@@ -335,6 +337,7 @@
   },
   {
    "id": "pointer-clock",
+   "alone": "on a busy PC a turn takes half a second and shows its sign with a clock of its own",
    "why": "the original's clock at the pointer while a game is read (#2477), and the pointers of the races (#2426, #2440), in the running program",
    "tests": [
     "the clock at the pointer: while a game is read*",
@@ -396,6 +399,7 @@
   },
   {
    "id": "beside-run",
+   "alone": "counts the pictures a window gets in a fixed time",
    "why": "the whole program beside its window: no flash at a turn, after a council in the player's own picture and when the window changes its size (#2408)",
    "tests": [
     "beside run: *"
