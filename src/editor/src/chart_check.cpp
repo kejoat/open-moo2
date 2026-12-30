@@ -179,6 +179,9 @@ bool told_before(const std::vector<Point>& points, const Chart& chart, const Fin
                                Fault::star_taken};
     // Asked for here: MSVC gives a lambda a copy of its own of the list, and the iterators of two lists do not compare.
     const bool same = std::ranges::find(kSame, f.problem.fault) != kSame.end();
+    // "There are 0 of them": the list of the ways itself.
+    const auto* last = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.back());
+    const bool empty_list = f.problem.fault == Fault::list_length && last != nullptr && *last == "links";
     const auto inside = [&](const Path& at) {
         return !at.empty() && f.at.size() >= at.size() && std::equal(at.begin(), at.end(), f.at.begin());
     };
@@ -190,7 +193,7 @@ bool told_before(const std::vector<Point>& points, const Chart& chart, const Fin
         }
         const ChartWay* way = p.way ? find_way(chart, *p.way) : nullptr;
         return same || (f.problem.fault == Fault::none && f.at.size() <= (begin ? std::size_t{2} : kNode)) ||
-               (way != nullptr && inside(way->at));
+               (way != nullptr && (inside(way->at) || (way->at.empty() && empty_list)));
     });
 }
 
@@ -354,7 +357,12 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         if (advice.kind == Advice::Kind::fine) {
             continue;
         }
-        Path where = in_list(document, chart, plan.map, "goals", advice.task);
+        // A goal; when the name of its star is what is wrong, the place with that name.
+        const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);
+        const bool unnamed = task != plan.tasks.end() && task->card == Card::settle &&
+                             !campaign::star_name_fault(trimmed(task->name)).empty();
+        Path where = unnamed ? in_list(document, chart, plan.map, "places", task->place)
+                             : in_list(document, chart, plan.map, "goals", advice.task);
         out.push_back({.kind = advice.kind,
                        .text = {on_map(advice.text.en), on_map(advice.text.de)},
                        .station = plan.map,

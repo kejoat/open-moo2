@@ -315,7 +315,8 @@ have no list: they are about one map and tell its worst mistake.
   same line. SHOW ME in the line at the bottom of the other pages does the same (it chose only the station before).
 - **What no page can change** (scenes, conditions on ways, a map made by hand, the description of the campaign) stands there with its file and line. The line is that of the saved file.
 - **Another language is one line,** with the number of texts it lacks: fifty sentences would hide everything else. It is never a duty. SHOW ME leads to the first of them.
-- **Nothing hides anything else:** a way that is missing no longer keeps other mistakes of its station out of the list. The reader tells at most fifty mistakes and fifty hints; how many more there are is said below the list.
+- **Nothing hides anything else:** a way that is missing no longer keeps other mistakes of its station out of the list. The reader tells at most fifty mistakes and fifty hints; how many more there are is said below the list. **It works in three stages,**
+  the file, the ways and names, the texts, and a later one begins when the one before is right: then the line says that more may come up.
 - **Keys:** the arrows walk through the list, Page Up and Page Down, Home and End, Enter = SHOW ME, F8 the next one, F5 plays, F1 lists the keys of the page. A double click on a line is SHOW ME, too.
 
 ## 4. Windows that were not drawn yet
