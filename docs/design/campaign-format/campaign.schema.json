@@ -738,7 +738,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "max_cost": { "$ref": "#/$defs/number", "description": "Only those whose research costs at most so many points; left out: all." }
+            "max_cost": { "$ref": "#/$defs/number", "description": "Only those whose research costs at most so many points; left out: all." },
+            "progress": { "enum": ["kept", "reset"], "default": "kept", "description": "kept: finished fields of research are finished here, too, within max_cost. reset: the technologies come, the research begins as in a new game." }
           }
         },
         "leaders": {

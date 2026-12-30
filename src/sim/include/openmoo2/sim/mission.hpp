@@ -127,6 +127,9 @@ enum class CampaignOrderKind : std::uint8_t {
     // Leader `number` comes along from the map before with the experience `amount` (#2488): he serves `who`, and where
     // this map would have offered him nobody is any more. Refused when he serves somebody here or finds no place.
     bring_leader,
+    // Field `number` of the research, finished on the map before, is finished here for `who`, too, and the next one
+    // opens; a repeatable field has `amount` levels (#2488). Only a field that is open now.
+    bring_field,
 };
 
 struct CampaignOrder {

@@ -155,6 +155,12 @@ campaign::Bag made_up_bag(const campaign::Campaign& c, std::span<const std::uint
     for (int t = 1 + draw() % 8; t < sim::kResearchApps; t += 1 + draw()) {
         out.technologies.push_back(t);
     }
+    for (int f = 1 + draw() % 8; f < sim::kUnreachableField; f += 1 + draw()) {
+        out.fields.push_back(f);
+    }
+    for (int f = sim::kFirstRepeatField + draw() % 8; f < sim::kResearchFields; f += 1 + draw()) {
+        out.levels.push_back({.field = f, .count = 1 + draw() % 255});
+    }
     for (int l = draw() % 8; l < sim::kLeaderSlotCount; l += 1 + draw()) {
         out.leaders.push_back({.number = l, .experience = 100 * draw()});
     }

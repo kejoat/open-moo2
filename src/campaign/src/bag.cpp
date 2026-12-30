@@ -21,15 +21,34 @@ using sim::CampaignOrder;
 using sim::CampaignOrderKind;
 
 // Offsets in the records (docs/re/formats/save.md).
-constexpr int kTreasury = 0x32, kTechState = 0x117, kKnown = 3;
+constexpr int kTreasury = 0x32, kFieldState = 0xC4, kTechState = 0x117, kFieldLevels = 0x1D1, kKnown = 3, kFinished = 3,
+              kOpen = 2;
 constexpr int kLeaderExperience = 0x24, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
 constexpr int kLastServing = 3, kDead = 0xFE;  // states of a leader
 
 constexpr int kHighestExperience = 30'000;  // the original's limit
+constexpr int kMostLevels = 255;            // one byte
 constexpr std::int64_t kNoLimit = std::numeric_limits<std::int64_t>::max();
 
 bool knows(const sim::TurnState& game, int empire, int technology) {
     return game.players.u8(empire, kTechState + technology) == kKnown;
+}
+
+std::vector<int> known_technologies(const sim::TurnState& game, int empire) {
+    std::vector<int> out;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        if (knows(game, empire, t)) {
+            out.push_back(t);
+        }
+    }
+    return out;
+}
+
+// Puts more numbers into an ascending list, each once.
+void join(std::vector<int>& list, const std::vector<int>& more) {
+    list.insert(list.end(), more.begin(), more.end());
+    std::ranges::sort(list);
+    list.erase(std::ranges::unique(list).begin(), list.end());
 }
 
 // A whole number and nothing behind it.
@@ -46,20 +65,51 @@ std::string_view cut(std::string_view& text, char sign) {
     return out;
 }
 
-// "3,17,40": ascending, so each stands there once.
-bool read_technologies(std::string_view text, std::vector<int>& out) {
+// "3,17,40": ascending, so each stands there once; below `end`.
+bool read_numbers(std::string_view text, int end, std::vector<int>& out) {
     if (!out.empty() || text.empty() || text.back() == ',') {
         return false;
     }
     while (!text.empty()) {
         std::int64_t number = 0;
         const std::int64_t low = out.empty() ? 1 : std::int64_t{out.back()} + 1;
-        if (!read_number(cut(text, ','), low, sim::kResearchApps - 1, number)) {
+        if (!read_number(cut(text, ','), low, end - 1, number)) {
             return false;
         }
         out.push_back(static_cast<int>(number));
     }
     return true;
+}
+
+// The finished fields, branch by branch: the first one that does not come along is where research goes on.
+// `finish(field, levels)` gives the order and says whether it was carried out.
+template <class Finish>
+void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules& rules, const Bag& bag,
+                  std::int64_t limit, bool progress, const Finish& finish) {
+    const auto state = [&](int field) { return game.players.u8(who, kFieldState + field); };
+    for (const int start : rules.column_chain_start) {
+        int field = start;
+        for (int steps = 0; steps < sim::kResearchFields && field > 0 && field < sim::kResearchFields; ++steps) {
+            if (field >= sim::kFirstRepeatField) {
+                const auto had = std::ranges::find(bag.levels, field, &BagLevels::field);
+                int count = progress && had != bag.levels.end() && state(field) == kOpen ? had->count : 0;
+                while (count > 0 && rules.cost_of(field, count - 1) > limit) {
+                    --count;
+                }
+                if (count > game.players.u8(who, kFieldLevels + field)) {
+                    (void)finish(field, count);
+                }
+                break;
+            }
+            // Those that give everything are finished as soon as their technologies come, whatever the author says.
+            const bool wanted = std::ranges::binary_search(bag.fields, field) && rules.cost_of(field) <= limit &&
+                                (progress || sim::field_gives_all(field));
+            if (state(field) != kFinished && (!wanted || !finish(field, 0))) {
+                break;
+            }
+            field = rules.field_next[static_cast<std::size_t>(field)];
+        }
+    }
 }
 
 }  // namespace
@@ -99,7 +149,7 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         }
     }
     if (bring.technologies) {
-        // In the order in which they would be researched, so that a field of which nothing is left opens the next one.
+        const std::vector<int> before = known_technologies(game, who);
         std::vector<std::tuple<std::int64_t, int>> wanted;
         const std::int64_t limit = bring.technologies->max_cost ? bring.technologies->max_cost->at(level) : kNoLimit;
         for (const int t : bag.technologies) {
@@ -110,13 +160,31 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
                 wanted.emplace_back(cost, t);
             }
         }
+        // The fields first, so that a technology of a field that is still open finds it open.
+        const bool progress = bring.technologies->progress;
+        bring_fields(game, who, rules.research, bag, limit, progress, [&](int field, int levels) {
+            const bool done = order(CampaignOrderKind::bring_field, field, levels);
+            if (done && progress && levels > 0) {
+                along.levels.push_back({.field = field, .count = levels});
+            } else if (done && progress) {
+                along.fields.push_back(field);
+            }
+            return done;
+        });
+        std::ranges::sort(along.fields);
+        std::ranges::sort(along.levels, {}, &BagLevels::field);
+        // In the order in which they would be researched: a field of which nothing is left opens the next one.
         std::ranges::sort(wanted);
         for (const auto& [cost, t] : wanted) {
-            if (!knows(game, who, t) && order(CampaignOrderKind::give_technology, t, 0)) {
+            if (!knows(game, who, t)) {
+                (void)order(CampaignOrderKind::give_technology, t, 0);
+            }
+        }
+        for (const int t : bag.technologies) {
+            if (knows(game, who, t) && !std::ranges::binary_search(before, t)) {
                 along.technologies.push_back(t);
             }
         }
-        std::ranges::sort(along.technologies);
     }
     if (bring.leaders) {
         std::vector<BagLeader> wanted = bag.leaders;
@@ -130,9 +198,10 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         }
         std::ranges::sort(along.leaders, {}, &BagLeader::number);
     }
-    OPENMOO2_LOG_INFO("campaign", "along come {} BC, {} technologies, {} leaders; in the bag were {}, {} and {}",
-                      along.money, along.technologies.size(), along.leaders.size(), bag.money, bag.technologies.size(),
-                      bag.leaders.size());
+    OPENMOO2_LOG_INFO("campaign",
+                      "along come {} BC, {} technologies, {} fields, {} leaders; in the bag were {}, {}, {} and {}",
+                      along.money, along.technologies.size(), along.fields.size(), along.leaders.size(), bag.money,
+                      bag.technologies.size(), bag.fields.size(), bag.leaders.size());
     return along;
 }
 
@@ -145,13 +214,22 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
     out.money = std::clamp<std::int64_t>(
         std::max<std::int64_t>(bag.money - along.money, 0) + std::max<std::int64_t>(treasury, 0), 0,
         sim::kMissionMoneyMax);
-    for (int t = 1; t < sim::kResearchApps; ++t) {
-        if (knows(game, empire, t)) {
-            out.technologies.push_back(t);
+    join(out.technologies, known_technologies(game, empire));
+    std::vector<int> finished;
+    for (int field = 1; field < sim::kUnreachableField; ++field) {
+        if (game.players.u8(empire, kFieldState + field) == kFinished) {
+            finished.push_back(field);
         }
     }
-    std::ranges::sort(out.technologies);
-    out.technologies.erase(std::ranges::unique(out.technologies).begin(), out.technologies.end());
+    join(out.fields, finished);
+    out.levels.clear();
+    for (int field = sim::kFirstRepeatField; field < sim::kResearchFields; ++field) {
+        const auto had = std::ranges::find(bag.levels, field, &BagLevels::field);
+        const int now = game.players.u8(empire, kFieldLevels + field);
+        if (const int most = std::max(now, had == bag.levels.end() ? 0 : had->count); most > 0) {
+            out.levels.push_back({.field = field, .count = most});
+        }
+    }
     const auto drop = [&out](int number) {
         std::erase_if(out.leaders, [number](const BagLeader& l) { return l.number == number; });
     };
@@ -180,12 +258,19 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
     if (bag.money != 0) {
         out.push_back(std::format("{} money {}", word, bag.money));
     }
-    if (!bag.technologies.empty()) {
-        std::string line = std::format("{} technologies ", word);
-        for (const int t : bag.technologies) {
-            line += std::format("{}{}", line.ends_with(' ') ? "" : ",", t);
+    const auto list = [&](std::string_view what, const std::vector<int>& numbers) {
+        std::string line = std::format("{} {} ", word, what);
+        for (const int n : numbers) {
+            line += std::format("{}{}", line.ends_with(' ') ? "" : ",", n);
         }
-        out.push_back(std::move(line));
+        if (!numbers.empty()) {
+            out.push_back(std::move(line));
+        }
+    };
+    list("technologies", bag.technologies);
+    list("fields", bag.fields);
+    for (const BagLevels& l : bag.levels) {
+        out.push_back(std::format("{} levels {} {}", word, l.field, l.count));
     }
     for (const BagLeader& l : bag.leaders) {
         out.push_back(std::format("{} leader {} {}", word, l.number, l.experience));
@@ -200,7 +285,21 @@ bool read_bag_line(std::string_view line, Bag& bag) {
         return bag.money == 0 && read_number(line, 1, sim::kMissionMoneyMax, bag.money);
     }
     if (what == "technologies") {
-        return read_technologies(line, bag.technologies);
+        return read_numbers(line, sim::kResearchApps, bag.technologies);
+    }
+    if (what == "fields") {
+        return read_numbers(line, sim::kUnreachableField, bag.fields);
+    }
+    if (what == "levels") {
+        const std::int64_t low =
+            bag.levels.empty() ? sim::kFirstRepeatField : std::int64_t{bag.levels.back().field} + 1;
+        std::int64_t field = 0, count = 0;
+        if (!read_number(cut(line, ' '), low, sim::kResearchFields - 1, field) ||
+            !read_number(line, 1, kMostLevels, count)) {
+            return false;
+        }
+        bag.levels.push_back({.field = static_cast<int>(field), .count = static_cast<int>(count)});
+        return true;
     }
     if (what != "leader") {
         return false;
