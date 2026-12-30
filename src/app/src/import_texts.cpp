@@ -839,6 +839,11 @@ std::string describe_failure(const FlowSnapshot& s, Language l) {
     if (s.earlier_whole) {
         out += de(l) ? "\nDas früher importierte Spiel ist unverändert und läuft weiter."
                      : "\nThe game imported earlier is unchanged and still works.";
+    } else if (s.earlier_mixed) {
+        out += de(l) ? "\nDas früher importierte Spiel ist gerade nicht vollständig: Ein anderes Programm hält Dateien "
+                       "davon fest. Starte das Programm neu, dann legt es sie zurück."
+                     : "\nThe game imported earlier is not complete at the moment: another program holds some of its "
+                       "files. Start the program again, it then puts them back.";
     }
     out += de(l) ? "\nDeine Kopie wurde nicht verändert. Was schon kopiert ist, bleibt; ein neuer Import macht dort "
                    "weiter. Prüfe den freien Platz und ob die Kopie vollständig ist, oder wähle eine andere."

@@ -61,6 +61,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   through the start options.
 - **All or nothing over an earlier import** (#584): new files wait in `import-new`; `exchange_data` moves them when all
   are checked, `finish_staged_import` (called at the start of the program) ends an exchange that was broken off.
+  When an exchange fails, the old files go back, with patience for whoever holds them. Those that cannot (#2544) leave the mark of an unfinished import beside the
+  list: the page says that the earlier game is not complete, and the next start puts them back (`put_back`) and takes the mark away once all is as the list says.
 - **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
   archive (a few KB per file) and compares the table's last offset with the real size, for a film the length that its
   header and its table of frames give (#1308): cut off, truncated table, not an archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`

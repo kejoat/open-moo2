@@ -125,8 +125,8 @@ fs::path with_part(fs::path target) {
 }
 
 // Renames; a file that another program holds for a moment (a virus scanner) gets some more tries.
-void move_file(const fs::path& from, const fs::path& to) {
-    const auto until = std::chrono::steady_clock::now() + kPatience;
+void move_file(const fs::path& from, const fs::path& to,
+               std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + kPatience) {
     std::error_code ec;
     do {
         ec.clear();
@@ -619,6 +619,21 @@ std::set<std::string> listed_files(const Manifest& m) {
     return out;
 }
 
+// Some files of the earlier import are not back in their places: until they are, its list must not count (data_state).
+void mark_as_mixed(const fs::path& dir) {
+    OPENMOO2_LOG_WARN("content", "the data in {} are a mixture of two imports", log::path_str(dir));
+    try {
+        write_atomically(
+            dir / std::string(kUnfinishedName),
+            "Some files of the game imported here could not be put back after an import that failed, because "
+            "another program held them. The next start puts them back and removes this file, or import again.\n");
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_WARN("content", "no mark, so the list goes: {}", log::untrusted(e.what()));
+        std::error_code ec;
+        fs::remove(dir / std::string(kManifestName), ec);
+    }
+}
+
 // Exchanges the data: the staged files (complete and checked: their manifest is there) take the places of the old ones,
 // files the new import does not have go, the new manifest last. Anything that fails puts the old import back. Works
 // also when an earlier exchange stopped in the middle. Returns how many old files went without a new one.
@@ -661,16 +676,34 @@ std::size_t exchange_data(const fs::path& dir) {
     } catch (const std::exception& e) {
         OPENMOO2_LOG_WARN("content", "the new data could not take its place, the old one goes back: {}",
                           log::untrusted(e.what()));
+        // Whoever held one file may hold others, so the way back is patient, too: once for all files (#2544).
+        const auto until = std::chrono::steady_clock::now() + 5 * kPatience;
+        const auto back = [until](const fs::path& from, const fs::path& to) {
+            try {
+                move_file(from, to, until);
+            } catch (const ImportError& fault) {
+                OPENMOO2_LOG_WARN("content", "a file did not go back: {}", log::untrusted(fault.what()));
+            }
+        };
+        const auto is_new = [&before](const std::string& name) { return !before.contains(name); };
         for (const std::string& name : now) {
             const bool replaced = fs::is_regular_file(old / name, ec);
-            if (!fs::exists(stage / name, ec) && (replaced || (before_known && !before.contains(name)))) {
-                fs::rename(dir / name, stage / name, ec);
+            if (!fs::exists(stage / name, ec) && (replaced || (before_known && is_new(name)))) {
+                back(dir / name, stage / name);
             }
         }
         for (const std::string& name : before) {
             if (fs::is_regular_file(old / name, ec)) {
-                fs::rename(old / name, dir / name, ec);
+                back(old / name, dir / name);
             }
+        }
+        const bool mixed = before_known &&
+                           (std::ranges::any_of(before, [&](const auto& name) { return fs::exists(old / name, ec); }) ||
+                            std::ranges::any_of(now, [&](const auto& name) {
+                                return is_new(name) && fs::exists(dir / name, ec) && !fs::exists(stage / name, ec);
+                            }));
+        if (mixed) {
+            mark_as_mixed(dir);
         }
         fs::remove(stage / manifest, ec);  // a new import goes on with the staged files, nothing does it by itself
         fs::remove(old, ec);               // only when it is empty: nothing of the old import is lost
@@ -708,12 +741,49 @@ void drop_replaced(const fs::path& dir) {
     fs::remove(old, ec);  // only when it is empty
 }
 
+// Files of the import in `dir` that a failed exchange could not put back (#2544): those that its list wants go to their
+// places now. When everything is as the list says, the mark goes, too.
+void put_back(const fs::path& dir) {
+    const fs::path old = dir / std::string(kReplacedFolder);
+    std::error_code ec;
+    if (!fs::is_directory(old, ec)) {
+        return;
+    }
+    try {
+        const Manifest list = read_manifest(dir);
+        const std::set<std::string> names = listed_files(list);
+        for (const ManifestFile& f : list.files) {
+            if (names.contains(f.name) && fs::is_regular_file(old / f.name, ec) &&
+                !file_is(dir / f.name, f.size, f.sha256) && file_is(old / f.name, f.size, f.sha256)) {
+                move_file(old / f.name, dir / f.name);
+                OPENMOO2_LOG_INFO("content", "{} of the earlier import is back in its place", f.name);
+            }
+        }
+        const fs::path mark = dir / std::string(kUnfinishedName);
+        if (!fs::exists(mark, ec)) {
+            return;
+        }
+        bool whole = std::ranges::all_of(
+            list.files, [&](const ManifestFile& f) { return file_is(dir / f.name, f.size, f.sha256); });
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string name = to_upper_ascii(to_utf8(it->path().filename()));
+            whole = whole && (!name.ends_with(".LBX") || names.contains(name));  // one of the other import
+        }
+        if (whole && !ec) {
+            fs::remove(mark, ec);
+        }
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_WARN("content", "the earlier import is not whole yet: {}", log::untrusted(e.what()));
+    }
+}
+
 }  // namespace
 
 bool finish_staged_import(const fs::path& data_dir) {
     std::error_code ec;
     const fs::path stage = data_dir / std::string(kStagedFolder);
     if (!fs::is_regular_file(stage / std::string(kManifestName), ec)) {
+        put_back(data_dir);
         drop_replaced(data_dir);
         return false;
     }

@@ -104,6 +104,7 @@ struct FlowSnapshot {
     std::vector<EntryRepair> repair{};              // per entry (a snapshot fills it)
     std::vector<EntryUpgrade> upgrade{};            // per entry (a snapshot fills it)
     bool earlier_whole = false;                     // stopped or failed: the game imported earlier is still complete
+    bool earlier_mixed = false;                     // likewise: some of its files could not be put back yet
     std::optional<content::ImportResult> result{};  // phase done
     ImportedLanguages languages{};                  // phase done
     std::string classic_warning{};     // phase done: the one-time text about 1.30 English texts, else empty

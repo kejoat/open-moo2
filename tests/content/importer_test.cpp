@@ -310,6 +310,70 @@ TEST_CASE("import: a new file that another program holds for a moment does not e
     CHECK(c::verify_data(data).passed());
     CHECK_FALSE(fs::exists(data / (std::string(c::kManifestName) + ".part")));
 }
+
+// Another copy over an earlier import: the second new file cannot take its place, and the first one, which has, is held
+// as well (#2544).
+TEST_CASE("import: an exchange that fails puts the earlier files back, or the next start does", "[content][import]") {
+    const fs::path root = scratch("imp-way-back");
+    c::EditionTable table = fake_table();
+    const auto variant = [&](int v) {
+        make_game(root / "src", v);
+        write_file(root / "src" / "MAINMENU.LBX", dummy("MAINMENU.LBX", v));
+    };
+    table.files.push_back(
+        {"MAINMENU.LBX", dummy("MAINMENU.LBX", 1).size(), openmoo2::sha256_hex(dummy("MAINMENU.LBX", 1)), 2U});
+    const fs::path data = root / "data";
+    const auto holds = [&](const std::string& name, int v) { return read_file(data / name) == dummy(name, v); };
+    variant(0);
+    c::ImportOptions opt;
+    opt.source = root / "src";
+    opt.data_dir = data;
+    opt.allow_unknown = true;
+    (void)c::import_data(opt, table);
+    variant(1);
+    const bool lets_go = GENERATE(true, false);
+    CAPTURE(lets_go);
+    std::optional<ScannedFile> second;
+    std::optional<ScannedFile> first;
+    opt.progress = [&](std::string_view stage, std::size_t done, std::size_t total) {
+        if (stage == "copy" && done == total) {
+            second.emplace(data / c::kStagedFolder / "MAINMENU.LBX");
+        }
+    };
+    int waits = 0;
+    {
+        const openmoo2::InsteadOfWaiting instead([&] {
+            if (++waits == 1) {
+                first.emplace(data / "FONTS.LBX");  // it has its place already
+                return false;                       // the patience with the second one is over
+            }
+            return lets_go && first->let_go();
+        });
+        CHECK_THROWS_AS(c::import_data(opt, table), c::ImportError);
+    }
+    CHECK(waits >= 2);  // the way back waits, too
+    second.reset();
+    first.reset();
+    CHECK(fs::exists(data / c::kManifestName));
+    if (lets_go) {
+        CHECK(holds("FONTS.LBX", 0));
+        CHECK(c::data_state(data) != c::DataState::unfinished);
+    } else {
+        CHECK(holds("FONTS.LBX", 1));  // the mixture
+        CHECK(c::data_state(data) == c::DataState::unfinished);
+        CHECK_FALSE(c::finish_staged_import(data));  // the next start
+        CHECK(holds("FONTS.LBX", 0));
+        CHECK(c::data_state(data) != c::DataState::unfinished);
+    }
+    CHECK(holds("MAINMENU.LBX", 0));
+    CHECK(c::verify_data(data).passed());
+    CHECK_FALSE(fs::exists(data / c::kUnfinishedName));
+    CHECK_FALSE(fs::exists(data / c::kReplacedFolder));
+    opt.progress = {};
+    (void)c::import_data(opt, table);  // and a new import goes through
+    CHECK(holds("FONTS.LBX", 1));
+    CHECK(holds("MAINMENU.LBX", 1));
+}
 #endif
 
 TEST_CASE("detect: exact, close, incomplete, unknown", "[content][import]") {
