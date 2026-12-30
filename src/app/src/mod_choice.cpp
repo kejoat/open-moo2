@@ -16,6 +16,7 @@
 
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -51,6 +52,10 @@ bool is_german(const Session& session) {
 }
 std::string_view language_of(const Session& session) {
     return is_german(session) ? "de" : "en";
+}
+// The language of the names of the game, which may be another one than that of the program.
+std::string_view names_code(const Session& session) {
+    return data_language_word(names_language(session)).code;
 }
 
 // Whether a file is called NAME.ommod. Small and capital letters are the same: other systems write .OMMOD.
@@ -456,7 +461,8 @@ void put_in_order(ModShelf& shelf, const std::vector<ModWish>& wishes) {
 }
 
 // Which of the switched-on ones count, and what they make of the rules.
-void settle(ModShelf& shelf, const RulesOfGame& rules) {
+void settle(ModShelf& shelf, const Session& session) {
+    const RulesOfGame& rules = session.rules;
     shelf.order.clear();
     shelf.contests.clear();
     shelf.fault = {};
@@ -501,7 +507,7 @@ void settle(ModShelf& shelf, const RulesOfGame& rules) {
     // The same for a thing that two of them name.
     std::map<std::string, std::vector<std::size_t>> named;
     for (const std::size_t m : order.order) {
-        for (std::string& thing : wish[m]->named_things()) {
+        for (std::string& thing : wish[m]->named_things(names_code(session))) {
             named[std::move(thing)].push_back(m);
         }
     }
@@ -606,9 +612,9 @@ std::string sounds_text(const mods::Mod& mod, bool german) {
     return out.empty() ? out : std::format("{} {}.", german ? "Ersetzt" : "Replaces", out);
 }
 
-// "Gives 3 things of the game a name of its own."; empty = none.
-std::string names_text(const mods::Mod& mod, bool german) {
-    const std::size_t things = mod.named_things().size();
+// "Gives 3 things of the game their own names."; empty = none for data with names in this language.
+std::string names_text(const mods::Mod& mod, std::string_view names, bool german) {
+    const std::size_t things = mod.named_things(names).size();
     if (things == 0) {
         return {};
     }
@@ -721,7 +727,7 @@ ModShelf look_at_mods(const Options& options, const Session& session, ModLook lo
         out.folder_held = found.held;
         put_in_order(out, wishes);
     }
-    settle(out, session.rules);
+    settle(out, session);
     OPENMOO2_LOG_INFO("app", "mods: {} in {}, {} count for a new game, {} changed numbers", out.files.size(),
                       out.folder.empty() ? std::string{"the command line"} : log::path_str(out.folder),
                       out.order.size(), out.game.changes.lines().size());
@@ -876,6 +882,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         }
         const mods::Mod& mod = *f.read.mod;
         row.signs = signs_of(mod, german);
+        const std::string names = names_text(mod, names_code(session), german);
         row.about = std::format("{}, {} {}, {}", author, own("version", "Version"), head.version.text(), head.licence);
         const auto line = [&row](const std::string& text) { row.text += (row.text.empty() ? "" : "\n") + text; };
         // First what the program has to say, then the author's words: the window may have no room for all of them.
@@ -900,8 +907,12 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
-        } else if (mod.numbers.empty() && mod.sounds.empty() && names_text(mod, german).empty()) {
-            line(own("Changes nothing in this version of OpenMOO2.", "Ändert in dieser Version von OpenMOO2 nichts."));
+        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty()) {
+            line(mod.named_things().empty()
+                     ? own("Changes nothing in this version of OpenMOO2.",
+                           "Ändert in dieser Version von OpenMOO2 nichts.")
+                     : own("Changes nothing here: its names are for a copy of the game in another language.",
+                           "Ändert hier nichts: Seine Namen sind für ein Spiel in einer anderen Sprache."));
         } else if (!mod.numbers.empty()) {
             line(own("Changes ", "Ändert ") + numbers_text(mod, german) + ". " +
                  (session.in_game ? own("Applies from the next new game on; this game goes on with its own rules.",
@@ -917,8 +928,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                       : own("But \"Own sounds\" is off on the page Sound of the options.",
                             "Aber \"Eigene Töne\" ist in den Optionen auf der Seite Audio aus.")));
         }
-        if (const std::string names = names_text(mod, german);
-            !names.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
+        if (!names.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
             line(names + " " +
                  own("Names take effect as soon as this window is closed, for now in the lists and in the colony only.",
                      "Namen gelten, sobald dieses Fenster geschlossen ist, vorerst nur in den Listen und in der "
@@ -972,7 +982,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         if (!mod.sounds.empty()) {
             detail(sounds_text(mod, german));
         }
-        if (const std::string names = names_text(mod, german); !names.empty()) {
+        if (!names.empty()) {
             detail(names);
         }
         // Three notes of both kinds together: the box is no higher than the screen.
@@ -1018,7 +1028,7 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         if (session.remember_mods) {
             session.remember_mods(session.mods);
         }
-        settle(*shelf, session.rules);
+        settle(*shelf, session);
         return mod_rows(*shelf, session);
     };
     ui::ModsScreen::Actions actions;

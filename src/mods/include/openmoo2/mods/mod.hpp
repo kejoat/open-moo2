@@ -73,7 +73,9 @@ struct Mod {
     [[nodiscard]] std::string title(std::string_view language) const {
         return words.find(head.title, language, head.default_language);
     }
-    // The things that have a name in at least one language.
+    // The things that have a name for a player whose data have this language: in it, or in the default language.
+    [[nodiscard]] std::vector<std::string> named_things(std::string_view language) const;
+    // Those that have one in any language.
     [[nodiscard]] std::vector<std::string> named_things() const;
 };
 

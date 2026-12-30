@@ -854,14 +854,30 @@ private:
 
 }  // namespace
 
-std::vector<std::string> Mod::named_things() const {
+namespace {
+
+// The things in the lists of the languages for which `counts` says yes.
+template <class Counts>
+std::vector<std::string> things_of(const Mod& mod, Counts counts) {
     std::set<std::string> all;
-    for (const auto& [language, list] : names) {
+    for (const auto& [language, list] : mod.names) {
         for (const auto& [thing, name] : list) {
-            all.insert(thing);
+            if (counts(language)) {
+                all.insert(thing);
+            }
         }
     }
     return {all.begin(), all.end()};
+}
+
+}  // namespace
+
+std::vector<std::string> Mod::named_things(std::string_view language) const {
+    return things_of(*this, [&](std::string_view l) { return l == language || l == head.default_language; });
+}
+
+std::vector<std::string> Mod::named_things() const {
+    return things_of(*this, [](std::string_view) { return true; });
 }
 
 ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits, bool whole) {
