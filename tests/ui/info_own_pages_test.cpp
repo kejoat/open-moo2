@@ -176,6 +176,7 @@ TEST_CASE(
         art->graph_buttons.at(g) = {picture(kWide.at(g), 19), picture(kWide.at(g), 19)};
     }
     art->more_button = {picture(58, 21), picture(58, 21)};
+    art->return_pressed = picture(ui::kInfoReturn.w, ui::kInfoReturn.h);
     const auto screen_of = [&art](std::size_t page) {
         sim::InfoView view;
         view.page = page;
@@ -223,6 +224,10 @@ TEST_CASE(
         CHECK(done == "open explain ");
         const auto own = screen->help().own;
         CHECK(std::ranges::find(own, field) != own.end());
+        // RETURN is held without its picture, which would paint the old end of the frame over the new one.
+        const auto held = screen->held_buttons();
+        CHECK(held.front().field == render::Rect{535 + places.extra(), 434 + places.down(), 91, 30});
+        CHECK(held.front().picture == nullptr);
         // Only CODEX and RETURN are in the frame on any page, and no two places below a page touch each other.
         for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
             CAPTURE(p);
@@ -245,8 +250,8 @@ TEST_CASE(
             const auto fields = screen->mark_fields().places;
             CHECK(std::ranges::count(fields, buttons.at(g)) == 1);
             CHECK(corner.x >= 213);
-            CHECK(corner.y >= 412 + places.down());
-            CHECK(corner.y + 19 <= 455 + places.down());
+            CHECK(corner.y >= 414 + places.down());  // the graph's plate ends above it
+            CHECK(corner.y + 19 <= 456 + places.down());
             for (std::size_t other = 0; other < g; ++other) {
                 CHECK_FALSE(touch(buttons.at(g), buttons.at(other)));
             }
