@@ -349,6 +349,7 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM",
     "OPENMOO2_TACTICAL_BATTLES": "refs:tactical-battles"
    }
   },
