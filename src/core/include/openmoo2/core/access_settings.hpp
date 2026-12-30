@@ -19,7 +19,7 @@ struct AccessSettings {
     bool line_colours = false;   // lines and marks in blue and orange instead of green and red
     bool large_boxes = false;    // small boxes and windows at double size where there is room
     bool messages_stay = false;  // messages, also a boarding's result, stay until a key or a click
-    bool calm = false;           // no blinking and pulsing highlights
+    bool calm = false;           // no blinking and pulsing highlights; flashes in battles weaker
     bool no_fades = false;       // no fades between screens, whatever the fade speed says
     friend bool operator==(const AccessSettings&, const AccessSettings&) = default;
 };
@@ -49,8 +49,10 @@ inline constexpr std::array<AccessFlag, 6> kAccessFlags{{
      "Meldungen bleiben, bis du klickst oder eine Taste drückst. Auch ein Kampf mit AUTO wartet nach dem Entern "
      "darauf."},
     {"access_calm", &AccessSettings::calm, "Calm pictures", "Ruhige Anzeige",
-     "Highlights and warnings no longer blink or pulse; they stay lit.",
-     "Markierungen und Warnungen blinken und pulsieren nicht mehr, sie leuchten ruhig."},
+     "Highlights and warnings stay lit instead of blinking. Flashes in battles are weaker. Films and moving scenes go "
+     "on.",
+     "Markierungen und Warnungen leuchten ruhig, statt zu blinken. Blitze in Kämpfen sind schwächer. Filme und bewegte "
+     "Szenen laufen weiter."},
     {"access_no_fades", &AccessSettings::no_fades, "No fades", "Keine Überblendungen",
      "Screens change at once, without fading out and in.", "Bildschirme wechseln sofort, ohne Aus- und Einblenden."},
 }};
