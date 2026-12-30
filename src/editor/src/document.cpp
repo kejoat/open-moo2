@@ -98,7 +98,10 @@ bool is_ours(const JsonValue& main) {
 }
 
 // Everything the game says about the files.
+thread_local std::size_t asked = 0;  // times_judged()
+
 std::vector<Problem> judge(PackageFiles files) {
+    ++asked;
     auto package = campaign::open_package(std::move(files));
     return package ? (*package)->warnings : package.error();
 }
@@ -311,6 +314,10 @@ PackageFiles Document::files() const {
     return out;
 }
 
+std::size_t times_judged() noexcept {
+    return asked;
+}
+
 std::vector<Finding> Document::check(std::size_t* untold) const {
     const PackageFiles now = files();
     // Everything is asked for: a language that has just been begun must not push the other warnings out of the list.
@@ -327,10 +334,16 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
         return out;
     }
     // The reader names a line, and a line can hold many values. So it reads the same campaign once more with a line for
-    // each: the same mistakes come in the same order, now with the place of their value.
+    // each: the same mistakes come in the same order, now with the place of their value. That takes as long as the
+    // first time, so only when one of them has a line. A text without a translation has none, and a campaign that is
+    // being translated has hundreds of those after every letter.
+    const bool placed = std::ranges::any_of(problems, [](const Problem& p) { return p.line != 0; });
     PackageFiles apart{.passed_over = now.passed_over};
     std::map<std::string, JsonValue, std::less<>> lined, shown;  // the trees with the lines of both writings
     for (const auto& [name, text] : now.files) {
+        if (!placed) {
+            break;
+        }
         if (is_script(name)) {
             apart.files.emplace_back(name, text);  // its lines are its own
             continue;
@@ -340,7 +353,7 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
         lined[name] = parse_json(apart.files.back().second).value.value_or(JsonValue{});
         shown[name] = parse_json(text).value.value_or(JsonValue{});
     }
-    std::vector<Problem> again = judge(std::move(apart));
+    const std::vector<Problem> again = placed ? judge(std::move(apart)) : std::vector<Problem>{};
     const bool match = std::ranges::equal(problems, again, same_problem);
     for (std::size_t i = 0; i < problems.size(); ++i) {
         const std::size_t kind = problems[i].fault == Fault::translation_missing ? 2
@@ -356,7 +369,7 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
         if (found.problem.line != 0 && shown.contains(name)) {
             found.at = match ? value_in_line(lined[name], name, again[i].line)
                              : value_in_line(shown[name], name, found.problem.line);
-        } else if (shown.contains(name) || (is_script(name) && now.find(name) != nullptr)) {
+        } else if (now.find(name) != nullptr) {
             found.at = {name};
         }
         out.push_back(std::move(found));
