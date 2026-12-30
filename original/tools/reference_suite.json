@@ -311,6 +311,16 @@
    }
   },
   {
+   "id": "pointer-clock",
+   "why": "the original's clock at the pointer while a game is read, in the running program (#2477)",
+   "tests": [
+    "the clock at the pointer: while a game is read*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game"
+   }
+  },
+  {
    "id": "clicks",
    "why": "the sounds of the clicks on the screens of a game are those of the original's fields (#1422), and the panel of a split fleet comes back as there (#1250)",
    "tests": [
