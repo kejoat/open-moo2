@@ -43,7 +43,8 @@ struct Run {
     int columns = 0;
     int fails = 0;  // so often the picture with the sign does not reach the window
     std::optional<app::PointerStyle> pointer{};
-    bool turn_wait = true;  // off: quiet turns follow each other by themselves
+    bool turn_wait = true;   // off: quiet turns follow each other by themselves
+    std::string settings{};  // lines of the settings file
 };
 // The turns it ends, and the game after the last one.
 struct Played {
@@ -54,7 +55,7 @@ struct Played {
 
 // Runs the program with this script on a new game of one human, made of the synthetic data.
 Played play(const Run& how) {
-    const auto& [script, classic, slow, columns, fails, pointer, turn_wait] = how;
+    const auto& [script, classic, slow, columns, fails, pointer, turn_wait, settings_lines] = how;
     const fs::path data = test::make_galaxy_data("openmoo2-early-press", true);
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
@@ -104,8 +105,9 @@ Played play(const Run& how) {
     o.save_to = content::to_utf8(data / "AFTER.GAM");  // written at the end of every turn
     o.test_slow_turn = slow;
     o.pointer = pointer;
-    if (!turn_wait) {
-        std::ofstream(data / "wait.ini", std::ios::binary) << "game_turn_wait = false\n";
+    if (!turn_wait || !settings_lines.empty()) {
+        std::ofstream(data / "wait.ini", std::ios::binary)
+            << (turn_wait ? "" : "game_turn_wait = false\n") << settings_lines;
         o.settings_file = content::to_utf8(data / "wait.ini");
     }
     o.canvas_width = columns;
@@ -248,6 +250,25 @@ TEST_CASE("a long turn shows the waiting picture of a race's pointers or of the 
             CHECK(slow.later.size() > 1000);
             CHECK((slow.later == quick.later));
         }
+    }
+}
+
+// "Calm pictures" and "Epilepsy friendly" hold the pointers of the races still, as "Moving pointers" switched off does.
+TEST_CASE("the pointers of the races stand still with calm pictures (#2426, #2498)",
+          "[app][pointer][access][input-script]") {
+    // Four ticks after the press the finger is on its way down.
+    const std::string pressed = "at 9 move 300 200\nat 66 click 300 200\nat 80 move 5 5\n";
+    const auto picture = [&pressed](const std::string& settings) {
+        std::string shown =
+            play({.script = pressed, .pointer = app::PointerStyle::first_race, .settings = settings}).later;
+        REQUIRE(shown.size() > 1000);
+        return shown;
+    };
+    const std::string off = "pointer_moves = false\n";
+    CHECK((picture("") != picture(off)));  // so the picture shows a movement
+    for (const std::string calm : {"access_calm = true\n", "access_epilepsy = true\n"}) {
+        INFO(calm);
+        CHECK((picture(calm) == picture(calm + off)));
     }
 }
 
