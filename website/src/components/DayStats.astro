@@ -29,7 +29,7 @@ const tiles = [
 	{ name: t('Active branches', 'Aktive Branches'), value: n(git?.branches), more: t('with new commits', 'mit neuen Commits') },
 	{ name: t('Lines on main', 'Zeilen auf main'), value: git ? `+${n(git.added)}` : '–', more: `−${n(git?.removed)}, ${n(git?.files)} ${t('files', 'Dateien')}` },
 	{ name: t('Batches passed', 'Pakete bestanden'), value: n(builds?.landed), more: `${n(builds?.failed)} ${t('failed the final test', 'im Schlusstest gescheitert')}` },
-	{ name: t('Done for 1.0', 'Fertig für 1.0'), value: unit(done, '%'), more: `${n(issues?.goal.open)} ${t('tasks open', 'Aufgaben offen')}`, bar: done },
+	{ name: t('Tasks finished', 'Aufgaben erledigt'), value: unit(done, '%'), more: `${n(issues?.goal.open)} ${t('still open', 'noch offen')}`, bar: done },
 ];
 
 type Part = { name: string; value: number };
