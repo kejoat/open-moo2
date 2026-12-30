@@ -136,6 +136,10 @@ TEST_CASE("encyclopedia: a long German word is divided where a reader would do i
     CHECK(divided("Arbeitsgemeinschaft", 16) == Lines{"Arbeits-", "gemeinschaft"});
     CHECK(divided("Versicherungstarife", 18) == Lines{"Versicherungs-", "tarife"});
     CHECK(divided("Verwaltungsschreiben", 19) == Lines{"Verwaltungs-", "schreiben"});
+    CHECK(divided("Verteidigungsanlage", 15) == Lines{"Verteidigungs-", "anlage"});  // before a vowel, too
+    CHECK(divided("Verteidigungsanlage", 14) == Lines{"Verteidigungs-", "anlage"});
+    CHECK(divided("Verteidigungsanlage", 13) == Lines{"Verteidi-", "gungsanlage"});  // never "-sanlage"
+    CHECK(divided("Leitsatzsammlung", 9) == Lines{"Leitsatz-", "sammlung"});
     CHECK(divided("Dienstagabend", 12) == Lines{"Diensta-", "gabend"});  // no linking s; the rules know no words
     CHECK(divided("Internationale", 13) == Lines{"Internatio-", "nale"});
     CHECK(divided("Zimmertemperatur", 15) == Lines{"Zimmertempera-", "tur"});

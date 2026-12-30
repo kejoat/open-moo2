@@ -94,7 +94,10 @@ public:
     // Enter and Space press only what has stood there for kMarkRestTicks (Remake): a second quick press, meant for what
     // was there before, does nothing. rest_keys(): something above the screens has just taken such a press.
     // next_key_counts(): the next event is the program's own (a guide) and counts at once.
-    void rest_keys() noexcept { rest_.begin(ticks_); }
+    void rest_keys() noexcept {
+        rest_.begin(ticks_);
+        stops_from_ = ticks_ + kMarkRestTicks;
+    }
     void next_key_counts() noexcept { counts_ = true; }
     // Called with the pixel of the picture a key is about to click (its sound).
     void on_mark_press(std::function<void(render::Point)> told) { mark_press_ = std::move(told); }

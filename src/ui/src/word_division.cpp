@@ -64,14 +64,23 @@ constexpr std::array<std::string_view, 25> kTogether{"ch", "ck",  "ph",   "th", 
 // More that a word may begin with.
 constexpr std::array<std::string_view, 8> kBeginnings{"st", "sp", "str", "spr", "kn", "gn", "pf", "zw"};
 
+// Endings behind which an s before a vowel is a linking one for sure ("Leitsatz" has none).
+bool ends_for_sure(std::string_view part) noexcept {
+    constexpr std::array<std::string_view, 6> kSure{"ung", "heit", "keit", "beit", "ion", "schaft"};
+    return std::ranges::any_of(kSure, [&](std::string_view ending) { return part.ends_with(ending); });
+}
+
 // A syllable begins with one consonant or with some that stay together.
 bool begins_syllable(std::string_view word, std::size_t at) noexcept {
     const std::string_view first = onset(word, at);
     if (first.empty() || (first.size() > 1 && !is_one_of(kTogether, first))) {
         return false;
     }
-    // Not when the consonant before belongs to it.
     const std::string_view before = word.substr(0, at);
+    if (first == "s" && ends_for_sure(before)) {
+        return false;  // it links the parts
+    }
+    // Not when the consonant before belongs to it.
     return std::ranges::none_of(kTogether, [&](std::string_view all) {
         return all.size() > first.size() && all.ends_with(first) &&
                before.ends_with(all.substr(0, all.size() - first.size()));
@@ -83,6 +92,10 @@ bool begins_part(std::string_view word, std::size_t at) noexcept {
     if (at < kFewestPart + 1 || word.size() - at < kFewestPart || word[at - 1] != 's' || !is_consonant(word[at - 2])) {
         return false;
     }
+    const std::string_view before = word.substr(0, at - 1);
+    if (is_vowel(word[at])) {  // the s could begin a syllable
+        return ends_for_sure(before);
+    }
     const std::string_view first = onset(word, at);
     if (first.empty() || first == "ch" ||
         (first.size() > 1 && !is_one_of(kTogether, first) && !is_one_of(kBeginnings, first))) {
@@ -90,9 +103,8 @@ bool begins_part(std::string_view word, std::size_t at) noexcept {
     }
     // "st" can belong together ("Dienstag"): only behind an ending that always takes a linking s.
     constexpr std::array<std::string_view, 4> kEndings{"ung", "eit", "ion", "aft"};
-    return first.front() != 't' || std::ranges::any_of(kEndings, [&](std::string_view ending) {
-               return word.substr(0, at - 1).ends_with(ending);
-           });
+    return first.front() != 't' ||
+           std::ranges::any_of(kEndings, [&](std::string_view ending) { return before.ends_with(ending); });
 }
 
 }  // namespace

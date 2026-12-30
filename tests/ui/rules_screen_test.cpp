@@ -927,3 +927,37 @@ TEST_CASE("rules screen: the help of a row that cannot change asks for no click 
         }
     }
 }
+
+// The hint alone goes: also while nothing can be switched, and not a sentence that only begins like it (#2605).
+TEST_CASE("rules screen: only the hint to click leaves the help of a rule nobody can change (#2605)", "[ui][rules]") {
+    const auto text_of = [](Language language, ui::RulesPage page, std::string_view id, bool reading) {
+        ui::RulesScreen screen(
+            nullptr, rule_option_registry(), RuleMode::remake, {},
+            [](const std::vector<std::string>&) { return ui::Transition::stay(); }, language);
+        if (reading) {
+            screen.set_use(ui::RulesUse::reading);
+        } else {
+            screen.set_open([](std::string_view) { return false; });  // a campaign has set every rule
+        }
+        screen.show_page(page);
+        for (const RuleOptionDef* row : screen.page_rows()) {
+            (void)screen.handle(key(ui::Key::down));
+            if (std::string_view{row->id}.starts_with(id)) {
+                return screen.explained_text();
+            }
+        }
+        return std::string{};
+    };
+    for (const bool reading : {false, true}) {
+        CAPTURE(reading);
+        CHECK(text_of(Language::german, ui::RulesPage::fixes, "fix.ui.message_to_colony", reading)
+                  .find("1.31: Ein Klick auf eine Meldung") != std::string::npos);
+        const std::string english =
+            text_of(Language::english, ui::RulesPage::changes, "opt.newgame.race_picks", reading);
+        CHECK(english.find("How many picks") != std::string::npos);
+        CHECK(english.find("Click for") == std::string::npos);
+        const std::string german = text_of(Language::german, ui::RulesPage::changes, "opt.newgame.race_picks", reading);
+        CHECK(german.find("Wie viele Picks") != std::string::npos);
+        CHECK(german.find("Ein Klick") == std::string::npos);
+    }
+}

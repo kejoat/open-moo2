@@ -287,7 +287,8 @@ render::Rect choice_rect(std::int32_t top, std::size_t index, std::int32_t colum
 
 // A help text without the sentence that a click brings the next value, for a row no click can change (#2605).
 std::string without_click_hint(std::string text) {
-    for (const std::string_view hint : {" Click for the next ", " Ein Klick "}) {
+    for (const std::string_view hint :
+         {" Click for the next ", " Ein Klick wählt die nächste ", " Ein Klick nimmt die nächste "}) {
         if (const std::size_t at = text.find(hint); at != std::string::npos) {
             const std::size_t end = text.find('.', at);
             text.erase(at, end == std::string::npos ? end : end + 1 - at);
@@ -1379,6 +1380,9 @@ std::string RulesScreen::explained_text() const {
         }
         if (whole_height() && !row_is_open(d)) {
             return std::format("{} {}", kSetByCampaignHelp.in(language_), without_click_hint(text));
+        }
+        if (use_ == RulesUse::reading) {  // nothing can be switched now
+            text = without_click_hint(std::move(text));
         }
         if (idle(d)) {
             return std::format("{} {}", kGalaxyIdle.in(language_), text);
