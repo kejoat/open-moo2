@@ -84,6 +84,13 @@ TEST_CASE("mod names: what the game cannot show is a mistake with file and line"
     wrong(R"("building:7": "")", "must be a text of 1 to 32 characters");
     wrong(R"("building:7": " ")", "must not begin or end with a blank");
     wrong(R"("building:7": "Yard ")", "must not begin or end with a blank");
+    // Two blanks at which no line ends: the game draws them like any other.
+    for (const std::string blank : {"\\u00a0", "\\u202f"}) {
+        wrong(R"("building:7": ")" + blank + "\"", "must not begin or end with a blank");
+        wrong(R"("building:7": ")" + blank + "Yard\"", "must not begin or end with a blank");
+        wrong(R"("building:7": "Yard)" + blank + "\"", "must not begin or end with a blank");
+    }
+    CHECK(of_names(R"({"building:7": "Yard\u00a0Two"})").mod);
     // Signs the fonts lack, and those that German data show as umlauts.
     wrong(R"("building:7": "Верфь")", "do not have in every language: В е р ф ь");
     wrong(R"("building:7": "Café")", "do not have in every language: é");
