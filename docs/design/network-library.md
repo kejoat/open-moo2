@@ -147,8 +147,8 @@ It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connect
 | Wrong words, silent strangers, another version, nonsense at every step (4300 lines) | without a network | as the rules of section 4 say; no finding by AddressSanitizer and UBSan |
 | Eleven checks taken out, one after the other | without a network | each time the tests turn red (`without_checks.py`) |
 | 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
-| the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 6 to 7 s |
-| 24 messages of up to 60 KB | 20 of 100 lost, 1000 ms | 67 to 69 s |
+| the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 5 to 6 s |
+| 24 messages of up to 60 KB | 20 of 100 lost, 500 ms | 55 s |
 | Somebody in the middle | library alone | he reads everything, both ends see an encrypted line |
 | Somebody in the middle | with the code word | he sees neither the message nor the word; one changed bit ends the line |
 | Another code word | - | the host sees the wrong try, nothing passes |
@@ -159,11 +159,11 @@ A whole game: the host plays it alone first; then the two programs play it, and 
 | Line | Turns | Time | |
 |---|---|---|---|
 | good | 33 (then one of the two has lost his empire) | 51 s | 11 questions of battles answered |
-| 5 % lost, 5 % twice, 10 % late, 50 ms | 12 | 3 min | |
+| 5 % lost, 5 % twice, 10 % late, 50 ms | 12 | 3 min 10 s | |
 | 2 % lost, 10 ms, cut after every 300 packets | 12 | 35 s | he came back five times |
-| 20 % lost, 500 ms | 1 | 3 min 20 s | |
-| 1 % lost, 1000 ms | 1 | 2 min 45 s | |
-| 1 % lost, 2000 ms | - | - | **nobody gets in:** the library, the code word and our own first messages need about seven ways there and back, and our 15 seconds end before that |
+| 20 % lost, 500 ms | 1 | 4 min | the guest needed two tries to get in |
+| 1 % lost, 1000 ms | 1 | 2 min 50 s to 3 min 5 s | one of two runs needed two tries |
+| 1 % lost, 2000 ms (first version only) | - | - | **nobody gets in:** the library, the code word and our own first messages need about seven ways there and back, and our 15 seconds end before that |
 | nonsense at the port meanwhile | 8 | 17 s | |
 
 The guest gives more than a hundred orders in a turn and waits for each answer; that is why a slow line takes minutes. A line with 4 seconds there and back is none that people have, so the 15 seconds can stay.
