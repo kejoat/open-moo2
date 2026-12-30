@@ -909,12 +909,10 @@ struct LastPerson {
         REQUIRE(screens.top()->name() == "galaxy-map");
         return s;
     }
-    // Whether somebody has the news of the last turn: the log of his program holds the story (data_with_stories).
-    [[nodiscard]] static bool heard_news(const app::Session& s) {
-        const int today = static_cast<int>(date(s)) - 35000;
-        return std::ranges::any_of(s.log.events(), [today](const auto& e) {
-            return e.turn >= today - 1 && e.text.find("story") != std::string::npos;
-        });
+    // The stories somebody has heard: his log holds a line for each (data_with_stories). The fall of the empire is one.
+    [[nodiscard]] static std::ptrdiff_t stories(const MessageLog& log) {
+        return std::ranges::count_if(log.events(),
+                                     [](const auto& e) { return e.text.find("story") != std::string::npos; });
     }
     // LOAD in the running program of the host.
     void host_loads(const fs::path& file) {
@@ -962,11 +960,12 @@ TEST_CASE("network last person: after a guest's empire has fallen the host plays
     CHECK_FALSE(app::played_by_seats(g.host()));
     CHECK(save::game_mode(*g.host().save) == save::GameMode::single);
     news_to_come(g.p.t, 0);
+    const auto heard = LastPerson::stories(g.host().log);
     g.host_plays();
     g.run_one();
     g.next_turn("the next turn");
     CHECK(g.news_of_one > 0);
-    CHECK(LastPerson::heard_news(g.host()));
+    CHECK(LastPerson::stories(g.host().log) == heard + static_cast<std::ptrdiff_t>(g.news_of_one));
     g.p.t.same("after the turn of the one who is left");
 }
 
@@ -1018,6 +1017,8 @@ TEST_CASE("network last person: a load at the host opens no map of his, and his 
     news_to_come(g.p.t, 0);
     g.guest_plays();
     g.next_turn("the turn");
+    REQUIRE(g.host().seats);
+    const auto known = LastPerson::stories(g.host().seats->views[1].log);
     const fs::path file = g.saved("LAST");  // nobody has heard the news of this turn
     g.host_loads(file);
     CHECK(g.loaded_shows == "hand-over");
@@ -1044,7 +1045,7 @@ TEST_CASE("network last person: a load at the host opens no map of his, and his 
     const auto alone = g.alone(file, calls);
     CHECK(calls == 1);
     CHECK(alone->viewer == 1);
-    CHECK(LastPerson::heard_news(*alone));
+    CHECK(LastPerson::stories(alone->log) == known + static_cast<std::ptrdiff_t>(heard));
     CHECK(has_line(alone->log));
     CHECK_FALSE(app::played_by_seats(*alone));
 }
@@ -1058,12 +1059,16 @@ TEST_CASE("network last person: whoever plays on for him here hears the news of 
     g.guest_plays();
     g.run_one();
     g.next_turn("the turn");
+    REQUIRE(g.host().seats);
+    const auto known = LastPerson::stories(g.host().seats->views[1].log);
     const bool closes = GENERATE(false, true);
     CAPTURE(closes);
     if (closes) {
         g.p.game().close();
     } else {
-        g.guest_goes();
+        g.p.joined(1).guest().leave();  // before he has sat down
+        g.p.connector->stop_listening();
+        g.p.host.round();
         REQUIRE(g.p.game().host()->play_here(1));
     }
     g.one_sits_down();
@@ -1078,7 +1083,7 @@ TEST_CASE("network last person: whoever plays on for him here hears the news of 
     CHECK(calls == 1);
     CHECK(g.host().viewer == 1);
     CHECK(g.news_of_one > 0);
-    CHECK(LastPerson::heard_news(g.host()));
+    CHECK(LastPerson::stories(g.host().log) == known + static_cast<std::ptrdiff_t>(g.news_of_one));
     CHECK_FALSE(app::played_by_seats(g.host()));  // from here on a game of one person at this computer
 }
 
@@ -1131,17 +1136,22 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
         copy.turn->kept = true;
         save->turn = app::turn_record_lines(copy);
         REQUIRE_FALSE(save->turn.empty());
-        const fs::path away = g.p.t.data / "away";
-        fs::create_directories(away);
+        const fs::path data = test::unique_root("openmoo2-net-last-turn-host");
+        fs::copy(g.p.t.data, data, fs::copy_options::recursive);
         for (const std::string& name : test::turn_files()) {
-            test::rename_when_free(g.p.t.data / name, away / name);
+            fs::remove(data / name);
         }
+        g.host().files = std::make_unique<content::DataFiles>(data);
+        REQUIRE(g.host().files->error().empty());
+        app::open_assets(g.host());
     }
     REQUIRE(save::write_remake_save_file(file, *save).has_value());
     g.host_loads(file);
     bool map_here = false, call_here = false;
+    int notices = 0;
     for (int n = 0; n < 600; ++n) {
         g.p.round();
+        notices += g.host().data_notice.empty() ? 0 : 1;
         map_here = map_here || g.p.host.shown() == "galaxy-map";
         call_here = call_here || (g.p.host.shown() == "hand-over" && !called(g.p.host).empty());
         if (n % 60 == 59) {
@@ -1151,6 +1161,7 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     }
     CHECK_FALSE(map_here);
     CHECK_FALSE(call_here);
+    CHECK((broken || notices > 0));  // the turn did fail
     CHECK(g.host().far_people.contains(1));
 }
 
