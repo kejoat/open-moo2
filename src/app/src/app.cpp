@@ -1546,7 +1546,11 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         session.sidecar->replay = {};  // the recorder has it now
     }
     session.save = save;
-    note_news(session, hotseat_game(session) || std::ranges::any_of(session.loaded_windows, &WaitingWindows::unheard));
+    const bool unheard = std::ranges::any_of(session.loaded_windows, &WaitingWindows::unheard);
+    note_news(session, hotseat_game(session) || unheard);
+    if (unheard) {
+        call_him_first(session);
+    }
     if (session.net_game) {
         session.net_game->game_changed();  // before anything asks who sits where
     }
@@ -1585,7 +1589,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     // Somebody whose empire fell in Classic is still to be told, also when one person is left of several.
     const bool to_tell = session.program_is_remake() &&
                          std::ranges::any_of(session.loaded_windows, [](const auto& w) { return !w.fallen.empty(); });
-    if (played_by_seats(session) || news_wait(session) || to_tell) {
+    if (played_by_seats(session) || to_tell) {
         remember_loaded_state(session, load_path);  // who only looks and leaves writes nothing (#1451)
         return open_next_player(session, options.load);
     }
