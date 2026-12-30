@@ -377,8 +377,8 @@ std::string BuildScreenTexts::record_name(const sim::QueueShip& ship) const {
         name.push_back(static_cast<char>(ship.design[i]));
     }
     // The view makes the simple design of the largest class (fix.design.largest_class_simple) without its name.
-    if (name.empty() && ship.code == sim::kQueueLargestHull && tech && kLargestHullName < tech->size()) {
-        return (*tech)[kLargestHullName];
+    if (name.empty() && ship.code == sim::kQueueLargestHull) {
+        return largest_class;
     }
     return name;
 }
@@ -526,6 +526,9 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
         art->texts.tech = *t;
     } else {
         fail(t.error());
+    }
+    if (const auto own = assets.tech_names(); own && kLargestHullName < (*own)->size()) {
+        art->texts.largest_class = (**own)[kLargestHullName];
     }
     if (auto names = assets.support_ship_names()) {
         art->texts.support = std::move(*names);

@@ -2143,8 +2143,9 @@ TEST_CASE("build screen: a new ship is called as the texts of the data say, the 
     ui::BuildScreenTexts texts;
     texts.support = {.colony = "C", .outpost = "O", .transport = "T"};
     auto tech = std::make_shared<std::vector<std::string>>(600, "list");
-    (*tech)[kLargestClass] = "Largest";
+    (*tech)[kLargestClass] = "Own Name";  // of a mod: the list is for the screen, no record gets a name of it (#2490)
     texts.tech = tech;
+    texts.largest_class = "Largest";
     const auto name = [&](std::int16_t code) { return texts.record_name({.code = code}); };
     CHECK(name(sim::kQueueColonyShip) == "C");
     CHECK(name(sim::kQueueOutpostShip) == "O");
