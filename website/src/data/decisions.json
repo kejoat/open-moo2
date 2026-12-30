@@ -2,26 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q149",
-			"when": "later",
-			"issue": 2480,
-			"title": "Narrow windows have no button for the encyclopedia. Shall the Information screen get one?",
-			"asked": "2026-12-30",
-			"about": "On wide windows like yours the bar below the map has the button CODEX, which opens the encyclopedia. In windows narrower than 16:9 the bar has no room for it. There the encyclopedia opens with the key H or from the button in a help box, so somebody who uses only the mouse may not find it. This matters more from batch 162 on, because the pages Tech Review and Reference then leave the Information screen and live in the encyclopedia. Nobody has ordered a change; it is an idea.",
-			"pictures": [
-				{ "title": "The menu of the Information screen at 640x480", "note": "Left the running program, right a drawing.", "images": [
-					{ "file": "q149-1.webp", "label": "Left as it will be in batch 162, right with the sixth line", "alt": "Two pictures of the Information screen, the right one with one more line in its menu", "width": 1288, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "A line in narrow windows only", "means": "The menu of the Information screen gets a sixth line \"Encyclopedia\" where the bar has no CODEX button. On your screen nothing changes." },
-				{ "key": "B", "name": "The line everywhere", "means": "The sixth line stands there in every window, also beside the CODEX button. The other lines get a little lower." },
-				{ "key": "C", "name": "No line", "means": "Nothing changes. The key H and the help boxes stay the way in narrow windows." }
-			],
-			"recommend": "A",
-			"why": "It closes the gap only where it is, and wide windows keep their look."
-		},
-		{
 			"id": "Q148",
 			"when": "later",
 			"issue": 2463,
@@ -44,6 +24,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S196", "issue": 2480, "date": "2026-12-30", "title": "CODEX stands beside RETURN on the Information screen", "decision": "The CODEX button stands beside RETURN on the Information screen.", "effect": "Remake only: in every window that is wider than 4:3 there is room for it on all pages, so it is built there. For windows of 4:3, where one page has its own buttons at this place, there is a question of its own." },
 		{ "id": "S195", "issue": 292, "date": "2026-12-30", "title": "The two install packages are built and tried", "decision": "Yes, build both and try them. This replaces S40.", "effect": "After batch 162 the Windows setup and the Linux package are built. Nothing is released. The Windows one is tried in Windows Sandbox at a time the owner names." },
 		{ "id": "S194", "issue": 23, "date": "2026-12-30", "title": "Network play in 1.0: everything", "decision": "Everything belongs to 1.0: home network, internet, all at the same time, live battles, one turn a day and the server that calculates.", "effect": "Version 1.0 waits for all steps of network play." },
 		{ "id": "S193", "issue": 159, "date": "2026-12-30", "title": "Mods may bring scripts in 1.0", "decision": "In 1.0, as decided before.", "effect": "Scripts in mods are built before 1.0, with a security check of their own." },
