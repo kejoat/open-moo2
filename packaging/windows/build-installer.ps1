@@ -7,9 +7,10 @@
 .DESCRIPTION
     1. cmake --install <BuildDir> into <OutDir>\stage (programs, MSVC runtime, rule tables, licences, notices; never game data)
     2. the version from "openmoo2.exe --version" (the CMake project version, the one place it is set)
-    3. the symbols (.pdb) of both programs into <OutDir>\symbols: a crash report of this package is read with them
-    4. ISCC packaging\windows\openmoo2.iss -> <OutDir>\OpenMOO2-<version>-setup-x64.exe
-    5. the source of OpenAL Soft beside it (packaging\library_source.py; needs Python 3)
+    3. packaging\contents.py: is everything there that a package must hold; the list goes to <OutDir>\contents.txt
+    4. the symbols (.pdb) of both programs into <OutDir>\symbols: a crash report of this package is read with them
+    5. ISCC packaging\windows\openmoo2.iss -> <OutDir>\OpenMOO2-<version>-setup-x64.exe
+    6. the source of OpenAL Soft beside it (packaging\library_source.py; needs Python 3)
 
     Inno Setup 7 is looked up in -Iscc, $env:OPENMOO2_ISCC, local\tools\innosetup-*\ISCC.exe (main working tree) and
     Program Files. It is never installed by this script. Nothing is published: the setup stays in <OutDir>
@@ -83,10 +84,13 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 if ($LASTEXITCODE -ne 0) { throw "cmake --install failed ($LASTEXITCODE)" }
 $exe = Join-Path $stage 'bin\openmoo2.exe'
 if (-not (Test-Path $exe)) { throw "the install step did not produce $exe" }
-if (-not (Test-Path (Join-Path $stage 'data\rules'))) { throw 'the install step copied no rule tables (data\rules)' }
+# Everything a package must hold, and the list the finished one is compared with (smoke-test.ps1)
+$words = @($python | Select-Object -Skip 1) + @('-I', (Join-Path $Repo 'packaging\contents.py'), 'stage', $stage, '--build', $build,
+    '--system', 'windows', '--list', (Join-Path $out 'contents.txt'))
+& $python[0] @words
+if ($LASTEXITCODE -ne 0) { throw 'the install step did not give everything a package must hold (named above)' }
 # OpenAL Soft (#1878): a file of its own beside the program, which the player can exchange (LGPL)
 $library = Join-Path $stage 'bin\OpenAL32.dll'
-if (-not (Test-Path $library)) { throw 'the install step copied no OpenAL32.dll (sounds with a place)' }
 # Every Visual C++ runtime file the programs name must lie beside them: CMake only warns when it does not find them, and
 # a start on this PC would not notice, because a PC that builds has them anyway.
 $runtime = foreach ($program in @(Get-ChildItem (Join-Path $stage 'bin') -Filter 'openmoo2*.exe') + (Get-Item $library)) {
@@ -99,13 +103,6 @@ foreach ($dll in $runtime) {
     if (-not (Test-Path (Join-Path $stage "bin\$dll"))) { throw "the install step copied no $dll (Visual C++ runtime; are the redistributable files of the Build Tools installed?)" }
 }
 Write-Verbose "Visual C++ runtime: $($runtime -join ', ')"
-$licences = @(Get-ChildItem (Join-Path $stage 'share\doc\OpenMOO2\licenses') -Filter '*.txt' -ErrorAction SilentlyContinue)
-if ($licences.Count -eq 0) { throw 'the install step copied no third-party licence texts (vcpkg build?)' }
-foreach ($doc in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
-    if (-not (Test-Path (Join-Path $stage "share\doc\OpenMOO2\$doc"))) { throw "the install step copied no $doc" }
-}
-if ($licences.Name -notcontains 'openmoo2-openal.txt') { throw 'the licence text of OpenAL Soft is missing (openmoo2-openal.txt)' }
-Write-Verbose "$($licences.Count) third-party licence texts"
 
 # Kept beside the package, never inside: without them the addresses in a crash report cannot be turned into names.
 $symbols = Join-Path $out 'symbols'

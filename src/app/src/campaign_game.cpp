@@ -1552,6 +1552,11 @@ std::filesystem::path tutorial_folder(const Options& options) {
             return all / "tutorial";
         }
     }
+    if (options.campaign_dir.empty()) {  // a folder that somebody named needs none
+        OPENMOO2_LOG_WARN(
+            "app",
+            "no tutorial: campaigns/tutorial/campaign.json is neither beside the rule tables nor beside the saves");
+    }
     return {};
 }
 
