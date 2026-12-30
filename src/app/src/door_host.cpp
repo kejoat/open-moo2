@@ -241,11 +241,14 @@ void restore_person_numbers(Session& session) {
 // The session forgets who sits elsewhere when another game is loaded or begun (Session::forget_game). What a chair
 // remembers is of the game before then: its person counts from 1 again and sits down as for the first time (#2380).
 void HostTable::look_for_other_game() {
+    if (game_ != session_.own_files) {  // also when nobody sits elsewhere at the moment (NetHost::play_here)
+        games_ += game_ ? 1 : 0;
+        game_ = session_.own_files;
+    }
     for (auto& [empire, chair] : chairs_) {
         if (session_.far_people.insert(empire).second) {
             OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
             chair = Chair{.ask = std::move(chair.ask)};
-            ++games_;
         }
     }
 }
@@ -809,7 +812,9 @@ HostTable::Stand HostTable::stand() {
         return out;
     }
     out.stardate = static_cast<std::uint32_t>(save::full_stardate(*session_.save));
-    for (const save::Seat& seat : save::living_seats(*session_.save)) {
+    const auto seats = save::living_seats(*session_.save);
+    out.alone = seats.size() == 1;
+    for (const save::Seat& seat : seats) {
         if (!seat.done) {
             out.missing.push_back(static_cast<std::uint8_t>(seat.empire));
         }
