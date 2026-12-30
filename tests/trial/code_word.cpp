@@ -362,7 +362,11 @@ void ProvenConnection::take_first(Data body) {
     const auto half = cut_off<kHalfSession>(body);
     std::ranges::copy(half, session_.begin() + kHalfSession);
     const Point his = cut_off<sizeof(Point)>(body);
-    if (const auto known = find_(name)) {
+    const auto known = find_(name);
+    if (end_ != End::no) {
+        return;  // refused
+    }
+    if (known) {
         known_ = *known;
     } else {  // nobody learns that there is none: it goes on with a random word, the same steps, and comes to a wrong
               // one

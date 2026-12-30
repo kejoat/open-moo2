@@ -7,10 +7,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <deque>
 #include <map>
 #include <span>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -26,14 +28,17 @@ constexpr int kBuffer = 4 << 20;    // bytes that wait here to be sent
 constexpr int kRate = 1 << 20;      // bytes in a second: the library measures nothing, it sends at the rate it is told
 constexpr int kSilence = 15000;     // ms, as Channel::kSilentAfter
 
+constexpr std::size_t kMostLeaving = 64;                       // closed lines that still send
+constexpr SteamNetworkingMicroseconds kLastWords = 3'000'000;  // for so long
+
 bool library_runs = false;
 
 }  // namespace
 
 // An open port. The library ends every connection that came through a port when that is closed, so it stays open until
 // the last of them is gone; whoever comes after stop_listening() is sent away.
-struct Door {
-    explicit Door(HSteamListenSocket s) : socket(s) { all()[s] = this; }
+struct Door : std::enable_shared_from_this<Door> {
+    Door(HSteamListenSocket s, const LibraryWay& w) : socket(s), way(w) { all()[s] = this; }
     ~Door() {
         all().erase(socket);
         if (library_runs) {
@@ -47,6 +52,7 @@ struct Door {
         return doors;
     }
     HSteamListenSocket socket;
+    LibraryWay way;
     bool takes_new = true;
     std::deque<HSteamNetConnection> waiting{};
 };
@@ -68,6 +74,47 @@ void changed(SteamNetConnectionStatusChangedCallback_t* news) {
         return;
     }
     door->second->waiting.push_back(news->m_hConn);
+}
+
+// A closed line with something left to send. The library's own way of doing that has no end: whoever never confirms a
+// packet but goes on sending could keep thousands of them alive, and then nobody else gets in.
+struct Leaving {
+    HSteamNetConnection line = k_HSteamNetConnection_Invalid;
+    SteamNetworkingMicroseconds until = 0;
+    std::shared_ptr<Door> door{};  // the port stays open for it
+    bool known = false;            // no stranger's
+};
+std::vector<Leaving>& leaving_lines() {
+    static std::vector<Leaving> all;
+    return all;
+}
+bool has_left(const Leaving& l) {
+    SteamNetConnectionRealTimeStatus_t now;
+    const bool stands =
+        SteamNetworkingSockets()->GetConnectionRealTimeStatus(l.line, &now, 0, nullptr) == k_EResultOK &&
+        (now.m_eState == k_ESteamNetworkingConnectionState_Connecting ||
+         now.m_eState == k_ESteamNetworkingConnectionState_FindingRoute ||
+         now.m_eState == k_ESteamNetworkingConnectionState_Connected);
+    if (stands && now.m_cbPendingReliable + now.m_cbSentUnackedReliable > 0 &&
+        SteamNetworkingUtils()->GetLocalTimestamp() < l.until) {
+        return false;
+    }
+    SteamNetworkingSockets()->CloseConnection(l.line, 0, nullptr, false);
+    return true;
+}
+void let_leave(HSteamNetConnection line, std::shared_ptr<Door> door, bool known) {
+    auto& all = leaving_lines();
+    if (all.size() >= kMostLeaving) {
+        // Many strangers who are sent away must not take a goodbye with them.
+        const auto stranger = std::ranges::find(all, false, &Leaving::known);
+        const auto goes = stranger != all.end() ? stranger : all.begin();
+        SteamNetworkingSockets()->CloseConnection(goes->line, 0, nullptr, false);
+        all.erase(goes);
+    }
+    all.push_back({.line = line,
+                   .until = SteamNetworkingUtils()->GetLocalTimestamp() + kLastWords,
+                   .door = std::move(door),
+                   .known = known});
 }
 
 std::vector<SteamNetworkingConfigValue_t> settings(int first_packets) {
@@ -127,14 +174,17 @@ public:
         look();  // what came before the end can still be read
         return next_.has_value();
     }
-    // Everything sent before still goes out: the library keeps the line for it.
+    // Everything sent before still goes out (Library::look_after).
     void close() override {
         if (!closed_) {
-            SteamNetworkingSockets()->CloseConnection(line_, 0, nullptr, true);
             closed_ = true;
+            if (library_runs) {
+                let_leave(line_, std::move(door_), known_);
+            }
         }
     }
     void take_large() {
+        known_ = true;
         SteamNetworkingUtils()->SetConnectionConfigValueInt32(line_, k_ESteamNetworkingConfig_RecvMaxMessageSize,
                                                               static_cast<int>(kPacket));
     }
@@ -178,6 +228,7 @@ private:
     std::shared_ptr<Door> door_;  // it came through
     int sent_ = 0;
     bool closed_ = false;
+    bool known_ = false;  // has shown his proof
     mutable std::optional<std::vector<std::uint8_t>> next_{};
 };
 
@@ -190,6 +241,10 @@ Library::Library(const Weather& weather) {
         std::fprintf(stderr, "the network library does not start: %s\n", error);
         return;
     }
+    this->weather(weather);
+}
+
+void Library::weather(const Weather& weather) {
     ISteamNetworkingUtils& all = *SteamNetworkingUtils();
     all.SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketLoss_Send, weather.lost);
     all.SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketDup_Send, weather.twice);
@@ -204,9 +259,24 @@ Library::Library(const Weather& weather) {
 }
 
 Library::~Library() {
-    if (std::exchange(library_runs, false)) {
-        GameNetworkingSockets_Kill();
+    if (!library_runs) {
+        return;
     }
+    while (leaving() > 0) {  // each of them has its end
+        look_after();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    library_runs = false;
+    GameNetworkingSockets_Kill();
+}
+void Library::look_after() {
+    if (library_runs) {
+        SteamNetworkingSockets()->RunCallbacks();
+        std::erase_if(leaving_lines(), has_left);
+    }
+}
+std::size_t Library::leaving() noexcept {
+    return leaving_lines().size();
 }
 bool Library::started() noexcept {
     return library_runs;
@@ -218,6 +288,18 @@ LibraryConnector::~LibraryConnector() {
 }
 
 openmoo2::Expected<std::string, std::string> LibraryConnector::listen() {
+    const std::string place = "127.0.0.1:" + std::to_string(way_.port);
+    if (door_) {
+        return place;
+    }
+    // The port may still be open for those who came before stop_listening().
+    for (const auto& [socket, door] : Door::all()) {
+        if (door->way.port == way_.port && door->way.first_packets == way_.first_packets && !door->takes_new) {
+            door->takes_new = true;
+            door_ = door->shared_from_this();
+            return place;
+        }
+    }
     SteamNetworkingIPAddr here;
     here.Clear();
     here.SetIPv4(0x7F000001, way_.port);
@@ -226,10 +308,10 @@ openmoo2::Expected<std::string, std::string> LibraryConnector::listen() {
         library_runs ? SteamNetworkingSockets()->CreateListenSocketIP(here, static_cast<int>(how.size()), how.data())
                      : k_HSteamListenSocket_Invalid;
     if (socket == k_HSteamListenSocket_Invalid) {
-        return openmoo2::Unexpected{"nothing listens on 127.0.0.1:" + std::to_string(way_.port)};
+        return openmoo2::Unexpected{"nothing listens on " + place};
     }
-    door_ = std::make_shared<Door>(socket);
-    return "127.0.0.1:" + std::to_string(way_.port);
+    door_ = std::make_shared<Door>(socket, way_);
+    return place;
 }
 
 void LibraryConnector::stop_listening() {
@@ -244,11 +326,8 @@ void LibraryConnector::stop_listening() {
 }
 
 std::unique_ptr<Connection> LibraryConnector::accept() {
-    if (!library_runs) {
-        return nullptr;
-    }
-    SteamNetworkingSockets()->RunCallbacks();
-    while (door_ && !door_->waiting.empty()) {
+    Library::look_after();
+    while (library_runs && door_ && !door_->waiting.empty()) {
         const HSteamNetConnection next = door_->waiting.front();
         door_->waiting.pop_front();
         if (SteamNetworkingSockets()->AcceptConnection(next) == k_EResultOK) {
@@ -265,6 +344,7 @@ std::unique_ptr<Connection> LibraryConnector::connect(const std::string& place) 
     if (!library_runs || !there.ParseString(place.c_str()) || there.m_port == 0) {
         return nullptr;
     }
+    Library::look_after();
     const auto how = settings(way_.first_packets);
     const HSteamNetConnection line =
         SteamNetworkingSockets()->ConnectByIPAddress(there, static_cast<int>(how.size()), how.data());

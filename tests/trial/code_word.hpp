@@ -113,7 +113,7 @@ public:
 
     // The one who calls and knows something.
     ProvenConnection(Line line, const Known& known, Clock clock, Grow grow = {});
-    // The one who is called: `find` gives what belongs to a name at this moment.
+    // The one who is called: `find` gives what belongs to a name at this moment; it may refuse() instead.
     ProvenConnection(Line line, Find find, Clock clock, Grow grow = {});
 
     void send(std::span<const std::uint8_t> packet) override;
@@ -126,6 +126,8 @@ public:
     void work();
     // The other one has shown that he knows it. For the one who is called that is one step before proven().
     [[nodiscard]] bool agreed() const noexcept { return agreed_; }
+    // At the one who is called: the other one has named the secret of a seat, which no stranger can.
+    [[nodiscard]] bool comes_back() const noexcept { return !calls_ && found_ && known_.size > kWordLetters; }
     // Both know it of each other.
     [[nodiscard]] bool proven() const noexcept { return proven_; }
     [[nodiscard]] End why() const noexcept { return end_; }
