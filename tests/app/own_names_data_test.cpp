@@ -13,6 +13,8 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +28,7 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -113,6 +116,74 @@ std::vector<std::uint8_t> picture(app::Session& session, const std::string& name
 
 }  // namespace
 
+namespace {
+
+struct Window {
+    std::string name;
+    std::function<Opened(app::Session&)> open;
+    std::function<void(ui::ScreenStack&)> then{};
+};
+// The viewer's colony with the most in its record, for that is where the buildings stand.
+std::uint16_t largest_colony(const app::Session& s) {
+    std::optional<std::uint16_t> best;
+    std::ptrdiff_t most = -1;
+    for (std::size_t n = 0; n < s.save->colonies.size(); ++n) {
+        const save::Colony& c = s.save->colonies[n];
+        const std::ptrdiff_t full = std::ranges::count_if(c.raw, [](std::uint8_t b) { return b != 0; });
+        if (c.owner == s.viewer && full > most) {
+            best = static_cast<std::uint16_t>(n);
+            most = full;
+        }
+    }
+    REQUIRE(best);
+    return *best;
+}
+// The lists and the colony.
+std::vector<Window> windows_of(const app::Session& s) {
+    const std::uint16_t colony = largest_colony(s);
+    // The panel of the fleets shows the ship under the pointer.
+    const auto on_first_ship = [](ui::ScreenStack& stack) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = ui::fleets_cell_at(0);
+        e.pos.x += 10;
+        e.pos.y += 10;
+        stack.handle(e);
+        settle(stack);
+    };
+    return {
+        {"colony", [colony](app::Session& x) { return app::open_colony_screen(x, colony); }},
+        {"build", [colony](app::Session& x) { return app::open_build_screen(x, colony); }},
+        {"colonies", [](app::Session& x) { return app::open_colonies_list(x); }},
+        {"research", [](app::Session& x) { return app::open_research_screen(x); }},
+        {"fleets", [](app::Session& x) { return app::open_fleets_screen(x); }, on_first_ship},
+        {"leaders", [](app::Session& x) { return app::open_leaders_screen(x); }},
+    };
+}
+// Each window without the mod, with it and without it again: the last one is the first one dot for dot. Gives the names
+// of the windows that look different with it.
+std::set<std::string> compared(app::Options& options, app::Session& s, const fs::path& mods,
+                               const std::string& prefix) {
+    std::set<std::string> out;
+    for (const Window& w : windows_of(s)) {
+        const std::string name = prefix + w.name;
+        INFO(name);
+        s.assets->set_own_names({});
+        const auto before = picture(s, name + "-without", w.open, w.then);
+        s.mods.clear();
+        switch_on(options, s, mods);
+        if (picture(s, name + "-with", w.open, w.then) != before) {
+            out.insert(w.name);
+        }
+        s.mods.clear();
+        CHECK_FALSE(app::use_own_names(options, s));
+        CHECK((picture(s, name + "-again", w.open, w.then) == before));
+    }
+    return out;
+}
+
+}  // namespace
+
 TEST_CASE("own names: every list and the colony show them, and nothing changes without a mod (needs MOO2_LBX_DIR)",
           "[app][mods][names][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -124,41 +195,49 @@ TEST_CASE("own names: every list and the colony show them, and nothing changes w
     Menu game(dir, save::SidecarMode::modern);
     begin(game);
     app::Session& s = game.session;
-    const auto own = std::ranges::find(s.save->colonies, s.viewer, &save::Colony::owner);
-    REQUIRE(own != s.save->colonies.end());
-    const auto colony = static_cast<std::uint16_t>(own - s.save->colonies.begin());
     // The colony builds the first building it can, so the lists have a name to show.
     bool ordered = false;
     for (std::int16_t building = 1; building <= 48 && !ordered; ++building) {
-        ordered = app::issue_command(
-                      s, {.player = s.viewer,
-                          .order = sim::SetBuildQueue{.colony = colony, .items = {building, -1, -1, -1, -1, -1, -1}}})
+        ordered = app::issue_command(s, {.player = s.viewer,
+                                         .order = sim::SetBuildQueue{.colony = largest_colony(s),
+                                                                     .items = {building, -1, -1, -1, -1, -1, -1}}})
                       .ok();
     }
     REQUIRE(ordered);
+    // Nobody is hired yet, so the leaders have nothing to name.
+    CHECK(compared(game.options, s, root / "mods", "") ==
+          std::set<std::string>{"build", "colonies", "colony", "fleets", "research"});
+    fs::remove_all(root);
+}
 
-    struct Window {
-        std::string name;
-        std::function<Opened(app::Session&)> open;
-        std::function<void(ui::ScreenStack&)> then{};
-    };
-    const std::vector<Window> windows{
-        {"colony", [colony](app::Session& x) { return app::open_colony_screen(x, colony); }},
-        {"build", [colony](app::Session& x) { return app::open_build_screen(x, colony); }},
-        {"colonies", [](app::Session& x) { return app::open_colonies_list(x); }},
-        {"research", [](app::Session& x) { return app::open_research_screen(x); }},
-        {"fleets", [](app::Session& x) { return app::open_fleets_screen(x); }},
-    };
-    for (const Window& w : windows) {
-        s.assets->set_own_names({});
-        const auto before = picture(s, w.name + "-without", w.open, w.then);
-        s.mods.clear();
-        switch_on(game.options, s, root / "mods");
-        CHECK((picture(s, w.name + "-with", w.open, w.then) != before));
-        s.mods.clear();
-        CHECK_FALSE(app::use_own_names(game.options, s));
-        CHECK((picture(s, w.name + "-again", w.open, w.then) == before));
+TEST_CASE("own names: the same in late games, with full lists (needs MOO2_LBX_DIR and MOO2_SAVE_DIR)",
+          "[app][mods][names][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty() || saves.empty()) {
+        SKIP("MOO2_LBX_DIR or MOO2_SAVE_DIR is not set");
     }
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator(content::from_utf8(saves))) {
+        if (entry.path().extension() == ".GAM") {
+            files.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    const fs::path root = test::unique_root("openmoo2-names-late");
+    write_names(root / "mods");
+    std::set<std::string> seen;
+    constexpr std::size_t kStep = 16;  // eight or nine games of the collection
+    for (std::size_t n = 0; n < files.size(); n += kStep) {
+        INFO(files[n].filename().string());
+        Menu game(dir, save::SidecarMode::modern);
+        game.options.load = content::to_utf8(files[n]);
+        const auto map = app::open_galaxy_map(game.options, game.session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        seen.merge(compared(game.options, game.session, root / "mods", files[n].stem().string() + "-"));
+    }
+    CHECK(seen == std::set<std::string>{"build", "colonies", "colony", "fleets", "research"});
     fs::remove_all(root);
 }
 
