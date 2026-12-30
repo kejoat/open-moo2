@@ -146,7 +146,10 @@ TEST_CASE("languages: every one of the data keeps each weapon in its column of t
         SKIP("MOO2_LBX_DIR is not set");
     }
     int original_runs_over = 0;
+    bool has_long_names = false;
     for (const DataLanguage language : content::DataFiles(dir).languages()) {
+        has_long_names = has_long_names || language == DataLanguage::french || language == DataLanguage::german ||
+                         language == DataLanguage::spanish;
         INFO(data_language_word(language).code);
         content::DataFiles files(dir);
         files.choose_language(language);
@@ -182,5 +185,6 @@ TEST_CASE("languages: every one of the data keeps each weapon in its column of t
             original_runs_over += over(false) ? 1 : 0;
         }
     }
-    CHECK(original_runs_over > 0);  // the test can see it: French, German and Spanish have such names
+    // The test can see it: French, German and Spanish have such names, English data alone has none.
+    CHECK((original_runs_over > 0 || !has_long_names));
 }
