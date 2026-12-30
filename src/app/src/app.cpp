@@ -5849,6 +5849,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.remember_comforts = [&](const ComfortFeatures& values) {
             stored.comforts.leader_names = comfort.comforts.leader_names = values.leader_names;
             stored.comforts.leader_card = comfort.comforts.leader_card = values.leader_card;
+            stored.comforts.book_still = comfort.comforts.book_still = values.book_still;
             session.comforts = comfort.comforts;
             store_settings();
         };

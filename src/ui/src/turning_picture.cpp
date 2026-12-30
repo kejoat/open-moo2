@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <span>
@@ -49,6 +50,83 @@ bool stands_still(const std::vector<PixelImage>& frames) {
         }
     }
     return other * 100 < seen * kPercent;
+}
+
+// A picture on a coarse grid round the middle of its thing, as wide as that is large: how bright each place is, kNone
+// beside the thing.
+constexpr int kGrid = 64;
+constexpr double kNone = -1;
+std::vector<double> on_grid(const PixelImage& image, const formats::PalettePart& colours) {
+    double count = 0;
+    double across = 0;
+    double down = 0;
+    for (std::int32_t y = 0; y < image.size.h; ++y) {
+        for (std::int32_t x = 0; x < image.size.w; ++x) {
+            if (image.at(x, y) != PixelImage::kClear) {
+                count += 1;
+                across += x + 0.5;
+                down += y + 0.5;
+            }
+        }
+    }
+    std::vector<double> out(static_cast<std::size_t>(kGrid) * kGrid, kNone);
+    if (count == 0) {
+        return out;
+    }
+    const double half = 1.6 * std::sqrt(count);  // room for a long thin thing, too
+    const auto place = [half](double middle, int n) {
+        return static_cast<std::int32_t>(std::floor(middle + ((n + 0.5) / kGrid * 2 - 1) * half));
+    };
+    for (int row = 0; row < kGrid; ++row) {
+        for (int column = 0; column < kGrid; ++column) {
+            const std::int32_t at = image.at(place(across / count, column), place(down / count, row));
+            if (at == PixelImage::kClear) {
+                continue;
+            }
+            const std::int32_t own = at - colours.start;
+            const bool known = own >= 0 && own < static_cast<std::int32_t>(colours.colours.size());
+            const formats::Vga6 c = known ? colours.colours[static_cast<std::size_t>(own)] : formats::Vga6{};
+            out[static_cast<std::size_t>(row) * kGrid + static_cast<std::size_t>(column)] =
+                0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+        }
+    }
+    return out;
+}
+
+// How alike two such pictures are: the part of their shapes that both cover, and half as much whether bright and dark
+// lie in the same places.
+double likeness(const std::vector<double>& a, const std::vector<double>& b) {
+    double both = 0;
+    double one = 0;
+    double sum_a = 0;
+    double sum_b = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        const bool in_a = a[i] != kNone;
+        const bool in_b = b[i] != kNone;
+        one += in_a || in_b ? 1 : 0;
+        if (in_a && in_b) {
+            both += 1;
+            sum_a += a[i];
+            sum_b += b[i];
+        }
+    }
+    if (both == 0) {
+        return 0;
+    }
+    double with = 0;
+    double own_a = 0;
+    double own_b = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i] != kNone && b[i] != kNone) {
+            const double from_a = a[i] - sum_a / both;
+            const double from_b = b[i] - sum_b / both;
+            with += from_a * from_b;
+            own_a += from_a * from_a;
+            own_b += from_b * from_b;
+        }
+    }
+    const double spread = std::sqrt(own_a * own_b);
+    return both / one + (spread > 0 ? with / spread / 2 : 0);
 }
 
 }  // namespace
@@ -110,6 +188,19 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
     }
     out->turns = !stands_still(out->frames);
     return std::shared_ptr<const TurningPicture>{std::move(out)};
+}
+
+std::size_t nearest_frame(const TurningPicture& turning, const PixelImage& still, const formats::PalettePart& colours) {
+    const std::vector<double> wanted = on_grid(still, colours);
+    std::size_t out = 0;
+    double best = -1;
+    for (std::size_t f = 0; f < turning.frames.size(); ++f) {
+        if (const double now = likeness(wanted, on_grid(turning.frames[f], turning.palette)); now > best) {
+            best = now;
+            out = f;
+        }
+    }
+    return out;
 }
 
 Expected<std::shared_ptr<const TurningPicture>, std::string> load_turning_picture(Assets& assets, int app) {
