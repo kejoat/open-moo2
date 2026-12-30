@@ -744,7 +744,7 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
         if (const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step)); !done) {
             renew();
             changed();
-            return Unexpected<Words>{Words{done.error(), done.error()}};
+            return Unexpected<Words>{done.error()};
         }
         renaming_ = Naming{kind, map, typing.first, to, true};
     }
