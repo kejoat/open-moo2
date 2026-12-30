@@ -43,6 +43,8 @@ std::atomic<const std::filesystem::path*> room_only_for{nullptr};  // null = for
 std::atomic<const std::function<bool(InsteadOfWaiting::Until)>*> instead_of_waiting{nullptr};
 // Who hears of every finished write (AfterEachWrite); null = nobody.
 std::atomic<const std::function<void(const std::filesystem::path&)>*> after_each_write{nullptr};
+// Whom a test asks instead of the disk (InsteadOfFlush); null = the disk.
+std::atomic<const std::function<bool(const std::filesystem::path&)>*> instead_of_flush{nullptr};
 void written(const std::filesystem::path& file) {
     if (const auto* const then = after_each_write.load(); then != nullptr) {
         (*then)(file);
@@ -145,6 +147,9 @@ bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
 }
 
 bool flush_to_disk(const std::filesystem::path& file) {
+    if (const auto* const answer = instead_of_flush.load(); answer != nullptr) {
+        return (*answer)(file);
+    }
 #if defined(_WIN32)
     const HANDLE handle = ::CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -164,6 +169,21 @@ bool flush_to_disk(const std::filesystem::path& file) {
         OPENMOO2_LOG_DEBUG("core", "'{}' flushed with error {}", log::path_str(file), fault);
     }
     return !lost;
+}
+
+bool flush_folder(const std::filesystem::path& folder) {
+    if (const auto* const answer = instead_of_flush.load(); answer != nullptr) {
+        return (*answer)(folder);
+    }
+#if defined(_WIN32)
+    return true;
+#else
+    const int fault = sync_path(folder.empty() ? std::filesystem::path{"."} : folder, O_RDONLY | O_DIRECTORY);
+    if (fault != 0) {
+        OPENMOO2_LOG_DEBUG("core", "folder '{}' flushed with error {}", log::path_str(folder), fault);
+    }
+    return fault == 0;
+#endif
 }
 
 std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
@@ -188,10 +208,7 @@ std::optional<FileProblem> take_place(const std::filesystem::path& file,
         drop_beside(file);
         return FileProblem::replace;
     }
-#if !defined(_WIN32)
-    // The new name stands in the folder; Windows keeps that order by itself.
-    (void)sync_path(file.has_parent_path() ? file.parent_path() : std::filesystem::path{"."}, O_RDONLY | O_DIRECTORY);
-#endif
+    (void)flush_folder(file.parent_path());
     written(file);
     return std::nullopt;
 }
@@ -388,6 +405,13 @@ AfterEachWrite::AfterEachWrite(std::function<void(const std::filesystem::path&)>
 }
 AfterEachWrite::~AfterEachWrite() {
     after_each_write.store(nullptr);
+}
+
+InsteadOfFlush::InsteadOfFlush(std::function<bool(const std::filesystem::path&)> answer) : answer_(std::move(answer)) {
+    instead_of_flush.store(&answer_);
+}
+InsteadOfFlush::~InsteadOfFlush() {
+    instead_of_flush.store(nullptr);
 }
 
 std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept {

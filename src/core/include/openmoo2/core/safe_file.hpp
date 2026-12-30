@@ -32,6 +32,8 @@ enum class FileProblem : std::uint8_t {
 // Waits until the disk has everything written to the file. False = the disk said that it could not take it (full, a
 // fault). A file system that cannot answer counts as true.
 [[nodiscard]] bool flush_to_disk(const std::filesystem::path& file);
+// The same for the names in a folder, after a rename or a new file. Windows keeps their order by itself: always true.
+[[nodiscard]] bool flush_folder(const std::filesystem::path& folder);
 
 // The two steps for files that belong together. The first leaves `<file>.tmp`, the second puts it in the place of
 // `file`; `drop_beside` takes a finished one away again. Windows refuses the second while anybody has one of the two
@@ -126,6 +128,21 @@ public:
 
 private:
     std::function<void(const std::filesystem::path&)> then_;
+};
+
+// For tests only: as long as one lives, flush_to_disk and flush_folder ask `answer` instead of the disk. So a test
+// knows what a power failure would cost, and can be a disk that takes nothing.
+class InsteadOfFlush {
+public:
+    explicit InsteadOfFlush(std::function<bool(const std::filesystem::path&)> answer);
+    ~InsteadOfFlush();
+    InsteadOfFlush(const InsteadOfFlush&) = delete;
+    InsteadOfFlush& operator=(const InsteadOfFlush&) = delete;
+    InsteadOfFlush(InsteadOfFlush&&) = delete;
+    InsteadOfFlush& operator=(InsteadOfFlush&&) = delete;
+
+private:
+    std::function<bool(const std::filesystem::path&)> answer_;
 };
 
 // The bytes of a text.

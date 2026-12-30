@@ -150,9 +150,10 @@ std::optional<ImportError> go_back(const Places& at) {
     };
     for (const std::string& name : files_in(at.old)) {
         const fs::path place = at.data / name;
-        if (is_file(place) && is_file(at.stage / name)) {  // it never left its place: a leftover of an older version
-            step([&] { remove_file(at.old / name, until); });
-        } else if (!is_file(place) || step([&] { move_file(place, at.stage / name, until); })) {
+        if (is_file(place) && is_file(at.stage / name)) {
+            continue;  // its exchange has not begun: a leftover of an older version, for tidy_old()
+        }
+        if (!is_file(place) || step([&] { move_file(place, at.stage / name, until); })) {
             step([&] { move_file(at.old / name, place, until); });
         }
     }
@@ -167,6 +168,8 @@ std::optional<ImportError> go_back(const Places& at) {
         });
     }
     if (!fault) {
+        (void)flush_folder(at.data);  // the names of before; what the files hold was never touched
+        (void)flush_folder(at.stage);
         // The list first: with the other file alone there is nothing left to do, with the list alone it would go
         // forward.
         step([&] {
@@ -194,37 +197,67 @@ std::optional<ImportError> turn_back(const Places& at) {
     return go_back(at);
 }
 
-// Moves what is still to move; the new list last, and with it the new game counts. Goes on wherever it was broken off.
-std::size_t go_forward(const Places& at) {
-    const std::set<std::string> now = listed_files(read_manifest(at.stage));
-    std::set<std::string> before;
-    bool before_known = false;
+// The list of the data; nothing when it is damaged: then it says nothing about any file.
+std::optional<Manifest> list_of(const Places& at) {
     try {
-        before = listed_files(read_manifest(at.data));
-        before_known = true;
+        return read_manifest(at.data);
     } catch (const ImportError& e) {
         if (e.key() == "manifest-held") {
-            throw;  // nothing has moved in this call; it says which files go without a new one (#1529)
+            throw;  // it is there (#1529)
         }
-        OPENMOO2_LOG_DEBUG("content", "exchange without an earlier list: {}", log::untrusted(e.what()));
+        OPENMOO2_LOG_DEBUG("content", "no list that can be read: {}", log::untrusted(e.what()));
+        return std::nullopt;
     }
-    if (!is_file(at.journal)) {  // begun by a version that wrote none
-        std::set<std::string> only_new;
-        for (const std::string& name : now) {
-            const bool waits = is_file(at.stage / name);
-            if (!is_file(at.old / name) && waits != is_file(at.data / name) &&
-                (waits || (before_known && !before.contains(name)))) {
-                only_new.insert(name);
-            }
+}
+
+// A version that wrote no journal has begun the exchange: what lies where says which files are new.
+void write_missing_journal(const Places& at) {
+    if (is_file(at.journal)) {
+        return;
+    }
+    const std::optional<Manifest> list = list_of(at);
+    const std::set<std::string> before = list ? listed_files(*list) : std::set<std::string>{};
+    std::set<std::string> only_new;
+    for (const std::string& name : listed_files(read_manifest(at.stage))) {
+        const bool waits = is_file(at.stage / name);
+        if (!is_file(at.old / name) && waits != is_file(at.data / name) &&
+            (waits || (list && !before.contains(name)))) {
+            only_new.insert(name);
         }
-        write_journal(at, only_new);
     }
+    write_journal(at, only_new);
+}
+
+// The disk has the files `names` of the data folder, whoever wrote them, and the folders know where all files are now.
+// Throws when it could not take them: then nothing may be removed.
+void put_on_disk(const Places& at, const std::set<std::string>& names) {
+    const auto need = [](bool taken, const fs::path& p) {
+        if (!taken) {
+            throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(p)), "cannot-write", {to_utf8(p)});
+        }
+    };
+    for (const std::string& name : names) {
+        need(flush_to_disk(at.data / name), at.data / name);
+    }
+    for (const fs::path* const folder : {&at.stage, &at.old, &at.data}) {
+        need(flush_folder(*folder), *folder);
+    }
+}
+
+// Moves what is still to move; the new list last, and with it the new game counts. Goes on wherever it was broken off.
+// The earlier files go only when the disk has the new ones: until then a power failure costs neither game. `staged` are
+// the names the import has just put into the waiting folder; one that is gone since ends the exchange.
+std::size_t go_forward(const Places& at, const std::set<std::string>& staged = {}) {
+    const std::set<std::string> now = listed_files(read_manifest(at.stage));
+    const std::optional<Manifest> list = list_of(at);  // held: nothing has moved in this call
+    const std::set<std::string> before = list ? listed_files(*list) : std::set<std::string>{};
     std::size_t gone = 0;
     try {
         std::error_code ec;
         fs::create_directories(at.old, ec);  // the first move says why it is not there
+        put_on_disk(at, {});                 // the waiting files, their list and the journal have their names
         for (const std::string& name : now) {
-            if (!is_file(at.stage / name)) {
+            if (!is_file(at.stage / name) && !staged.contains(name)) {
                 continue;  // it was right already, or it has its place
             }
             if (fs::exists(at.data / name)) {
@@ -238,6 +271,7 @@ std::size_t go_forward(const Places& at) {
                 ++gone;
             }
         }
+        put_on_disk(at, now);
         move_file(at.new_list, at.list);
     } catch (const std::exception& e) {
         OPENMOO2_LOG_WARN("content", "the new data could not take its place, the old one goes back: {}",
@@ -245,23 +279,16 @@ std::size_t go_forward(const Places& at) {
         (void)turn_back(at);
         throw;
     }
+    try {
+        put_on_disk(at, {std::string(kManifestName)});
+    } catch (const ImportError& e) {  // the new game counts already; the next start looks at it before it tidies up
+        OPENMOO2_LOG_WARN("content", "the earlier files stay for now: {}", log::untrusted(e.what()));
+        return gone;
+    }
     // The old files first: without them and without a list the waiting folder means nothing.
     remove_folder(at.old);
     remove_folder(at.stage);
     return gone;
-}
-
-// The list of the data; nothing when it is damaged: then it says nothing about any file.
-std::optional<Manifest> list_of(const Places& at) {
-    try {
-        return read_manifest(at.data);
-    } catch (const ImportError& e) {
-        if (e.key() == "manifest-held") {
-            throw;
-        }
-        OPENMOO2_LOG_DEBUG("content", "no list that can be read: {}", log::untrusted(e.what()));
-        return std::nullopt;
-    }
 }
 
 // Whether the list wants the file `name` that was put aside, because the one in its place is another or gone.
@@ -297,6 +324,9 @@ void tidy_old(const Places& at, const Manifest& list, bool make_room) {
             OPENMOO2_LOG_INFO("content", "{} of the earlier import is back in its place", log::untrusted(name));
         }
         if (!others.empty() && (make_room || all_right(at, list))) {
+            std::set<std::string> game = listed_files(list);  // the program may have ended before the disk had it
+            game.insert(std::string(kManifestName));
+            put_on_disk(at, game);
             for (const std::string& name : others) {
                 remove_file(at.old / name);
             }
@@ -314,6 +344,51 @@ void drop_old_mark(const Places& at, const Manifest& list) {
     }
 }
 
+// Whether every file of the waiting list is there and right, waiting or in its place already. The program that wrote
+// them may have ended with a power failure, which can leave a name without its content, and a virus scanner may have
+// taken one away. Reads all of them, so only a broken-off exchange asks. What cannot be read is not proven either.
+bool new_game_there(const Places& at) {
+    const Manifest list = read_manifest(at.stage);
+    const std::set<std::string> names = listed_files(list);
+    const auto until = Clock::now() + 5 * kPatience;
+    return std::ranges::all_of(list.files, [&](const ManifestFile& f) {
+        if (!names.contains(f.name)) {
+            return true;
+        }
+        const fs::path waits = at.stage / f.name;
+        const fs::path file = is_file(waits) ? waits : at.data / f.name;
+        for (;;) {
+            try {
+                if (file_is(file, f.size, f.sha256)) {
+                    return true;
+                }
+                OPENMOO2_LOG_WARN("content", "'{}' of the new game is gone or damaged", log::path_str(file));
+                return false;
+            } catch (const ImportError& e) {
+                if (!wait_for_next_try(until)) {
+                    OPENMOO2_LOG_WARN("content", "a file of the new game: {}", log::untrusted(e.what()));
+                    return false;
+                }
+            }
+        }
+    });
+}
+
+// An older version left files waiting that the list wants, and then began another exchange, which has not come to them
+// yet: the file in their place is of neither game. They go back first, or either way would cost the last copy.
+void put_back_waiting(const Places& at) {
+    const std::vector<std::string> names = files_in(at.old);
+    const std::optional<Manifest> list = names.empty() ? std::nullopt : list_of(at);
+    if (!list) {
+        return;
+    }
+    for (const std::string& name : names) {
+        if (is_file(at.data / name) && is_file(at.stage / name) && wanted(at, *list, name)) {
+            move_file(at.old / name, at.data / name);
+        }
+    }
+}
+
 // Brings to its end whatever is there. True when an exchange went forward. Throws at a file that is held.
 bool settle(const Places& at, bool make_room) {
     bool forward = false;
@@ -325,6 +400,7 @@ bool settle(const Places& at, bool make_room) {
     } else if (is_file(at.new_list)) {
         OPENMOO2_LOG_INFO("content", "an exchange of the data in {} was broken off: finishing it",
                           log::path_str(at.data));
+        put_back_waiting(at);
         try {
             (void)read_manifest(at.stage);
             forward = true;
@@ -334,12 +410,15 @@ bool settle(const Places& at, bool make_room) {
             }
             // Not written by an import that got this far: the old data stays.
             OPENMOO2_LOG_WARN("content", "the waiting import is not usable: {}", log::untrusted(e.what()));
-            if (const auto fault = turn_back(at)) {
-                throw *fault;
-            }
+        }
+        if (forward) {
+            write_missing_journal(at);
+            forward = new_game_there(at);
         }
         if (forward) {
             (void)go_forward(at);
+        } else if (const auto fault = turn_back(at)) {
+            throw *fault;
         }
     }
     if (const std::optional<Manifest> list = list_of(at)) {
@@ -397,7 +476,11 @@ void write_atomically(const fs::path& target, const std::string& text) {
                               {to_utf8(tmp)});
         }
     }
+    if (!flush_to_disk(tmp)) {
+        throw ImportError("io-error", std::format("cannot write '{}'", to_utf8(tmp)), "cannot-write", {to_utf8(tmp)});
+    }
     move_file(tmp, target);
+    (void)flush_folder(target.parent_path());
     OPENMOO2_LOG_DEBUG("content", "wrote {} ({} bytes)", log::path_str(target), text.size());
 }
 
@@ -425,7 +508,7 @@ void settle_data(const fs::path& dir) {
     }
 }
 
-std::size_t exchange_data(const fs::path& dir, const std::string& list) {
+std::size_t exchange_data(const fs::path& dir, const std::string& list, const std::set<std::string>& staged) {
     const Places at(dir);
     std::set<std::string> only_new;
     for (const std::string& name : files_in(at.stage)) {
@@ -437,7 +520,7 @@ std::size_t exchange_data(const fs::path& dir, const std::string& list) {
     write_journal(at, only_new);
     write_atomically(at.new_list, list);  // from here on it goes forward
     try {
-        return go_forward(at);
+        return go_forward(at, staged);
     } catch (const ImportError& e) {
         if (e.key() == "manifest-held") {  // nothing has moved; as after every failure nothing goes on by itself
             (void)turn_back(at);
