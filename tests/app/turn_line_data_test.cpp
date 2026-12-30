@@ -74,6 +74,21 @@ TEST_CASE("turn line: a long turn writes it under GAME, without a box (#2506, ne
     auto game = save::build_new_game_save(
         test::make_input(settings, 0x2506, test::plain_picks(), std::span<const sim::HumanSetup>{kHuman}), "line");
     REQUIRE(game.has_value());
+    game->header.stardate_x10 = 35001;  // the home star has its name
+    // Something to research and to build, so no question stands in the way.
+    constexpr std::size_t kFieldState = 0xC4;
+    constexpr std::size_t kFields = 83;
+    constexpr std::uint8_t kResearchable = 2;
+    const auto& human = game->players[0].raw;
+    std::size_t field = 1;
+    while (field < kFields && human[kFieldState + field] != kResearchable) {
+        ++field;
+    }
+    REQUIRE(field < kFields);
+    game->players[0].research_target = static_cast<std::uint8_t>(field);
+    for (save::Colony& colony : game->colonies) {
+        colony.queue[0] = sim::kQueueTradeGoods;
+    }
     const fs::path root = test::unique_root("turn-line", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
     for (const int columns : {640, 1000}) {
         for (const bool german : {false, true}) {
