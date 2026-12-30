@@ -1343,7 +1343,14 @@ void EncyclopediaScreen::draw(Surface& surface) {
     surface.clear_clip();
     surface.set_palette(art.palette);
     const BookPage* page = page_ ? &book_->pages[*page_] : nullptr;
-    if (turning_) {
+    if (stale_ && trial_on()) {  // the trial needs to know how large the picture is shown
+        layout_rows(NativePainter(surface, art.palette, art.fonts.get()));
+    }
+    // The picture's colours come first: the painter looks for those of the window among all that are there.
+    const StopPicture::Shown* const shown = trial_shown();
+    if (shown != nullptr) {
+        surface.apply(shown->palette);
+    } else if (turning_) {
         surface.apply(turning_->palette);
     } else if (page != nullptr && page->palette) {
         surface.apply(*page->palette);
@@ -1399,10 +1406,6 @@ void EncyclopediaScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, list_scroll_);
 
-    const StopPicture::Shown* const shown = trial_shown();
-    if (shown != nullptr) {
-        surface.apply(shown->palette);
-    }
     draw_picture(surface, shown);
     draw_motion(painter);
     const auto link = link_at(pointed());
