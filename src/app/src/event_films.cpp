@@ -23,7 +23,7 @@ constexpr std::size_t kResearchFields = 83;  // the technology name list starts 
 // The box naming what the beaten guardian left behind.
 Expected<std::unique_ptr<ui::Screen>, std::string> reward_box(Session& session, const sim::BattleFilm& film) {
     auto h = session.assets->h_strings();
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     auto fonts = session.assets->fonts();
     auto notice = ui::load_notice_box_art(*session.assets);
     if (!h || !names || !fonts || !notice) {

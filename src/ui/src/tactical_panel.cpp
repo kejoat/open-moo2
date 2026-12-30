@@ -456,7 +456,7 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
         }
     };
     keep(art->fonts, assets.fonts());
-    keep(art->texts.names, assets.tech_names());
+    keep(art->texts.names, assets.shown_tech_names());
     constexpr std::array kMessages{tm::arc_first,
                                    tm::arc_first + 1,
                                    tm::arc_first + 2,

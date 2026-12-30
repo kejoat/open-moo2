@@ -1118,8 +1118,8 @@ TEST_CASE("mod choice: the window says how many things a mod names and which one
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].signs == "Names");
     CHECK(rows[0].text ==
-          "Gives 2 things of the game their own names. Names take effect as soon as this window is closed, for now in "
-          "the lists and in the colony only.\nTitle of test.two stands lower and decides 1 of them.");
+          "Gives 2 things of the game their own names. Names take effect as soon as this window is closed.\n"
+          "Title of test.two stands lower and decides 1 of them.");
     CHECK(rows[0].details.find("Gives 2 things of the game their own names.") != std::string::npos);
     CHECK(rows[1].signs == "Rules, Names");
     CHECK(rows[1].text.find("Changes 1 number of the rules.") != std::string::npos);
@@ -1128,7 +1128,7 @@ TEST_CASE("mod choice: the window says how many things a mod names and which one
     rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
     CHECK(
         rows[0].text.starts_with("Gibt 2 Dingen des Spiels einen eigenen Namen. Namen gelten, sobald dieses Fenster "
-                                 "geschlossen ist, vorerst nur in den Listen und in der Kolonie."));
+                                 "geschlossen ist.\n"));
     // A new game gets nothing of them: its save names only the mod with a number.
     CHECK(app::take_mods(p.options, p.session).empty());
     REQUIRE(p.session.new_game_mods.mods.size() == 1);

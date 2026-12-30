@@ -123,12 +123,12 @@ std::string fill_ship_texts(const Session& session, sim::TurnState& state) {
     state.outpost_ship_name = std::move(support->outpost);
     state.transport_name = std::move(support->transport);
     constexpr std::size_t kScoutNameMessage = 4;
-    if (auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage)) {
+    if (auto scout = session.assets->data_message("KENTEXT1.LBX", kScoutNameMessage)) {
         state.scout_name = std::move(*scout);
     } else if (std::string error = counted(session, scout.error()); !error.empty()) {
         return error;
     }
-    const auto e = session.assets->e_strings();
+    const auto e = session.assets->data_e_strings();
     if (!e) {
         return counted(session, e.error());
     }

@@ -123,7 +123,7 @@ Expected<save::NewGameStateInput, std::string> state_input(
         return Unexpected<std::string>{support.error()};
     }
     in.colony_ship_name = std::move(support->colony);
-    auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage);
+    auto scout = session.assets->data_message("KENTEXT1.LBX", kScoutNameMessage);
     if (!scout) {
         return Unexpected<std::string>{scout.error()};
     }
@@ -307,9 +307,7 @@ std::optional<sim::LastRace> offered_last_race(Session& session, const Humans& h
 
 // The last race with its name as the screen shows it: one that was never typed is the picture's people's.
 sim::LastRace shown_last_race(const Session& session, sim::LastRace race) {
-    if (natural_names(session)) {
-        race.name = natural_name(race.name, race.picture);
-    }
+    race.name = shown_race(session, race.name, race.picture);
     return race;
 }
 

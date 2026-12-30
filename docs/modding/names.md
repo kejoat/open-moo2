@@ -1,0 +1,69 @@
+# Names in a mod
+
+[Deutsch](names.de.md)
+
+A mod can give technologies, buildings, parts and sizes of ships, and races a name of its own. Names count as soon as the window Mods is closed, also in a running
+game. They are only shown: no rule changes, and no save and no recording has them.
+
+## The file
+
+`names/en.json`, one file for each language in `languages` of `mod.json`. Each line has a kind, a number and the name:
+
+```json
+{
+  "building:7": "Yard of Ours",
+  "technology:22": "Yard of Ours",
+  "weapon:3": "Ray",
+  "weapons:3": "Rays",
+  "race:5": "Our Folk"
+}
+```
+
+| Kind | Numbers | Letters at most |
+|---|---|---|
+| `technology` | 0 to 211 | 35 |
+| `building` | 1 to 48 | 32 |
+| `weapon`, and `weapons` for several of them | 1 to 39 | 28, 31 |
+| `special`, a special system of a ship | 1 to 38 | 34 |
+| `armour` | 1 to 6 | 23 |
+| `shield` | 0 to 5 | 25 |
+| `computer` | 0 to 5 | 27 |
+| `drive` | 0 to 6 | 23 |
+| `hull`, a size of ship, and `hulls` for several ships of it | 0 to 5 | 15, 17 |
+| `race` | 0 to 12 | 11 |
+
+**Which number is which:** `openmoo2-tool campaign numbers building` lists all buildings with the names of your own copy of the game; the other kinds work the same way. The
+names stay on your screen, a mod needs only the number. `openmoo2-tool mod check` lists the names of a mod and every mistake with file and line.
+
+## What a name may be
+
+- One line, not empty, without a blank at its ends, no longer than the table says. That is the longest name of its kind in the five languages of the game.
+- Letters without an accent, German umlauts and ß, digits and ordinary signs. Not `$ # | [ ] { }`, which the German game shows as umlauts, and not `%`. Dashes and quotation
+  marks are drawn in their simple form, an ellipsis counts as three letters.
+- Short names look best. One very long name makes a whole list small, and a narrow panel cuts it off at its edge.
+
+With one mistake in it nothing of the mod counts.
+
+## What belongs together
+
+- **A building or a part and its technology** have a name each, mostly the same one. Rename both, or the list of research says something else than the colony. The check names what
+  you have left out.
+- **Several of them:** without `weapons:3` several are called like one, `weapon:3`. The same goes for `hulls` and `hull`.
+
+## Which language a player reads
+
+First the language of his copy of the game, then the default language of the mod, then the name of the game. So put every name into the file of the default language, and into the
+others what is different there. Of two mods that name the same thing the lower one in the list wins; a thing that only the upper one names keeps that name.
+
+## Where a name stands
+
+In all windows, and in the texts and help pages of the game that hold the old one as a whole word. Three things stay:
+
+- **Words that could mean two things.** When the game calls two things the same and only one of them has a new name, its texts keep the old one, for nobody can say which is meant.
+  That happens with a building whose technology you have not renamed.
+- **What a player has typed or a ship was given:** names of rulers, stars, ships, designs and own races. A ship that the game has called after its size keeps that name.
+- **The words of OpenMOO2 itself.** A question about saving, loading or deleting always says the truth.
+
+In a German text a name is put in as it is, without another ending.
+
+Example: [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) gives one building and its technology a name in English and German.

@@ -53,7 +53,7 @@ std::uint8_t at(ui::Surface& s, std::int32_t x, std::int32_t y) {
 TEST_CASE("research box: a technology has the own name of a mod (#2490)", "[ui][research][names]") {
     Box box("research-names");
     box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}}, 80);
-    box.assets.set_own_names({{83 + 13, "Our Thing"}});
+    box.assets.set_own_names({.things = {{83 + 13, "Our Thing"}}, .races = {}});
     box.load();
     CHECK(box.art->slots[0].title == "F29");
     REQUIRE(box.art->slots[0].lines.size() == 2);

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -125,12 +126,13 @@ TEST_CASE("own names: they come with the data, in the language of the data (#249
 TEST_CASE("own names: the lower mod wins, and several have the name of one (#2490)", "[app][mods][names]") {
     Player p;
     app::open_assets(p.session);
-    p.add("one", R"({"building:7": "One", "weapon:3": "Ray"})");
+    p.add("one", R"({"building:7": "One", "weapon:3": "Ray", "race:5": "Our Folk"})");
     p.add("two", R"({"building:7": "Two"})");
     app::use_own_names(p.options, p.session);
     CHECK(p.shown(kBuilding7) == "Two");
     CHECK(p.shown(kWeapon3) == "Ray");
     CHECK(p.shown(kWeapons3) == "Ray");
+    CHECK(p.session.assets->own_names().races == std::map<std::size_t, std::string>{{5, "Our Folk"}});
     std::swap(p.session.mods[0], p.session.mods[1]);
     p.add("three", R"({"weapons:3": "Rays"})");
     app::use_own_names(p.options, p.session);
@@ -151,7 +153,7 @@ TEST_CASE("own names: Classic, --no-mods and a mod that does not count change no
     p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
     app::open_assets(p.session);
     CHECK(p.shown(kBuilding7) == "en302");
-    p.session.assets->set_own_names({{kBuilding7, "One"}});
+    p.session.assets->set_own_names({.things = {{kBuilding7, "One"}}, .races = {}});
     CHECK(p.shown(kBuilding7) == "en302");
     CHECK(app::mod_folder_looks() == looks);
     // One that another one shuts out has no names either.

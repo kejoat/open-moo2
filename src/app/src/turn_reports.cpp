@@ -522,7 +522,7 @@ std::string loss_text(Session& session, Loss loss, const std::string& planet, co
     const LossWords& words =
         *kWords.at(static_cast<std::size_t>(loss)).at(session.language == Language::german ? 1 : 0);
     return planet + render::utf8_to_font_text(words.between) +
-           (loss == Loss::leader ? name : shown_text(session, name, false)) + render::utf8_to_font_text(words.after);
+           (loss == Loss::leader ? name : waiting_text(session, name, false)) + render::utf8_to_font_text(words.after);
 }
 
 // The box about spies who had to go, in the language of the program.
@@ -884,7 +884,7 @@ ui::Transition next_turn_report(Session& session) {
     if (session.pending_reports.empty() || !session.assets) {
         return ui::Transition::stay();
     }
-    std::string text = std::move(session.pending_reports.front());
+    std::string text = own_text(session, session.pending_reports.front(), false);  // it may have waited in a save
     session.pending_reports.erase(session.pending_reports.begin());
     OPENMOO2_LOG_INFO("app", "report box of the program shown ({} characters)", text.size());
     auto art = ui::load_notice_box_art(*session.assets);

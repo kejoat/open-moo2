@@ -164,7 +164,7 @@ TEST_CASE("colony panel: a building has the own name of a mod (#2490)", "[ui][co
         return (*art)->panel->texts;
     };
     CHECK(texts_of().building_name(7) == "t302");
-    assets.set_own_names({{302, "Yard of Ours"}});
+    assets.set_own_names({.things = {{302, "Yard of Ours"}}, .races = {}});
     CHECK(texts_of().building_name(7) == "Yard of Ours");
     CHECK(texts_of().item_name(numbers.head) == "Yard of Ours");
     CHECK(texts_of().building_name(8) == "t303");
@@ -172,7 +172,7 @@ TEST_CASE("colony panel: a building has the own name of a mod (#2490)", "[ui][co
     CHECK(texts_of().building_name(7) == "t302");
     // Classic takes none.
     ui::Assets classic(files, true);
-    classic.set_own_names({{302, "Yard of Ours"}});
+    classic.set_own_names({.things = {{302, "Yard of Ours"}}, .races = {}});
     CHECK(classic.shown_tech_names()->get() == classic.tech_names()->get());
 }
 

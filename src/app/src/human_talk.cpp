@@ -114,7 +114,7 @@ std::string leader_of(const Session& session, std::size_t empire) {
 }
 
 std::string technology(Session& session, std::size_t app) {
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     return names && kFirstAppName + app < (*names)->size() ? (**names)[kFirstAppName + app] : std::string{};
 }
 

@@ -9,7 +9,7 @@ busy-yards.ommod
 ├── rules/yards.json             numbers; as many files as you like, any name
 ├── music/battle-1.wav           music in place of the game's, WAV, FLAC or OGG (sounds.md lists the names)
 ├── sounds/click.wav             sounds in place of the game's
-├── names/en.json, names/de.json names for things of the game ("Names" below)
+├── names/en.json, names/de.json names for things of the game (names.md)
 ├── readme.txt, licence.txt      for people; the game does not read them
 ├── pictures/any/name.png        for later versions of the game: left out with a note; PNG only, each in a folder of its own below pictures/, never directly in it
 └── scripts/                     for later: a mod with it is refused
@@ -39,31 +39,8 @@ and DETAILS in the window name them. `license.txt` may be spelt so, too.
 
 ## Names
 
-`names/en.json` gives things of the game a name of your own, each by its kind and its number, one file for each language in `languages`:
-
-```json
-{ "building:7": "Yard of Ours", "technology:40": "Quiet Engine", "weapon:3": "Ray", "weapons:3": "Rays" }
-```
-
-| Kind | Numbers | Letters at most |
-|---|---|---|
-| `technology` | 0 to 211 | 35 |
-| `building` | 1 to 48 | 32 |
-| `weapon`, `weapons` (several of them) | 1 to 39 | 28, 31 |
-| `special`, a special system of a ship | 1 to 38 | 34 |
-| `armour` | 1 to 6 | 23 |
-| `shield`, `computer` | 0 to 5 | 25, 27 |
-| `drive` | 0 to 6 | 23 |
-| `hull`, `hulls` (several of them), a size of ship | 0 to 5 | 15, 17 |
-| `race` | 0 to 12 | 11; read and not shown yet |
-
-- **Which number is which:** `openmoo2-tool campaign numbers building` lists them with the names of your own copy of the game. They stay on your screen; a mod needs only the number.
-- A building or a part and the technology that brings it have a name each. Rename both, or the list of research says something else than the colony; the check names what you have left out.
-- Without `weapons:3` several of them are called like one, `weapon:3`. The same goes for `hulls` and `hull`.
-- The player reads the language of his copy of the game, else the default language of the mod, else the name of the game.
-- A name is one line without a blank at its ends. Letters without an accent, German umlauts, digits and ordinary signs are possible; not `$ # | [ ] { }`, which the German game shows as umlauts.
-- Short names look best: one very long name makes the whole list on the build screen small, and a narrow panel cuts it off at its edge.
-- Names count as soon as the window Mods is closed, also in a running game. They are only shown: no save and no recording has them, and nothing in the rules changes.
+`names/en.json` gives buildings, technologies, parts of ships and races a name of your own: `{ "building:7": "Yard of Ours" }`. Kinds, numbers, lengths and what belongs together:
+[`names.md`](names.md).
 
 ## Order
 
@@ -117,7 +94,8 @@ Each names the file and the line. The most common:
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |
 | `"..." and "..." mean the same number` | a note, not a mistake: [`rules.md`](rules.md) "Pairs" |
-| `"..." must be a kind and a number like building:7`, `there is no "building:49"` | "Names" above has the kinds and their numbers |
+| `"..." must be a kind and a number like building:7`, `there is no "building:49"` | [`names.md`](names.md) has the kinds and their numbers |
 | `"..." has signs that the letters of the game do not have in every language` | the message names them: write the name without them |
+| `"..." must not have the sign %` | texts of the game would take it for a place to be filled |
 | `these keep the name of the game although the thing in brackets has an own one` | a note: a building or a part and its technology have a name each; rename both |
 | `these numbers do not go together: '...'` | each is allowed, but not all of them at once, for example weights whose sum is 0. The names between the signs `'` are written as in your file, `N` = every row. A mod that needs others gets only a note, because the tool does not see them |

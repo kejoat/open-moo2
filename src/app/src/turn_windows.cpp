@@ -203,7 +203,7 @@ std::string goods_text(Session& session, const sim::TurnState& state, int empire
         return word(kGoodsTribute, '\x82', std::to_string(5 * tribute));
     }
     if (const auto tech = static_cast<std::size_t>(state.players.u8_of(empire, 0x767, viewer)); tech != 0) {
-        auto names = session.assets->tech_names();
+        auto names = session.assets->shown_tech_names();
         return names && kFirstApplicationName + tech < (*names)->size() ? (**names)[kFirstApplicationName + tech]
                                                                         : std::string{};
     }
@@ -268,11 +268,11 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
     const int ended = byte(0x6DF);
     view.facts[0x92] = ended == 7 ? words(kWordTrade) : ended == 8 ? words(kWordResearch) : treaty(ended);
     const int building = state.players.i16_of(empire, 0x66F, viewer);
-    if (auto names = session.assets->tech_names(); names && building >= 0) {
+    if (auto names = session.assets->shown_tech_names(); names && building >= 0) {
         const std::size_t n = kFirstBuildingName + static_cast<std::size_t>(building);
         view.facts[0x8D] = n < (*names)->size() ? (**names)[n] : std::string{};
     }
-    if (auto names = session.assets->tech_names(); names && number == kExchangeRequest) {
+    if (auto names = session.assets->shown_tech_names(); names && number == kExchangeRequest) {
         const std::size_t n = kFirstApplicationName + static_cast<std::size_t>(byte(0x7AF));
         view.facts[0x89] = n < (*names)->size() ? (**names)[n] : std::string{};
     }
@@ -364,7 +364,7 @@ int star_of_leader(const Session& session, const sim::TurnState& state, std::uin
 // opt.research.repeat_each_tech it can still be open (#1692), then the sentence is ours.
 ui::ScienceCaption breakthrough_caption(Session& session, const sim::Breakthrough& finished) {
     constexpr std::uint8_t kFieldOpen = 2;
-    const auto names = session.assets->tech_names();
+    const auto names = session.assets->shown_tech_names();
     if (!finished.one_by_one || !names || finished.field >= (*names)->size() ||
         player_byte(session, session.viewer, kFirstFieldStateByte + finished.field) != kFieldOpen) {
         return {};
@@ -685,7 +685,7 @@ Window spy_window(Session& session) {
     }
     constexpr const char* kWhat = "report of the spies";
     const auto race = [&](std::size_t n) { return shown_race(session, *session.save, static_cast<int>(n)); };
-    auto names = session.assets->tech_names();
+    auto names = session.assets->shown_tech_names();
     const auto name_at = [&](std::size_t first, std::size_t n) {
         return names && first + n < (*names)->size() ? (**names)[first + n] : std::string{};
     };

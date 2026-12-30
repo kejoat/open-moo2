@@ -139,7 +139,7 @@ std::string leader_gift_text(Assets& assets, const sim::LeaderGifts& offer, Lang
     constexpr std::size_t kEGovernments = 636;   // + number: their names
     constexpr std::size_t kResearchFields = 83;  // the technology name list starts with the research fields
     auto e = assets.e_strings();
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     const std::vector<sim::LeaderGift>& gifts = offer.techs;
     if ((gifts.empty() && !offer.government) || !e || !names) {
         return {};

@@ -322,7 +322,7 @@ Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
     auto r = assets.r_strings();
     auto e = assets.e_strings();
     auto h = assets.h_strings();
-    auto names = assets.tech_names();
+    auto names = assets.shown_tech_names();
     auto and_word = assets.language_message("KENTEXT1.LBX", info::kAndWord);
     for (const std::string* error : {r ? nullptr : &r.error(), e ? nullptr : &e.error(), h ? nullptr : &h.error(),
                                      names ? nullptr : &names.error(), and_word ? nullptr : &and_word.error()}) {

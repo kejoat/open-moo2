@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The own names of a mod on the windows of a real game (#2490, needs MOO2_LBX_DIR): each list and the colony shows
-// them, the same window without the mod is the one of before dot for dot, and turns, save and recording are the same
-// with and without them. The names are made up here, as long as a mod may write them. OPENMOO2_SCREEN_DUMP=<folder>
+// The own names of a mod on the windows of a real game (#2490, #2503, needs MOO2_LBX_DIR): each window shows them, the
+// same window without the mod is the one of before dot for dot, and turns, save and recording are the same with and
+// without them. The names are made up here, as long as a mod may write them. OPENMOO2_SCREEN_DUMP=<folder>
 // keeps the pictures.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -23,12 +23,15 @@
 #include "../test_tmp.hpp"
 #include "keep_picture.hpp"
 #include "new_game_walk.hpp"
+#include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/own_names.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -53,7 +56,7 @@ std::string name_of(const formats::NamedThing& thing) {
 void write_names(const fs::path& mods) {
     std::string all;
     for (const formats::NameKind& kind : formats::name_kinds()) {
-        for (int n = kind.lowest; n <= kind.highest && !kind.race; ++n) {
+        for (int n = kind.lowest; n <= kind.highest; ++n) {
             const formats::NamedThing thing{&kind, n};
             all += (all.empty() ? "" : ",\n") + ("\"" + thing.written() + "\": \"" + name_of(thing) + "\"");
         }
@@ -114,14 +117,11 @@ std::vector<std::uint8_t> picture(app::Session& session, const std::string& name
     return {dots.begin(), dots.end()};
 }
 
-}  // namespace
-
-namespace {
-
 struct Window {
     std::string name;
     std::function<Opened(app::Session&)> open;
     std::function<void(ui::ScreenStack&)> then{};
+    bool moves = false;  // no two pictures of it are the same
 };
 // The viewer's colony with the most in its record, for that is where the buildings stand.
 std::uint16_t largest_colony(const app::Session& s) {
@@ -138,8 +138,8 @@ std::uint16_t largest_colony(const app::Session& s) {
     REQUIRE(best);
     return *best;
 }
-// The lists and the colony. Not the leaders: planets turn in that window, so no two pictures of it are the same.
-std::vector<Window> windows_of(const app::Session& s) {
+// The windows a player can open at any time. In that of the leaders planets turn.
+std::vector<Window> windows_of(app::Session& s) {
     const std::uint16_t colony = largest_colony(s);
     // The panel of the fleets shows the ship under the pointer.
     const auto on_first_ship = [](ui::ScreenStack& stack) {
@@ -151,13 +151,38 @@ std::vector<Window> windows_of(const app::Session& s) {
         stack.handle(e);
         settle(stack);
     };
-    return {
+    // The help of a building and of a technology, as a click with the right button opens it.
+    const auto help = [](std::size_t record) {
+        return [record](app::Session& x) -> Opened {
+            return ui::open_help_window(*x.assets, record, ui::HelpLook{}, false);
+        };
+    };
+    std::vector<Window> out{
         {"colony", [colony](app::Session& x) { return app::open_colony_screen(x, colony); }},
         {"build", [colony](app::Session& x) { return app::open_build_screen(x, colony); }},
         {"colonies", [](app::Session& x) { return app::open_colonies_list(x); }},
         {"research", [](app::Session& x) { return app::open_research_screen(x); }},
         {"fleets", [](app::Session& x) { return app::open_fleets_screen(x); }, on_first_ship},
+        {"planets", [](app::Session& x) { return app::open_planets_list(x); }},
+        {"races", [](app::Session& x) { return app::open_diplomacy_screen(x); }},
+        {"leaders", [](app::Session& x) { return app::open_leaders_screen(x); }, {}, true},
+        {"design", [](app::Session& x) { return app::open_ship_design_screen(x, 0, {}); }},
+        {"encyclopedia", [](app::Session& x) { return app::open_encyclopedia(x); }},
+        {"help-building", help(sim::kBuildingHelpRecord[7])},
+        {"help-technology", help(40)},
     };
+    for (int page = 0; page < 5; ++page) {
+        out.push_back(
+            {"info-" + std::to_string(page), [page](app::Session& x) { return app::open_info_screen(x, page); }});
+    }
+    // The first empire that can be talked to.
+    for (std::size_t other = 0; other < s.save->players.size(); ++other) {
+        if (other != s.viewer && app::open_report_screen(s, other)) {
+            out.push_back({"report", [other](app::Session& x) { return app::open_report_screen(x, other); }});
+            break;
+        }
+    }
+    return out;
 }
 // Each window without the mod, with it and without it again: the last one is the first one dot for dot. Gives the names
 // of the windows that look different with it.
@@ -171,12 +196,12 @@ std::set<std::string> compared(app::Options& options, app::Session& s, const fs:
         const auto before = picture(s, name + "-without", w.open, w.then);
         s.mods.clear();
         switch_on(options, s, mods);
-        if (picture(s, name + "-with", w.open, w.then) != before) {
+        if (picture(s, name + "-with", w.open, w.then) != before && !w.moves) {
             out.insert(w.name);
         }
         s.mods.clear();
         CHECK_FALSE(app::use_own_names(options, s));
-        CHECK((picture(s, name + "-again", w.open, w.then) == before));
+        CHECK((w.moves || picture(s, name + "-again", w.open, w.then) == before));
     }
     return out;
 }

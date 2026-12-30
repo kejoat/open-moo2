@@ -6,16 +6,20 @@
 
 #include <format>
 #include <memory>
+#include <set>
 #include <utility>
 
 #include "late_words.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/formats/own_name.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
+constexpr std::size_t kFirstRaceName = 645, kRaces = 13;                                    // E strings
+constexpr std::size_t kColonyShipName = 124, kOutpostShipName = 192, kTransportName = 272;  // of the technology names
 // Entry 0 of the help archives: a header, then one record per page (docs/re/formats/lbx-text.md "Help records").
 constexpr std::size_t kHelpTableHeader = 4;
 constexpr std::size_t kHelpRecordSize = 1403;
@@ -251,16 +255,16 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::t
 
 // See the header. Only the words that differ from the list's are looked for elsewhere.
 Expected<Assets::SupportShipNames, std::string> Assets::support_ship_names() {
-    constexpr std::size_t kColony = 124, kOutpost = 192, kTransport = 272;  // of the technology names
-    constexpr std::size_t kColonyWord = 230;                                // E string
-    constexpr std::size_t kFrenchOutpost = 311, kSpanishOutpost = 353;      // H strings
+    constexpr std::size_t kColonyWord = 230;                            // E string
+    constexpr std::size_t kFrenchOutpost = 311, kSpanishOutpost = 353;  // H strings
     constexpr char kSoftHyphen = '\x08';
     const auto tech = tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};
     }
     const auto name = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
-    SupportShipNames out{.colony = name(kColony), .outpost = name(kOutpost), .transport = name(kTransport)};
+    SupportShipNames out{
+        .colony = name(kColonyShipName), .outpost = name(kOutpostShipName), .transport = name(kTransportName)};
     const auto take = [](std::string& word, const auto& strings, std::size_t number) {
         if (!strings) {
             return;
@@ -275,10 +279,10 @@ Expected<Assets::SupportShipNames, std::string> Assets::support_ship_names() {
             break;
         case DataLanguage::french:
             take(out.colony, data_e_strings(), kColonyWord);
-            take(out.outpost, h_strings(), kFrenchOutpost);
+            take(out.outpost, data_h_strings(), kFrenchOutpost);
             break;
         case DataLanguage::spanish:
-            take(out.outpost, h_strings(), kSpanishOutpost);
+            take(out.outpost, data_h_strings(), kSpanishOutpost);
             break;
         default:
             break;
@@ -394,7 +398,7 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
     }
     HelpRecord out;
     out.data_title = help_field(*raw, 0, kHelpTitleLength);
-    out.title = shown_help(out.data_title);
+    out.title = shown_help_title(record, out.data_title);
     out.text = shown_help(help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset));
     if (auto own = own_help(record)) {
         out.text = std::move(*own);
@@ -432,6 +436,11 @@ Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
 
 // Message `number` of a text archive that holds 6 entries per message, one per language.
 Expected<std::string, std::string> Assets::language_message(std::string_view archive, std::size_t number) {
+    auto text = data_message(archive, number);
+    return text ? Expected<std::string, std::string>{shown_text(std::move(*text))} : text;
+}
+
+Expected<std::string, std::string> Assets::data_message(std::string_view archive, std::size_t number) {
     const std::size_t entry = 6 * number + language();
     auto bytes = files_->entry(archive, entry);
     if (!bytes) {
@@ -442,7 +451,7 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
     if (!text) {
         return Unexpected<std::string>{text.error().message};
     }
-    return shown_text(std::move(*text));
+    return std::move(*text);
 }
 
 // The H or E string table of the data's language.
@@ -469,6 +478,11 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::load_
 
 // The H, E, English E and R string tables, each loaded once.
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_strings() {
+    auto table = data_h_strings();
+    return table ? shown_table(*table) : table;
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::data_h_strings() {
     if (!h_strings_) {
         auto t = load_strings(true);
         if (!t) {
@@ -476,7 +490,7 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_str
         }
         h_strings_ = *t;
     }
-    return shown_table(h_strings_);
+    return h_strings_;
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_strings() {
@@ -511,6 +525,11 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::engli
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_strings() {
+    auto table = data_r_strings();
+    return table ? shown_table(*table) : table;
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::data_r_strings() {
     if (!r_strings_) {
         const std::string archive = std::format("RSTRING{}.LBX", language());
         auto bytes = files_->entry(archive, 0);
@@ -523,22 +542,92 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_str
         }
         r_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
     }
-    return shown_table(r_strings_);
+    return r_strings_;
 }
 
 void Assets::set_own_names(OwnNames names) {
     own_names_ = classic_ ? OwnNames{} : std::move(names);
     shown_tech_names_.reset();
+    shown_tables_.clear();
+    race_names_.clear();
+    own_codes_ = {};
+    own_utf8_ = {};
+    if (own_names_.empty()) {
+        return;
+    }
+    if (const auto strings = data_e_strings()) {
+        for (std::size_t race = 0; race < kRaces; ++race) {
+            const auto name = (*strings)->at(kFirstRaceName + race);
+            race_names_.push_back(name ? std::string{*name} : std::string{});
+        }
+    }
+    own_codes_ = words_for(false);
+    own_utf8_ = words_for(true);
+}
+
+OwnWords Assets::words_for(bool utf8) {
+    const auto written = [&](const std::string& codes) {
+        return utf8 ? render::font_text_to_utf8(codes, static_cast<DataLanguage>(language())) : codes;
+    };
+    std::vector<OwnWords::Word> words;
+    const auto add = [&](const std::string& name, const std::string& shown) {
+        words.push_back({.name = written(name), .shown = written(shown)});
+    };
+    for (std::size_t race = 0; race < race_names_.size(); ++race) {
+        const std::string& name = race_names_[race];
+        const auto own = own_names_.races.find(race);
+        add(name, own == own_names_.races.end() ? name : own->second);
+        // Some texts have the natural German name already.
+        if (const std::string natural = natural_name(name, static_cast<int>(race));
+            natural != name && own != own_names_.races.end()) {
+            add(natural, own->second);
+        }
+    }
+    if (const auto names = tech_names()) {
+        std::set<std::size_t> things;
+        std::set<std::string> known;
+        for (const formats::NameKind& kind : formats::name_kinds()) {
+            for (int n = kind.lowest; n <= kind.highest && !kind.race; ++n) {
+                const std::size_t place = formats::NamedThing{&kind, n}.place();
+                if (place < (*names)->size()) {
+                    const auto own = own_names_.things.find(place);
+                    const std::string& name = (**names)[place];
+                    add(name, own == own_names_.things.end() ? name : own->second);
+                    things.insert(place);
+                    known.insert(name);
+                }
+            }
+        }
+        // The names nobody can change, so that no part of one is taken for the name of a thing.
+        for (std::size_t place = 0; place < (*names)->size(); ++place) {
+            const std::string& name = (**names)[place];
+            if (!things.contains(place) && !known.contains(name)) {
+                add(name, name);
+            }
+        }
+    }
+    return OwnWords{std::move(words)};
+}
+
+std::optional<std::string> Assets::own_race(std::size_t race, std::string_view stored) const {
+    const auto own = own_names_.races.find(race);
+    return own != own_names_.races.end() && race < race_names_.size() && race_names_[race] == stored
+               ? std::optional{own->second}
+               : std::nullopt;
+}
+
+std::string Assets::own_text(std::string_view text, std::span<const std::string> keep, bool utf8) const {
+    return (utf8 ? own_utf8_ : own_codes_).in_text(text, keep);
 }
 
 Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::shown_tech_names() {
     auto names = tech_names();
-    if (!names || own_names_.empty()) {
+    if (!names || own_names_.things.empty()) {
         return names;
     }
     if (!shown_tech_names_) {
         auto shown = std::make_shared<std::vector<std::string>>(**names);
-        for (const auto& [place, name] : own_names_) {
+        for (const auto& [place, name] : own_names_.things) {
             if (place < shown->size()) {
                 (*shown)[place] = name;
             }
@@ -550,11 +639,29 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::s
 
 bool Assets::set_natural_names(bool on) {
     const bool now = on && language() == static_cast<unsigned>(formats::Language::german);
-    return std::exchange(natural_names_, now) != now;
+    const bool changed = std::exchange(natural_names_, now) != now;
+    if (changed) {
+        shown_tables_.clear();
+    }
+    return changed;
 }
 
 std::string Assets::shown_text(std::string text) const {
+    if (!own_codes_.empty()) {
+        text = own_text(text);
+    }
     return natural_names_ ? natural_text(text) : std::move(text);
+}
+
+std::string Assets::shown_help_title(std::size_t record, std::string title) const {
+    // The first pages are those of the technologies, by their number.
+    constexpr std::size_t kLastTechnologyPage = 203, kFirstTechnologyName = 83;
+    constexpr char kNoHeading = '\x14';
+    if (const auto own = own_names_.things.find(kFirstTechnologyName + record);
+        record <= kLastTechnologyPage && own != own_names_.things.end() && !title.starts_with(kNoHeading)) {
+        return own->second;
+    }
+    return shown_help(std::move(title));
 }
 
 std::string Assets::shown_help(std::string text) const {
@@ -563,14 +670,14 @@ std::string Assets::shown_help(std::string text) const {
 
 std::shared_ptr<const formats::StringTable> Assets::shown_table(
     const std::shared_ptr<const formats::StringTable>& table) {
-    if (!natural_names_) {
+    if (!natural_names_ && own_codes_.empty()) {
         return table;
     }
     auto& shown = shown_tables_[table.get()];
     if (!shown) {
         auto copy = std::make_shared<formats::StringTable>(*table);
         for (std::string& text : copy->strings) {
-            text = natural_text(text);
+            text = shown_text(std::move(text));
         }
         shown = std::move(copy);
     }

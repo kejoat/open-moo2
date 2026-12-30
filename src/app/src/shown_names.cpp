@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The peoples' names on the screen (shown_names.hpp).
+// The names on the screen (shown_names.hpp).
 #include "shown_names.hpp"
 
 #include <vector>
@@ -19,9 +19,31 @@ namespace {
 constexpr std::size_t kFirstRaceName = 645;  // E string
 constexpr std::size_t kRaceByte = 0x25;      // of a player's record: the race of its picture
 
+// Whether a mod gives names of its own to peoples, or to anything.
+bool own_races(const Session& session) noexcept {
+    return session.assets && !session.assets->own_names().races.empty();
+}
+bool own_names_on(const Session& session) noexcept {
+    return session.assets && !session.assets->own_names().empty();
+}
+// Whether a people may be called otherwise than in the data.
+bool other_races(const Session& session) noexcept {
+    return natural_names(session) || own_races(session);
+}
+
+// The name of race `race` that is stored so.
+std::string race_shown(const Session& session, const std::string& stored, std::size_t race) {
+    if (session.assets) {
+        if (auto own = session.assets->own_race(race, stored)) {
+            return std::move(*own);
+        }
+    }
+    return natural_names(session) ? natural_name(stored, static_cast<int>(race)) : stored;
+}
+
 // A race name a view took from a record: it is the people's own unless an empire of this name has another picture.
 void show(const Session& session, std::string& name) {
-    if (!natural_names(session) || name.empty()) {
+    if (!other_races(session) || name.empty()) {
         return;
     }
     if (session.save) {
@@ -32,15 +54,23 @@ void show(const Session& session, std::string& name) {
             }
         }
     }
-    name = natural_name(name);
+    for (std::size_t race = 0; race < sim::kRaceCount; ++race) {
+        if (auto own = session.assets->own_race(race, name)) {
+            name = std::move(*own);
+            return;
+        }
+    }
+    if (natural_names(session)) {
+        name = natural_name(name);
+    }
 }
 
-// The names in the running game that stay as they are: races, rulers and stars a player may have named like a people.
-// Only those a sentence would change.
+// The names in the running game that stay as they are: races, rulers and stars a player may have named like a people or
+// a thing. Only those a sentence would change.
 std::vector<std::string> typed_names(const Session& session, bool utf8) {
     std::vector<std::string> out;
     const auto keep = [&](const std::string& name) {
-        if (natural_text(name) != name) {
+        if ((natural_names(session) && natural_text(name) != name) || session.assets->own_text(name) != name) {
             out.push_back(utf8 ? data_name(session, name) : name);
         }
     };
@@ -62,9 +92,18 @@ std::vector<std::string> typed_names(const Session& session, bool utf8) {
 
 std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
                                                             std::shared_ptr<const ui::RaceSelectArt> art) {
-    if (session.program_is_classic() || !session.assets ||
-        session.assets->language() != static_cast<unsigned>(formats::Language::german)) {
+    if (session.program_is_classic() || !session.assets) {
         return art;
+    }
+    if (session.assets->language() != static_cast<unsigned>(formats::Language::german)) {
+        // The words stay painted; only a people with an own name of a mod gets another one.
+        ui::RaceWords words;
+        for (const auto& [race, name] : session.assets->own_names().races) {
+            if (race < words.buttons.size()) {
+                words.buttons.at(race) = data_name(session, name);
+            }
+        }
+        return own_races(session) ? ui::with_race_words(std::move(art), words) : art;
     }
     const auto words = ui::german_race_words(*session.assets);
     if (!words) {
@@ -79,7 +118,7 @@ std::string stored_race(Session& session, const std::string& name, std::uint8_t 
     const auto strings = session.assets->data_e_strings();
     const auto own = strings ? (*strings)->at(kFirstRaceName + picture % sim::kRaceCount)
                              : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
-    return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
+    return own && race_shown(session, std::string{*own}, picture % sim::kRaceCount) == name ? std::string{*own} : name;
 }
 
 bool natural_names(const Session& session) noexcept {
@@ -93,8 +132,16 @@ void use_natural_names(Session& session) {
 }
 
 std::string shown_race(const Session& session, const save::Player& player) {
+    return player.raw.size() > kRaceByte ? race_shown(session, player.race, player.raw[kRaceByte]) : player.race;
+}
+
+std::string waiting_race(const Session& session, const save::Player& player) {
     return natural_names(session) && player.raw.size() > kRaceByte ? natural_name(player.race, player.raw[kRaceByte])
                                                                    : player.race;
+}
+
+std::string shown_race(const Session& session, const std::string& stored, std::uint8_t race) {
+    return race_shown(session, stored, race);
 }
 
 std::string shown_race(const Session& session, const save::SaveFile& game, int empire) {
@@ -104,7 +151,15 @@ std::string shown_race(const Session& session, const save::SaveFile& game, int e
 }
 
 std::string shown_text(const Session& session, std::string_view text, bool utf8) {
+    return waiting_text(session, own_text(session, text, utf8), utf8);
+}
+
+std::string waiting_text(const Session& session, std::string_view text, bool utf8) {
     return natural_names(session) ? natural_text(text, typed_names(session, utf8)) : std::string{text};
+}
+
+std::string own_text(const Session& session, std::string_view text, bool utf8) {
+    return own_names_on(session) ? session.assets->own_text(text, typed_names(session, utf8), utf8) : std::string{text};
 }
 
 void show_names(const Session& session, sim::FleetPanelView& view) {
@@ -124,13 +179,13 @@ void show_names(const Session& session, sim::FleetsView& view) {
     for (std::string& race : view.race_names) {
         show(session, race);
     }
-    if (!natural_names(session)) {
+    if (!other_races(session)) {
         return;
     }
     for (std::vector<sim::FleetsShip>& fleet : view.ships) {
         for (sim::FleetsShip& ship : fleet) {
             if (ship.details) {
-                ship.details->officer_title = natural_text(ship.details->officer_title);
+                ship.details->officer_title = session.assets->shown_text(ship.details->officer_title);
             }
         }
     }
@@ -208,8 +263,8 @@ void show_names(const Session& session, sim::InfoView& view) {
 
 // The title of two leaders names their people.
 void show_names(const Session& session, sim::LeaderRow& row) {
-    if (natural_names(session)) {
-        row.title = natural_text(row.title);
+    if (other_races(session)) {
+        row.title = session.assets->shown_text(row.title);
     }
 }
 
@@ -227,9 +282,11 @@ void show_names(const Session& session, sim::LeadersView& view) {
 
 // The table outlives its games, so an entry is judged by its own race number.
 void show_names(const Session& session, sim::HallOfFame& hall) {
-    if (natural_names(session)) {
+    if (other_races(session)) {
         for (sim::HallEntry& entry : hall.entries) {
-            entry.race_name = natural_name(entry.race_name, entry.race);
+            entry.race_name = entry.race >= 0
+                                  ? race_shown(session, entry.race_name, static_cast<std::size_t>(entry.race))
+                                  : entry.race_name;
         }
     }
 }

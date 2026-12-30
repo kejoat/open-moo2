@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "openmoo2/core/own_words.hpp"
+
 namespace openmoo2 {
 namespace {
 
@@ -34,13 +36,6 @@ constexpr std::uint64_t hash_on(std::uint64_t h, std::string_view text) {
         h = (h ^ static_cast<unsigned char>(c)) * 0x100000001b3ULL;
     }
     return h;
-}
-
-// Letters of a word: ASCII, the signs in whose place the German fonts keep the umlauts, and everything of UTF-8.
-constexpr bool is_letter(char c) {
-    const auto u = static_cast<unsigned char>(c);
-    return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || u >= 0x80 ||
-           std::string_view{"[]{}|#$"}.find(c) != std::string_view::npos;
 }
 
 // Words that ask for a case of the word behind them.
@@ -94,7 +89,7 @@ std::string rewritten(std::string_view text, std::span<const std::string> keep, 
     out.reserve(text.size() + 8);
     std::string_view last;  // the word before, with only blanks between
     for (std::size_t at = 0; at < text.size();) {
-        if (!is_letter(text[at])) {
+        if (!is_word_letter(text[at])) {
             if (text[at] != ' ') {
                 last = {};
             }
@@ -103,7 +98,7 @@ std::string rewritten(std::string_view text, std::span<const std::string> keep, 
         }
         const auto kept = std::ranges::find_if(keep, [&](const std::string& k) {
             return !k.empty() && text.substr(at).starts_with(k) &&
-                   (at + k.size() == text.size() || !is_letter(text[at + k.size()]));
+                   (at + k.size() == text.size() || !is_word_letter(text[at + k.size()]));
         });
         if (kept != keep.end()) {
             out += *kept;
@@ -112,7 +107,7 @@ std::string rewritten(std::string_view text, std::span<const std::string> keep, 
             continue;
         }
         std::size_t end = at;
-        while (end < text.size() && is_letter(text[end])) {
+        while (end < text.size() && is_word_letter(text[end])) {
             ++end;
         }
         const std::string_view word = text.substr(at, end - at);

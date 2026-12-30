@@ -147,7 +147,7 @@ Expected<std::shared_ptr<const BattlePortraitArt>, std::string> load_battle_port
         }
     };
     keep(art->fonts, assets.fonts());
-    keep(art->texts.names, assets.tech_names());
+    keep(art->texts.names, assets.shown_tech_names());
     for (const int n : {kPopulation, kTanks, kInfantry, kImmobile}) {
         keep(art->texts.messages[n], assets.language_message("KENTEXT.LBX", static_cast<std::size_t>(n)));
     }

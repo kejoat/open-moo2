@@ -1,7 +1,7 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
 Status 2026-12-30: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3 and 5** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too,
-and names in the lists and the colony (#2490). Pictures, races, scripts are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+and names (#2490, #2503). Pictures, values of races and leaders, scripts are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
 
@@ -32,7 +32,7 @@ In short:
 | `app/rules_of_game` | the tables per game instead of per program |
 | `save` | section `RULE`, lines `mod` and `rule` of the sidecar |
 | `app/mod_choice`, `ui/mods_screen` | the folder, the choice, the window |
-| `formats/own_name`, `app/own_names`, `ui::Assets::shown_tech_names` | the things a mod may name with their places in the player's data; the names of the switched-on mods over the list of the data (section 5, "Names") |
+| `formats/own_name`, `app/own_names`, `ui::Assets::shown_tech_names` | the things a mod may name with their places in the player's data; the names of the switched-on mods over those of the data (section 5, "Names") |
 | `openmoo2-tool mod` | `check`, `pack`, `rules`, `sounds` |
 
 The campaigns still have their own reader of the head and read folders only; they move to `src/package` with their file `.omcampaign` (#287).
@@ -169,16 +169,23 @@ only the column, single values nothing):
 player's data. A name is at most as long as the longest of its table; letters the game's fonts do not have are a mistake that names the letter. **The program's own words cannot be
 changed**: questions about saving, deleting, loading and links always say the truth.
 
-How it is built (#2490; lists and the colony, the other windows follow):
+How it is built (#2490, #2503):
 
 - **Kinds:** those of `openmoo2-tool campaign numbers` that stand in the list of names (technology, building, special, armour, shield, weapon, computer, drive, hull) and race. `weapons` and `hulls` are the
-  words for several, which the data hold beside the single ones; without them several are called like one. One table (`formats/own_name.cpp`) has kind, numbers, place and the greatest length, taken over the five languages of the data.
-- **The player's language** is that of his data, for the names stand among those of the data.
-- **Letters:** what one language of the data shows as another letter (`$ # | [ ] { }`) is a mistake, too, for a file does not know with which data it is read.
-- **Two lists, never mixed:** `tech_names()` is the list of the data, for everything a turn, a save or a recording gets; a window asks `shown_tech_names()`. Without a mod both are the very same list, so no pixel can change. Classic's data take no names at all.
-- **When:** with the data at the start (only when a mod is switched on), and again when the window Mods has closed; a held file is looked for again like a sound. An open window keeps the names it was opened with; every list and the colony are built anew when they open.
+  words for several, which the data hold beside the single ones; without them several are called like one, and the word always comes from the same list as the name of one. One table (`formats/own_name.cpp`) has kind,
+  numbers, place and the greatest length, taken over the five languages of the data. Left out for now, since this page only speaks of technologies, buildings, parts and races: fields of research, fuel cells, ground troops, orbital
+  bases, weapon modifications.
+- **The player's language** is that of his data, for the names stand among those of the data. The window counts only names that this player can see.
+- **Letters:** what one language of the data shows as another letter (`$ # | [ ] { }`) is a mistake, too, for a file does not know with which data it is read. So is `%`: a name comes into texts that are filled later.
+- **Two lists, never mixed:** `tech_names()` is the list of the data, for everything a turn, a save or a recording gets; a window asks `shown_tech_names()`. The tables and messages of the data are the same: `e_strings()`,
+  `h_strings()`, `r_strings()`, `language_message()` and the help pages have the own names in them, `data_e_strings()` and the others do not. Without a mod both are the very same list, so no pixel can change. Classic's data take no names at all.
+- **Finished texts** (`core/own_words`, `ui::Assets::own_text`): the names of the data as whole words, the longest first, become the own ones. A name that the data give to several things is only replaced when all of them are
+  called the same now, for a text does not say which it means. Names the players typed stay. **Once for each text:** a mod may let two things swap their names. So a text that may wait in a save (message log, news, boxes behind a turn,
+  messages of a campaign) keeps the names of the data and goes through `shown_text()` or `own_text()` when it is shown.
+- **Races:** a record holds the name of the data; `shown_race()` gives the own one by the number of the race, unless a player has typed the name. On the race choice the name is written on the painted button, as with the German names (#1439).
+- **When:** with the data at the start (only when a mod is switched on), and again when the window Mods has closed; a held file is looked for again like a sound. An open window keeps the names it was opened with; every other one is built anew when it opens.
 - **Not in the number of the content:** a save says the same with and without the names of a mod.
-- A renamed building or part whose technology keeps its name (or the other way round) is a warning of the reader, one for each file.
+- A renamed building or part whose technology keeps its name (or the other way round) is a warning of the reader, one for each file and only for what its language changes.
 
 **Sounds** (built, #1883, #2091, #2123): WAV, PCM, 8 or 16 bit, FLAC up to 24 bit, or OGG Vorbis; one or two channels, at most 48 kHz; music 10 minutes, sounds 15 seconds ([`own-sounds.md`](own-sounds.md)). They are played as loud as the sound they replace, so that
 nobody is startled. 64 MiB hold about 25 minutes of music in the quality of the original; more is a second mod.
@@ -306,7 +313,7 @@ Three are built, under [`examples/mods`](../../examples/README.md): `busy-yards`
 own). The descriptions below are the plan of the first two; the sound planned for `busy-yards` is in `own-tones`, and `quarter-report` is not built.
 
 **`example.busy-yards`, a mod of data** ([`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md), built for step 2). Three buildings cost less, one hull is dearer and sturdier, small planets stand more pollution: nine
-numbers in four tables, one pair among them. With step 5 one building gets an own name in English and German, and one own short sound. Every number is explained in its page. As a test: the build list shows the new cost; save, delete the mod, load, the cost is still there; without the mod
+numbers in four tables, one pair among them; one building and its technology have an own name in English and German. Every number is explained in its page. As a test: the build list shows the new cost; save, delete the mod, load, the cost is still there; without the mod
 the number of the rules is the original one.
 
 **`example.quarter-report`, a mod with a script** (step 12). A window every ten turns with income, people and ships of the player compared with the last one; and one small event: who has been in debt for five turns gets a
@@ -340,7 +347,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 2 **built** | **Numbers:** patch, order, conflicts; rules per game; section `RULE`; start option `--mod`; `openmoo2-tool mod check`, `mod rules` | a mod changes a game, and its save stands alone | M | 0; a folder is enough, so it does not wait for 1 |
 | 3 **in part** (below) | **Numbers of strangers:** narrower limits, pairs, limits for the loops of the turn (those of the start of a game: #937), random mods played by the tests | a bad mod is refused or plays, it never stops the program | M to L | 2 |
 | 4 **built** | **The window Mods**, both buttons active, order, details, faults, start without mods, website page | players can use mods: the first real version | M | 1, 2, 3 |
-| 5 **in part** | **Names and sounds**, first sample mod, pages for authors. Built: sounds (#1883), names in the lists and the colony (#2490). Open: names in all other windows and in texts, of races, in the sample, their page | the first mods worth showing | M | 4 |
+| 5 **built** (#1883, #2490, #2503) | **Names and sounds**, first sample mod, pages for authors | the first mods worth showing | M | 4 |
 | 6 | **Pictures** | own looks | L | 4 |
 | 8 | **Races and leaders** as values | what players change most in such games | M | 3 |
 | 9 | Campaigns that need mods | a story with its own rules | S | 2, 4 |

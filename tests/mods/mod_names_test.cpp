@@ -95,6 +95,7 @@ TEST_CASE("mod names: what the game cannot show is a mistake with file and line"
     wrong(R"("building:7": "Верфь")", "do not have in every language: В е р ф ь");
     wrong(R"("building:7": "Café")", "do not have in every language: é");
     wrong(R"("building:7": "Yard $1 [x]")", "do not have in every language: $ [ ]");
+    wrong(R"("building:7": "Yard %s")", "must not have the sign %");  // a text of the game would fill it
     // Signs nobody sees: a line, the code of a colour, one that turns the text.
     wrong(R"("building:7": "Yard\nQuit")", "cannot be seen (U+000A)");
     wrong(R"("building:7": "Yard\u0081")", "cannot be seen (U+0081)");
@@ -132,9 +133,8 @@ TEST_CASE("mod names: a renamed part whose technology keeps its name is told", "
     // Many of them are one note.
     CHECK(says(notes(R"({"weapon:3": "A", "weapon:4": "B", "weapon:5": "C", "weapon:6": "D", "weapon:7": "E"})"),
                " (+2)"));
-    // Races are read and not shown yet, so such a mod names nothing.
-    CHECK(says(notes(R"({"race:5": "Our Folk"})"), "names of races that are left out: 1."));
-    CHECK(of_names(R"({"race:5": "Our Folk"})").mod->named_things().empty());
+    CHECK(notes(R"({"race:5": "Our Folk"})").empty());  // nothing belongs to a race
+    CHECK(of_names(R"({"race:5": "Our Folk"})").mod->named_things() == std::vector<std::string>{"race:5"});
 }
 
 TEST_CASE("mod names: a second language only says what is different (#2490)", "[mods][names]") {

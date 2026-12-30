@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The peoples' names on the screen (#1051): the names of records and finished texts of the running game as the option
-// "natural German names" shows them. What is stored (saves, recordings, the message log, waiting windows) keeps the
-// names of the data; it goes through here on its way to the screen. Without the option everything stays as it is.
+// The names on the screen: those of the peoples in records and finished texts of the running game as the option
+// "natural German names" shows them (#1051), and the own names of the player's mods for peoples and things (#2503).
+// What is stored (saves, recordings, the message log, waiting windows) keeps the names of the data; it goes through
+// here on its way to the screen, once. Without the option and without such a mod everything stays as it is.
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -35,6 +36,10 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string shown_race(const Session& session, const save::Player& player);
 // The same by empire number; empty when there is no such empire.
 [[nodiscard]] std::string shown_race(const Session& session, const save::SaveFile& game, int empire);
+// The same for a text that may wait in a save (waiting_text).
+[[nodiscard]] std::string waiting_race(const Session& session, const save::Player& player);
+// A stored name of race `race` that is in no record.
+[[nodiscard]] std::string shown_race(const Session& session, const std::string& stored, std::uint8_t race);
 // The race choice with the peoples' German names on its buttons (#1439): German data and the Remake only, else
 // unchanged.
 [[nodiscard]] std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
@@ -45,6 +50,9 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string stored_race(Session& session, const std::string& name, std::uint8_t picture);
 // A finished text that was stored with the names of the data. UTF-8 or the game's codes (`utf8` false).
 [[nodiscard]] std::string shown_text(const Session& session, std::string_view text, bool utf8 = true);
+// For a text that may wait in a save before it is shown: the natural names only. own_text() does the rest at the end.
+[[nodiscard]] std::string waiting_text(const Session& session, std::string_view text, bool utf8 = true);
+[[nodiscard]] std::string own_text(const Session& session, std::string_view text, bool utf8 = true);
 
 // The names in what a screen shows.
 void show_names(const Session& session, sim::FleetPanelView& view);

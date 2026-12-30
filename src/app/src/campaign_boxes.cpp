@@ -3,6 +3,7 @@
 #include "campaign_boxes.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <iterator>
 #include <memory>
@@ -38,13 +39,18 @@ std::string_view language_of(const Session& session) {
     return session.language == Language::german ? "de" : "en";
 }
 
+// Whether a text is shown now, or may wait in a save first: that one keeps the names of the data (#2503).
+enum class NamesFor : std::uint8_t { screen, waiting };
+
 // The names of the game's data and of the map of `saved`, null = there is none. Only read while the texts are made.
-campaign::NameSource names_of(const Session& session, const save::SaveFile* saved) {
+campaign::NameSource names_of(const Session& session, const save::SaveFile* saved, NamesFor use) {
     campaign::NameSource names;
-    const auto from_list = [&session](std::size_t first) {
-        return [&session, first](int n) -> std::string {
-            const auto list =
-                session.assets ? session.assets->tech_names() : Unexpected<std::string>{std::string{"no data"}};
+    const bool waits = use == NamesFor::waiting;
+    const auto from_list = [&session, waits](std::size_t first) {
+        return [&session, waits, first](int n) -> std::string {
+            const auto list = !session.assets ? Unexpected<std::string>{std::string{"no data"}}
+                              : waits         ? session.assets->tech_names()
+                                              : session.assets->shown_tech_names();
             const std::size_t at = first + static_cast<std::size_t>(std::max(n, 0));
             return list && at < (*list)->size() ? data_name(session, (**list)[at]) : std::string{};
         };
@@ -52,16 +58,19 @@ campaign::NameSource names_of(const Session& session, const save::SaveFile* save
     names.technology = from_list(kFirstApplicationName);
     names.building = from_list(kFirstBuildingName);
     names.hull = from_list(kFirstHullName);
-    names.race = [&session](int n) -> std::string {
+    names.race = [&session, waits](int n) -> std::string {
         if (!session.assets) {
             return {};
         }
-        const auto strings = session.assets->e_strings();
+        const auto strings = waits ? session.assets->data_e_strings() : session.assets->e_strings();
         if (!strings) {
             return {};
         }
         const auto name = (*strings)->at(kRaceNameString + static_cast<std::size_t>(std::max(n, 0)));
-        return name ? data_name(session, *name) : std::string{};
+        if (!name) {
+            return {};
+        }
+        return data_name(session, waits && natural_names(session) ? natural_name(*name, n) : std::string{*name});
     };
     // Only a name the option changed has a dative of its own; every other people is written as it always was.
     names.race_dative = [&session, plain = names.race](int n) -> std::string {
@@ -94,9 +103,12 @@ campaign::NameSource names_of(const Session& session, const save::SaveFile* save
     };
     if (saved != nullptr) {
         const save::SaveFile& game = *saved;
-        names.empire = [&session, &game](int n) {
+        const auto race_of = [&session, waits](const save::Player& player) {
+            return data_name(session, waits ? waiting_race(session, player) : shown_race(session, player));
+        };
+        names.empire = [&game, race_of](int n) {
             const auto at = static_cast<std::size_t>(std::max(n, 0));
-            return at < game.players.size() ? data_name(session, shown_race(session, game.players[at])) : std::string{};
+            return at < game.players.size() ? race_of(game.players[at]) : std::string{};
         };
         names.place_star = [&session, &game](int n) {
             const auto at = static_cast<std::size_t>(std::max(n, 0));
@@ -104,7 +116,7 @@ campaign::NameSource names_of(const Session& session, const save::SaveFile* save
         };
         if (!game.players.empty()) {
             names.ruler = data_name(session, game.players.front().leader);
-            names.player_race = data_name(session, shown_race(session, game.players.front()));
+            names.player_race = race_of(game.players.front());
         }
     }
     return names;
@@ -113,8 +125,8 @@ campaign::NameSource names_of(const Session& session, const save::SaveFile* save
 // Everything the sentences of a map need; keeps the names alive.
 struct Words {
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
-          const std::vector<std::int64_t>& variables)
-        : Words(session, package, run, variables, session.save.get()) {}
+          const std::vector<std::int64_t>& variables, NamesFor use = NamesFor::screen)
+        : Words(session, package, run, variables, session.save.get(), use) {}
     // The game with the names of the map before: the open one, or what the file of the run remembers of it.
     static const save::SaveFile* behind(const Session& session) {
         return session.story_names ? session.story_names.get() : session.save.get();
@@ -129,12 +141,12 @@ struct Words {
             names.player_race =
                 own.empty()
                     ? names.race(package.campaign.race)
-                    : data_name(session, natural_names(session) ? natural_name(own, package.campaign.race) : own);
+                    : data_name(session, shown_race(session, own, static_cast<std::uint8_t>(package.campaign.race)));
         }
     }
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
-          const std::vector<std::int64_t>& variables, const save::SaveFile* saved)
-        : texts(package.texts), names(names_of(session, saved)) {
+          const std::vector<std::int64_t>& variables, const save::SaveFile* saved, NamesFor use = NamesFor::screen)
+        : texts(package.texts), names(names_of(session, saved, use)) {
         const campaign::Station* station = package.campaign.station(run.station);
         // Everything between two maps, and an ending, speaks of the map before it.
         if (station != nullptr && station->kind != campaign::StationKind::map && !run.results.empty()) {
@@ -428,7 +440,7 @@ std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>
 }  // namespace
 
 campaign::NameSource data_names_of(const Session& session) {
-    return names_of(session, nullptr);
+    return names_of(session, nullptr, NamesFor::screen);
 }
 
 std::string campaign_words(const Session& session, std::string_view english, std::string_view german) {
@@ -914,7 +926,7 @@ ui::Transition show_campaign_fork(Session& session, const campaign::Package& pac
 
 std::vector<std::string> news_reports(const Session& session, const CampaignGame& game,
                                       const std::vector<sim::MissionNews>& news) {
-    const Words words{session, *game.package, game.run, game.state.variables};
+    const Words words{session, *game.package, game.run, game.state.variables, NamesFor::waiting};
     const campaign::Map& map = game.station().map;
     // Who may stay on the map he has won does not read its result, which names the goals (#2364). An answer that closes
     // the last goal takes the question away, too.
