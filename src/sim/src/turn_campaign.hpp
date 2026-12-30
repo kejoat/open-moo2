@@ -26,8 +26,8 @@ namespace openmoo2::sim {
 [[nodiscard]] std::string run_captured_technology(TurnState& state, const TurnRules& rules, int empire, int technology);
 // An open field of research that is finished on this map from the start on, or a repeatable one with its levels
 // (Research::bring_field).
-[[nodiscard]] std::string run_field_brought(TurnState& state, const TurnRules& rules, int empire, int field,
-                                            int levels);
+[[nodiscard]] std::string run_field_brought(TurnState& state, const TurnRules& rules, int empire, int field, int levels,
+                                            bool behind);
 // A technology is locked for the empire or free again, or the empire does not know it any more, with everything that
 // hangs on it (Research::lock_app, take_app).
 [[nodiscard]] std::string run_technology_lock(TurnState& state, const TurnRules& rules, int empire, int technology,
