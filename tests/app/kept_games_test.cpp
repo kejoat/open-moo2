@@ -1381,7 +1381,12 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
 
 // Until batch 159 the mark of a game was made of the names as they stand in the save (#2149).
 TEST_CASE("continue: a NO that an older version remembered counts after the update (#2149)", "[app][saves][kept]") {
-    for (const std::string ruler : {"Mueller", "M#ller", "M\xFCller", "[a] & {b}"}) {
+    struct Case {
+        std::string ruler;
+        bool same_mark;  // today's mark is the old one: only `#` stands for the letters of every language
+    };
+    for (const auto& [ruler, same_mark] :
+         {Case{"Mueller", true}, Case{"M#ller", true}, Case{"M\xFCller", false}, Case{"[a] & {b}", false}}) {
         CAPTURE(ruler);
         Game g = running_game("openmoo2-kept-continue-older", kRemake);
         const fs::path ten = g.root / "SAVE10.omsave";
@@ -1410,7 +1415,7 @@ TEST_CASE("continue: a NO that an older version remembered counts after the upda
         const std::string mark = to_hex(sha.finish()).substr(0, 16);
         const std::string now = app::no_to(further->file, ten);
         const std::string times = now.substr(now.find(':'));
-        CHECK((mark == now.substr(0, now.find(':'))) == (ruler == "Mueller"));
+        CHECK((mark == now.substr(0, now.find(':'))) == same_mark);
         g.session.options.declined_states = mark + times;
         CHECK_FALSE(app::further_state(g.session, ten));
         // Only for the state it was about, and only for this game.
