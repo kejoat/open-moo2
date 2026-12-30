@@ -180,8 +180,8 @@ the campaign does not have, more empires than the first galaxy holds, an own rac
 | options of a choice, steps of a sequence | 6, 100 |
 | scenes, lines of one, answers of one, lines of a reply | 200, 40, 6, 40 |
 | effects of all answers that one map can show, together | 2000 |
-| the same of all maps together; a scene counts for every map that shows it | 50000 |
-| conditions (`needs`) in the answers of all maps together, counted the same way | 100000 |
+| the same of all maps and sequences together; a scene counts for each of them that shows it | 50000 |
+| conditions (`needs`) in the answers of all maps and sequences together, counted the same way | 100000 |
 | conditions inside conditions | 4 levels |
 
 A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.

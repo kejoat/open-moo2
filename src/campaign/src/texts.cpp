@@ -89,7 +89,8 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
-thread_local std::size_t gathered = 0;  // scene_names_gathered()
+thread_local std::size_t gathered = 0;   // scene_names_gathered()
+thread_local std::size_t looked_up = 0;  // names_looked_up()
 
 // The places, the empires and the date a text can name at a station: a map knows its own, every other station those
 // that all maps right before it have, also with sequences and choices between them.
@@ -97,6 +98,7 @@ struct Known {
     std::set<std::string_view> places{}, empires{};
     bool date = false;
     [[nodiscard]] bool has(const Placeholder& p) const {
+        ++looked_up;
         return p.kind == "date" ? date : (p.kind == "place" ? places : empires).contains(p.value);
     }
 };
@@ -579,14 +581,20 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     const KnownNames names_at(campaign);
     const std::map<std::string_view, Known>& known = names_at.all();
     const Known nothing{};
-    // The script shows its texts on any map: what no map has is a slip.
+    // The script shows its texts on any map: what no map has is a slip. What any station knows is put together once: a
+    // text can hold thousands of names, and each would cost a look at every station.
+    Known anywhere;
+    for (const Known& there : known | std::views::values) {
+        anywhere.date = anywhere.date || there.date;
+        anywhere.places.insert(there.places.begin(), there.places.end());
+        anywhere.empires.insert(there.empires.begin(), there.empires.end());
+    }
     for (const std::string& key : by_script) {
         for (const auto& [name, languages] : read[key].names) {
             if (!room_for(problems, true)) {
-                return;  // nothing more is told, and each name costs a look at every station
+                return;  // nothing more is told
             }
-            const bool somewhere = std::ranges::any_of(known, [&](const auto& k) { return k.second.has(split(name)); });
-            if (!somewhere) {
+            if (!anywhere.has(split(name))) {
                 tell(key, {}, name, languages);
             }
         }
@@ -653,6 +661,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
 
 std::size_t scene_names_gathered() noexcept {
     return gathered;
+}
+std::size_t names_looked_up() noexcept {
+    return looked_up;
 }
 
 std::string fill_placeholders(std::string_view text, const TextContext& context) {

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../../src/campaign/src/checks.hpp"
@@ -443,10 +444,13 @@ TEST_CASE("campaign talks: playing on costs no medal and no points", "[campaign]
 }
 
 namespace {
-// `maps` maps in a row that all show the same scenes: `scenes` of them, each with an answer of 64 effects, or of
-// `most_effects` and with `needs`.
-std::string shared_scenes(std::size_t maps, std::size_t scenes, std::size_t most_effects = 64,
-                          const std::string& needs = {}) {
+// Stations in a row that all show the same scenes, by an effect of a map or by a step of a sequence.
+enum class Shows { maps, sequences };
+// `count` such stations: `scenes` of them, each with an answer of 64 effects, or of `most_effects` and with `needs`.
+// The last map has the places `last_places`.
+std::string shared_scenes(std::size_t count, std::size_t scenes, std::size_t most_effects = 64,
+                          const std::string& needs = {}, Shows shows = Shows::maps,
+                          const std::string& last_places = {}) {
     std::string effects, talk, show, stations;
     for (std::size_t i = 0; i < most_effects; ++i) {
         effects += std::string{i == 0 ? "" : ","} + R"({"do":"add","variable":"trust","value":1})";
@@ -456,19 +460,30 @@ std::string shared_scenes(std::size_t maps, std::size_t scenes, std::size_t most
         talk += (n == 0 ? "" : ",\n") + std::string{R"({ "id": )"} + id +
                 R"(, "talk": [{ "text": "word" }], "answers": [{ "id": "a", "text": "title", )" + needs +
                 R"("then": [)" + effects + "] }] }";
-        show += std::string{n == 0 ? "" : ", "} + R"({ "do": "scene", "scene": )" + id + " }";
+        show += std::string{n == 0 ? "" : ", "} + (shows == Shows::maps ? "{ \"do\"" : "{ \"show\"") +
+                R"(: "scene", "scene": )" + id + " }";
     }
-    for (std::size_t n = 0; n < maps; ++n) {
+    for (std::size_t n = 0; n < count; ++n) {
+        const std::string next = n + 1 < count ? "m" + std::to_string(n + 1) : "good";
+        if (shows == Shows::sequences) {
+            stations += R"({ "id": "m)" + std::to_string(n) + R"(", "kind": "sequence", "title": "first.title",
+"steps": [)" + show + R"(], "links": [{ "to": ")" +
+                        next + "\" }] },\n";
+            continue;
+        }
         stations += R"({ "id": "m)" + std::to_string(n) + R"(", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
-"places": [)" + (n % 2 == 0 ? R"({ "id": "gate", "star": 3 })" : "") +
+"places": [)" +
+                    (n + 1 == count && !last_places.empty() ? last_places
+                     : n % 2 == 0                           ? R"({ "id": "gate", "star": 3 })"
+                                                            : "") +
                     R"(],
 "at_start": [)" + show +
                     R"(],
 "goals": [{ "id": "go", "need": "required", "points": 1, "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": ")" +
-                    (n + 1 < maps ? "m" + std::to_string(n + 1) : "good") + "\" }] },\n";
+                    next + "\" }] },\n";
     }
     std::string json = with(small_campaign(), "\"nodes\": [", "\"scenes\": [" + talk + "],\n\"nodes\": [\n" + stations);
     json = with(std::move(json), "\"to\": \"good\" }, { \"on\": \"lost\"", "\"to\": \"m0\" }, { \"on\": \"lost\"");
@@ -485,8 +500,16 @@ TEST_CASE("campaign talks: the answers of all maps have at most 50000 effects to
     const std::string told = sentences_of(r.problems);
     INFO(told);
     CHECK(r.problems.size() == 1);
-    CHECK(told.find("the answers of all maps have more than 50000 effects together") != std::string::npos);
-    CHECK(sentences_of(r.problems, true).find("Die Antworten aller Karten haben zusammen mehr als 50000 Wirkungen") !=
+    CHECK(told.find("the answers of all maps and sequences have more than 50000 effects together") !=
+          std::string::npos);
+    CHECK(sentences_of(r.problems, true)
+              .find("Die Antworten aller Karten und Folgen haben zusammen mehr als 50000 Wirkungen") !=
+          std::string::npos);
+    // A sequence costs the checks the same, so it counts as well (#2553).
+    CHECK(read_campaign(shared_scenes(20, 30, 64, {}, Shows::sequences)).campaign.has_value());
+    const ReadResult between = read_campaign(shared_scenes(30, 30, 64, {}, Shows::sequences));
+    CHECK_FALSE(between.campaign.has_value());
+    CHECK(sentences_of(between.problems).find("the answers of all maps and sequences have more than 50000 effects") !=
           std::string::npos);
 }
 
@@ -509,9 +532,18 @@ TEST_CASE("campaign talks: the answers of all maps have at most 100000 condition
     const std::string told = sentences_of(r.problems);
     INFO(told);
     CHECK(r.problems.size() == 1);
-    CHECK(told.find("the answers of all maps have more than 100000 conditions together") != std::string::npos);
+    CHECK(told.find("the answers of all maps and sequences have more than 100000 conditions together") !=
+          std::string::npos);
+    CHECK(sentences_of(r.problems, true)
+              .find("Die Antworten aller Karten und Folgen haben zusammen mehr als 100000 Bedingungen") !=
+          std::string::npos);
+    // The same between two maps.
+    const Campaign tales = read(shared_scenes(20, 30, 1, needs, Shows::sequences));
+    CHECK(answer_conditions(tales).together == 20 * 30 * kEach);
+    const ReadResult between = read_campaign(shared_scenes(100, 30, 1, needs, Shows::sequences));
+    CHECK_FALSE(between.campaign.has_value());
     CHECK(
-        sentences_of(r.problems, true).find("Die Antworten aller Karten haben zusammen mehr als 100000 Bedingungen") !=
+        sentences_of(between.problems).find("the answers of all maps and sequences have more than 100000 conditions") !=
         std::string::npos);
 }
 
@@ -531,6 +563,39 @@ TEST_CASE("campaign talks: long texts that many scenes share are no long work (#
     CHECK(scene_names_gathered() > before);
     CHECK(scene_names_gathered() - before <= kScenes * (kMaxPlaces + kMaxEmpires + 3));
     CHECK(std::ranges::count((*package)->warnings, Fault::unknown_placeholder, &Problem::fault) > 40);
+}
+
+TEST_CASE("campaign talks: a name in a text of the script is looked up once, not at every station (#2552)",
+          "[campaign][authors]") {
+    // The text names places that only the last of many maps has, so nothing is wrong and nothing ends the search early.
+    constexpr std::size_t kMaps = 60, kPlaces = 20;
+    std::string places, words;
+    for (std::size_t i = 0; i < kPlaces; ++i) {
+        const std::string id = "far" + std::to_string(i);
+        places += std::string{i == 0 ? "" : ", "} + "{ \"id\": \"" + id + "\", \"star\": " + std::to_string(i) + " }";
+        words += "{place:" + id + "}";
+    }
+    const auto opened = [&](const std::string& names) {
+        PackageFiles files = test::small_files(with(shared_scenes(kMaps, 1, 1, {}, Shows::maps, places), "\"nodes\": [",
+                                                    "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+        files.files[1].second =
+            with(files.files[1].second, "{ \"title\"", "{ \"word\": \"W\", \"told\": \"" + names + "\", \"title\"");
+        files.files.emplace_back("script/main.lua", "on(\"turn_end\", function() act.message(\"told\") end)");
+        std::ranges::sort(files.files);
+        const std::size_t before = names_looked_up();
+        const auto package = open_package(files);
+        INFO((package ? std::string{} : sentences_of(package.error())));
+        REQUIRE(package);
+        return std::pair{names_looked_up() - before,
+                         std::ranges::count((*package)->warnings, Fault::unknown_placeholder, &Problem::fault)};
+    };
+    const auto [without, none] = opened("nothing");
+    const auto [looked, wrong] = opened(words);
+    CHECK(none == 0);
+    CHECK(wrong == 0);
+    CHECK(looked - without == kPlaces);
+    // A name that no map has is told all the same.
+    CHECK(opened(words + "{place:nowhere}").second == 1);
 }
 
 TEST_CASE("campaign talks: a scene may name every place and every empire a map can have (#2519)",

@@ -1533,14 +1533,22 @@ std::vector<std::size_t> scenes_on(const Campaign& campaign, const Map& map) {
 }
 
 std::vector<std::size_t> scenes_of(const Campaign& campaign, const Station& station) {
-    if (station.kind == StationKind::map) {
-        return scenes_on(campaign, station.map);
-    }
     SceneList out{campaign};
-    for (const Step& step : station.sequence.steps) {
-        if (step.kind == StepKind::scene) {
-            out.add(step.scene);
-        }
+    // Every kind by its name and no default: the limits for strangers' files count what this gives, so a new kind has
+    // to say here what it shows, and in the table of design section 13 what it costs.
+    switch (station.kind) {
+        case StationKind::map:
+            return scenes_on(campaign, station.map);
+        case StationKind::sequence:
+            for (const Step& step : station.sequence.steps) {
+                if (step.kind == StepKind::scene) {
+                    out.add(step.scene);
+                }
+            }
+            break;
+        case StationKind::ending:  // its epilogue is only its own
+        case StationKind::fork:    // and so are the options
+            break;
     }
     return std::move(out).all();
 }
@@ -1549,12 +1557,18 @@ TooManyEffects fill_answer_effects(Campaign& campaign) {
     TooManyEffects over;
     std::size_t together = 0;
     for (std::size_t n = 0; n < campaign.stations.size(); ++n) {
+        const Station& station = campaign.stations[n];
         Map& map = campaign.stations[n].map;
         map.answer_effects.clear();
-        // Many maps can show the same scenes: without a limit a small file of a stranger costs gigabytes.
+        // Many maps can show the same scenes: without a limit a small file of a stranger costs gigabytes. Between two
+        // maps nothing is kept, but the checks look through every effect once for each sequence, so they count, too.
         bool full = false;
-        for (const std::size_t scene : scenes_on(campaign, map)) {
+        for (const std::size_t scene : scenes_of(campaign, station)) {
             for (const SceneAnswer& a : campaign.scenes[scene].answers) {
+                if (station.kind != StationKind::map) {
+                    together += a.then.size();
+                    continue;
+                }
                 full = full || map.answer_effects.size() + a.then.size() > kMaxAnswerEffects;
                 if (!full) {
                     map.answer_effects.insert(map.answer_effects.end(), a.then.begin(), a.then.end());
@@ -1584,7 +1598,7 @@ std::size_t with_parts(const std::vector<Condition>& list) {
 }  // namespace
 
 AnswerConditions answer_conditions(const Campaign& campaign) {
-    std::vector<std::size_t> of_scene;  // counted once, for many maps can show the same scenes
+    std::vector<std::size_t> of_scene;  // counted once, for many stations can show the same scenes
     for (const Scene& scene : campaign.scenes) {
         std::size_t& n = of_scene.emplace_back(0);
         for (const SceneAnswer& a : scene.answers) {
@@ -1593,7 +1607,7 @@ AnswerConditions answer_conditions(const Campaign& campaign) {
     }
     AnswerConditions out;
     for (std::size_t n = 0; n < campaign.stations.size(); ++n) {
-        for (const std::size_t scene : scenes_on(campaign, campaign.stations[n].map)) {
+        for (const std::size_t scene : scenes_of(campaign, campaign.stations[n])) {
             out.together += of_scene[scene];
         }
         if (!out.over && out.together > kMaxAllAnswerConditions) {

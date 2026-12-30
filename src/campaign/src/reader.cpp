@@ -2402,20 +2402,20 @@ private:
         station_.clear();
         if (over.together) {
             both(out.stations[*over.together].line,
-                 std::format("the answers of all maps have more than {} effects together; a scene counts for every map "
-                             "that shows it",
+                 std::format("the answers of all maps and sequences have more than {} effects together; a scene counts "
+                             "for each of them that shows it",
                              kMaxAllAnswerEffects),
-                 std::format("Die Antworten aller Karten haben zusammen mehr als {} Wirkungen; eine Szene zählt bei "
-                             "jeder Karte, die sie zeigt",
+                 std::format("Die Antworten aller Karten und Folgen haben zusammen mehr als {} Wirkungen; eine Szene "
+                             "zählt bei jeder, die sie zeigt",
                              kMaxAllAnswerEffects));
         }
         if (const AnswerConditions conditions = answer_conditions(out); conditions.over) {
             both(out.stations[*conditions.over].line,
-                 std::format("the answers of all maps have more than {} conditions together; a scene counts for every "
-                             "map that shows it",
+                 std::format("the answers of all maps and sequences have more than {} conditions together; a scene "
+                             "counts for each of them that shows it",
                              kMaxAllAnswerConditions),
-                 std::format("Die Antworten aller Karten haben zusammen mehr als {} Bedingungen; eine Szene zählt bei "
-                             "jeder Karte, die sie zeigt",
+                 std::format("Die Antworten aller Karten und Folgen haben zusammen mehr als {} Bedingungen; eine Szene "
+                             "zählt bei jeder, die sie zeigt",
                              kMaxAllAnswerConditions));
         }
         out.unsettled = unsettled_;
