@@ -42,8 +42,9 @@ constexpr render::Point kItemBuildingBottom{244, 93};
 constexpr render::ClipRect kItemWindow{203, 9, 285, 103};
 constexpr std::size_t kSatellitePictures = 9;  // COLONY.LBX: the first satellite picture (the colony screen's numbers)
 constexpr std::size_t kAndroidPicture = 0xA9;  // RACEICON.LBX: all three special pops
-constexpr render::Point kBuildInfoAt{212, 114};  // the design data of a ship item
-constexpr std::int16_t kDesignSlotFirst = -50;   // queue codes -50 .. -99 are the empire's design slots
+constexpr render::Point kBuildInfoAt{212, 114};  // the design data of a ship item, and the room they have
+constexpr render::Size kBuildInfoRoom{248, 186};
+constexpr std::int16_t kDesignSlotFirst = -50;  // queue codes -50 .. -99 are the empire's design slots
 
 // The screen's art in COLBLDG.LBX (entry numbers).
 constexpr std::string_view kBuildArchive = "COLBLDG.LBX";
@@ -952,7 +953,9 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
             shown[0x5E] = static_cast<std::uint8_t>(cost & 0xFF);
             shown[0x5F] = static_cast<std::uint8_t>((cost >> 8) & 0xFF);
             surface.set_clip(kWholeScreen);
-            draw_design_info(surface, fonts, art.texts, shown, moved(kBuildInfoAt, dx), nullptr, kBright);
+            const render::Point info = moved(kBuildInfoAt, dx);
+            draw_design_info(surface, fonts, art.texts, shown, {info.x, info.y, kBuildInfoRoom.w, kBuildInfoRoom.h},
+                             nullptr, kBright, !view.as_original);
         }
     }
     if (const auto it = art.descriptions.find(code); it != art.descriptions.end() && fresh == nullptr) {

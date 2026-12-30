@@ -143,6 +143,11 @@ struct Canvas {
     void centred(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) const {
         print(s, x - render::text_width(fonts, s, text) / 2, y, text);
     }
+    // A row of a list in `room` columns: a wider one is squeezed (Remake, #1871).
+    void fitted(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text,
+                std::int32_t room) const {
+        render::draw_squeezed_text(surface.pixels(), fonts, s, {kX + x, kY + y}, text, room);
+    }
     // A dark window, corners included: black rows and rows of the window colour in turn.
     void window(std::int32_t x1, std::int32_t y1, std::int32_t x2, std::int32_t y2) const {
         for (std::int32_t y = y1; y <= y2; ++y) {
@@ -274,8 +279,11 @@ void draw_reload(const Canvas& c, int reload, int left, std::int32_t y) {
     }
 }
 
-// The weapons table: count and name, arc, ammunition or reload, modifications.
-void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, std::int32_t y) {
+// The weapons table: count and name, arc, ammunition or reload, modifications. `fit`: a name or a list of modifications
+// wider than its column is squeezed (Remake, #1871); the original prints it over what stands behind it.
+void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, std::int32_t y, bool fit) {
+    constexpr std::int32_t kWeaponAt = 8, kWeaponRoom = 147;  // the ammunition starts at 158
+    constexpr std::int32_t kModsAt = 208, kModsRoom = 112;    // to the window's edge
     const sim::RecordTable& r = v.record;
     const render::TextStyle heading = c.heading();
     c.print(heading, 5, y, art.texts.message(msg::weapons));
@@ -293,9 +301,16 @@ void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
         const int count = r.u8(0, sf::weapon(k, sf::w_count));
         const int ammo = r.i16(0, sf::weapon(k, sf::w_ammo));
         const std::size_t names = count == 1 ? kDesignNameWeapon : kDesignNameWeaponPlural;
-        c.print(row, 8, y,
-                std::format("{} {}{}", count, art.texts.name(names + static_cast<std::size_t>(id)),
-                            arc_text(art.texts, r.u8(0, sf::weapon(k, sf::w_arc)))));
+        const std::string weapon = std::format("{} {}{}", count, art.texts.name(names + static_cast<std::size_t>(id)),
+                                               arc_text(art.texts, r.u8(0, sf::weapon(k, sf::w_arc))));
+        const std::string mods = mods_text(art.texts, r.u16(0, sf::weapon(k, sf::w_mods)));
+        if (fit) {
+            c.fitted(row, kWeaponAt, y, weapon, kWeaponRoom);
+            c.fitted(row, kModsAt, y, mods, kModsRoom);
+        } else {
+            c.print(row, kWeaponAt, y, weapon);
+            c.print(row, kModsAt, y, mods);
+        }
         const auto slot = static_cast<std::size_t>(k);
         switch (v.weapon_kind[slot]) {
             case 0:
@@ -320,7 +335,6 @@ void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
             default:
                 break;
         }
-        c.print(row, 208, y, mods_text(art.texts, r.u16(0, sf::weapon(k, sf::w_mods))));
     }
 }
 
@@ -543,20 +557,28 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
 
 namespace {
 
+// The name's style in font 4, or (`centred`, the Remake) squeezed as much as the name needs to stay in its window: the
+// original lets a wide one run over the edge (#1871). While it is typed, the line behind it has room, too.
+render::TextStyle name_style(const render::FontSet& fonts, render::TextStyle style, std::string_view name, bool centred,
+                             bool typing) {
+    constexpr std::int32_t kNameRoom = kCentredRight - kCentredLeft;
+    style.font = 4;
+    return centred ? render::squeezed_style(fonts, style, std::string{name} + (typing ? "_" : ""), kNameRoom) : style;
+}
+
 // Where the name starts: at the original's place, or (`centred`, the Remake) in the middle of its window. While it is
-// typed, the line behind it stays inside the window.
-render::Point name_at(const render::FontSet& fonts, std::string_view name, bool centred, bool typing) {
+// typed, the line behind it stays inside the window. `style` = its name_style().
+render::Point name_at(const render::FontSet& fonts, const render::TextStyle& style, std::string_view name, bool centred,
+                      bool typing) {
     if (!centred) {
         return kNameAt;
     }
-    render::TextStyle style;
-    style.font = 4;
     const TextWidth width = name_width(fonts, style);
     std::int32_t x = kX + centred_start(fonts, style, name);
     if (typing) {
         x = std::min(x, kX + kCentredRight - width(std::string{name} + "_"));
     }
-    return {x, kNameAt.y};
+    return {x, kNameAt.y + (fonts.faces[4].height - fonts.faces[style.font].height) / 2};
 }
 
 }  // namespace
@@ -605,29 +627,30 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     // The name window; a ship of the map is renamed by a click on it.
     c.window(centred_name ? kCentredLeft : kNameLeft, 3, centred_name ? kCentredRight : kNameRight, 19);
     if (view.battle && centred_name) {
-        const render::TextStyle heading = c.heading(4);
-        c.print(heading, centred_start(*art.fonts, heading, name_of(r)), 4, name_of(r));
+        const render::TextStyle heading = name_style(*art.fonts, c.heading(4), name_of(r), true, false);
+        const render::Point at = name_at(*art.fonts, heading, name_of(r), true, false);
+        c.print(heading, at.x - kX, at.y - kY, name_of(r));
     } else if (view.battle) {
         c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
     if (!view.layout.from_monsters(owner)) {
         draw_systems(c, art, view);
-        draw_weapons(c, art, view, 193);
+        draw_weapons(c, art, view, 193, centred_name);
         draw_specials(c, art, r, 304);
     } else {
         draw_monster_systems(c, art, r);
-        draw_weapons(c, art, view, 160);
+        draw_weapons(c, art, view, 160, centred_name);
         draw_specials(c, art, r, 271);
     }
     if (art.box) {
         surface.draw(*art.box, {kX - 9, kY - 9});
     }
     if (!view.battle) {
-        render::TextStyle field = c.heading(4);
-        field.outline_style = 0;
         const std::string name = typing ? *typing : name_of(r);
-        draw_edited_name(surface, *art.fonts, field, name_at(*art.fonts, name, centred_name, typing.has_value()), name,
-                         typing ? edit : TextEdit{}, typing && cursor);
+        render::TextStyle field = name_style(*art.fonts, c.heading(4), name, centred_name, typing.has_value());
+        field.outline_style = 0;
+        draw_edited_name(surface, *art.fonts, field, name_at(*art.fonts, field, name, centred_name, typing.has_value()),
+                         name, typing ? edit : TextEdit{}, typing && cursor);
     }
 }
 
@@ -759,9 +782,12 @@ bool ShipWindowScreen::edit_name(const InputEvent& e) {
                             }};
         mine = edit_.key(*typing_, e, rule, text_tools()) != TextEdit::Did::nothing;
     } else {
-        const std::int32_t start = name_at(*art_->fonts, *typing_, centred_name_, true).x;
-        mine = edit_.mouse(e, name_field(), *typing_,
-                           [&](render::Point at) { return sign_at(*typing_, at.x - start, width); });
+        // The letters under the mouse are those that are drawn, squeezed or not.
+        const render::TextStyle drawn = name_style(*art_->fonts, field, *typing_, centred_name_, true);
+        const std::int32_t start = name_at(*art_->fonts, drawn, *typing_, centred_name_, true).x;
+        mine = edit_.mouse(e, name_field(), *typing_, [&](render::Point at) {
+            return sign_at(*typing_, at.x - start, name_width(*art_->fonts, drawn));
+        });
     }
     if (mine) {
         ticks_ = 0;  // the cursor is seen where it goes

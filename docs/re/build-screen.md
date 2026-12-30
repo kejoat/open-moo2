@@ -264,11 +264,14 @@ While the notice of a refusal or the question about a leader is open no cell has
 label `refit_cell_outline`, *verified*) and the **design paragraph** below (x 168, y 248): first the line
 "ship name : crew" (+ a blank line; with a leader "name : leader - crew", crew = H string 138 + crew level +0x71; a leader index of 0
 counts as none, as in the original), then one line per fact, label at the paragraph's left edge and value at the tab stop **+124**
-(stops at 5, 124, 243): cost (the ship's own field +0x5E), shield (+0x12), computer (+0x15), armour (+0x16), drive (+0x13), a blank
+(stops at 5 and 124; a tab behind the last one does nothing): cost (the ship's own field +0x5E), shield (+0x12), computer (+0x15), armour (+0x16), drive (+0x13), a blank
 line, the weapon header and one line per used weapon slot (8 slots of 8 bytes from +0x1C: id u16, count; text = count and the
 weapon's name, plural when the count is 2 or more, the names of its modifications before or behind it; indented 5 px; **two short
 ones share a line**, the second at the tab stop +124, a long one has its own line; *verified* 2026-12-19), then the specials (39 bits from +0x17) the same way. Font 1 in the light blue of colour set 1, lines
-`height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
+`height + spacing` apart. **A paragraph higher than its box is squeezed** (0x1031AA: 283 x 169 pixels here, 305 x 169 in popup 2, 248 x 186 on the build screen): font 0
+without an outline, 7 rows a line. Blanks and letters keep the distances of the font: 0x102FD8 narrows the blank first, but the printer of formatted texts (0x103D53) reads the font's own table. More than 24 lines (under the ship's name eight long weapons and more than five lines of specials) still run below the box. A name of 110 pixels behind a count of two digits
+passes the tab stop, and the second weapon stands right behind it. *Verified* 2026-12-30 (1.31 English, German and Spanish, headless, prepared ships, #1871). The remake does the same (`ui/design_info.hpp`); only
+in the Remake the empty lines go when even font 0 is too high, and a weapon that reaches the second column with its count has a line of its own. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
 E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the ship officer's rank word, E 776 + level, and name; #509): YES sends the leader to the pool (the ship
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. Only CANCEL leaves (*verified* 2026-12-23, in both popups): it is lit while it is held, not under the pointer, and has
 no key; Escape does nothing and a right click opens a help box everywhere (which one: [`help-areas.md`](help-areas.md)). The arrows have the keys `+` (down) and `-` (up). The ships and

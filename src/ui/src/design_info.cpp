@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The information box on a ship design: its parts as lines of text, and drawing them.
+// The information box on a ship design: its parts as a paragraph, squeezed into the box as in the original.
 #include "openmoo2/ui/design_info.hpp"
 
-#include <algorithm>
 #include <format>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/core/game_format.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -18,9 +21,12 @@ constexpr std::size_t kEInfoDrive = 0x68;
 constexpr std::size_t kEInfoWeapons = 0x82;
 constexpr std::size_t kEInfoSpecials = 0x81;
 
-// Tab stops and widths that decide one or two columns.
-constexpr std::int32_t kTabFirst = 5;  // tab stops of the paragraph: 5, 124, 243
-constexpr std::int32_t kTabPitch = 119;
+// The weapons and specials: E formats of the first and the second one on a line, and the end of a line.
+constexpr std::size_t kEWeaponFirst = 0x57, kEWeaponSecond = 0x58;
+constexpr std::size_t kESpecialFirst = 0x59, kESpecialSecond = 0x5A;
+
+// The paragraph's tab stops, and the widths that decide one or two columns.
+constexpr std::int32_t kTabFirst = 5, kTabSecond = 124;
 constexpr std::int32_t kNarrowWeapon = 111;  // a weapon text shorter than this shares its line
 constexpr std::int32_t kNarrowSpecial = 116;
 constexpr std::size_t kInfoFont = 1;
@@ -39,71 +45,64 @@ std::string name_of(const BuildScreenTexts& t, std::size_t index) {
     return t.tech && index < t.tech->size() ? (*t.tech)[index] : std::string{};
 }
 
-// The text between the control-code arguments of an E format: "%sLabel: %s%d" -> "Label:".
-std::string label_of(const std::string& format) {
-    std::string s = format;
-    while (s.starts_with("\n")) {
-        s.erase(0, 1);
+// The text with every empty line taken out.
+std::string without_blank_lines(const std::string& text) {
+    std::string out;
+    for (const char c : text) {
+        if (c != '\n' || (!out.empty() && out.back() != '\n')) {
+            out.push_back(c);
+        }
     }
-    if (s.starts_with("%s")) {
-        s.erase(0, 2);
-    }
-    if (const auto at = s.find("%s"); at != std::string::npos) {
-        s.erase(at);
-    }
-    while (!s.empty() && (s.back() == ' ' || s.back() == '\n')) {
-        s.pop_back();
-    }
-    return s;
+    return out;
 }
 
 }  // namespace
 
-// The lines: cost, shield, computer, armour, drive, weapons and specials.
-std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, const BuildScreenTexts& texts,
-                                              const std::array<std::uint8_t, 99>& d, const DesignInfoHeader* header) {
-    std::vector<DesignInfoLine> lines;
-    const auto blank = [&] { lines.emplace_back(); };
-    const auto row = [&](std::size_t format, const std::string& value) {
-        lines.push_back({{{0, label_of(texts.e_string(format))}, {kTabFirst + kTabPitch, value}}});
+// Cost, shield, computer, armour, drive, weapons and specials, in the formats of the player's data (0xB0CF6). `whole`:
+// see design_info_paragraph().
+std::string design_info_text(const render::FontSet& fonts, const BuildScreenTexts& texts,
+                             const std::array<std::uint8_t, 99>& d, const DesignInfoHeader* header, bool whole) {
+    std::string out;
+    // The first argument of every format sets the alignment, which is left already.
+    const auto fact = [&](std::size_t format, FormatArg value) {
+        out += format_game_text(texts.e_string(format),
+                                std::array<FormatArg, 3>{std::string_view{}, std::string_view{"\t"}, value});
+    };
+    const auto heading = [&](std::size_t format) {
+        out += format_game_text(texts.e_string(format), std::array<FormatArg, 1>{std::string_view{}});
     };
     if (header != nullptr) {
-        lines.push_back({{{0, header->text}}});
-        blank();
+        out += header->text + "\n\n";
     }
-    const auto cost = static_cast<std::int16_t>(d[kDesignCost] | (d[kDesignCost + 1] << 8));
-    row(kEInfoCost, std::to_string(cost));
-    row(kEInfoShield, name_of(texts, kInfoNameShield + d[kDesignShield]));
-    row(kEInfoComputer, name_of(texts, kInfoNameComputer + d[kDesignComputer]));
-    row(kEInfoArmour, name_of(texts, kInfoNameArmour + d[kDesignArmour]));
-    row(kEInfoDrive, name_of(texts, kInfoNameDrive + d[kDesignDrive]));
-    // The weapons: count, modifications that go before the name, name. Two short ones share a line; the long ones
-    // follow, one per line. The blank line and the heading are there without weapons too.
+    fact(kEInfoCost, std::int32_t{static_cast<std::int16_t>(d[kDesignCost] | (d[kDesignCost + 1] << 8))});
+    for (const auto& [format, index] : {std::pair{kEInfoShield, kInfoNameShield + d[kDesignShield]},
+                                        std::pair{kEInfoComputer, kInfoNameComputer + d[kDesignComputer]},
+                                        std::pair{kEInfoArmour, kInfoNameArmour + d[kDesignArmour]},
+                                        std::pair{kEInfoDrive, kInfoNameDrive + d[kDesignDrive]}}) {
+        const std::string name = name_of(texts, index);
+        fact(format, std::string_view{name});
+    }
+    // Two short texts share a line; the long ones follow, one on a line. `odd`: a line with one text is still open.
     const auto narrow = [&](const std::string& text, std::int32_t limit) {
         render::TextStyle ts;
         ts.font = kInfoFont;
         return render::text_width(fonts, ts, text) < limit;
     };
-    std::vector<std::string> narrow_texts;
-    std::vector<std::string> wide_texts;
-    const auto two_columns = [&] {
-        for (std::size_t i = 0; i < narrow_texts.size(); ++i) {
-            if (i % 2 == 0) {
-                blank();
-            }
-            lines.back().pieces.emplace_back(kTabFirst + kTabPitch * static_cast<std::int32_t>(i % 2), narrow_texts[i]);
-        }
-        for (const std::string& text : wide_texts) {
-            lines.push_back({{{kTabFirst, text}}});
-        }
+    bool odd = false;
+    heading(kEInfoWeapons);
+    std::vector<std::pair<std::int32_t, std::string>> wide_weapons;
+    const auto weapon_line = [&](std::size_t format, std::int32_t count, const std::string& weapon) {
+        out += format_game_text(texts.e_string(format),
+                                std::array<FormatArg, 3>{std::string_view{}, count, std::string_view{weapon}});
     };
     for (int k = 0; k < 8; ++k) {
         const auto at = static_cast<std::size_t>(kDesignWeapons + 8 * k);
         const int id = d[at] | (d[at + 1] << 8);
-        const int count = d[at + 2];
+        const std::int32_t count = d[at + 2];
         if (id == 0) {
             continue;
         }
+        // The two modifications that go before the name; the count is not measured with it, as in the original.
         std::string weapon;
         const int mods = d[at + 5] | (d[at + 6] << 8);
         for (const int bit : {1, 2}) {
@@ -112,47 +111,80 @@ std::vector<DesignInfoLine> design_info_lines(const render::FontSet& fonts, cons
             }
         }
         weapon += name_of(texts, (count < 2 ? kInfoNameWeapon : kInfoNameWeaponPlural) + static_cast<std::size_t>(id));
-        (narrow(weapon, kNarrowWeapon) ? narrow_texts : wide_texts).push_back(std::format("{} {}", count, weapon));
-    }
-    blank();
-    lines.push_back({{{0, label_of(texts.e_string(kEInfoWeapons))}}});
-    two_columns();
-    if (!wide_texts.empty() && narrow_texts.size() % 2 == 1) {
-        blank();  // the original ends the odd line a second time
-    }
-    narrow_texts.clear();
-    wide_texts.clear();
-    for (int bit = 0; bit < 39; ++bit) {
-        if ((d[static_cast<std::size_t>(kDesignSpecials + bit / 8)] >> (bit % 8)) & 1) {
-            const std::string name = name_of(texts, kInfoNameSpecial + static_cast<std::size_t>(bit));
-            (narrow(name, kNarrowSpecial) ? narrow_texts : wide_texts).push_back(name);
+        // In the Remake the first one of a pair ends before the second column with its count, too.
+        if (narrow(weapon, kNarrowWeapon) &&
+            (!whole || narrow(std::format("{} {}", count, weapon), kTabSecond - kTabFirst))) {
+            weapon_line(odd ? kEWeaponSecond : kEWeaponFirst, count, weapon);
+            odd = !odd;
+        } else {
+            wide_weapons.emplace_back(count, std::move(weapon));
         }
     }
-    if (!narrow_texts.empty() || !wide_texts.empty()) {
-        blank();
-        lines.push_back({{{0, label_of(texts.e_string(kEInfoSpecials))}}});
-        two_columns();
+    if (odd && !wide_weapons.empty()) {
+        out += "\n";
     }
-    return lines;
+    for (const auto& [count, weapon] : wide_weapons) {
+        weapon_line(kEWeaponSecond, count, weapon);
+    }
+    if (odd) {
+        out += "\n";  // the original ends the odd line a second time behind the long ones
+    }
+    odd = false;
+    bool any = false;
+    std::vector<std::string> wide_specials;
+    const auto special_line = [&](std::size_t format, const std::string& name) {
+        out += format_game_text(texts.e_string(format),
+                                std::array<FormatArg, 2>{std::string_view{}, std::string_view{name}});
+    };
+    for (int bit = 0; bit < 39; ++bit) {
+        if (((d[static_cast<std::size_t>(kDesignSpecials + bit / 8)] >> (bit % 8)) & 1) == 0) {
+            continue;
+        }
+        if (!std::exchange(any, true)) {
+            heading(kEInfoSpecials);
+        }
+        std::string name = name_of(texts, kInfoNameSpecial + static_cast<std::size_t>(bit));
+        if (narrow(name, kNarrowSpecial)) {
+            special_line(odd ? kESpecialSecond : kESpecialFirst, name);
+            odd = !odd;
+        } else {
+            wide_specials.push_back(std::move(name));
+        }
+    }
+    if (odd && !wide_specials.empty()) {
+        out += "\n";
+    }
+    for (const std::string& name : wide_specials) {
+        special_line(kESpecialSecond, name);
+    }
+    return out;
 }
 
-// Draws the lines with an outline.
-void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
-                      const std::array<std::uint8_t, 99>& design, render::Point at, const DesignInfoHeader* header,
-                      const std::array<std::uint8_t, 8>& colours) {
-    render::TextStyle ts;
-    ts.font = kInfoFont;
-    ts.colours = colours;
-    ts.outline_style = 1;
-    ts.outline_colour = 0;
-    const std::int32_t pitch = fonts.faces[kInfoFont].height + fonts.faces[kInfoFont].vspace;
-    std::int32_t y = at.y;
-    for (const DesignInfoLine& line : design_info_lines(fonts, texts, design, header)) {
-        for (const auto& [x, text] : line.pieces) {
-            render::draw_text(surface.pixels(), fonts, ts, {at.x + x, y}, text, nullptr);
-        }
-        y += pitch;
+// See the header.
+render::ParagraphLayout design_info_paragraph(const render::FontSet& fonts, const BuildScreenTexts& texts,
+                                              const std::array<std::uint8_t, 99>& design,
+                                              const DesignInfoHeader* header, render::Size room, bool whole) {
+    render::ParagraphStyle style;
+    style.font = kInfoFont;
+    style.outline_colour = 0;
+    style.tabs = {kTabFirst, kTabSecond};
+    const std::string text = design_info_text(fonts, texts, design, header, whole);
+    // Only the font gets smaller: this printer takes the blanks from the font, however narrow they were made
+    // (0x103D53).
+    render::ParagraphLayout out = render::squeeze_paragraph(fonts, style, text, room.w, room.h);
+    if (whole && out.height() > room.h) {
+        out = render::squeeze_paragraph(fonts, style, without_blank_lines(text), room.w, room.h);
     }
+    return out;
+}
+
+// Draws the paragraph with an outline.
+void draw_design_info(Surface& surface, const render::FontSet& fonts, const BuildScreenTexts& texts,
+                      const std::array<std::uint8_t, 99>& design, const render::Rect& room,
+                      const DesignInfoHeader* header, const std::array<std::uint8_t, 8>& colours, bool whole) {
+    render::ParagraphLayout layout = design_info_paragraph(fonts, texts, design, header, {room.w, room.h}, whole);
+    layout.style.colours.fill(colours);
+    render::draw_paragraph(surface.pixels(), fonts, layout, {room.x, room.y}, nullptr);
 }
 
 }  // namespace openmoo2::ui

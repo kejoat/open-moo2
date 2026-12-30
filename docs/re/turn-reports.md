@@ -445,6 +445,7 @@ general message popup (`TEXTBOX.LBX` frame with CLOSE; the heading is E string 4
   devoured colony; for an empire's fleet it follows the combat report of an auto-resolved battle, or the attack popup when no report is written (a fight that is no auto-resolve battle writes no
   report) and comes **before** the other windows of the turn: the turn summary, or an audience of an empire that asks for one. It does not come for
   a computer empire's colony. Hook: `TurnHooks::colony_bombed` (the record, the colony and the attacker); the app's question kind `bombed`.
+- **A line wider than 339 pixels goes on in the next row** and the box grows by it (the text is one paragraph, 0xA5EBF; *verified* 2026-12-30 with German data, where the line about biological weapons does, #1871).
 - **Lines**, one under the other, left aligned at x 150: (1) E 51 `planet bombed by attacker`; then, each only if its number is not 0, the
   pops killed (record +0xC, E 29, the plural is not handled: "1 million" / "1 Millionen"), infantry (+8, E 24), tanks (+0xA, E 17), pops killed by biological
   weapons (+0x3F, E 27, when the flag at +5 is set); then one line E 55 `X destroyed` for every building of the record (+0xE + kind, kind order, tech name
