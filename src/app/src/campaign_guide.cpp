@@ -19,6 +19,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -543,6 +544,9 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
             drawn(answer.mark->place);
             std::ranges::for_each(answer.mark->parts, drawn);
             answer.mark->lit_at = of.in_boxes(answer.mark->lit_at);
+            if (answer.mark->ring_in) {
+                drawn(*answer.mark->ring_in);
+            }
             answer.mark->on_boxes = of.on_boxes();
         }
     };
@@ -554,6 +558,13 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
             map->guide_place(question, below);
             shift(*map, below);
             below.keep.insert(below.keep.end(), own.keep.begin(), own.keep.end());
+            if (below.mark) {  // the ring of the star goes on behind that box, and behind the strip that hangs on it
+                below.mark->ring_out.push_back(screen->in_picture(screen->live_box()->box));
+                const auto* fleet = dynamic_cast<const ui::FleetPanel*>(screen);
+                if (const auto strip = fleet != nullptr ? fleet->footer() : std::nullopt) {
+                    below.mark->ring_out.push_back(screen->in_picture(strip->second));
+                }
+            }
             return below;
         }
     }
