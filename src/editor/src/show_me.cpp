@@ -181,7 +181,7 @@ Target target_of(const Document& document, const Chart& chart, const Guided& gui
         return {.where = Where::way, .station = point.way->station, .number = point.way->way};
     }
     if (!point.language.empty()) {
-        return {.where = Where::texts, .member = point.language};
+        return {.where = Where::texts, .member = point.language, .text_key = point.text_key};
     }
     Target out;
     // The words of another language are wrong: the field of the main one is right, and its text would be changed.

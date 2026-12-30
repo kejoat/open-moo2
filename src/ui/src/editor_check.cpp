@@ -119,6 +119,9 @@ std::vector<CheckScreen::Row> CheckScreen::rows_in(const Places& at) const {
         }
         if (target.where == editor::Target::Where::file) {
             row.file = file_words(target, german());
+        } else if (!target.text_key.empty()) {  // the sentence is the same as for the main language
+            row.file = std::format("{} {}", say({"In the language", "In der Sprache"}),
+                                   said(editor::language_name(target.member)));
         }
         const std::size_t lines = row.words.size() + (at.station == 0 ? std::size_t{1} : std::size_t{0}) +
                                   (row.file.empty() ? std::size_t{0} : std::size_t{1});

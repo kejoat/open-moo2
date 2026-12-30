@@ -27,14 +27,14 @@ struct Target {
         words,   // what the player reads before a map
         who,     // who plays on a map
         galaxy,
-        texts,  // the texts of the language `member` beside those of the main one
+        texts,  // the texts of the language `member` beside those of the main one; `text_key` = one of them
         rule,   // the part of a map's goals and events at `at`, empty = all of them; `member` = its field
     };
     Where where = Where::file;
     std::string station{};
     std::size_t number = 0;
     Path at{};  // from the map on
-    std::string member{};
+    std::string member{}, text_key{};
     std::string file{};
     std::uint32_t line = 0;  // as the file is saved; 0 = the whole file
 };

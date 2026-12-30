@@ -41,7 +41,8 @@ struct Point {
     // ... and what the reader names: the file, and its line when it is saved; "" = it comes from the editor itself.
     std::string file{};
     std::uint32_t line = 0;
-    std::string language{};  // it is about the texts of this language
+    std::string language{};  // it is about the texts of this language, which is not the main one ...
+    std::string text_key{};  // ... and of these about this one, "" = about all that are missing
 };
 
 // The galaxy of a plan if it was looked at already, else null.
