@@ -181,6 +181,7 @@ den die Kampagne nicht hat, mehr Reiche, als in die erste Galaxie passen, ein ei
 | Szenen, Zeilen einer Szene, Antworten einer Szene, Zeilen einer Erwiderung | 200, 40, 6, 40 |
 | Wirkungen aller Antworten, die eine Karte zeigen kann, zusammen | 2000 |
 | dasselbe aller Karten zusammen; eine Szene zählt bei jeder Karte, die sie zeigt | 50000 |
+| Bedingungen (`needs`) in den Antworten aller Karten zusammen, ebenso gezählt | 100000 |
 | Bedingungen in Bedingungen | 4 Ebenen |
 
 Nach einem Schalter oder Zähler lässt sich in `start` und `only_if` noch nicht fragen: Darüber wird entschieden, wenn die Kampagne beginnt. Ein Ziel kann in seinem `when` danach fragen.

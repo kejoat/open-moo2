@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "checks.hpp"
 #include "openmoo2/campaign/run.hpp"
@@ -18,6 +19,8 @@
 
 namespace openmoo2::campaign {
 namespace {
+
+thread_local std::size_t worked_out = 0;  // links_worked_out()
 
 // What can win a map: all required goals that are there, the usual victory, or an order that ends it. "No" = whatever
 // the player does, "unknown" = it hangs on picks or on another answer. What the game decides counts as possible.
@@ -621,17 +624,25 @@ private:
         } else {
             results.insert(std::string{});
         }
+        // Whether each link is open and whether that hangs on the story: worked out once, for the answers of a map can
+        // give thousands of results.
+        std::vector<std::pair<Truth, bool>> fits;
+        for (const Link& l : s.links) {
+            ++worked_out;
+            fits.emplace_back(truth_of(c_, l.when, known), asks_story(l.when));
+        }
         for (const std::string& result : results) {
             const Link* open = nullptr;    // the last one that hangs on the story
             const Link* unsure = nullptr;  // the last one that hangs on the difficulty or another answer
             bool led = false;
-            for (const Link& l : s.links) {
+            for (std::size_t i = 0; i < s.links.size(); ++i) {
+                const Link& l = s.links[i];
                 if (!l.on.empty() && l.on != result) {
                     continue;
                 }
-                const Truth t = truth_of(c_, l.when, known);
+                const auto [t, story] = fits[i];
                 led = led || t == Truth::yes;
-                open = t == Truth::unknown && asks_story(l.when) ? &l : open;
+                open = t == Truth::unknown && story ? &l : open;
                 unsure = t == Truth::unknown ? &l : unsure;
             }
             if (led) {
@@ -719,6 +730,10 @@ private:
 };
 
 }  // namespace
+
+std::size_t links_worked_out() noexcept {
+    return worked_out;
+}
 
 std::string lost_map(const Campaign& settled, Level level) {
     if (!settled.script.empty()) {

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/campaign/src/checks.hpp"
 #include "campaign_support.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
@@ -840,4 +841,37 @@ TEST_CASE("start: a campaign never offers the rule for the picks of an own race 
         CHECK_FALSE(rule_is_open(named, id));
     }
     CHECK(rule_is_open(all, "opt.newgame.post_warp_start"));
+}
+
+TEST_CASE("campaign start: the links of a map are worked out once for each race, not for each result (#2519)",
+          "[campaign][authors]") {
+    // The events of the map can end it in many ways, and its links hang on what happened.
+    std::string events, links;
+    std::size_t results = 0;
+    for (int e = 0; e < 10; ++e) {
+        std::string then;
+        for (int k = 0; k < 20; ++k, ++results) {
+            then += std::string{k == 0 ? "" : ", "} + "{ \"do\": \"end_map\", \"outcome\": \"r" +
+                    std::to_string(results) + "\" }";
+        }
+        events += "{ \"id\": \"ends" + std::to_string(e) +
+                  "\", \"when\": { \"is\": \"turn_reached\", \"turn\": 9 }, \"then\": [" + then + "] }, ";
+    }
+    for (int k = 0; k < 8; ++k) {
+        links += R"({ "when": { "is": "flag", "variable": "met" }, "to": "good" }, )";
+    }
+    std::string json = changed({{kPlayer, player("\"race\": [3, 5], \"banner\": 2")}});
+    json = with(std::move(json), "\"triggers\": [", "\"triggers\": [" + events);
+    json = with(std::move(json), "\"links\": [", "\"links\": [" + links + R"({ "to": "good" }, )");
+    const std::size_t before = links_worked_out();
+    const ReadResult read = read_campaign(json);
+    INFO(sentences_of(read.problems));
+    REQUIRE(read.campaign);
+    REQUIRE(read.campaign->unsettled);
+    CHECK(links_worked_out() > before);
+    CHECK(links_worked_out() - before <= 2 * kMaxLinks);  // two races, one map
+    // What is told is as before: without the last link the story would stop.
+    const ReadResult stops = read_campaign(with(json, R"({ "to": "good" }, { "on": "won")",
+                                                R"({ "on": "won", "when": { "is": "flag", "variable": "met" })"));
+    CHECK(sentences_of(stops.problems).find("no \"when\" of these links is true") != std::string::npos);
 }
