@@ -182,6 +182,8 @@ public:
     [[nodiscard]] const ResearchBoxState& state() const noexcept { return state_; }
 
 private:
+    // The place the letters of a line fill, for the guide (#2501); empty without the fonts.
+    [[nodiscard]] render::Rect line_words(std::size_t slot, std::size_t line) const;
     [[nodiscard]] bool advisor() const noexcept { return art_ && art_->advisor; }
     [[nodiscard]] ResearchMode mode() const noexcept { return advisor() ? ResearchMode::advisor : ResearchMode::box; }
     [[nodiscard]] std::optional<std::size_t> header_at(render::Point at) const noexcept;

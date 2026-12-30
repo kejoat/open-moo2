@@ -42,13 +42,19 @@ std::int32_t light_part(double off) noexcept {
     return static_cast<std::int32_t>(share * share * kMarkLevels + 0.5);
 }
 
-// The frame of light (#2501): from the edge of the place to its middle, close round a line between other lines.
-std::int32_t frame_away(const TutorialMark& mark) noexcept {
-    return mark.kind == TutorialMarkKind::line && mark.parts.size() < 2 ? 1 : 4;
-}
-
 render::Rect grown(const render::Rect& r, std::int32_t by) noexcept {
     return {r.x - by, r.y - by, r.w + 2 * by, r.h + 2 * by};
+}
+
+// The middle of the frame of light (#2501): round what one sees. Beside words there is more room than above them, where
+// the next line begins; so the round corners do not cut the first and the last letter.
+render::Rect frame_line(const TutorialMark& mark) noexcept {
+    constexpr std::int32_t kAway = 4, kBeside = 7, kAbove = 3;
+    if (mark.words) {
+        const render::Rect& w = *mark.words;
+        return {w.x - kBeside, w.y - kAbove, w.w + 2 * kBeside, w.h + 2 * kAbove};
+    }
+    return grown(mark.place, kAway);
 }
 
 // A colour between two, `part` of `whole` of the way.
@@ -295,7 +301,9 @@ private:
     }
     [[nodiscard]] bool letter(render::Point p) {
         constexpr std::int32_t kLongest = 14;  // no stroke of a letter is as long
-        if (!stands_out(p)) {
+        // A dot with none straight beside it belongs to the pattern of an empire's area on the map, or is a far star.
+        if (!stands_out(p) || (!stands_out({p.x - 1, p.y}) && !stands_out({p.x + 1, p.y}) &&
+                               !stands_out({p.x, p.y - 1}) && !stands_out({p.x, p.y + 1}))) {
             return false;
         }
         const auto run = [&](std::int32_t dx, std::int32_t dy) {
@@ -325,7 +333,7 @@ void draw_light_frame(NativePainter& painter, const TutorialMark& mark, const re
     const Surface& surface = painter.surface();
     const render::Rect window =
         on_picture(surface, mark.light_in.value_or(render::Rect{0, 0, surface.width(), surface.height()}));
-    const render::Rect line = render::intersect(grown(mark.place, frame_away(mark)), grown(window, -1));
+    const render::Rect line = render::intersect(frame_line(mark), grown(window, -1));
     if (line.empty()) {
         return;
     }
@@ -393,8 +401,7 @@ render::Rect mark_light_area(const TutorialMark& mark) noexcept {
     if (!mark.light) {
         return {};
     }
-    return mark.ring_in ? star_ring_area(mark.place)
-                        : grown(mark.place, frame_away(mark) + static_cast<std::int32_t>(kRingSoft));
+    return mark.ring_in ? star_ring_area(mark.place) : grown(frame_line(mark), static_cast<std::int32_t>(kRingSoft));
 }
 
 void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint32_t tick) {
@@ -408,12 +415,15 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint3
     const render::Rect area = render::intersect(on_picture(painter.surface(), star_ring_area(place)), *mark.ring_in);
     const formats::Vga6Palette& colours = painter.surface().palette();
     // Letters and stars stay with a dark gap round them, so the name can be read where the ring crosses it. A single
-    // bright dot of the sky is neither.
+    // bright dot of the sky is neither. Nebulae and the areas of the empires are as bright as a dim name: with calm
+    // pictures alone they break the ring, inside of the brackets; where the ring is the only mark, a letter is what
+    // stands out from its surroundings, and only stars are bright (#2501).
     const render::Framebuffer8 before = painter.surface().pixels();
+    Letters letters(before, colours, area);
     const auto bright = [&](render::Point p) {
-        constexpr std::int32_t kBright = 24;  // of 63
+        constexpr std::int32_t kBright = 24, kStar = 48;  // of 63; a nebula reaches 45
         const formats::Vga6& c = colours[before.at(p)];
-        return std::max({c.r, c.g, c.b}) >= kBright;
+        return std::max({c.r, c.g, c.b}) >= (mark.light ? kStar : kBright);
     };
     const auto kept = [&](render::Point p) {
         constexpr std::int32_t kGap = 2, kDots = 4;
@@ -433,7 +443,7 @@ void draw_star_ring(NativePainter& painter, const TutorialMark& mark, std::uint3
         // The part goes into the key: the same dot gets another colour nearer to the middle of the ring.
         const auto key = static_cast<std::uint8_t>(part);
         const bool under = std::ranges::any_of(mark.ring_out, [p](const render::Rect& box) { return box.contains(p); });
-        if (part == 0 || under || kept(p)) {
+        if (part == 0 || under || kept(p) || (mark.light && letters.near(p))) {
             return {key, std::nullopt};
         }
         return {key, lit_up(c, part, level)};

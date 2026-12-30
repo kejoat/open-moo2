@@ -242,9 +242,9 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Ein Tipp in einem kleinen Fenster, einmal, wo eine eingeschaltete Taste helfen würde."},
     {"tutorial_light", &ComfortFeatures::tutorial_light, "Tutorial: frames of light", "Einführung: Rahmen aus Licht",
      "The tutorial and the guides of campaigns mark the place to click with light: a ring round a star, a frame with "
-     "round corners round everything else. Off: white corners.",
+     "round corners round everything else. Off: the place glows or stands in white corners.",
      "Die Einführung und die Führungen in Kampagnen zeigen mit Licht, wohin du klickst: ein Ring um einen Stern, um "
-     "alles andere ein Rahmen mit runden Ecken. Aus: weiße Ecken."},
+     "alles andere ein Rahmen mit runden Ecken. Aus: Die Stelle leuchtet oder steht in weißen Ecken."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende eines Spielzugs nach, wenn eine Kolonie nichts baut oder keine Forschung gewählt ist."},

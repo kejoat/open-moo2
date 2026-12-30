@@ -18,6 +18,7 @@
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
@@ -970,23 +971,10 @@ render::Rect AudienceScreen::entry_words(std::size_t i) const {
     const render::TextStyle style = style_of(colours_of(1, 1));
     const render::Size room{render::text_width(*art_->fonts, style, text) + 2,
                             art_->fonts->faces[kHeaderFont].height + 2};
-    render::Framebuffer8 drawn(room);
-    render::draw_text(drawn, *art_->fonts, style, {0, 0}, text, nullptr);
-    std::int32_t x1 = room.w, y1 = room.h, x2 = -1, y2 = -1;
-    for (std::int32_t y = 0; y < room.h; ++y) {
-        for (std::int32_t x = 0; x < room.w; ++x) {
-            if (drawn.at({x, y}) != 0) {
-                x1 = std::min(x1, x);
-                y1 = std::min(y1, y);
-                x2 = std::max(x2, x);
-                y2 = std::max(y2, y);
-            }
-        }
-    }
-    if (x2 < 0) {
-        return entry_field(i);  // an empty text
-    }
-    return {kHeadingX + x1, entry_top(state_, i) + y1, x2 - x1 + 1, y2 - y1 + 1};
+    const render::Rect words = letters_place(room, {kHeadingX, entry_top(state_, i)}, [&](render::Framebuffer8& drawn) {
+        render::draw_text(drawn, *art_->fonts, style, {0, 0}, text, nullptr);
+    });
+    return words.empty() ? entry_field(i) : words;  // an empty text has no letters
 }
 
 // Two entries share a row: the upper one has it, as the first field of the original's table.

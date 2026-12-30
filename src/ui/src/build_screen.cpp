@@ -20,6 +20,7 @@
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/quiet_line.hpp"
@@ -1798,6 +1799,23 @@ Transition BuildScreen::click_queue(int slot) {
 }
 
 // The buttons and the list and queue lines react on release.
+render::Rect BuildScreen::line_words(const BuildListPlace& list, render::Point at, std::int16_t code) const {
+    if (!art_ || !art_->fonts) {
+        return {};
+    }
+    // The font depends on all names of the list the item stands in.
+    const std::vector<std::int16_t> buildings = build_building_list(art_->texts, view_);
+    const std::vector<std::string> names = std::ranges::find(buildings, code) != buildings.end()
+                                               ? building_names(*art_, view_, buildings)
+                                               : ship_names(*art_, view_, build_ship_list(view_, editor_));
+    render::TextStyle style = list_style(*art_, layout_, list, names);
+    style.colours.fill(1);
+    return letters_place(
+        {list.width + 2, art_->fonts->faces[style.font].height + 2}, at, [&](render::Framebuffer8& on) {
+            render::draw_squeezed_text(on, *art_->fonts, style, {0, 0}, art_->texts.item_name(view_, code), list.width);
+        });
+}
+
 std::vector<HeldButton> BuildScreen::held_buttons() const {
     if (!art_) {
         return {};

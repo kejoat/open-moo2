@@ -370,7 +370,7 @@ TEST_CASE("tutorial marks: light instead of brackets is a closed frame with roun
         CHECK(ui::mark_light_area(mark).empty());
         mark.light = true;
         const ui::Surface s = drawn(mark, 0, &art);
-        const std::int32_t away = kind == Kind::line ? 1 : 4;  // close round a line between other lines
+        constexpr std::int32_t away = 4;
         const std::int32_t left = kPlace.x - away, top = kPlace.y - away;
         const std::int32_t right = kPlace.x + kPlace.w - 1 + away, low = kPlace.y + kPlace.h - 1 + away;
         for (std::int32_t x = left + 9; x <= right - 9; ++x) {
@@ -433,6 +433,53 @@ TEST_CASE("tutorial marks: with light a star has its ring and neither brackets n
     CHECK(lit_dots(s, ui::star_ring_area(kStar)) > 300);
 }
 
+TEST_CASE("tutorial marks: a nebula and the dots of an empire's area do not break the ring of light (#2501)",
+          "[ui][tutorial]") {
+    constexpr render::Rect kStar{300, 200, 35, 35}, kWhole{0, 0, 640, 480};
+    // How many dots of the ring's middle line are lit, of 100.
+    const auto ringed = [&](const auto& ground) {
+        ui::Surface s = screen();
+        ground(s.pixels());
+        const formats::Vga6Palette palette = s.palette();
+        ui::NativePainter painter(s, palette, nullptr);
+        ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = true});
+        int lit = 0;
+        for (int i = 0; i < 100; ++i) {
+            const double turn = i * 0.0628318;
+            const double radius = std::hypot(35, 35) / 2.0 + 14.0;
+            const render::Point at{static_cast<std::int32_t>(std::lround(317 + radius * std::cos(turn))),
+                                   static_cast<std::int32_t>(std::lround(217 + radius * std::sin(turn)))};
+            lit += s.pixels().at(at) > 45 ? 1 : 0;
+        }
+        return lit;
+    };
+    CHECK(ringed([](render::Framebuffer8&) {}) == 100);
+    CHECK(ringed([](render::Framebuffer8& on) { on.fill_rect({200, 100, 117, 300}, 40); }) >= 95);  // a nebula
+    for (const std::int32_t shift : {0, 1}) {  // one dot in four, in rows or as the glow has them
+        CHECK(ringed([shift](render::Framebuffer8& on) {
+                  for (std::int32_t y = 100; y < 340; y += 2) {
+                      for (std::int32_t x = 200; x < 440; x += 4) {
+                          on.put({x + (y / 2 % 2) * 2 * shift, y}, 26);
+                          on.put({x + 2 - shift, y + shift}, 26);
+                      }
+                  }
+              }) >= 95);
+    }
+    // A star on the ring stays in front of it, and so do the letters of a dim name.
+    CHECK(ringed([](render::Framebuffer8& on) { on.fill_rect({345, 210, 14, 14}, 60); }) >= 95);
+    ui::Surface s = screen();
+    for (std::int32_t letter = 0; letter < 4; ++letter) {
+        s.pixels().fill_rect({308 + letter * 6, 250, 2, 9}, 26);
+    }
+    const formats::Vga6Palette palette = s.palette();
+    ui::NativePainter painter(s, palette, nullptr);
+    ui::draw_star_ring(painter, {.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = true});
+    for (std::int32_t letter = 0; letter < 4; ++letter) {
+        CHECK(s.pixels().at({308 + letter * 6, 255}) == 26);
+        CHECK(s.pixels().at({307 + letter * 6, 255}) == 5);
+    }
+}
+
 TEST_CASE("tutorial marks: words stay readable under the light, thin lines of the metal do not break it (#2501)",
           "[ui][tutorial]") {
     ui::Surface s = screen();
@@ -454,6 +501,32 @@ TEST_CASE("tutorial marks: words stay readable under the light, thin lines of th
     CHECK(s.pixels().at({150, 127}) > 45);
     for (std::int32_t x = 110; x < 150; ++x) {
         CHECK(s.pixels().at({x, 94}) > 40);
+    }
+}
+
+TEST_CASE("tutorial marks: round a line the light stands close to its words, not round all that can be clicked (#2501)",
+          "[ui][tutorial]") {
+    constexpr render::Rect kField{100, 100, 200, 40}, kWords{112, 98, 60, 10};  // the words reach out of the field
+    ui::TutorialMark mark{.kind = Kind::line, .place = kField, .light = true, .words = kWords};
+    const ui::Surface s = drawn(mark, 0, nullptr);
+    CHECK(s.pixels().at({140, 95}) > 45);   // over the words
+    CHECK(s.pixels().at({150, 110}) > 45);  // and right below them
+    CHECK(s.pixels().at({105, 103}) > 45);
+    CHECK(s.pixels().at({178, 103}) > 45);
+    CHECK(s.pixels().at({140, 143}) == 5);  // nothing at the end of the field
+    CHECK(s.pixels().at({303, 120}) == 5);
+    const render::Rect area = ui::mark_light_area(mark);
+    CHECK(render::intersect(area, kWords) == kWords);
+    CHECK(area.y + area.h < kField.y + kField.h);
+    // Without light the words change nothing.
+    mark.light = false;
+    const ui::Surface with = drawn(mark, 0, nullptr);
+    mark.words.reset();
+    const ui::Surface without = drawn(mark, 0, nullptr);
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            REQUIRE(with.pixels().at({x, y}) == without.pixels().at({x, y}));
+        }
     }
 }
 

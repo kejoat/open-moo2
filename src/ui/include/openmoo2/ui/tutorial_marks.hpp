@@ -50,6 +50,9 @@ struct TutorialMark {
     std::vector<render::Rect> ring_out{};
     // The player's choice (#2501): light instead of the brackets, round every kind of place.
     bool light = false;
+    // Of a line in a list: the place its letters fill. The frame of light stands close round them, for what can be
+    // clicked is often larger than what one sees.
+    std::optional<render::Rect> words{};
     // The window the place lies in, when others stand beside it: the light goes no further.
     std::optional<render::Rect> light_in{};
 };

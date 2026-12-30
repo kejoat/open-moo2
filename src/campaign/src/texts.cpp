@@ -350,6 +350,11 @@ bool Texts::has(std::string_view key, std::string_view language) const {
     return list != languages_.end() && list->second.contains(key);
 }
 
+std::string Texts::with_light(std::string_view key, std::string_view language) const {
+    std::string light = std::string{key} + std::string{kLightText};
+    return has(light, has(key, language) ? language : std::string_view{default_}) ? light : std::string{key};
+}
+
 std::uint32_t Texts::line(std::string_view key, std::string_view language) const {
     const auto list = lines_.find(language);
     if (list == lines_.end()) {
@@ -509,6 +514,25 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             by_script.insert(use.key);
         }
     }
+    // The second texts of the guides (#2501): each may be missing, but one that is there is checked as every other.
+    std::set<std::string, std::less<>> second;
+    for (const Station& s : campaign.stations) {
+        const auto look = [&](const std::string& key) {
+            const std::string light = key + std::string{kLightText};
+            const bool there = std::ranges::any_of(
+                campaign.languages, [&](const std::string& language) { return texts.has(light, language); });
+            if (!key.empty() && there && std::ranges::none_of(used, [&](const TextUse& u) { return u.key == light; })) {
+                used.push_back({.key = light, .line = 0, .station = s.id});
+                second.insert(light);
+            }
+        };
+        for (const GuideStep& step : s.map.guide.steps) {
+            std::ranges::for_each(step.pages, look);
+            for (const GuidePlace& place : step.way) {
+                look(place.text);
+            }
+        }
+    }
     // A text nothing uses whose name is nearly the one that is missing; looked for a few times only, each takes a
     // while.
     std::map<std::string_view, std::vector<std::string_view>> idle;
@@ -536,7 +560,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 if (!names.contains(use.key)) {  // those of places were looked at above
                     letters_of(texts, use, language, file, problem);
                 }
-            } else if (!without_texts.contains(language)) {
+            } else if (!without_texts.contains(language) && !second.contains(use.key)) {
                 // A campaign that opened before this check still opens.
                 const bool needed = language == campaign.default_language && !by_script.contains(use.key);
                 if (const std::string_view near = misspelt(use.key, language); !near.empty()) {
