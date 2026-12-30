@@ -44,6 +44,10 @@ const sim::TurnRules& all_rules() {
         REQUIRE(file.has_value());
         auto rules = sim::TurnRules::from_rule_file(*file);
         REQUIRE(rules.has_value());
+        // On in the Remake by default, and campaigns exist only there: a lucky event can finish the research of an
+        // empire that has chosen no field, and in the original that never ends (R140).
+        rules->events.fix_no_research_field = true;
+        rules->research.fix_chain_self_loop = true;
         return *rules;
     }();
     return r;
@@ -557,6 +561,7 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
         return n;
     };
     const std::array<int, 2> before{ordinary(1), ordinary(2)};
+    std::array<int, 2> without_target{};  // turns in a row
     for (int turn = 1; turn <= 200 && (ordinary(1) == before[0] || ordinary(2) == before[1]); ++turn) {
         game.turn();
         for (const int who : {1, 2}) {
@@ -564,7 +569,11 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
             INFO("turn " << turn << " empire " << who << " researches field " << target << " with "
                          << game.game->players.i16(who, 0xAC) << " points a turn, "
                          << static_cast<std::int32_t>(game.game->players.u32(who, 0x1EB)) << " collected");
-            REQUIRE((turn < 5 || target != 0));  // it never stands still
+            // It never stands still. One turn without a target is possible: what it researched came by trade or by
+            // luck.
+            int& idle = without_target[static_cast<std::size_t>(who - 1)];
+            idle = target == 0 ? idle + 1 : 0;
+            REQUIRE((turn < 5 || idle < 2));
             check_branches(game, who);
         }
     }
@@ -779,7 +788,9 @@ TEST_CASE("campaign research: whole games with locks that come and go (#2502)", 
                 for (int k = 0; k < 6; ++k) {
                     const int t = 1 + draw(sim::kResearchApps - 1);
                     if (!sim::start_technology(t)) {
-                        map.lock(t, draw(3) != 0, draw(2) == 0 ? -1 : draw(5));
+                        const bool locked = draw(3) != 0;  // apart: compilers order the arguments of a call differently
+                        const int who = draw(2) == 0 ? -1 : draw(5);
+                        map.lock(t, locked, who);
                     }
                 }
                 std::vector<std::pair<int, int>> closed;  // empire, technology: locked and not known
