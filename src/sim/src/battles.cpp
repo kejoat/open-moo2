@@ -371,7 +371,12 @@ std::pair<std::uint32_t, int> BattleSearch::best_colony_target(const Strengths& 
             ground >>= 8;
             bombs >>= 8;
         }
-        const std::uint32_t v = (w * num / den * bombs) / ground;
+        // The original cuts both products at 32 bits, so a colony of great worth counts less than a poor one
+        // (fix.ai.strong_ships, as in AiFleets::target_score).
+        const std::uint64_t whole = std::uint64_t{w} * num / den * bombs / ground;
+        const std::uint32_t v = fix_strong_ships
+                                    ? static_cast<std::uint32_t>(std::min<std::uint64_t>(whole, 0xFFFFFFFFU))
+                                    : (w * num / den * bombs) / ground;
         if (v > value) {
             value = v;
             best = c;
