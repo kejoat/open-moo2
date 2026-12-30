@@ -679,7 +679,9 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     panel.view = render::Point{std::max(framed.view_x, 0), std::max(framed.view_y, 0)};
     panel.view_cells = {
         std::min(surface.width() / kTacticalCell, sim::kTacticalGridW),
-        std::min(kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell, sim::kTacticalGridH)};
+        std::min(
+            kTacticalViewRows + ((art.canvas.h > 0 ? art.canvas.h : surface.height()) - kScreenSize.h) / kTacticalCell,
+            sim::kTacticalGridH)};
     panel.viewer = setup.viewer;
     if (art.hide_cloaked) {
         hide_battle_turn(panel, known, shown, setup.viewer, art.windows.language);
@@ -791,6 +793,13 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& given, const 
         draw_beam_frame(surface, *art.map, art.panel, setup, *frame.beams);
     }
     surface.clear_clip();
+    if (!given.box_apart) {
+        draw_tactical_frame_box(surface, given, frame);
+    }
+}
+
+// The boarding box of a frame, over everything else.
+void draw_tactical_frame_box(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
     if (frame.boarding && art.panel != nullptr) {
         const auto box = [&](Surface& on) { draw_tactical_boarding(on, *art.panel, *frame.boarding); };
         draw_over(surface, art.boxes, [&](Surface& on) {

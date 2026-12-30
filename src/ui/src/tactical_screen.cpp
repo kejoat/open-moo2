@@ -2276,10 +2276,16 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     return at ? click_panel(*at, event.off_group) : Transition::stay();
 }
 
+// The battlefield is seen there, in the Remake also behind the outer edge of the panel (#2616).
+bool TacticalScreen::on_battlefield(render::Point at) const noexcept {
+    const std::int32_t rows = tactical_map_height(canvas_height());
+    return at.y < rows || in_panel_edge(panel_edge_, rows, at);
+}
+
 // Shape of the pointer over the map.
 int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     constexpr int kClock = 15, kScanShip = 13, kScan = 14, kBoardShip = 3, kBlank = 2, kFire = 12, kMove = 4;
-    if (!playable() || !battle_ || at.y >= tactical_map_height(canvas_height()) ||
+    if (!playable() || !battle_ || !on_battlefield(at) ||
         (options_zoom_ && options_.is_open() && options_zoom_->dest.contains(box_scale().to_box(at)))) {
         return kPointerNormal;
     }
@@ -2331,7 +2337,7 @@ TacticalTarget TacticalScreen::target() const {
     if (looking && tiles().tiles.empty()) {
         return t;
     }
-    if (mouse_->y >= tactical_map_height(canvas_height())) {
+    if (!on_battlefield(*mouse_)) {
         t = last_target();
     } else {
         const TacticalPick p = pick(*mouse_);  // never a hidden ship (#470)
@@ -2419,8 +2425,17 @@ void TacticalScreen::draw_wait_line(Surface& surface, const BattleTilePlan& plan
 
 // Draws an animation frame or the battle's state, then the options panel.
 void TacticalScreen::draw(Surface& surface) {
+    // Classic keeps the black edge of the original's panel.
+    const auto draw_scene = [&](const std::function<void(Surface&)>& scene) {
+        if (remake_input()) {
+            panel_edge_ = draw_behind_panel_edge(surface, higher_, scene);
+        } else {
+            panel_edge_.clear();
+            scene(surface);
+        }
+    };
     if (!run_ || !run_->panel || run_->combat == nullptr) {
-        draw_tactical(surface, *art_, setup_);
+        draw_scene([&](Surface& on) { draw_tactical(on, *art_, setup_); });
         return;
     }
     const TacticalRun& r = *run_;
@@ -2436,14 +2451,19 @@ void TacticalScreen::draw(Surface& surface) {
     art.boxes = box_scale();
     art.canvas = {canvas_width(), canvas_height()};
     if (animating()) {
-        draw_tactical_frame(surface, art, player_->front());
+        art.box_apart = true;
+        draw_scene([&](Surface& on) { draw_tactical_frame(on, art, player_->front()); });
+        draw_tactical_frame_box(surface, art, player_->front());
     } else {
         const int shown = r.state.current;
-        draw_tactical_state(surface, art, setup_, r.state, shown, battle_.get(), target());
-        if (player_ && art_->beams) {
-            draw_beam_frame(surface, *art_, nullptr, setup_,
-                            {.colours = player_->colours()});  // the last beams' colours
-        }
+        const auto still = [&](Surface& on) {
+            draw_tactical_state(on, art, setup_, r.state, shown, battle_.get(), target());
+            if (player_ && art_->beams) {
+                draw_beam_frame(on, *art_, nullptr, setup_,
+                                {.colours = player_->colours()});  // the last beams' colours
+            }
+        };
+        draw_scene(still);
     }
     draw_wait_line(surface, plan);
     draw_light_words(surface);

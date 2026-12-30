@@ -180,4 +180,13 @@ void draw_on_tactical_panel(Surface& surface, const std::function<void(Surface& 
 // The same with the panel in its tiles: the metal is drawn, the tiles themselves are left to draw_battle_tiles.
 void draw_between_tiles(Surface& surface, const BattleTilePlan& plan, const std::function<void(Surface& panel)>& draw);
 
+// The original's panel has a black line along its top and black corners outside of its round frame, painted into its
+// picture. In the Remake the battlefield goes on there (#2616): so many rows of the canvas can be open.
+inline constexpr std::int32_t kPanelEdgeRows = 5;
+// `draw` paints the battle with its panel on a picture that is higher by those rows. The panel moves up over the
+// battlefield again, which stays in sight where the panel's outer edge is black.
+[[nodiscard]] PanelEdge draw_behind_panel_edge(Surface& surface, Surface& higher,
+                                               const std::function<void(Surface& on)>& draw);
+[[nodiscard]] bool in_panel_edge(const PanelEdge& edge, std::int32_t map_height, render::Point at) noexcept;
+
 }  // namespace openmoo2::ui

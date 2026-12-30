@@ -111,6 +111,12 @@ show it. *Verified* (2026-12-23: two battles, all pictures).
 
 ## Bottom panel (verified for the picture and fills, static for the rest)
 
+The panel picture has no holes along its outer edge: its first row (351) is black but for a notch in the middle, and outside of the
+round corners 9, 5, 3, 2 and 2 pixels are black in rows 351 to 355, from row 356 on the outermost column. *Verified* (2026-12-30) in the
+picture and in a recorded battle of the original, which so shows a black line between the battlefield and the frame. The map's click field
+goes on under it to row 359. The Remake shows the battlefield there ([`../design/widescreen.md`](../design/widescreen.md), "The panel");
+Classic keeps the line and the corners.
+
 The panel picture `COMBAT.LBX` 0 has five holes: the ship name (x 15..102, y 361..374), the systems title (401..489, 361..374),
 the weapon list (114..263, 378..466), the portrait window (15..102, 379..453) and the systems list (401..488, 379..467). Behind
 the holes the screen shows **scan lines**: colour 199 on every other row, black between: on the odd rows below the window's top
