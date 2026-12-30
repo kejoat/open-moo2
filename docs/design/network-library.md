@@ -69,7 +69,7 @@ method, and nobody could get in or read along; what they found around it is repa
 | The number of wrong tries is there for the page, which warns from 20 on | the host sees that somebody is guessing, and can take the offer back |
 | Five wrong words from one address: ten minutes no word is heard from there, and such lines do not count as tries. Only a proof with a word clears the count | else somebody who has a seat could go on guessing at the words of others in between |
 | **Whoever comes back with the secret of his seat is let in, whatever others at his address have typed** | the secret cannot be guessed, and a home, a dormitory or a mobile network can have one address for many |
-| Without a proof: 64 lines. Who is there is heard first, then new ones come in; when all places are taken one goes, any one, but nobody who has shown his proof or named a secret. Two for each address, a silent one makes room. 5 seconds to the first packet, 10 for the whole proof; packets of at most 1 KiB | a stream of strangers does not push out a guest who is proving himself |
+| Without a proof: 64 lines, no fixed number for each address. Who is there is heard first, then new ones come in. When all places are taken, a line of the address with the most lines goes; for each seat the two newest lines that have shown a proof or named its secret are safe. 5 seconds to the first packet, 10 for the whole proof; packets of at most 1 KiB | one address with many lines pushes out itself, not a guest, also when it is the guest's own. A stream from **many** addresses can still push out a guest with a word: he is safe only after two ways there and back, and 44 new lines from as many addresses in that time make it an even chance (calculated: about 200 a second at 100 ms) |
 | Both sides give half of the session's name; the version stands in the first packet of each side and in the key | "another version" is said, not "line cut" |
 | Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
 | `can_take_part()` before the pages to open and to join | the sentence comes before the attempt, not after |
@@ -148,7 +148,7 @@ It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connect
 | Sealed packets sent twice, swapped, left out, changed, shortened, sent back | without a network | nothing false arrives, the line ends |
 | The line breaks at each packet of the proof | without a network | the guest gets in at the next try |
 | Wrong words, silent strangers, a stream of strangers, others at the same address, another version, nonsense at every step (4300 lines) | without a network | as the rules of section 4 say; no finding by AddressSanitizer and UBSan |
-| 21 checks taken out, one after the other, and four of the line | without a network; over 127.0.0.1 | each time the tests turn red (`without_checks.py`) |
+| 22 checks taken out, one after the other, and four of the line | without a network; over 127.0.0.1 | each time the tests turn red (`without_checks.py`) |
 | 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
 | the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 5 to 6 s |
 | 24 messages of up to 60 KB | 20 of 100 lost, 500 ms | 55 s |
@@ -195,7 +195,9 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
   - *Loading:* `WordHost::keep()` and `WordGuest::use()` refuse what can be none (another size, all zeros as after a power cut, the name of a word, the same secret for two seats). Then the seat needs a new word.
 - The layer needs a line that brings each packet once and in order. The library's reliable messages do.
 - Closing the library's port ends every line that came through it at once, also a goodbye that is on its way. `stop_listening()` therefore only sends new ones away; the port closes when the last line has gone and said its last words, and `listen()` can open it again before that.
-- What stays: whoever sends more than about a thousand new lines a second can still fill the library's 8191 places (calculated, not tried). That is a flood which a home line hardly stands anyway.
+- What stays (calculated, not tried): about 200 new lines a second from as many addresses make it an even chance that a guest with a word is pushed out while he proves himself, at 100 ms there and back; from his own address it takes about 44 new lines in one way there and back. More than about a
+  thousand a second can fill the library's 8191 places. For a game in the home network, and for one that friends join within a minute, that is accepted.
+- **The sentence for "wrong word"** has to read "wrong word, or the line ended during the proof: type it again". A guest with the right word reads it when he was pushed out or the line broke at that moment, or when the offer has just closed.
 - The rate has to be named. 1 MiB in a second was used here.
 - With static libraries on Windows the build needs `Protobuf_USE_STATIC_LIBS`; vcpkg's own recipe does not set it.
 - Whether Windows asks about the network when a guest connects (his socket is open on all addresses) was not seen: GitHub's machines show no windows. To be looked at in step 5 on a machine for tests.
