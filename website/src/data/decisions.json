@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q159",
+			"when": "later",
+			"issue": 2633,
+			"title": "Message log: shall a battle you fight by hand get a line, too?",
+			"asked": "2026-12-30",
+			"about": "The log of the Remake (key M) writes a line for each battle that is worked out at once: \"Battle at X: A against B; the attacker won. Ships lost: 2 and 5.\" A battle you fight yourself gets no such line. If you look later what happened in a turn, that battle is missing. It is not urgent.",
+			"options": [
+				{ "key": "A", "name": "Yes, the same line", "means": "Every battle stands in the log, whoever fought it. With several people, those who took part see it." },
+				{ "key": "B", "name": "No, leave it", "means": "The log tells only what you did not see yourself, as today." }
+			],
+			"recommend": "A",
+			"why": "The log is then complete, and it is a small change."
+		},
+		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
