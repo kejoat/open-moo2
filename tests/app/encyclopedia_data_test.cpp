@@ -850,6 +850,7 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     const auto art = ui::load_metal_art(*session.assets);
     REQUIRE(art.has_value());
     std::set<int> apps;
+    std::set<int> with_scene;  // those that use colours of the scene
     std::chrono::steady_clock::duration loading{};
     std::chrono::steady_clock::duration drawing{};
     ui::EncyclopediaScreen screen(*art, *book, Language::english);
@@ -864,6 +865,27 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             INFO("technology " << app << ": " << (picture ? std::string{} : picture.error()));
             REQUIRE(picture);
             CHECK((*picture)->frames.size() == 30);
+            // Every dot has a colour of the picture or of its scene, never one of the window.
+            const formats::PalettePart& own = (*picture)->palette;
+            const int end = own.start + static_cast<int>(own.colours.size());
+            CHECK(std::ranges::all_of((*picture)->frames, [&](const ui::PixelImage& image) {
+                for (std::int32_t y = 0; y < image.size.h; ++y) {
+                    for (std::int32_t x = 0; x < image.size.w; ++x) {
+                        const int colour = image.at(x, y);
+                        if (colour != ui::PixelImage::kClear && (colour < own.start || colour >= end)) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }));
+            const auto header = session.assets->picture(std::format("TANM_{:03}.LBX", app), 0);
+            REQUIRE(header);
+            REQUIRE((*header)->palette);
+            if (own.colours.size() > (*header)->palette->colours.size()) {
+                with_scene.insert(app);
+            }
+            session.files->let_go(std::format("TANM_{:03}.LBX", app));
             apps.insert(app);
             return std::move(*picture);
         },
@@ -881,6 +903,7 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         }
     }
     CHECK(apps.size() > 190);
+    CHECK(with_scene.size() == 5);
     // The same page again and again, as while its picture turns: nothing is laid out anew.
     screen.open((*book)->in_area(ui::BookArea::technologies).front());
     screen.draw(surface);
