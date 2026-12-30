@@ -450,6 +450,7 @@ TEST_CASE("import flow: the search in a large folder or drive can be stopped, an
     const fs::path root = fx::scratch("flow-large");
     const c::EditionTable table = fx::fake_table();
     constexpr int kFolders = 200;
+    constexpr int kStop = 3;  // not at the first one: every folder has to ask
     for (int i = 0; i < kFolders; ++i) {
         fs::create_directories(root / "disk" / ("folder" + std::to_string(i)));
     }
@@ -459,14 +460,15 @@ TEST_CASE("import flow: the search in a large folder or drive can be stopped, an
     cfg.drives = {};
     cfg.mounts = {root / "disk"};
     cfg.on_file_hook = [&](std::string_view) {
-        ++folders;
-        while (hold) {
+        if (++folders < kStop) {
+            return;
+        }
+        for (int ms = 0; ms < 20000 && hold; ++ms) {  // an end, should somebody wait after all
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
     };
-    const auto until_first_folder = [&] {
-        for (int ms = 0; ms < 30000 && folders == 0; ++ms) {
+    const auto until_it_stands = [&] {
+        for (int ms = 0; ms < 30000 && folders < kStop; ++ms) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     };
@@ -480,29 +482,32 @@ TEST_CASE("import flow: the search in a large folder or drive can be stopped, an
             } else {
                 flow.add_source(root / "disk");
             }
-            until_first_folder();
+            until_it_stands();
         };
         app::ImportFlow flow(cfg);
         look(flow);
-        REQUIRE(folders == 1);
+        REQUIRE(folders == kStop);
         flow.cancel();
         hold = false;
         flow.wait_idle();
         const app::FlowSnapshot s = flow.snapshot();
         REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
-        CHECK(folders == 1);  // it went into no other folder
+        CHECK(folders == kStop);  // it went into no other folder
         CHECK(s.entries.empty());
         CHECK(s.busy.empty());
         CHECK_FALSE(s.searching);
         CHECK(s.notice == app::FlowNotice::check_stopped);
         // The window is closed in the middle of a search.
-        {
-            app::ImportFlow closed(cfg);
-            look(closed);
-            hold = false;
-        }
+        auto closed = std::make_unique<app::ImportFlow>(cfg);
+        look(*closed);
+        REQUIRE(folders == kStop);
+        const auto from = std::chrono::steady_clock::now();
+        closed.reset();
+        CHECK(std::chrono::steady_clock::now() - from < std::chrono::seconds(10));
+        CHECK_FALSE(app::wait_for_errands(std::chrono::milliseconds(0)));  // the search still stands in its folder
+        hold = false;
         REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
-        CHECK(folders < kFolders);
+        CHECK(folders == kStop);
     }
 }
 
