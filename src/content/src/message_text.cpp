@@ -175,6 +175,56 @@ constexpr std::array kGerman{
              "weitere Quelle hinzu, um die genauen 1.31-Texte zu bekommen."},
 };
 
+// The known editions (edition_table.inc) in German.
+struct NameRow {
+    std::string_view english;
+    std::string_view german;
+};
+constexpr std::array kGermanEditions{
+    NameRow{"Retail CD content 1.1", "CD aus dem Handel, 1.1"},
+    NameRow{"Retail CD content 1.30 (German box, all text sets)",
+            "CD aus dem Handel, 1.30 (deutsche Box, alle Textsprachen)"},
+    NameRow{"Retail CD content 1.31 (French box, all text sets)",
+            "CD aus dem Handel, 1.31 (französische Box, alle Textsprachen)"},
+    NameRow{"English 1.31 install (also with the community 1.50 patch)",
+            "Installation 1.31, Englisch (auch mit dem Community-Patch 1.50)"},
+    NameRow{"GOG/Steam digital, English (1.31 data with 1.40b-era revisions)",
+            "GOG/Steam, Englisch (Daten 1.31 mit Änderungen aus der Zeit von 1.40b)"},
+    NameRow{"GOG/Steam digital, German (official 1.31)", "GOG/Steam, Deutsch (offizielle Version 1.31)"},
+    NameRow{"English 1.2 install (single-language, before the multilingual 1.3x data)",
+            "Installation 1.2, Englisch (nur eine Sprache, vor den mehrsprachigen Daten von 1.3x)"},
+    NameRow{"Official 1.31 patch, English (LBX files)", "Offizieller Patch 1.31, Englisch (LBX-Dateien)"},
+    NameRow{"Official 1.31 patch, German (LBX files)", "Offizieller Patch 1.31, Deutsch (LBX-Dateien)"},
+    NameRow{"Retail CD 1.1 with the official 1.31 patch (English)",
+            "CD aus dem Handel, 1.1 mit dem offiziellen Patch 1.31 (Englisch)"},
+    NameRow{"Retail CD 1.30 with the official 1.31 patch (English)",
+            "CD aus dem Handel, 1.30 mit dem offiziellen Patch 1.31 (Englisch)"},
+    NameRow{"Retail CD 1.30 with the official 1.31 patch (German)",
+            "CD aus dem Handel, 1.30 mit dem offiziellen Patch 1.31 (Deutsch)"},
+    NameRow{"Retail CD 1.30 with the official 1.31 patches (English and German)",
+            "CD aus dem Handel, 1.30 mit den offiziellen Patches 1.31 (Englisch und Deutsch)"},
+    NameRow{"English 1.2 install with the official 1.31 patch (English)",
+            "Installation 1.2, Englisch, mit dem offiziellen Patch 1.31 (Englisch)"},
+};
+
+// Short names of those that are too long for a line also without their brackets.
+struct ShortRow {
+    std::string_view label;
+    std::string_view english;
+    std::string_view german;
+};
+constexpr std::array kShortEditions{
+    ShortRow{"Retail CD 1.1 with the official 1.31 patch (English)", "CD 1.1 with patch 1.31", "CD 1.1 mit Patch 1.31"},
+    ShortRow{"Retail CD 1.30 with the official 1.31 patch (English)", "CD 1.30 with patch 1.31 (English)",
+             "CD 1.30 mit Patch 1.31 (Englisch)"},
+    ShortRow{"Retail CD 1.30 with the official 1.31 patch (German)", "CD 1.30 with patch 1.31 (German)",
+             "CD 1.30 mit Patch 1.31 (Deutsch)"},
+    ShortRow{"Retail CD 1.30 with the official 1.31 patches (English and German)", "CD 1.30 with both patches 1.31",
+             "CD 1.30 mit beiden Patches 1.31"},
+    ShortRow{"English 1.2 install with the official 1.31 patch (English)", "English 1.2 install, patch 1.31",
+             "Installation 1.2, Patch 1.31"},
+};
+
 // Replaces {0}..{9} by the values.
 std::string fill(std::string_view text, const std::vector<std::string>& values) {
     std::string out;
@@ -201,6 +251,9 @@ std::string localized_text(const Message& message, UiLanguage language) {
     for (const Template& t : kGerman) {
         if (t.key == message.key) {
             std::vector<std::string> values = message.args;
+            for (std::string& value : values) {
+                value = edition_name(value, language);  // a value may be the name of an edition
+            }
             for (const Message& m : message.inner) {
                 values.push_back(localized_text(m, language));
             }
@@ -208,6 +261,30 @@ std::string localized_text(const Message& message, UiLanguage language) {
         }
     }
     return message.text;
+}
+
+std::string edition_name(std::string_view label, UiLanguage language) {
+    if (language == UiLanguage::de) {
+        for (const NameRow& row : kGermanEditions) {
+            if (row.english == label) {
+                return std::string{row.german};
+            }
+        }
+    }
+    return std::string{label};
+}
+
+std::string short_edition_name(std::string_view label, UiLanguage language) {
+    for (const ShortRow& row : kShortEditions) {
+        if (row.label == label) {
+            return std::string{language == UiLanguage::de ? row.german : row.english};
+        }
+    }
+    std::string name = edition_name(label, language);
+    if (const std::size_t bracket = name.rfind(" ("); bracket != std::string::npos && name.ends_with(')')) {
+        name.resize(bracket);
+    }
+    return name;
 }
 
 std::string damage_reason(std::string_view code, UiLanguage language) {

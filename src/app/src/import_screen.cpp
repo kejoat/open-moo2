@@ -9,6 +9,7 @@
 #include <format>
 #include <string>
 
+#include "openmoo2/content/message_text.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/plain_font.hpp"
@@ -552,7 +553,11 @@ void ImportScreen::draw(ui::Surface& surface) {
                  &row);
             std::string second = entry_status(c, language_, repair, upgrade);
             if (c.readable && !c.detection.edition_label.empty() && c.detection.match != content::Match::unknown) {
-                second += " - " + c.detection.edition_label;
+                const auto words = language_ == Language::german ? content::UiLanguage::de : content::UiLanguage::en;
+                const std::string name = second + " - " + content::edition_name(c.detection.edition_label, words);
+                second = render::plain_text_width(name, kBodyScale) <= room
+                             ? name
+                             : second + " - " + content::short_edition_name(c.detection.edition_label, words);
             }
             text({row.x + 28, row.y + 14}, render::plain_ellipsis_middle(second, room, kBodyScale), kBodyScale, kDim,
                  &row);

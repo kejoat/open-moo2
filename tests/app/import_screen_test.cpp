@@ -8,10 +8,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <fstream>
+#include <set>
+#include <vector>
 
 #include "first_start_fixture.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/message_text.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -517,7 +521,8 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
             // What the box draws (#1843): the number above had drifted from it.
             CHECK((layout::kDetail.h - 12) / layout::kBodyLine >= layout::kDetailLines);
             CHECK_FALSE(app::entry_status(s, language).empty());
-            CHECK(render::plain_text_width(app::entry_status(s, language) + " - " + s.detection.edition_label,
+            CHECK(render::plain_text_width(app::entry_status(s, language) + " - " +
+                                               c::edition_name(s.detection.edition_label, c::UiLanguage::de),
                                            layout::kBodyScale) < 2000);  // the row cuts it in the middle
         }
         // The pages after the import: the result with notes and the old-texts warning, and a failure.
@@ -798,4 +803,76 @@ TEST_CASE("import screen: a chosen language that the copy has only in part is gi
         (void)screen.tick();
         CHECK(kept.size() == 1);  // told once
     }
+}
+
+// Every known edition has a German name, in all the sentences that name it (#2610).
+TEST_CASE("import texts: the editions have German names, short enough for the list", "[app][import]") {
+    const c::EditionTable& table = c::builtin_edition_table();
+    namespace layout = app::import_layout;
+    REQUIRE(table.profiles.size() > 10);
+    std::set<std::string> names;
+    for (const c::EditionProfile& profile : table.profiles) {
+        CAPTURE(profile.label);
+        const std::string german = c::edition_name(profile.label, c::UiLanguage::de);
+        CHECK(german != profile.label);
+        CHECK(names.insert(german).second);
+        CHECK(c::edition_name(profile.label, c::UiLanguage::en) == profile.label);
+        for (const c::Match match : {c::Match::exact, c::Match::close, c::Match::incomplete}) {
+            c::SourceCheck s = made_check(match, "C:\\Spiele\\Orion");
+            s.detection.edition_label = profile.label;
+            s.missing = {"AAAAAAAA.LBX", "BBBBBBBB.LBX", "CCCCCCCC.LBX", "DDDDDDDD.LBX", "EEEEEEEE.LBX"};
+            const std::string words = app::describe_entry(s, Language::german);
+            CHECK(words.find(german) != std::string::npos);
+            CHECK(words.find(profile.label) == std::string::npos);
+            CHECK(static_cast<int>(render::plain_wrap(words, layout::kDetail.w - 16, layout::kBodyScale).size()) <=
+                  layout::kDetailLines);
+            for (const auto l : {c::UiLanguage::en, c::UiLanguage::de}) {
+                const Language language = l == c::UiLanguage::de ? Language::german : Language::english;
+                const std::string line =
+                    app::entry_status(s, language) + " - " + c::short_edition_name(profile.label, l);
+                INFO(line);
+                CHECK(render::plain_text_width(line, layout::kBodyScale) <= layout::kList.w - 40);  // the room of a row
+            }
+        }
+        // The longer states: repaired or completed by another copy, to be patched, imported before.
+        c::SourceCheck repaired = made_check(c::Match::close, "x");
+        repaired.detection.edition_label = profile.label;
+        c::SourceCheck completed = repaired;
+        repaired.detection.damaged = {{"FONTS.LBX", "bad-magic"}};
+        completed.detection.damaged = {{"FONTS.LBX", std::string{c::kFileMissing}}};
+        c::SourceCheck patched = made_check(c::Match::exact, "x");
+        patched.detection.edition_label = profile.label;
+        patched.detection.pre_131 = true;
+        c::SourceCheck before = patched;
+        before.source.kind = c::SourceKind::imported;
+        const app::EntryRepair whole{.complete = true, .from = {"C:\\Orion"}};
+        const app::EntryUpgrade given{.given = {"en"}, .open = {}};
+        for (const auto l : {c::UiLanguage::en, c::UiLanguage::de}) {
+            const Language language = l == c::UiLanguage::de ? Language::german : Language::english;
+            std::vector<std::string> states{app::entry_status(repaired, language, whole),
+                                            app::entry_status(completed, language, whole)};
+            if (profile.pre_131) {  // only an older game wants the patch
+                states.push_back(app::entry_status(patched, language, {}, given));
+                states.push_back(app::entry_status(patched, language));
+                states.push_back(app::entry_status(before, language));
+            }
+            for (const std::string& state : states) {
+                INFO(state);
+                CHECK(render::plain_text_width(state + " - " + c::short_edition_name(profile.label, l),
+                                               layout::kBodyScale) <= layout::kList.w - 40);
+            }
+            for (const c::SourceCheck& s : {repaired, completed}) {
+                const std::string words = app::describe_entry(s, language, whole);
+                INFO(words);
+                CHECK(static_cast<int>(render::plain_wrap(words, layout::kDetail.w - 16, layout::kBodyScale).size()) <=
+                      layout::kDetailLines);
+            }
+        }
+    }
+    // Inside a sentence of the importer, too.
+    const c::Message note{"note-unplayable", {"Retail CD content 1.1"}, "English"};
+    CHECK(c::localized_text(note, c::UiLanguage::de).find("CD aus dem Handel, 1.1") != std::string::npos);
+    CHECK(c::short_edition_name("English 1.31 install (also with the community 1.50 patch)", c::UiLanguage::en) ==
+          "English 1.31 install");
+    CHECK(c::edition_name("a mod (mine)", c::UiLanguage::de) == "a mod (mine)");
 }
