@@ -303,6 +303,7 @@ private:
     Keep keep_{};
     std::function<bool()> book_{};
     Codex codex_{};
+    InfoSprite return_pressed_{};  // as it is drawn beside CODEX
     int pulse_ = 0;
     PassClock pulse_clock_{
         PassClock::kHalfTimerPasses};  // the colour of the chosen entry: a step every two timer ticks

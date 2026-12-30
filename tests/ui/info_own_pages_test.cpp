@@ -224,10 +224,22 @@ TEST_CASE(
         CHECK(done == "open explain ");
         const auto own = screen->help().own;
         CHECK(std::ranges::find(own, field) != own.end());
-        // RETURN is held without its picture, which would paint the old end of the frame over the new one.
+        // The two fields meet at the rim of CODEX's plate. RETURN held down is drawn without the old end of the frame.
+        const render::Rect back_field{540 + places.extra(), 434 + places.down(), 86, 30};
+        CHECK(field == render::Rect{461 + places.extra(), 434 + places.down(), 79, 30});
+        CHECK(ui::return_field(screen->state().places) == back_field);
         const auto held = screen->held_buttons();
-        CHECK(held.front().field == render::Rect{535 + places.extra(), 434 + places.down(), 91, 30});
-        CHECK(held.front().picture == nullptr);
+        CHECK(held.front().field == back_field);
+        REQUIRE(held.front().picture != nullptr);
+        CHECK(held.front().picture->size == render::Size{80, 30});
+        CHECK(held.front().at == render::Point{546 + places.extra(), 434 + places.down()});
+        CHECK(screen->codex_at({field.x + field.w - 1, middle.y}));
+        // The second half of a double click on what lay here before presses nothing.
+        done.clear();
+        ui::InputEvent twice = at(ui::InputEvent::Type::mouse_down, middle.x, middle.y);
+        twice.clicks = 2;
+        CHECK(screen->handle(twice).kind == ui::Transition::Kind::stay);
+        CHECK(done.empty());
         // Only CODEX and RETURN are in the frame on any page, and no two places below a page touch each other.
         for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
             CAPTURE(p);
@@ -237,6 +249,9 @@ TEST_CASE(
             openmoo2::test::walk_held(*page);
             const auto fields = page->mark_fields().places;
             CHECK(std::ranges::count(fields, field) == 1);
+            // Tab comes to the first button of the page, and without one to RETURN, never to CODEX.
+            const auto marks = page->mark_fields();
+            CHECK_FALSE(marks.places.at(marks.areas.back().first) == field);
             CHECK(std::ranges::count_if(fields, [&](const render::Rect& r) { return touch(r, frame); }) == 2);
             const render::Point back{field.x + field.w + 40, middle.y};
             CHECK(page->handle(click(back.x, back.y)).kind == ui::Transition::Kind::pop);

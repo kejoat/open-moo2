@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
@@ -113,8 +114,28 @@ void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colour
 }  // namespace
 
 render::Rect codex_field(const InfoPlaces& places) noexcept {
-    return {kInfoReturn.x - kCodexColumns + places.extra(), kInfoReturn.y + places.down(), kCodexColumns,
-            kInfoReturn.h};
+    const std::int32_t x = kInfoReturn.x - kCodexColumns;
+    return {x + places.extra(), kInfoReturn.y + places.down(), kFrameTo - kCodexColumns - x, kInfoReturn.h};
+}
+
+render::Rect return_field(const InfoPlaces& places) noexcept {
+    const std::int32_t from = places.codex ? kFrameTo - kCodexColumns : kInfoReturn.x;
+    return {from + places.extra(), kInfoReturn.y + places.down(), kInfoReturn.x + kInfoReturn.w - from, kInfoReturn.h};
+}
+
+render::Sprite return_beside_codex(const render::Sprite& pressed) {
+    const PixelImage whole = to_pixels(pressed);
+    const PixelImage part = cropped(whole, {kOldFrameEnd, 0, whole.size.w - kOldFrameEnd, whole.size.h});
+    const auto over = [&part](std::uint8_t ground) {
+        render::Framebuffer8 out(part.size, ground);
+        for (std::size_t i = 0; i < part.pixels.size(); ++i) {
+            if (part.pixels[i] != PixelImage::kClear) {
+                out.pixels()[i] = static_cast<std::uint8_t>(part.pixels[i]);
+            }
+        }
+        return out;
+    };
+    return make_holed_sprite(over(0), over(1));
 }
 
 render::Point graph_button_at(const InfoPlaces& places, std::size_t graph) noexcept {
