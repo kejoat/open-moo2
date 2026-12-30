@@ -1236,8 +1236,8 @@ void EncyclopediaScreen::draw_picture(Surface& surface, const StopPicture::Shown
     }
 }
 
-// The arrow of an entry: it grows out of the dark below its heading, or from the upper edge while that is out of sight,
-// turns round a soft corner and ends in a full head. Without a group only its last part is there.
+// The arrow of an entry, in one colour (#2629): it comes from below its heading, or from the upper edge while that is
+// out of sight, turns round a soft corner and ends in a full head. Without a group only its last part is there.
 void EncyclopediaScreen::draw_arrow(NativePainter& painter, std::size_t entry, bool chosen) const {
     const auto line = entry_rect(entry);
     if (!line) {
@@ -1245,31 +1245,20 @@ void EncyclopediaScreen::draw_arrow(NativePainter& painter, std::size_t entry, b
     }
     constexpr std::int32_t kStem = 10;  // from the edge of the field
     constexpr std::int32_t kHead = 4;
-    const std::span<const formats::Vga6> ramp = chosen ? std::span<const formats::Vga6>{book_look::kArrowOpen}
-                                                       : std::span<const formats::Vga6>{book_look::kArrow};
     const std::int32_t x = line->x + kStem;
     const std::int32_t y = line->y + kBookRow / 2 - 1;
     const std::int32_t tip = layout_.list.x - 2;
     render::Framebuffer8& s = painter.surface().pixels();
-    const std::uint8_t bright = painter.colour(ramp.back());
-    const std::uint8_t soft = painter.colour(ramp.front());
+    const std::uint8_t colour = painter.colour(chosen ? book_look::kArrowOpen : book_look::kArrow);
     if (const int group = list_[row_of_[entry]].group; group >= 0) {
         const auto heading = heading_rect(group);
         const std::int32_t top = heading ? heading->y + kBookRow - 1 : layout_.list.y;
-        const std::int32_t length = std::max(y - 1 - top, 1);
-        for (std::int32_t at = top; at < y - 1; ++at) {
-            const auto step = static_cast<std::size_t>((at - top) * static_cast<std::int32_t>(ramp.size()) / length);
-            if (step > 0) {
-                s.fill_rect({x - 1, at, 3, 1}, soft);
-            }
-            s.fill_rect({x, at, 1, 1}, painter.colour(ramp[step]));
-        }
-        s.fill_rect({x + 1, y - 1, 1, 1}, bright);
+        s.fill_rect({x, top, 1, std::max(y - 1 - top, 0)}, colour);
+        s.fill_rect({x + 1, y - 1, 1, 1}, colour);
     }
-    s.fill_rect({x + 2, y - 1, tip - kHead - x - 2, 3}, soft);
-    s.fill_rect({x + 2, y, tip - kHead - x - 2, 1}, bright);
+    s.fill_rect({x + 2, y, tip - kHead - x - 2, 1}, colour);
     for (std::int32_t d = 0; d < kHead; ++d) {
-        s.fill_rect({tip - kHead + d, y - (kHead - 1) + d, 1, 2 * (kHead - d) - 1}, bright);
+        s.fill_rect({tip - kHead + d, y - (kHead - 1) + d, 1, 2 * (kHead - d) - 1}, colour);
     }
 }
 

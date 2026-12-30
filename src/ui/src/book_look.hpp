@@ -3,8 +3,6 @@
 #pragma once
 // The calm colours of the encyclopedia and its technology tree (#2417, S184): a soft green, all shades of the metal
 // dialogs' palette.
-#include <array>
-
 #include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui::book_look {
@@ -44,9 +42,8 @@ inline constexpr TextLook kText = text({41, 41, 43}, {13, 13, 15});
 inline constexpr formats::Vga6 kAccent{34, 50, 24};  // below the open area
 
 inline constexpr TextLook kHeading = plain({52, 52, 55}, {20, 20, 22});  // a group of the list
-// The arrow from a group to its entry, from its dark beginning to its tip: under the pointer, and at the open page.
-inline constexpr std::array<formats::Vga6, 5> kArrow{{{1, 14, 1}, {2, 28, 2}, {11, 32, 9}, {18, 36, 14}, {25, 42, 19}}};
-inline constexpr std::array<formats::Vga6, 7> kArrowOpen{
-    {{2, 28, 2}, {11, 32, 9}, {18, 36, 14}, {18, 36, 14}, {25, 42, 19}, {34, 50, 24}, {46, 57, 34}}};
+// The arrow from a group to its entry, each in one colour (#2629): under the pointer, and at the open page.
+inline constexpr formats::Vga6 kArrow{25, 42, 19};
+inline constexpr formats::Vga6 kArrowOpen{46, 57, 34};
 
 }  // namespace openmoo2::ui::book_look
