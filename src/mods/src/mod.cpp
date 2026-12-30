@@ -355,8 +355,11 @@ private:
             if (!read.inside) {
                 no_such_thing(key, read.thing.kind, value.line, fields);
             } else if (name_fits(key, *read.thing.kind, value, fields)) {
-                races += read.thing.kind->race ? std::size_t{1} : std::size_t{0};
-                list.emplace(key, value.string);
+                if (read.thing.kind->race) {
+                    ++races;
+                } else {
+                    list.emplace(key, value.string);
+                }
             }
         }
         if (races > 0) {
