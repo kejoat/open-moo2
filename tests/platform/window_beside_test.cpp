@@ -10,13 +10,18 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <iostream>
+#include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include "../../src/platform/src/sound_share.hpp"
 #include "../flash_check.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
+#include "openmoo2/platform/even_pace.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 
@@ -323,28 +328,32 @@ TEST_CASE("side loop: a reset or lost driver gives the picture back while the lo
 
 TEST_CASE("side loop: every step of a fade is seen, also of a picture that is sent in parts", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
-    const render::Size large{2560, 1440};
+    const render::Size large{3840, 2160};
     platform::Window window({.title = "test", .size = large, .vsync = false, .unseen = true, .refresh = 60});
     const auto picture = picture_of(200, large);
     const render::Rect place{0, 0, large.w, large.h};
     const render::Presentation on{.logical = kSize, .dest = place, .scale = 0};
     std::vector<int> lights;
+    std::vector<int> at;  // with which picture of the window each came
+    int pictures = 0;
     window.run_beside([&] {
-        window.present_scene(picture, place, true, on, 1);
-        window.present_scene(picture, place, false, on, 1);  // waits until the first one has been sent
         window.watch_unseen([&](const render::Rgba32Image& shown) {
+            ++pictures;
             if (lights.empty() || lights.back() != shown.bytes.front()) {
                 lights.push_back(shown.bytes.front());
+                at.push_back(pictures);
             }
         });
-        for (int level = 2; level <= 10; ++level) {
-            window.present_scene(picture, place, false, on, level);
+        // As the game does it: the picture once, then only its light.
+        for (int level = 1; level <= 10; ++level) {
+            window.present_scene(picture, place, level == 1, on, level);
+        }
+        for (int n = 0; n < 4; ++n) {
             window.await_picture();
         }
-        window.await_picture();
-        window.await_picture();
     });
     REQUIRE(lights.size() == 10);
+    CHECK(at.back() == 10);  // each with the next picture of the window: nothing was sent in between
     for (int level = 1; level <= 10; ++level) {  // as render::dim, one more or less by rounding
         const int as_dimmed = (200 * ((level * 256) / 10)) >> 8;
         CHECK(std::abs(lights[static_cast<std::size_t>(level - 1)] - as_dimmed) <= 1);
@@ -378,5 +387,184 @@ TEST_CASE("side loop: the sound starts and stops beside the window, and a second
             shade = next_shade(window);
         });
         CHECK(shade == 39);
+    }
+}
+
+TEST_CASE("side loop: a round of the game works with one size of the window", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
+    int shade = 0;
+    bool same = false;
+    bool taken_over = false;
+    window.run_beside([&] {
+        window.present(picture_of(90), kPlain);
+        // The player makes the window larger while a turn is worked out; then the sign of the turn is laid over the
+        // picture that is seen, which was made for the size before.
+        window.on_window_thread([&] { window.resize_unseen({1280, 960}); });
+        window.fail_uploads_unseen(0);
+        same = window.output_size() == kSize;
+        window.present(picture_of(91), kPlain);
+        shade = next_shade(window);
+        (void)window.poll_events();
+        taken_over = window.output_size() == render::Size{1280, 960};
+    });
+    CHECK(shade == 91);  // -1: it stands in a corner
+    CHECK(same);
+    CHECK(taken_over);
+}
+
+TEST_CASE("side loop: a letter that came before the text field was open is not lost", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    for (const bool beside : {false, true}) {
+        CAPTURE(beside);
+        platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
+        const auto push = [&](SDL_Keycode key) {
+            window.on_window_thread([&] {
+                SDL_Event e{};
+                e.type = SDL_EVENT_KEY_DOWN;
+                e.key.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window.native_handle()));
+                e.key.key = key;
+                e.key.down = true;
+                SDL_PushEvent(&e);
+            });
+        };
+        std::vector<std::uint32_t> early;
+        std::vector<std::uint32_t> later;
+        const auto loop = [&] {
+            const auto keys = [&](std::vector<std::uint32_t>& to) {
+                for (const platform::Event& e : window.poll_events()) {
+                    if (e.type == platform::EventType::key_down) {
+                        to.push_back(e.key);
+                    }
+                }
+            };
+            keys(early);
+            early.clear();
+            push(SDLK_A);  // the screen with the field still loads
+            window.take_text(true);
+            keys(early);
+            push(SDLK_B);  // the system writes this one: its character follows
+            keys(later);
+        };
+        if (beside) {
+            window.run_beside(loop);
+        } else {
+            loop();
+        }
+        CHECK(early == std::vector<std::uint32_t>{'a'});
+        CHECK(later.empty());
+    }
+}
+
+TEST_CASE("side loop: a window that is moved for a while keeps its pace", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kSize, .vsync = true, .unseen = true, .refresh = 144});
+    int turns = 0;
+    window.run_beside([&] {
+        window.present(picture_of(1), kPlain);
+        window.await_picture();
+        window.on_window_thread([&] {  // Windows asks for a picture every 10 to 16 ms in its own loop
+            for (int n = 0; n < platform::EvenPace::kWatched + 20; ++n) {
+                std::this_thread::sleep_for(11ms);
+                SDL_Event e{};
+                e.type = SDL_EVENT_WINDOW_EXPOSED;
+                e.window.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window.native_handle()));
+                e.window.data1 = 1;
+                SDL_PushEvent(&e);
+            }
+        });
+        turns = window.turns_unseen();
+    });
+    CHECK(turns == 1);
+}
+
+namespace {
+
+std::atomic<int> devices_told = 0;
+
+bool SDLCALL count_devices(void* /*nothing*/, SDL_Event* event) {
+    devices_told += event->type == SDL_EVENT_AUDIO_DEVICE_ADDED ? 1 : 0;
+    return true;
+}
+
+}  // namespace
+
+TEST_CASE("side loop: the events do not come in while the sound starts or stops", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
+    devices_told = 0;
+    REQUIRE(SDL_AddEventWatch(count_devices, nullptr));
+    int during = 0;
+    int after = 0;
+    window.run_beside([&] {
+        window.present(picture_of(1), kPlain);
+        {
+            // As take_sound() does it, but slowly. SDL tells of the devices it has found the next time events come in.
+            const std::scoped_lock change(platform::detail::sound_change());
+            (void)SDL_InitSubSystem(SDL_INIT_AUDIO);
+            for (int n = 0; n < 10; ++n) {
+                window.await_picture();
+            }
+            during = devices_told;
+        }
+        for (int n = 0; n < 200 && devices_told == 0; ++n) {
+            window.await_picture();
+        }
+        after = devices_told;
+        platform::detail::give_back_sound();
+    });
+    SDL_RemoveEventWatch(count_devices, nullptr);
+    CHECK(during == 0);
+    CHECK(after > 0);
+
+    // Whoever starts the sound waits until the events are in.
+    std::atomic<bool> started = false;
+    std::unique_lock pumping(platform::detail::sound_change());
+    std::thread game([&] {
+        const bool ok = platform::detail::take_sound();
+        started = true;
+        if (ok) {
+            platform::detail::give_back_sound();
+        }
+    });
+    std::this_thread::sleep_for(50ms);
+    CHECK_FALSE(started);
+    pumping.unlock();
+    game.join();
+    CHECK(started);
+}
+
+// By hand (#2408): how many new pictures a second a window with 60 shows when a round of the game takes so long, with
+// the loop beside it and as it was before, one thread for both.
+TEST_CASE("new pictures of a game that needs nearly the whole turn", "[.][pace-measure]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    for (const int tenths : {80, 120, 140, 150, 155, 160, 163}) {
+        double rate[2] = {0, 0};
+        for (const bool beside : {false, true}) {
+            platform::Window window({.title = "test", .size = kSize, .vsync = true, .unseen = true, .refresh = 60});
+            const render::Rgba32Image shades[2] = {picture_of(10), picture_of(20)};
+            int fresh = 0;
+            int last = -1;
+            window.watch_unseen([&](const render::Rgba32Image& shown) {
+                fresh += std::exchange(last, shown.bytes.front()) != shown.bytes.front() ? 1 : 0;
+            });
+            const auto loop = [&] {
+                const auto begin = std::chrono::steady_clock::now();
+                for (std::size_t n = 0; n < 240; ++n) {
+                    (void)window.poll_events();
+                    SDL_DelayPrecise(static_cast<Uint64>(tenths) * 100'000);
+                    window.present(shades[n % 2], kPlain);
+                }
+                rate[beside ? 1 : 0] =
+                    fresh / std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+            };
+            if (beside) {
+                window.run_beside(loop);
+            } else {
+                loop();
+            }
+        }
+        std::cout << "a round of " << tenths / 10.0 << " ms: " << rate[0] << " new pictures a second before, "
+                  << rate[1] << " beside the window\n";
     }
 }
