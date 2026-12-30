@@ -313,6 +313,10 @@ void bring_back(Session& session, std::uint16_t empire) {
     session.far_people.erase(empire);
 }
 
+void call_him_first(Session& session) {
+    seats_of(session).vacant = true;
+}
+
 bool news_wait(const Session& session) {
     return session.seats && session.seats->news_wait;
 }
@@ -573,6 +577,7 @@ void one_person_left(Session& session) {
     const auto before = std::exchange(session.save, std::move(next));
     keep_jobs(session, before);  // the same game (#1440)
     look.goes_on();
+    seats_of(session).vacant = true;  // he has never sat here as the only one
     OPENMOO2_LOG_INFO("app", "one person is left, at another computer: the game goes on with one player");
 }
 

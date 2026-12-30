@@ -55,7 +55,8 @@ struct SeatMemory {
     // (#569); a save keeps the second list (WaitingWindows::fallen).
     std::vector<std::uint16_t> before_turn{};
     std::vector<std::uint16_t> fallen{};
-    // The only person of the game sat at another computer and has not sat down here since: his view is in his drawer.
+    // The only person of the game sat at another computer and has not sat down here since: his view is in his drawer,
+    // and he is called before anything opens here.
     bool vacant = false;
     // The last turn left its news to whoever sits down; false = it gave them out itself, to the only person here.
     bool news_wait = false;
@@ -95,6 +96,9 @@ private:
 // The person of `empire` sits at another computer from now on, or here again. Nothing else changes where people sit.
 void send_elsewhere(Session& session, std::uint16_t empire);
 void bring_back(Session& session, std::uint16_t empire);
+// A loaded game of one person who sat at another computer and has not heard the news of the last turn: he is called
+// first, as if he came back from there.
+void call_him_first(Session& session);
 // Whether the last turn left its news to whoever sits down (SeatMemory::news_wait), and the note of the turn on that.
 [[nodiscard]] bool news_wait(const Session& session);
 void note_news(Session& session, bool wait);

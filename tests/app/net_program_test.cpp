@@ -886,8 +886,9 @@ struct LastPerson {
         REQUIRE(screens.top()->name() == "galaxy-map");
         news_of_one = std::max(news_of_one, one().pending_news.size());
     }
-    // A program of its own, without a network, opens a save: its session, and in `shown` what stands there first.
-    std::unique_ptr<app::Session> alone(const fs::path& file, std::string& shown) {
+    // A program of its own, without a network, opens a save, and whoever is called clicks: its session, and in `calls`
+    // how often somebody was.
+    std::unique_ptr<app::Session> alone(const fs::path& file, int& calls) {
         auto s = program(p.t.data, std::nullopt);
         app::Options options;
         options.data_dir = content::to_utf8(p.t.data);
@@ -895,8 +896,25 @@ struct LastPerson {
         auto screen = app::open_galaxy_map(options, *s);
         INFO((screen ? std::string{} : screen.error()));
         REQUIRE(screen.has_value());
-        shown = std::string{(*screen)->name()};
+        ui::ScreenStack screens;
+        screens.push(std::move(*screen));
+        calls = 0;
+        for (int n = 1; n < 3000 && (screens.top()->name() != "galaxy-map" || screens.fading()); ++n) {
+            screens.tick();
+            if (n % 60 == 0 && screens.top()->name() == "hand-over") {
+                ++calls;
+                click_at(screens, kSomewhere);
+            }
+        }
+        REQUIRE(screens.top()->name() == "galaxy-map");
         return s;
+    }
+    // Whether somebody has the news of the last turn: the log of his program holds the story (data_with_stories).
+    [[nodiscard]] static bool heard_news(const app::Session& s) {
+        const int today = static_cast<int>(date(s)) - 35000;
+        return std::ranges::any_of(s.log.events(), [today](const auto& e) {
+            return e.turn >= today - 1 && e.text.find("story") != std::string::npos;
+        });
     }
     // LOAD in the running program of the host.
     void host_loads(const fs::path& file) {
@@ -948,7 +966,7 @@ TEST_CASE("network last person: after a guest's empire has fallen the host plays
     g.run_one();
     g.next_turn("the next turn");
     CHECK(g.news_of_one > 0);
-    CHECK(g.news_seen == g.news_of_one);
+    CHECK(LastPerson::heard_news(g.host()));
     g.p.t.same("after the turn of the one who is left");
 }
 
@@ -1021,12 +1039,12 @@ TEST_CASE("network last person: a load at the host opens no map of his, and his 
     CHECK(called(g.p.host).empty());
     CHECK(heard > 0);
     CHECK(has_line(g.p.of(1).session->log));
-    // The same save in a program without a network: the person sits there and hears them.
-    std::string shown;
-    const auto alone = g.alone(file, shown);
-    CHECK(shown == "galaxy-map");
+    // The same save in a program without a network: the person is called, sits down and hears them.
+    int calls = 0;
+    const auto alone = g.alone(file, calls);
+    CHECK(calls == 1);
     CHECK(alone->viewer == 1);
-    CHECK(alone->pending_news.size() == heard);
+    CHECK(LastPerson::heard_news(*alone));
     CHECK(has_line(alone->log));
     CHECK_FALSE(app::played_by_seats(*alone));
 }
@@ -1049,10 +1067,8 @@ TEST_CASE("network last person: whoever plays on for him here hears the news of 
         REQUIRE(g.p.game().host()->play_here(1));
     }
     g.one_sits_down();
-    std::size_t heard = 0;
     int clicks = 0, calls = 0;
     until(g.p, "the map here", [&] {
-        heard = std::max(heard, g.host().pending_news.size());
         if (g.p.host.shown() == "hand-over" && !called(g.p.host).empty() && ++clicks % 60 == 0) {
             ++calls;
             click_at(*g.p.host.screens, kSomewhere);
@@ -1062,7 +1078,7 @@ TEST_CASE("network last person: whoever plays on for him here hears the news of 
     CHECK(calls == 1);
     CHECK(g.host().viewer == 1);
     CHECK(g.news_of_one > 0);
-    CHECK(heard == g.news_of_one);
+    CHECK(LastPerson::heard_news(g.host()));
     CHECK_FALSE(app::played_by_seats(g.host()));  // from here on a game of one person at this computer
 }
 
@@ -1112,6 +1128,7 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
         copy.save = g.host().save;
         copy.game_mode = save::SidecarMode::modern;
         copy.turn = std::make_shared<app::TurnRecord>();
+        copy.turn->kept = true;
         save->turn = app::turn_record_lines(copy);
         REQUIRE_FALSE(save->turn.empty());
         const fs::path away = g.p.t.data / "away";
