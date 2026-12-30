@@ -5,6 +5,6 @@
 # there; for the guide the plan of a map, numbers that fit its galaxy, and the work on it. No SDL, no pictures.
 openmoo2_add_module(editor SOURCES src/document.cpp src/ids.cpp src/copies.cpp src/storage.cpp src/plain_words.cpp
                     src/galaxy_facts.cpp src/plan.cpp src/advice.cpp src/chart.cpp src/chart_edit.cpp
-                    src/chart_check.cpp src/own_text.cpp src/rule_forms.cpp src/rule_parts.cpp
+                    src/chart_check.cpp src/named_texts.cpp src/show_me.cpp src/own_text.cpp src/rule_forms.cpp src/rule_parts.cpp
                     src/rules.cpp src/rule_edit.cpp src/story.cpp src/work.cpp
                     DEPS openmoo2::core openmoo2::campaign)

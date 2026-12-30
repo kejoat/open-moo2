@@ -83,8 +83,9 @@ public:
     // of write_json(). Empty = no such file.
     [[nodiscard]] std::string file_text(std::string_view name) const;
     [[nodiscard]] campaign::PackageFiles files() const;
-    // What the game says about files(), in its order; at most campaign::kMaxProblems of each kind.
-    [[nodiscard]] std::vector<Finding> check() const;
+    // What the game says about files(), in its order; at most campaign::kMaxProblems mistakes, as many warnings, and as
+    // many texts that are not translated. `untold` gets how many mistakes and other warnings there are beyond that.
+    [[nodiscard]] std::vector<Finding> check(std::size_t* untold = nullptr) const;
 
     // ---- changing ----
     // All of the commands or none, as one step to undo; each is looked at after those before it. `name` is what the

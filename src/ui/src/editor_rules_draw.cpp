@@ -89,17 +89,6 @@ void draw_mark(NativePainter& painter, const Rule& rule, render::Point at, bool 
     }
 }
 
-// A line that ends in "..." where it has no more room.
-std::string cut(const ReadingFont& font, std::string text, std::int32_t room) {
-    if (font.width(text) <= room) {
-        return text;
-    }
-    while (!text.empty() && font.width(text + "...") > room) {
-        drop_last_character(text);
-    }
-    return text + "...";
-}
-
 }  // namespace
 
 void MapRulesScreen::heard(std::string_view text, std::int32_t width, std::int32_t room) const {
@@ -274,7 +263,7 @@ void MapRulesScreen::draw_rows(NativePainter& painter, const Places& at) {
         const std::string words =
             p.find.empty() ? heading
                            : std::format("{} \"{}\"", say({"With these letters:", "Mit diesen Buchstaben:"}), p.find);
-        ink.line({at.heading.x, at.heading.y + (at.heading.h - at.font->pitch()) / 2}, cut(*at.font, words, room));
+        ink.line({at.heading.x, at.heading.y + (at.heading.h - at.font->pitch()) / 2}, cut_line(*at.font, words, room));
         heard(words, p.find.empty() ? at.font->width(words) : 0, room);
     } else {
         painter.text(editor_places::kHeading, {at.heading.x, at.heading.y + 5}, heading);
@@ -317,7 +306,7 @@ void MapRulesScreen::draw_rows(NativePainter& painter, const Places& at) {
         }
         const std::int32_t words = r.x + r.w - left - 4;
         ReadingInk& ink = !row.enabled ? quiet : row.on ? green : chosen_row ? bright : plain;
-        ink.line({left, text}, cut(*at.font, row.text, words));
+        ink.line({left, text}, cut_line(*at.font, row.text, words));
         if (taking() && p.open != Open::value) {
             heard(row.text, at.font->width(row.text), words);
         }
@@ -403,7 +392,9 @@ void MapRulesScreen::draw_status(NativePainter& painter, const Places& at) {
     status_spots(buttons, at);
     std::int32_t right = at.status.x + at.status.w - kEdge;
     for (const Spot& s : buttons) {
-        right = std::min(right, s.rect.x - kEdge);
+        if (s.rect.y >= at.status.y) {  // in a small window the button of the list stands beside the tabs
+            right = std::min(right, s.rect.x - kEdge);
+        }
     }
     const bool trouble = work().lamp() == Lamp::outside || work().lamp() == Lamp::not_saved;
     const std::vector<editor::Point> all = points();
@@ -421,7 +412,9 @@ void MapRulesScreen::draw_status(NativePainter& painter, const Places& at) {
         return;  // CLOSE stands there; what went wrong with saving is said in the line above
     }
     const std::string lamp = say(lamp_words(work().lamp()));
-    const std::int32_t beside = at.tabs.empty() ? at.saved.x - 110 : at.tabs.back().x + at.tabs.back().w + kSocket;
+    const std::int32_t beside = at.tabs.empty()               ? at.saved.x - 110
+                                : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w + kSocket
+                                                              : at.tabs.back().x + at.tabs.back().w + kSocket;
     painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4},
                  shortened(painter, kSaved, lamp, at.saved.x - beside), TextPlace::right);
 }
