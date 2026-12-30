@@ -3,7 +3,7 @@
 """Do the tests of the code word notice when one of its checks is missing (#2457)? Takes the checks out one after the
 other, builds and expects red tests. The sources are put back at the end.
 
-    py -3 -I without_checks.py BUILD_FOLDER [line]        (built with -DOPENMOO2_NET_TRIAL=ON; line: those of the library)
+    py -3 -I without_checks.py BUILD_FOLDER [line]        (built with -DOPENMOO2_NET_ALONE=ON; line: those of the library)
 """
 import os
 import subprocess
@@ -66,13 +66,13 @@ def tests_pass(build: Path, target: str, which: list[str]) -> bool:
     built = subprocess.run(["cmake", "--build", str(build), "--target", target], capture_output=True, text=True)
     if built.returncode != 0:
         sys.exit(f"does not build:\n{built.stdout[-3000:]}")
-    return subprocess.run([str(build / "tests/trial" / target), *which], capture_output=True, env={**os.environ, "OPENMOO2_LINE_TESTS": "1"}).returncode == 0
+    return subprocess.run([str(build / "tests" / target), *which], capture_output=True, env={**os.environ, "OPENMOO2_LINE_TESTS": "1"}).returncode == 0
 
 
 def main() -> int:
     build = Path(sys.argv[1])
     line = sys.argv[2:] == ["line"]
-    tests = ("trial_net_tests", ["[end]" if line else "[word]"])
+    tests = ("net_alone_tests", ["[end]" if line else "[word]"])
     not_noticed = 0
     for what, name, old, new in MISSING_LINE if line else MISSING:
         path = HERE / name
