@@ -1303,3 +1303,94 @@ TEST_CASE("galaxy shapes: a choice kept from before becomes a shape of today (#1
     // Several at once, which only a file can say: the widest, as always.
     CHECK(sim::galaxy_options_from({"opt.galaxy.wide", "opt.galaxy.wide_32_9"}).shape == sim::GalaxyShape::wide_32_9);
 }
+
+TEST_CASE("planet limit: Orion's planet and every find a star reports stay (#2634, #2635)", "[galaxy][options]") {
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    // Orion without its planet, and stars whose find none of their planets has.
+    const auto orion_lost = [](const sim::GeneratedGalaxy& g) {
+        return g.stars[0].special == 11 && std::ranges::none_of(g.planets, [](const sim::GeneratedPlanet& p) {
+                   return p.star == 0 && p.kind == 3 && p.special == 11;
+               });
+    };
+    const auto finds_lost = [](const sim::GeneratedGalaxy& g) {
+        int lost = 0;
+        for (std::size_t s = 0; s < g.stars.size(); ++s) {
+            const int find = g.stars[s].special;
+            if ((find >= 4 && find <= 7) || find == 10) {
+                const bool there = std::ranges::any_of(
+                    g.planets, [&](const sim::GeneratedPlanet& p) { return p.star == s && p.special == find; });
+                lost += there ? 0 : 1;
+            }
+        }
+        return lost;
+    };
+    int orions = 0, finds = 0, changed = 0, same = 0;
+    for (std::uint32_t n = 0; n < 240; ++n) {
+        auto s = settings((n + 1) * 2654435761U, 3, static_cast<std::uint8_t>(2 + n % 7));
+        s.age = static_cast<std::uint8_t>(n % 3);
+        s.tech = static_cast<std::uint8_t>(n / 3 % 3);
+        s.options.planets = 3;
+        s.options.fix_generator_quirks = n % 2 == 0;
+        s.options.stars_percent = n % 24 == 0 ? 300 : 100;
+        const auto now = sim::generate_galaxy(rules, in, s);
+        s.limit_as_before = true;
+        const auto before = sim::generate_galaxy(rules, in, s);
+        INFO("seed " << s.seed << ", age " << int{s.age} << ", repaired " << s.options.fix_generator_quirks
+                     << ", stars " << s.options.stars_percent << " %");
+        REQUIRE(now.has_value());
+        REQUIRE(before.has_value());
+        CHECK_FALSE(orion_lost(*now));
+        CHECK(finds_lost(*now) == 0);
+        orions += orion_lost(*before) ? 1 : 0;
+        finds += finds_lost(*before);
+        if (same_but(*before, *now, [](sim::GeneratedStar&) {})) {
+            ++same;
+        } else {
+            ++changed;
+        }
+    }
+    WARN("240 galaxies with planets in abundance: before, " << orions << " without Orion's planet and " << finds
+                                                            << " finds without a planet; " << changed
+                                                            << " are others now, " << same << " the same");
+    CHECK(orions > 0);
+    CHECK(finds > 0);
+    CHECK(changed > 0);
+    CHECK(same > 0);
+}
+
+TEST_CASE("planet limit: the original's choice and the maps of campaigns that exist stay as they are (#2634)",
+          "[galaxy][options]") {
+    auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    // The usual galaxies never reach the limit: the same with every repair of the generator.
+    for (std::uint32_t seed = 1; seed <= 24; ++seed) {
+        auto s = settings(seed, static_cast<std::uint8_t>(seed % 4), 2);
+        s.options.fix_generator_quirks = seed % 8 < 4;
+        const auto now = sim::generate_galaxy(rules, in, s);
+        s.limit_as_before = true;
+        const auto before = sim::generate_galaxy(rules, in, s);
+        REQUIRE(now.has_value());
+        REQUIRE(before.has_value());
+        CHECK(same_but(*before, *now, [](sim::GeneratedStar&) {}));
+    }
+    // Even with a table that makes them reach it, the original's way draws and takes away what it did.
+    rules.planet_limit = 90;
+    int made = 0;
+    for (std::uint32_t seed = 1; seed <= 24; ++seed) {
+        auto s = settings(seed, 3, 5);
+        const auto now = sim::generate_galaxy(rules, in, s);
+        s.limit_as_before = true;
+        const auto before = sim::generate_galaxy(rules, in, s);
+        REQUIRE(now.has_value() == before.has_value());
+        if (now) {  // the original's choice does not always end (#1563)
+            CHECK(same_but(*before, *now, [](sim::GeneratedStar&) {}));
+            ++made;
+        }
+    }
+    CHECK(made > 0);
+    sim::NewGameSettings campaign;
+    CHECK_FALSE(sim::make_galaxy_settings(campaign, {}, 1).limit_as_before);
+    campaign.drawn_for = std::uint8_t{1};
+    CHECK(sim::make_galaxy_settings(campaign, {}, 1).limit_as_before);
+}

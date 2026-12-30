@@ -2726,6 +2726,11 @@ private:
             return static_cast<std::int16_t>(
                 static_cast<std::uint16_t>(copy.at(uz(rec)) | (copy.at(uz(rec + 1)) << 8)));
         };
+        // Orion's planet and one with a find of its own stay, because their star goes on telling of them (#2634,
+        // #2635). The original never has so many bodies, only the steps of the Remake do; without both it chooses as it
+        // did.
+        const bool keep_finds =
+            !cfg_.limit_as_before && (cfg_.options.fix_generator_quirks || cfg_.options.planets != 0);
         TableLoop loop{"galaxy.planet_limit", 5 * kDraws, "galaxy.planet_limit"};
         while (bodies_used_ - gas >= maximum) {
             loop.step();
@@ -2735,7 +2740,7 @@ private:
                 continue;
             }
             const int star = copy.at(uz(rec + P_STAR));
-            if (homes.count(star) != 0) {
+            if (homes.count(star) != 0 || (keep_finds && copy.at(uz(rec + P_SPECIAL)) != 0)) {
                 continue;
             }
             // quirk: the body index is used as an orbit slot of its star; beyond the star table the original reads

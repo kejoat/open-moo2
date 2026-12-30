@@ -242,6 +242,15 @@
 						"en": "The number of the monsters is set first and is the original's again. Before, the larger distance left room for one or two of them only. Only new galaxies change.",
 						"de": "Die Zahl der Monster steht zuerst fest und ist wieder die des Originals. Vorher ließ der größere Abstand nur Platz für eines oder zwei. Nur neue Galaxien ändern sich."
 					}
+				},
+				{
+					"date": "2026-12-30",
+					"event": "changed",
+					"issue": 2634,
+					"note": {
+						"en": "A galaxy with too many planets no longer drops the planet of Orion or one with a special find. Only new galaxies that reach the limit change, and in the original none does.",
+						"de": "Eine Galaxie mit zu vielen Planeten lässt nicht mehr den Planeten von Orion oder einen mit einem besonderen Fund weg. Nur neue Galaxien an der Höchstzahl ändern sich, und im Original kommt keine so weit."
+					}
 				}
 			]
 		},
