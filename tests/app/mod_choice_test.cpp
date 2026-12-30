@@ -1118,21 +1118,38 @@ TEST_CASE("mod choice: the window says how many things a mod names and which one
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].signs == "Names");
     CHECK(rows[0].text ==
-          "Gives 3 things of the game their own names. Names take effect as soon as this window is closed, for now in "
+          "Gives 2 things of the game their own names. Names take effect as soon as this window is closed, for now in "
           "the lists and in the colony only.\nTitle of test.two stands lower and decides 1 of them.");
-    CHECK(rows[0].details.find("Gives 3 things of the game their own names.") != std::string::npos);
+    CHECK(rows[0].details.find("Gives 2 things of the game their own names.") != std::string::npos);
     CHECK(rows[1].signs == "Rules, Names");
     CHECK(rows[1].text.find("Changes 1 number of the rules.") != std::string::npos);
     CHECK(rows[1].text.find("\nGives one thing of the game its own name. ") != std::string::npos);
     p.session.language = Language::german;
     rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
     CHECK(
-        rows[0].text.starts_with("Gibt 3 Dingen des Spiels einen eigenen Namen. Namen gelten, sobald dieses Fenster "
+        rows[0].text.starts_with("Gibt 2 Dingen des Spiels einen eigenen Namen. Namen gelten, sobald dieses Fenster "
                                  "geschlossen ist, vorerst nur in den Listen und in der Kolonie."));
     // A new game gets nothing of them: its save names only the mod with a number.
     CHECK(app::take_mods(p.options, p.session).empty());
     REQUIRE(p.session.new_game_mods.mods.size() == 1);
     CHECK(p.session.new_game_mods.mods[0].id == "test.two");
+}
+
+TEST_CASE("mod choice: only names for the player's copy of the game are counted (#2490)", "[app][mods][names]") {
+    Player p;  // English data
+    auto one = mod_files("test.one", "");
+    one.emplace_back("names/de.json", R"({"computer:1": "Eins", "hull:1": "Kahn"})");
+    auto two = mod_files("test.two", "");
+    two.emplace_back("names/de.json", R"({"computer:1": "Zwei"})");
+    p.add("one.ommod", one);
+    p.add("two.ommod", two);
+    p.session.mods = {p.entry("one.ommod"), p.entry("two.ommod")};
+    const auto shelf = app::look_at_mods(p.options, p.session);
+    CHECK(shelf.contests.empty());  // nobody sees either of the two names
+    for (const ui::ModRow& row : app::mod_rows(shelf, p.session)) {
+        CHECK(row.signs == "Names");
+        CHECK(row.text == "Changes nothing here: its names are for a copy of the game in another language.");
+    }
 }
 
 TEST_CASE("mod choice: a list too long for the settings gives up what is off, never what is on (#2157)",
