@@ -65,21 +65,30 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - id: plan
         env:
           PRESETS: ${{ inputs.presets || 'windows-checked,windows-debug,linux-gcc-debug,linux-gcc-release,linux-clang-sanitize' }}
+          # The tests of linux-clang-sanitize take 100 minutes on one machine: three jobs, each with every third test (docs/ci-runners.md,
+          # "Sanitizer tests in three parts"). One job when only some tests or none are wanted.
+          PARTS: ${{ inputs.run_tests && inputs.tests == '' && '3' || '1' }}
         run: |
-          matrix="$(jq -cn --arg presets "$PRESETS" '
+          matrix="$(jq -cn --arg presets "$PRESETS" --argjson parts "$PARTS" '
             ["windows-debug", "windows-checked", "linux-gcc-debug", "linux-gcc-release", "linux-clang-sanitize"] as $known
             | ($presets | split(",") | map(gsub("\\s"; "")) | map(select(. != "")) | unique) as $wanted
             | if ($wanted | length) == 0 or ($wanted - $known | length) > 0 then error("unknown preset in: " + $presets + "; known: " + ($known | join(", "))) else . end
-            | {include: [$wanted[] | {preset: ., os: (if startswith("windows") then "windows-latest" else "ubuntu-24.04" end)}]}')"
+            | {include: [$wanted[]
+                | {preset: ., name: ., os: (if startswith("windows") then "windows-latest" else "ubuntu-24.04" end)}
+                | if .preset == "linux-clang-sanitize" and $parts > 1
+                  then . + (range(1; $parts + 1) | {part: ., of: $parts, name: "linux-clang-sanitize (part \(.) of \($parts))"})
+                  else . end]}')"
           echo "$matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "parts=$(jq '[.include[] | select(.part)] | length' <<< "$matrix")" >> "$GITHUB_OUTPUT"
 
   build:
-    name: ${{ matrix.preset }}
+    name: ${{ matrix.name }}
     needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
@@ -149,11 +158,34 @@ jobs:
             ${{ runner.temp }}/l/cache
           key: vcpkg-branch-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}-${{ steps.image.outputs.version }}
       - name: Test (Linux)
+        id: test
         if: runner.os == 'Linux' && inputs.run_tests
         run: ./build.sh test "$PRESET"
         env:
           PRESET: ${{ matrix.preset }}
-          OPENMOO2_CTEST_ARGS: ${{ inputs.tests && format('-R {0}', inputs.tests) || '' }}
+          OPENMOO2_CTEST_ARGS: ${{ matrix.part && format('-I {0},,{1} --output-junit {2}/ran.xml', matrix.part, matrix.of, runner.temp)
+            || inputs.tests && format('-R {0}', inputs.tests) || '' }}
+      - name: Write down which tests this part ran
+        # Also after a red test. The script is that of this workflow: the branch that is built may be older.
+        if: ${{ !cancelled() && matrix.part && steps.test.outcome != 'skipped' }}
+        run: |
+          git fetch --quiet --depth=1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:scripts/ci/test_parts.py > "$RUNNER_TEMP/test_parts.py"
+          python3 -I "$RUNNER_TEMP/test_parts.py" record "local/build/$PRESET" --ran "$RUNNER_TEMP/ran.xml" \
+            --part "$PART" --of "$OF" --commit "$(git rev-parse HEAD)" --out "$RUNNER_TEMP/part-$PART.json"
+        env:
+          PRESET: ${{ matrix.preset }}
+          PART: ${{ matrix.part }}
+          OF: ${{ matrix.of }}
+      - name: Keep that list for the comparison
+        if: ${{ !cancelled() && matrix.part && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tests-of-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/part-${{ matrix.part }}.json
+          retention-days: 7 # a red part can be started again days later; the comparison then reads the lists of the others
+          overwrite: true
+          if-no-files-found: error
       - name: Test (Windows)
         if: runner.os == 'Windows' && inputs.run_tests
         shell: pwsh
@@ -176,3 +208,23 @@ jobs:
             ${{ env.LONG_NAME }}/local/build/${{ matrix.preset }}/tests/OpenAL32.dll
           retention-days: 1
           if-no-files-found: error
+
+  parts:
+    # Red when a test ran in no part or in two, or when a part has no list. Whether the tests passed is said by the parts.
+    name: linux-clang-sanitize (every test once)
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.parts != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tests-of-part-*
+          path: lists
+      - run: python3 -I scripts/ci/test_parts.py compare lists --of "$PARTS"
+        env:
+          PARTS: ${{ needs.plan.outputs.parts }}
