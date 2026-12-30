@@ -192,11 +192,6 @@ namespace {
 
 constexpr std::string_view kOriginalSuffix = ".GAM";
 
-bool is_backup(const fs::path& file) {
-    const std::string end = content::to_utf8(file.extension());
-    return end == kBackupSuffix || end.starts_with(std::string{kBackupSuffix} + "-");
-}
-
 // A file to read, and which slot it is.
 struct Wanted {
     fs::path file{};
@@ -332,7 +327,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             const Listed listed = saves_in(dir, room);
             own_trouble(dir, listed.trouble);
             missing_saves(static_cast<std::size_t>(std::ranges::count_if(
-                listed.too_long, [](const fs::path& file) { return is_backup(file) || is_kept_game(file); })));
+                listed.too_long, [](const fs::path& file) { return save::is_backup(file) || is_kept_game(file); })));
             for (fs::path& file : kept_files(dir)) {
                 if (!path_too_long(file, kShortFilePath)) {
                     out.push_back({std::move(file), SaveListKind::kept, 0, {}});
@@ -365,9 +360,9 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
         Listed listed = saves_in(dir, room);
         own_trouble(dir, listed.trouble);
         missing_saves(static_cast<std::size_t>(std::ranges::count_if(
-            listed.too_long, [](const fs::path& file) { return !is_backup(file) && !is_kept_game(file); })));
+            listed.too_long, [](const fs::path& file) { return !save::is_backup(file) && !is_kept_game(file); })));
         for (auto& [time, file] : listed.files) {
-            if (!is_backup(file) && !is_kept_game(file) && !stands_in_slot(slots, file)) {
+            if (!save::is_backup(file) && !is_kept_game(file) && !stands_in_slot(slots, file)) {
                 rest.emplace_back(time, std::move(file));
             }
         }
@@ -391,7 +386,7 @@ ListBreaksOff::~ListBreaksOff() {
 }
 
 bool named_like_a_save(const fs::path& file) {
-    const fs::path name = is_backup(file) ? file.stem() : file.filename();
+    const fs::path name = save::is_backup(file) ? file.stem() : file.filename();
     const std::string end = content::to_upper_ascii(content::to_utf8(name.extension()));
     return end == kOriginalSuffix || end == content::to_upper_ascii(save::kRemakeSuffix);
 }

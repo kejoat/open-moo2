@@ -106,11 +106,10 @@ bool may_name_rules(std::string_view text) {
     return has_line("option") || has_line("overlay") || has_line("rule") || !has_line("rules-hash");
 }
 
-// Leaves at `.old` of `path` what belongs to the save at `from`: a copy of its sidecar, whatever it holds, or the line
-// that there is none (nothing for a file that is no save). True when it is on the disk.
+// Leaves at `before`, the `.old` of a place, what belongs to the save at `from`: a copy of its sidecar, whatever it
+// holds, or the line that there is none (nothing for a file that is no save). True when it is on the disk.
 bool keep_sidecar_of(const std::filesystem::path& from, const std::filesystem::path& sidecar,
-                     const std::filesystem::path& path) {
-    const std::filesystem::path before = sidecar_of_before(path);
+                     const std::filesystem::path& before) {
     std::error_code ec;
     std::filesystem::remove(before, ec);
     if (!sidecar.empty()) {
@@ -141,15 +140,16 @@ bool listed_but_too_long(const std::filesystem::path& file) {
 std::string replace_save_files(const std::filesystem::path& path, std::span<const std::uint8_t> bytes,
                                const std::string* sidecar) {
     const std::size_t sidecar_size = sidecar != nullptr ? sidecar->size() : 0;
-    const std::filesystem::path companion = sidecar_path(path);
-    const std::filesystem::path before = sidecar_of_before(path);
     const auto error = [](const std::filesystem::path& file, FileProblem problem, std::size_t size) {
         return std::format("{}: {}", path_to_generic_text(file), file_problem_text(problem, size));
     };
     // A saving that did not end comes first: its `.old` may be the only right sidecar and is needed below.
     if (!settle_sidecar(path).in_place) {
-        return error(companion, FileProblem::replace, sidecar_size);
+        return error(sidecar_path(path), FileProblem::replace, sidecar_size);
     }
+    // Looked for once: which file it is can change with what is written below (#2244).
+    const std::filesystem::path companion = sidecar_path(path);
+    const std::filesystem::path before = sidecar_of_before(path);
     std::error_code ec;
     const bool had_sidecar = std::filesystem::exists(companion, ec);
     // Everything lies on the disk before anything is replaced.
@@ -160,7 +160,7 @@ std::string replace_save_files(const std::filesystem::path& path, std::span<cons
     if (sidecar == nullptr) {
         problem = had_sidecar ? replace_file(before, bytes_of(no_sidecar_line(bytes))) : std::nullopt;
     } else if (problem = write_beside(companion, bytes_of(*sidecar)); !problem) {
-        if (keep_sidecar_of(path, had_sidecar ? companion : std::filesystem::path{}, path)) {
+        if (keep_sidecar_of(path, had_sidecar ? companion : std::filesystem::path{}, before)) {
             problem = take_place(companion);
         } else {
             problem = FileProblem::write;
@@ -250,11 +250,14 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
     if (!own.in_place) {
         return "its companion file cannot be put back";
     }
-    const bool both = !own.file.empty() || std::filesystem::exists(sidecar_path(to), ec);
+    // Looked for once, before anything moves (#2244).
+    const std::filesystem::path to_companion = sidecar_path(to), to_before = sidecar_of_before(to);
+    const std::filesystem::path from_companion = sidecar_path(from), from_before = sidecar_of_before(from);
+    const bool both = !own.file.empty() || std::filesystem::exists(to_companion, ec);
     if (both) {
         // As in replace_save_files: at every moment one of the two places has a whole game.
-        if (!keep_sidecar_of(from, own.file, to)) {
-            std::filesystem::remove(sidecar_of_before(to), ec);
+        if (!keep_sidecar_of(from, own.file, to_before)) {
+            std::filesystem::remove(to_before, ec);
             return "its companion file cannot be copied";
         }
     }
@@ -262,7 +265,7 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
     if (ec) {
         std::string reason = ec.message();
         if (both) {
-            std::filesystem::remove(sidecar_of_before(to), ec);
+            std::filesystem::remove(to_before, ec);
         }
         return reason;
     }
@@ -270,14 +273,14 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
         // Whatever it is: one that does not fit the save has to say so at the new place, too.
         if (own.file.empty()) {
             // While the one of the save that stood there is left, the line that this save has none stays, too.
-            if (std::filesystem::remove(sidecar_path(to), ec); !ec) {
-                std::filesystem::remove(sidecar_of_before(to), ec);
+            if (std::filesystem::remove(to_companion, ec); !ec) {
+                std::filesystem::remove(to_before, ec);
             }
         } else {
-            std::filesystem::rename(sidecar_of_before(to), sidecar_path(to), ec);
+            std::filesystem::rename(to_before, to_companion, ec);
         }
-        std::filesystem::remove(sidecar_path(from), ec);
-        std::filesystem::remove(sidecar_of_before(from), ec);
+        std::filesystem::remove(from_companion, ec);
+        std::filesystem::remove(from_before, ec);
     }
     return {};
 }

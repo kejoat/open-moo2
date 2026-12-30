@@ -2,7 +2,9 @@
 
 Status 2026-12-15, design note for ADR [0007](../decisions/0007-saves.md). The save stays the original's `SAVEn.GAM`
 (see [`../re/formats/save.md`](../re/formats/save.md)); everything the 1.31 layout cannot hold goes into a second
-file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; tool page: [`../tools/save.md`](../tools/save.md).
+file next to it. Where the disk tells capital from small letters, a companion whose name differs only in the letter case (`save3.gam` with `SAVE3.GAM.openmoo2`, as some
+sticks and discs give it back) is taken, too, when there is none of exactly the name and no other save it is named after; everything that writes, moves or keeps the save uses the
+same file (`sidecar_path`, #2244). Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; tool page: [`../tools/save.md`](../tools/save.md).
 
 ## Decisions
 
