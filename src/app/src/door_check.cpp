@@ -32,7 +32,7 @@ bool take_held_design(const ToldHim& told, sim::DesignRecordBytes& design) {
 
 }  // namespace
 
-std::optional<OrderFault> check_what_came(const ToldHim& told, sim::Command& command) {
+std::optional<OrderFault> check_what_came(const ToldHim& told, const save::SaveFile& his_copy, sim::Command& command) {
     if (command.consent) {  // only the other one can say what he answers, from his own computer (step 8 of the plan)
         return OrderFault{sim::CommandRefusal::not_possible,
                           "the answer of another person does not come with an order"};
@@ -51,6 +51,14 @@ std::optional<OrderFault> check_what_came(const ToldHim& told, sim::Command& com
         }
         if (!his) {
             return OrderFault{sim::CommandRefusal::bad_design, "a design that none of his slots has held in this turn"};
+        }
+    }
+    if (auto* opened = std::get_if<sim::OpenBuildScreen>(&command.order)) {
+        // The luck of a design starts from the colony shown before. An honest program can name one that is lost by now,
+        // or of the game before: so any other number is no fault, it counts like none shown yet.
+        const auto& colonies = his_copy.colonies;
+        if (opened->seed_colony >= colonies.size() || !colonies[opened->seed_colony].used()) {
+            opened->seed_colony = 0;
         }
     }
     if (const auto* swap = std::get_if<sim::ExchangeTech>(&command.order)) {
@@ -93,6 +101,7 @@ void note_exchange(ToldHim& told, const sim::Command& command, const sim::Comman
     }
     auto& lines = told.exchange[*other];
     if (result.exchange_lines) {
+        lines.clear();
         lines.insert(result.exchange_lines->begin(), result.exchange_lines->end());
     }
     std::erase_if(lines, [&](const auto& line) {

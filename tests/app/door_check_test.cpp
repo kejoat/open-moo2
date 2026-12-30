@@ -93,9 +93,9 @@ TEST_CASE("one door: a design that comes with an order is one that this computer
     // The same for the design of a refit; and the signs of the name can be those of another language.
     app::ToldHim told;
     app::note_designs(told, *t.host->save, 1);
-    const auto check = [&told](const sim::DesignRecordBytes& design, sim::DesignRecordBytes* taken = nullptr) {
+    const auto check = [&told, &t](const sim::DesignRecordBytes& design, sim::DesignRecordBytes* taken = nullptr) {
         sim::Command order{.player = 1, .order = sim::SetBuildQueue{.refits = {{.ship = 3, .kept = design}}}};
-        const auto fault = app::check_what_came(told, order);
+        const auto fault = app::check_what_came(told, *t.host->save, order);
         if (taken != nullptr) {
             *taken = *std::get<sim::SetBuildQueue>(order.order).refits[0].kept;
         }
@@ -169,9 +169,19 @@ TEST_CASE("one door: while somebody answers in a talk here, it is not his turn a
 
 TEST_CASE("one door: whoever has heard a counter-offer has to answer it, as in the scene at one computer (#2649)",
           "[app][one-door]") {
-    enum class Next : std::uint8_t { proposal, talk, another_question, order, sits_again, done, only_notes, broken };
+    enum class Next : std::uint8_t {
+        proposal,
+        talk,
+        another_question,
+        order,
+        sits_again,
+        done,
+        only_notes,
+        broken,
+        refused_answer
+    };
     for (const Next next : {Next::proposal, Next::talk, Next::another_question, Next::order, Next::sits_again,
-                            Next::done, Next::only_notes, Next::broken}) {
+                            Next::done, Next::only_notes, Next::broken, Next::refused_answer}) {
         CAPTURE(static_cast<int>(next));
         TwoTables t(test::make_galaxy_data("openmoo2-door-question"), 2, {1});
         first_is_done(*t.host);
@@ -228,6 +238,12 @@ TEST_CASE("one door: whoever has heard a counter-offer has to answer it, as in t
                 CHECK(ask(app::Request::Keep{}).code == Code::ok);
                 CHECK(ask(order_of(*treaty)).code == Code::ok);
                 break;
+            case Next::refused_answer: {  // the same proposal in a form that is refused: that is no answer
+                const sim::Command agreed{.player = 1, .order = *treaty, .consent = true};
+                CHECK(ask(app::Request::Order{.text = sim::to_text(agreed)}).code == Code::refused);
+                CHECK(ask(app::Request::Sit{}).code == Code::ok);
+                break;
+            }
             case Next::broken:  // his line is gone, and somebody here plays for him
                 t.table.take_back(1);
                 break;
@@ -276,4 +292,56 @@ TEST_CASE("one door: an exchange is one that the empire has offered (#2651)", "[
     REQUIRE(ask(app::Request::Talk{.other = 2}).talk.has_value());
     CHECK(ask(swap(lines[0].first, lines[0].second)).code == Code::ok);
     CHECK(t.host->save != before);
+}
+
+TEST_CASE("one door: a build screen starts its luck from a colony that he knows (#2654)", "[app][one-door]") {
+    TwoTables t(test::make_galaxy_data("openmoo2-door-luck"), 2, {1});
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    const app::Answer sat = ask(app::Request::Sit{});
+    REQUIRE(sat.code == Code::ok);
+    const auto copy = app::copy_from_bytes(sat.copy);
+    REQUIRE(copy.has_value());
+    const app::ToldHim told;
+    const auto taken = [&](std::uint16_t number) {
+        sim::Command order{.player = 1, .order = sim::OpenBuildScreen{.seed_colony = number}};
+        CHECK_FALSE(app::check_what_came(told, copy->game, order).has_value());  // it never stops an honest program
+        return std::get<sim::OpenBuildScreen>(order.order).seed_colony;
+    };
+    const std::uint16_t his = his_colony(sat);
+    CHECK(taken(his) == his);
+    int unknown = 0;
+    for (std::uint32_t number = 0; number < 65536; number += number < 300 ? 1 : 997) {
+        const bool there = number < copy->game.colonies.size() && copy->game.colonies[number].used();
+        if (!there) {
+            ++unknown;
+            CHECK(taken(static_cast<std::uint16_t>(number)) == 0);
+        }
+    }
+    CHECK(unknown > 200);
+}
+
+TEST_CASE("one door: a new list of an exchange takes the place of the old one (#2651)", "[app][one-door]") {
+    app::ToldHim told;
+    told.exchange[2] = {{21, 20}, {23, 22}};
+    told.exchange[3] = {{25, 24}};
+    const auto may = [&told](std::uint8_t other, std::uint16_t take, std::uint16_t give) {
+        sim::Command order{.player = 1, .order = sim::ExchangeTech{.other = other, .give = give, .take = take}};
+        return !app::check_what_came(told, save::SaveFile{}, order).has_value();
+    };
+    CHECK((may(2, 21, 20) && may(2, 23, 22) && may(3, 25, 24)));
+    const sim::Command gift{.player = 1, .order = sim::OfferGift{.other = 2, .kind = 2, .amount = 30}};
+    app::note_exchange(told, gift, {});  // no new list: the old one stays
+    CHECK(may(2, 21, 20));
+    sim::CommandResult anew;
+    anew.exchange_lines = std::vector<std::pair<std::uint16_t, std::uint16_t>>{{27, 26}, {23, 22}};
+    app::note_exchange(told, gift, anew);
+    CHECK_FALSE(may(2, 21, 20));
+    CHECK((may(2, 27, 26) && may(2, 23, 22)));
+    CHECK(may(3, 25, 24));  // that of another empire
+    sim::CommandResult gone;
+    gone.exchange_lines_gone = {23};
+    app::note_exchange(told, gift, gone);
+    CHECK_FALSE(may(2, 23, 22));
+    CHECK(may(2, 27, 26));
 }

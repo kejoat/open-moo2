@@ -22,11 +22,14 @@ struct OrderFault {
 };
 // Checks the values that an order brings along, and puts those of this computer in their place. Nothing = they are
 // fine. Every order from another computer goes through here before anything else looks at it.
-[[nodiscard]] std::optional<OrderFault> check_what_came(const ToldHim& told, sim::Command& command);
+// `his_copy`: the game as he has it, by his numbers.
+[[nodiscard]] std::optional<OrderFault> check_what_came(const ToldHim& told, const save::SaveFile& his_copy,
+                                                        sim::Command& command);
 
 // What the design slots of `empire` hold now, added to what they have held before in this turn.
 void note_designs(ToldHim& told, const save::SaveFile& game, sim::PlayerId empire);
-// After an order of his was carried out: the lines of the exchange that its answer brings him, or takes away.
+// After an order of his was carried out: a list of the exchange that its answer brings takes the place of the one
+// before, as on his screen, and lines that it takes away go.
 void note_exchange(ToldHim& told, const sim::Command& command, const sim::CommandResult& result);
 
 }  // namespace openmoo2::app

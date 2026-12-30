@@ -304,8 +304,12 @@ Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
                           chair.last);
         return {.number = request.number, .code = Code::out_of_step};
     }
+    const auto asked = chair.told.asked;
     const bool closed = close_question(chair, empire, &request);
     Answer out = dispatch(chair, empire, request);
+    if (asked && !closed && out.code != Code::ok) {
+        chair.told.asked = asked;  // a refused answer is none
+    }
     if (closed && out.code == Code::ok && out.copy.empty() && !std::holds_alternative<Request::Done>(request.what)) {
         send_copy(chair, empire, out);
     }
@@ -501,7 +505,7 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
     const auto refuse = [](sim::CommandRefusal why, std::string message = {}) {
         return Answer{.code = Code::refused, .result = {.refusal = why, .message = std::move(message)}};
     };
-    if (auto fault = check_what_came(chair.told, *command)) {
+    if (auto fault = check_what_came(chair.told, chair.copy, *command)) {
         OPENMOO2_LOG_WARN("app", "an order of empire {} brings what this computer does not know: {}", empire,
                           fault->message);
         return refuse(fault->refusal);
