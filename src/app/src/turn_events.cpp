@@ -849,7 +849,7 @@ void forget_turn(Session& session) {
 // The automatic save at the start of a turn went to the second place (kClosedSaveName): nothing is lost, so one line in
 // the message list is enough.
 void tell_second_place(Session& session) {
-    if (!session.comforts.message_log || !session.save || human_empires(session) != 1) {
+    if (!session.comforts.message_log || !session.save || played_by_seats(session) || human_empires(session) != 1) {
         return;
     }
     session.log.add({.turn = static_cast<std::int32_t>(save::full_stardate(*session.save) + 1 - kFirstStardate),
@@ -864,8 +864,8 @@ void tell_second_place(Session& session) {
 // nothing: one line in the message list, too, under the turn that has just ended.
 void tell_replay_too_large(Session& session) {
     // Switched off, nobody can watch it and no new one begins (#989). Asked last: it says yes only once.
-    if (!session.comforts.message_log || !session.comforts.replays || !session.save || human_empires(session) != 1 ||
-        !session.replay.outgrown()) {
+    if (!session.comforts.message_log || !session.comforts.replays || !session.save || played_by_seats(session) ||
+        human_empires(session) != 1 || !session.replay.outgrown()) {
         return;
     }
     session.log.add(
@@ -885,7 +885,7 @@ void record_turn_events(Session& session) {
     // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down. The game still
     // is one for several when the turn has left one of them: the session's log is that of whoever ended the turn
     // (#598).
-    if (hotseat_game(session) || human_empires(session) > 1) {
+    if (played_by_seats(session) || human_empires(session) > 1) {
         session.news_events.clear();
         return;  // each one's own log hears of it when they sit down
     }

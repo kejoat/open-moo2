@@ -228,6 +228,19 @@ TEST_CASE("the end of the session during a turn: several people go on before it 
     CHECK(g.session.save->header.stardate_x10 == 35001);
 }
 
+TEST_CASE("an error ends the program: the last person sits elsewhere and can end his turn again (#2482)",
+          "[app][saves][net]") {
+    Game g = running_game("openmoo2-error-last-elsewhere", save::SidecarMode::modern);
+    const std::vector<save::Seat> people = save::living_seats(*g.session.save);
+    REQUIRE(people.size() == 1);
+    app::send_elsewhere(g.session, people.front().empire);
+    auto done = std::make_shared<save::SaveFile>(*g.session.save);
+    save::set_turn_done(*done, people.front().empire, true);
+    g.session.save = std::move(done);
+    CHECK(fails(g, Part::game, [&] { change_game(g, 35003); }) == After::saved);
+    CHECK_FALSE(save::living_seats(*g.session.save).front().done);  // else a load would run the turn at once
+}
+
 TEST_CASE("an error ends the program: a save that fails, too, is told and the first error goes on (#1179)",
           "[app][saves]") {
     Game g = running_game("openmoo2-error-again", save::SidecarMode::modern);

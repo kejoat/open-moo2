@@ -246,7 +246,8 @@ void HostTable::look_for_other_game() {
         game_ = session_.own_files;
     }
     for (auto& [empire, chair] : chairs_) {
-        if (session_.far_people.insert(empire).second) {
+        if (!session_.far_people.contains(empire)) {
+            send_elsewhere(session_, empire);
             OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
             chair = Chair{.ask = std::move(chair.ask)};
         }
@@ -256,13 +257,13 @@ void HostTable::look_for_other_game() {
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
     look_for_other_game();
     chairs_[empire].ask = std::move(ask);
-    session_.far_people.insert(empire);
+    send_elsewhere(session_, empire);
     OPENMOO2_LOG_INFO("app", "empire {} sits at another computer", empire);
 }
 
 void HostTable::take_back(sim::PlayerId empire) {
     chairs_.erase(empire);
-    session_.far_people.erase(empire);
+    bring_back(session_, empire);
     OPENMOO2_LOG_INFO("app", "empire {} sits at this computer again", empire);
 }
 
@@ -813,7 +814,6 @@ HostTable::Stand HostTable::stand() {
     }
     out.stardate = static_cast<std::uint32_t>(save::full_stardate(*session_.save));
     const auto seats = save::living_seats(*session_.save);
-    out.alone = seats.size() == 1;
     for (const save::Seat& seat : seats) {
         if (!seat.done) {
             out.missing.push_back(static_cast<std::uint8_t>(seat.empire));

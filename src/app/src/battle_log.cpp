@@ -241,7 +241,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         log.add(std::move(event));
         OPENMOO2_LOG_DEBUG("app", "message log: battle line, kind {} for player {}", static_cast<int>(q.kind), reader);
     };
-    if (!hotseat_game(session) || !session.seats) {
+    if (!played_by_seats(session) || !session.seats) {
         add(session.log, session.viewer);
         return;
     }

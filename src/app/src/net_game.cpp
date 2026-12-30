@@ -110,10 +110,14 @@ void HostedGame::frame() {
     }
 }
 
-void HostedGame::begins_waiting() {
+void HostedGame::game_changed() {
     if (host_) {
-        (void)table_.stand();  // notices another game, and puts the people elsewhere back into the session
+        (void)table_.stand();  // notices it, and puts the people elsewhere back into the session
     }
+}
+
+void HostedGame::begins_waiting() {
+    game_changed();
     shown_ = session_.far_people;
 }
 
@@ -145,6 +149,11 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
                        std::function<void()> meanwhile, NetClock clock, SeatSecret secret, std::vector<ListedPart> mods,
                        NetPatience patience)
     : session_(session), connector_(std::move(connector)), clock_(std::move(clock)) {
+    const bool may = session.program_is_remake() && !session.in_game;
+    if (may) {
+        session.forget_game();
+        session.save.reset();
+    }
     guest_ = std::make_unique<NetGuest>([line = connector_, place = std::move(place)] { return line->connect(place); },
                                         make_game_list(session, std::move(mods), false),
                                         [this, meanwhile = std::move(meanwhile)] {
@@ -152,7 +161,7 @@ JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connect
                                             return clock_();
                                         },
                                         secret, patience);
-    if (!session.program_is_remake() || session.save) {
+    if (!may) {
         fault_ = "a network game is joined from the main menu of the Remake";
         over_ = true;
     }

@@ -780,6 +780,10 @@ TEST_CASE("network turn: the last person of a game gets his seat back, too (#245
     CHECK_FALSE(r.t.table.far(1));
     r.joins(kSilent);
     r.net.steps(100);
+    // Whoever plays for him never gets up from the game: he has his seat when that turn runs, before anything asks.
+    CHECK_FALSE(r.t.table.far(1));
+    CHECK(host.guests().at(1).stand_in);
+    host.turn_comes();
     CHECK(r.t.table.far(1));
     CHECK_FALSE(host.guests().at(1).stand_in);
     app::Door door(r.net.guests.at(1)->line(), 1);

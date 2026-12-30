@@ -277,8 +277,50 @@ bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
+bool person_elsewhere(const Session& session) {
+    return session.save && !session.far_people.empty() &&
+           std::ranges::any_of(save::living_seats(*session.save),
+                               [&](const save::Seat& seat) { return session.far_people.contains(seat.empire); });
+}
+
+bool all_elsewhere(const Session& session) {
+    return person_elsewhere(session) &&
+           std::ranges::all_of(save::living_seats(*session.save),
+                               [&](const save::Seat& seat) { return session.far_people.contains(seat.empire); });
+}
+
 bool played_by_seats(const Session& session) {
-    return hotseat_game(session) || (session.save && !session.far_people.empty());
+    return hotseat_game(session) || person_elsewhere(session) ||
+           (session.save && session.seats && session.seats->vacant);
+}
+
+void send_elsewhere(Session& session, std::uint16_t empire) {
+    const bool sat_here = !played_by_seats(session);
+    session.far_people.insert(empire);
+    if (!sat_here || !person_elsewhere(session)) {
+        return;
+    }
+    // The game was his alone, and the session held his view: into his drawer with it.
+    stop_run(session, "somebody plays at another computer", "Run stopped: another computer plays on.",
+             "Durchlauf angehalten: Ein anderer Computer spielt weiter.");
+    SeatMemory& seats = seats_of(session);
+    seats.at_computer = session.viewer;
+    leave_seat(session);
+    seats.vacant = true;
+}
+
+void bring_back(Session& session, std::uint16_t empire) {
+    session.far_people.erase(empire);
+}
+
+bool news_wait(const Session& session) {
+    return session.seats && session.seats->news_wait;
+}
+
+void note_news(Session& session, bool wait) {
+    if (wait || session.seats) {
+        seats_of(session).news_wait = wait;
+    }
 }
 
 // See hotseat.hpp.
@@ -334,12 +376,13 @@ void sit_down_at_map(Session& session) {
         show_view(session, seats.views[session.viewer % seats.views.size()]);
         seats.at_computer = session.viewer;
     }
+    seats.vacant = false;
     OPENMOO2_LOG_DEBUG("app", "hot seat: player {} sits at the computer", session.viewer);
 }
 
 // The list for open_next_player().
 void note_humans(Session& session) {
-    if (!hotseat_game(session)) {
+    if (!played_by_seats(session)) {
         return;
     }
     std::vector<std::uint16_t>& living = seats_of(session).before_turn;
@@ -425,6 +468,7 @@ Expected<SeatNews, std::string> sit_for_far_person(Session& session, std::uint16
     keep_jobs(session, before_mark);
     ++session.revision;
     session.undo.end_chain(UndoEnd::turn);
+    seats.news_wait = false;  // of the only person; with several the mode says it
     return out;
 }
 
@@ -498,6 +542,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     auto map = map_of_seat(session, name, first_look);
     if (map) {
         look.goes_on();
+        seats.vacant = seats.news_wait = false;  // of the only person; with several the mode says it
     }
     return map;
 }
@@ -517,12 +562,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& sessio
 
 namespace {
 
+// One person is left, at another computer: for the rules a game of one from here on, as go_on_alone() makes it here.
+void one_person_left(Session& session) {
+    if (!hotseat_game(session)) {
+        return;
+    }
+    const MereLook look(session);
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    save::set_game_mode(*next, save::GameMode::single);
+    const auto before = std::exchange(session.save, std::move(next));
+    keep_jobs(session, before);  // the same game (#1440)
+    look.goes_on();
+    OPENMOO2_LOG_INFO("app", "one person is left, at another computer: the game goes on with one player");
+}
+
 // One human left: a game of one from here on, with the council and everything else of it.
 Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session, std::uint16_t empire,
                                                                const std::string& name) {
     const MereLook look(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
-    if (!hotseat_game(session)) {
+    if (!hotseat_game(session) && !news_wait(session)) {
         // A loaded game that was one person's already: the turn has collected its news, only sitting down marks it.
         save::set_news_shown(*next, empire);
     }
@@ -556,6 +615,19 @@ std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& nam
     // Whoever sits at another computer is not told here.
     std::erase_if(fallen, [&session](std::uint16_t empire) { return session.far_people.contains(empire); });
     if (fallen.empty()) {
+        return nullptr;
+    }
+    if (all_elsewhere(session)) {
+        // Nobody plays here any more, so nobody waits for a click here either: the others go on.
+        std::vector<std::string> words;
+        for (const std::uint16_t empire : std::exchange(fallen, {})) {
+            OPENMOO2_LOG_INFO("app", "player {} is out of the game and is told so; the others play elsewhere", empire);
+            words.push_back(session.save->players[empire].leader +
+                            render::utf8_to_font_text(session.language == Language::german
+                                                          ? ": Dein Reich ist untergegangen."
+                                                          : ": Your empire has fallen."));
+        }
+        keep_notices(session, std::move(words));
         return nullptr;
     }
     const std::uint16_t empire = fallen.front();
@@ -636,6 +708,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         if (listed && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
             memory.fallen.push_back(empire);
         }
+    }
+    if (remake && seats.size() == 1 && all_elsewhere(session)) {
+        one_person_left(session);  // before anything is told: what the rules see waits for nobody's click
     }
     if (auto word = remake ? tell_fallen(session, name) : nullptr) {
         return word;
@@ -812,6 +887,13 @@ ui::Transition end_seat(Session& session, const std::string& name) {
 
 // Behind those that wait already.
 void keep_notices(Session& session, std::vector<std::string> notices) {
+    // Nobody plays at this computer: a box over whatever stands there, else nobody would ever hear of it.
+    if (all_elsewhere(session)) {
+        for (const std::string& notice : notices) {
+            session.data_notice += (session.data_notice.empty() ? "" : " ") + notice;
+        }
+        return;
+    }
     std::ranges::move(notices, std::back_inserter(seats_of(session).notices));
 }
 
@@ -855,7 +937,7 @@ void restore_seat_logs(Session& session) {
             current->push_back(line);
         }
     }
-    if (!hotseat_game(session)) {
+    if (!played_by_seats(session)) {
         if (marked && session.viewer < groups.size()) {  // the log of the human that is left
             session.log =
                 MessageLog::from_lines(groups[session.viewer], message_limit(session, groups[session.viewer].size()));

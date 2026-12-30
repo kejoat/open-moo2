@@ -382,7 +382,7 @@ void tell_after_turn(Session& session, std::string_view error) {
     std::string text = render::utf8_to_font_text(std::format("{}: {}", what, error));
     if (session.game_end) {
         session.data_notice = std::move(text);  // no window of the turn comes any more
-    } else if (hotseat_game(session)) {
+    } else if (played_by_seats(session)) {
         keep_notices(session, {std::move(text)});
     } else {
         session.pending_reports.insert(session.pending_reports.begin(), std::move(text));
@@ -408,7 +408,7 @@ std::string lost_window_text(const Session& session, std::string_view file) {
 }  // namespace
 
 void tell_left_out(Session& session, const std::vector<LeftOut>& windows) {
-    if (!hotseat_game(session)) {
+    if (!played_by_seats(session)) {
         for (const LeftOut& w : windows) {
             tell_lost_window(session, "window of the turn", w.error);
         }

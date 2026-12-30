@@ -462,8 +462,8 @@ void NetHost::tell_stand(Millis now) {
             if (!seat.stand_in) {
                 continue;
             }
-            // The last person always counts as the one who plays: he gets his seat as soon as he is there.
-            if (stand.playing && *stand.playing == empire && !(stand.alone && line_of(empire) != nullptr)) {
+            // Whoever plays for him finishes that turn; the last person of a game gets his seat when it runs.
+            if (stand.playing && *stand.playing == empire) {
                 note_stand_in(seat, word.stardate);
             } else if (line_of(empire) != nullptr && !open_) {
                 OPENMOO2_LOG_INFO("app", "empire {} is back and plays again", empire);
@@ -548,6 +548,17 @@ void NetHost::close() {
 }
 
 // ---- the questions of a turn ----
+
+void NetHost::turn_comes() {
+    for (auto& [empire, seat] : seats_) {
+        if (!running_ && seat.stand_in && line_of(empire) != nullptr) {
+            OPENMOO2_LOG_INFO("app", "empire {} is back: the turn that somebody has played for them runs", empire);
+            note_stand_in(seat, word_.stardate);
+            seat.stand_in = false;
+            give_to_line(empire);
+        }
+    }
+}
 
 int NetHost::turn_begins() {
     tell_stand(now_);  // the last look at the game

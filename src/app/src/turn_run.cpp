@@ -110,6 +110,9 @@ public:
         if (session.program_is_remake()) {
             meanwhile_ = session.while_turn_runs;
             guests_ = session.guests;
+            if (guests_) {
+                guests_->turn_comes();  // before anything asks who sits where
+            }
         }
         test_part_time_ = session.test_turn_time;
         if (session.turn && session.turn->again) {
@@ -1002,7 +1005,7 @@ private:
         if (failed_.empty() || !next.next) {
             return next;
         }
-        if (!session_.turn && session_.far_people.contains(session_.viewer)) {
+        if (session_.far_people.contains(session_.viewer)) {
             // The last one to end the turn sits elsewhere and goes on there: nobody here sees that map.
             if (auto console = open_next_player(session_, name_)) {
                 return ui::Transition::replace(std::move(*console));
@@ -1292,12 +1295,13 @@ private:
     ui::Transition before_turn(const std::string& why) {
         OPENMOO2_LOG_WARN("app", "the saved battle cannot go on: {}", why);
         forget_battle_lines(session_);  // the save has them
-        auto map = hotseat_game(session_) ? open_next_player(session_, name_) : build_galaxy_map(session_, name_);
+        const bool seats = played_by_seats(session_);
+        auto map = seats ? open_next_player(session_, name_) : build_galaxy_map(session_, name_);
         if (!map) {
             OPENMOO2_LOG_ERROR("app", "{}", map.error());
             return ui::Transition::quit();
         }
-        if (!hotseat_game(session_)) {
+        if (!seats) {
             arm_loaded_reports(session_, **map);
         } else if (auto* turn = dynamic_cast<TurnBattlesScreen*>(map->get())) {
             turn->backdrop_ =

@@ -32,6 +32,8 @@ public:
 
     // A moment for the lines, in every round of the main loop. It never waits.
     virtual void frame() = 0;
+    // The session has another game, just loaded: who sits elsewhere is in it before anything asks for that.
+    virtual void game_changed() {}
     // A screen that waits for the others has opened ...
     virtual void begins_waiting() = 0;
     // ... and asks in every tick what comes next: `stay` as long as they play.
@@ -68,6 +70,7 @@ public:
     [[nodiscard]] NetHost* host() noexcept { return host_.get(); }  // null before open()
 
     void frame() override;
+    void game_changed() override;
     // Also after a load, which has forgotten who sits elsewhere.
     void begins_waiting() override;
     // When everybody is through, the turn: the last one may have been somebody elsewhere. And another choice when a
@@ -98,7 +101,8 @@ public:
 
     // `place`: where the other computer is. `meanwhile`: what the program does again and again while an order waits for
     // its answer; it has to let a little time pass. `secret`: that of an earlier run. Only from the main menu of the
-    // Remake: with a game of one's own, or in Classic, it is over at once (fault()).
+    // Remake: with a running game of one's own, or in Classic, it is over at once (fault()). What the session still
+    // knows of a game played before goes.
     JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
                std::function<void()> meanwhile, NetClock clock = steady_millis, SeatSecret secret = {},
                std::vector<ListedPart> mods = {}, NetPatience patience = {});
