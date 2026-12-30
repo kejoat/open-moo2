@@ -34,8 +34,8 @@
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
-#include "switch_asks.hpp"
 #include "openmoo2/ui/turning_picture.hpp"
+#include "switch_asks.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -955,7 +955,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
             [&session](int app) -> std::shared_ptr<const ui::TurningPicture> {
                 auto picture = ui::load_turning_picture(*session.assets, app);
                 if (!picture) {
-                    OPENMOO2_LOG_WARN("app", "encyclopedia: the picture stays still: {}", picture.error());
+                    OPENMOO2_LOG_DEBUG("app", "encyclopedia: the picture stays still: {}", picture.error());
                     return nullptr;
                 }
                 return std::move(*picture);

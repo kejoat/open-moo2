@@ -339,6 +339,7 @@ void EncyclopediaScreen::switch_mine() {
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: only what the empire has: {}", mine_);
     refilter();
     mark_open_page();
+    list_scroll_.show(0);  // it stays where it was pressed, so that a second press takes it back
 }
 
 std::optional<render::Rect> EncyclopediaScreen::mine_rect() const {
@@ -451,7 +452,7 @@ void EncyclopediaScreen::show(std::size_t page) {
     page_ = page;
     find_links();
     find_turning();
-    if (part_ == BookPart::links) {  // those of the page before are gone
+    if (part_ == BookPart::links || part_ == BookPart::mine) {  // gone, or scrolled out of sight
         part_ = BookPart::list;
     }
     OPENMOO2_LOG_DEBUG("ui", "encyclopedia: page {}", page);
@@ -609,7 +610,6 @@ Transition EncyclopediaScreen::press_part() {
         case BookPart::mine:
             switch_mine();
             part_ = BookPart::mine;
-            list_scroll_.show(0);
             break;
         case BookPart::buttons:
             return press_button(part_at_);
@@ -909,7 +909,14 @@ void EncyclopediaScreen::layout_rows(const NativePainter& painter) {
             }
         }
     }
-    const std::int32_t under = layout_picture(p, links.size());  // rows the picture covers
+    std::int32_t under = layout_picture(p, links.size());  // rows the picture covers
+    // On the page a wide picture gives way to a long name and begins below it.
+    if (!beside() && !picture_.image.empty() &&
+        painter.line_width(kTitle, p.name) + kValueGap > picture_.at.x - layout_.page.x) {
+        constexpr std::int32_t kTitleRows = 2;
+        picture_.at.y += kTitleRows * kBookLine;
+        under += kTitleRows;
+    }
     rows_.push_back({.kind = Row::Kind::title, .first = p.name});
     // Beside the picture the lines are narrower.
     const std::int32_t room_beside =

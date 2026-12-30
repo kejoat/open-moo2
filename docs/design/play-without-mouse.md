@@ -315,7 +315,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | ship design with its boxes, refit | all parts, counts, name, buttons; wheel | mark with areas; 1 to 5 the design slots, F fills |
 | window of a ship | the name, close | mark, Escape |
 | information, race report | pages, lists, curves, traits, colony of a message | mark with areas, Page Up, Page Down |
-| encyclopedia | search, list, links, chapters, buttons | letters, Tab from part to part, arrows, Enter |
+| encyclopedia | search, list, links, chapters, the switch "only what you have", buttons | letters, Tab from part to part, arrows, Enter |
 | technology tree | lines, buttons, scroll | mark with areas |
 | help box | More, close | H is More, any other key closes |
 | research, its box and the advisor | choose, explain | mark |
