@@ -505,7 +505,16 @@ void Work::finish_typing() {
     // A translation that was left empty is none: the player reads the main language.
     if (const Path at = std::exchange(translated_, {}); !at.empty()) {
         const JsonValue* now = document_.find(at);
-        if (now != nullptr && now->is_string() && trimmed(now->string).empty() && document_.join({erase_value(at)})) {
+        const bool there = now != nullptr && now->is_string();
+        const std::string words = there ? trimmed(now->string) : std::string{};
+        bool other = false;
+        if (there && words.empty()) {
+            other = document_.join({erase_value(at)});
+        } else if (there && words != now->string && names_a_star(document_, std::get<std::string>(at.back()))) {
+            // Blanks at the ends of a star's name are no part of it, as in the main language.
+            other = document_.type("the name of a star", at, text_value(words)).has_value();
+        }
+        if (other) {
             renew();
             changed();
         }
@@ -900,11 +909,15 @@ Words Work::type_text(std::string step, const Path& named, const std::string& wo
     leave_rules();
     same_field_ = {};
     OwnText text = own_text(document_, named);
-    const Path place = text.at;
+    return type_at(std::move(step), text.at, std::move(text.before), words, own);
+}
+
+Words Work::type_at(std::string step, const Path& place, std::vector<Command> before, const std::string& words,
+                    const Words& own) {
     if (place.empty()) {
         return {"There is no such text.", "Diesen Text gibt es nicht."};
     }
-    if (const auto done = document_.type(std::move(step), place, text_value(words), std::move(text.before)); !done) {
+    if (const auto done = document_.type(std::move(step), place, text_value(words), std::move(before)); !done) {
         return done.error();
     }
     own_words_ = {place, own};
@@ -944,7 +957,18 @@ Words Work::type_row(std::string step, const TextRow& row, const std::string& wo
         return place != nullptr ? type_place(std::move(step), row.station, parts::text_in(*place, "id"), words)
                                 : Words{"There is no such text.", "Diesen Text gibt es nicht."};
     }
-    return type_text(std::move(step), row.named, words, {row.words, row.words});
+    // Left empty it gets back what it said. In the middle of the typing `row` has the words of the last letter only, so
+    // those it began with are kept.
+    const auto began = [&](const Path& at) {
+        return !at.empty() && own_words_.first == at ? own_words_.second : Words{row.words, row.words};
+    };
+    if (row.named.empty()) {  // a text of the script: no part of the campaign names it, it stands in the file alone
+        const Path at{words_file_of(document_), row.key};
+        leave_rules();
+        same_field_ = {};
+        return type_at(std::move(step), document_.find(at) != nullptr ? at : Path{}, {}, words, began(at));
+    }
+    return type_text(std::move(step), row.named, words, began(own_text(document_, row.named).at));
 }
 
 Words Work::type_translation(std::string step, const std::string& key, std::string_view language,
@@ -1047,8 +1071,8 @@ Expected<TableTaken, Words> Work::take_table(std::string step) {
         renew();
         changed();
     }
-    const std::span<const std::uint8_t> known = bytes_of(*read);
-    table_.assign(known.begin(), known.end());
+    // The file stays one of somebody else, also when it was read: what was not taken, or is taken back, stands nowhere
+    // but there, so a copy is kept before it is written over.
     OPENMOO2_LOG_INFO("editor", "a table is taken: {} texts, {} as before, {} lines left out", taken->texts,
                       taken->same, taken->left);
     return std::move(*taken);

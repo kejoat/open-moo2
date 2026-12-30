@@ -115,6 +115,24 @@ struct Table {
     }
 };
 
+// The desk gets a campaign whose files somebody has written by hand, and the page is opened anew.
+void by_hand(Table& t, std::vector<editor::Command> commands) {
+    editor::Document document = t.work().document();
+    const auto done = document.change("by hand", std::move(commands));
+    INFO((done ? std::string{} : done.error().en));
+    REQUIRE(done.has_value());
+    const fs::path folder = editor::work_folder(t.root) / "hand";
+    for (const auto& [name, text] : document.files().files) {
+        fs::create_directories((folder / name).parent_path());
+        std::ofstream(folder / name, std::ios::binary) << text;
+    }
+    auto opened = editor::Work::open(folder, t.root, made_up_look());
+    REQUIRE(opened.has_value());
+    t.desk->work = std::move(*opened);
+    t.fields.stack.push(open_editor_page(nullptr, nullptr, t.desk, Language::english, {}));
+    t.fields.stack.tick();
+}
+
 // A value without anything in it.
 JsonValue made(JsonValue::Type type) {
     JsonValue out;
@@ -256,6 +274,100 @@ TEST_CASE("editor, all texts: the main language can be changed here, too, and is
     }
     CHECK(std::ranges::none_of(t.work().points(),
                                [](const editor::Point& p) { return p.kind == editor::Advice::Kind::stop; }));
+}
+
+TEST_CASE("editor, all texts review: emptied letter by letter a text gets back all it said",
+          "[ui][editor][texts][review]") {
+    Table t;
+    std::size_t tried = 0;
+    for (std::size_t n = 0; n < t.page().table().rows.size(); ++n) {
+        const editor::TextRow before = t.page().table().rows[n];
+        if (!editor::limit_of(before).lines) {  // titles get the program's name, a star is asked for its own
+            continue;
+        }
+        INFO(before.where.en << ": " << before.words);
+        const auto row = t.page().row_rect(n);
+        REQUIRE(row.has_value());
+        t.fields.click({row->x + 20, row->y + row->h / 2});
+        t.click(kMainText);
+        for (std::size_t k = 0; k < before.words.size(); ++k) {
+            t.fields.key(Key::backspace);
+            t.fields.key(Key::del);
+        }
+        CHECK(t.page().table().rows[n].words.empty());
+        t.fields.key(Key::escape);
+        CHECK(t.page().table().rows[n].words == before.words);
+        ++tried;
+    }
+    CHECK(tried > 0);
+}
+
+TEST_CASE("editor, all texts review: typing in a text that two stations share stays in that text",
+          "[ui][editor][texts][review]") {
+    Table t({1280, 720}, Language::english, 2);
+    // Two pages of the way; the station of the later one is made the earlier one in the file, and both have its text.
+    std::vector<editor::TextRow> pages;
+    std::ranges::copy_if(t.page().table().rows, std::back_inserter(pages),
+                         [](const editor::TextRow& r) { return r.where.en == "page 1" && r.named.size() > 3; });
+    REQUIRE(pages.size() >= 2);
+    editor::Path early = pages[0].named, late = pages[1].named;
+    const std::string shared = pages[1].key;
+    JsonValue nodes = *t.work().document().find({std::string{"campaign.json"}, std::string{"nodes"}});
+    const std::size_t a = std::get<std::size_t>(early[2]), b = std::get<std::size_t>(late[2]);
+    if (a < b) {
+        std::swap(nodes.items[a], nodes.items[b]);
+        early[2] = b;
+        late[2] = a;
+    }
+    by_hand(t, {editor::set_value({std::string{"campaign.json"}, std::string{"nodes"}}, std::move(nodes)),
+                editor::set_value(early, editor::text_value(shared))});
+    const auto line_of = [&](const editor::Path& named) {
+        const auto& rows = t.page().table().rows;
+        return static_cast<std::size_t>(std::ranges::find(rows, named, &editor::TextRow::named) - rows.begin());
+    };
+    const std::size_t count = t.page().table().rows.size(), line = line_of(late);
+    REQUIRE(line < count);
+    REQUIRE(line_of(early) == count);  // one text, told at its first place in the file
+    const std::string before = t.page().table().rows[line].words;
+    const auto row = t.page().row_rect(line);
+    REQUIRE(row.has_value());
+    t.fields.click({row->x + 20, row->y + row->h / 2});
+    t.click(kMainText);
+    t.fields.type("xyz");
+    const auto& rows = t.page().table().rows;
+    REQUIRE(rows.size() == count + 1);
+    REQUIRE(line_of(early) < rows.size());
+    CHECK(line_of(early) < line_of(late));
+    CHECK(rows[line_of(early)].words == before);
+    CHECK(rows[line_of(late)].words.find("xyz") != std::string::npos);
+    CHECK(t.page().chosen() == line_of(late));
+}
+
+TEST_CASE("editor, all texts review: a table that brings an older translation says so", "[ui][editor][texts][review]") {
+    for (const bool german : {false, true}) {
+        INFO("german " << german);
+        Table t({1280, 720}, german ? Language::german : Language::english);
+        t.click(kBegin);
+        t.fields.type("Alt");
+        t.fields.key(Key::tab);
+        t.fields.type("Alt");
+        t.click(kWrite);
+        const std::string other = t.page().table().other, first = t.page().table().rows[0].key,
+                          second = t.page().table().rows[1].key;
+        REQUIRE(t.work().type_translation("t", first, other, "Neu").empty());
+        t.click(kTake);
+        CHECK(t.german(0) == "Alt");
+        CHECK(t.page().status() == (german ? "1 Text übernommen, anstelle einer anderen Übersetzung."
+                                           : "1 text taken, in the place of another translation."));
+        REQUIRE(t.work().type_translation("t", first, other, "Neu").empty());
+        REQUIRE(t.work().type_translation("t", second, other, "Neu").empty());
+        t.click(kTake);
+        CHECK(t.page().status() == (german ? "2 Texte übernommen, 2 davon anstelle einer anderen Übersetzung."
+                                           : "2 texts taken, 2 of them in the place of another translation."));
+        t.fields.ctrl('z');
+        CHECK(t.german(0) == "Neu");
+        CHECK(t.german(1) == "Neu");
+    }
 }
 
 TEST_CASE("editor, all texts: F8 goes from gap to gap, and what is emptied is one again", "[ui][editor][texts]") {
@@ -406,61 +518,63 @@ TEST_CASE("editor, all texts: everything has its place on every canvas", "[ui][e
 }
 
 // What a letter, a line and a picture's table take in a campaign as large as one may be. Hidden: run it by its tag.
+// A campaign of ordinary size, one of a very long story, and the largest that can be thought of.
 TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") {
-    Table t({1280, 720}, Language::english, 0);
-    // A station by hand with very many pages is quicker made than thousands of stations.
-    JsonValue english;
-    std::vector<editor::Command> commands;
-    constexpr int kStations = 190, kPages = 20;
-    for (int s = 0; s < kStations; ++s) {
-        REQUIRE(t.work().add_station("add", StationKind::scene, "map").fault.en.empty());
-    }
-    editor::Document document = t.work().document();
-    english = *document.find({std::string{"text/en.json"}});
-    for (const editor::ChartStation& station : t.work().chart().stations) {
-        if (station.kind != StationKind::scene) {
-            continue;
+    for (const auto& [stations, pages] : {std::pair{6, 4}, std::pair{20, 20}, std::pair{190, 20}}) {
+        Table t({1280, 720}, Language::english, 0);
+        // A station by hand with very many pages is quicker made than thousands of stations.
+        JsonValue english;
+        std::vector<editor::Command> commands;
+        for (int s = 0; s < stations; ++s) {
+            REQUIRE(t.work().add_station("add", StationKind::scene, "map").fault.en.empty());
         }
-        JsonValue steps = made(JsonValue::Type::array);
-        for (int p = 0; p < kPages; ++p) {
-            const std::string name = std::format("{}.page.{}", station.id, p);
-            JsonValue step = made(JsonValue::Type::object);
-            step.members.push_back({"show", editor::text_value("text")});
-            step.members.push_back({"text", editor::text_value(name)});
-            steps.items.push_back(std::move(step));
-            english.members.push_back({name, editor::text_value("Some words that stand on a page of this story.")});
+        editor::Document document = t.work().document();
+        english = *document.find({std::string{"text/en.json"}});
+        for (const editor::ChartStation& station : t.work().chart().stations) {
+            if (station.kind != StationKind::scene) {
+                continue;
+            }
+            JsonValue steps = made(JsonValue::Type::array);
+            for (int p = 0; p < pages; ++p) {
+                const std::string name = std::format("{}.page.{}", station.id, p);
+                JsonValue step = made(JsonValue::Type::object);
+                step.members.push_back({"show", editor::text_value("text")});
+                step.members.push_back({"text", editor::text_value(name)});
+                steps.items.push_back(std::move(step));
+                english.members.push_back({name, editor::text_value("Some words that stand on a page of this story.")});
+            }
+            commands.push_back(editor::set_value(
+                {std::string{"campaign.json"}, std::string{"nodes"}, station.node, std::string{"steps"}},
+                std::move(steps)));
         }
-        commands.push_back(
-            editor::set_value({std::string{"campaign.json"}, std::string{"nodes"}, station.node, std::string{"steps"}},
-                              std::move(steps)));
-    }
-    commands.push_back(editor::set_value({std::string{"text/en.json"}}, std::move(english)));
-    const auto done = document.change("by hand", std::move(commands));
-    INFO((done ? std::string{} : done.error().en));
-    REQUIRE(done.has_value());
-    REQUIRE(t.work().save_now());
-    const fs::path folder = editor::work_folder(t.root) / "large";
-    for (const auto& [name, text] : document.files().files) {
-        fs::create_directories((folder / name).parent_path());
-        std::ofstream(folder / name, std::ios::binary) << text;
-    }
-    auto opened = editor::Work::open(folder, t.root, made_up_look());
-    REQUIRE(opened.has_value());
-    t.desk->work = std::move(*opened);
-    const auto timed = [](const char* what, int times, const auto& work) {
-        const auto began = std::chrono::steady_clock::now();
-        for (int n = 0; n < times; ++n) {
-            work();
+        commands.push_back(editor::set_value({std::string{"text/en.json"}}, std::move(english)));
+        const auto done = document.change("by hand", std::move(commands));
+        INFO((done ? std::string{} : done.error().en));
+        REQUIRE(done.has_value());
+        REQUIRE(t.work().save_now());
+        const fs::path folder = editor::work_folder(t.root) / "large";
+        for (const auto& [name, text] : document.files().files) {
+            fs::create_directories((folder / name).parent_path());
+            std::ofstream(folder / name, std::ios::binary) << text;
         }
-        const std::chrono::duration<double, std::milli> all = std::chrono::steady_clock::now() - began;
-        std::printf("%s: %.2f ms\n", what, all.count() / times);
-    };
-    t.click(kBegin);
-    std::printf("%zu texts\n", t.page().table().rows.size());
-    timed("a letter", 20, [&] { t.fields.type("x"); });
-    timed("to the next text", 20, [&] { t.fields.key(Key::tab); });
-    timed("the spots of a picture", 100, [&] { (void)t.page().spots(); });
-    timed("the check", 5, [&] { (void)t.work().document().check(); });
-    timed("the table written", 3, [&] { REQUIRE(t.work().write_table("de", false).has_value()); });
-    timed("the table taken", 3, [&] { REQUIRE(t.work().take_table("t").has_value()); });
+        auto opened = editor::Work::open(folder, t.root, made_up_look());
+        REQUIRE(opened.has_value());
+        t.desk->work = std::move(*opened);
+        const auto timed = [](const char* what, int times, const auto& work) {
+            const auto began = std::chrono::steady_clock::now();
+            for (int n = 0; n < times; ++n) {
+                work();
+            }
+            const std::chrono::duration<double, std::milli> all = std::chrono::steady_clock::now() - began;
+            std::printf("%s: %.2f ms\n", what, all.count() / times);
+        };
+        t.click(kBegin);
+        std::printf("%zu texts\n", t.page().table().rows.size());
+        timed("a letter", 20, [&] { t.fields.type("x"); });
+        timed("to the next text", 20, [&] { t.fields.key(Key::tab); });
+        timed("the spots of a picture", 100, [&] { (void)t.page().spots(); });
+        timed("the check", 5, [&] { (void)t.work().document().check(); });
+        timed("the table written", 3, [&] { REQUIRE(t.work().write_table("de", false).has_value()); });
+        timed("the table taken", 3, [&] { REQUIRE(t.work().take_table("t").has_value()); });
+    }
 }

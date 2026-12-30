@@ -14,6 +14,7 @@
 #include "json_parts.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/advice.hpp"
@@ -349,6 +350,25 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
     for (auto& [rank, row] : rows) {
         out.rows.push_back(std::move(row));
     }
+    // A script shows texts that no part of the campaign names, and only it knows which. So all the others of the main
+    // language come last, in the order of the file.
+    const JsonValue* file = document.find({words_file_of(document)});
+    if (file != nullptr && document.find({std::string{campaign::kScriptFile}}) != nullptr) {
+        std::set<std::string, std::less<>> named;
+        for (const TextRow& row : out.rows) {
+            named.insert(row.key);
+        }
+        for (const JsonMember& m : file->members) {
+            if (!m.value.is_string() || !named.insert(m.key).second) {
+                continue;
+            }
+            const auto version = second.find(m.key);
+            TextRow row{.key = m.key, .where = {"script", "Skript"}, .words = m.value.string};
+            row.there = version != second.end();
+            row.other = row.there ? *version->second : std::string{};
+            out.rows.push_back(std::move(row));
+        }
+    }
     return out;
 }
 
@@ -410,6 +430,12 @@ TextLimit limit_of(const TextRow& row) noexcept {
         return {.letters = kLine};
     }
     return {.letters = campaign::kMaxTextLength, .lines = true};
+}
+
+bool names_a_star(const Document& document, std::string_view key) {
+    std::vector<NamedText> texts = named_texts(document);
+    const auto text = std::ranges::find(texts, key, &NamedText::key);
+    return text != texts.end() && limit_of(TextRow{.key = text->key, .named = text->named}).star;
 }
 
 std::vector<Command> translate(const Document& document, std::string_view key, std::string_view language,
@@ -570,6 +596,13 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
                   std::format("es gibt keinen Text \"{}\"", shortened(one_break(key), 40)));
             continue;
         }
+        // A separator in a text without quotation marks: what stands behind it would be lost, or taken for the next
+        // language. A program for tables gives every line the same number of cells.
+        if (line->cells.size() > names->cells.size()) {
+            leave(line->number, std::format("{}: the line has more columns than the first one", key),
+                  std::format("{}: die Zeile hat mehr Spalten als die erste", key));
+            continue;
+        }
         if (!seen.insert(key).second) {
             leave(line->number, std::format("\"{}\" stands there a second time", key),
                   std::format("\"{}\" steht ein zweites Mal da", key));
@@ -581,7 +614,10 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
             older = one_break(bare(line->cells[*main_column])) != (now != main.end() ? one_break(*now->second) : "");
         }
         for (Column& column : columns) {
-            const std::string words = column.at < line->cells.size() ? bare(line->cells[column.at]) : std::string{};
+            std::string words = column.at < line->cells.size() ? bare(line->cells[column.at]) : std::string{};
+            if (row != known.end() && limit_of(row->second).star) {
+                words = trimmed(words);
+            }
             if (words.empty()) {
                 continue;  // nobody has translated it yet
             }
@@ -596,6 +632,7 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
             }
             column.fresh.emplace(key, words);
             ++out.texts;
+            out.replaced += column.now.contains(key) ? std::size_t{1} : std::size_t{0};
             out.older += older ? std::size_t{1} : std::size_t{0};
         }
     }
