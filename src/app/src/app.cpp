@@ -6695,7 +6695,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.undo.observe(session);
     };
     // A character for the text field on top; a field that has closed since then gets the key instead (#874).
-    const auto deliver_text = [&](std::uint32_t character) {
+    const auto deliver_text = [&](std::uint32_t character, bool repeat) {
         const bool classic = session.program_is_classic();
         const bool field = !stack.empty() && stack.top()->takes_text();
         const DataLanguage data = names_language(session);
@@ -6703,10 +6703,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                 : !field                       ? FieldText::game
                                 : stack.top()->takes_umlauts() ? ui::own_signs(data)
                                                                : ui::name_signs(data);
-        const auto typed = typed_event(character, takes);
+        auto typed = typed_event(character, takes);
         if (!typed) {
             return;
         }
+        typed->repeat = repeat;
         if (!field) {
             deliver_key(as_key(*typed));
             return;
@@ -7364,7 +7365,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         break;
                     }
                     if (e.type == platform::EventType::text) {
-                        deliver_text(e.key);
+                        deliver_text(e.key, e.repeat);
                         break;
                     }
                     if (ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);

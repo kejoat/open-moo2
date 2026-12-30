@@ -99,7 +99,7 @@ government are technologies, but nobody has to guess that they exist: they never
 hidden now gives way to the first of the list. What is shown but not there yet has darker letters (S184). Code: `sim::tech_reach`, `ui::BookState`, `ui::book_hidden`.
 
 Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or
-Backspace with nothing typed) goes back.
+Backspace with nothing typed) goes back, one page for each press: held down they only work in the search (#2555).
 
 ## Technology tree
 

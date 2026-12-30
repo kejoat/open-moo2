@@ -321,6 +321,7 @@ struct TextKeys {
     bool fresh = false;    // a key went down since it was opened
     bool mute = false;     // the last key counted as a key, or was held when the field opened: its character does not
     bool extra = false;    // PadKey::extra of the last key
+    bool held = false;     // the last key is held down: its character is no new press
     std::deque<std::string> unseen;  // the characters of test runs: SDL keeps only a pointer
     // When the last key came in while the system wrote no text: no character follows it or one before it, however late
     // it is read. The events come in all the time, also before the field was open.
@@ -334,6 +335,7 @@ struct TextKeys {
         const bool text = on && writes_text(pad.key) && ctrl == alt;  // both together are AltGr
         mute = !text || !fresh;
         extra = pad.extra;
+        held = repeat;
         return text;
     }
 };
@@ -919,7 +921,7 @@ std::vector<Event> Window::poll_events() {
             }
             case SDL_EVENT_KEY_UP:
                 impl_->ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
-                impl_->text.mute = false;
+                impl_->text.mute = impl_->text.held = false;
                 if (is_arrow_key(pad_key(e.key.key, false, false).key)) {
                     events.push_back({.type = EventType::arrow_up});
                 }
@@ -927,7 +929,10 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_TEXT_INPUT:
                 if (impl_->text.on && !impl_->text.mute) {
                     for (const std::uint32_t c : code_points(e.text.text)) {
-                        events.push_back({.type = EventType::text, .key = c, .pad_extra = impl_->text.extra});
+                        events.push_back({.type = EventType::text,
+                                          .key = c,
+                                          .repeat = impl_->text.held,
+                                          .pad_extra = impl_->text.extra});
                     }
                 }
                 break;

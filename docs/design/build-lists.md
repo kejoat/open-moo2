@@ -7,7 +7,7 @@ random draw. The original's queue keeps its seven places.
 
 ## For the player
 
-**Q** on a colony, its build screen or the colonies list opens the window of the lists; Q, or the player's own key for it, closes it.
+**Q** on a colony, its build screen or the colonies list opens the window of the lists; Q, or the player's own key for it, closes it (E, N and Space keep their meaning there, #2560).
 
 | Button | Effect |
 |---|---|
@@ -21,7 +21,8 @@ random draw. The original's queue keeps its seven places.
   waits there, without ships.
 - **With the keyboard alone** (#1352): in the editor Tab goes from the name to the buildings, to the list, to the buttons and back, the arrows
   and paging keys mark a row, Space does what a click on it does; letters always go into the name. On the buttons (#2559) the arrows go
-  round those that can be pressed, Enter and Space press the lit one; everywhere else Enter is ACCEPT. After FROM QUEUE and CLEAR, which are
+  round those that can be pressed, Enter and Space press the lit one; everywhere else, also as soon as the mouse has moved, Enter is ACCEPT. A held Space
+  presses once, and a second quick one after a button does nothing. After FROM QUEUE and CLEAR, which are
   dim then, the light is on the list, or on the buildings when the list is empty. Escape puts a picked entry back first (#2556). In the
   window of the lists the arrows and paging keys choose (#2563). Where the colonies are
   chosen the arrows mark one and Space switches it, A marks all, N none.

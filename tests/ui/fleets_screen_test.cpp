@@ -5,8 +5,12 @@
 #include "openmoo2/ui/fleets_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
+#include <cstdio>
+#include <set>
 
 #include "click_parts.hpp"
 #include "held_walk.hpp"
@@ -919,6 +923,72 @@ TEST_CASE("fleets screen: a foreign fleet is shown with keys alone, and an own o
     CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
     walk.choose(place_of(1));
     CHECK(screen.state().icon == 1);
+    // The mouse takes the light away: the next Enter only brings it back.
+    walk.go_to(place_of(2));
+    walk.point({5, 5});
+    walk.press({ui::Key::enter});
+    CHECK(screen.state().icon == 1);
+    walk.press({ui::Key::enter});
+    CHECK(screen.state().icon == 2);
+}
+
+// Every place of a fleet is found by a click on its middle, and every fleet a click can find has one.
+TEST_CASE("fleets screen: in a late game with hundreds of fleets each one has its own place, quickly (#2564)",
+          "[ui][fleets][mark]") {
+    sim::FleetsView view = map_view();
+    view.stars.clear();
+    for (int s = 0; s < 72; ++s) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(10 + (s * 137) % 740);
+        star.y = static_cast<std::uint16_t>(10 + (s * 89) % 560);
+        view.stars.push_back(star);
+    }
+    view.star_facts.resize(view.stars.size());
+    constexpr std::array kSpots{sim::FleetSpot::star_primary, sim::FleetSpot::star_second, sim::FleetSpot::star_third,
+                                sim::FleetSpot::star_ordered};
+    for (int n = 0; n < 600; ++n) {
+        view.icons.push_back(icon(static_cast<std::uint8_t>(n % 8), kSpots.at(static_cast<std::size_t>(n) % 4),
+                                  static_cast<std::uint16_t>((n / 4) % 72)));
+        view.ships.push_back({ship(0, 0, 1)});
+    }
+    const auto art = screen_art();
+    const ui::FleetsScreen screen(view, art);
+    std::vector<render::Rect> fields;
+    for (std::size_t i = 0; i < view.icons.size(); ++i) {
+        fields.push_back(ui::fleets_icon_field(view, *art, i));
+    }
+    const auto found = [&](render::Point at) {
+        return std::ranges::find_if(fields, [at](const render::Rect& r) { return r.contains(at); }) - fields.begin();
+    };
+    std::set<std::ptrdiff_t> reachable;
+    for (const render::Rect& r : fields) {
+        for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
+            for (std::int32_t x = r.x; x < r.x + r.w; ++x) {
+                reachable.insert(found({x, y}));
+            }
+        }
+    }
+    const auto begun = std::chrono::steady_clock::now();
+    constexpr int kTimes = 20;
+    ui::MarkFields marks;
+    for (int n = 0; n < kTimes; ++n) {
+        marks = screen.mark_fields();
+    }
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begun).count();
+    std::printf("fleets screen: places of %zu fleets, %zu to be found: %.2f ms\n", view.icons.size(), reachable.size(),
+                ms / kTimes);
+    constexpr std::int64_t kFleets = std::int64_t{2} << 32;  // the names of the fleets begin there
+    std::set<std::ptrdiff_t> named;
+    for (std::size_t p = 0; p < marks.places.size(); ++p) {
+        if (marks.names[p] >= kFleets) {
+            const render::Rect& r = marks.places[p];
+            const auto fleet = static_cast<std::ptrdiff_t>(marks.names[p] - kFleets);
+            REQUIRE(found({r.x + r.w / 2, r.y + r.h / 2}) == fleet);
+            named.insert(fleet);
+        }
+    }
+    CHECK(named == reachable);
+    CHECK(reachable.size() > 72);
 }
 
 TEST_CASE("fleets screen: a large fleet scrolls under the mark row by row (#1441)", "[ui][fleets][mark]") {

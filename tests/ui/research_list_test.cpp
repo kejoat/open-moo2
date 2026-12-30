@@ -248,6 +248,14 @@ TEST_CASE("research list: Shift + Enter explains an entry, Enter does nothing th
     walk.press({Key::enter});
     REQUIRE(screen.state().list);
     CHECK(screen.state().list->page == 0);
+    // The mouse takes the light away: the next key only brings it back.
+    walk.point({5, 5});
+    walk.explain();
+    CHECK(walk.stack.size() == 1);
+    walk.explain();
+    CHECK(walk.stack.size() == 2);
+    walk.press({Key::escape});
+    REQUIRE(walk.stack.size() == 1);
     // The other page has entries of its own; there the arrow back comes first.
     walk.press({Key::page_down});
     REQUIRE(screen.state().list->page == 1);

@@ -143,8 +143,8 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
     return Transition::stay();
 }
 
-// The picture of a find has no places: every key closes it. In the box CLOSE comes first, so Enter alone closes the
-// report and never opens a colony that lies in the middle of the screen (#2554, #2562).
+// The picture of a find has no places: every key but Shift + Enter closes it. In the box CLOSE comes first, so Enter
+// alone closes the report and never opens a colony that lies in the middle of the screen (#2554, #2562).
 MarkFields ArrivalReportScreen::mark_fields() const {
     if (first_) {
         return first_->mark_fields();

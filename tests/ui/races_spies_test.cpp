@@ -459,6 +459,7 @@ TEST_CASE("races screen: Escape puts carried spies back first in the Remake, Cla
         auto& screen = *made;
         openmoo2::test::KeyWalk walk(std::move(made), classic);
         click(screen, 177, 108);
+        walk.point({300, 200});  // taken with the mouse and carried a way
         REQUIRE(screen.carrying());
         walk.press({ui::Key::escape});
         CHECK(walk.stack.finished() == classic);

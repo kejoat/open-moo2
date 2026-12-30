@@ -29,6 +29,8 @@ inline constexpr int kReplayViewAll = -1;
 [[nodiscard]] std::optional<ReplayButton> replay_key(const ui::InputEvent& event, bool game_over) noexcept;
 // The speed the key "-" leads to, one step slower and never round (#2566); nullopt = another key.
 [[nodiscard]] std::optional<int> replay_slower(const ui::InputEvent& event, int speed) noexcept;
+// The name of the player's key that leaves the replay, or changes the view after the end; empty = none does.
+[[nodiscard]] std::string replay_leaving_key(const KeyBindings& keys, Language language);
 
 // The replay screen over the running game, or a box that says why the game cannot be watched.
 [[nodiscard]] ui::Transition open_replay(Session& session);

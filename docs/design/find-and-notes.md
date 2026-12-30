@@ -41,7 +41,8 @@ One note per star and empire: a sign (attack, defend, settle, avoid, note) and a
   at the lower right of the star. The letters are pixels of our own, with black between them and the frame (#1893). With the pointer on the star or the plate the words are shown.
 - **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
   NEW NOTE or N chooses a star by name (the find window with stars only). Up / Down / Page Up / Page Down / Home / End move the
-  mark, which is always on a note that is seen: Del never removes another one (#1346). B or the player's own key closes the list.
+  mark, which is always on a note that is seen: Del never removes another one (#1346). B or the player's own key closes the list, but E and N keep their
+  meaning there (#2560).
 - A note may stand at any star, also one without a known name (the list then says "Unknown star"): it is the player's own
   writing and tells nothing he did not write.
 - With several humans at one computer every empire has its own notes; nothing is shown while nobody has sat down.

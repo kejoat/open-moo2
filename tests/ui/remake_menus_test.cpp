@@ -841,6 +841,11 @@ TEST_CASE("game menu and options screen: Shift + Enter explains the lit button a
         REQUIRE(calls.size() == 2);
         CHECK(calls.back() == (menu ? "ACCESSIBILITY" : "GRAPHICS"));
         calls.clear();
+        walk.point({5, 5});  // the mouse puts the light out: nothing is explained or pressed
+        CHECK_FALSE(walk.stack.top()->lit_point());
+        walk.explain();
+        walk.press({Key::enter});
+        CHECK(calls.empty());
     }
 }
 
