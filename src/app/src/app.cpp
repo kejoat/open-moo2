@@ -4289,6 +4289,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     if (session.program_is_remake()) {
         screen->set_income_in_column();  // Classic keeps the original's line
         screen->set_own_pages(own_info_pages(session, *turn));
+        screen->set_book([&session] { return session.comforts.encyclopedia; });
     }
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
