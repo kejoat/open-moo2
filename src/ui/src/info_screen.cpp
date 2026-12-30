@@ -546,6 +546,21 @@ void InfoScreen::set_own_pages(std::shared_ptr<const OwnPages> own) {
     state_.looked_turn.reset();
 }
 
+// Another switch since the last look: the menu with or without the two lists that the encyclopedia holds, too. A page
+// that is not in it any more gives way to the one of its place.
+void InfoScreen::look_at_book() {
+    if (!state_.own || !book_ || book_() == state_.own->book) {
+        return;
+    }
+    auto own = std::make_shared<OwnPages>(*state_.own);
+    own->book = !own->book;
+    state_.own = std::move(own);
+    OPENMOO2_LOG_DEBUG("ui", "info screen: the encyclopedia is {} now", state_.own->book ? "on" : "off");
+    if (const InfoPage page = page_in_menu(menu_of(state_), state_.page); page != state_.page) {
+        turn_to(page);
+    }
+}
+
 // The curves show another turn; at the last one they show now again.
 void InfoScreen::look_at_turn(std::int32_t steps) {
     if (!state_.own || state_.own->turns.size() < 2) {
@@ -869,6 +884,7 @@ void InfoScreen::hover(render::Point at) {
 
 // Escape and RETURN leave; wheel, pointer and clicks act on the page.
 Transition InfoScreen::handle(const InputEvent& event) {
+    look_at_book();
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         return leave();
     }
@@ -941,6 +957,7 @@ Transition InfoScreen::tick() {
 
 // Draws the screen.
 void InfoScreen::draw(Surface& surface) {
+    look_at_book();
     draw_info(surface, *art_, view_, state_);
     apply_list_pulse(surface, pulse_);
 }

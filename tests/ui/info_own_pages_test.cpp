@@ -296,3 +296,32 @@ TEST_CASE("own pages: their buttons are the painted ones with letters of the pai
     art->page_buttons[2][1] = nullptr;
     CHECK_FALSE(ui::info::own_menu_button(*art, InfoPage::game_wars, palette)[1]);
 }
+
+TEST_CASE("information screen: the encyclopedia is switched off and on over the open screen (#2487)", "[ui][info]") {
+    bool on = true;
+    const auto screen = screen_on(1, pages(5));
+    screen->set_book([&on] { return on; });
+    const auto look = [&screen] { screen->handle(at(ui::InputEvent::Type::mouse_move, 300, 5)); };
+    const auto turn = [&screen](std::size_t place) {
+        screen->handle(click(100, kPlaceY.at(place)));
+        return screen->state().page;
+    };
+    REQUIRE(screen->state().page == InfoPage::over_time);  // the lists are in the encyclopedia
+    CHECK(turn(4) == InfoPage::game_wars);
+    on = false;
+    look();
+    CHECK(screen->state().page == InfoPage::game_wars);  // the open page stays, it is in both menus
+    CHECK(turn(4) == InfoPage::reference);
+    CHECK(turn(1) == InfoPage::technology);
+    on = true;
+    look();
+    CHECK(screen->state().page == InfoPage::over_time);  // the list is gone from the menu: the page of its place
+    CHECK(turn(4) == InfoPage::game_wars);
+    CHECK(turn(4) == InfoPage::game_wars);
+    // Classic has neither, whatever the switch says.
+    const auto classic = screen_on(1, nullptr);
+    classic->set_book([&on] { return on; });
+    on = false;
+    classic->handle(at(ui::InputEvent::Type::mouse_move, 300, 5));
+    CHECK(classic->state().page == InfoPage::technology);
+}

@@ -14,11 +14,13 @@
 
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/player_copy.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "running_game.hpp"
 #include "two_tables.hpp"
 
@@ -212,6 +214,7 @@ TEST_CASE("empire records: a game with other rules than today's recommended ones
     const auto shown = [&](const std::vector<std::string>& options, Language language) {
         g->sidecar->options = options;
         g->language = language;
+        g->assets.reset();  // else the pages speak the language of the data
         const auto pages = app::own_info_pages(*g, two_tables::state_of(*g->save));
         REQUIRE(pages);
         const auto line =
@@ -251,4 +254,71 @@ TEST_CASE("empire records: an opponent has the name of the other pages, in the l
     REQUIRE(shown);
     REQUIRE(shown->wars.size() == 1);
     CHECK(shown->wars[0].name == race);
+}
+
+TEST_CASE("empire records: This Game speaks the language of the game data, not that of the program (#2487)",
+          "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-language");
+    REQUIRE(g->assets);
+    REQUIRE(g->assets->language() == 0);  // English data
+    g->language = Language::german;
+    const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
+    REQUIRE(shown);
+    CHECK(shown->game.front().label == "Turn");
+    CHECK(shown->counts.front().label == "Colonies founded");
+    const auto rules = std::ranges::find(shown->game, "Rules", &ui::OwnFact::label);
+    REQUIRE(rules != shown->game.end());
+    CHECK(rules->value == "Recommended");
+}
+
+// The real screen over the player's data, English and German, with the program set to the other language.
+TEST_CASE(
+    "information screen: one language and a menu that follows the encyclopedia's switch (#2487, needs MOO2_LBX_DIR)",
+    "[app][record][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto g = two_tables::program(content::from_utf8(data), two_tables::game_of(2));
+    g->viewer = 0;
+    const bool german = g->assets->language() == 1;
+    sim::EmpireRecords some;
+    some[0].since = 0;
+    some[0].wars = {{.foe = sim::kFoeInvaders, .won = 2}, {.foe = sim::kFoeUnknown, .lost = 1}};
+    g->records = std::make_shared<const sim::EmpireRecords>(some);
+    for (const Language program :
+         {german ? Language::english : Language::german, german ? Language::german : Language::english}) {
+        CAPTURE(german, program == Language::german);
+        g->language = program;
+        g->comforts.encyclopedia = true;
+        auto opened = app::open_info_screen(*g, static_cast<int>(ui::InfoPage::game_wars));
+        INFO((opened ? std::string{} : opened.error()));
+        REQUIRE(opened);
+        const auto& screen = dynamic_cast<const ui::InfoScreen&>(**opened);
+        const auto own = screen.state().own;
+        REQUIRE(own);
+        CHECK(own->game.front().label == (german ? "Spielzug" : "Turn"));
+        CHECK(own->game.back().label == (german ? "Gespeichert" : "Last saved"));
+        CHECK(own->counts.back().label == (german ? "Schiffe verschrottet" : "Ships scrapped"));
+        REQUIRE(own->wars.size() == 2);
+        CHECK(own->wars[0].name == (german ? "Invasoren" : "Invaders"));
+        CHECK(own->wars[1].name == (german ? "Sonstige" : "Others"));
+        // The settings over the open screen: the menu follows with the next move of the pointer, both ways.
+        ui::InputEvent move;
+        move.type = ui::InputEvent::Type::mouse_move;
+        move.pos = {400, 300};
+        ui::InputEvent click = move;
+        click.type = ui::InputEvent::Type::mouse_down;
+        click.button = ui::MouseButton::left;
+        click.pos = {100, 90};  // the second button
+        (void)(*opened)->handle(click);
+        CHECK(screen.state().page == ui::InfoPage::over_time);
+        g->comforts.encyclopedia = false;
+        (void)(*opened)->handle(move);
+        (void)(*opened)->handle(click);
+        CHECK(screen.state().page == ui::InfoPage::technology);
+        g->comforts.encyclopedia = true;
+        (void)(*opened)->handle(move);
+        CHECK(screen.state().page == ui::InfoPage::over_time);
+    }
 }

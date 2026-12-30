@@ -251,6 +251,8 @@ public:
     void set_income_in_column() noexcept { state_.income_in_column = true; }
     // Remake: the two own pages come into the menu, and the page the screen opens on is looked up in it again.
     void set_own_pages(std::shared_ptr<const OwnPages> own);
+    // Whether the encyclopedia is on now: the settings can open over this screen, so it is asked at every look (#2487).
+    void set_book(std::function<bool()> on) { book_ = std::move(on); }
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
@@ -279,6 +281,7 @@ private:
     void scroll(bool up);
     Transition leave();
     void turn_to(InfoPage page);
+    void look_at_book();
     void look_at_turn(std::int32_t steps);  // from the turn that is shown, or from now
     void turn_race_page(int step);
     void light(int empire);
@@ -289,6 +292,7 @@ private:
     InfoState state_{};
     ColonyHandler colony_handler_{};
     Keep keep_{};
+    std::function<bool()> book_{};
     int pulse_ = 0;
     PassClock pulse_clock_{
         PassClock::kHalfTimerPasses};  // the colour of the chosen entry: a step every two timer ticks

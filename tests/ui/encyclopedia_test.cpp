@@ -980,6 +980,52 @@ TEST_CASE("encyclopedia: only what you have, by mouse and by keys, whatever is h
     }
 }
 
+TEST_CASE("encyclopedia: Down begins with the first entry when the open page is not in the list (#2487)",
+          "[ui][book][mark]") {
+    using State = ui::BookState;
+    using Part = ui::EncyclopediaScreen::BookPart;
+    auto made = std::make_shared<ui::Book>();
+    for (const State state : {State::reachable, State::have, State::have, State::have}) {
+        ui::BookPage page;
+        page.name = page.key = "Tech " + std::to_string(made->pages.size());
+        page.state = state;
+        made->pages.push_back(page);
+    }
+    for (const bool by_mouse : {false, true}) {
+        CAPTURE(by_mouse);
+        ui::EncyclopediaScreen s(plain_art(), made, Language::english, 0);
+        if (by_mouse) {
+            REQUIRE(s.mine_rect());
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_down;
+            e.button = ui::MouseButton::left;
+            e.pos = {s.mine_rect()->x + 20, s.mine_rect()->y + 4};
+            s.handle(e);
+        } else {
+            while (s.part() != Part::mine) {
+                s.handle(key(ui::Key::tab));
+            }
+            s.handle(key(ui::Key::enter));
+        }
+        REQUIRE(s.only_mine());
+        REQUIRE(s.page() == 0);  // it stays open and is not in the list
+        s.handle(key(ui::Key::down));
+        CHECK(s.page() == 1);
+        s.handle(key(ui::Key::down));
+        CHECK(s.page() == 2);
+        s.handle(key(ui::Key::up));
+        s.handle(key(ui::Key::up));
+        CHECK(s.page() == 1);
+    }
+    // An open page that is in the list: Down goes on from it, as ever.
+    ui::EncyclopediaScreen s(plain_art(), made, Language::english, 1);
+    s.handle(key(ui::Key::down));
+    CHECK(s.page() == 2);
+    ui::EncyclopediaScreen first(plain_art(), made, Language::english, 0);
+    first.handle(key(ui::Key::down));
+    CHECK(first.page() == 1);
+}
+
 TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
     BookHide hide = BookHide::future;
     ui::TechTreeScreen tree(nullptr, eight_lines(3), Language::english, {});

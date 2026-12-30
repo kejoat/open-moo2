@@ -48,11 +48,12 @@ Measured on 2026-12-29 in a real long game that the program played on: 300 turns
 
 ## On the screen
 
-- **Menu** (`ui::info_menu`, the only list of what it has): five places. The second and the fifth have the new pages: the technologies and the reference are in the encyclopedia ([`encyclopedia.md`](encyclopedia.md), #2415). While the encyclopedia is switched off, both places hold the old page as well, and a click on the lit place turns to its other page.
+- **Menu** (`ui::info_menu`, the only list of what it has): five places. The second and the fifth have the new pages: the technologies and the reference are in the encyclopedia ([`encyclopedia.md`](encyclopedia.md), #2415). While the encyclopedia is switched off, both places hold the old page as well, and a click on the lit place turns to its other page. The switch counts at once, also when the settings lie over the open screen (`InfoScreen::set_book`, #2487).
 - **A save keeps only the pages of the original** (`kept_page`), so every program finds a page it knows. A kept page that is not in the menu opens the page of the same place (`page_in_menu`), also with `--info N` (5 and 6 are the new ones).
 - **The two buttons**, Growth and This Game, are the painted ones of their places without the word. The new words are put together at run time from letters of the five painted ones (`own_menu_button`), so they look like them, and no picture of the game is in the repository. "Over Time" was not possible: no painted word has a large O.
 - **Curves:** one colour, one curve in each plate, so nothing hangs on telling colours apart. The scale begins at 0, or below when a value was. Three plates in a row where the window has room, else two.
 - **A turn looked at:** the pointer on a curve, or the keys on the line below the plates: left and right a turn, Page Up and Page Down ten, Home the first, End now. All six plates show that turn.
+- **Language:** that of the game data, as the whole screen, also when the program speaks another one (#2487).
 - The numbers are those of this moment: orders given since the last turn end count already.
 
 ## Tests
