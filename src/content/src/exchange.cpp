@@ -299,8 +299,8 @@ bool wanted(const Places& at, const Manifest& list, const std::string& name) {
 }
 
 bool all_right(const Places& at, const Manifest& list) {
-    return std::ranges::all_of(
-        list.files, [&](const ManifestFile& f) { return file_is(at.data / f.name, f.size, f.sha256); });
+    return std::ranges::all_of(list.files,
+                               [&](const ManifestFile& f) { return file_is(at.data / f.name, f.size, f.sha256); });
 }
 
 // Files that were put aside while no exchange is going on: the ended one could not remove them (#1530), or an older
