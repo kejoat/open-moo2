@@ -163,7 +163,8 @@ Places TextsScreen::places() const {
     const std::int32_t words = (inner - kBar) * (canvas.w >= kConsoleMiddle ? 38 : 34) / 100;
     const std::int32_t place = inner - kBar - 2 * words;
     out.columns = {out.list.x + 5, out.list.x + place, out.list.x + place + words};
-    out.widths = {place - 5 - kGap, words - kGap, words - kGap};
+    // With one language its texts have the room of both.
+    out.widths = {place - 5 - kGap, (table().other.empty() ? 2 * words : words) - kGap, words - kGap};
     return out;
 }
 
