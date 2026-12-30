@@ -106,7 +106,8 @@ screens use `KENTEXT` for numbers below 80 and `KENTEXT1` for the rest (number m
 - `MSGENG` (384 records of 1063 bytes) and `ENGMSG` (20 records, an older shorter copy): record = 63-byte
   identifier (an upper case code name, 375 of 384 records have text) + 1000-byte text. The tool shows 375 non-empty
   names.
-- `HELP`: entry 0 holds 707 help records of 1403 bytes (layout in "Help records" below). Entries 1 to 16 are
+- `HELP`: entry 0 holds 707 help records of 1403 bytes (layout in "Help records" below; 704 in the other languages of the
+  German 1.31 edition: without 441, 705 and 706, the Italian one also without 687 and with one more at 603, #2504). Entries 1 to 16 are
   category lists: records of 84 bytes = 80-byte title + `u32` index of the help record (ascending lists; together they
   name records 1 to 240, the tech list). The help is shown through a "help field" per screen element (the EXE has
   one routine per screen that registers the fields).

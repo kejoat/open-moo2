@@ -21,10 +21,16 @@ texts, English with all others, unless the player has chosen one.
 A language that lacks a file every game needs is not offered (`languages_to_choose`). Chosen all the same, or found by rule 2, the program names the missing file and does not
 go on in another language. Files of a language that is not played do not matter.
 
-**Older texts of the other languages (#2504).** Only the language an edition was made for has the whole table of 397 H strings. The tables of its other languages end at
-390 (all four in the German edition of 1.31) or at 393. The map asks for string 392 and the facts of a planet for 393 to 396, so until 30 December 2026 no map opened in
-English, French, Spanish or Italian with the German edition. `ui::Assets` fills an older table up with our own words (`src/ui/src/late_words.cpp`), in Classic too. A shorter
-table than any edition has is damaged and still named as a fault. **A new use of a string from 390 on needs its words there.**
+**Older texts of the other languages (#2504).** Only the language an edition was made for has the whole tables. In the German edition of 1.31 the other four are older; in the
+other editions only their H strings are. `ui::Assets` brings both to the state of the whole ones when it reads them (`src/ui/src/late_words.cpp`), in Classic too:
+
+| Table | Whole | Older | What was wrong until 30 December 2026 |
+|---|---|---|---|
+| H strings | 397 | 390 or 393 | the map asks for 392: no map opened with the German edition in English, French, Spanish or Italian. The setting "ship initiative" (391) and the facts of a planet (393 to 396) had no words |
+| help pages | 707 | 704 | page 441 (ship initiative) is missing, so from there on a right click showed the page of the next field. The Italian help has one page too many at 603 and lacks 687 |
+
+The missing words are our own, one set for each language. String 390 stays blank, as in most whole tables. All other tables and message archives count alike in every language and edition.
+An H table shorter than any edition's is damaged and still named as a fault. What an edition older than 1.31 lacks in its own language is another matter and was not looked at here.
 
 ## Where the player meets it
 
