@@ -3439,12 +3439,17 @@
 						"see": "Das falsche Schiff wird zurückgerufen; Knöpfe reagieren neben ihrem Bild; ein Schiff bricht ungefragt auf",
 						"when": "In der Planetenliste, beim Schicken und Zurückrufen",
 						"want": "Knopf und Bild passen zusammen",
-						"note": "Ist das letzte Kolonieschiff unterwegs, schickt der nächste Klick ungefragt ein Außenpostenschiff, auch bei uns. Das Zurückrufen reagiert im Remake genau dort, wo das Bild ist"
+						"note": "Ist im Original das letzte Kolonieschiff unterwegs, schickt der nächste Klick ungefragt ein Außenpostenschiff. Ein Schalter behebt das; er ist in beiden Modi an. Das Zurückrufen reagiert im Remake genau dort, wo das Bild ist"
 					},
 					"kind": "remake",
 					"source": "orion2re",
-					"state": "part",
-					"note": "When the last colony ship has left, the next click sends an outpost ship unasked, here too. In the Remake, recall answers exactly where its picture is"
+					"state": "menu",
+					"note": "In the original, when the last colony ship has left, the next click sends an outpost ship unasked. A switch repairs that; it is on in both modes. In the Remake, recall answers exactly where its picture is",
+					"issue": 896,
+					"done": "menu",
+					"fixes": [
+						"fix.ui.planets_send_choice"
+					]
 				},
 				{
 					"n": 209,
@@ -3662,7 +3667,7 @@
 					"when": "Other home stars not yet seen by the player",
 					"want": "Starts",
 					"de": {
-						"see": "Ein neues Spiel mit einer Mod, die die Karte ändert, beendet sich",
+						"see": "Ein neues Spiel mit einem Mod, der die Karte ändert, beendet sich",
 						"when": "Die Heimatsterne der anderen hat der Spieler noch nicht gesehen",
 						"want": "Es startet",
 						"note": "Mods ändern nur Zahlen der Regeln; die Galaxie wird beim Erzeugen geprüft"
@@ -3701,7 +3706,9 @@
 				"gain": "Ein falscher Klick kostet nichts"
 			},
 			"kind": "comfort",
-			"state": "partly"
+			"state": "have",
+			"issue": 302,
+			"done": "have"
 		},
 		{
 			"n": 2,
@@ -3968,7 +3975,9 @@
 				"gain": "Start ohne Maus"
 			},
 			"kind": "comfort",
-			"state": "open"
+			"state": "have",
+			"issue": 1420,
+			"done": "have"
 		},
 		{
 			"n": 25,
@@ -4003,7 +4012,7 @@
 				"gain": "Schneller Start"
 			},
 			"kind": "comfort",
-			"state": "partly"
+			"state": "have"
 		},
 		{
 			"n": 28,
@@ -4014,7 +4023,8 @@
 				"gain": "Eine Galaxie weitergeben, einen Fehler wiederholen"
 			},
 			"kind": "comfort",
-			"state": "open"
+			"state": "partly",
+			"checked": "2026-12-30"
 		},
 		{
 			"n": 29,
