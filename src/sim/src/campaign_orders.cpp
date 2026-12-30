@@ -15,6 +15,7 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/leaders.hpp"
 #include "ship_design_internal.hpp"
 #include "turn_campaign.hpp"
 #include "turn_leaders.hpp"
@@ -436,6 +437,13 @@ private:
         free_leader(o.number);
         const std::int64_t most = std::max(r_.leaders.max_experience, 0);
         g_.leaders.w16(o.number, kLeaderExperience, std::clamp<std::int64_t>(o.amount, 0, most));
+        if (o.skills != std::array<std::uint32_t, 2>{}) {  // else those the new game has drawn for him
+            constexpr int kGeneral = 0x26, kSpecial = 0x2A, kValue = 0x32;
+            const std::array<std::uint32_t, 2> known = leader_skill_bits(r_.leaders);
+            g_.leaders.w32(o.number, kGeneral, o.skills[0] & known[0]);
+            g_.leaders.w32(o.number, kSpecial, o.skills[1] & known[1]);
+            g_.leaders.w16(o.number, kValue, leader_hire_value(g_.leaders, o.number, r_.leaders, r_.research));
+        }
         return give_leader(o);
     }
 
@@ -808,6 +816,9 @@ std::string campaign_order_text(const CampaignOrder& order) {
     put("index", order.index);
     put("number", order.number);
     out += std::format(" amount={}", order.amount);
+    if (order.skills != std::array<std::uint32_t, 2>{}) {
+        out += std::format(" skills={}/{}", order.skills[0], order.skills[1]);
+    }
     if (order.kind == CampaignOrderKind::set_treaty) {
         out += std::format(" treaty={}", kTreaties[static_cast<std::size_t>(order.treaty) % kTreaties.size()]);
     }

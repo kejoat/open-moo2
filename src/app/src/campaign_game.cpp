@@ -1588,6 +1588,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
         out->along = campaign::bring_along(*state, *new_game_rules(session), out->mission, out->state, out->run.bag,
                                            bring, out->run.level, brought);
     }
+    campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
     campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());

@@ -4,6 +4,7 @@
 // The bag of a run (#2488, docs/design/campaign.md section 6; Remake only): what the player has at the end of a map and
 // can take into a later one. Every map that ends fills it, the next map says what it takes (Bring), and what is left
 // behind stays in it. A second try at a map begins with the same bag. Numbers only; ships are not in it yet.
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -21,6 +22,8 @@ namespace openmoo2::campaign {
 struct BagLeader {
     int number = 0;      // of his record
     int experience = 0;  // his level follows from it
+    // General and special skills of the two whom every new game gives others (sim::kLeadersWithDrawnSkills); else none.
+    std::array<std::uint32_t, 2> skills{};
     friend bool operator==(const BagLeader&, const BagLeader&) = default;
 };
 // The completions of a field that never ends.
@@ -49,8 +52,11 @@ struct Bag {
                               sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
                               sim::MissionStep& step);
 
-// The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who has served again
-// counts as he is now; one who has died is gone.
+// Once a map has begun: while a leader waits in the bag the campaign notes who is let go (sim::watch_service).
+void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along);
+
+// The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
+// keeps the higher experience of the two; one who has died, or served and was let go, is gone.
 [[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire);
 
 // ---- lines of the save ----
