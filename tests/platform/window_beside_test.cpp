@@ -193,6 +193,28 @@ TEST_CASE("side loop: input, size and full screen reach the loop beside the wind
     CHECK(found.right == std::vector<bool>(7, true));
 }
 
+// The loop asks for the size of the pointer in every round and changes its picture now and then (#2425, #2408).
+TEST_CASE("side loop: the pointer's size and picture work beside the window", "[platform][side_loop]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
+    const std::int32_t before = window.system_pointer_side();
+    std::vector<std::int32_t> sides;
+    Found found;
+    window.run_beside([&] {
+        sides.push_back(window.system_pointer_side());
+        window.set_pointer_picture(picture_of(200, {48, 48}), {0, 0});
+        window.present(picture_of(10), kPlain);
+        found.shades.push_back(next_shade(window));
+        sides.push_back(window.system_pointer_side());
+        window.set_pointer_picture({}, {0, 0});
+        window.present(picture_of(20), kPlain);
+        found.shades.push_back(next_shade(window));
+    });
+    CHECK(before >= 16);
+    CHECK(sides == std::vector<std::int32_t>{before, before});
+    CHECK(found.shades == std::vector<int>{10, 20});
+}
+
 TEST_CASE("side loop: a lost driver and errors beside the window", "[platform][side_loop]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = kSize, .vsync = false, .unseen = true});
