@@ -42,7 +42,7 @@ Expected<std::size_t, SoundProblem> SoundDecoder::next(std::vector<float>& out) 
     }
     if (frames_ > std::uint64_t{detail::longest_seconds(music_)} * shape_.rate) {
         out.resize(before);
-        return std::move(*detail::wrong_length(*file_, frames_, shape_.rate, music_));
+        return std::move(*detail::wrong_length(*file_, frames_, shape_.rate, music_, false));
     }
     return got;
 }

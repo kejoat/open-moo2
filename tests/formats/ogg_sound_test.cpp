@@ -43,6 +43,7 @@ struct Decoded {
     formats::SoundShape shape{};
     std::vector<float> samples{};
     std::optional<SoundFault> fault{};
+    std::string en{}, de{};  // its sentence
 };
 
 // Everything out of a file; the fault of its head or of the way through it.
@@ -53,6 +54,8 @@ Decoded decoded(const Bytes& bytes, bool music = false) {
         CHECK_FALSE(p.en.empty());
         CHECK_FALSE(p.de.empty());
         out.fault = p.fault;
+        out.en = p.en;
+        out.de = p.de;
     };
     const auto shape = formats::read_sound_shape(*file, music);
     if (!shape) {
@@ -339,6 +342,9 @@ TEST_CASE("own sounds: an OGG file that goes on for longer than a sound may is s
     const Bytes file = test::ogg_of(pages);
     const Decoded got = decoded(file);
     CHECK(got.fault == SoundFault::too_long);
+    // Only its end would tell how long it is, so the sentence names no length (#2475).
+    CHECK(got.en == "the sound is longer than 15 seconds, more is not allowed here");
+    CHECK(got.de == "der Ton ist länger als 15 Sekunden, mehr ist hier nicht erlaubt");
     CHECK(got.samples.size() <= std::size_t{15} * 8000);
     CHECK_FALSE(decoded(file, true).fault);
     CHECK(decoded(seed("kind1-mono"), true).fault == SoundFault::too_short);
