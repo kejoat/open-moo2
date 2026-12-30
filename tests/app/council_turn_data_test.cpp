@@ -128,6 +128,8 @@ bool to_council(Game& g, const std::vector<render::Point>& clicks) {
     return battle;
 }
 
+int closed_before_the_turn_was_through = 0;
+
 // Goes through the meeting with a vote for `row`; refuses a ruling. Returns what the screen showed at the count.
 ui::CouncilState vote(Game& g, int row) {
     std::optional<ui::CouncilState> seen;
@@ -141,6 +143,11 @@ ui::CouncilState vote(Game& g, int row) {
         } else {
             g.click({320, 300});
         }
+    }
+    if (g.shown() == "turn-battles") {
+        // Until the turn is through nothing is painted: what the meeting has left is no picture (#2472).
+        CHECK(g.stack.top()->shows_nothing() == g.session.program_is_remake());
+        ++closed_before_the_turn_was_through;
     }
     REQUIRE(seen);
     REQUIRE(g.shown() != "council");
@@ -180,6 +187,7 @@ TEST_CASE("council in the turn: after the player's battles the screen shows the 
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
     bool battle = false;
+    closed_before_the_turn_was_through = 0;
     for (const Case& c : read_cases(content::from_utf8(file))) {
         for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
             INFO(content::to_utf8(c.save) << (mode == save::SidecarMode::classic ? " Classic" : " Remake"));
@@ -251,4 +259,5 @@ TEST_CASE("council in the turn: after the player's battles the screen shows the 
         }
     }
     CHECK(battle);
+    CHECK(closed_before_the_turn_was_through > 0);
 }

@@ -4,6 +4,7 @@
 // of them for some seconds, and flash_check.hpp looks at every picture. The check itself is tested with made-up flashes
 // first. Data-gated part: MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save, OPENMOO2_TACTICAL_BATTLES
 // the folder of recorded battles.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +18,7 @@
 
 #include "../flash_check.hpp"
 #include "../test_tmp.hpp"
+#include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -25,6 +27,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/news_screen.hpp"
+#include "seat_table.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -183,6 +186,84 @@ TEST_CASE("flashes: none on the screens that move (needs MOO2_LBX_DIR)", "[app][
     ui::InvaderRoomScreen invaders(*room);
     judge("invaders", watch(invaders, 20 * kTicks), 20 * kTicks);
     fs::remove_all(root);
+}
+
+namespace {
+
+// What stands in for the map while a turn runs, after every tick of it.
+struct Between {
+    int ticks = 0;
+    int keeps_picture = 0;  // the window goes on with the picture before
+    int black = 0;
+};
+
+// Presses TURN and looks at each tick until something else is open for good.
+template <typename Program>
+Between turn_seen(Program& program, render::Point turn) {
+    ui::InputEvent e;
+    e.pos = turn;
+    e.button = ui::MouseButton::left;
+    for (const auto type :
+         {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+        e.type = type;
+        program.stack.handle(e);
+    }
+    Between out;
+    for (int n = 0; n < 200; ++n) {
+        if (program.stack.top()->name() == "turn-battles") {
+            ++out.ticks;
+            out.keeps_picture += program.stack.top()->shows_nothing() ? 1 : 0;
+            ui::Surface surface;
+            surface.fill(7);
+            program.stack.draw(surface);
+            out.black += std::ranges::all_of(surface.pixels().pixels(), [](std::uint8_t c) { return c == 0; }) ? 1 : 0;
+        }
+        program.stack.tick();
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("flashes: only the Remake with one player keeps the picture while a turn has none (needs MOO2_LBX_DIR)",
+          "[app][flash][data]") {
+    const std::string save = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    const seat_test::Given given;
+    if (save.empty()) {
+        SKIP("OPENMOO2_SPEECH_SAVE is not set");
+    }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool remake = mode == save::SidecarMode::modern;
+        CAPTURE(remake);
+        const auto g = test::open(content::from_utf8(save), given.dir, mode, given.rules, given.folder / "saves");
+        for (int n = 0; n < 60; ++n) {
+            g->stack.tick();
+        }
+        const Between seen = turn_seen(*g, seat_test::kTurn);
+        CHECK(seen.ticks > 0);
+        CHECK(seen.black > 0);  // drawn it would be black, in both
+        CHECK((seen.keeps_picture > 0) == remake);
+    }
+    // Several people at one computer: the picture before may be the map of another one.
+    const auto t = given.open(content::from_utf8(given.save));  // this turn has battles
+    t->sit(1);
+    t->end_turn();
+    t->sit(0);
+    for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::escape;
+        t->stack.handle(e);
+        for (int k = 0; k < seat_test::kScreenTicks; ++k) {
+            t->stack.tick();
+        }
+    }
+    REQUIRE(t->shown() == "galaxy-map");
+    const Between seen = turn_seen(*t, seat_test::kTurn);
+    CHECK(seen.ticks > 0);
+    CHECK(seen.black > 0);
+    CHECK(seen.keeps_picture == 0);
+    fs::remove_all(given.folder);
 }
 
 // By hand, with MOO2_LBX_DIR: the films of the start are the original's own, so they are only measured.
