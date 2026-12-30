@@ -54,9 +54,6 @@ constexpr std::size_t kEStringGovernment = 636;  // + government
 // Places of the buttons.
 constexpr std::array<render::Point, sim::kInfoPages> kPageButtonAt{
     {{21, 50}, {21, 77}, {21, 102}, {21, 128}, {21, 154}}};
-constexpr std::array<std::int32_t, sim::kHistoryGraphs> kGraphButtonX{233, 323, 404, 457};
-constexpr std::int32_t kGraphButtonY = 427;
-constexpr render::Point kMoreAt{385, 427};
 constexpr std::int32_t kPageWordsGap = 10;  // "page 1 of 4" left of it ...
 constexpr std::size_t kFullPages = 8;       // ... with more empires than the original has
 // Names of the places for the mark: those of a page, and those of the traits on one page of the race statistics.
@@ -489,8 +486,7 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     switch (state.page) {
         case InfoPage::history:
             for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-                info::draw(surface, art.graph_buttons[g][state.graphs[g] ? 1 : 0],
-                           {kGraphButtonX[g], kGraphButtonY + places.down()});
+                info::draw(surface, art.graph_buttons[g][state.graphs[g] ? 1 : 0], graph_button_at(places, g));
             }
             info::draw_history_page(surface, art, view, state);
             break;
@@ -499,7 +495,7 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
             break;
         case InfoPage::races:
             if (const std::size_t pages = info::race_pages(view, places); pages > 1) {
-                const render::Point at{kMoreAt.x + places.middle(), kMoreAt.y + places.down()};
+                const render::Point at = more_button_at(places);
                 info::draw(surface, art.more_button[0], at);
                 if (view.stat_empires.size() > kFullPages) {
                     const render::TextStyle plain = info::style(2, info::kNormal);
@@ -558,13 +554,15 @@ bool InfoScreen::codex_at(render::Point at) const noexcept {
 
 void InfoScreen::make_frame() {
     InfoPlaces& places = state_.places;
-    places.codex = codex_.open && state_.own && state_.own->book && codex_fits({places.width, places.height});
+    places.codex = codex_.open && state_.own && state_.own->book;
     state_.wide_background = nullptr;
-    if (places.original_size() || !art_->background) {
-        return;
+    if (!art_->background || (places.original_size() && !places.codex)) {
+        return;  // the original's own picture
     }
     render::Sprite frame =
-        make_wide_info_background(*art_->background, {places.width, places.height}, InfoFrame::information);
+        places.original_size()
+            ? *art_->background
+            : make_wide_info_background(*art_->background, {places.width, places.height}, InfoFrame::information);
     if (places.codex && art_->palette) {
         frame = with_codex(frame, places, *art_->palette);
     }
@@ -659,14 +657,13 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            out.push_back(held_button(art_->graph_buttons[g][state_.graphs[g] ? 0 : 1],
-                                      {kGraphButtonX[g], kGraphButtonY + state_.places.down()}));
+            out.push_back(
+                held_button(art_->graph_buttons[g][state_.graphs[g] ? 0 : 1], graph_button_at(state_.places, g)));
         }
     } else if (state_.page == InfoPage::technology) {
         add_technology_buttons(art_->technology, state_.technology, out);
     } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
-        out.push_back(
-            held_button(art_->more_button[1], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()}));
+        out.push_back(held_button(art_->more_button[1], more_button_at(state_.places)));
     }
     out.push_back(held_everywhere());  // the lines of the pages count where the button is let go
     return out;
@@ -700,12 +697,12 @@ ClickSound InfoScreen::click_sound(render::Point at) const {
     bool button = codex_at(at) || kInfoReturn.contains({at.x - state_.places.extra(), at.y - down});
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            button = button || on(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + down});
+            button = button || on(art_->graph_buttons[g][0], graph_button_at(state_.places, g));
         }
     } else if (state_.page == InfoPage::technology) {
         button = button || technology_button_at(art_->technology, state_.technology, at);
     } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
-        button = button || on(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y + down});
+        button = button || on(art_->more_button[0], more_button_at(state_.places));
     }
     return button ? ClickSound::button : ClickSound::none;
 }
@@ -725,7 +722,7 @@ Transition InfoScreen::click(render::Point at) {
     }
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            if (hits(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + state_.places.down()})) {
+            if (hits(art_->graph_buttons[g][0], graph_button_at(state_.places, g))) {
                 OPENMOO2_LOG_DEBUG("ui", "info screen: graph {} {}", g, state_.graphs[g] ? "off" : "on");
                 state_.graphs[g] = !state_.graphs[g];
                 if (keep_.graphs) {
@@ -739,7 +736,7 @@ Transition InfoScreen::click(render::Point at) {
     } else if (state_.page == InfoPage::technology) {
         click_technology_lists(art_->technology, state_.technology, at);
     } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1 &&
-               hits(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y + state_.places.down()})) {
+               hits(art_->more_button[0], more_button_at(state_.places))) {
         turn_race_page(1);
     } else if (state_.page == InfoPage::summary) {
         const int message = info::message_at(*art_, state_, at);
@@ -811,7 +808,6 @@ MarkFields InfoScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::green;
     const std::int32_t down = state_.places.down();
-    const std::int32_t middle = state_.places.middle();
     out.begin_area();
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         if (p == info_place(state_.page)) {
@@ -828,12 +824,12 @@ MarkFields InfoScreen::mark_fields() const {
     out.begin_area();
     if (state_.page == InfoPage::history) {
         for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
-            out.add_button(info::field_of(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + down}));
+            out.add_button(info::field_of(art_->graph_buttons[g][0], graph_button_at(state_.places, g)));
         }
     } else if (state_.page == InfoPage::technology) {
         add_technology_tabs(art_->technology, state_.technology, out);
     } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
-        const render::Rect more = info::field_of(art_->more_button[0], {kMoreAt.x + middle, kMoreAt.y + down});
+        const render::Rect more = info::field_of(art_->more_button[0], more_button_at(state_.places));
         if (more.w > 0) {
             out.add_step(more);
         }

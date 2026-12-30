@@ -498,10 +498,6 @@ render::Rect LongBar::field(BarButton button) const noexcept {
     return {left(k) + 2, 435, right(k) - left(k) - 12, 37};
 }
 
-PixelImage codex_letters() {
-    return written(make_glyphs(), {"CODEX", 0, 100, {0, 9, 19, 28, 36}});
-}
-
 render::Sprite with_whole_z(render::Sprite frame) {
     // Where the picture keeps a pixel; none for a transparent one.
     const auto byte = [&frame](std::int32_t x, std::int32_t y) -> std::uint8_t* {

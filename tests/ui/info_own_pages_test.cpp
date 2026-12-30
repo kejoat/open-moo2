@@ -155,8 +155,9 @@ TEST_CASE("information screen: the menu of the Remake leads to every page it has
     CHECK(screen_on(6, pages(5))->state().page == InfoPage::game_wars);
 }
 
-TEST_CASE("information screen: CODEX stands beside RETURN where no page has something else there (#2480)",
-          "[ui][info]") {
+TEST_CASE(
+    "information screen: CODEX stands beside RETURN in every window, and no page has something else there (#2480)",
+    "[ui][info]") {
     std::string done;
     const ui::InfoScreen::Codex does{.open =
                                          [&done] {
@@ -168,55 +169,93 @@ TEST_CASE("information screen: CODEX stands beside RETURN where no page has some
                                              done += "explain ";
                                              return ui::Transition::stay();
                                          }};
-    struct Window {
-        render::Size size;
-        bool fits;
+    // The buttons below the pages in their real sizes, and so many races that MORE is there in small windows.
+    const auto art = std::make_shared<ui::InfoArt>(*hand_made_art());
+    constexpr std::array<std::int32_t, sim::kHistoryGraphs> kWide{86, 77, 49, 41};
+    for (std::size_t g = 0; g < kWide.size(); ++g) {
+        art->graph_buttons.at(g) = {picture(kWide.at(g), 19), picture(kWide.at(g), 19)};
+    }
+    art->more_button = {picture(58, 21), picture(58, 21)};
+    const auto screen_of = [&art](std::size_t page) {
+        sim::InfoView view;
+        view.page = page;
+        view.graphs = {true, true, true, true};
+        view.stat_empires.resize(8);
+        auto out = std::make_unique<ui::InfoScreen>(view, art);
+        out->set_own_pages(pages(5));
+        return out;
     };
-    for (const Window w : {Window{{640, 480}, false},
-                           {{640, 512}, false},  // 5:4
-                           {{960, 720}, false},  // 4:3 waits for the owner (Q154)
-                           {{690, 480}, false},  // the history's buttons would touch it
-                           {{720, 480}, true},   // 3:2
-                           {{768, 480}, true},   // 16:10
-                           {{854, 480}, true},
-                           {{1280, 540}, true},
-                           {{1280, 720}, true}}) {
-        CAPTURE(w.size.w, w.size.h);
-        const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(w.size);
+    const auto touch = [](const render::Rect& a, const render::Rect& b) {
+        return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    };
+    for (const render::Size size : {render::Size{640, 480},
+                                    {640, 512},
+                                    {640, 720},
+                                    {690, 480},
+                                    {720, 480},
+                                    {768, 480},
+                                    {854, 480},
+                                    {960, 720},
+                                    {1280, 540},
+                                    {1280, 720}}) {
+        CAPTURE(size.w, size.h);
+        const ui::InfoPlaces places = ui::InfoPlaces::for_canvas(size);
         const render::Rect field = ui::codex_field(places);
+        const render::Rect frame{442 + places.extra(), 418 + places.down(), 198, 62};
         const render::Point middle{field.x + field.w / 2, field.y + field.h / 2};
-        const auto screen = screen_on(0, pages(5));
-        screen->set_canvas(w.size);
+        const auto screen = screen_of(0);
+        screen->set_canvas(size);
         CHECK_FALSE(screen->codex_at(middle));  // nobody has given it anything to do
-        const std::size_t places_without = screen->mark_fields().places.size();
+        const auto before = screen->mark_fields().places;
+        for (std::size_t g = 0; g < kWide.size(); ++g) {  // as in the original
+            constexpr std::array<std::int32_t, sim::kHistoryGraphs> kColumns{233, 323, 404, 457};
+            CHECK(std::ranges::count(before, render::Rect{kColumns.at(g), 427 + places.down(), kWide.at(g), 19}) == 1);
+        }
         screen->set_codex(does);
-        CHECK(screen->codex_at(middle) == w.fits);
-        CHECK(screen->mark_fields().places.size() == places_without + (w.fits ? 1 : 0));
-        CHECK((screen->click_sound(middle) == ui::ClickSound::button) == w.fits);
+        CHECK(screen->codex_at(middle));
+        CHECK(screen->mark_fields().places.size() == before.size() + 1);
+        CHECK(screen->click_sound(middle) == ui::ClickSound::button);
         done.clear();
         screen->handle(at(ui::InputEvent::Type::mouse_down, middle.x, middle.y));
         ui::InputEvent right = at(ui::InputEvent::Type::mouse_down, middle.x, middle.y);
         right.button = ui::MouseButton::right;
         screen->handle(right);
-        CHECK(done == (w.fits ? "open explain " : ""));
+        CHECK(done == "open explain ");
         const auto own = screen->help().own;
-        CHECK((std::ranges::find(own, field) != own.end()) == w.fits);
-        // No page has another place there, and RETURN keeps its own.
-        for (std::size_t p = 0; w.fits && p < ui::kAllInfoPages; ++p) {
+        CHECK(std::ranges::find(own, field) != own.end());
+        // Only CODEX and RETURN are in the frame on any page, and no two places below a page touch each other.
+        for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
             CAPTURE(p);
-            const auto page = screen_on(p, pages(5));
+            const auto page = screen_of(p);
             page->set_codex(does);
-            page->set_canvas(w.size);
+            page->set_canvas(size);
             openmoo2::test::walk_held(*page);
             const auto fields = page->mark_fields().places;
             CHECK(std::ranges::count(fields, field) == 1);
-            CHECK(std::ranges::count_if(fields, [&field](const render::Rect& r) {
-                      return r.x < field.x + field.w && field.x < r.x + r.w && r.y < field.y + field.h &&
-                             field.y < r.y + r.h;
-                  }) == 1);
+            CHECK(std::ranges::count_if(fields, [&](const render::Rect& r) { return touch(r, frame); }) == 2);
             const render::Point back{field.x + field.w + 40, middle.y};
             CHECK(page->handle(click(back.x, back.y)).kind == ui::Transition::Kind::pop);
         }
+        // The four buttons of the history: their clicks and their sound are where they stand, one or two rows.
+        std::array<render::Rect, sim::kHistoryGraphs> buttons{};
+        for (std::size_t g = 0; g < kWide.size(); ++g) {
+            CAPTURE(g);
+            const render::Point corner = ui::graph_button_at(screen->state().places, g);
+            buttons.at(g) = {corner.x, corner.y, kWide.at(g), 19};
+            const auto fields = screen->mark_fields().places;
+            CHECK(std::ranges::count(fields, buttons.at(g)) == 1);
+            CHECK(corner.x >= 213);
+            CHECK(corner.y >= 412 + places.down());
+            CHECK(corner.y + 19 <= 455 + places.down());
+            for (std::size_t other = 0; other < g; ++other) {
+                CHECK_FALSE(touch(buttons.at(g), buttons.at(other)));
+            }
+            const bool on = screen->state().graphs.at(g);
+            CHECK(screen->click_sound({corner.x + 5, corner.y + 5}) == ui::ClickSound::button);
+            screen->handle(click(corner.x + 5, corner.y + 5));
+            CHECK(screen->state().graphs.at(g) != on);
+        }
+        CHECK((buttons[0].y == buttons[3].y) == (size.w >= 700));
     }
 }
 
