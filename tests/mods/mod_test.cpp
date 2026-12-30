@@ -160,7 +160,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
     }
     // One such file reads right, too: no "1 files" (#1936).
     CHECK(says(changed("pictures/buffer0/1.png", "{}").problems.front().text.en,
-               "Files with names or pictures that are left out: 1."));
+               "Files with pictures that are left out: 1."));
     CHECK(changed("sounds/33.wav", "x").mod->sounds.empty());
     CHECK(says(changed("sounds/33.wav", "x").problems.front().sentence(Language::english),
                "the game has no sound of this name"));
