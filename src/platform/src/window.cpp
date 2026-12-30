@@ -1026,6 +1026,7 @@ bool Window::in_front() const noexcept {
 void Window::resize_unseen(render::Size size) {
     if (impl_->side.aside()) {
         on_window_thread([&] { resize_unseen(size); });
+        impl_->loop_window = impl_->note().output;  // a script goes on with it in the same round
         return;
     }
     OPENMOO2_LOG_INFO("platform", "window size {}x{} set by a test run", size.w, size.h);
@@ -1557,7 +1558,6 @@ void Window::on_window_thread(const std::function<void()>& work) const {
         work();
         const_cast<Window*>(this)->note_state();  // NOLINT(cppcoreguidelines-pro-type-const-cast): only a note
     });
-    impl_->loop_window = impl_->note().output;
 }
 
 void Window::await_picture() {
