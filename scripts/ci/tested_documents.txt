@@ -1,5 +1,6 @@
 # Documents that tests of the game read (#2508). A change of one of them counts as code: it goes to main with a batch and its server run,
 # never by itself. All other documents (docs/, website/, *.md) start no run. One path in each line; a folder ends with a slash.
+# A line with ! in front takes one file out of the folder above it: no test of the game reads it, so it may go to main by itself.
 # Read by documents.py (ci.yml, the script that publishes documents) and by the landing script; the paths at the top of ci.yml repeat it.
 # test_documents_list.py finds the paths in the tests by itself and says which line is missing here or not needed any more.
 docs/campaign-first.de.md
@@ -11,4 +12,5 @@ docs/design/rule-options.md
 docs/design/scripting.md
 docs/modding/
 docs/tools/
+!docs/tools/balance.json
 examples/mods/
