@@ -693,6 +693,9 @@ std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, s
         } else if (auto* choice = dynamic_cast<ui::NextPlayerScreen*>(screen.get())) {
             choice->watch(watch);
         }
+        if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
+            console->tell([&session] { return session.net_game ? session.net_game->others() : ui::OthersView{}; });
+        }
     }
     return screen;
 }

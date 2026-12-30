@@ -56,7 +56,7 @@ bool say(Session& session, ui::ScreenStack& screens, const std::function<std::st
 }  // namespace
 
 void windows_of_the_round(Session& session, ui::ScreenStack& screens, ProgramWords& words) {
-    look_after_net_game(session);  // a turn that is calculated looks after the lines itself
+    look_after_net_game(session, &screens);  // a turn that is calculated looks after the lines itself
     // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
     show_data_notice(session, screens);
     if (!session.tables_limited.empty()) {

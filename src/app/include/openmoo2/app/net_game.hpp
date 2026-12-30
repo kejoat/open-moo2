@@ -6,11 +6,13 @@
 // door. The session holds it (Session::net_game), and the main loop gives it a moment in every round.
 //
 // What carries the packets is a net::Connector. Only the start options for headless tests make a network game yet.
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
@@ -18,6 +20,7 @@
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/net/connection.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -44,12 +47,18 @@ public:
     [[nodiscard]] virtual ui::Transition goes_on(const std::string& name) = 0;
     // Whether somebody may sit down at this computer for `empire` now.
     [[nodiscard]] virtual bool may_sit(sim::PlayerId empire) const = 0;
+    // What the console says about the others while somebody waits for them.
+    [[nodiscard]] virtual ui::OthersView others() const = 0;
+    // One sentence (UTF-8) over whatever is open, as long as there is no connection; "" = there is one.
+    [[nodiscard]] virtual std::string sign() const { return {}; }
+    // What has to be shown now, whatever is open; asked in every round of the main loop.
+    [[nodiscard]] virtual std::optional<ui::Transition> calls() { return std::nullopt; }
     // This program is no part of it any more.
     [[nodiscard]] virtual bool over() const = 0;
 };
 
-// What the main loop does for it in every round.
-void look_after_net_game(Session& session);
+// What the main loop does for it in every round. `screens`: those of the program; without them nothing is shown.
+void look_after_net_game(Session& session, ui::ScreenStack* screens = nullptr);
 // The screen of a game whose seats were just given to people elsewhere, in the place of all that is open: that one does
 // not know them yet.
 void show_net_game(Session& session, ui::ScreenStack& screens, const std::string& name);
@@ -87,6 +96,7 @@ public:
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
     // By the row, and never while somebody plays.
     [[nodiscard]] bool may_sit(sim::PlayerId empire) const override;
+    [[nodiscard]] ui::OthersView others() const override;
     // After close() it stays: the screens that wait ask it once more.
     [[nodiscard]] bool over() const override { return false; }
 
@@ -108,6 +118,7 @@ public:
     static constexpr net::Millis kAgainEvery = 2000;  // a broken line is made anew
     static constexpr net::Millis kStaleFor = 3000;    // goes_on()
     static constexpr net::Millis kShortBreak = 2000;  // so long an order waits for the line, then it is refused
+    static constexpr net::Millis kTriesFor = 60'000;  // then he is asked whether it goes on
 
     // `place`: where the other computer is. `meanwhile`: what the program does again and again while an order waits for
     // its answer; it has to let a little time pass. `secret`: that of an earlier run. Only from the main menu of the
@@ -123,10 +134,30 @@ public:
 
     void frame() override;
     void begins_waiting() override;
-    // His map when it is his turn. The windows of a turn's questions come with piece 3: until then he says "nothing".
+    // The windows of the turn (net_windows.hpp), then his map when it is his turn.
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
     [[nodiscard]] bool may_sit(sim::PlayerId /*empire*/) const override { return false; }  // he has one seat
+    [[nodiscard]] ui::OthersView others() const override;
+    [[nodiscard]] std::string sign() const override;
+    // A window whose question nobody waits for any more closes. Without a connection for a minute, and at once when the
+    // game was closed there or another try would end alike, a box says why and asks how to go on (no_connection_box).
+    // The same when the game is over there (game_over_box).
+    [[nodiscard]] std::optional<ui::Transition> calls() override;
+    // The answers to that box: a minute more, or the main menu. His seat stays his.
+    void try_again();
+    // The answer to the box about the end of the game: the console, until another one runs there.
+    [[nodiscard]] ui::Transition waits_for_next_game();
+    [[nodiscard]] ui::Transition leave();
     [[nodiscard]] bool over() const override { return over_; }
+
+    // For the screen that opens the windows. The one of question `number` is open; `copy`: the game it shows, which is
+    // his until he sits down in a program that has not had his seat yet.
+    void shows(std::uint32_t number, const std::shared_ptr<const save::SaveFile>& copy);
+    // His answer, or that he has read it.
+    void answer(std::uint32_t number, std::pair<int, int> said);
+    // The partners of treaties (himself, the other) whom he has agreed to attack in this turn: he is asked once.
+    using Attacks = std::set<std::pair<int, int>>;
+    [[nodiscard]] const std::shared_ptr<Attacks>& confirmed();
 
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
@@ -138,9 +169,16 @@ private:
     bool over_ = false;
     std::shared_ptr<const void> game_{};  // Session::own_files: another one, and he has loaded or begun his own game
     std::optional<net::Millis> gone_{};   // since when there is no line
+    bool asked_ = false;                  // the box is open: no more tries until he has answered
+    bool heard_end_ = false;              // that the game is over, until another one runs
     net::Millis again_at_ = 0;
     std::optional<TurnWord> old_{};  // what he had been told when he began to wait
     net::Millis old_until_ = 0, sit_at_ = 0;
+    std::string name_ = "network game";      // of the game, for its screens
+    std::optional<std::uint32_t> window_{};  // the open window that waits for him
+    bool borrowed_ = false;                  // the session's game is only what a window shows
+    std::shared_ptr<Attacks> confirmed_ = std::make_shared<Attacks>();
+    std::pair<std::uint32_t, std::uint32_t> confirmed_in_{};  // the game and the turn they belong to
 };
 
 }  // namespace openmoo2::app

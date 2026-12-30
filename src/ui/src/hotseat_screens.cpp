@@ -590,6 +590,9 @@ Transition HandOverScreen::handle(const InputEvent& e) {
 
 Transition HandOverScreen::tick() {
     deaf_ = std::max(deaf_ - 1, 0);
+    if (tell_) {
+        others_ = tell_();
+    }
     return watch_ ? watch_() : Transition::stay();
 }
 
@@ -646,6 +649,9 @@ void HandOverScreen::draw(Surface& surface) {
     if (!art_.fonts) {
         return;
     }
+    if (ruler_.empty() && tell_) {
+        return draw_others(surface);
+    }
     const auto centred = [&](const std::string& text, std::int32_t y, std::uint8_t shade, std::uint8_t body) {
         render::TextStyle style;
         style.font = 4;
@@ -660,6 +666,41 @@ void HandOverScreen::draw(Surface& surface) {
     centred(ruler_, 210, ink(base), ink(base + kSeatOpen));
     centred(line_, 234, kNumberShade, kNumberHuman);
     draw_notice(surface, *art_.fonts, noticed(), 276);
+}
+
+// The title and the line in the middle, below them a row for everybody: the name in the colour of the empire, what he
+// does at the right.
+void HandOverScreen::draw_others(Surface& surface) const {
+    constexpr std::int32_t kLeft = 176, kRight = 464, kHead = 58, kPitch = 24, kLeast = 17;
+    const auto text = [&](const std::string& words, std::int32_t x, std::int32_t y, std::uint8_t shade,
+                          std::uint8_t body, int part) {  // part: 0 begins at x, 1 stands around it, 2 ends there
+        render::TextStyle style;
+        style.font = 4;
+        style.colours.fill(body);
+        style.colours[0] = shade;
+        const std::int32_t width = render::text_width(*art_.fonts, style, words);
+        render::draw_text(surface.pixels(), *art_.fonts, style, {x - part * width / 2, y}, words, nullptr);
+    };
+    const auto count = static_cast<std::int32_t>(others_.rows.size());
+    // The console's empty middle; the lower part of it for what the program has to say.
+    constexpr std::int32_t kTop = 90, kRoom = 300, kForWords = 60;
+    const std::string told = noticed();
+    const std::int32_t room = told.empty() ? kRoom : kRoom - kForWords;
+    const std::int32_t pitch = count == 0 ? kPitch : std::clamp((room - kHead) / count, kLeast, kPitch);
+    std::int32_t y = kTop + std::max(0, (room - kHead - count * pitch) / 2);
+    constexpr std::int32_t kMiddle = render::kClassicSize.w / 2;
+    text(others_.title, kMiddle, y, kNumberShade, kNumberHuman, 1);
+    text(others_.line, kMiddle, y + kPitch, kNumberShade, kNumberHuman, 1);
+    y += kHead;
+    for (const OthersView::Row& row : others_.rows) {
+        const EmpireInk ink(surface.palette(), kSeatEmpires, row.banner);
+        const int base = kSeatColours + 6 * static_cast<int>(ink.row());
+        const std::uint8_t body = ink(base + (row.strong ? kSeatOpen : kSeatDone));
+        text(row.name, kLeft, y, ink(base), body, 0);
+        text(row.state, kRight, y, ink(base), body, 2);
+        y += pitch;
+    }
+    draw_notice(surface, *art_.fonts, told, y + kLeast);
 }
 
 // One row per human seat.

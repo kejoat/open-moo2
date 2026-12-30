@@ -815,6 +815,7 @@ bool NetGuest::start() {
         return true;
     }
     leave();
+    closed_ = false;
     auto line = connect_ ? connect_() : nullptr;
     if (!line) {
         ended_ = Ended::cut;
@@ -880,6 +881,7 @@ void NetGuest::pump(Millis now) {
     }
     if (channel_->ended() != Ended::no) {
         ended_ = channel_->ended();
+        closed_ = ended_ == Ended::left;  // his own goodbye does not come this way
         OPENMOO2_LOG_INFO("app", "the line to the other computer has ended: {}{}{}", net::to_string(ended_),
                           channel_->detail().empty() ? "" : ", ", channel_->detail());
     }
