@@ -995,7 +995,7 @@ something was noted at all. So the locks go with the table through every part of
 `give_technology` and `knows` go past the locks on purpose: one empire can have what nobody else gets.
 
 **The branches.** The original knows a branch as a chain: a field is finished, the next one opens. With locks `settle_branch()` works out the state of the whole branch each time something in it changes: finished fields stay finished; the first one with something on offer is
-open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open. What the empire once passed over there stays passed over, and the tree says so (`never_offered()` tells it from what its race never gets).
+open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open. What the empire once passed over there stays passed over, and the tree says so (`never_offered()` tells it from what its race never gets). When the story locks such a one and frees it again, it is on offer (#2518).
 
 **In the tree** (`sim/tech_tree`, `app/encyclopedia`): the sign `*`, which is itself in the fonts of every language, and the word "locked" in the legend, only where something is locked. A player who hides future technology sees no name of it:
 there the "..." of a branch has the sign when locks alone hold it (`held_by_locks`).
