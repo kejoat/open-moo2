@@ -2047,7 +2047,8 @@ For a player:
 Phases and milestones: [`docs/roadmap/README.md`](../docs/roadmap/README.md) (state of 2026-12-16; first playable = end a
 turn from the map, #174, done in a first version). The project website is live at <https://kejoat.github.io/open-moo2/>
 (Astro Starlight, EN/DE, `website/`, plan #64; deployed by `.github/workflows/pages.yml` on pushes to `main` that touch
-`website/`). CI: pushes that change only documentation or `website/` start no CI run (`paths-ignore`); the pages workflow
+`website/`). CI: pushes that change only documentation or `website/` start no CI run (but documents that tests of the game read do,
+`scripts/ci/tested_documents.txt`, #2508); the pages workflow
 runs the game-data guard itself.
 
 ## Random numbers
