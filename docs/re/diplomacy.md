@@ -353,8 +353,10 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   is not at war with, and with no treaty state 1..3 in the previous turn. Per human: with a bond (+0x72F) the AI only goes on with the chance of table 0x179070 (7 10 1 1 0 0 5),
   else it waits 20 + rnd(20) turns (+0x816). Kind 2 (not personality value 4): clears both exchange counters; with no memory or memory value <= limit the AI waits and, when at war with other AIs,
   makes peace with all of them if rnd(4) < difficulty; else with memory counter > 0 the stored target becomes the plan (+0x7C7, reason +0x7C9), it waits 20 + rnd(20) and makes peace with
-  all AIs it fights. Kinds 1, 3, 4: message 0x6A (reason stored in +0x887, wait 20..39) / 0x69 (wait 10..29) / 0x7C (+0x7CB = the human, wait 20..39), event amount 10000, event kind 0,
+  all AIs it fights. Kinds 1, 3, 4: message 0x6A (reason stored in +0x887, wait 21..40) / 0x69 (wait 11..30) / 0x7C (+0x7CB = the human, wait 21..40), event amount 10000, event kind 0,
   the offer queued. An AI that has a plan or fights a human only counts down: with timer 0 the plan is dropped.
+  So a plan made in step 44 (`war_counter_message`, which starts no wait) is gone in the next step 9 unless an earlier wait still runs: *verified (oracle)* 2026-12-30,
+  [`check_secret_plan.py`](../../original/tools/oracle/check_secret_plan.py), original-bugs Q42, `fix.ai.revenge_plan` (#2583).
 - `audience_answer(a, h, proposal)` (0x5272D): proposals 1 pact (hardness 75, comp 0), 2 alliance (reputation + 125; class 0 while attitude < 50), 3 peace (hardness = 25 x partners of the human
   - 25 x partners of the AI + 100 + (strength ratio - 100) / 2 + 100 x systems the AI has seen of the human - 50 x the reverse - byte +0x7EE - reputation - trade ratio - war length + 9 + attitude, 16 bit;
   class 0 while the war is shorter than 10), 7 trade (60), 8 research (40); other numbers give nothing (class 0, out kind 0). Class 0: up to four chances of 1 in 4 for the messages 0x8B
