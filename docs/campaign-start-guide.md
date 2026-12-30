@@ -447,7 +447,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 ```
 
 - `number` is one technology or a list of up to 16; without `who` it holds for everybody.
-- **`allow` always helps:** also when the field of the technology was finished long ago, it opens again for this one. What the player passed over there stays passed over.
+- **`allow` frees what was locked,** also when the field of the technology was finished long ago: it opens again for this one. What the player passed over there stays passed over. For a technology that was never locked `allow` does nothing; to bring back one that was passed over, write `forbid` and then `allow`.
 - **`forbid` takes nothing away.** A running project for a technology that is locked now ends, its points wait for the next one.
 - Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch that ends there because of a lock.
 - **A field in which everything is locked** is passed over, and the branch goes on behind it. What was finished behind it is finished on the next map as well, also when that one locks nothing: the passed-over field is open there. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.

@@ -500,25 +500,37 @@ TEST_CASE("campaign research: a race that cannot choose always has something on 
     CHECK(has(map.offers(), all[1]));
 }
 
+namespace {
+// A field with three technologies that the human finished with `taken` while `late` was locked: it is open again for
+// `late`, and `passed` was passed over.
+struct PassedOver {
+    int field = 0, late = 0, taken = 0, passed = 0;
+};
+PassedOver pass_over(NewMap& map) {
+    const int f = open_field(map, 3);
+    std::vector<int> offered;
+    std::ranges::copy_if(apps_of(f), std::back_inserter(offered),
+                         [&](int t) { return t > 0 && map.tech(t) == kOffered; });
+    const PassedOver out{.field = f, .late = offered[0], .taken = offered[1], .passed = offered[2]};
+    map.lock(out.late, true);
+    campaign::Bring bring;
+    bring.technologies.emplace();
+    const campaign::Bag bag{.technologies = {out.taken}, .fields = {f}};
+    (void)campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, bring, campaign::Level::normal,
+                                map.step);
+    map.lock(out.late, false);
+    REQUIRE(map.field(f) == kOpen);
+    REQUIRE_FALSE(has(map.offers(), out.passed));
+    return out;
+}
+}  // namespace
+
 TEST_CASE("campaign research: allow brings back what was passed over, too, in a field that opened again (#2518)",
           "[save][campaign][research]") {
     for (const bool finished : {false, true}) {  // whether the field is finished once more before the story comes to it
         CAPTURE(finished);
         NewMap map;
-        const int f = open_field(map, 3);
-        std::vector<int> offered;
-        std::ranges::copy_if(apps_of(f), std::back_inserter(offered),
-                             [&](int t) { return t > 0 && map.tech(t) == kOffered; });
-        const int late = offered[0], taken = offered[1], passed = offered[2];
-        map.lock(late, true);
-        campaign::Bring bring;
-        bring.technologies.emplace();
-        const campaign::Bag bag{.technologies = {taken}, .fields = {f}};
-        (void)campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, bring, campaign::Level::normal,
-                                    map.step);
-        map.lock(late, false);
-        REQUIRE(map.field(f) == kOpen);
-        REQUIRE_FALSE(has(map.offers(), passed));
+        const auto [f, late, taken, passed] = pass_over(map);
         if (finished) {
             REQUIRE(map.order({.kind = Order::give_technology, .who = 0, .number = late}).empty());
             REQUIRE(map.field(f) == kFinished);
@@ -531,6 +543,24 @@ TEST_CASE("campaign research: allow brings back what was passed over, too, in a 
         CHECK(has(map.offers(), passed));
         CHECK(has(map.offers(), late) == !finished);
         CHECK(shown(map, passed) == sim::TreeAppState::open);
+        check_branches(map, 0);
+    }
+    // What was locked by an older version of the game: it wrote into the save that the technology was not on offer, and
+    // nothing of it having been passed over. The notes go through the lines of a save here.
+    {
+        NewMap map;
+        const auto [f, late, taken, passed] = pass_over(map);
+        map.lock(passed, true);
+        const int note = sim::research_mark(0, sim::kTechnologyWords + passed / 32);
+        map.game->players.set_mark(note, map.game->players.mark(note) & ~(std::uint32_t{1} << (passed % 32)));
+        const auto back = campaign::parse_marks(campaign::mark_lines({.players = map.game->players.marks()}), 0);
+        REQUIRE(back.has_value());
+        map.game->players.set_marks(back->players);
+        REQUIRE(sim::technology_locked(map.game->players, 0, passed));
+        map.lock(passed, false);
+        CHECK(has(map.offers(), passed));
+        CHECK(has(map.offers(), late));
+        CHECK(map.tech(taken) == kKnown);
         check_branches(map, 0);
     }
     // What the race or the game never has stays out, whatever the story says.
