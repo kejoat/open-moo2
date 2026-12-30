@@ -347,7 +347,8 @@ std::optional<TutorialLayout> TutorialLayer::free_layout() const {
                                box_->close_fit ? corner_ : 0);
     };
     // What it rather leaves free, first with the light round the marks, then without, then that light alone.
-    const std::vector<render::Rect> light = light_in_boxes();
+    // A click on the box asks for another place: then a part of the light may lie under it.
+    const std::vector<render::Rect> light = turn_ == 0 ? light_in_boxes() : std::vector<render::Rect>{};
     for (const bool rather : {true, false}) {
         for (const bool lit : {true, false}) {
             if ((rather && keep.rather.empty()) || (lit && light.empty()) || (!rather && !lit)) {

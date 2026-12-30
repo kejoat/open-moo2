@@ -4,11 +4,13 @@
 // Where the parts of a screen are that the guide of a campaign points at (docs/design/campaign.md section 20, #532):
 // a screen answers where the part is, what has to be clicked there, how it is marked and whether it is done already.
 // The guide (app/campaign_guide.hpp) marks that place, lets only it react and clicks it when the player skips the step.
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
 
+#include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/tutorial_marks.hpp"
 
@@ -70,6 +72,26 @@ struct GuideAsk {
     int ships_owner = -1;
     bool light = false;  // the mark is light instead of brackets (#2501)
 };
+
+// The place the letters of a text fill that begins at `at`: `draw` puts it on an empty picture of the size `room`,
+// with any colour but 0. Empty when it draws nothing.
+template <class Draw>
+[[nodiscard]] render::Rect letters_place(render::Size room, render::Point at, const Draw& draw) {
+    render::Framebuffer8 drawn(room);
+    draw(drawn);
+    std::int32_t x1 = room.w, y1 = room.h, x2 = -1, y2 = -1;
+    for (std::int32_t y = 0; y < room.h; ++y) {
+        for (std::int32_t x = 0; x < room.w; ++x) {
+            if (drawn.at({x, y}) != 0) {
+                x1 = std::min(x1, x);
+                y1 = std::min(y1, y);
+                x2 = std::max(x2, x);
+                y2 = std::max(y2, y);
+            }
+        }
+    }
+    return x2 < 0 ? render::Rect{} : render::Rect{at.x + x1, at.y + y1, x2 - x1 + 1, y2 - y1 + 1};
+}
 
 // In the coordinates of Screen::handle().
 struct GuideAnswer {

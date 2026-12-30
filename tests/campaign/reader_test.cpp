@@ -459,6 +459,38 @@ TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#53
     wrong("\"is\": \"sent\", \"group\"", "\"is\": \"sent\", \"count\": 1, \"group\"", "does not know \"count\"");
 }
 
+TEST_CASE(
+    "campaign: a text of a guide may have a second one for the light, which is checked and may be missing (#2501)",
+    "[campaign]") {
+    Texts texts;
+    texts.set("en", "a", "corners");
+    texts.set("en", "a.light", "frame");
+    texts.set("en", "b", "plain");
+    texts.set("de", "b", "schlicht");
+    CHECK(texts.with_light("a", "en") == "a.light");
+    CHECK(texts.with_light("a", "de") == "a.light");  // both come from the main language
+    CHECK(texts.with_light("b", "en") == "b");
+    texts.set("de", "a", "Ecken");
+    CHECK(texts.with_light("a", "de") == "a");  // rather the author's German than English
+    texts.set("en", "b.light", "framed");
+    CHECK(texts.with_light("b", "de") == "b");
+
+    const auto files = read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+    REQUIRE(files);
+    const auto with_line = [&](std::string_view line) {
+        PackageFiles changed = *files;
+        const auto german =
+            std::ranges::find(changed.files, "text/de.json", &std::pair<std::string, std::string>::first);
+        REQUIRE(german != changed.files.end());
+        german->second = with(german->second, "{\n", "{\n  " + std::string{line} + ",\n");
+        const auto package = open_package(changed);
+        REQUIRE(package);
+        return sentences_of((*package)->warnings);
+    };
+    CHECK(with_line("\"step.look.1.light\": \"Der Stern im Ring.\"").empty());  // in one language only
+    CHECK(contains(with_line("\"step.look.1.light\": \"Der Stern {place:gat}.\""), "{place:gat}"));
+}
+
 TEST_CASE("campaign: the tutorial that comes with the program can be played (#532)", "[campaign]") {
     const auto files = read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
     INFO((files ? std::string{} : files.error()));

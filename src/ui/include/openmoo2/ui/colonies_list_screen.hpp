@@ -290,6 +290,8 @@ protected:
     void canvas_changed() override;
 
 private:
+    // The place the letters of a colony's name fill, for the guide (#2501); empty without the fonts.
+    [[nodiscard]] render::Rect name_words(std::size_t row) const;
     void mark_first(std::size_t top);
     OpeningCount entries_{};
     // Sorting, scrolling and taking new numbers from the game.

@@ -17,6 +17,8 @@ namespace openmoo2::campaign {
 inline constexpr std::size_t kMaxTextLength = 4000;  // characters of one text
 inline constexpr std::size_t kMaxTexts = 5000;       // texts of one language
 
+inline constexpr std::string_view kLightText = ".light";  // the end of such a key
+
 class Texts {
 public:
     // Adds the file of a language ("en"). The mistakes are appended; a file with one adds nothing.
@@ -31,6 +33,9 @@ public:
     [[nodiscard]] std::vector<std::string_view> keys(std::string_view language) const;
     // The line of the text in its file, 0 = not from a file.
     [[nodiscard]] std::uint32_t line(std::string_view key, std::string_view language) const;
+    // The key of the second text a page of a guide may have, for a player who has the places marked with light (#2501):
+    // `key` with kLightText. Without one in the language the text would come from, `key` itself.
+    [[nodiscard]] std::string with_light(std::string_view key, std::string_view language) const;
     void set_default_language(std::string_view language) { default_ = language; }
 
 private:
