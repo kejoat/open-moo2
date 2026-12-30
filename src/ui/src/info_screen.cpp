@@ -631,6 +631,12 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     return out;
 }
 
+// The buttons and the lines of the page.
+bool InfoScreen::field_at(render::Point at) const {
+    const MarkFields fields = mark_fields();
+    return std::ranges::any_of(fields.places, [at](const render::Rect& r) { return r.contains(at); });
+}
+
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
 // RETURN and the buttons at the bottom of a page are buttons, the five choices fields; the lines are silent.
 ClickSound InfoScreen::click_sound(render::Point at) const {

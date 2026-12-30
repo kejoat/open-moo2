@@ -264,6 +264,7 @@ public:
         return state_.warning_open ? one_field_key(key, true) : original_letters(key, "12345co+-");
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool field_at(render::Point at) const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     // The lines in sight with their ship icons, the sort buttons, restrictions, SEND buttons, RETURN.

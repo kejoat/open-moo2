@@ -3,11 +3,15 @@
 // The screen framework every M3+ screen uses (docs/design/ui-screens.md): routing, transitions, drawing order.
 #include "openmoo2/ui/screen_stack.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "click_parts.hpp"
@@ -1580,7 +1584,7 @@ TEST_CASE("screen stack: every place of Classic waits for the release, but for w
 }
 
 // Seen in the original on 2026-12-29 (#2473): the click comes first, then the keys in their order, each for the window
-// that is open then; the same in a window that follows the button itself. Ten are kept.
+// that is open then; the same in a window that follows the button itself. One a tick, ten are kept.
 TEST_CASE("screen stack: Classic's keys wait until the button is let go", "[ui][screens][classic][clicks]") {
     // Writes down keys and clicks; a click on its right half opens the next one.
     struct Typed final : ui::Screen {
@@ -1615,17 +1619,13 @@ TEST_CASE("screen stack: Classic's keys wait until the button is let go", "[ui][
         stack.on_kept_key([&told](const ui::InputEvent& e) { told += e.character; });
         stack.push(std::make_unique<Typed>(log, "first", own));
         test::mouse_part(stack, test::MouseType::mouse_down, {x, 100});
-        for (const char c : letters) {
-            ui::InputEvent e;
-            e.type = ui::InputEvent::Type::key_down;
-            e.key = ui::Key::character;
-            e.character = c;
-            stack.handle(e);
-        }
+        test::type_letters(stack, letters);
         stack.tick();
         log += "| ";
         test::mouse_part(stack, test::MouseType::mouse_up, {x, 100});
-        stack.tick();
+        for (std::size_t n = 0; n < letters.size(); ++n) {
+            stack.tick();
+        }
         return log + "| " + told;
     };
     for (const bool own : {false, true}) {
@@ -1650,6 +1650,96 @@ TEST_CASE("screen stack: Classic's keys wait until the button is let go", "[ui][
     stack.forget_press();
     stack.tick();
     CHECK(log.empty());
+}
+
+namespace {
+// Writes down its keys and clicks and has no field left of x = 100. With `next` it opens that window in its first tick,
+// or in tick number `works`, and shows until then only what the program works on. The key w opens a window, too.
+class Working final : public ui::Screen {
+public:
+    using Next = std::function<std::unique_ptr<ui::Screen>()>;
+    Working(std::string& log, std::string title, int works = 0, Next next = {})
+        : log_(&log), title_(std::move(title)), works_(works), next_(std::move(next)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return title_; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type == ui::InputEvent::Type::key_down) {
+            *log_ += title_ + ":" + e.character + " ";
+            return e.character == 'w' ? ui::Transition::push(std::make_unique<Working>(*log_, "window"))
+                                      : ui::Transition::stay();
+        }
+        if (e.type == ui::InputEvent::Type::mouse_down) {
+            *log_ += title_ + ":click ";
+        }
+        return ui::Transition::stay();
+    }
+    ui::Transition tick() override {
+        if (works_ > 1) {
+            --works_;
+            return ui::Transition::stay();
+        }
+        return next_ ? ui::Transition::push(std::exchange(next_, Next{})()) : ui::Transition::stay();
+    }
+    [[nodiscard]] bool only_works() const override { return works_ > 0; }
+    [[nodiscard]] bool field_at(render::Point at) const override { return at.x >= 100; }
+    void draw(ui::Surface& s) override { s.fill(0); }
+
+private:
+    std::string* log_;
+    std::string title_;
+    int works_;
+    Next next_;
+};
+}  // namespace
+
+// The keys pressed while TURN is held are for the window the turn brings, not for the map it opens over (#2473).
+TEST_CASE("screen stack: Classic's keys wait for a window that is still to come", "[ui][screens][classic][clicks]") {
+    const int works = GENERATE(0, 3);
+    CAPTURE(works);
+    std::string log;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<Working>(log, "before"));
+    test::mouse_part(stack, test::MouseType::mouse_down, {200, 100});
+    test::type_letters(stack, "ab");
+    CHECK(log.empty());
+    const auto news = [&log]() -> std::unique_ptr<ui::Screen> { return std::make_unique<Working>(log, "news"); };
+    stack.reset(std::make_unique<Working>(log, "map", works, news));  // the turn is over
+    test::mouse_part(stack, test::MouseType::mouse_up, {200, 100});
+    test::type_letters(stack, "c");  // behind the ones that wait
+    for (int n = 0; n < std::max(works, 1); ++n) {
+        CHECK(stack.top()->name() == "map");
+        stack.tick();
+        CHECK(log.empty());
+    }
+    CHECK(stack.top()->name() == "news");
+    stack.tick();
+    CHECK(log == "news:a ");
+    stack.tick();
+    stack.tick();
+    CHECK(log == "news:a news:b news:c ");
+}
+
+// Seen in the original on 2026-12-30 (#2473): on the frame of the map P opens the list at once, also when the button
+// came there from the map; slid from the frame onto the map it waits. Let go, it clicks in the window the key opened.
+TEST_CASE("screen stack: Classic's keys wait only while the button is over a field", "[ui][screens][classic][clicks]") {
+    const auto played = [](std::int32_t press, std::int32_t at) {
+        std::string log;
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::make_unique<Working>(log, "map"));
+        test::mouse_part(stack, test::MouseType::mouse_down, {press, 100});
+        test::mouse_part(stack, test::MouseType::mouse_move, {at, 100});
+        test::type_letters(stack, "w");
+        stack.tick();
+        log += "| ";
+        test::mouse_part(stack, test::MouseType::mouse_up, {at, 100});
+        stack.tick();
+        return log;
+    };
+    CHECK(played(50, 50) == "map:w | window:click ");
+    CHECK(played(200, 50) == "map:w | window:click ");
+    CHECK(played(50, 200) == "| map:click map:w ");
+    CHECK(played(200, 200) == "| map:click map:w ");
 }
 
 // A message inside a window that waits elsewhere, opened by a place that follows the button itself, stays as well.
