@@ -29,7 +29,9 @@ TEST_CASE("the clock at the pointer: while a game is read, when the mouse was mo
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
     settings.players = 3;
-    auto game = save::new_game_state(
+    settings.galaxy_size = 0;
+    settings.tech_level = 1;
+    auto game = save::build_new_game_save(
         test::make_input(settings, 0x2477, test::plain_picks(), std::span<const sim::HumanSetup>{kHuman}), "clock");
     REQUIRE(game.has_value());
     game->header.stardate_x10 = 35001;  // the home star has its name
