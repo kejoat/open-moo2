@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <set>
 
 #include "field_stack.hpp"
@@ -973,13 +974,31 @@ TEST_CASE("encyclopedia, trial: stop changes to the still picture, as large and 
     book->pages[0].palette = colours;
     bool moves = true;
     bool trial = true;
-    ui::EncyclopediaScreen s(plain_art(), book, Language::english, 0);
+    const auto art = plain_art();
+    for (std::uint8_t grey = 0; grey < 64; ++grey) {  // so that the window's own lines find no colour of the picture
+        art->palette[std::size_t{100} + grey] = {grey, grey, grey};
+    }
+    ui::EncyclopediaScreen s(art, book, Language::english, 0);
     s.set_turning([&](int) { return turning; }, [&moves] { return moves; });
     s.set_trial([&trial] { return trial; });
     s.set_motion_switch({.press = [&moves] { moves = !moves; }});
     ui::Surface surface;
     s.set_canvas({640, 480});
-    const auto look = [&] { s.draw(surface); };
+    // The window beside the picture never changes with it.
+    std::optional<std::vector<formats::Vga6>> beside;
+    const auto look = [&] {
+        s.draw(surface);
+        std::vector<formats::Vga6> now;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 200; ++x) {
+                now.push_back(surface.palette()[surface.pixels().at({x, y})]);
+            }
+        }
+        if (!beside) {
+            beside = now;
+        }
+        CHECK((now == *beside));
+    };
     look();
     CHECK(s.motion() == Motion::turns);
     for (int tick = 0; tick < 30; ++tick) {
@@ -1025,6 +1044,7 @@ TEST_CASE("encyclopedia, trial: stop changes to the still picture, as large and 
     // A page opened while the pictures are held shows the still one at once, and the row works while the window is
     // open.
     moves = false;
+    beside.reset();  // another line of the list is open for a moment
     s.open(1);
     s.open(0);
     CHECK(s.motion() == Motion::still);
