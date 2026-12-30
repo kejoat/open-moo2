@@ -578,12 +578,7 @@ bool Research::lock_app(int player, int a, bool locked) {
     const int f = r_.app_field[static_cast<std::size_t>(a)];
     const bool field = f > 0 && f < kUnreachableField;
     if (locked) {
-        // On offer again when it is freed is also what the empire passed over in a field that opened once more (#2518):
-        // it is off the list there, though neither the race nor the game leaves it out. For a race that cannot choose
-        // `hidden` below says it.
-        const bool passed = field && app_state(player, a) == 0 && u8(player, kOffRandomResearch) == 0 &&
-                            !government_technology(a) && !never_offered(s_, r_, player, a);
-        put(offer, app_state(player, a) == 1 || passed);
+        put(offer, app_state(player, a) == 1);
         put(lock, true);
         if (app_state(player, a) == 1) {
             set_u8(player, kOffAppState + a, 0);
@@ -599,7 +594,12 @@ bool Research::lock_app(int player, int a, bool locked) {
         put(offer, false);
         // For a race that cannot choose it was hidden, perhaps: what an author frees is on offer for it, too.
         const bool hidden = u8(player, kOffRandomResearch) != 0 && may_get(player, a);
-        if (app_state(player, a) == 0 && (offered || hidden)) {
+        // What the empire passed over in a field that opened once more was off the list when it was locked, though
+        // neither the race nor the game leaves it out (#2518). Asked here and not when it is locked, so that it holds
+        // for the locks of an older save, too.
+        const bool passed = field && u8(player, kOffRandomResearch) == 0 && !government_technology(a) &&
+                            !never_offered(s_, r_, player, a);
+        if (app_state(player, a) == 0 && (offered || hidden || passed)) {
             set_u8(player, kOffAppState + a, 1);
             if (field && field_state(player, f) == 3) {
                 // The field was finished without it: it opens for this one, not for those that were passed over.

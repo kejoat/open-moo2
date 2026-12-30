@@ -447,7 +447,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 ```
 
 - `number` ist eine Technologie oder eine Liste von höchstens 16; ohne `who` gilt es für alle.
-- **`allow` hilft immer:** Auch wenn das Feld der Technologie längst fertig ist, öffnet es sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen.
+- **`allow` gibt frei, was gesperrt war,** auch wenn das Feld der Technologie längst fertig ist: Es öffnet sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen. Bei einer Technologie, die nie gesperrt war, tut `allow` nichts; für eine übergangene schreib erst `forbid`, dann `allow`.
 - **`forbid` nimmt niemandem etwas weg.** Ein laufendes Projekt für eine Technologie, die jetzt gesperrt ist, endet, seine Punkte warten auf das nächste.
 - Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges, der wegen einer Sperre dort endet.
 - **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Was dahinter fertig wurde, ist auch auf der nächsten Karte fertig, selbst wenn die nichts sperrt: Das übergangene Feld ist dort offen. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.
