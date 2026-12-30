@@ -322,6 +322,92 @@ TEST_CASE(
     }
 }
 
+TEST_CASE(
+    "tutorial places: with light every mark has its ring or its whole frame, in its own window and beside the words "
+    "(#2501, needs MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-light"), 0, 40);
+        play.session.language = size.german ? Language::german : Language::english;
+        play.settings.comforts.tutorial_light = true;
+        play.stack.set_canvas(size.canvas);
+        int rings = 0, frames = 0, broken = 0, under_words = 0;
+        play_all(play, [&](const ui::TutorialBox& /*seen*/, const ui::Screen& top) {
+            const ui::Surface bare = plain(play);
+            ui::Surface again = bare;
+            play.guide->draw(again);
+            const ui::TutorialBox box = play.guide->layer().shown().value();
+            std::vector<ui::TutorialMark> marks = box.more_marks;
+            if (box.mark) {
+                marks.push_back(*box.mark);
+            }
+            for (const ui::TutorialMark& mark : marks) {
+                INFO(box.title << " on '" << top.name() << "'");
+                REQUIRE(mark.light);
+                if (mark.on_boxes) {
+                    continue;  // at these sizes a box has the dots of the picture
+                }
+                // The mark with light and without, both without brackets: what differs is the light.
+                const auto with = [&](bool light) {
+                    ui::Surface s = bare;
+                    ui::TutorialMark one = mark;
+                    one.light = light;
+                    const formats::Vga6Palette palette = bare.palette();
+                    ui::NativePainter painter(s, palette, nullptr);
+                    ui::draw_star_ring(painter, one);
+                    ui::draw_tutorial_mark(painter, nullptr, one, 0);
+                    return s;
+                };
+                const ui::Surface lit = with(true), dark = with(false);
+                const render::Rect window =
+                    mark.ring_in ? *mark.ring_in
+                                 : mark.light_in.value_or(render::Rect{0, 0, bare.width(), bare.height()});
+                const render::Rect area = render::intersect(ui::mark_light_area(mark), window);
+                int wrong = 0, dots = 0, hidden = 0;
+                std::vector<int> columns(static_cast<std::size_t>(area.w)), rows(static_cast<std::size_t>(area.h));
+                for (std::int32_t y = 0; y < bare.height(); ++y) {
+                    for (std::int32_t x = 0; x < bare.width(); ++x) {
+                        if (lit.pixels().at({x, y}) == dark.pixels().at({x, y})) {
+                            continue;
+                        }
+                        if (!area.contains({x, y})) {
+                            ++wrong;
+                            continue;
+                        }
+                        ++dots;
+                        hidden += play.guide->layer().covers({x, y}) ? 1 : 0;
+                        ++columns[static_cast<std::size_t>(x - area.x)];
+                        ++rows[static_cast<std::size_t>(y - area.y)];
+                    }
+                }
+                CHECK(wrong == 0);
+                CHECK(dots > 100);
+                under_words += hidden > 0 ? 1 : 0;
+                ++(mark.ring_in ? rings : frames);
+                // Two sides of the frame cross every column and row of its middle part; letters may take some away.
+                if (!mark.ring_in) {
+                    const auto seen = [](const std::vector<int>& lines) {
+                        return std::ranges::count_if(lines, [](int n) { return n >= 4; }) * 10 >= std::ssize(lines) * 7;
+                    };
+                    if (!seen(columns) || !seen(rows)) {
+                        ++broken;
+                        UNSCOPED_INFO("broken frame: " << box.title << " on '" << top.name() << "'");
+                    }
+                }
+            }
+        });
+        CAPTURE(rings, frames, broken, under_words);
+        CHECK(rings == 3);
+        CHECK(frames > 35);
+        CHECK(broken == 0);
+        CHECK(under_words <= 3);  // where a window leaves only a strip free, the words stand over a part of the light
+    }
+}
+
 TEST_CASE("tutorial places: a glow lies on the letters of its button (#1810, needs MOO2_LBX_DIR)",
           "[app][campaign][tutorial][data]") {
     if (data_dir().empty()) {

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -340,6 +341,140 @@ TEST_CASE("tutorial marks: the ring of a star stays on the map and leaves out th
     CHECK(kept > 100);
     // A star of the editor's small map has no such place, so it has no ring.
     CHECK(changed(drawn_with({.kind = Kind::star, .place = kStar})) == 0);
+}
+
+namespace {
+
+// How many pixels of a picture are clearly brighter than without the mark, in `area`.
+int lit_dots(const ui::Surface& s, const render::Rect& area) {
+    const ui::Surface plain = screen();
+    int n = 0;
+    for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
+        for (std::int32_t x = area.x; x < area.x + area.w; ++x) {
+            n += s.pixels().at({x, y}) > plain.pixels().at({x, y}) + 10 ? 1 : 0;
+        }
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("tutorial marks: light instead of brackets is a closed frame with round corners round every kind (#2501)",
+          "[ui][tutorial]") {
+    const ui::TutorialMarkArt art = brackets();
+    const render::Sprite lit = lit_picture();
+    for (const Kind kind : {Kind::button, Kind::planet, Kind::fleet, Kind::figure, Kind::line, Kind::colonists}) {
+        CAPTURE(static_cast<int>(kind));
+        ui::TutorialMark mark{.kind = kind, .place = kPlace, .lit = &lit, .lit_at = {kPlace.x, kPlace.y}};
+        const ui::Surface without = drawn(mark, 0, &art);
+        CHECK(ui::mark_light_area(mark).empty());
+        mark.light = true;
+        const ui::Surface s = drawn(mark, 0, &art);
+        const std::int32_t away = kind == Kind::line ? 1 : 4;  // close round a line between other lines
+        const std::int32_t left = kPlace.x - away, top = kPlace.y - away;
+        const std::int32_t right = kPlace.x + kPlace.w - 1 + away, low = kPlace.y + kPlace.h - 1 + away;
+        for (std::int32_t x = left + 9; x <= right - 9; ++x) {
+            CHECK(s.pixels().at({x, top}) > 45);
+            CHECK(s.pixels().at({x, low}) > 45);
+        }
+        for (std::int32_t y = top + 9; y <= low - 9; ++y) {
+            CHECK(s.pixels().at({left, y}) > 45);
+            CHECK(s.pixels().at({right, y}) > 45);
+        }
+        for (const render::Point corner : {render::Point{left - 2, top - 2}, {right + 2, low + 2}}) {
+            CHECK(s.pixels().at(corner) == 5);  // round, and none of the brackets
+        }
+        // What the place itself shows inside of the light is as without it, and nothing changes farther away.
+        CHECK(s.pixels().at({kPlace.x + 30, kPlace.y + 12}) == without.pixels().at({kPlace.x + 30, kPlace.y + 12}));
+        const render::Rect area = ui::mark_light_area(mark);
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (!area.contains({x, y})) {
+                    REQUIRE(s.pixels().at({x, y}) == 5);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("tutorial marks: the light comes and goes with the mark and never goes out; calm pictures keep it (#2501)",
+          "[ui][tutorial][access]") {
+    constexpr render::Point kOnFrame{130, 96}, kOnRing{317, 178};
+    const ui::TutorialMark star{
+        .kind = Kind::star, .place = {300, 200, 35, 35}, .ring_in = render::Rect{0, 0, 640, 480}, .light = true};
+    const auto at = [&](std::uint32_t tick) {
+        ui::Surface s = screen();
+        const formats::Vga6Palette palette = s.palette();
+        ui::NativePainter painter(s, palette, nullptr);
+        ui::draw_tutorial_mark(painter, nullptr, {.kind = Kind::planet, .place = kPlace, .light = true}, tick);
+        ui::draw_star_ring(painter, star, tick);
+        return std::pair{int{s.pixels().at(kOnFrame)}, int{s.pixels().at(kOnRing)}};
+    };
+    const auto bright = at(0), dark = at(ui::kMarkPeriod / 2);
+    CHECK(bright.first > 45);
+    CHECK(bright.second > 45);
+    CHECK((dark.first > 10 && dark.first < 30));
+    CHECK((dark.second > 10 && dark.second < 30));
+    const Access calm(true, false);
+    CHECK(at(0) == bright);
+    CHECK(at(ui::kMarkPeriod / 2) == bright);
+}
+
+TEST_CASE("tutorial marks: with light a star has its ring and neither brackets nor a frame (#2501)", "[ui][tutorial]") {
+    constexpr render::Rect kStar{300, 200, 35, 35}, kWhole{0, 0, 640, 480};
+    const ui::TutorialMarkArt art = brackets();
+    const ui::TutorialMark mark{.kind = Kind::star, .place = kStar, .ring_in = kWhole, .light = true};
+    CHECK(changed(drawn(mark, 0, &art)) == 0);  // the ring lies behind it, drawn before
+    CHECK(ui::mark_light_area(mark) == ui::star_ring_area(kStar));
+    ui::Surface s = screen();
+    const formats::Vga6Palette palette = s.palette();
+    ui::NativePainter painter(s, palette, nullptr);
+    ui::draw_star_ring(painter, mark);
+    CHECK(lit_dots(s, ui::star_ring_area(kStar)) > 300);
+}
+
+TEST_CASE("tutorial marks: words stay readable under the light, thin lines of the metal do not break it (#2501)",
+          "[ui][tutorial]") {
+    ui::Surface s = screen();
+    s.pixels().fill_rect({60, 92, 200, 3}, 35);  // a line between two cells, just over the frame's upper side
+    for (std::int32_t letter = 0; letter < 5; ++letter) {
+        s.pixels().fill_rect({110 + letter * 7, 124, 2, 8}, 45);  // letters the lower side goes over
+    }
+    const formats::Vga6Palette palette = s.palette();
+    ui::NativePainter painter(s, palette, nullptr);
+    ui::draw_tutorial_mark(painter, nullptr, {.kind = Kind::planet, .place = kPlace, .light = true}, 0);
+    for (std::int32_t letter = 0; letter < 5; ++letter) {
+        for (std::int32_t y = 124; y < 132; ++y) {
+            const std::int32_t x = 110 + letter * 7;
+            CHECK(s.pixels().at({x, y}) == 45);
+            CHECK(s.pixels().at({x - 1, y}) == 5);  // the dark gap beside it
+            CHECK(s.pixels().at({x + 2, y}) == 5);
+        }
+    }
+    CHECK(s.pixels().at({150, 127}) > 45);
+    for (std::int32_t x = 110; x < 150; ++x) {
+        CHECK(s.pixels().at({x, 94}) > 40);
+    }
+}
+
+TEST_CASE("tutorial marks: the frame of light stays in its window, whole also at the edge (#2501)", "[ui][tutorial]") {
+    constexpr render::Rect kWindow{98, 60, 200, 66};  // ends two pixels beside the place, at the left and below
+    const ui::Surface s =
+        drawn({.kind = Kind::planet, .place = kPlace, .light = true, .light_in = kWindow}, 0, nullptr);
+    const ui::Surface plain = screen();
+    for (std::int32_t y = 0; y < 480; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            if (!kWindow.contains({x, y})) {
+                REQUIRE(s.pixels().at({x, y}) == plain.pixels().at({x, y}));
+            }
+        }
+    }
+    CHECK(s.pixels().at({99, 112}) > 45);  // its left and its lower side have moved inwards
+    CHECK(s.pixels().at({130, 124}) > 45);
+    // At the corner of the picture, and beyond it.
+    CHECK(lit_dots(drawn({.kind = Kind::planet, .place = {600, 460, 40, 20}, .light = true}, 0, nullptr),
+                   {630, 440, 10, 40}) > 60);
+    CHECK(changed(drawn({.kind = Kind::planet, .place = {700, 500, 35, 35}, .light = true}, 0, nullptr)) == 0);
 }
 
 TEST_CASE("tutorial marks: outside the picture nothing is drawn", "[ui][tutorial]") {
