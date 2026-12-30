@@ -112,7 +112,8 @@ class ContentsTest(unittest.TestCase):
         (self.build / "CMakeCache.txt").write_text(
             f"VCPKG_INSTALLED_DIR:PATH={self.build / 'installed'}\nVCPKG_TARGET_TRIPLET:STRING={self.TRIPLET}\n", encoding="utf-8")
         for port, files in {"fmt": ["lib/fmt.lib", "share/fmt/usage"], "openmoo2-inter": ["share/openmoo2-inter/Inter.ttf"],
-                            "catch2": ["lib/Catch2.lib"], "libx11": ["share/libx11/vcpkg_abi_info.txt", "share/libx11/usage"],
+                            "catch2": ["lib/Catch2.lib"], "xcb-util-m4": ["share/xcb-util-m4/copyright", "share/xorg/aclocal/xcb_util.m4"],
+                            "libx11": ["share/libx11/vcpkg_abi_info.txt", "share/libx11/usage"],
                             "egl": ["share/egl/vcpkg-cmake-wrapper.cmake", "lib/pkgconfig/egl.pc"]}.items():
             lines = [f"{self.TRIPLET}/", f"{self.TRIPLET}/share/"] + [f"{self.TRIPLET}/{f}" for f in files]
             (info / f"{port}_1.0_{self.TRIPLET}.list").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -268,8 +269,8 @@ class DocumentNamesTest(unittest.TestCase):
         literals = re.compile(r'(?:"(?:[^"\\\n]|\\.)*"\s*)+')
         named = 0
         for file in sorted((ROOT / "src").rglob("*.cpp")):
-            if file.name == "tactical_screen.cpp":
-                continue  # the head of a file for developers, which our own tools read back
+            if file.name in ("tactical_screen.cpp", "config_old_texts.cpp"):
+                continue  # the head of a file for developers, which our own tools read back; what older versions wrote
             code = re.sub(r"^\s*(//|#include).*$", "", file.read_text(encoding="utf-8"), flags=re.M)
             for text in literals.findall(code):
                 if re.search(r"\bdocs/[\w./-]+\.md", text):
