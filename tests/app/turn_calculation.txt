@@ -98,6 +98,7 @@ recommended fix.events.flux_test
 recommended fix.events.large_empires
 recommended fix.events.monster_end_told
 recommended fix.events.monster_news
+recommended fix.events.new_owner
 recommended fix.events.no_research_field
 recommended fix.events.pirate_loot
 recommended fix.events.supernova_no_research
@@ -289,6 +290,7 @@ none -fix.events.flux_test
 none -fix.events.large_empires
 none -fix.events.monster_end_told
 none -fix.events.monster_news
+none -fix.events.new_owner
 none -fix.events.no_research_field
 none -fix.events.pirate_loot
 none -fix.events.supernova_no_research

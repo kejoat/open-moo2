@@ -187,6 +187,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_pirate_loot = on("fix.events.pirate_loot");
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");
     rules.events.fix_finished_events = on("fix.events.finished_stays_finished");
+    rules.events.fix_new_owner = on("fix.events.new_owner");
     rules.events.fix_flux_test = on("fix.events.flux_test");
     rules.events.fix_traveller_survives = on("fix.leaders.traveller_survives");
     rules.events.fix_monster_news = on("fix.events.monster_news");

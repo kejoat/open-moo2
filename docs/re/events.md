@@ -129,6 +129,8 @@ kinds only announce.
 * Kind 15 keeps its amount in a signed word: above 32,767 BC the raid adds money.
 * Kind 24 with `a` = 0 (no research at the star) ends as averted in the next turn.
 * Kinds 3 and 18 do not ask for a research field: without one the points of field 0 are stolen or "completed" (repair: `fix.events.no_research_field`).
+* Kinds 2, 16 and 17 keep the empire they began with when their colony is conquered: the news name the old owner, and he counts as having a bad event (0x230B6), not the new
+  one. *Verified* with the original's routines, 2026-12-30, #2125 (repair: `fix.events.new_owner`).
 * Kind 13 is thrown away after the draw; kind 27 is born finished and never announced.
 * Kinds 19 .. 23, news: slot 19 goes from state 4 to 3 in the per-turn routine, so its attack, defeat and departure are never told; slot 23 tells
   nothing at its end (repair: `fix.events.monster_end_told`); the attack stories name the slot's subject, which is -1 there.
