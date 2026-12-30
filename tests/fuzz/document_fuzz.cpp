@@ -7,12 +7,15 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "../editor/random_commands.hpp"
 #include "openmoo2/core/json_write.hpp"
+#include "openmoo2/editor/chart_check.hpp"
 #include "openmoo2/editor/document.hpp"
 #include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "openmoo2/editor/show_me.hpp"
 
 namespace {
 
@@ -53,9 +56,20 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         return 0;
     }
     must(document->files().files == files.files);
-    for (const editor::Finding& f : document->check()) {
+    const std::vector<editor::Finding> found = document->check();
+    for (const editor::Finding& f : found) {
         must(f.at.empty() || document->find(f.at) != nullptr);
         must(!editor::plain_words(f.problem, true).empty());
+    }
+    // The list of mistakes and gaps: whatever a file says, each of them leads to a station there is, or to a file.
+    const editor::Chart chart = editor::read_chart(*document);
+    const auto no_galaxy = [](const editor::Plan&) -> const editor::GalaxyFacts* { return nullptr; };
+    for (const editor::Point& p : editor::points_of(*document, chart, found, {}, no_galaxy)) {
+        const editor::Target target = editor::target_of(*document, chart, [](std::string_view) { return true; }, p);
+        using Where = editor::Target::Where;
+        const bool of_campaign = target.where == Where::campaign || target.where == Where::way;
+        must(target.where == Where::file || of_campaign || chart.find(target.station) != nullptr);
+        must(!p.text.en.empty() && !p.text.de.empty());
     }
     std::uint64_t start = size;
     for (std::size_t i = 0; i < main.size() && i < 4096; ++i) {

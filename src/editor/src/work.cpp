@@ -257,7 +257,7 @@ bool Work::look_at_next_map() {
 
 // The guide's own checks know a repair, so they go first; what the game itself refuses stops the start in any case.
 void Work::judge() {
-    const std::vector<Finding> found = document_.check();
+    const std::vector<Finding> found = document_.check(&untold_);
     points_ = points_of(
         document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); },
         naming_ ? std::string_view{map_} : std::string_view{});
@@ -775,6 +775,11 @@ std::string Work::type_place(std::string step, std::string_view station, std::st
     changed();
     place_ = here;
     return {};
+}
+
+Target Work::target_of(const Point& point) const {
+    return editor::target_of(
+        document_, chart_, [this](std::string_view station) { return plan_of(station) != nullptr; }, point);
 }
 
 std::vector<Point> Work::points_of_map(std::string_view station) const {

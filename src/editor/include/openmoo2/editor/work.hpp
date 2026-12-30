@@ -25,6 +25,7 @@
 #include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plan.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
+#include "openmoo2/editor/show_me.hpp"
 #include "openmoo2/editor/storage.hpp"
 #include "openmoo2/editor/story.hpp"
 
@@ -69,6 +70,10 @@ public:
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
     // Everything that is wrong or missing in the campaign; what stops it comes first.
     [[nodiscard]] const std::vector<Point>& points() const noexcept { return points_; }
+    // How many more the reader has found: a list tells fifty mistakes and fifty warnings.
+    [[nodiscard]] std::size_t untold() const noexcept { return untold_; }
+    // Where the author changes what a point is about.
+    [[nodiscard]] Target target_of(const Point& point) const;
     // Whether plan() is that of a map: without one the pages of the guide have nothing to show.
     [[nodiscard]] bool has_map() const noexcept { return has_map_; }
     // The guide shows the whole campaign: one map and nothing but an ending behind it.
@@ -201,6 +206,7 @@ private:
     std::uint64_t version_ = 0;
     std::vector<Plan> plans_{};  // of all maps the guide can show
     std::vector<Point> points_{};
+    std::size_t untold_ = 0;
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
     bool naming_ = false;                             // the name of a star is being typed on that map

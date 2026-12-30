@@ -667,7 +667,9 @@ void ChartScreen::draw_status(NativePainter& painter, const Places& at) {
     status_spots(buttons, at);
     std::int32_t right = at.status.x + at.status.w - kEdge;
     for (const Spot& s : buttons) {
-        right = std::min(right, s.rect.x - kEdge);
+        if (s.rect.y >= at.status.y) {  // in a small window the button of the list stands beside the tabs
+            right = std::min(right, s.rect.x - kEdge);
+        }
     }
     const bool trouble = work().lamp() == Lamp::outside || work().lamp() == Lamp::not_saved;
     const editor::Point* p = point();
@@ -682,7 +684,9 @@ void ChartScreen::draw_status(NativePainter& painter, const Places& at) {
     heard(words, count > 2 ? right - left + 1 : 0, right - left);
     const std::string lamp = say(lamp_words(work().lamp()));
     // Beside the tabs of a narrow panel "saved" has room, the longer words only a lamp.
-    const std::int32_t beside = at.tabs.empty() ? at.saved.x - 110 : at.tabs.back().x + at.tabs.back().w + kSocket;
+    const std::int32_t beside = at.tabs.empty()               ? at.saved.x - 110
+                                : at.list_all.y < at.status.y ? at.list_all.x + at.list_all.w + kSocket
+                                                              : at.tabs.back().x + at.tabs.back().w + kSocket;
     painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4},
                  shortened(painter, kSaved, lamp, at.saved.x - beside), TextPlace::right);
 }
