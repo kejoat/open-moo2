@@ -61,9 +61,13 @@ struct HallPlace {
 // height; the sides are then left (HallPainter fills them with its mirror image, which gets dark).
 [[nodiscard]] HallPlace place_hall(render::Size picture, render::Size area);
 
-// Paints the picture alone, with its mirror image, which gets dark, where the area is wider.
+// What an area wider than the picture shows at its sides: the picture's mirror image, which gets dark, or black, into
+// which the picture's own edge fades (the audience, whose slanted pillars would stand there as a V, #2618).
+enum class OwnSides : std::uint8_t { mirrored, fading };
+
+// Paints the picture alone, and its sides where the area is wider.
 void paint_own_picture(const formats::RgbImage& picture, const HallPlace& place, const SceneFrame& frame,
-                       render::Rgba32Image& out);
+                       render::Rgba32Image& out, OwnSides sides = OwnSides::mirrored);
 
 // The windows that are seen there, in the order of the seats. The edge of the area may cut off a little: a window
 // counts while at least four fifths of it are seen (the outermost ones of a 16:9 picture on a 16:10 screen).

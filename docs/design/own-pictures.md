@@ -53,9 +53,9 @@ The talks of a campaign do not use these pictures yet: they show the original's 
 
 | Question | Rule | Code |
 |---|---|---|
-| Which picture? | the narrowest one that covers the window; one up to 5 % too narrow counts as covering (a 21:9 screen is 2.39 wide, a 21:9 picture 2.33); make a picture for such screens 2.4 times as wide as high (they have 2.37 to 2.39, and 2.33 leaves a mirrored strip at both sides); if none covers it, the widest | `ui::choose_hall` |
+| Which picture? | the narrowest one that covers the window; one up to 5 % too narrow counts as covering (a 21:9 screen is 2.39 wide, a 21:9 picture 2.33); make a picture for such screens 2.4 times as wide as high (they have 2.37 to 2.39, and 2.33 leaves a strip at both sides that the picture does not fill); if none covers it, the widest | `ui::choose_hall` |
 | How large? | its own proportions, as large as needed to cover the window, cut evenly at both sides (in the 5 % a hair above and below) | `ui::place_hall` |
-| A window much wider than every picture | full height, at the sides its mirror image, which gets dark | `HallPainter` |
+| A window much wider than every picture | full height, at the sides its mirror image, which gets dark; in the audience black instead, and the picture's outer edge fades into it (#2618) | `paint_own_picture`, `OwnSides` |
 | Which windows are seats? | those of which at least four fifths are seen; so the outermost pair of a 16:9 picture is used on a 16:10 screen, a little cut | `ui::seen_windows` |
 | Fewer than six seats | the usual hall and a line in the log | `CouncilScreen` |
 
@@ -94,6 +94,10 @@ It does not use the canvas (640 to 1280 columns), so **32:9 costs no wider canva
 There the original draws figures and lights **onto** its painting. So the middle of the picture, as high as the picture and 4:3 wide, has to show the original's painting at the same
 place; it may be finer. Left and right of it the player paints what he likes. The picture is always as high as the painting (`ui::place_scene`), and the window's
 sides cut it evenly. A window higher than 4:3 keeps the original's painting.
+
+**A window wider than the picture:** news and invaders have the picture's mirror image at the sides, as the council. The audience has none, for its slanted pillars would meet their image in a V (#2618):
+beside the picture it is black, and the picture's outermost columns fade softly into it. The fade is as wide as what the picture has beside the painting, 24 to 120 of the painting's columns. So the
+painting itself is darkened only when the picture has less than 24 columns beside it (a 4:3 picture). The answer of a second human is the same room. A window that the picture covers shows all of it, without a fade.
 
 Code: `ui::ScenePainter` and `ui::OwnScene` (`ui/own_scene.*`). For every picture of the animation:
 

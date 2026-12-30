@@ -22,6 +22,11 @@ constexpr double kLeastSeen = 0.8;
 constexpr double kHeadLarger = 1.03;
 // The mirror image at the sides of a picture that is too narrow is black from here on (pixels of the 640x480 screen).
 constexpr double kMirrorReach = 240;
+// Without the mirror image the outermost columns of the picture fade: as many as lie beside the original's painting,
+// but within these bounds. The lower one may reach into the painting, there it gives way to the picture anyway
+// (own_scene.cpp).
+constexpr double kLeastFade = 24;
+constexpr double kMostFade = 120;
 // The original's figures are mixed with its hall: a part of the hall shines through, the same in the upper rows and
 // more and more down to the feet, where nothing of the figure is left (measured with the edges of the hall that are
 // found again in the figures of all 13 races, 2026-12-24; rows of the 640x480 screen).
@@ -248,7 +253,7 @@ HallPlace place_hall(render::Size picture, render::Size area) {
 }
 
 void paint_own_picture(const formats::RgbImage& picture, const HallPlace& place, const SceneFrame& frame,
-                       render::Rgba32Image& out) {
+                       render::Rgba32Image& out, OwnSides sides) {
     const render::PixelView from{
         .bytes = picture.rgb,
         .size = {static_cast<std::int32_t>(picture.width), static_cast<std::int32_t>(picture.height)},
@@ -265,10 +270,18 @@ void paint_own_picture(const formats::RgbImage& picture, const HallPlace& place,
     out.size = frame.area;
     out.bytes.assign(out.pitch() * static_cast<std::size_t>(frame.area.h), 255);
     const double reach = kMirrorReach * frame.scale;
+    const double fade = std::clamp(frame.left - place.left, kLeastFade * frame.scale, kMostFade * frame.scale);
+    // How much of a column's light is left; `outside` 1 = the first one beside the picture, `inside` 0 = its outermost.
+    const auto light_of = [&](std::int32_t outside, std::int32_t inside) {
+        if (sides == OwnSides::fading) {
+            return outside > 0 ? 0 : soft_step(0, fade, inside);
+        }
+        return outside == 0 ? 1 : std::clamp(1 - ((outside - 1) / reach), 0.0, 1.0);
+    };
     for (std::int32_t x = 0; x < frame.area.w; ++x) {
         const std::int32_t outside = std::max({left - x, x - left - width + 1, 0});  // 1 = beside the picture
         const std::int32_t column = outside == 0 ? x - left : x < left ? outside - 1 : width - outside;
-        const double light = outside == 0 ? 1 : std::clamp(1 - ((outside - 1) / reach), 0.0, 1.0);
+        const double light = light_of(outside, std::min(x - left, left + width - 1 - x));
         for (std::int32_t y = 0; y < frame.area.h; ++y) {
             const auto line = static_cast<std::size_t>(y);
             std::uint8_t* to = &out.bytes[(line * out.pitch()) + (static_cast<std::size_t>(x) * 4)];
