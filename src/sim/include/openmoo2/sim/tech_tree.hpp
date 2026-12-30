@@ -49,4 +49,7 @@ struct TreeStep {
 enum class TechReach : std::uint8_t { have, reachable, future };
 [[nodiscard]] TechReach tech_reach(const ResearchRules& rules, const ResearchState& state, int player, int app);
 
+// Whether locks alone keep this branch from going on (#2502): something in it is locked and nothing is open.
+[[nodiscard]] bool held_by_locks(const std::vector<TreeStep>& branch) noexcept;
+
 }  // namespace openmoo2::sim

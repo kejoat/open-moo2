@@ -100,4 +100,17 @@ TechReach tech_reach(const ResearchRules& rules, const ResearchState& state, int
     return open || field == kGovernmentField ? TechReach::reachable : TechReach::future;
 }
 
+bool held_by_locks(const std::vector<TreeStep>& branch) noexcept {
+    bool locked = false;
+    for (const TreeStep& step : branch) {
+        for (const TreeApp& app : step.apps) {
+            if (app.state == TreeAppState::open || app.state == TreeAppState::researching) {
+                return false;
+            }
+            locked = locked || app.state == TreeAppState::locked;
+        }
+    }
+    return locked;
+}
+
 }  // namespace openmoo2::sim
