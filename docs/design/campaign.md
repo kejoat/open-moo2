@@ -954,14 +954,17 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
 
 - **Money** comes on top of what a new game gives. Percentage first, then `max`, then `at_least`. Debts count as nothing.
 - **Technologies:** the cost is that of the research field. What no branch leads to has none and is above every limit. They are given from the cheapest to the dearest, as they would be researched, so that a field of which nothing is left
-  opens the next one.
+  opens the next one. What the settings of the new map leave out of the game (`left_out_of_game()`: the way to the invaders, what only battles by hand need) is not brought and stays in the bag.
 - **The progress of the research** (S192) comes with the technologies unless the author writes `"progress": "reset"`: the order `bring_field` finishes a field that is open, branch by branch from its beginning, up to the first one that is not in the bag or too dear;
   there research goes on. The endless levels at the end of a branch have their number, each with its own price. They are given before the technologies. The six fields that give all their technologies are finished whenever they come, for nothing of them is left. Collected points stay behind.
+  An empire that gets every technology of a field has it finished only when all that is on offer there comes; else it could never research what the map before did not have.
 - **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
   offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
-- **At the end** a leader who serves counts as he is now, one who came along and is gone (dead, let go) leaves the bag, one who stayed behind keeps his state unless he died on this map.
+  The two whose skills every new game draws (`kLeadersWithDrawnSkills`) keep theirs: they are in the bag, and the value of their hire is reckoned anew. The guardian's officer, once brought along, is not given a second time (`guardian_reward()`).
+- **At the end** a leader who serves counts as he is now; one who had stayed behind and was hired anew keeps the higher experience of the two. Who is gone (dead, let go) leaves the bag, also one who had stayed behind and was hired anew. His record does not tell a dismissal, so the campaign notes it
+  (`note_let_go()`, marks of the player table), only while somebody waits in the bag. Who has not served here keeps his state.
 
-**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. Ascending, each once, inside the limits
+**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` (for the two with drawn skills `<general> <special>` behind it) in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. `service 0 <word> <number>` in `MISN`: who was let go (words 0 to 2, a bit for each leader) and whose leaders are watched (word 3, the empire + 1). Ascending, each once, inside the limits
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 

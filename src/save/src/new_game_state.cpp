@@ -67,8 +67,8 @@ constexpr int kStNameBytes = 15;
 constexpr int kShBuilder = 0x5D, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShX = 0x67, kShY = 0x69;
 
 // Leader record offsets (docs/re/formats/save.md "Leaders").
-constexpr int kLKind = 0x23, kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, kLRating = 0x32, kLAssigned = 0x35,
-              kLStatus = 0x39, kLEmployer = 0x3A;
+constexpr int kLCommon = 0x26, kLSpecial = 0x2A, kLTrait = 0x2E, kLRating = 0x32, kLAssigned = 0x35, kLStatus = 0x39,
+              kLEmployer = 0x3A;
 constexpr int kLOffered = 4, kLStranded = 5;  // leader states
 
 // The technologies of the post-warp start (opt.newgame.post_warp_start, numeric ids): the first five only with
@@ -77,11 +77,6 @@ constexpr std::array<int, 5> kPostWarpTactical{56, 20, 192, 25, 82};
 constexpr std::array<int, 23> kPostWarp{13,  13,  22, 132, 26, 179, 71, 72, 51,  191, 163, 46,
                                         122, 155, 61, 87,  70, 73,  33, 57, 104, 180, 181};
 constexpr std::array<std::pair<int, int>, 4> kPostWarpFields{{{3, 3}, {4, 3}, {20, 2}, {21, 3}}};
-
-// Points of the 54 leader skills for the hire value (docs/re/leaders.md section 9; entries 2 and 3 depend on the kind).
-constexpr std::array<int, 54> kSkillPoints{2, 4, 3, 6, 1, 2, 3, 6, 2, 4, 2, 4, 3, 6, 3, 6, 3, 6,
-                                           2, 4, 4, 8, 1, 2, 3, 6, 2, 4, 1, 2, 1, 2, 2, 4, 3, 6,
-                                           2, 4, 3, 6, 1, 2, 4, 8, 3, 6, 2, 4, 2, 4, 2, 4, 3, 6};
 
 // Every refusal of the builder.
 SaveError fail(SaveErrorCode code, std::string_view name, std::uint64_t offset, const std::string& detail) {
@@ -715,8 +710,8 @@ private:
             le.w32(record, kLCommon, m[1]);
             le.w32(record, kLSpecial, m[0]);
         };
-        special(0x29, d.colony_special);
-        special(0x34, d.officer_special);
+        special(sim::kLeadersWithDrawnSkills[0], d.colony_special);
+        special(sim::kLeadersWithDrawnSkills[1], d.officer_special);
         le.w8(0x41, kLTrait, d.tech_a);
         le.w8(0x41, kLTrait + 1, d.tech_b);
         for (std::size_t i = 0; i < in_.galaxy.leaders.size() && i < kPoolLeaders; ++i) {
@@ -728,7 +723,8 @@ private:
             le.w16(leader, kLAssigned, star);
         }
         for (std::size_t i = 0; i < kPoolLeaders; ++i) {
-            le.w16(static_cast<int>(i), kLRating, hire_value(static_cast<int>(i)));
+            le.w16(static_cast<int>(i), kLRating,
+                   sim::leader_hire_value(le, static_cast<int>(i), *in_.leaders, *in_.research));
         }
         // Advanced start: the leaders offered to the empires, and those that waited at a star the start colonised go
         // back to the pool.
@@ -748,46 +744,6 @@ private:
             }
         }
         es_.leaders = ls.leaders;
-    }
-
-    // The hire value (+0x32): the points of the skills that fit the leader's kind, plus 1, 3 or 4 for every extra
-    // ability by the cost of its research field (0x946B7, docs/re/new-game-state.md).
-    [[nodiscard]] int hire_value(int record) const {
-        const auto& le = es_.leaders;
-        const int kind = le.u8(record, kLKind);
-        const std::uint32_t common = le.u32(record, kLCommon);
-        const std::uint32_t special = le.u32(record, kLSpecial);
-        int sum = 0;
-        for (std::size_t k = 0; k < sim::kLeaderSkillCount; ++k) {
-            const auto& row = in_.leaders->skills[k];
-            const auto mask = static_cast<std::uint32_t>(row[1]);
-            const bool has = row[0] == 0
-                                 ? (common & mask) != 0
-                                 : ((row[0] == 1 && kind == 0) || (row[0] == 2 && kind == 1)) && (special & mask) != 0;
-            if (!has) {
-                continue;
-            }
-            int points = kSkillPoints[k];
-            if (k == 2 || k == 3) {
-                points = (k == 2 ? 3 : 6) / (kind == 0 ? 1 : 3);
-            }
-            sum += points;
-        }
-        for (int t = 0; t < 3; ++t) {
-            const int app = le.u8(record, kLTrait + t);
-            if (app == 0 || app >= sim::kResearchApps) {
-                continue;
-            }
-            const int field = in_.research->app_field[static_cast<std::size_t>(app)];
-            if (field < 0) {
-                sum = 1;  // quirk: a technology of no field sets the sum to 1 instead of adding 1
-                continue;
-            }
-            constexpr int kCheap = 1000, kDear = 5000;
-            const int cost = in_.research->field_cost[static_cast<std::size_t>(field)];
-            sum += cost < kCheap ? 1 : (cost < kDear ? 3 : 4);
-        }
-        return sum;
     }
 
     // ---- ships --------------------------------------------------------------------------------------------------

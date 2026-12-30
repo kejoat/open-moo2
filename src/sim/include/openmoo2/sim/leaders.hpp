@@ -6,6 +6,7 @@
 // code in the original's arithmetic and order (`/` is C division), no I/O and no clock (ADR 0005). The state is the
 // original's record layout as bytes (record_table.hpp), so every field can be compared with the model
 // (original/tools/leaders.py) byte for byte. A leader is `leader record N` (0..66); texts never appear.
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -14,9 +15,19 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/record_table.hpp"
+#include "openmoo2/sim/research_rules.hpp"
 #include "openmoo2/sim/rng.hpp"
 
 namespace openmoo2::sim {
+
+// The two leaders whose skills every new game draws, a colony leader and a ship officer.
+inline constexpr std::array<int, 2> kLeadersWithDrawnSkills{0x29, 0x34};
+// The hire value of a leader's record (+0x32): the points of the skills that fit his kind, plus 1, 3 or 4 for every
+// extra ability by the cost of its research field (0x946B7, docs/re/new-game-state.md).
+[[nodiscard]] int leader_hire_value(const RecordTable& leaders, int record, const LeaderRules& rules,
+                                    const ResearchRules& research);
+// The bits of the general and of the special skills that some skill has.
+[[nodiscard]] std::array<std::uint32_t, 2> leader_skill_bits(const LeaderRules& rules) noexcept;
 
 // What leaves the leader code (the callers that own the colonies and the research handle it). `a` and `b` are the star
 // or empire and the empire (recalc_star), the empire (recalc_empire), the empire and the tech (gain_tech).

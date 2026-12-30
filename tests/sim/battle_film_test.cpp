@@ -18,7 +18,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
-constexpr int kEmpire = 2;
+constexpr int kEmpire = 2, kShipOfficer = 0x74;
 
 const TurnRules& rules() {
     static const TurnRules r = [] {
@@ -38,6 +38,8 @@ EconomyState with_guardian() {
     s.ships = RecordTable(0x81, 4);
     s.stars = RecordTable(0x71, 2);
     s.leaders = RecordTable(0x3B, 67);
+    s.leaders.w8(kGuardianOfficer, 0x39, 0xFF);  // free, and with nobody
+    s.leaders.w8(kGuardianOfficer, 0x3A, 0xFF);
     s.num_ships = 4;
     s.stars.w16(0, 0x0F, 250);
     s.stars.w16(0, 0x11, 300);
@@ -128,6 +130,36 @@ TEST_CASE("battle film: with four officers the ship comes without the guardian's
     CHECK(s.leaders.u16(kGuardianOfficer, 0x35) == 0xFFFF);
     CHECK(s.leaders.u8(kGuardianOfficer, 0x3A) == 0xFF);
     CHECK(log.gifts.empty());
+}
+
+TEST_CASE("battle film: the guardian's officer who serves already stays where he is (#2488)", "[sim][battles]") {
+    // A campaign brought him along from the map before: on ship 0 of an empire, or in its pool.
+    for (const int officers : {1, 4}) {
+        for (const int master : {kEmpire, kEmpire + 1}) {
+            for (const int place : {0, 0xFFFF}) {
+                CAPTURE(officers, master, place);
+                EconomyState s = with_guardian();
+                Log log;
+                log.officers = officers;
+                s.leaders.w8(kGuardianOfficer, 0x39, place == 0 ? 1 : 3);
+                s.leaders.w8(kGuardianOfficer, 0x3A, master);
+                s.leaders.w16(kGuardianOfficer, 0x35, place);
+                s.leaders.w16(kGuardianOfficer, 0x24, 321);
+                if (place == 0) {
+                    s.ships.w16(0, kShipOfficer, kGuardianOfficer);
+                }
+                const RecordTable before = s.leaders;
+                const BattleFilm film =
+                    guardian_reward(s, kEmpire, "abcdefg", 4, rules().research, rules().design, log.calls());
+                CHECK_FALSE(film.officer);
+                CHECK(s.leaders.bytes() == before.bytes());
+                CHECK(log.gifts.empty());
+                CHECK(s.ships.u8(2, 0x63) == kEmpire);  // the prize comes all the same, without an officer
+                CHECK(s.ships.u16(2, kShipOfficer) == 0xFFFF);
+                CHECK(s.ships.u16(0, kShipOfficer) == (place == 0 ? kGuardianOfficer : 0));
+            }
+        }
+    }
 }
 
 TEST_CASE("battle film: an empire that knows every technology of the field gets none", "[sim][battles]") {
