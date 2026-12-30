@@ -40,6 +40,8 @@ struct LoadedSave {
     // stale), or it is damaged and nothing in it proves that no rule was chosen. The player is told, for the game goes
     // on by the original's rules.
     bool settings_lost = false;
+    // The same for numbers that mods had changed: they are gone, and nobody can choose them again for this game.
+    bool mod_numbers_lost = false;
     // One sentence each for a sidecar that was ignored (stale, unreadable) or comes from a newer program version.
     std::vector<std::string> warnings{};
 
