@@ -576,5 +576,12 @@ TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") 
         timed("the check", 5, [&] { (void)t.work().document().check(); });
         timed("the table written", 3, [&] { REQUIRE(t.work().write_table("de", false).has_value()); });
         timed("the table taken", 3, [&] { REQUIRE(t.work().take_table("t").has_value()); });
+        // A hint with a line lets the reader look twice, as it did after every letter before.
+        REQUIRE(t.work()
+                    .change_chart("hint", [](const editor::ChartEdit& e) { return e.set_bring("map", true); })
+                    .fault.empty());
+        t.function(8);
+        timed("a letter, read twice", 20, [&] { t.fields.type("x"); });
+        timed("the check, read twice", 5, [&] { (void)t.work().document().check(); });
     }
 }
