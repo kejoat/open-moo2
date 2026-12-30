@@ -34,7 +34,8 @@ namespace {
 struct Host {
     Host(const fs::path& save, const std::string& data, const fs::path& folder, sim::PlayerId far, Net::Thinks thinks)
         : game(test::open(save, data, save::SidecarMode::modern, raw_tables(), folder)), table(game->session) {
-        net.open(table, game->session);
+        // The recorded saves go by the original's rules, which no network game may have: only the windows count here.
+        net.open(table, game->session, {}, recommended_rules());
         net.host->give_away(far);
         game->session.guests = net.host;
         guest = program(content::from_utf8(data), std::nullopt);

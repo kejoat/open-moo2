@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../net/bad_line.hpp"
 #include "openmoo2/app/net_play.hpp"
@@ -40,11 +41,11 @@ public:
 
     // The host's end; `list` = nothing: that of his game.
     void open(TwoTables& t, app::NetPatience patience = {}) { open(t.table, *t.host, patience); }
-    void open(app::HostTable& table, const app::Session& session, app::NetPatience patience = {}) {
+    // `options`: the switches the host names instead of those of his game.
+    void open(app::HostTable& table, const app::Session& session, app::NetPatience patience = {},
+              std::vector<std::string> options = {}) {
         list = app::make_game_list(session, {}, true);
-        if (list.options.empty()) {
-            list.options = recommended_rules();  // a save of the original has no list of its own
-        }
+        list.options = options.empty() ? std::move(list.options) : std::move(options);
         host = std::make_shared<app::NetHost>(
             table, list,
             [this] {

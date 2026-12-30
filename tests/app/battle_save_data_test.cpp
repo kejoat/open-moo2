@@ -41,6 +41,8 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -417,6 +419,53 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
     CHECK(battles > 0);
 }
 
+namespace {
+
+// Two people whose warships stand at one star get one of them each at an empty star as well: two battles in one turn
+// that do not depend on each other. False: there is no such star, or too few ships.
+bool two_battles(app::Session& session, int one, int other) {
+    constexpr int kKind = 0x11, kOwner = 0x63, kMode = 0x64, kStar = 0x65, kX = 0x67, kY = 0x69;
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    auto state = save::to_turn_state(*next, "two battles");
+    REQUIRE(state);
+    const auto warships = [&](int owner, int star) {
+        std::vector<int> out;
+        for (int i = 0; i < state->num_ships; ++i) {
+            if (state->ships.u8(i, kOwner) == owner && state->ships.u8(i, kMode) == 0 &&
+                state->ships.u8(i, kKind) == 0 && state->ships.u16(i, kStar) == star) {
+                out.push_back(i);
+            }
+        }
+        return out;
+    };
+    int common = -1, empty = -1;
+    for (int star = 0; star < state->num_stars; ++star) {
+        common = warships(one, star).size() >= 2 && warships(other, star).size() >= 2 ? star : common;
+        bool used = false;
+        for (int i = 0; i < state->num_ships; ++i) {
+            used = used || (state->ships.u8(i, kMode) <= 2 && state->ships.u16(i, kStar) == star);
+        }
+        for (int p = 0; p < state->num_planets; ++p) {
+            used = used || (state->planets.u8(p, 2) == star && state->planets.i16(p, 0) >= 0);
+        }
+        empty = empty < 0 && !used ? star : empty;
+    }
+    if (common < 0 || empty < 0) {
+        return false;
+    }
+    for (const int owner : {one, other}) {
+        const int ship = warships(owner, common).front();
+        state->ships.w16(ship, kStar, empty);
+        state->ships.w16(ship, kX, next->stars[static_cast<std::size_t>(empty)].x);
+        state->ships.w16(ship, kY, next->stars[static_cast<std::size_t>(empty)].y);
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "two battles").has_value());
+    session.save = std::move(next);
+    return true;
+}
+
+}  // namespace
+
 // A person whose battle was saved sits at another computer when the game is loaded (#2455): that battle is calculated,
 // and the next one of the turn, which opens here, must have nothing of it.
 TEST_CASE("battle save: a loaded battle that no screen takes leaves nothing to the next one (#2455)",
@@ -431,10 +480,18 @@ TEST_CASE("battle save: a loaded battle that no screen takes leaves nothing to t
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
     int second_battles = 0;
     for (const Case& c : read_cases(content::from_utf8(file))) {
+        if (second_battles > 0) {
+            break;
+        }
         INFO(content::to_utf8(c.save));
         const fs::path folder = test::unique_root("openmoo2-battle-left");
         fs::create_directories(folder);
         auto g = open(c.save, data, save::SidecarMode::modern, rules, folder);
+        const auto seats = save::living_seats(*g->session.save);
+        if (seats.size() != 2 || !two_battles(g->session, seats[0].empire, seats[1].empire)) {
+            fs::remove_all(folder);
+            continue;
+        }
         const int next_turn = g->session.save->header.stardate_x10 + 1;
         g->until = next_turn;
         g->end_turn(c);
@@ -484,9 +541,7 @@ TEST_CASE("battle save: a loaded battle that no screen takes leaves nothing to t
         g = open(held, data, save::SidecarMode::modern, rules, folder);
         g->until = next_turn;
         REQUIRE(g->shown() == "turn-battles");
-        for (const save::Seat& seat : save::living_seats(*g->session.save)) {
-            g->session.far_people.insert(seat.empire);
-        }
+        g->session.far_people = {seats[0].empire, seats[1].empire};
         g->run(1);  // the turn comes to that battle, and nobody here fights it
         CHECK(g->shown() == "turn-battles");
         g->session.far_people.clear();
