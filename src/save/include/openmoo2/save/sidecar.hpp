@@ -186,6 +186,11 @@ struct Sidecar {
 // "<save path>.openmoo2". Where the disk tells capital from small letters, a companion with the same name in other
 // letters is taken when there is none of exactly this name and no other save it is named after (#2244).
 [[nodiscard]] std::filesystem::path sidecar_path(const std::filesystem::path& save_path);
+// The same without a look at the disk: always exactly the name of the save.
+[[nodiscard]] std::filesystem::path own_sidecar_path(const std::filesystem::path& save_path);
+// The save whose companion one written at `path` would take: `path` is not there yet, and the name of the other save
+// differs from it only in the letter case. Empty = there is none.
+[[nodiscard]] std::filesystem::path twin_with_sidecar(const std::filesystem::path& path);
 // A missing file is not an error: it returns nullopt, and the save is then Classic.
 [[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path);
 // The same in two steps, for who needs the text too: none when there is no file, then what it says.

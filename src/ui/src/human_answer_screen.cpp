@@ -40,6 +40,7 @@ HumanAnswerScreen::HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<con
 void HumanAnswerScreen::show_system(AudienceSystem system) {
     OPENMOO2_LOG_DEBUG("ui", "human answer: the map shows the system, {} planets", system.planets.size());
     state_.system = std::move(system);
+    state_.selected = 0;  // the rows have moved
     select(pointer_);
 }
 

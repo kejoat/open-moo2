@@ -1852,10 +1852,11 @@
   },
   {
    "id": "hotseat-system-question",
-   "why": "two people talk: who asks about an offered system, with and without the repair (#1384), and which answers there are (#2061)",
+   "why": "two people talk: who asks about an offered system, with and without the repair (#1384), which answers there are (#2061), and what who is asked for a system sees (#2068)",
    "tests": [
     "hotseat: the one who offers a system asks*",
-    "hotseat: a better offer is asked for*"
+    "hotseat: a better offer is asked for*",
+    "hotseat: who is asked for a system sees it*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
@@ -1867,7 +1868,8 @@
    "why": "the same with the German data (#1384)",
    "tests": [
     "hotseat: the one who offers a system asks*",
-    "hotseat: a better offer is asked for*"
+    "hotseat: a better offer is asked for*",
+    "hotseat: who is asked for a system sees it*"
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-de",

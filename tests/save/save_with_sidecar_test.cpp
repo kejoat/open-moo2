@@ -556,6 +556,61 @@ TEST_CASE("save+sidecar: a companion in another letter case is found, kept and m
     CHECK(sidecar_path(dir / "d.gam") == dir / "D.gam.openmoo2");
 }
 
+TEST_CASE("save+sidecar: a new save leaves the companion of one in other letters alone (#2244)", "[save][sidecar]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-twin");
+    fs::create_directories(dir);
+    write_text(dir / "probe", "x");
+    if (fs::exists(dir / "PROBE")) {
+        SKIP("this disk does not tell capital from small letters");
+    }
+    const SaveFile s = original_save();
+    Sidecar other = modern_settings();
+    other.options = {"fix.economy.two"};
+    for (const bool moved : {false, true}) {
+        CAPTURE(moved);
+        const fs::path folder = dir / (moved ? "moved" : "written");
+        fs::create_directories(folder);
+        REQUIRE(write_save_with_sidecar(folder / "SAVE10.GAM", s, modern_settings()).empty());
+        fs::rename(folder / "SAVE10.GAM", folder / "save10.gam");
+        if (moved) {
+            REQUIRE(write_save_with_sidecar(folder / "NEW.GAM", s, other).empty());
+            REQUIRE(move_save_with_sidecar(folder / "NEW.GAM", folder / "SAVE10.GAM").empty());
+        } else {
+            REQUIRE(write_save_with_sidecar(folder / "SAVE10.GAM", s, other).empty());
+        }
+        for (const auto& [name, options] :
+             {std::pair{"save10.gam", modern_settings().options}, std::pair{"SAVE10.GAM", other.options}}) {
+            CAPTURE(name);
+            const auto loaded = load_save_with_sidecar(folder / name);
+            REQUIRE((loaded.has_value() && loaded->sidecar.has_value()));
+            CHECK(loaded->match == SidecarMatch::ok);
+            CHECK(loaded->sidecar->options == options);
+        }
+        CHECK(std::distance(fs::directory_iterator(folder), {}) == 4);
+    }
+}
+
+TEST_CASE("save+sidecar: a save that is moved to its own name in other letters keeps its companion (#2244)",
+          "[save][sidecar]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-own-name");
+    fs::create_directories(dir);
+    REQUIRE(write_save_with_sidecar(dir / "SAVE3.GAM", original_save(), modern_settings()).empty());
+    for (const auto& [from, to] : {std::pair{"SAVE3.GAM", "save3.gam"}, std::pair{"save3.gam", "Save3.Gam"}}) {
+        CAPTURE(to);
+        REQUIRE(move_save_with_sidecar(dir / from, dir / to).empty());
+        const auto loaded = load_save_with_sidecar(dir / to);
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->match == SidecarMatch::ok);
+        CHECK(std::distance(fs::directory_iterator(dir), {}) == 2);
+    }
+    // The companion has the name the save is moved to already.
+    fs::rename(dir / "Save3.Gam.openmoo2", dir / "SAVE3.GAM.openmoo2");
+    REQUIRE(move_save_with_sidecar(dir / "Save3.Gam", dir / "SAVE3.GAM").empty());
+    const auto loaded = load_save_with_sidecar(dir / "SAVE3.GAM");
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->match == SidecarMatch::ok);
+}
+
 TEST_CASE("save+sidecar: a newer sidecar is trusted but warns", "[save][sidecar]") {
     const fs::path dir = test::unique_root("openmoo2-sidecar-newer");
     fs::create_directories(dir);

@@ -3236,6 +3236,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             }
                         }
                     });
+                    with_events(c, [](Events& e) { e.follow_owners(); });  // the news of this turn come later (#2125)
                     break;
                 case kStepShipsDriveUpgrade: {
                     PerEmpire<int> drive{};
