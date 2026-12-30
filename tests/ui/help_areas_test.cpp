@@ -216,7 +216,10 @@ TEST_CASE("help areas: the player's help archive has every record (needs MOO2_LB
             REQUIRE(art.has_value());
             CHECK_FALSE((*art)->pages.front().title.empty());
             CHECK_FALSE((*art)->pages.front().text.empty());
-            const render::Rect box = ui::HelpWindow(*art, help.look).box();
+            // The Remake shows every box whole; the original cuts two French ones (#2481).
+            const auto remake = ui::load_help_window(assets, static_cast<std::size_t>(a.record), true);
+            REQUIRE(remake.has_value());
+            const render::Rect box = ui::HelpWindow(*remake, help.look).box();
             CHECK(box.y >= 0);
             CHECK(box.y + box.h <= 480);
         }
@@ -341,8 +344,10 @@ TEST_CASE(
         tables += table ? 1 : 0;
         too_wide += long_plain_line ? 1 : 0;
         INFO("record " << record);
-        CHECK(b.h >= a.h);                      // wrapping never makes the box lower
-        CHECK((b.h > a.h) == long_plain_line);  // and makes it higher exactly when a plain line is too long
+        if (a.y >= 0) {                             // a box that is whole in Classic, too (#2481)
+            CHECK(b.h >= a.h);                      // wrapping never makes the box lower
+            CHECK((b.h > a.h) == long_plain_line);  // and makes it higher exactly when a plain line is too long
+        }
         CHECK(b.y >= 0);
         CHECK(b.y + b.h <= 480);
     }
