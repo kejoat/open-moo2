@@ -1026,6 +1026,50 @@ TEST_CASE("encyclopedia: Down begins with the first entry when the open page is 
     CHECK(first.page() == 1);
 }
 
+TEST_CASE("encyclopedia: Down goes on from the entry that was open before a link led out of the list (#2487)",
+          "[ui][book][mark]") {
+    using State = ui::BookState;
+    using Part = ui::EncyclopediaScreen::BookPart;
+    auto made = std::make_shared<ui::Book>();
+    for (const char* const name : {"Beam A", "Beam B", "Beam C", "Other"}) {
+        ui::BookPage page;
+        page.name = page.key = name;
+        page.state = State::have;
+        made->pages.push_back(page);
+    }
+    made->pages[3].state = made->pages[0].state = State::reachable;
+    made->pages[0].links = {{"Other", 3}};
+    const auto press = [](ui::EncyclopediaScreen& s, Part part) {
+        for (int n = 0; n < 9 && s.part() != part; ++n) {
+            s.handle(key(ui::Key::tab));
+        }
+        REQUIRE(s.part() == part);
+        s.handle(key(ui::Key::enter));
+    };
+    SECTION("the first result of a search was open: the second one follows") {
+        ui::EncyclopediaScreen s(plain_art(), made, Language::english, 3);
+        for (const char c : {'b', 'e', 'a', 'm'}) {
+            s.handle(key(ui::Key::character, c));
+        }
+        REQUIRE(s.page() == 0);
+        press(s, Part::links);
+        REQUIRE(s.page() == 3);
+        s.handle(key(ui::Key::down));
+        CHECK(s.page() == 1);
+    }
+    SECTION("nothing of the list was open yet: the first one") {
+        ui::EncyclopediaScreen s(plain_art(), made, Language::english, 0);
+        press(s, Part::mine);
+        REQUIRE(s.only_mine());
+        press(s, Part::links);
+        REQUIRE(s.page() == 3);
+        s.handle(key(ui::Key::down));
+        CHECK(s.page() == 1);
+        s.handle(key(ui::Key::down));
+        CHECK(s.page() == 2);
+    }
+}
+
 TEST_CASE("technology tree: another choice of what is hidden makes the lines again (#2418)", "[ui][book]") {
     BookHide hide = BookHide::future;
     ui::TechTreeScreen tree(nullptr, eight_lines(3), Language::english, {});
