@@ -130,6 +130,8 @@ public:
     // things may swap their names. `keep` = names the players typed; `utf8` = the text is none in the game's codes.
     [[nodiscard]] std::string own_text(std::string_view text, std::span<const std::string> keep = {},
                                        bool utf8 = false) const;
+    // Whether a thing or a people of the data is called like the text or like a word in it, with or without a mod.
+    [[nodiscard]] bool names_something(std::string_view codes);
     // What a new colony ship, outpost ship and transport are called. 1.31 has these words in tables of its program, one
     // for each language, not in the list above (0x56484, docs/re/build-screen.md "Names of the support ships"); here
     // they come from the texts of the data that say the same.
@@ -200,8 +202,9 @@ private:
     std::shared_ptr<const formats::StringTable> r_strings_;
     std::shared_ptr<const std::vector<std::string>> tech_names_;
     OwnNames own_names_;
-    std::vector<std::string> race_names_;                               // of the data, while there are own names
-    OwnWords own_codes_, own_utf8_;                                     // for own_text(), empty without own names
+    std::vector<std::string> race_names_;  // of the data, while there are own names
+    std::optional<OwnWords> all_names_;    // for names_something(), made at the first question
+    OwnWords own_codes_, own_utf8_;        // for own_text(), empty without own names
     std::shared_ptr<const std::vector<std::string>> shown_tech_names_;  // tech_names_ with own_names_, made once
     std::shared_ptr<const std::vector<std::string>> special_descriptions_;
     std::shared_ptr<const std::vector<std::string>> weapon_notes_;

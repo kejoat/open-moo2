@@ -58,6 +58,7 @@ std::string value_text(const sim::SummaryValue& value, const Texts& texts) {
         case Kind::number:
             return {};
         case Kind::name:
+        case Kind::race:
             return value.name;
         case Kind::planet: {
             constexpr std::array<std::string_view, 6> kPlaces{"", "I", "II", "III", "IV", "V"};

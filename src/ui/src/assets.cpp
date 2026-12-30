@@ -4,6 +4,7 @@
 // data's language.
 #include "openmoo2/ui/assets.hpp"
 
+#include <algorithm>
 #include <format>
 #include <memory>
 #include <set>
@@ -596,6 +597,27 @@ OwnWords Assets::words_for(bool utf8) {
         }
     }
     return OwnWords{std::move(words)};
+}
+
+bool Assets::names_something(std::string_view codes) {
+    if (!all_names_) {
+        std::vector<OwnWords::Word> words;
+        const auto add = [&words](std::string_view name) {
+            words.push_back({.name = std::string{name}, .shown = "\x01"});  // any other word than the name
+        };
+        if (const auto names = tech_names()) {
+            std::ranges::for_each(**names, add);
+        }
+        if (const auto strings = data_e_strings()) {
+            for (std::size_t race = 0; race < kRaces; ++race) {
+                if (const auto name = (*strings)->at(kFirstRaceName + race)) {
+                    add(*name);
+                }
+            }
+        }
+        all_names_ = OwnWords{std::move(words)};
+    }
+    return all_names_->in_text(codes) != codes;
 }
 
 std::optional<std::string> Assets::own_race(std::size_t race, std::string_view stored) const {

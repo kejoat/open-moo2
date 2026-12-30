@@ -80,6 +80,9 @@ SummaryValue number(int n) {
 SummaryValue text(std::string_view t) {
     return {.kind = SummaryValue::Kind::name, .name = std::string{t}};
 }
+SummaryValue race(std::string_view t) {
+    return {.kind = SummaryValue::Kind::race, .name = std::string{t}};
+}
 SummaryValue place(int n) {
     return {.kind = SummaryValue::Kind::planet, .value = n, .name = "Beta"};
 }
@@ -259,10 +262,10 @@ TEST_CASE("turn summary: a rising reads differently for the two empires", "[sim]
     };
     CHECK(part(1, 5, 3) == SummaryPart{105, {number(5), place(2), number(3)}});
     CHECK(part(1, 3, 3) == SummaryPart{106, {number(3), place(2)}});
-    CHECK(part(0, 1, 0) == SummaryPart{107, {number(1), text("Race1"), place(2), number(0)}});
-    CHECK(part(0, 5, 3) == SummaryPart{108, {number(5), text("Race1"), place(2), number(3)}});
-    CHECK(part(0, 1, 1) == SummaryPart{109, {number(1), text("Race1"), place(2)}});
-    CHECK(part(0, 4, 4) == SummaryPart{110, {number(4), text("Race1"), place(2)}});
+    CHECK(part(0, 1, 0) == SummaryPart{107, {number(1), race("Race1"), place(2), number(0)}});
+    CHECK(part(0, 5, 3) == SummaryPart{108, {number(5), race("Race1"), place(2), number(3)}});
+    CHECK(part(0, 1, 1) == SummaryPart{109, {number(1), race("Race1"), place(2)}});
+    CHECK(part(0, 4, 4) == SummaryPart{110, {number(4), race("Race1"), place(2)}});
 }
 
 TEST_CASE("turn summary: settlers, blockade and population limit", "[sim][info]") {
@@ -301,7 +304,7 @@ TEST_CASE("turn summary: ships and officers", "[sim][info]") {
     CHECK(summary_message(s, 0, record({9, 50, 5, 0, 1, 3, 2, 1})).parts ==
           std::vector<SummaryPart>{{115, {text("Scout"), text("Beta")}}, {145, {text("Officer")}}});
     CHECK(summary_message(s, 0, record({9, 50, 5, 0, 1, 3, 2, 0})).parts ==
-          std::vector<SummaryPart>{{116, {text("Race1")}}});
+          std::vector<SummaryPart>{{116, {race("Race1")}}});
     const SummaryValue hull{.kind = SummaryValue::Kind::ship_class, .value = 2};
     CHECK(summary_message(s, 0, record({5, 50, 1, 0, 5, 0, 0xFF, 0})).parts ==
           std::vector<SummaryPart>{{74, {hull, text("Scout"), number(77), text("Beta")}}});
@@ -318,7 +321,7 @@ TEST_CASE("turn summary: spies, treaties and kinds without a text", "[sim][info]
     CHECK(summary_message(s, 0, killed, true).parts[0].values[1] == agent);
     CHECK(summary_message(s, 1, killed).parts == std::vector<SummaryPart>{{127, {agent}}});
     CHECK(summary_message(s, 0, record({17, 50, 3, 1, 2})).parts ==
-          std::vector<SummaryPart>{{132, {text("Race1"), text("Race2")}}});
+          std::vector<SummaryPart>{{132, {race("Race1"), race("Race2")}}});
     CHECK(summary_message(s, 0, record({11, 50, 1, 0})).parts == std::vector<SummaryPart>{{118, {}}});
     CHECK(summary_message(s, 0, record({3, 50})).parts.empty());
     CHECK(summary_message(s, 0, record({200, 50})).parts.empty());

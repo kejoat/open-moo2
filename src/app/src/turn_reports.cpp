@@ -809,6 +809,7 @@ ui::Transition next_turn_summary(Session& session) {
         OPENMOO2_LOG_INFO("app", "turn summary tells empire {}: {}", session.viewer,
                           sim::message_words(sim::message_from_bytes(record)));
     }
+    show_own_races(session, messages);
     auto texts = ui::summary_texts(*session.assets, messages);
     if (!texts) {
         tell_lost_window(session, "turn summary", texts.error());
@@ -884,7 +885,9 @@ ui::Transition next_turn_report(Session& session) {
     if (session.pending_reports.empty() || !session.assets) {
         return ui::Transition::stay();
     }
-    std::string text = with_own_names(session, session.pending_reports.front(), false);  // it may have waited in a save
+    // It may have waited in a save, so it has the names of the data. A ship keeps its name.
+    std::string text = ShownTexts{session, false}.own(session.pending_reports.front(),
+                                                      ships_named_in(session, session.pending_reports.front()));
     session.pending_reports.erase(session.pending_reports.begin());
     OPENMOO2_LOG_INFO("app", "report box of the program shown ({} characters)", text.size());
     auto art = ui::load_notice_box_art(*session.assets);

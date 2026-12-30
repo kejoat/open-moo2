@@ -129,6 +129,46 @@ TEST_CASE("message log: the planet and the star stay in a line of their own (#11
     }
 }
 
+TEST_CASE("message log: the names somebody gave stay in a line of their own (#2503)", "[core][log]") {
+    MessageLog log;
+    log.add({.kind = EventKind::colony,
+             .turn = 3,
+             .place = EventPlace::colony,
+             .number = 4,
+             .text = "Mill II is ready.",
+             .anchor = 7,
+             .typed = {"Mill II", "Größe 5 a"}});
+    log.add({.kind = EventKind::fleet, .turn = 3, .text = "Lamp is lost.", .typed = {"Lamp"}});
+    log.add({.turn = 4, .text = "names are no message"});
+    const std::vector<std::string> lines = log.to_lines();
+    CHECK(lines == std::vector<std::string>{"3 colony colony 4 Mill II is ready.", "at 7",
+                                            "names 7 Mill II 11 Größe 5 a", "3 fleet none 0 Lamp is lost.",
+                                            "names 4 Lamp", "4 event none 0 names are no message"});
+    std::size_t skipped = 9;
+    CHECK(MessageLog::from_lines(lines, kLogLimitDefault, &skipped) == log);
+    CHECK(skipped == 0);
+    // A log of before has no such lines and reads as ever.
+    const std::vector<std::string> before{"3 colony colony 4 Mill II is ready.", "at 7",
+                                          "3 fleet none 0 Lamp is lost."};
+    const MessageLog old = MessageLog::from_lines(before, kLogLimitDefault, &skipped);
+    CHECK(skipped == 0);
+    CHECK(old.to_lines() == before);
+    CHECK(old.events()[0].typed.empty());
+    // One that is wrong is skipped, and the message stays: a length that is not there, too long, or none.
+    for (const std::string bad : {"names ", "names 4", "names 5 Lamp", "names 3 Lamp", "names 0 ", "names -1 L",
+                                  "names x Lamp", "names 4 Lamp ", "names 999999999999 Lamp", "names 4 Lamp 9 x"}) {
+        INFO(bad);
+        const MessageLog read = MessageLog::from_lines(std::vector<std::string>{"3 fleet none 0 Lamp is lost.", bad},
+                                                       kLogLimitDefault, &skipped);
+        CHECK(skipped == 1);
+        REQUIRE(read.size() == 1);
+        CHECK(read.events()[0].typed.empty());
+    }
+    // Without a message before it there is nothing it could belong to.
+    CHECK(MessageLog::from_lines(std::vector<std::string>{"names 4 Lamp"}, kLogLimitDefault, &skipped).empty());
+    CHECK(skipped == 1);
+}
+
 TEST_CASE("message log: the settings have the switches, Classic has none of them", "[core][log][settings]") {
     const ComfortSettings d = default_comfort_settings();
     CHECK(d.comforts.message_log);

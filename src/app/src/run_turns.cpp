@@ -241,7 +241,8 @@ bool run_after_turn(Session& session, bool turn_ok) {
     const bool stops = !run.test || std::ranges::any_of(run.pending, waits);
     if (const PendingStop* stop = stops ? main_stop(run.pending, session.comforts) : nullptr) {
         const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
-        const std::string why = !stop->text.empty() ? ": " + shown_text(session, stop->text) : std::string{};
+        const std::string why =
+            !stop->text.empty() ? ": " + ShownTexts{session}.text(stop->text, stop->typed) : std::string{};
         const std::string en = summary ? ": the turn summary" : why,
                           ge = summary ? ": die Übersicht des Spielzugs" : why;
         const std::string what = std::format("{} (a text of {} bytes)", stop_words(stop->cause), stop->text.size());
@@ -296,11 +297,12 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };
     std::vector<TurnEvent> events = logged_messages(session);
     const auto view = session_galaxy_view(session);
+    const ShownTexts shown(session);  // the log keeps the names of the data
     for (TurnEvent& event : events) {
         if (view) {
             event = reachable_place(session, *view, event);
         }
-        event.text = shown_text(session, event.text);  // the log keeps the names of the data
+        event.text = shown.text(event.text, event.typed);
     }
     return ui::Transition::push(std::make_unique<ui::MessageLogScreen>(
         std::move(*art), std::move(events), session.language, session.log_filter, std::move(jump), std::move(changed)));

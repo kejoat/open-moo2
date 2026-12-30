@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 
@@ -32,6 +33,8 @@ constexpr std::array<KindInfo, kEventKindCount> kKinds{{
 }};
 
 constexpr std::string_view kAnchorWord = "at ";  // no message begins like that: they begin with a number
+constexpr std::string_view kNamesWord = "names ";
+constexpr std::size_t kMostTyped = 8, kLongestTyped = 60;  // of one message, and bytes of a name
 constexpr std::array<std::string_view, 5> kPlaceKeys{"none", "star", "colony", "fleet", "empire"};
 
 // Cuts `text` at `max` bytes without splitting a UTF-8 character.
@@ -78,6 +81,29 @@ bool read_anchor(std::string_view line, TurnEvent& event) {
     event.anchor = anchor;
     event.owner = owner;
     return true;
+}
+
+// Reads a `names` line into the message before it; false when it is none.
+bool read_typed(std::string_view line, TurnEvent& event) {
+    std::vector<std::string> names;
+    line.remove_prefix(kNamesWord.size());
+    while (!line.empty()) {
+        std::int32_t length = 0;
+        if (names.size() == kMostTyped || !read_int(line, length) || length <= 0 ||
+            static_cast<std::size_t>(length) > std::min(line.size(), kLongestTyped)) {
+            return false;
+        }
+        names.emplace_back(line.substr(0, static_cast<std::size_t>(length)));
+        line.remove_prefix(static_cast<std::size_t>(length));
+        if (!line.empty()) {
+            if (line.front() != ' ' || line.size() == 1) {
+                return false;
+            }
+            line.remove_prefix(1);
+        }
+    }
+    event.typed = std::move(names);
+    return !event.typed.empty();
 }
 
 }  // namespace
@@ -147,6 +173,20 @@ std::string anchor_to_line(const TurnEvent& event) {
     return {};
 }
 
+std::string typed_to_line(const TurnEvent& event) {
+    std::string out;
+    std::size_t count = 0;
+    for (const std::string& name : event.typed) {
+        const bool plain = std::ranges::none_of(
+            name, [](char c) { return static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) == 0x7F; });
+        if (!name.empty() && name.size() <= kLongestTyped && plain && count < kMostTyped) {
+            out += std::format("{}{} {}", count == 0 ? kNamesWord : " ", name.size(), name);
+            ++count;
+        }
+    }
+    return out;
+}
+
 std::vector<std::string> message_parts(std::string_view text) {
     constexpr std::string_view kGoesOn = "... ";
     std::vector<std::string> parts;
@@ -201,6 +241,9 @@ std::vector<std::string> MessageLog::to_lines() const {
         if (std::string anchor = anchor_to_line(e); !anchor.empty()) {
             lines.push_back(std::move(anchor));
         }
+        if (std::string typed = typed_to_line(e); !typed.empty()) {
+            lines.push_back(std::move(typed));
+        }
     }
     return lines;
 }
@@ -209,14 +252,20 @@ MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_
     MessageLog log(limit);
     std::size_t bad = 0;
     bool message_before = false;  // the line before was a message: an `at` line belongs to it
+    bool names_may_come = false;  // that or its `at` line: a `names` line belongs to the message
     for (const std::string& line : lines) {
         if (line.starts_with(kAnchorWord)) {
             bad += message_before && read_anchor(line, log.events_.back()) ? 0U : 1U;
             message_before = false;
             continue;
         }
+        if (line.starts_with(kNamesWord)) {
+            bad += names_may_come && read_typed(line, log.events_.back()) ? 0U : 1U;
+            message_before = names_may_come = false;
+            continue;
+        }
         auto event = event_from_line(line);
-        message_before = event.has_value();
+        message_before = names_may_come = event.has_value();
         if (event) {
             log.add(std::move(*event));
         } else {

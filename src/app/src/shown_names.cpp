@@ -3,6 +3,8 @@
 // The names on the screen (shown_names.hpp).
 #include "shown_names.hpp"
 
+#include <algorithm>
+#include <functional>
 #include <vector>
 
 #include "openmoo2/app/data_names.hpp"
@@ -63,6 +65,18 @@ void show(const Session& session, std::string& name) {
     if (natural_names(session)) {
         name = natural_name(name);
     }
+}
+
+// The own name a mod gives the people whose record holds this name; else the name as it is.
+std::string own_race_name(const Session& session, const std::string& stored) {
+    if (session.save) {
+        for (const save::Player& player : session.save->players) {
+            if (player.race == stored && player.raw.size() > kRaceByte) {
+                return session.assets->own_race(player.raw[kRaceByte], stored).value_or(stored);
+            }
+        }
+    }
+    return stored;
 }
 
 // The names in the running game that stay as they are: races, rulers and stars a player may have named like a people or
@@ -151,7 +165,45 @@ std::string shown_race(const Session& session, const save::SaveFile& game, int e
 }
 
 std::string shown_text(const Session& session, std::string_view text, bool utf8) {
-    return waiting_text(session, with_own_names(session, text, utf8), utf8);
+    return ShownTexts{session, utf8}.text(text);
+}
+
+ShownTexts::ShownTexts(const Session& session, bool utf8) : session_(&session), utf8_(utf8) {
+    if (natural_names(session) || own_names_on(session)) {
+        keep_ = typed_names(session, utf8);
+    }
+}
+
+std::string ShownTexts::text(std::string_view text, const std::vector<std::string>& typed) const {
+    const std::string own_names = own(text, typed);
+    return natural_names(*session_) ? natural_text(own_names, keep_) : own_names;
+}
+
+std::string ShownTexts::own(std::string_view text, const std::vector<std::string>& typed) const {
+    if (!own_names_on(*session_)) {
+        return std::string{text};
+    }
+    if (typed.empty()) {
+        return session_->assets->own_text(text, keep_, utf8_);
+    }
+    std::vector<std::string> keep = keep_;
+    keep.insert(keep.end(), typed.begin(), typed.end());
+    // Of two names that begin alike the longer one is meant ("Lamp II", "Lamp").
+    std::ranges::stable_sort(keep, std::greater{}, &std::string::size);
+    return session_->assets->own_text(text, keep, utf8_);
+}
+
+std::vector<std::string> ships_named_in(const Session& session, std::string_view text) {
+    std::vector<std::string> out;
+    if (session.save && session.assets) {
+        for (const save::Ship& ship : session.save->ships) {
+            if (ship.used() && !ship.name.empty() && text.find(ship.name) != std::string_view::npos &&
+                std::ranges::find(out, ship.name) == out.end() && session.assets->names_something(ship.name)) {
+                out.push_back(ship.name);
+            }
+        }
+    }
+    return out;
 }
 
 std::string waiting_text(const Session& session, std::string_view text, bool utf8) {
@@ -159,7 +211,7 @@ std::string waiting_text(const Session& session, std::string_view text, bool utf
 }
 
 std::string with_own_names(const Session& session, std::string_view text, bool utf8) {
-    return own_names_on(session) ? session.assets->own_text(text, typed_names(session, utf8), utf8) : std::string{text};
+    return ShownTexts{session, utf8}.own(text);
 }
 
 void show_names(const Session& session, sim::FleetPanelView& view) {
@@ -253,7 +305,23 @@ void show_names(const Session& session, sim::CouncilView& view) {
     show(session, view.human_race_name);
 }
 
+void show_own_races(const Session& session, std::vector<sim::SummaryMessage>& messages) {
+    if (!own_races(session)) {
+        return;
+    }
+    for (sim::SummaryMessage& message : messages) {
+        for (sim::SummaryPart& part : message.parts) {
+            for (sim::SummaryValue& value : part.values) {
+                if (value.kind == sim::SummaryValue::Kind::race) {
+                    value.name = own_race_name(session, value.name);
+                }
+            }
+        }
+    }
+}
+
 void show_names(const Session& session, sim::InfoView& view) {
+    show_own_races(session, view.messages);
     for (std::vector<sim::InfoEmpire>* list : {&view.graph_empires, &view.stat_empires}) {
         for (sim::InfoEmpire& empire : *list) {
             show(session, empire.race);
