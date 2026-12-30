@@ -907,6 +907,8 @@ void note_picture_shown(bool worked_out = true) noexcept;
 [[nodiscard]] std::int64_t pictures_worked_out() noexcept;
 // How many pictures with the original's clock at the pointer have gone to the window since then (#2477).
 [[nodiscard]] std::int64_t clocks_shown() noexcept;
+// The pointer number of the last one that was shown while a game was read: 7 to 10, of a battle 15 to 18; 0 = none.
+[[nodiscard]] int clock_picture() noexcept;
 // How often the sign that a turn is being worked out has come since then (#2121).
 [[nodiscard]] std::int64_t busy_signs_shown() noexcept;
 void note_start_failure(const std::string& text, bool by_options = false);

@@ -493,6 +493,7 @@ bool g_picture_shown = false;
 std::int64_t g_pictures = 0;
 std::int64_t g_busy_signs = 0;
 std::int64_t g_clocks = 0;
+int g_clock_picture = 0;
 std::string g_start_failure;
 bool g_start_failed_by_options = false;
 
@@ -5704,6 +5705,7 @@ void begin_start() noexcept {
     g_pictures = 0;
     g_busy_signs = 0;
     g_clocks = 0;
+    g_clock_picture = 0;
     g_start_failure.clear();
     g_start_failed_by_options = false;
 }
@@ -5716,6 +5718,9 @@ std::int64_t pictures_worked_out() noexcept {
 }
 std::int64_t clocks_shown() noexcept {
     return g_clocks;
+}
+int clock_picture() noexcept {
+    return g_clock_picture;
 }
 std::int64_t busy_signs_shown() noexcept {
     return g_busy_signs;
@@ -7027,6 +7032,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             laid_clock = PointerClock::in_battle(laid_clock);
         }
         OPENMOO2_LOG_DEBUG("app", "the clock at the pointer: picture {}", laid_clock);
+        g_clock_picture = laid_clock;
         if (drawn == Drawn::whole) {
             laid_whole = &compose(true);
         } else {
@@ -7136,7 +7142,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 }
                 ++g_clocks;
             } else if (const auto looks = pointer_set(); looks && mouse && ticks_done - moved_at <= kStillMoving) {
-                follow_pointer(looks, session.clock.next(), false);
+                const bool battle = stack.has("tactical");  // its pictures stay under the menu and the list of saves
+                const int number = battle ? PointerClock::in_battle(session.clock.next()) : session.clock.next();
+                follow_pointer(looks, number, battle);
+                g_clock_picture = number;
                 ++g_clocks;
             }
         } catch (const std::exception& e) {

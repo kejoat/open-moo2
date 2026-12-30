@@ -22,7 +22,8 @@ namespace openmoo2::app {
 
 struct Session;
 
-// The race number of the picture of the player's people; none before a game has started.
+// The race number of the picture of the player's people; none before a game has started. Of several people at one
+// computer that of the one the open window is for (human_at_computer).
 [[nodiscard]] std::optional<std::size_t> played_race(const Session& session);
 
 class PointerLook {
@@ -86,6 +87,7 @@ private:
         formats::Palette palette{};
         int number = 0;
         std::int32_t hot = 0;
+        bool clock = false;  // of a battle: all four pictures of it
         friend bool operator==(const Made&, const Made&) = default;
     };
     Made made_of_{};
