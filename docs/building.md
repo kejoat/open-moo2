@@ -85,7 +85,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 A layer may link and include only layers with a lower number, and only `platform` uses SDL3 and OpenAL Soft. Two checks enforce it:
 `openmoo2_add_module()` in `cmake/OpenMOO2Options.cmake` stops the configure step on a linking violation, and
 `scripts/ci/check_layers.py` (ctest `layer_check`, also run by CI) checks `#include`s, CMake link lists and the SDL3
-rule. A new layer goes into both tables.
+rule, and that threads are started by `CoveredThread` or `covered_async` alone (`core/covered_thread.hpp`, #2612), which bring the cover for crash reports. A new layer goes into both tables.
 `scripts/ci/check_empire_codes.py` (CI) refuses raw empire numbers and plain offsets of the fields per empire in `src/sim`,
 `src/save`, `src/app`, `src/ui` and `src/render`, and arrays (not in the last two), masks and loops for eight empires
 ([`design/more-empires.md`](design/more-empires.md), sections 2.1 to 2.6).

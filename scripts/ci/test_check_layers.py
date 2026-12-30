@@ -51,6 +51,21 @@ class CheckLayersTest(unittest.TestCase):
         self.assertEqual(len(self.run_check({"src/render/src/a.cpp": "#include <SDL3/SDL.h>\n"})), 1)
         self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "target_link_libraries(x SDL3::SDL3)\n"})), 1)
 
+    def test_threads_are_started_in_one_place(self):
+        for start in ("std::thread([this] { work(); }).detach();", "std::thread worker_;", "std::jthread worker{work};", "using std::thread;",
+                      "auto f = std::async(std::launch::async, work, a);", "std::vector<std::thread> all;", "std::make_unique<std::thread>(work);",
+                      "std::optional<std::thread> later;", "SDL_CreateThread(work, a, b);", "_beginthreadex(a, b, work, c, d, e);"):
+            for file in ("src/app/src/a.cpp", "src/ui/include/openmoo2/ui/a.hpp", "src/platform/src/a.cpp"):
+                with self.subTest(start=start, file=file):
+                    problems = self.run_check({file: "int a;\n" + start})
+                    self.assertEqual(len(problems), 1, problems)
+                    self.assertIn(f"{file}:2: threads are started by CoveredThread", problems[0])
+        self.assertEqual(self.run_check({check_layers.THREAD_FILE: "std::thread thread_; std::async(work);",
+                                         check_layers.SYSTEM_THREAD_FILE: "pthread_create(a, b, c, d);"}), [])
+        self.assertEqual(len(self.run_check({check_layers.SYSTEM_THREAD_FILE: "std::thread(work);"})), 1)
+        self.assertEqual(self.run_check({"src/ui/src/a.cpp": "CoveredThread worker; std::thread::id who; // std::async(work)\n"
+                                                             "std::this_thread::sleep_for(a); n = std::thread::hardware_concurrency();"}), [])
+
     def test_box_of_the_system_only_in_main(self):
         self.assertEqual(self.run_check({"src/app/main.cpp": "openmoo2::platform::show_error_box(a, b);\n",
                                          "src/platform/src/dialogs.cpp": "SDL_ShowSimpleMessageBox(a, b, c, d);\n"}), [])

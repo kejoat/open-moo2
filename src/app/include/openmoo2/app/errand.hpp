@@ -13,9 +13,9 @@
 #include <mutex>
 #include <optional>
 #include <system_error>
-#include <thread>
 #include <utility>
 
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 
@@ -78,8 +78,7 @@ public:
         };
         detail::errand_begins();
         try {
-            std::thread([mine = std::optional{run}]() mutable {
-                const crash::ThreadCover cover;
+            CoveredThread([mine = std::optional{run}]() mutable {
                 crash::test_crash_here("errand");
                 (*mine)();
                 mine.reset();  // what the work holds goes before it counts as over

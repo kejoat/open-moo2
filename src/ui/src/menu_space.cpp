@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -654,7 +655,7 @@ std::shared_future<Space> space_of(const render::Framebuffer8& painting, const f
     const std::scoped_lock lock(guard);
     if (!space.valid() || kept != hash) {
         kept = hash;
-        space = std::async(std::launch::async, make_space, painting, palette).share();
+        space = covered_async([painting, palette] { return make_space(painting, palette); }).share();
     }
     return space;
 }

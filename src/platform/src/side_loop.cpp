@@ -8,6 +8,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/run_on_stack.hpp"
 
@@ -236,9 +237,9 @@ bool SideLoop::run(const Work& loop, const Window& window) {
         asked_ = nullptr;
         failed_ = nullptr;
     }
-    std::thread thread;
+    CoveredThread thread;
     try {
-        thread = std::thread([&] {
+        thread = CoveredThread([&] {
             try {
                 why = run_on_stack(kLoopStack, [&] {
                     // SDL keeps something for each thread that calls it, and only gives back what its own threads had.

@@ -103,6 +103,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
+#include "openmoo2/core/covered_thread.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/key_texts.hpp"
@@ -668,10 +669,9 @@ void check_data_edition(const std::filesystem::path& dir, const std::atomic<bool
 // Hashing the data folder takes seconds, so the check runs beside the program and may be cancelled.
 struct Session::EditionCheck {
     std::atomic<bool> cancel{false};
-    std::thread worker;
+    CoveredThread worker;
     EditionCheck(std::filesystem::path dir, std::filesystem::path cache)
         : worker([this, d = std::move(dir), c = std::move(cache)] {
-              const crash::ThreadCover cover;
               crash::test_crash_here("edition");
               check_data_edition(d, &cancel, c);
           }) {}
