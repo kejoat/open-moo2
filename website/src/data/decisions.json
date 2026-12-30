@@ -2,20 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q153",
-			"when": "later",
-			"issue": 2488,
-			"title": "Campaign: shall research go on where it stood when the next map begins?",
-			"asked": "2026-12-30",
-			"about": "You decided that known technologies come along into the next map of a campaign. That is being built now. One thing is open: the fields of research. As it is built today they begin anew, as in every new game. So you know your old technologies, but the list offers the first, cheap fields again, and most races have to go through them once more to reach the dear ones. Parts of ships also get cheaper with every finished field, so the same ship costs more than at the end of the map before.",
-			"options": [
-				{ "key": "A", "name": "Research goes on", "means": "Every field finished on the map before is finished on the next one too, as far as the author of the campaign allows. The endless levels behind the last field come along only when the author sets no limit." },
-				{ "key": "B", "name": "Only the technologies", "means": "As built now. The fields begin anew on every map." }
-			],
-			"recommend": "A",
-			"why": "Otherwise you pay for the same steps on every map, and it feels like losing something you had. It is a small addition, and campaigns written now stay valid."
-		},
-		{
 			"id": "Q152",
 			"when": "later",
 			"issue": 159,
@@ -102,6 +88,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S192", "issue": 2488, "date": "2026-12-30", "title": "Campaign: the author decides what research may do", "decision": "The author of a campaign decides: endless research or research up to a certain point; single technologies locked, also locked or unlocked by the course of the campaign; technologies known or unknown at the start of a campaign or a map; and whether the progress of the map before is kept or begins anew.", "effect": "These become settings of a campaign and of each map, in the file and in the editor. What the author does not set goes on as in an ordinary game." },
 		{ "id": "S191", "issue": 2426, "date": "2026-12-30", "title": "Mouse pointer: system, original, own race, one fixed race, or own files", "decision": "The option offers: the system pointer; the original pointers of the game; the pointer of your own race (before a game has started, the original ones); each race's set by itself; and own pointers from picture files that a player puts into a folder.", "effect": "Remake only. The chosen race sets are built in as own work. Classic keeps the original pointer." },
 		{ "id": "S190", "issue": 2471, "date": "2026-12-30", "title": "Encyclopedia: turning pictures without flicker, and a switch for still ones", "decision": "The 39 buildings that do not turn stand still. Nothing flickers in the encyclopedia. The pictures that turn keep their animation, and a game option that is off at first shows a still picture for these, too.", "effect": "Remake only. The 172 turning pictures go through their clear part and back, without the disturbed part of the original. The scene after a finished research field stays as in the original. Classic does not change." },
 		{ "id": "S189", "issue": 2457, "date": "2026-12-30", "title": "Network play: Valve's library with libsodium", "decision": "Valve's GameNetworkingSockets becomes part of the game, with libsodium as its encryption library.", "effect": "Network play sends its messages over Valve's library. libsodium encrypts them, and a code word that the host reads out proves who is at the other end. It becomes part of the game only when the repairs of the security check are done and read once more. Network play needs a processor with AES and AVX; the rest of the game runs everywhere as before." },
