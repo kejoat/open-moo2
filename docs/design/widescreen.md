@@ -412,6 +412,12 @@ With tiles (next section) only its two ends, the buttons and the small map are u
 the buttons in the middle, the systems (or the ship under the pointer) and the radar at the right edge. Between them the plate around the
 buttons goes on: brushed metal of the plain pixels beside the buttons in the same row. The radar frames the cells in sight.
 
+**The outer edge** (Remake at every size, #2616): the original's panel has a black line along its top and black corners outside of its round
+frame, painted into its picture. In the Remake the battlefield goes on there, with everything on it. `draw_behind_panel_edge` lets the battle
+be drawn on a picture that is five rows higher, moves the panel up over it and keeps what is under the panel's outer black pixels, so nothing
+that draws the battle knows of it. The pointer has the battlefield's shape there; clicks went to the battlefield there before, as in the
+original. Classic is drawn as before.
+
 Tried, looked at in full size and not taken:
 
 | Way | Why not |

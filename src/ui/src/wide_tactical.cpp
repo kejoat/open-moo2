@@ -645,4 +645,37 @@ void draw_between_tiles(Surface& surface, const BattleTilePlan& plan, const std:
     });
 }
 
+PanelEdge draw_behind_panel_edge(Surface& surface, Surface& higher, const std::function<void(Surface& on)>& draw) {
+    constexpr std::uint8_t kLastBlack = 1;  // colours 0 and 1
+    const render::Size size{surface.width(), surface.height()};
+    higher.set_size({size.w, size.h + kPanelEdgeRows});
+    higher.take_colours(surface);
+    draw(higher);
+    surface.clear_clip();
+    surface.take_colours(higher);
+    const std::int32_t top = tactical_map_height(size.h);
+    const auto row = [](Surface& s, std::int32_t y) { return s.pixels().row(y); };
+    for (std::int32_t y = 0; y < size.h; ++y) {
+        std::ranges::copy(row(higher, y < top ? y : y + kPanelEdgeRows), row(surface, y).begin());
+    }
+    // From above, column by column: black up to the frame is what lies outside of it.
+    PanelEdge edge(static_cast<std::size_t>(size.w), 0);
+    for (std::int32_t k = 0; k < kPanelEdgeRows; ++k) {
+        const auto panel = row(surface, top + k);
+        const auto map = row(higher, top + k);
+        for (std::size_t x = 0; x < edge.size(); ++x) {
+            if (edge[x] == k && panel[x] <= kLastBlack) {
+                panel[x] = map[x];
+                ++edge[x];
+            }
+        }
+    }
+    return edge;
+}
+
+bool in_panel_edge(const PanelEdge& edge, std::int32_t map_height, render::Point at) noexcept {
+    return at.x >= 0 && at.x < std::ssize(edge) && at.y >= map_height &&
+           at.y - map_height < edge[static_cast<std::size_t>(at.x)];
+}
+
 }  // namespace openmoo2::ui
