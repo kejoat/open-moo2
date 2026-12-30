@@ -284,7 +284,9 @@ private:
         const campaign::Open& players = c().open.at(StartOption::players);
         const int number = campaign::value_of(c(), choices_, StartOption::players);
         settings.random_players = players.drawn || number == campaign::kByLot;
-        if (number > 0) {
+        if (settings.random_players && !players.values.empty()) {
+            settings.players = static_cast<std::uint8_t>(std::ranges::max(players.values));  // not the one drawn
+        } else if (number > 0) {
             settings.players = static_cast<std::uint8_t>(number);
         }
         settings.players = std::max(settings.players, sim::kMinPlayers);
@@ -448,6 +450,8 @@ private:
         }
         if (race != campaign::kOwnRace) {
             sheet_of_ = -1;
+            race_name_.reset();  // with one picture only no window would forget it (#2638)
+            stored_name_.clear();
         }
         choices_.set(StartOption::race, race);
         look_at_start();

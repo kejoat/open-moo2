@@ -5,13 +5,16 @@
 // the data folder; writes into a folder of its own only.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "../../src/app/src/campaign_runs.hpp"
+#include "../log_to_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -417,6 +420,47 @@ TEST_CASE("campaign start: the name of an own race goes with it when another one
         REQUIRE(p.session.campaign_way);  // what the story before a map would be told with
         CHECK(p.session.campaign_way->file.race_name.empty() == !own);
     }
+}
+
+// With one picture only no window asks for it, so nothing but the other race forgets the name.
+TEST_CASE("campaign start: an own race with one picture forgets its name with its picks (#2638, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir};
+    p.start("three-ways", campaign::Level::easy, {{R"("pictures": [1, 4, 6])", R"("pictures": [4])"}});
+    p.click(kAcceptOptions);
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    const auto name = [&] { return p.screen<ui::CustomRaceScreen>().state().name; };
+    p.click_race(13);
+    REQUIRE(p.top() == "custom-race");
+    const std::string proposed = name();
+    p.press(ui::Key::character, 'c');  // no pick is left over
+    p.click({320, 22});
+    p.press(ui::Key::character, 'q');
+    p.press(ui::Key::enter);
+    const std::string typed = name();
+    REQUIRE(typed != proposed);
+    p.click({ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8});
+    REQUIRE(p.top() == "ruler-name");
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "custom-race");
+    CHECK(name() == typed);  // the same race keeps it (#1784)
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    p.click_race(2);
+    REQUIRE(p.top() == "ruler-name");
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    p.click_race(13);
+    REQUIRE(p.top() == "custom-race");
+    CHECK(name() == proposed);
 }
 
 TEST_CASE("campaign start: what the command line answers, and what it must not (needs MOO2_LBX_DIR)",
@@ -1098,4 +1142,68 @@ TEST_CASE("campaign start: --campaign-choices with a drawn number of empires (ne
     REQUIRE(error.empty());
     CHECK(p.top() == "galaxy-map");
     CHECK(saved_and_loaded(p, new_folder("campaign-start-drawn")).empty());
+}
+
+// A campaign that draws between three and six empires: neither the page of the options nor the usual log names the
+// number, as in every new game (#1263).
+TEST_CASE("campaign start: nothing names the number of empires that was drawn (#2636, #2637, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path folder = new_folder("campaign-start-secret");
+    fs::create_directories(folder);
+    Changes drawn = all_open();
+    const std::string ask = R"("players": "ask")";
+    REQUIRE(drawn[2].second.find(ask) != std::string::npos);
+    drawn[2].second.replace(drawn[2].second.find(ask), ask.size(),
+                            R"("players": { "from": 3, "to": 6, "drawn": true })");
+    std::size_t least = 99, most = 0;
+    for (std::uint32_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        {
+            Program p{dir};
+            p.options.seed = seed;
+            const std::string error = p.start_with("one-map", drawn);
+            INFO(error);
+            REQUIRE(error.empty());
+            const auto& state = p.screen<ui::NewGameOptionsScreen>().state();
+            CHECK(state.settings.random_players);
+            CHECK(state.settings.players == 6);
+            const auto art = ui::load_new_game_options_art(*p.session.assets);
+            REQUIRE(art.has_value());
+            const std::string plate = (*art)->texts.value_text(state.settings, sim::OptionKind::players, state.by_lot);
+            INFO(plate);
+            CHECK(plate.starts_with("3-6 "));
+        }
+        test::log_to(folder / "x.log");
+        Program p{dir};
+        p.options.seed = seed;
+        const std::string error = p.start_with("one-map", drawn, "race=5");
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(p.top() == "galaxy-map");
+        const auto players = static_cast<std::size_t>(p.session.save->player_count);
+        least = std::min(least, players);
+        most = std::max(most, players);
+        int secret = 0;
+        std::vector<std::string> told;
+        for (const std::string& line : test::end_log(folder / "x.log")) {
+            const auto has = [&line](const std::string& words) { return line.find(words) != std::string::npos; };
+            if (has("DEBUG") || has("TRACE")) {
+                continue;
+            }
+            secret += has("a secret number of players") ? 1 : 0;
+            if (has(std::format("{} players", players)) || has(std::format("{} empires", players)) ||
+                has(std::format("players {}", players))) {
+                told.push_back(line);
+            }
+        }
+        CAPTURE(told);
+        CHECK(told.empty());
+        CHECK(secret == 2);
+    }
+    CHECK(least < most);  // they are drawn
+    fs::remove_all(folder);
 }

@@ -240,7 +240,9 @@ struct OptionTexts {
     std::shared_ptr<const formats::StringTable> e{};
     // The Italian original builds the words for small and medium in one buffer: the smallest galaxy reads as medium.
     bool small_reads_medium = false;
-    [[nodiscard]] std::string value_text(const sim::NewGameSettings& settings, sim::OptionKind kind) const;
+    // `by_lot`: the limits of a random number of empires before a campaign; zeros = 2 to `settings.players`.
+    [[nodiscard]] std::string value_text(const sim::NewGameSettings& settings, sim::OptionKind kind,
+                                         std::pair<int, int> by_lot = {}) const;
 };
 
 // Pictures and texts of the game options page.
@@ -271,6 +273,7 @@ struct NewGameOptionsArt {
 struct NewGameOptionsState {
     sim::NewGameSettings settings{};
     std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
+    std::pair<int, int> by_lot{};                 // before a campaign: the limits of a random number of empires (#2636)
 };
 
 // Here and below: `sides` draws the frame of pipes, larger on a larger canvas; without it the original's picture.

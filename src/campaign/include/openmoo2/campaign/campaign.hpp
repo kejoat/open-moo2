@@ -327,6 +327,8 @@ struct Campaign {
     std::vector<Link> start_ways{};  // looked at before `start`: the first whose condition is true
     StartRules open{};               // what is asked at the start
     bool unsettled = false;          // something waits for the answers: settled() makes the campaign that is played
+    // Set by settled(): the number of empires is or can be drawn by lot, so the usual log does not name it (#2637).
+    bool secret_players = false;
     Saving saving = Saving::any_time;
     bool play_on = true;  // whether the player may stay on a map he has won, as long as a goal is open (#2444)
     int race = 0;         // of an own race the one of its picture

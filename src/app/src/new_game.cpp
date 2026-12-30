@@ -673,7 +673,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     settings.random_players = false;
     // The number as the log's usual level tells it (#1263).
-    const std::string players_told = secret ? "a secret number of" : std::to_string(settings.players);
+    const bool untold = secret || settings.secret_players;
+    const std::string players_told = untold ? "a secret number of" : std::to_string(settings.players);
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
     if (session.program_is_classic() && settings.players > sim::kMaxPlayersChoice) {
         OPENMOO2_LOG_WARN("app", "new game: refused, Classic plays no game with {} empires", settings.players);
@@ -734,13 +735,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         kinds.push_back(record[0x23]);
     }
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed, kinds);
-    gs.secret_players = secret;
+    gs.secret_players = untold;
     gs.options = rules->galaxy_options;
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
         OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), players_told,
                           settings.galaxy_size);
-        if (secret) {
+        if (untold) {
             return Unexpected<std::string>{refuse_new_game(
                 session, "No galaxy with room for the empires was found. Please choose a larger galaxy or more stars.",
                 "Es wurde keine Galaxie gefunden, in der die Reiche Platz haben. Bitte wähle eine größere Galaxie oder "

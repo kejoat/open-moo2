@@ -280,6 +280,8 @@ public:
             settle_all(s.links);
         }
         out.start_ways.clear();
+        const Open& players = c_.open.at(StartOption::players);
+        out.secret_players = players.drawn || players.allows(kByLot);
         out.open = {};
         out.unsettled = false;
         return out;
@@ -836,6 +838,9 @@ std::shared_ptr<const Package> settled(const std::shared_ptr<const Package>& pac
     out->campaign = settled(package->campaign, run.choices, run.level);
     std::string answers;
     for (const std::string& line : choice_lines(run.choices)) {
+        if (out->campaign.secret_players && line.starts_with("players ")) {
+            continue;  // as in every new game (#1263)
+        }
         answers += answers.empty() ? line : ", " + line;
     }
     OPENMOO2_LOG_INFO("campaign", "campaign {}: starts at {} with [{}]", out->campaign.id, out->campaign.start,

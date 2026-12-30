@@ -135,6 +135,42 @@ TEST_CASE("campaign windows: the page of the options goes round the open values 
     CHECK(page.handle(press(Key::escape)).kind == Transition::Kind::pop);  // CANCEL's key here, too (#1418)
 }
 
+// The number of empires is random: the plate names what the campaign allows, not the number clicked last or drawn.
+TEST_CASE("campaign windows: the plate of a random number shows the limits of the campaign (#2636)", "[ui][campaign]") {
+    constexpr auto kPlayers = static_cast<std::size_t>(sim::OptionKind::players);
+    NewGameOptionsScreen page(page_art(), nullptr);
+    sim::NewGameSettings start;
+    start.galaxy_size = 1;
+    start.players = 4;
+    page.set_settings(start);
+    OptionLimits limits;
+    limits.values[kPlayers] = {3, 4, 5, 0};
+    page.limit(limits);
+    const std::pair<int, int> three_to_five{3, 5};
+    const auto wheel = [&](int by) {
+        InputEvent e = event(InputEvent::Type::mouse_wheel, option_at(sim::OptionKind::players));
+        e.wheel = by;
+        page.handle(e);
+    };
+    page.handle(down(option_at(sim::OptionKind::players)));
+    page.handle(down(option_at(sim::OptionKind::players)));  // after 5
+    REQUIRE(page.state().settings.random_players);
+    CHECK(page.state().by_lot == three_to_five);
+    wheel(1);
+    REQUIRE(page.state().settings.players == 3);
+    wheel(-1);  // below 3
+    REQUIRE(page.state().settings.random_players);
+    CHECK(page.state().by_lot == three_to_five);
+
+    // Drawn by the campaign, without a choice.
+    start.random_players = true;
+    page.set_settings(start);
+    limits.values[kPlayers].clear();
+    limits.drawn = {3, 6};
+    page.limit(limits);
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 6});
+}
+
 TEST_CASE("campaign windows: a page without a campaign is the usual one", "[ui][campaign]") {
     NewGameOptionsScreen page(page_art(), nullptr);
     CHECK(page.tooltip(option_at(sim::OptionKind::players)).empty());
