@@ -37,14 +37,14 @@ if(UNIX AND NOT APPLE)
     endforeach()
 endif()
 
-# Licence texts of the libraries linked into the programs, exactly as vcpkg recorded them for this build. Catch2 and
-# vcpkg's own helper ports are build tools, not part of the programs.
+# Licence texts of the libraries linked into the programs, exactly as vcpkg recorded them for this build. Catch2,
+# vcpkg's own helper ports and xcb-util-m4 are build tools, not part of the programs (the same list: packaging/contents.py).
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
     file(GLOB openmoo2_port_licences "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyright")
     foreach(licence IN LISTS openmoo2_port_licences)
         get_filename_component(port_dir "${licence}" DIRECTORY)
         get_filename_component(port "${port_dir}" NAME)
-        if(port STREQUAL "catch2" OR port MATCHES "^vcpkg-")
+        if(port MATCHES "^(catch2|xcb-util-m4|vcpkg-.*)$")
             continue()
         endif()
         install(FILES "${licence}" DESTINATION "${CMAKE_INSTALL_DOCDIR}/licenses" RENAME "${port}.txt")
