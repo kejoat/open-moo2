@@ -1592,6 +1592,12 @@ bool Window::paced_by_clock_unseen() const {
     return clock;
 }
 
+int Window::turns_unseen() const {
+    int turns = 0;
+    on_window_thread([&] { turns = impl_->even.turns(); });
+    return turns;
+}
+
 void Window::set_screen_name(std::string_view name) {
     impl_->next_screen = name;
 }
@@ -1707,6 +1713,7 @@ bool Window::Impl::told_at_once(void* window, SDL_Event* event) {
                impl.beside && !impl.drawing) {
         try {
             static_cast<void>(self.show_next(false));
+            impl.even.judge_anew();          // the system gives the pace here, not the graphics card
         } catch (const std::exception& e) {  // must not go through the system's own code; the next round meets it again
             OPENMOO2_LOG_WARN("platform", "no picture while the window is dragged: {}", e.what());
         }

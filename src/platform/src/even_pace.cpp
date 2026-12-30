@@ -10,6 +10,10 @@ namespace {
 constexpr double kUsual = 60;                            // a monitor that tells no rate
 constexpr std::chrono::milliseconds kStall{250};         // longer = the PC slept or the window stood still
 constexpr std::chrono::microseconds kMostMargin{3'000};  // for the drawing, and for a clock that wakes late
+// From this time between two pictures on, the game may need nearly all of it for a round and still have a new picture
+// for each: then the last one is shown again only at the very end.
+constexpr std::chrono::milliseconds kLong{12};
+constexpr std::chrono::microseconds kLongMargin{500};
 
 }  // namespace
 
@@ -39,7 +43,9 @@ EvenPace::Clock::time_point EvenPace::due() const noexcept {
     if (by_clock()) {
         return slot_ + (turns_ * turn_);
     }
-    return last_ + (turns_ * turn_) - std::min<Clock::duration>(kMostMargin, turn_ / 2);
+    const Clock::duration between = turns_ * turn_;
+    const Clock::duration margin = std::min<Clock::duration>(kMostMargin, turn_ / 2);
+    return last_ + between - (between >= kLong ? std::min<Clock::duration>(kLongMargin, margin) : margin);
 }
 
 EvenPace::Clock::time_point EvenPace::not_before() const noexcept {
