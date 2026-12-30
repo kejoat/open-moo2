@@ -343,10 +343,13 @@ TEST_CASE("information screen: a right click on a trait explains the trait that 
         screen.set_all_traits(all);
         const std::int32_t pitch = ui::race_trait_places(*fonts, 14, 0, all).pitch;
         const ui::ScreenHelp help = screen.help();
+        CHECK(screen.has_field_at({540, 440}));  // RETURN
         // The first line of the first card stands at row 86; the record of pick k from 16 on is 443 + k.
         for (std::int32_t line = 1; line < 11; ++line) {
             CAPTURE(line);
-            CHECK(help.record_at({230, 86 + line * pitch + 4}) == static_cast<std::size_t>(443 + 15 + line));
+            const render::Point on_line{230, 86 + line * pitch + 4};
+            CHECK(help.record_at(on_line) == static_cast<std::size_t>(443 + 15 + line));
+            CHECK_FALSE(screen.has_field_at(on_line));  // only the buttons are fields of this page (#2473)
         }
     }
 }
@@ -398,6 +401,10 @@ TEST_CASE("information screen: Classic's keys do not wait beside its fields", "[
     const auto field = std::ranges::find_if(fields.places, [](const render::Rect& r) { return r.w > 0 && r.h > 0; });
     REQUIRE(field != fields.places.end());
     CHECK(shown.has_field_at({field->x, field->y}));
+    // The arrow that turns the page is one, the other is off on the first page.
+    const ui::InfoScreen messages(view_on(ui::InfoPage::summary), hand_made_art());
+    CHECK(messages.has_field_at({596, 401}));
+    CHECK_FALSE(messages.has_field_at({596, 90}));
 }
 
 TEST_CASE("information screen: the Remake's income line reads like the lines below and cuts nothing (#1890)",

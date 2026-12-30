@@ -526,10 +526,17 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     return out;
 }
 
-// The buttons and the lines of the page.
+// The buttons, the lines of the page and the arrows that turn it. The traits of the races are none in the original.
 bool InfoScreen::has_field_at(render::Point at) const {
     const MarkFields fields = mark_fields();
-    return std::ranges::any_of(fields.places, [at](const render::Rect& r) { return r.contains(at); });
+    const auto one_of = [at](const std::vector<render::Rect>& places) {
+        return std::ranges::any_of(places, [at](const render::Rect& r) { return r.contains(at); });
+    };
+    const auto on = [at](const std::optional<render::Rect>& arrow) { return arrow && arrow->contains(at); };
+    if (state_.page == InfoPage::races && one_of(fields.lit_rows)) {
+        return false;
+    }
+    return on(fields.page_up) || on(fields.page_down) || one_of(fields.places);
 }
 
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):

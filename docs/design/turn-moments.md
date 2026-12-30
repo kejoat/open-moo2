@@ -31,7 +31,7 @@ may have had a tick already.
 - Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then
   ([`../re/input-fields.md`](../re/input-fields.md) "How a click works"). The main loop goes on with them after the first tick of the new map
   (`kept_events` in `app.cpp`), so a window of the turn opens first and gets them. Keys that wait because the mouse button is held are kept by the
-  screen stack: one a tick, only for a window that has stood for a tick, and never for `turn-battles`, which takes no input (`Screen::only_works`,
+  screen stack: one a tick, only for a window that has stood for a tick, and never for `turn-battles` or a box that still grows, which take no input (`Screen::only_works`,
   #2473). So they, too, go to the window the turn brings.
 
 ## The states
