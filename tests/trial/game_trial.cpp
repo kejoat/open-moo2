@@ -229,7 +229,7 @@ TEST_CASE("the host", "[host]") {
         tell(true, {});
         sim::TurnHooks hooks;
         hooks.battle_target = [](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
-            return first_enemy(st.ships, st.num_ships, ts.num_players, star, human);
+            return first_enemy(st, ts.num_players, star, human);
         };
         const std::string error = app::end_turn(*t.host, t.table.hooks(hooks));
         INFO(error);
@@ -309,7 +309,7 @@ TEST_CASE("the guest", "[guest]") {
             std::pair<int, int> says{-1, -1};
             if (asked.kind == app::BattleQuestion::Kind::target) {
                 const sim::TurnState seen = state_of(copy->game);
-                says = first_enemy(seen.ships, seen.num_ships, seen.num_players, asked.star, kFar);
+                says = first_enemy(seen, seen.num_players, asked.star, kFar);
             }
             answered = q->number;
             ++questions;
