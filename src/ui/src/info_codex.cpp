@@ -22,7 +22,6 @@ namespace {
 // All columns and rows are those of the 640x480 picture.
 constexpr std::int32_t kFrameTop = 418;                   // the pipe above RETURN
 constexpr std::int32_t kFrameLeft = 516, kFrameTo = 614;  // the left end of the frame, up to behind the plate
-constexpr std::int32_t kPlateRim = 538;                   // a column beside the plate
 // The pipes above and below the plates run from one end of the frame to the other: where RETURN's old left joint and
 // the right one of CODEX would meet, the plain columns between RETURN's two joints are repeated.
 constexpr std::int32_t kPlatesTop = 435, kPlatesEnd = 461;    // the rows between the pipes
@@ -68,16 +67,13 @@ void add_plate(render::Framebuffer8& picture, const formats::PalettePart& colour
         picture.pixels()[static_cast<std::size_t>(y + moved.y) * static_cast<std::size_t>(picture.width()) +
                          static_cast<std::size_t>(x + moved.x)] = colour;
     };
-    // The left end of the frame moves with a plate in it; between the two plates the frame goes on plainly, and so do
-    // the pipes above and below them, without a joint (#2480).
+    // The left end of the frame moves with a plate in it. RETURN keeps the rim at its left side, so both plates have
+    // the same one (#2622); the pipes above and below them go on plainly, without a joint (#2480).
     for (std::int32_t y = kFrameTop; y < kScreenSize.h; ++y) {
         for (std::int32_t x = kFrameLeft; x < kFrameTo; ++x) {
             put(x - kCodexColumns, y, was(x, y));
         }
         if (y >= kPlatesTop && y < kPlatesEnd) {
-            for (std::int32_t x = kFrameTo - kCodexColumns; x < kPlateFrom - 1; ++x) {
-                put(x, y, was(kPlateRim, y));
-            }
             continue;
         }
         for (std::int32_t x = kJointsFrom; x < kJointsTo; ++x) {

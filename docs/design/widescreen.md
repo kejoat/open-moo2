@@ -542,7 +542,8 @@ text panels become wider by half of `extra` each.
 
 **CODEX beside RETURN** (#2480, S196, S197, `ui/info_codex.*`, Remake, while the encyclopedia is on): in every window. It does what H does; a right click
 explains it, the tooltip names the key. The frame of RETURN reaches 74 columns farther to the left and holds its plate a second time, out of the player's own picture. Between the two plates
-its pipes run through without a joint: the 31 plain columns between RETURN's joints are repeated there (owner's mockup), and the picture of RETURN held down leaves them alone. The word is in our own letters,
+its pipes run through without a joint: the 31 plain columns between RETURN's joints are repeated there (owner's mockup), and the picture of RETURN held down leaves them alone. RETURN keeps the rim
+at its left side, so both plates have the same one (#2622). The word is in our own letters,
 drawn after the measures of RETURN's: 9 rows high, a letter every 9 columns, uprights of two and a half columns, level strokes of little more than one row.
 Below 700 columns (4:3) the row of the history's four buttons would end below it (253 columns, 228 are free), so they stand in two rows there, and MORE of the race statistics moves three columns
 to the left (`graph_button_at`, `more_button_at`). Classic, and the Remake without the encyclopedia, have them where the original has them. The button has no setting of its own.

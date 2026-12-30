@@ -477,6 +477,27 @@ TEST_CASE("information screen: a mod's background of another size opens, and RET
     }
 }
 
+TEST_CASE("information screen: RETURN has the same rim at its left side as CODEX (#2622)", "[ui][info]") {
+    const auto art = art_with_plate();
+    const ui::PixelImage original = ui::to_pixels(*art->background);
+    for (const render::Size size : {render::Size{640, 480}, {854, 480}, {1280, 540}}) {
+        CAPTURE(size.w, size.h);
+        const auto screen = screen_with(art, true, true);
+        screen->set_canvas(size);
+        REQUIRE(screen->state().wide_background);
+        const ui::PixelImage frame = ui::to_pixels(*screen->state().wide_background);
+        const render::Point moved{size.w - 640, size.h - 480};
+        for (std::int32_t y = 435; y < 461; ++y) {
+            for (std::int32_t x = 540; x < 546; ++x) {
+                CAPTURE(x, y);
+                const std::int16_t rim = frame.at(x + moved.x, y + moved.y);
+                CHECK(rim == original.at(x, y));
+                CHECK(rim == frame.at(x + moved.x - ui::kCodexColumns, y + moved.y));
+            }
+        }
+    }
+}
+
 TEST_CASE("own pages: a scale is round, has 0 in it and holds every value (#2416)", "[ui][info]") {
     CHECK(ui::curve_scale({}, ui::OwnCurve::income) == ui::CurveScale{.lowest = 0, .highest = 10});
     CHECK(ui::curve_scale(turns(80), ui::OwnCurve::income) == ui::CurveScale{.lowest = -20, .highest = 60});
