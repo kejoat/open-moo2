@@ -160,7 +160,17 @@ void restore_seat_logs(Session& session);
 
 // What the program has to say about the turn's end waits for the human who sits down next.
 void keep_notices(Session& session, std::vector<std::string> notices);
+// Who has to click when nobody sits at the computer that decides? Nobody: the others would wait for that click. This is
+// the one place for it, a step of the main loop after everything that may open a window. The words of a box over a
+// screen that waits for others go onto that screen; and while nobody plays here, the console takes the place of a map
+// or of a turn that is over. What somebody has opened by hand (a menu, the list of saves) stays.
+void nobody_clicks(Session& session, ui::ScreenStack& screens);
+// What the screens that wait for others have to say now, in the codes of the fonts.
 [[nodiscard]] std::string console_notice(const Session& session);
+// The call to `empire`; in a network game it also looks what comes meanwhile, because he may be back at his own
+// computer.
+[[nodiscard]] std::unique_ptr<ui::Screen> call_to_seat(Session& session, const std::string& name, std::uint16_t empire,
+                                                       std::function<ui::Transition()> follow);
 
 // The talk with another human at the same computer (docs/re/hotseat.md "Talks of two humans"): the scene names him in
 // its header, and every order first goes to his side of the table, where he answers. Nothing happens with a computer

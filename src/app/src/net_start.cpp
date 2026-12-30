@@ -55,12 +55,7 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
             return place.error();
         }
         session.net_game = std::move(game);
-        // The screen of the loaded game does not know yet that some of its people sit elsewhere.
-        auto next = open_next_player(session, name);
-        if (!next) {
-            return next.error();
-        }
-        stack.request(ui::Transition::restart(std::move(*next)));
+        show_net_game(session, stack, name);
         OPENMOO2_LOG_INFO("app", "this program decides, others can join at {}", *place);
         return {};
     }

@@ -18,6 +18,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -31,7 +32,9 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/library_line.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "two_tables.hpp"
 
@@ -56,6 +59,7 @@ struct Program {
         screens->tick();
         session->net_game->frame();
         app::show_data_notice(*session, *screens);
+        app::nobody_clicks(*session, *screens);
     }
     [[nodiscard]] std::string shown() { return screens->empty() ? "" : std::string{screens->top()->name()}; }
     void click() {
@@ -70,14 +74,18 @@ struct Program {
     }
 };
 
-// Made-up data with pictures for the program's boxes, so they open as in the main loop. A program lists the files of
-// its data once, when it starts: they have to lie there by then.
+// Made-up data with pictures for the program's boxes and for the list of the players, so they open as with real ones. A
+// program lists the files of its data once, when it starts: they have to lie there by then.
 fs::path data_with_boxes(const std::string& name) {
     fs::path dir = data_with_stories(name);
     const auto part = test::square_picture(1, 3);
     const auto spot = test::RleFrame(0).run(0, {3}).done();
     test::write_galaxy_file(dir / "TEXTBOX.LBX",
                             test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
+    test::write_galaxy_file(dir / "MULTIGM.LBX", test::make_lbx(std::vector<formats::Bytes>(200, part)));
+    std::vector<formats::Bytes> fonts(16, test::make_palette_entry());
+    fonts[0] = test::make_galaxy_font_entry();
+    test::write_galaxy_file(dir / "FONTS.LBX", test::make_lbx(fonts));
     return dir;
 }
 
@@ -783,6 +791,7 @@ TEST_CASE("network files: the two programs have played (#2482)", "[.][net-check]
 namespace {
 
 constexpr render::Point kTurnButton{576, 455}, kSomewhere{320, 300};
+constexpr std::uint16_t kNobodyFalls = 0xFFFE;
 
 // A box over the map: whoever plays reads it before he does anything else.
 bool box_open(Program& program) {
@@ -800,9 +809,56 @@ void click_at(ui::ScreenStack& screens, render::Point at) {
     }
 }
 
+// Whoever can sit down at the host clicks his line in the list of the players.
+void click_line(Program& program) {
+    const auto places = program.screens->top()->mark_fields().places;
+    REQUIRE_FALSE(places.empty());
+    click_at(*program.screens, {places[0].x + places[0].w / 2, places[0].y + places[0].h / 2});
+}
+
+// The computer that decides gets data of its own, of which files go away and come back. The program opens its data
+// anew each time, as after a start: what it has read before does not count.
+struct OwnData {
+    OwnData(app::Session& host, const fs::path& from, const char* name)
+        : session(host), folder(test::unique_root(name)), away(folder / "away") {
+        fs::remove_all(folder);
+        fs::copy(from, folder, fs::copy_options::recursive);
+        fs::create_directories(away);
+        open();
+    }
+    void take(const std::vector<std::string>& names) {
+        for (const std::string& name : names) {
+            test::rename_when_free(folder / name, away / name);
+            gone.push_back(name);
+        }
+        open();
+    }
+    void give_back() {
+        for (const std::string& name : std::exchange(gone, {})) {
+            test::rename_when_free(away / name, folder / name);
+        }
+        open();
+    }
+    app::Session& session;
+    fs::path folder, away;
+
+private:
+    void open() {
+        old_assets.push_back(std::move(session.assets));  // an open screen still reads them
+        old_files.push_back(std::move(session.files));
+        session.files = std::make_unique<content::DataFiles>(folder);
+        REQUIRE(session.files->error().empty());
+        app::open_assets(session);
+    }
+    std::vector<std::string> gone{};
+    std::vector<std::unique_ptr<content::DataFiles>> old_files{};
+    std::vector<std::unique_ptr<ui::Assets>> old_assets{};
+};
+
 // Two programs, person 0 at the host and person 1 at another computer, and beside them the same game at one computer.
 // Nobody meets anybody and both people research for long, so TURN asks nothing. The empire of `falls` has lost
-// everything: the first turn ends it. Nothing here sets the mode of the game, only the program does.
+// everything: the first turn ends it; with kNobodyFalls both play on. Nothing here sets the mode of the game, only the
+// program does.
 struct LastPerson {
     LastPerson(const std::string& folder, std::uint16_t falls) : p(folder, {1}, {.least = 1, .most = 10}, true) {
         for (app::Session* s : {p.t.one.get(), p.t.host.get()}) {
@@ -838,8 +894,13 @@ struct LastPerson {
     void host_sits_down() {
         int n = 0;
         until(p, "the host's map", [&] {
-            if ((p.host.shown() == "hand-over" || box_open(p.host)) && ++n % 60 == 0) {
-                click_at(*p.host.screens, kSomewhere);
+            const bool list = p.host.shown() == "next-player";
+            if ((list || p.host.shown() == "hand-over" || box_open(p.host)) && ++n % 60 == 0) {
+                if (list) {
+                    click_line(p.host);
+                } else {
+                    click_at(*p.host.screens, kSomewhere);
+                }
             }
             return p.host.shown() == "galaxy-map" && !p.host.screens->fading();
         });
@@ -1186,7 +1247,7 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     }
     REQUIRE(save::write_remake_save_file(file, *save).has_value());
     g.host_loads(file);
-    bool map_here = false, call_here = false;
+    bool map_here = false, call_here = false, box_here = false;
     const auto date = LastPerson::date(g.host());
     int tries = 0, tries_alone = 0;  // the screen of the turn comes for each
     std::string shown_before;
@@ -1197,6 +1258,7 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
         shown_before = shown;
         map_here = map_here || g.p.host.shown() == "galaxy-map";
         call_here = call_here || (g.p.host.shown() == "hand-over" && !called(g.p.host).empty());
+        box_here = box_here || box_open(g.p.host);
         tries_alone = n < 400 ? tries : tries_alone;
         if (n >= 400 && n % 60 == 59) {  // nobody is at the host, then somebody comes by
             click_at(*g.p.host.screens, kSomewhere);
@@ -1204,7 +1266,13 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     }
     CHECK_FALSE(map_here);
     CHECK_FALSE(call_here);
-    if (!broken) {
+    CHECK_FALSE(box_here);
+    if (broken) {
+        // The game goes on before that turn, at his computer, and the console says why.
+        CHECK(app::console_notice(g.host()).find("saved with another version") != std::string::npos);
+        g.guest_plays();
+        g.next_turn("the turn again");
+    } else {
         // The turn did fail, and it was tried again without a click, but not at every moment: 600 rounds are about ten
         // seconds.
         CHECK(LastPerson::date(g.host()) == date);
@@ -1305,7 +1373,8 @@ TEST_CASE("network program: a box comes when somebody sits at the host again (#2
     bool box = false;
     int n = 0;
     until(g.p, "the box", [&] {
-        box = box || g.p.host.shown() == "notice-box";
+        const auto* shown = dynamic_cast<const ui::NoticeBoxScreen*>(g.p.host.screens->top());
+        box = box || (shown != nullptr && shown->text().ends_with(": Your empire has fallen."));
         if ((g.p.host.shown() == "hand-over" || box_open(g.p.host)) && ++n % 60 == 0) {
             click_at(*g.p.host.screens, kSomewhere);  // the news of the turn come in a box of their own
         }
@@ -1340,31 +1409,204 @@ TEST_CASE("network last person: a turn that fails at once leaves no map of his a
     LastPerson g("openmoo2-net-last-at-once", 0);
     g.guest_goes();
     REQUIRE(g.p.game().host()->play_here(1));
-    // The host has data of its own, of which the files a turn reads go away.
-    const fs::path data = test::unique_root("openmoo2-net-last-at-once-host");
-    fs::copy(g.p.t.data, data, fs::copy_options::recursive);
-    g.host().files = std::make_unique<content::DataFiles>(data);
-    REQUIRE(g.host().files->error().empty());
-    app::open_assets(g.host());
+    OwnData data(g.host(), g.p.t.data, "openmoo2-net-last-at-once-host");
     g.host_sits_down();
     REQUIRE(g.p.connector->listen().has_value());
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
-    const fs::path away = data / "away";
-    fs::create_directories(away);
-    for (const std::string& name : test::turn_files()) {
-        test::rename_when_free(data / name, away / name);
-    }
+    data.take(test::turn_files());
     const auto before = LastPerson::date(g.host());
     g.presses_turn(g.p.host);
     until(g.p, "his seat", [&] { return g.host().far_people.contains(1); });
     until(g.p, "the console", [&] { return g.p.host.shown() == "hand-over"; });
     CHECK(LastPerson::date(g.host()) == before);
     // With the files it goes on, at his computer.
-    for (const std::string& name : test::turn_files()) {
-        test::rename_when_free(away / name, data / name);
-    }
+    data.give_back();
     g.guest_plays();
     g.next_turn("the turn at last");
+}
+
+// ---- who has to click when nobody sits at the host? nobody (#2489, app::nobody_clicks) ----
+
+namespace {
+
+// Something that a person has opened at the host by hand.
+class Menu final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "menu"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
+std::unique_ptr<ui::Screen> box_with(app::Session& session, const std::string& words) {
+    auto art = ui::load_notice_box_art(*session.assets);
+    auto fonts = session.assets->fonts();
+    REQUIRE(art.has_value());
+    REQUIRE(fonts.has_value());
+    return std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, words, std::uint8_t{0});
+}
+
+}  // namespace
+
+TEST_CASE("network last person: whatever opens at the host while nobody plays there stops nobody (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-nobody-clicks", 0);
+    g.guest_sits_down();
+    REQUIRE(g.p.host.shown() == "hand-over");
+    // A box over the console, and one over a map that opened by mistake.
+    g.p.host.screens->push(box_with(g.host(), "The first word."));
+    g.p.round();
+    CHECK(g.p.host.shown() == "hand-over");
+    CHECK(app::console_notice(g.host()).starts_with("The first word."));
+    auto map = app::build_galaxy_map(g.host(), "one door");
+    REQUIRE(map.has_value());
+    g.p.host.screens->request(ui::Transition::restart(std::move(*map), box_with(g.host(), "The second word.")));
+    g.p.round();
+    CHECK(g.p.host.shown() == "hand-over");
+    CHECK(called(g.p.host).empty());
+    CHECK(app::console_notice(g.host()).starts_with("The second word. The first word."));
+    g.guest_plays();
+    g.next_turn("the turn");
+    // What somebody has opened by hand stays, with the box over it.
+    g.p.host.screens->push(std::make_unique<Menu>());
+    g.p.host.screens->push(box_with(g.host(), "An answer to him."));
+    g.p.round();
+    CHECK(g.p.host.shown() == "notice-box");
+    CHECK(g.p.host.screens->names().size() == 3);
+}
+
+TEST_CASE("network last person: a turn that fails builds no map of his, also when none can be shown (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-no-map", 0);
+    g.guest_sits_down();
+    OwnData data(g.host(), g.p.t.data, "openmoo2-net-no-map-host");
+    std::vector<std::string> names = test::turn_files();
+    names.emplace_back("BUFFER0.LBX");  // the pictures of the map
+    data.take(names);
+    const auto before = LastPerson::date(g.host());
+    g.presses_turn(g.p.of(1));
+    bool other = false;
+    for (int n = 0; n < 900; ++n) {
+        g.p.round();
+        other = other || (g.p.host.shown() != "hand-over" && g.p.host.shown() != "turn-battles");
+    }
+    CHECK_FALSE(other);
+    CHECK(g.p.host.shown() == "hand-over");
+    CHECK(LastPerson::date(g.host()) == before);
+    CHECK_FALSE(app::console_notice(g.host()).empty());  // it says which file
+    data.give_back();
+    g.guest_plays();
+    g.next_turn("the turn at last");
+    CHECK(g.host().data_notice.empty());
+}
+
+TEST_CASE("network program: with one person at the host, what waits there says why nothing happens (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-says-why", kNobodyFalls);
+    OwnData data(g.host(), g.p.t.data, "openmoo2-net-says-why-host");
+    until(g.p, "the list", [&] { return g.p.host.shown() == "next-player" && !g.p.host.screens->fading(); });
+    const auto noticed = [&] {
+        const auto* waiting = dynamic_cast<const ui::WaitsForOthers*>(g.p.host.screens->top());
+        return waiting != nullptr ? waiting->noticed() : std::string{};
+    };
+    CHECK(noticed().empty());
+    // He clicks his line and a file is missing: the list says so, and no box comes over it.
+    data.take(test::turn_files());
+    click_line(g.p.host);
+    for (int n = 0; n < 120; ++n) {
+        g.p.round();
+        CHECK(g.p.host.shown() == "next-player");
+    }
+    CHECK(noticed().find(".LBX") != std::string::npos);
+    // With the file he sits down, and the old words do not follow him.
+    data.give_back();
+    g.host_sits_down();
+    CHECK(g.host().data_notice.empty());
+    // He is done, the other one ends the turn, and it fails: he reads why, and the other one plays on.
+    g.presses_turn(g.p.host);
+    g.guest_sits_down();
+    CHECK(g.p.host.shown() == "hand-over");  // nobody here has a line to click
+    data.take(test::turn_files());
+    const auto before = LastPerson::date(g.host());
+    g.presses_turn(g.p.of(1));
+    until(g.p, "the reason", [&] { return noticed().find(".LBX") != std::string::npos; });
+    CHECK(LastPerson::date(g.host()) == before);
+    data.give_back();
+    g.guest_plays();
+    g.next_turn("the turn at last");
+    CHECK(g.host().data_notice.empty());
+}
+
+TEST_CASE("network program: whoever is called after a turn that failed may be back at his own computer (#2489, S186)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-called-back", kNobodyFalls);
+    g.guest_goes();
+    REQUIRE(g.p.game().host()->play_here(1));
+    // Saved when both had ended the turn, the one who is played here as the last. The turn fails after the load, so the
+    // host calls him.
+    auto done = std::make_shared<save::SaveFile>(*g.host().save);
+    save::set_turn_done(*done, 0, true);
+    save::set_turn_done(*done, 1, true);
+    save::set_current_player(*done, 1);
+    g.host().save = std::move(done);
+    const fs::path file = g.saved("CALLED");
+    OwnData data(g.host(), g.p.t.data, "openmoo2-net-called-back-host");
+    data.take(test::turn_files());
+    g.host_loads(file);
+    const std::string leader = g.host().save->players[1].leader;
+    until(g.p, "the call", [&] { return g.p.host.shown() == "hand-over" && called(g.p.host) == leader; });
+    REQUIRE(g.p.connector->listen().has_value());
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    until(g.p, "his seat", [&] { return g.host().far_people.contains(1); });
+    data.give_back();
+    int n = 0;
+    until(g.p, "his map", [&] {
+        CHECK(g.p.host.shown() != "galaxy-map");
+        if (++n % 60 == 0) {
+            click_at(*g.p.host.screens, kSomewhere);  // too late
+        }
+        return g.p.of(1).shown() == "galaxy-map" && !g.p.of(1).screens->fading();
+    });
+}
+
+TEST_CASE("network program: a game loaded in the middle of a turn keeps that turn when others join it (#2489)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-turn-kept", 0);
+    g.guest_sits_down();
+    const fs::path file = g.saved("MIDDLE");
+    auto save = save::read_remake_save_file(file);
+    REQUIRE(save.has_value());
+    app::Session copy;
+    copy.save = g.host().save;
+    copy.game_mode = save::SidecarMode::modern;
+    copy.turn = std::make_shared<app::TurnRecord>();
+    copy.turn->kept = true;
+    copy.turn->council_winner = 2;  // something that only the record knows
+    save->turn = app::turn_record_lines(copy);
+    REQUIRE(save::write_remake_save_file(file, *save).has_value());
+    // A program of its own loads it, then the seat goes to somebody elsewhere (--load with --host).
+    auto s = program(g.p.t.data, std::nullopt);
+    app::Options options;
+    options.data_dir = content::to_utf8(g.p.t.data);
+    options.load = content::to_utf8(file);
+    auto screen = app::open_galaxy_map(options, *s);
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    ui::ScreenStack screens;
+    screens.push(std::move(*screen));
+    REQUIRE(screens.top()->name() == "turn-battles");
+    Millis now = 0;
+    const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
+    const auto game = std::make_shared<app::HostedGame>(*s, line, [&now] { return now; });
+    REQUIRE(game->open({1}).has_value());
+    s->net_game = game;
+    app::show_net_game(*s, screens, "one door");
+    CHECK(screens.names() == std::vector<std::string_view>{"turn-battles"});
+    CHECK(screens.top()->waits_for_others());
+    REQUIRE(s->turn);
+    CHECK(s->turn->again);
+    CHECK(s->turn->council_winner == 2);
+    screens.reset(std::make_unique<Menu>());
+    s->net_game.reset();
 }
 
 TEST_CASE("network program: the guests hear that the game is over (#2489)", "[app][net][hotseat]") {

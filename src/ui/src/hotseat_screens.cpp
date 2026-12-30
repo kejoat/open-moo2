@@ -5,7 +5,9 @@
 #include "openmoo2/ui/hotseat_screens.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
+#include <string>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -589,6 +591,35 @@ Transition HandOverScreen::tick() {
     return watch_ ? watch_() : Transition::stay();
 }
 
+namespace {
+
+// What the program has to say on a screen that waits for others, from `y` to the console's lower edge: in smaller
+// letters when it is long, and never beyond the edge.
+void draw_notice(Surface& surface, const render::FontSet& fonts, const std::string& told, std::int32_t y) {
+    if (told.empty()) {
+        return;
+    }
+    constexpr std::int32_t kLeft = 180, kWidth = 280, kEnd = 390;
+    render::TextStyle style;
+    style.colours.fill(kNumberHuman);
+    style.colours[0] = kNumberShade;
+    std::int32_t pitch = 0;
+    std::int32_t fits = 0;
+    for (const auto& [font, height] : {std::pair{3, 16}, std::pair{2, 12}}) {
+        style.font = font;
+        pitch = height;
+        fits = std::max<std::int32_t>((kEnd - y) / pitch, 1);
+        if (std::cmp_less_equal(wrap_text(fonts, style, told, kWidth).size(), fits)) {
+            break;
+        }
+    }
+    surface.set_clip({0, y, surface.width() - 1, y + fits * pitch - 1});
+    draw_wrapped_text(surface, fonts, style, {kLeft, y}, kWidth, pitch, told, TextAlign::centred);
+    surface.clear_clip();
+}
+
+}  // namespace
+
 void HandOverScreen::draw(Surface& surface) {
     if (!art_.console) {
         surface.fill(0);
@@ -610,16 +641,7 @@ void HandOverScreen::draw(Surface& surface) {
     const int base = kSeatColours + 6 * static_cast<int>(ink.row());
     centred(ruler_, 210, ink(base), ink(base + kSeatOpen));
     centred(line_, 234, kNumberShade, kNumberHuman);
-    if (const std::string told = noticed(); !told.empty()) {
-        render::TextStyle style;
-        style.font = 3;
-        style.colours.fill(kNumberHuman);
-        style.colours[0] = kNumberShade;
-        constexpr render::Rect kPlace{180, 276, 280, 110};
-        constexpr std::int32_t kPitch = 16;
-        draw_wrapped_text(surface, *art_.fonts, style, {kPlace.x, kPlace.y}, kPlace.w, kPitch, told,
-                          TextAlign::centred);
-    }
+    draw_notice(surface, *art_.fonts, noticed(), 276);
 }
 
 // One row per human seat.
@@ -765,6 +787,8 @@ void NextPlayerScreen::draw(Surface& surface) {
         render::draw_text(surface.pixels(), *art_->base.fonts, style, {kSeatTextX, kSeatTextDown + down}, row.text,
                           nullptr);
     }
+    constexpr std::int32_t kGap = 8, kLowest = 374;  // one line always has its place
+    draw_notice(surface, *art_->base.fonts, noticed(), std::min(y + art_->bottom->size.h + kGap, kLowest));
 }
 
 }  // namespace openmoo2::ui

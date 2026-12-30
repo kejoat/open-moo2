@@ -8,6 +8,7 @@
 #include <format>
 #include <iterator>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -40,6 +41,8 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "shown_names.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
@@ -497,6 +500,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         return Unexpected<std::string>{std::format("player {} is not in the game", empire)};
     }
     const MereLook look(session);
+    if (session.net_game) {
+        session.data_notice.clear();  // no click has closed it; it comes again when the file is still missing
+    }
     look_for_missing_file(session);
     // The news of the turn are told, and marked as told, below: not without their texts (#541).
     if (const std::string error = check_report_data(session); !error.empty()) {
@@ -562,6 +568,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
 
 // The same at another computer.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& session, const std::string& name) {
+    session.data_notice.clear();  // as in take_seat()
     look_for_missing_file(session);
     if (const std::string error = check_report_data(session); !error.empty()) {
         tell_data_stop(session, DataStop::start, error);
@@ -680,11 +687,9 @@ std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, s
         const auto watch = [&session, name] {
             return session.net_game ? session.net_game->goes_on(name) : ui::Transition::stay();
         };
-        if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
-            console->watch(watch);
-            console->notice([&session] { return console_notice(session); });
-        } else if (auto* choice = dynamic_cast<ui::NextPlayerScreen*>(screen.get())) {
-            choice->watch(watch);
+        if (auto* waiting = dynamic_cast<ui::WaitsForOthers*>(screen.get())) {
+            waiting->watch(watch);
+            waiting->notice([&session] { return console_notice(session); });
         }
     }
     return screen;
@@ -699,6 +704,16 @@ bool may_sit(const Session& session, std::uint16_t empire) {
 
 std::unique_ptr<ui::Screen> others_play_screen(Session& session, const std::string& name) {
     return watched(session, name, hand_over_screen(session, -1));
+}
+
+std::unique_ptr<ui::Screen> call_to_seat(Session& session, const std::string& name, std::uint16_t empire,
+                                         std::function<ui::Transition()> follow) {
+    return watched(session, name,
+                   hand_over_screen(session, empire, "It is your turn.", "Du bist am Zug.",
+                                    [&session, empire, follow = std::move(follow)] {
+                                        // Back at his own computer: what comes next opens by itself.
+                                        return session.far_people.contains(empire) ? ui::Transition::stay() : follow();
+                                    }));
 }
 
 // The screen that asks for the next player; with one human left a single game, with all done the turn.
@@ -735,13 +750,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         const std::uint16_t last = seats.empty() ? session.viewer : seats.front().empire;
         const auto call = [&session, last, name] {
             leave_seat(session);
-            return watched(
-                session, name,
-                hand_over_screen(session, last, "It is your turn.", "Du bist am Zug.", [&session, last, name] {
-                    return session.far_people.contains(last)  // he is back at his own computer
-                               ? ui::Transition::stay()
-                               : follow_to(session, go_on_alone(session, last, name), true);
-                }));
+            return call_to_seat(session, name, last, [&session, last, name] {
+                return follow_to(session, go_on_alone(session, last, name), true);
+            });
         };
         if (remake && !seats.empty() && human_at_computer(session) != last) {
             return call();  // somebody else sits there, or a game was loaded: the last human is called first (#569)
@@ -753,11 +764,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         }
         return map;
     }
-    if (std::ranges::all_of(seats, &save::Seat::done)) {
+    // One person alone who saved in a battle has not ended the turn by the marks of the save: the turn that waits says
+    // it.
+    if (std::ranges::all_of(seats, &save::Seat::done) || (session.turn && person_elsewhere(session))) {
         OPENMOO2_LOG_DEBUG("app", "hot seat: all {} humans are done, the turn runs", seats.size());
         return turn_screen(session, name);
     }
     leave_seat(session);
+    if (std::ranges::all_of(seats, [&](const save::Seat& seat) { return seat.done || elsewhere(seat); })) {
+        return others_play_screen(session, name);  // nobody at this computer has a line to click
+    }
     auto rows = seat_rows(session, seats);
     for (std::size_t n = 0; rows && n < rows->size(); ++n) {
         (*rows)[n].done = (*rows)[n].done || elsewhere(seats[n]);  // nobody here chooses for them
@@ -771,10 +787,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         const std::string why = rows ? art.error() : rows.error();
         const auto open =
             std::ranges::find_if(seats, [&](const save::Seat& seat) { return !seat.done && !elsewhere(seat); });
-        if (open == seats.end()) {
-            return others_play_screen(session, name);
-        }
-        const std::uint16_t next = open->empire;
+        const std::uint16_t next = open->empire;  // there is one, see above
         OPENMOO2_LOG_WARN("app", "{}; player {} is called instead", why, next);
         session.data_missing = data_file_of(why);  // looked for again when he sits down
         return watched(session, name,
@@ -907,25 +920,50 @@ ui::Transition end_seat(Session& session, const std::string& name) {
 // Behind those that wait already.
 void keep_notices(Session& session, std::vector<std::string> notices) {
     std::vector<std::string>& kept = seats_of(session).notices;
-    const bool nobody = all_elsewhere(session);  // for many turns perhaps, each with the same notice
+    const bool once = session.guests != nullptr;  // for many turns perhaps, each with the same notice
     for (std::string& notice : notices) {
-        if (!nobody || std::ranges::find(kept, notice) == kept.end()) {
+        if (!once || std::ranges::find(kept, notice) == kept.end()) {
             kept.push_back(std::move(notice));
         }
     }
 }
 
-// What the console says to whoever comes by: a file that is missing, and, while nobody plays here, what waits for the
-// next one who sits down (keep_notices). Session::data_notice is more than a text: the windows wait as long as it is
-// there.
+// What the screens that wait say to whoever comes by: a file that is missing, and at the computer that decides also
+// what waits for the next one who sits down (keep_notices), the newest first. Session::data_notice is more than a text:
+// the windows wait as long as it is there.
 std::string console_notice(const Session& session) {
     std::string out = session.data_notice;
-    if (session.seats && all_elsewhere(session)) {
-        for (const std::string& notice : session.seats->notices) {
+    if (session.seats && session.guests) {
+        for (const std::string& notice : std::views::reverse(session.seats->notices)) {
             out += (out.empty() ? "" : " ") + notice;
         }
     }
     return out;
+}
+
+void nobody_clicks(Session& session, ui::ScreenStack& screens) {
+    if (!session.guests || !session.in_game || session.game_end || screens.empty() || screens.fading()) {
+        return;
+    }
+    const bool nobody = all_elsewhere(session);
+    while (const auto* box = dynamic_cast<const ui::NoticeBoxScreen*>(screens.top())) {
+        const ui::Screen* const below = screens.below_top();
+        if (below == nullptr || (!below->waits_for_others() && !(nobody && screens.names().size() == 2))) {
+            return;  // somebody has opened what lies there
+        }
+        OPENMOO2_LOG_INFO("app", "a box of {} letters goes onto the console: others play on", box->text().size());
+        keep_notices(session, {box->text()});
+        ui::InputEvent press;
+        press.type = ui::InputEvent::Type::key_down;
+        screens.request(screens.top()->handle(press));  // it closes as if somebody had read it
+    }
+    const std::string_view top = screens.top()->name();
+    if (nobody && screens.names().size() == 1 && !screens.top()->waits_for_others() &&
+        (top == "galaxy-map" || top == "turn-battles")) {
+        OPENMOO2_LOG_WARN("app", "'{}' would wait for a click, but nobody plays here: the console takes its place",
+                          top);
+        screens.request(ui::Transition::replace(others_play_screen(session, session.save_name)));
+    }
 }
 
 // The message logs of all humans as sidecar lines: "@empire" then its lines.

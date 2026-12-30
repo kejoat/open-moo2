@@ -134,7 +134,7 @@ So a person who is gone costs the others at most 2 minutes in a turn. The time t
 - **The news belong to the turn that ran.** It gave them out, or left them for whoever sits down (`SeatMemory::news_wait`). A seat that changes hands in between loses none, and a save says it, too.
 - **A seat changes hands between two turns only.** The last person of a game never gets up from it. Who comes back while somebody plays for them gets the seat when that turn begins to run; its questions go to them already.
 - **After a load or a new game** the program knows who sits elsewhere before it asks anything else (`NetGame::game_changed()`).
-- **Nobody waits for a click at a computer where nobody plays.** No box comes over a screen that goes on by itself when others have done something (`Screen::waits_for_others()`): what the program has to say stands on the console, and comes as a box when somebody sits there again.
+- **Nobody waits for a click at a computer where nobody plays.** One place in the main loop sees to it, `nobody_clicks()`, whatever has opened a window: the words of a box over a screen that waits for others stand on that screen, and come as a box when somebody sits there again; a map or a turn that is over gives way to the console. The screens that wait have one base with those words (`ui::WaitsForOthers`), so none can forget them. A menu that somebody opens at that computer still stops the others until it is closed; piece 4 changes that.
 - **When the game is over,** or the deciding computer is in its main menu, everybody hears it with "turn", and nothing a guest asks for is carried out any more. What a guest sees then belongs to piece 3.
 
 **What a guest may do, and what comes of it**

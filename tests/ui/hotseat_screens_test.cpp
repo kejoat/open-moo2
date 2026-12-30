@@ -3,11 +3,18 @@
 // The console that calls a human to the computer (docs/design/battle-save.md "Whose map stands behind a window").
 #include "openmoo2/ui/hotseat_screens.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "galaxy_fixture.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -146,4 +153,46 @@ TEST_CASE("lost press: call to the computer (#1507)", "[ui][lost-press]") {
             return out;
         },
         {.acts = [&acts] { return acts; }, .shows = lost_press::nothing});
+}
+
+TEST_CASE("hotseat: what the program has to say while others play stays on the console, however long (#2489)",
+          "[ui][hotseat][net]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-hand-over-words"));
+    REQUIRE(files.error().empty());
+    ui::Assets assets(files, false);
+    // The rows of the picture that the words change: the first and the last one, -1 = none.
+    const auto rows = [&](const std::string& words) {
+        const auto draw = [&](const std::string& said) {
+            ui::HandOverScreen screen(ui::load_hand_over_art(assets), "", std::uint8_t{0}, "");
+            screen.watch([] { return ui::Transition::stay(); });
+            screen.notice([said] { return said; });
+            CHECK(screen.waits_for_others());
+            ui::Surface surface;
+            screen.draw(surface);
+            const auto drawn = surface.pixels().pixels();
+            return std::pair{std::vector<std::uint8_t>(drawn.begin(), drawn.end()), surface.width()};
+        };
+        const auto [empty, width] = draw("");
+        const auto [full, same_width] = draw(words);
+        REQUIRE(width == same_width);
+        std::pair<int, int> out{-1, -1};
+        for (std::size_t n = 0; n < full.size(); ++n) {
+            if (full[n] != empty[n]) {
+                const int row = static_cast<int>(n) / width;
+                out = {out.first < 0 ? row : out.first, row};
+            }
+        }
+        return out;
+    };
+    const auto few = rows("AB AB");
+    CHECK(few.first >= 276);
+    CHECK(few.second < 276 + 16);
+    std::string many;
+    for (int n = 0; n < 2000; ++n) {
+        many += "AB ";
+    }
+    const auto all = rows(many);
+    CHECK(all.first >= 276);
+    CHECK(all.second > few.second);
+    CHECK(all.second < 390);  // the lower edge of the console's empty middle
 }
