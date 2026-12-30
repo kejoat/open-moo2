@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The own names of the switched-on mods for things of the game (#2490, docs/design/mods.md; Remake only): laid over the
+// name list of the open data, where the windows ask for them (ui::Assets::shown_tech_names). They count at once, also
+// in a running game, and are in no save and no recording. Classic looks into no folder.
+#include <chrono>
+
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/core/read_file.hpp"
+
+namespace openmoo2::app {
+
+struct Session;
+
+// Looks at the mods now and gives the data of the session their names, or takes them away again. True = a file that
+// may have some is held by another program: look again later. `patience`: how long held files are waited for.
+bool use_own_names(const Options& options, Session& session, std::chrono::milliseconds patience = kPatience);
+
+}  // namespace openmoo2::app

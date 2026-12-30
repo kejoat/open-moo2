@@ -153,6 +153,29 @@ TEST_CASE("colony panel: the garrison row", "[ui][colony]") {
     CHECK(ui::garrison_row(0, 0).empty());
 }
 
+TEST_CASE("colony panel: a building has the own name of a mod (#2490)", "[ui][colony][names]") {
+    content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-names"));
+    ui::Assets assets(files);
+    sim::ColonyPanelView numbers = panel();
+    numbers.head = {.item = 7, .cost = 60, .progress = 0, .turns = 4};
+    const auto texts_of = [&] {
+        const auto art = ui::load_colony_screen_art(assets, colony(), &numbers);
+        REQUIRE(art);
+        return (*art)->panel->texts;
+    };
+    CHECK(texts_of().building_name(7) == "t302");
+    assets.set_own_names({{302, "Yard of Ours"}});
+    CHECK(texts_of().building_name(7) == "Yard of Ours");
+    CHECK(texts_of().item_name(numbers.head) == "Yard of Ours");
+    CHECK(texts_of().building_name(8) == "t303");
+    assets.set_own_names({});
+    CHECK(texts_of().building_name(7) == "t302");
+    // Classic takes none.
+    ui::Assets classic(files, true);
+    classic.set_own_names({{302, "Yard of Ours"}});
+    CHECK(classic.shown_tech_names()->get() == classic.tech_names()->get());
+}
+
 TEST_CASE("colony panel: pictures and their places", "[ui][colony]") {
     content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-panel"));
     ui::Assets assets(files);

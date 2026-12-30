@@ -526,6 +526,28 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_str
     return shown_table(r_strings_);
 }
 
+void Assets::set_own_names(OwnNames names) {
+    own_names_ = classic_ ? OwnNames{} : std::move(names);
+    shown_tech_names_.reset();
+}
+
+Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::shown_tech_names() {
+    auto names = tech_names();
+    if (!names || own_names_.empty()) {
+        return names;
+    }
+    if (!shown_tech_names_) {
+        auto shown = std::make_shared<std::vector<std::string>>(**names);
+        for (const auto& [place, name] : own_names_) {
+            if (place < shown->size()) {
+                (*shown)[place] = name;
+            }
+        }
+        shown_tech_names_ = std::move(shown);
+    }
+    return shown_tech_names_;
+}
+
 bool Assets::set_natural_names(bool on) {
     const bool now = on && language() == static_cast<unsigned>(formats::Language::german);
     return std::exchange(natural_names_, now) != now;

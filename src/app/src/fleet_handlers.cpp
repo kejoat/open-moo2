@@ -121,7 +121,7 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
     if (session.program_is_classic()) {
         view.light_as_original();
     }
-    if (auto tech = session.assets->tech_names()) {
+    if (auto tech = session.assets->shown_tech_names()) {
         constexpr std::size_t kHullNames = 542, kHullClasses = 6;
         for (std::size_t k = kHullNames; k < std::min(kHullNames + kHullClasses, (*tech)->size()); ++k) {
             view.hull_names.push_back((**tech)[k]);

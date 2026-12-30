@@ -571,7 +571,7 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     } else {
         fail(h.error());
     }
-    if (auto names = assets.tech_names()) {
+    if (auto names = assets.shown_tech_names()) {
         art->texts.tech_names = *names;
     } else {
         OPENMOO2_LOG_WARN("ui", "leaders screen: no names of technologies: {}", names.error());

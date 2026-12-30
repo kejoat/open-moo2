@@ -43,6 +43,11 @@ struct ChangedRules {
 [[nodiscard]] ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
                                       const std::vector<std::size_t>& order, const sim::RuleLimits& limits);
 
+// The own names of the mods that count, `order` as in LoadOrder (#2490): of a thing that several name the last one has
+// it. Each mod says it in `language`, else in its default language; what no mod names is not in the list.
+[[nodiscard]] NameList own_names(const std::vector<std::shared_ptr<const Mod>>& wish,
+                                 const std::vector<std::size_t>& order, std::string_view language);
+
 // Why no game can go by the numbers of these mods, although each one alone is allowed. `fault` is the sentence of the
 // readers of the tables, which names every number it is about ("combat.rules:29: 'combat.weapons.2.3': ...").
 struct Clash {

@@ -1104,6 +1104,37 @@ TEST_CASE("mod choice: the window says what a mod replaces and which one wins (#
                                  "Seite Audio aus."));
 }
 
+TEST_CASE("mod choice: the window says how many things a mod names and which one wins (#2490)", "[app][mods][names]") {
+    Player p;
+    auto one = mod_files("test.one", "");
+    one.emplace_back("names/en.json", R"({"computer:1": "One", "computer:2": "Second"})");
+    one.emplace_back("names/de.json", R"({"computer:1": "Eins", "hull:1": "Kahn"})");
+    auto two = mod_files("test.two", R"("council.interval": 20)");
+    two.emplace_back("names/en.json", R"({"computer:1": "Two"})");
+    p.add("one.ommod", one);
+    p.add("two.ommod", two);
+    p.session.mods = {p.entry("one.ommod"), p.entry("two.ommod")};
+    auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].signs == "Names");
+    CHECK(rows[0].text ==
+          "Gives 3 things of the game their own names. Names take effect as soon as this window is closed, for now in "
+          "the lists and in the colony only.\nTitle of test.two stands lower and decides 1 of them.");
+    CHECK(rows[0].details.find("Gives 3 things of the game their own names.") != std::string::npos);
+    CHECK(rows[1].signs == "Rules, Names");
+    CHECK(rows[1].text.find("Changes 1 number of the rules.") != std::string::npos);
+    CHECK(rows[1].text.find("\nGives one thing of the game its own name. ") != std::string::npos);
+    p.session.language = Language::german;
+    rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    CHECK(
+        rows[0].text.starts_with("Gibt 3 Dingen des Spiels einen eigenen Namen. Namen gelten, sobald dieses Fenster "
+                                 "geschlossen ist, vorerst nur in den Listen und in der Kolonie."));
+    // A new game gets nothing of them: its save names only the mod with a number.
+    CHECK(app::take_mods(p.options, p.session).empty());
+    REQUIRE(p.session.new_game_mods.mods.size() == 1);
+    CHECK(p.session.new_game_mods.mods[0].id == "test.two");
+}
+
 TEST_CASE("mod choice: a list too long for the settings gives up what is off, never what is on (#2157)",
           "[app][mods]") {
     Player p;

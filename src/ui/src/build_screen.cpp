@@ -524,7 +524,7 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     } else {
         fail(h.error());
     }
-    if (auto t = assets.tech_names()) {
+    if (auto t = assets.shown_tech_names()) {
         art->texts.tech = *t;
     } else {
         fail(t.error());

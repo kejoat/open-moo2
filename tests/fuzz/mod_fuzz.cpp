@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// libFuzzer target for a mod of a stranger (#158): arbitrary bytes as the archive, as its main file, as its words and
-// as its numbers must never crash or hit undefined behaviour. What is accepted changes only places the tables have,
-// within their limits, and its lines are those a save takes. Seeds: make_mod_seeds.py, none of them from anybody else.
+// libFuzzer target for a mod of a stranger (#158): arbitrary bytes as the archive, as its main file, as its words, as
+// its numbers and as its names must never crash or hit undefined behaviour. What is accepted changes only places the
+// tables have, within their limits, and its lines are those a save takes; a name is one of a thing there is, no longer
+// than its kind allows (#2490). Seeds: make_mod_seeds.py, none of them from anybody else.
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -11,7 +12,10 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/font_letters.hpp"
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/core/rule_changes.hpp"
+#include "openmoo2/formats/own_name.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/mods/mod.hpp"
 #include "openmoo2/mods/order.hpp"
@@ -72,6 +76,19 @@ void read(std::vector<std::uint8_t> bytes) {
             }
         }
     }
+    for (const auto& [thing, name] : mods::own_names(wish, order.order, "en")) {
+        const auto known = formats::named_thing(thing);
+        if (!known || name.empty() || utf8_length(name) > known->kind->longest) {
+            __builtin_trap();
+        }
+        for (std::size_t at = 0; at < name.size(); at += utf8_sign(std::string_view{name}.substr(at))) {
+            const std::string_view sign = std::string_view{name}.substr(at);
+            const auto drawn = font_sign(code_point(sign, utf8_sign(sign)));
+            if (!drawn || drawn->front() < ' ') {
+                __builtin_trap();
+            }
+        }
+    }
     const auto lines = rule_change_lines(base(), changed.numbers);
     const auto again = with_rule_changes(base(), lines);
     if (!rule_changes_fault(lines).empty() || !again || rule_set_hash(*again) != rule_set_hash(changed.numbers)) {
@@ -89,11 +106,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         R"({"format": "openmoo2-mod", "format_version": "1.0", "package": {"id": "a.b", "version": "1.0.0", "title": "t", )"
         R"("authors": [{"name": "n"}], "licence": "l", "languages": ["en"], "default_language": "en"}})";
     constexpr std::string_view kWords = R"({"t": "title"})", kNumbers = R"({"set": {"council.interval": 20}})";
-    for (int part = 0; part < 3; ++part) {
+    constexpr std::string_view kNames = R"({"building:7": "Yard"})";
+    for (int part = 0; part < 4; ++part) {
         const std::vector<formats::ZipFile> files{
             {.name = "mod.json", .bytes = part == 0 ? input : bytes_of(kMain)},
             {.name = "text/en.json", .bytes = part == 1 ? input : bytes_of(kWords)},
-            {.name = "rules/a.json", .bytes = part == 2 ? input : bytes_of(kNumbers)}};
+            {.name = "rules/a.json", .bytes = part == 2 ? input : bytes_of(kNumbers)},
+            {.name = "names/en.json", .bytes = part == 3 ? input : bytes_of(kNames)}};
         read(formats::write_stored_zip(files));
     }
     // As the lines of a save.

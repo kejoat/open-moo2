@@ -498,6 +498,20 @@ void settle(ModShelf& shelf, const RulesOfGame& rules) {
             }
         }
     }
+    // The same for a thing that two of them name.
+    std::map<std::string, std::vector<std::size_t>> named;
+    for (const std::size_t m : order.order) {
+        for (std::string& thing : wish[m]->named_things()) {
+            named[std::move(thing)].push_back(m);
+        }
+    }
+    for (const auto& [thing, who] : named) {
+        for (const std::size_t m : who) {
+            if (m != who.back()) {
+                shelf.contests.push_back({.place = thing, .loser = file_of[m], .winner = file_of[who.back()]});
+            }
+        }
+    }
     RuleChangeLines lines{rule_change_lines(rules.base(), changed.numbers)};
     if (const std::string fault = rules.new_game_fault(lines); !fault.empty()) {
         // Each number is allowed, but not all of them together (a sum of weights that is 0). The reader's words are
@@ -592,6 +606,19 @@ std::string sounds_text(const mods::Mod& mod, bool german) {
     return out.empty() ? out : std::format("{} {}.", german ? "Ersetzt" : "Replaces", out);
 }
 
+// "Gives 3 things of the game a name of its own."; empty = none.
+std::string names_text(const mods::Mod& mod, bool german) {
+    const std::size_t things = mod.named_things().size();
+    if (things == 0) {
+        return {};
+    }
+    if (things == 1) {
+        return german ? "Gibt einem Ding des Spiels einen eigenen Namen." : "Gives one thing of the game its own name.";
+    }
+    return german ? std::format("Gibt {} Dingen des Spiels einen eigenen Namen.", things)
+                  : std::format("Gives {} things of the game their own names.", things);
+}
+
 // The signs of what is in a mod (S104).
 std::string signs_of(const mods::Mod& mod, bool german) {
     std::string out;
@@ -602,7 +629,7 @@ std::string signs_of(const mods::Mod& mod, bool german) {
         }
     };
     sign(!mod.numbers.empty(), "Rules", "Regeln");
-    sign(mod.names > 0, "Names", "Namen");
+    sign(!mod.named_things().empty(), "Names", "Namen");
     sign(!mod.sounds.empty(), "Sounds", "Töne");
     sign(mod.pictures > 0, "Pictures", "Bilder");
     return out;
@@ -873,7 +900,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
-        } else if (mod.numbers.empty() && mod.sounds.empty()) {
+        } else if (mod.numbers.empty() && mod.sounds.empty() && names_text(mod, german).empty()) {
             line(own("Changes nothing in this version of OpenMOO2.", "Ändert in dieser Version von OpenMOO2 nichts."));
         } else if (!mod.numbers.empty()) {
             line(own("Changes ", "Ändert ") + numbers_text(mod, german) + ". " +
@@ -889,6 +916,13 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                             "Töne gelten, sobald dieses Fenster geschlossen ist.")
                       : own("But \"Own sounds\" is off on the page Sound of the options.",
                             "Aber \"Eigene Töne\" ist in den Optionen auf der Seite Audio aus.")));
+        }
+        if (const std::string names = names_text(mod, german);
+            !names.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
+            line(names + " " +
+                 own("Names take effect as soon as this window is closed, for now in the lists and in the colony only.",
+                     "Namen gelten, sobald dieses Fenster geschlossen ist, vorerst nur in den Listen und in der "
+                     "Kolonie."));
         }
         // Who wants the same number: the lower one has it.
         for (std::size_t k = 0; k < shelf.files.size(); ++k) {
@@ -937,6 +971,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         }
         if (!mod.sounds.empty()) {
             detail(sounds_text(mod, german));
+        }
+        if (const std::string names = names_text(mod, german); !names.empty()) {
+            detail(names);
         }
         // Three notes of both kinds together: the box is no higher than the screen.
         std::vector<std::string> notes;

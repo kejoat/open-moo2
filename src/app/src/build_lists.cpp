@@ -83,7 +83,7 @@ std::string printed(const Session& session, std::string_view name) {
 std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesListTexts& texts) {
     auto metal = ui::load_metal_art(*session.assets);
     auto e = session.assets->e_strings();
-    auto tech = session.assets->tech_names();
+    auto tech = session.assets->shown_tech_names();
     if (!metal || !e || !tech) {
         OPENMOO2_LOG_WARN("app", "build lists: {}", !metal ? metal.error() : !e ? e.error() : tech.error());
         return std::nullopt;

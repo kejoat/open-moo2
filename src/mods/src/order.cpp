@@ -378,6 +378,22 @@ ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<
     return out;
 }
 
+NameList own_names(const std::vector<std::shared_ptr<const Mod>>& wish, const std::vector<std::size_t>& order,
+                   std::string_view language) {
+    NameList out;
+    for (const std::size_t m : order) {
+        const Mod& mod = *wish[m];
+        for (const std::string_view l : {std::string_view{mod.head.default_language}, language}) {
+            if (const auto list = mod.names.find(l); list != mod.names.end()) {
+                for (const auto& [thing, name] : list->second) {
+                    out.insert_or_assign(thing, name);
+                }
+            }
+        }
+    }
+    return out;
+}
+
 Clash clash_of(std::string_view fault, const std::vector<std::shared_ptr<const Mod>>& wish,
                const std::vector<std::size_t>& order, const sim::RuleLimits& limits) {
     // In front stands the program's own file, which is not the one to look into.

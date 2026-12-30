@@ -50,6 +50,17 @@ std::uint8_t at(ui::Surface& s, std::int32_t x, std::int32_t y) {
 
 }  // namespace
 
+TEST_CASE("research box: a technology has the own name of a mod (#2490)", "[ui][research][names]") {
+    Box box("research-names");
+    box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}}, 80);
+    box.assets.set_own_names({{83 + 13, "Our Thing"}});
+    box.load();
+    CHECK(box.art->slots[0].title == "F29");
+    REQUIRE(box.art->slots[0].lines.size() == 2);
+    CHECK(box.art->slots[0].lines[0].text == "Our Thing");
+    CHECK(box.art->slots[0].lines[1].text == "A66");
+}
+
 TEST_CASE("research box: texts come from the data's tech names, messages and E strings", "[ui][research]") {
     Box box("research-art");
     box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}}, 80);

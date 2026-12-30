@@ -16,6 +16,7 @@ MAIN = {"format": "openmoo2-mod", "format_version": "1.0", "package": HEAD, "aft
         "not_with": [{"id": "example.old", "why": "why"}]}
 WORDS = {"title": "Seed", "summary": "Two numbers.", "why": "Both change the yards."}
 NUMBERS = {"set": {"council.interval": 20, "economy.building_cost.7": 45, "design.hull.2.0": 300}}
+NAMES = {"building:7": "Yard of Ours", "technology:40": "Größe", "weapons:3": "Rays"}
 
 
 def text(value: object) -> bytes:
@@ -54,6 +55,8 @@ def main() -> None:
         "folders": archive([("rules/", b""), *whole]),
         "other-kinds": archive([*whole, ("sounds/33.wav", b"RIFF"), ("pictures/buffer0/161.png", b"\x89PNG"),
                                 ("names/en.json", b"{}"), ("readme.txt", b"hello")]),
+        "with-names": archive([*whole, ("names/en.json", text(NAMES)), ("names/de.json", text(NAMES))]),
+        "bad-name": archive([*whole, ("names/en.json", text({"building:7": "Yard $\n", "house:1": "X"}))]),
         "scripts": archive([*whole, ("scripts/main.lua", b"return 1")]),
         "bad-way-out": archive([*whole, ("../../evil.json", b"x")]),
         "bad-drive": archive([*whole, ("c:/evil.json", b"x")]),
@@ -69,6 +72,7 @@ def main() -> None:
         "main": text(plain),
         "words": text(WORDS),
         "numbers": text(NUMBERS),
+        "names": text(NAMES),
         "lines": b"council.interval 0 0 20\ndesign.hull 2 0 300\neconomy.building_cost 0 7 45\n",
     }
     for name, data in seeds.items():
