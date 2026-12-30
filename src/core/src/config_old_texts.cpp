@@ -283,6 +283,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     // Until #2427: the pace between normal and fast.
     "# Fast animations in tactical battles, as the last battle left them.",
     "# Values: true or false. Default: false. Example: battle_fast = true",
+    // Until #2415: it did not say that the information screen changes with it.
+    "# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree. Your own\n"
+    "# keys: key_encyclopedia.",
 });
 
 }  // namespace
