@@ -31,7 +31,9 @@
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
+#include "openmoo2/ui/editor_check.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
+#include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -493,15 +495,20 @@ Made delete_list(const Log& /*log*/, bool /*classic*/) {
     return out;
 }
 
-// The campaign editor (its guide or its chart) with work that cannot be saved, after BACK or after PLAY.
+// The campaign editor (its guide, its chart, its list of mistakes or its texts) with work that cannot be saved, after
+// BACK or after PLAY.
 template <class Editor>
 Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
     auto desk = std::make_shared<ui::EditorDesk>();
     auto work = editor::Work::begin("en", std::filesystem::path{std::string(4000, 'x')}, 1, test::made_up_look());
     REQUIRE(work.has_value());
     desk->work = std::move(*work);
+    constexpr bool kList = std::is_same_v<Editor, ui::CheckScreen>, kTexts = std::is_same_v<Editor, ui::TextsScreen>;
     if constexpr (std::is_same_v<Editor, ui::ChartScreen>) {
         desk->place.page = ui::EditorPage::chart;
+    } else if constexpr (kList || kTexts) {  // nothing to type in at once: the title gets its words here
+        desk->place.page = kList ? ui::EditorPage::check : ui::EditorPage::texts;
+        REQUIRE(desk->work->type(editor::Work::Text::title, "title", "Mine").empty());
     }
     ui::EditorHost host;
     host.play = [log] {
@@ -516,8 +523,10 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
     host.new_seed = [] { return 1000U; };
     auto made = std::make_unique<Editor>(nullptr, nullptr, desk, Language::english, std::move(host));
     ticks(*made, 1);
-    for (const char c : std::string_view{"Mine"}) {
-        (void)made->handle(key_event(Key::character, c));
+    if constexpr (!kList && !kTexts) {
+        for (const char c : std::string_view{"Mine"}) {
+            (void)made->handle(key_event(Key::character, c));
+        }
     }
     Made out;
     for (const auto& spot : made->spots()) {
@@ -586,6 +595,10 @@ const std::vector<Window>& windows() {
                unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kBack)),
         WINDOW(ChartScreen, "once more plays", 1,
                unsaved_editor<ui::ChartScreen>(log, classic, ui::editor_spot::kPlay)),
+        WINDOW(CheckScreen, "once more plays", 1,
+               unsaved_editor<ui::CheckScreen>(log, classic, ui::editor_spot::kPlay)),
+        WINDOW(TextsScreen, "once more plays", 1,
+               unsaved_editor<ui::TextsScreen>(log, classic, ui::editor_spot::kPlay)),
     };
     return list;
 }
@@ -701,16 +714,26 @@ std::string clicked(const Window& window, bool classic, bool opened, render::Poi
     return play.outcome(opened);
 }
 
+// The spot of the campaign editor's page that the keys are at.
+int focus_of(const ui::Screen& page) {
+    if (const auto* guide = dynamic_cast<const ui::EditorScreen*>(&page)) {
+        return guide->focus();
+    }
+    if (const auto* list = dynamic_cast<const ui::CheckScreen*>(&page)) {
+        return list->focus();
+    }
+    if (const auto* texts = dynamic_cast<const ui::TextsScreen*>(&page)) {
+        return texts->focus();
+    }
+    return dynamic_cast<const ui::ChartScreen&>(page).focus();
+}
+
 // Takes the mark to a place, or the editor's focus to a spot.
 void go_to(Play& play, std::size_t place) {
     constexpr std::array<Key, 4> kWays{Key::tab, Key::right, Key::down, Key::left};
     const auto there = [&] {
         if (!play.made.spots.empty()) {
-            const int spot = play.made.spots.at(place);
-            if (const auto* guide = dynamic_cast<const ui::EditorScreen*>(play.screen)) {
-                return guide->focus() == spot;
-            }
-            return dynamic_cast<const ui::ChartScreen&>(*play.screen).focus() == spot;
+            return focus_of(*play.screen) == play.made.spots.at(place);
         }
         return play.stack.marked_place().has_value() && play.screen->marked() == place;
     };
