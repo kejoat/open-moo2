@@ -426,7 +426,37 @@ TEST_CASE("ship window: in the Remake the four gaps beside the three dark fields
         view.battle = battle;
         CHECK(gaps(view, false) == std::vector<std::int32_t>{10, 10, 16, 17});  // the original's
         CHECK(gaps(view, true) == std::vector<std::int32_t>{10, 10, 10, 10});
+        // The guardian and the monsters have no third field, in both modes.
+        for (const auto who : {sim::SpecialOwner::guardian, sim::SpecialOwner::monster_1}) {
+            view.record.w8(0, sim::sf::owner, view.layout.code(who));
+            CHECK(gaps(view, false) == std::vector<std::int32_t>{10, 10, 106});
+            CHECK(gaps(view, true) == std::vector<std::int32_t>{10, 10, 106});
+        }
     }
+}
+
+TEST_CASE("ship window: in the Remake the field behind an officer has the rows of the portrait (#2593)",
+          "[ui][ship-window][classic]") {
+    // The first and last row where the field's left edge differs from the gap beside it. The first row of the lower
+    // field is black in both, so it counts from the second.
+    const auto rows = [](int officer, bool battle) {
+        auto view = ship("Old");
+        view.battle = battle;
+        view.officer_portrait = officer;
+        ui::Surface surface;
+        ui::draw_ship_window(surface, *art_with(5), view, std::nullopt, false, {}, true);
+        std::pair<std::int32_t, std::int32_t> out{640, -1};
+        for (std::int32_t y = 20; y < 116; ++y) {
+            if (surface.pixels().at({159 + 230, 46 + y}) != surface.pixels().at({159 + 229, 46 + y})) {
+                out = {std::min(out.first, y), std::max(out.second, y)};
+            }
+        }
+        return out;
+    };
+    CHECK(rows(-1, false) == std::pair{27, 105});
+    CHECK(rows(-1, true) == std::pair{27, 105});
+    CHECK(rows(3, false) == std::pair{22, 109});
+    CHECK(rows(3, true) == std::pair{25, 112});
 }
 
 TEST_CASE("ship window: in the Remake the officer or emblem stands in the middle of the wider field (#2593)",

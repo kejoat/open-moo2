@@ -47,6 +47,8 @@ constexpr std::int32_t kBoxWidth = 326;
 constexpr std::int32_t kPictureTop = 26, kPictureBottom = 105;
 constexpr std::int32_t kShipLeft = 10, kShipRight = 95;
 constexpr std::int32_t kSignLeft = 236, kSignRight = 308;
+// The officer's portrait is higher than the field, over the map and in a battle; it hides the original's field.
+constexpr std::int32_t kOfficerTop = 22, kOfficerTopInBattle = 25, kOfficerHeight = 88;
 constexpr std::int32_t kEvenSignLeft = kBoxWidth - 1 - kShipRight, kEvenSignRight = kBoxWidth - 1 - kShipLeft;
 constexpr std::size_t kTypedMax = 14;  // one character less than the ship record holds
 constexpr int kNoMarines = 0xFF;
@@ -621,8 +623,14 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     }
     c.window(kShipLeft, kPictureTop, kShipRight, kPictureBottom);
     if (!view.layout.special(owner)) {
-        c.window(centred_name ? kEvenSignLeft : kSignLeft, kPictureTop, centred_name ? kEvenSignRight : kSignRight,
-                 kPictureBottom);
+        if (!centred_name) {
+            c.window(kSignLeft, kPictureTop, kSignRight, kPictureBottom);
+        } else if (view.officer_portrait < 0) {
+            c.window(kEvenSignLeft, kPictureTop, kEvenSignRight, kPictureBottom);
+        } else {  // seen on both sides of the portrait, so it gets the portrait's rows
+            const std::int32_t top = view.battle ? kOfficerTopInBattle : kOfficerTop;
+            c.window(kEvenSignLeft, top, kEvenSignRight, top + kOfficerHeight - 1);
+        }
     }
     // The ship: as drawn in battle, or with the outlines of its shield.
     constexpr render::Point kShipAt{kX + 10, kY + 24};
@@ -640,9 +648,9 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         if (view.officer_portrait < 0) {
             surface.draw(remapped_sprite(*art.portrait, remap), {column(246), kY + 39});
         } else if (view.battle) {
-            surface.draw(grey_picture(*art.portrait, surface.palette()), {column(235), kY + 25});
+            surface.draw(grey_picture(*art.portrait, surface.palette()), {column(235), kY + kOfficerTopInBattle});
         } else {
-            surface.draw(*art.portrait, {column(236), kY + 22});
+            surface.draw(*art.portrait, {column(236), kY + kOfficerTop});
         }
     }
     draw_bonuses(c, art, r, view.layout, centred_name);
