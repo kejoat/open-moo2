@@ -90,10 +90,13 @@
 //     in the sixth design slot, and only that.
 //  17 2026-12-29, with German, French and Spanish data: new colony ships and outpost ships have the names the original
 //     gives them (#2423). With English and Italian data every turn is as before.
+//  18 2026-12-30, under a switch which older recordings may hold (opt.colony.repeat_settlement_base): while a finished
+//     settlement base waits for a free colony record, the next one in the list waits with its production, and a repeat
+//     goes on behind it (#2474). Computer empires build as before.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 17;
+inline constexpr std::uint32_t kTurnCalculation = 18;
 
 }  // namespace openmoo2::sim
