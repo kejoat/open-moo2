@@ -5811,7 +5811,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         LastErrands& operator=(LastErrands&&) = delete;
         ~LastErrands() {
             if (!wait_for_errands(std::chrono::seconds(1))) {
-                crash::let_report_end(std::chrono::minutes(1));  // it may stand still because it has crashed (#2537)
+                crash::let_report_end(std::chrono::minutes(5));  // it may stand still because it has crashed (#2537)
             }
         }
     };
