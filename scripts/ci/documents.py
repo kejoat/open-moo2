@@ -18,14 +18,14 @@ LIST = Path(__file__).with_name("tested_documents.txt")
 
 
 def tested(text: str | None = None) -> list[str]:
-    """The paths of the list; a folder ends with a slash."""
+    """The lines of the list: a folder ends with a slash, a file that is taken out of its folder begins with !."""
     lines = (LIST.read_text(encoding="utf-8") if text is None else text).splitlines()
     return [x.strip() for x in lines if x.strip() and not x.startswith("#")]
 
 
 def is_document(name: str, read_by_tests: list[str], website: bool = False) -> bool:
     """A file that needs no build and no test of the game."""
-    if any(name.startswith(x) if x.endswith("/") else name == x for x in read_by_tests):
+    if "!" + name not in read_by_tests and any(name.startswith(x) if x.endswith("/") else name == x for x in read_by_tests):
         return False
     return name.endswith(".md") or name.startswith("docs/") or website and name.startswith("website/")
 

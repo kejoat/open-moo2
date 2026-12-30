@@ -164,6 +164,21 @@ def on_the_list(path: str, entries: list[str]) -> list[str]:
     return [x for x in entries if (path + "/").startswith(x) or path == x]
 
 
+def readers_of(name: str, found: dict[str, list[str]]) -> list[str]:
+    """The files of the tests that may read this document: they name it, or a folder above it. Of the latter only those are let go
+    that ask every file for its kind and never name this kind."""
+    out = set()
+    for path, files in found.items():
+        if path == name:
+            out.update(files)
+        elif name.startswith(path.rstrip("?/") + "/"):
+            for f in files:
+                code = without_comments((ROOT / f).read_text(encoding="utf-8", errors="replace"))
+                if "extension()" not in code or Path(name).suffix in code:
+                    out.add(f)
+    return sorted(out)
+
+
 class List(unittest.TestCase):
     def test_every_document_that_a_test_reads_is_on_the_list(self):
         entries, found = documents.tested(), read_by_the_tests()
@@ -174,9 +189,27 @@ class List(unittest.TestCase):
 
     def test_nothing_old_is_on_the_list(self):
         used = {x for path in read_by_the_tests() for x in on_the_list(path, documents.tested())}
-        self.assertEqual([], [x for x in documents.tested() if x not in used], "no test names these any more: take them out of the list and of ci.yml")
-        for x in documents.tested():
+        entries = [x for x in documents.tested() if not x.startswith("!")]
+        self.assertEqual([], [x for x in entries if x not in used], "no test names these any more: take them out of the list and of ci.yml")
+        for x in entries:
             self.assertTrue((ROOT / x).is_dir() if x.endswith("/") else (ROOT / x).is_file(), x)
+
+    def test_no_test_reads_a_file_that_is_taken_out(self):
+        for name in (x[1:] for x in documents.tested() if x.startswith("!")):
+            with self.subTest(name):
+                self.assertTrue((ROOT / name).is_file(), "it is gone: take the line out of the list and of ci.yml")
+                self.assertTrue(on_the_list(name, documents.tested()), "it lies in no folder of the list, so the line says nothing")
+                self.assertEqual([], readers_of(name, read_by_the_tests()), "a test of the game may read it: take its line with ! out of the list and of ci.yml")
+
+    def test_who_may_read_a_file(self):
+        """A test that names the file, or one that reads a folder above it and does not leave this kind of file out."""
+        with tempfile.TemporaryDirectory() as d:
+            name = str(Path(d) / "a_test.cpp")
+            for code, path, want in (('if (e.extension() == ".md")', "docs/tools", []), ('if (e.extension() == ".json")', "docs/tools", [name]),
+                                     ('open(folder() / "balance.json")', "docs/tools", [name]), ("read_all(folder());", "docs/tools", [name]), ("", "docs/tools/balance.json", [name]), ('".json"', "docs/modding", [])):
+                with self.subTest(code, path=path):
+                    Path(name).write_text(code, encoding="utf-8")
+                    self.assertEqual(want, readers_of("docs/tools/balance.json", {path: [name]}))
 
     def test_ci_starts_for_the_same_files(self):
         """ci.yml cannot read a file for its paths; so they are written there again and compared here, for every file we have."""
@@ -184,8 +217,7 @@ class List(unittest.TestCase):
         lines = [x for x in text.partition("    paths:\n")[2].partition("  workflow_dispatch:")[0].splitlines() if not x.strip().startswith("#")]
         self.assertEqual([], [x for x in lines if not re.fullmatch(r'      - "[^"]+"', x)], "write every path as '      - \"path\"' without a remark behind it")
         patterns = [x[9:-1] for x in lines]
-        self.assertEqual("**", patterns[0])
-        self.assertEqual([x + "**" if x.endswith("/") else x for x in documents.tested()], [x for x in patterns[1:] if not x.startswith("!")])
+        self.assertEqual(["**", "!**/*.md", "!docs/**", "!website/**", "!.github/FUNDING.yml", *(x + "**" if x.endswith("/") else x for x in documents.tested())], patterns)
 
         def starts(name):
             answer = False
@@ -281,6 +313,12 @@ class Documents(unittest.TestCase):
                 self.git("checkout", "-q", "--detach", self.base)
                 new = self.commit(files)
                 self.assertEqual((want, site), (self.ask(self.base, new), self.ask(self.base, new, "--website")))
+
+    def test_a_file_that_is_taken_out_of_its_folder(self):
+        new = self.commit({"docs/tools/balance.json": "{}\n"})
+        self.assertEqual((0, []), self.ask(self.base, new))
+        more = self.commit({"docs/tools/balance.json": "[]\n", "docs/tools/balance.json5": "x\n", "docs/tools/balance.md": "x\n"})
+        self.assertEqual((1, ["docs/tools/balance.json5", "docs/tools/balance.md"]), self.ask(new, more))
 
     def test_a_source_that_moves_into_the_documents(self):
         new = self.commit({"docs/a.cpp": "b\n" * 30}, remove=["src/a.cpp"])
