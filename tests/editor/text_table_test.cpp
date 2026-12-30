@@ -23,6 +23,7 @@
 #include "../test_tmp.hpp"
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/named_texts.hpp"
@@ -116,6 +117,27 @@ void write_file(const fs::path& file, std::string_view text) {
 std::string read_file(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
+}
+
+// What lies beside a file.
+std::vector<std::string> beside(const fs::path& file) {
+    std::vector<std::string> out;
+    for (const auto& entry : fs::directory_iterator(file.parent_path())) {
+        if (entry.path() != file) {
+            out.push_back(read_file(entry.path()));
+        }
+    }
+    return out;
+}
+// The work on this document, as somebody opens it who has written its files by hand.
+std::unique_ptr<Work> opened(const Bench& b, const Document& document) {
+    const fs::path folder = work_folder(b.root) / "hand";
+    for (const auto& [name, text] : document.files().files) {
+        write_file(folder / name, text);
+    }
+    auto work = Work::open(folder, b.root, test::made_up_look());
+    REQUIRE(work.has_value());
+    return std::move(*work);
 }
 
 // What a table has to bear: everything that is a sign of the file itself, of a formula, or gets lost easily.
@@ -461,6 +483,170 @@ TEST_CASE("text table: written beside the campaigns, changed outside and taken a
     REQUIRE(b.work->type_translation("t", all.rows[0].key, "de", "Neu").empty());
     REQUIRE(b.work->write_table("de", true).has_value());
     CHECK(std::distance(fs::directory_iterator(file->parent_path()), fs::directory_iterator()) == 2);
+}
+
+TEST_CASE("text table review: what was not taken, or is taken back, is kept when the table is written again",
+          "[editor][texts][files][review]") {
+    for (const bool undone : {false, true}) {
+        INFO("undone " << undone);
+        Bench b;
+        fs::remove_all(tables_folder(b.root));  // what the round before has left there
+        b.german();
+        const TextTable all = b.table();
+        const auto file = b.work->write_table("de", false);
+        REQUIRE(file.has_value());
+        const std::string text = std::format("key,de\r\n{},Eins\r\n{},\"{}\"\r\n", all.rows[0].key, all.rows[1].key,
+                                             std::string(campaign::kMaxTextLength + 1, 'a'));
+        write_file(*file, text);
+        const auto taken = b.work->take_table("t");
+        REQUIRE(taken.has_value());
+        CHECK(taken->texts == 1);
+        CHECK(taken->left == 1);
+        if (undone) {
+            REQUIRE(b.work->undo());
+        }
+        REQUIRE(b.work->write_table("de", false).has_value());
+        CHECK(beside(*file) == std::vector<std::string>{text});
+    }
+}
+
+TEST_CASE("text table review: a separator in a text without quotation marks cuts nothing off",
+          "[editor][texts][hostile][review]") {
+    Bench b;
+    b.add(StationKind::scene, "map");
+    b.german();
+    const TextTable all = b.table();
+    REQUIRE(all.rows.size() >= 4);
+    std::string file = "key;where;en;de\r\n";
+    file += all.rows[0].key + ";x;Hello;Halt; warte\r\n";      // 2: the translation
+    file += all.rows[1].key + ";x;Stop; wait;\r\n";            // 3: the original, and nobody has translated it
+    file += all.rows[2].key + ";x;Hello;\"Halt; warte\"\r\n";  // 4
+    file += all.rows[3].key + ";x;Hello;Gut\r\n";              // 5
+    const auto taken = read_table_file(b.work->document(), file);
+    REQUIRE(taken.has_value());
+    CHECK(taken->texts == 2);
+    REQUIRE(taken->left_out.size() == 2);
+    CHECK(taken->left_out[0].line == 2);
+    CHECK(taken->left_out[1].line == 3);
+    CHECK(taken->left_out[0].why.en.find("more columns") != std::string::npos);
+    CHECK(taken->left_out[0].why.de.find("mehr Spalten") != std::string::npos);
+    Document document = b.work->document();
+    REQUIRE(document.change("take", taken->commands).has_value());
+    CHECK(words_in(document, "de") ==
+          std::map<std::string, std::string>{{all.rows[2].key, "Halt; warte"}, {all.rows[3].key, "Gut"}});
+}
+
+TEST_CASE("text table review: how many translations went for others is counted", "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    const TextTable all = b.table();
+    REQUIRE(b.work->type_translation("t", all.rows[0].key, "de", "Neu").empty());
+    REQUIRE(b.work->type_translation("t", all.rows[1].key, "de", "Gleich").empty());
+    b.work->finish_typing();
+    const auto taken = read_table_file(
+        b.work->document(),
+        std::format("key,de\r\n{},Alt\r\n{},Gleich\r\n{},Dazu\r\n", all.rows[0].key, all.rows[1].key, all.rows[2].key));
+    REQUIRE(taken.has_value());
+    CHECK(taken->texts == 2);
+    CHECK(taken->same == 1);
+    CHECK(taken->replaced == 1);
+}
+
+TEST_CASE("text table review: blanks at the ends of a star's name are none of it in another language either",
+          "[editor][texts][review]") {
+    Bench b;
+    Plan plan = b.work->plan();
+    plan.tasks.push_back(*new_task(Card::settle, plan, b.work->galaxy(), false));
+    plan.tasks.back().name = "Lantern";
+    REQUIRE(b.work->change("s", plan).empty());
+    b.german();
+    const TextTable all = b.table();
+    const auto star = std::ranges::find_if(all.rows, [](const TextRow& r) { return limit_of(r).star; });
+    const auto page = std::ranges::find_if(all.rows, [](const TextRow& r) { return limit_of(r).lines; });
+    REQUIRE((star != all.rows.end() && page != all.rows.end()));
+    CHECK(names_a_star(b.work->document(), star->key));
+    CHECK_FALSE(names_a_star(b.work->document(), page->key));
+    const auto stops = [&] {
+        return std::ranges::any_of(b.work->points(), [](const Point& p) { return p.kind == Advice::Kind::stop; });
+    };
+    REQUIRE_FALSE(stops());
+    // Typed: as long as it is typed a blank may still get a letter behind it.
+    REQUIRE(b.work->type_translation("a name", star->key, "de", "Tor ").empty());
+    REQUIRE(b.work->type_translation("a name", page->key, "de", "Mit Blank ").empty());
+    REQUIRE(b.work->type_translation("a name", star->key, "de", "Tor ").empty());
+    b.work->finish_typing();
+    const auto words = words_in(b.work->document(), "de");
+    CHECK(words.at(star->key) == "Tor");
+    CHECK(words.at(page->key) == "Mit Blank ");
+    CHECK_FALSE(stops());
+    // Out of a table: the blanks go, the name is taken.
+    const auto taken = read_table_file(b.work->document(), "key,de\r\n" + star->key + ", Laterne \r\n");
+    REQUIRE(taken.has_value());
+    CHECK(taken->left == 0);
+    Document document = b.work->document();
+    REQUIRE(document.change("take", taken->commands).has_value());
+    CHECK(words_in(document, "de").at(star->key) == "Laterne");
+}
+
+TEST_CASE("text table review: what only a script may show stands there, too, and can be written",
+          "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    const std::size_t count = b.table().rows.size();
+    Document document = b.work->document();
+    REQUIRE(document
+                .change("texts", {set_value({std::string{"text/en.json"}, std::string{"z.one"}}, text_value("One")),
+                                  set_value({std::string{"text/en.json"}, std::string{"a.two"}}, text_value("Two")),
+                                  set_value({std::string{"text/de.json"}, std::string{"a.two"}}, text_value("Zwei"))})
+                .has_value());
+    CHECK(table_of(document).rows.size() == count);  // without a script nobody shows them
+    REQUIRE(document.change("script", {set_value({std::string{campaign::kScriptFile}}, text_value("local none = 1\n"))})
+                .has_value());
+    const auto work = opened(b, document);
+    TextTable all = work->text_table();
+    REQUIRE(all.rows.size() == count + 2);
+    CHECK(all.missing() == count + 1);
+    CHECK(all.rows[count].key == "z.one");  // as they stand in the file
+    CHECK(all.rows[count].where.en == "script");
+    CHECK(all.rows[count].where.de == "Skript");
+    CHECK_FALSE(all.rows[count].there);
+    CHECK(all.rows[count + 1].other == "Zwei");
+    CHECK(table_file(all, ',', false).find("\"z.one\",\"Campaign: script\",\"One\",\"\"") != std::string::npos);
+    // Both languages can be typed; letter by letter to nothing, and what it said comes back.
+    REQUIRE(work->type_translation("t", "z.one", "de", "Eins").empty());
+    for (const char* words : {"On", "O", ""}) {
+        all = work->text_table();
+        REQUIRE(work->type_row("t", all.rows[count], words).empty());
+        CHECK(work->text_table().rows[count].words == words);
+    }
+    work->finish_typing();
+    CHECK(words_in(work->document(), "en").at("z.one") == "One");
+    CHECK(words_in(work->document(), "de").at("z.one") == "Eins");
+    REQUIRE(work->type_row("t", work->text_table().rows[count], "Another").empty());
+    work->finish_typing();
+    CHECK(words_in(work->document(), "en").at("z.one") == "Another");
+}
+
+TEST_CASE("text table review: a text without a translation asks the reader once, a mistake with a line twice",
+          "[editor][texts][review]") {
+    Bench b;
+    b.german();
+    Document document = b.work->document();
+    std::size_t before = times_judged();
+    std::vector<Finding> found = document.check();
+    CHECK(times_judged() - before == 1);
+    CHECK(found.size() == b.table().rows.size());
+    for (const Finding& f : found) {
+        CHECK(f.at == Path{std::string{"text/de.json"}});
+    }
+    const Path size{std::string{"campaign.json"}, std::string{"nodes"}, std::size_t{0}, std::string{"galaxy"},
+                    std::string{"size"}};
+    REQUIRE(document.find(size) != nullptr);
+    REQUIRE(document.change("size", {set_value(size, number_value(900))}).has_value());
+    before = times_judged();
+    found = document.check();
+    CHECK(times_judged() - before == 2);
+    CHECK(std::ranges::any_of(found, [&](const Finding& f) { return f.at == size; }));
 }
 
 TEST_CASE("text table: a file that cannot be taken changes nothing and says why", "[editor][texts][files]") {

@@ -6,6 +6,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -85,9 +86,21 @@ TEST_CASE("editor, all texts: every word has room (needs MOO2_LBX_DIR)", "[ui][e
                             const auto at = std::ranges::find(spots, id, &TextsScreen::Spot::id);
                             REQUIRE(at != spots.end());
                             const render::Point middle{at->rect.x + at->rect.w / 2, at->rect.y + at->rect.h / 2};
+                            // The table has two translations that are others by then, and a line nobody knows.
+                            const std::string other = german ? "en" : "de";
+                            const std::string words = id == texts_spot::kWrite ? "A" : "B";
+                            for (std::size_t n = 0; n < 2; ++n) {
+                                REQUIRE(desk->work->type_translation("t", screen.table().rows[n].key, other, words)
+                                            .empty());
+                            }
+                            if (id == texts_spot::kTake) {
+                                std::ofstream(desk->work->table_path(), std::ios::binary | std::ios::app)
+                                    << (german ? "nobody;x;y;z\r\n" : "nobody,x,y,z\r\n");
+                            }
                             (void)screen.handle({.type = InputEvent::Type::mouse_down, .pos = middle});
                             (void)screen.handle({.type = InputEvent::Type::mouse_up, .pos = middle});
                             if (id == texts_spot::kTake) {  // the path of a written table is cut where it is long
+                                CHECK(screen.status().find(german ? "2 davon" : "2 of them") != std::string::npos);
                                 screen.draw(surface);
                             }
                         }

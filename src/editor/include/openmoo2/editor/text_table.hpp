@@ -21,7 +21,7 @@ namespace openmoo2::editor {
 
 struct TextRow {
     std::string key{};      // its name in the files of the languages
-    Path named{};           // where campaign.json names it
+    Path named{};           // where campaign.json names it; empty = nowhere, only a script may show it
     std::string station{};  // "" = of the campaign or of a scene
     std::string title{};    // of that station, else its id
     Words where{};          // "page 2", "answer 1", "goal" ...
@@ -31,7 +31,8 @@ struct TextRow {
 };
 struct TextTable {
     std::string main{}, other{};  // languages; `other` "" = there is only one
-    std::vector<TextRow> rows{};  // the campaign's own first, then the stations in the order of the way
+    // The campaign's own first, then the stations in the order of the way, and at the end what only a script may show.
+    std::vector<TextRow> rows{};
     [[nodiscard]] std::size_t missing() const noexcept;
 };
 // `other`: a language of the campaign, "" or one it does not have = its second one.
@@ -51,6 +52,7 @@ struct TextLimit {
     bool star = false;  // the name of a star: only the letters of the game's fonts
 };
 [[nodiscard]] TextLimit limit_of(const TextRow& row) noexcept;
+[[nodiscard]] bool names_a_star(const Document& document, std::string_view key);
 
 // What gives the text these words in a language other than the main one; without words it has no version there. A new
 // one stands where the main language has it, so the two files can be read side by side.
@@ -70,6 +72,7 @@ struct TableTaken {
     std::size_t texts = 0;            // so many get other words
     std::size_t same = 0;             // so many have them already
     std::size_t older = 0;            // of the first: their words in the main language are others by now
+    std::size_t replaced = 0;         // of the first: they had another translation, which may be a newer one
     struct LeftOut {
         std::uint32_t line = 0;  // in the file
         Words why{};

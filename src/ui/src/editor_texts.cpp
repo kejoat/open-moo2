@@ -287,6 +287,18 @@ void TextsScreen::store(const Typed& t) {
                : desk.type_translation(say({"a translation", "eine Übersetzung"}), now.key, table().other, t.text);
     if (!fault.empty()) {
         tell(said(fault));
+        return;
+    }
+    // A text that several parts share gets a name of its own with the first letter. The part that keeps the old one has
+    // a line of its own from now on, perhaps above this one: the typing goes on in the same text.
+    const auto& rows = table().rows;
+    const auto same = std::ranges::find_if(rows, [&](const editor::TextRow& other) {
+        return other.named == now.named && (!now.named.empty() || other.key == now.key);
+    });
+    const auto at = static_cast<std::size_t>(same - rows.begin());
+    if (t.main && same != rows.end() && at != chosen()) {
+        place_->texts.row = at;
+        show_row();
     }
 }
 
@@ -566,25 +578,39 @@ Transition TextsScreen::take_table() {
         return Transition::stay();
     }
     std::string words = taken->texts == 1
-                            ? say({"1 text taken.", "1 Text übernommen."})
-                            : std::format("{} {}", taken->texts, say({"texts taken.", "Texte übernommen."}));
-    if (taken->older > 0) {  // the translator had another original before him
-        words += std::format(
-            " {} {}", say({"The original has changed since for", "Seither anders ist das Original bei"}), taken->older);
-        words += ".";
+                            ? say({"1 text taken", "1 Text übernommen"})
+                            : std::format("{} {}", taken->texts, say({"texts taken", "Texte übernommen"}));
+    if (taken->replaced > 0) {  // perhaps the author has corrected them since the table was written
+        words +=
+            taken->texts == 1
+                ? say({", in the place of another translation", ", anstelle einer anderen Übersetzung"})
+                : std::format(
+                      ", {} {}", taken->replaced,
+                      say({"of them in the place of another translation", "davon anstelle einer anderen Übersetzung"}));
     }
+    words += ".";
     if (taken->left > 0) {
         words += std::format(" {} {}", taken->left, say({"not taken.", "nicht übernommen."}));
     }
     tell(words, 3);
     keep_in_sight();
     show_row();
-    if (taken->left == 0) {
+    if (taken->left == 0 && taken->replaced == 0 && taken->older == 0) {
         return Transition::stay();
     }
     // Which lines, and why: more than the line at the bottom can say.
-    std::string why;
-    constexpr std::size_t kMostTold = 8;
+    std::string why = words + "\n";
+    if (taken->replaced > 0) {
+        why +=
+            say({"Undo brings back the translations of before.", "Rückgängig holt die vorigen Übersetzungen zurück."}) +
+            "\n";
+    }
+    if (taken->older > 0) {  // the translator had another original in front of them
+        why +=
+            std::format("{} {}.\n", say({"The original has changed since for", "Seither anders ist das Original bei"}),
+                        taken->older);
+    }
+    constexpr std::size_t kMostTold = 6;
     for (std::size_t i = 0; i < std::min(taken->left_out.size(), kMostTold); ++i) {
         const auto& left = taken->left_out[i];
         why += std::format("{} {}: {}\n", say({"Line", "Zeile"}), left.line, openmoo2::shortened(said(left.why), 90));
@@ -593,8 +619,8 @@ Transition TextsScreen::take_table() {
         why += std::format("{} {}", say({"and more:", "und weitere:"}), taken->left - kMostTold);
     }
     if (art_ && art_->metal && art_->metal->help) {
-        return Transition::push(
-            std::make_unique<HelpBoxScreen>(art_->metal->help, say({"Not taken", "Nicht übernommen"}), std::move(why)));
+        return Transition::push(std::make_unique<HelpBoxScreen>(
+            art_->metal->help, say({"The table is read", "Die Tabelle ist eingelesen"}), std::move(why)));
     }
     return Transition::stay();
 }
