@@ -335,6 +335,7 @@ struct SnapPointer {
     render::Point at{};
     int percent = 100;     // its size (#2425)
     std::int32_t hot = 0;  // the point that clicks
+    bool clock = false;    // its thin hands stay in a small picture (#2602)
 };
 
 // Writes an RGB picture as PNG (--snapshot); false when the file cannot be written.
@@ -375,7 +376,8 @@ std::optional<SnapPointer> pointer_for_snapshot(const Options& options, const ui
         return std::nullopt;
     }
     const int number = clock.shown() ? clock.number() : stack.pointer_cursor(*mouse);
-    return SnapPointer{number, pointer_place(options, *mouse), percent, stack.pointer_hot(number)};
+    return SnapPointer{number, pointer_place(options, *mouse), percent, stack.pointer_hot(number),
+                       PointerClock::is_clock(number, stack.has("tactical"))};
 }
 
 // The player's own mouse pointers (#2426): the folder is looked at when they are first asked for after a choice.
@@ -473,7 +475,7 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
     if (pointer && surface.pointer_images() != nullptr) {
         with_pointer = surface.pixels();
         ui::draw_pointer(with_pointer, *surface.pointer_images(), pointer->number, pointer->at, pointer->percent,
-                         pointer->hot);
+                         pointer->hot, pointer->clock);
     }
     const render::Framebuffer8& fb = with_pointer.width() > 0 ? with_pointer : surface.pixels();
     std::vector<std::uint8_t> rgb;
@@ -7064,8 +7066,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         place_screen(surface.pixels(), canvas, bar_index);
         if (with_pointer && mouse) {
             const int number = pointer_number();
-            ui::draw_pointer(canvas, *surface.pointer_images(), number, pointer_place(options, *mouse),
-                             comfort.pointer_size, pointer_dot(number));
+            ui::draw_pointer(
+                canvas, *surface.pointer_images(), number, pointer_place(options, *mouse), comfort.pointer_size,
+                pointer_dot(number),
+                PointerClock::is_clock(number, laid_clock != 0 ? look_drawn.battle : stack.has("tactical")));
         }
     };
     const render::Rgba32Image* laid_whole = nullptr;

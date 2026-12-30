@@ -8,6 +8,7 @@
 #include <chrono>
 #include <exception>
 #include <format>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -76,6 +77,23 @@ std::string mark_of(const fs::path& file, const std::string& inside) {
     return std::format("{}|{}|{}|{}", path_to_text(file), inside, size, time);
 }
 
+// The sounds that were refused in this run, with the state of the file then (found_wrong).
+struct Wrong {
+    std::string mark{};
+    formats::SoundProblem why{};
+};
+std::map<std::pair<std::string, std::string>, Wrong>& wrong_sounds() {
+    static std::map<std::pair<std::string, std::string>, Wrong> all;
+    return all;
+}
+void keep_wrong(const fs::path& file, const std::string& name, const formats::SoundProblem& why) {
+    auto& all = wrong_sounds();
+    const std::pair key{path_to_text(file), name};
+    if (why.fault != SoundFault::unreadable && (all.size() < kMostTold || all.contains(key))) {
+        all[key] = {.mark = mark_of(file, name), .why = why};
+    }
+}
+
 using Opened = audio::OwnSounds::Opened;
 
 // Opens a file of a mod or of the player; everything about it is checked again, for it may have changed. `settled`: it
@@ -96,6 +114,9 @@ Opened open_sound(const package::PackedPlace& place, const std::string& name, bo
         if (!sound) {
             const bool held = sound.error().fault == SoundFault::unreadable || !settled;
             refuse(place.file, name, held ? SoundFault::unreadable : sound.error().fault, sound.error().en);
+            if (!held) {
+                keep_wrong(place.file, name, sound.error());
+            }
             return {.held = held};
         }
         return {.sound = std::move(*sound), .state = std::move(state)};
@@ -156,6 +177,9 @@ void add(audio::OwnSounds& out, const formats::SoundPlace& what, formats::SoundK
     entry.is_damaged = [where, name, mark](const formats::SoundProblem& why) {
         const bool same = mark_of(where.file, name) == mark;
         refuse(where.file, name, same ? why.fault : SoundFault::unreadable, why.en);
+        if (same) {
+            keep_wrong(where.file, name, why);
+        }
     };
     if (packed && what.music) {
         entry.is_ready = [mark, unpacked, size = where.size](const std::shared_ptr<const audio::OwnSound>& sound) {
@@ -290,6 +314,14 @@ FoundSounds find_own_sounds(const Options& options, const Session& session, std:
 
 std::optional<RefusedSound> take_refused_sound() {
     return std::exchange(refused_sound(), std::nullopt);
+}
+
+std::optional<formats::SoundProblem> found_wrong(const fs::path& file, const std::string& name) {
+    const auto at = wrong_sounds().find({path_to_text(file), name});
+    if (at == wrong_sounds().end() || at->second.mark != mark_of(file, name)) {
+        return std::nullopt;
+    }
+    return at->second.why;
 }
 
 }  // namespace openmoo2::app

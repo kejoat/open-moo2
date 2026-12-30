@@ -672,3 +672,43 @@ TEST_CASE("research box: a button let go while the list closes is not held any m
     send(Type::mouse_move, {ui::kResearchCancelRect.x + 5, ui::kResearchCancelRect.y + 5});
     CHECK_FALSE(screen.state().cancel_pressed);
 }
+
+TEST_CASE("research box: Classic's keys wait while the picked line blinks (#2603)", "[ui][research][classic][clicks]") {
+    Box box("research-kept-key");
+    box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}});
+    box.load();
+    // The map: it writes down its keys.
+    struct Map final : ui::Screen {
+        explicit Map(std::string& to) : keys(&to) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return "map"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            if (e.type == ui::InputEvent::Type::key_down) {
+                *keys += e.character;
+            }
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+        std::string* keys;
+    };
+    std::string keys;
+    ui::ScreenStack stack;
+    stack.set_original_keys([] { return true; });
+    stack.push(std::make_unique<Map>(keys));
+    auto made = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
+    made->set_pick_handler([](std::uint8_t, std::uint16_t) { return ui::Transition::pop(); });
+    stack.push(std::move(made));
+    constexpr render::Point kLine{200, 60};
+    test::mouse_part(stack, test::MouseType::mouse_down, kLine);
+    test::type_letters(stack, "p");
+    test::mouse_part(stack, test::MouseType::mouse_up, kLine);
+    for (int n = 0; n < 20; ++n) {
+        stack.tick();
+    }
+    CHECK(stack.size() == 2);  // the line blinks
+    CHECK(keys.empty());
+    for (int n = 0; n < 40; ++n) {
+        stack.tick();
+    }
+    CHECK(stack.size() == 1);
+    CHECK(keys == "p");
+}

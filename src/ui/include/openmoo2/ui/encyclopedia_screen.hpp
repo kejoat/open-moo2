@@ -57,8 +57,8 @@ inline constexpr std::int32_t kBookLine = 13;  // a line of a page
 
 // The lines of a value behind its label: the first one has `first` pixels, the ones below `rest`. A word goes on in the
 // next line at a mark of the data (code 8) or behind a hyphen of its own; one without such a place starts a line of its
-// own, and only what no line can hold is divided after a letter. A divided word always has a hyphen (#889). `width`
-// measures a text in pixels.
+// own, and only what no line can hold is divided at a joint or a syllable (#2601), at last after a letter. A divided
+// word always has a hyphen (#889). `width` measures a text in pixels.
 [[nodiscard]] std::vector<std::string> value_lines(std::string_view value, std::int32_t first, std::int32_t rest,
                                                    const std::function<std::int32_t(std::string_view)>& width);
 

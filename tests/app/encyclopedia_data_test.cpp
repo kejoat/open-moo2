@@ -654,6 +654,15 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 for (std::size_t f = 0; f < values.size(); ++f) {
                     INFO(page.facts[f].label << " " << page.facts[f].value);
                     CHECK(cut_well(values[f], page.facts[f].value));
+                    // Without a mark of the data at least three letters go to the next line (#2601).
+                    for (std::size_t k = 1; k < values[f].size(); ++k) {
+                        const std::string& line = values[f][k];
+                        const bool divided =
+                            values[f][k - 1].ends_with('-') && page.facts[f].value.find('-') == std::string::npos;
+                        INFO(values[f][k - 1] << " " << line);
+                        CHECK((!divided || page.facts[f].value.find('\b') != std::string::npos ||
+                               std::min(line.find(' '), line.size()) >= 3));
+                    }
                 }
                 // The search knows the undivided word, whatever marks the data's name has.
                 CHECK(std::ranges::all_of(page.key, [](char c) { return static_cast<unsigned char>(c) >= 0x20; }));

@@ -35,6 +35,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
     place goes or stands for something else and the player has not moved the mark. Nothing but time ends it, no arrow either; a press that comes too
     soon begins it anew, so hammering does nothing. Where Enter only reads on (`Screen::reads_on`: news, notices, the scene of a new technology, the
     messages of the council, films) it does not begin anew: whoever taps steadily gets a page per rest time.
+  - Where any press stops something that goes on by itself (`Screen::stops_at_any_press`: the box of a run of turns, the note between two quiet turns) no rest begins with the window,
+    for it comes anew with every turn. Only a third of a second after an Enter or Space in another window the key does nothing there (`stops_from_`, #2600).
   - After every other press the same key has to wait as long, for a window cannot say what its button does the second time (HIRE is the
     next leader then). Whoever goes on pressing gets one press per rest time; an arrow ends this wait, and so
     does Page Up, Page Down, Home and End in a long list.

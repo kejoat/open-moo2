@@ -564,6 +564,12 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         }
         CHECK(c::localized_text(m, c::UiLanguage::en) == m.text);
     }
+    // The switch of the command line is no word of a page (#2605).
+    const auto english = [](const std::string& text) { return c::localized_text({"", {}, text}, c::UiLanguage::en); };
+    CHECK(english("add the patch as another --source to get them") == "add the patch as another source to get them");
+    CHECK(english("add an install with another --source to get them") ==
+          "add an install as another source to get them");
+    CHECK(english("add a second source that has it with --source") == "add a second source that has it");
     // A nested sentence ("could not use X: <reason>") comes in the same language.
     c::Message inner{"folder-missing", {"P9"}, "source folder 'P9' does not exist"};
     c::Message outer{"note-source-unusable", {"P1"}, "could not use 'P1' for the English texts: ...", {inner}};

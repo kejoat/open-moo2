@@ -295,3 +295,50 @@ TEST_CASE("pointer size: on every screen but the battle the corner clicks (#2425
     stack.push(std::make_unique<TargetScreen>());
     CHECK(stack.pointer_hot(17) == 0);
 }
+
+// A clock made up here: a frame, and on it hands of one dot that lie between the steps of half the size.
+TEST_CASE("pointer size: a small clock keeps its thin hands (#2602)", "[ui][pointer]") {
+    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
+    constexpr std::uint8_t kFace = 2, kFrame = 4, kHand = 9;
+    formats::PaletteEntry images{};
+    const auto dot = [&images](std::int32_t x, std::int32_t y) -> std::uint8_t& {
+        return images.cursors[6][static_cast<std::size_t>(y * kSide + x)];
+    };
+    for (std::int32_t y = 2; y < 21; ++y) {
+        for (std::int32_t x = 2; x < 21; ++x) {
+            dot(x, y) = x == 2 || y == 2 || x == 20 || y == 20 ? kFrame : kFace;
+        }
+    }
+    for (std::int32_t i = 6; i <= 11; ++i) {
+        dot(11, i) = kHand;
+        dot(i, 11) = kHand;
+    }
+    for (const int percent : {50, 55, 60, 75}) {
+        CAPTURE(percent);
+        render::Framebuffer8 seen({kSide, kSide}, 0);
+        REQUIRE(ui::draw_pointer(seen, images, 7, {0, 0}, percent, 0, true));
+        // One whole row and one whole column of the picture hold the hands.
+        std::int32_t rows = 0;
+        std::int32_t columns = 0;
+        std::int32_t frame = 0;
+        for (std::int32_t i = 0; i < kSide; ++i) {
+            std::int32_t across = 0;
+            std::int32_t down = 0;
+            for (std::int32_t k = 0; k < kSide; ++k) {
+                across += seen.at({k, i}) == kHand ? 1 : 0;
+                down += seen.at({i, k}) == kHand ? 1 : 0;
+                frame += seen.at({k, i}) == kFrame ? 1 : 0;
+            }
+            rows += across >= 3 ? 1 : 0;
+            columns += down >= 3 ? 1 : 0;
+        }
+        CHECK(rows == 1);
+        CHECK(columns == 1);
+        CHECK(frame > 0);
+    }
+    // From 100 on the clock stays as it was.
+    render::Framebuffer8 plain({kSide, kSide}, 0), asked({kSide, kSide}, 0);
+    REQUIRE(ui::draw_pointer(plain, images, 7, {0, 0}));
+    REQUIRE(ui::draw_pointer(asked, images, 7, {0, 0}, 100, 0, true));
+    CHECK(std::ranges::equal(plain.pixels(), asked.pixels()));
+}

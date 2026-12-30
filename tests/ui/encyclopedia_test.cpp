@@ -121,9 +121,29 @@ TEST_CASE("encyclopedia: a value is divided only with a hyphen and uses the free
     CHECK(ui::value_lines("X AB\bCDEF", 5, 9, letters) == Lines{"X AB-", "CDEF"});  // behind another word
     CHECK(ui::value_lines("ABC-DEF", 5, 9, letters) == Lines{"ABC-", "DEF"});       // its own hyphen is enough
     CHECK(ui::value_lines("ABCDEFGH", 5, 9, letters) == Lines{"", "ABCDEFGH"});     // whole below the label
-    CHECK(ui::value_lines("ABCDEFGHIJKL", 5, 9, letters) == Lines{"", "ABCDEFGH-", "IJKL"});  // no line can hold it
-    CHECK(ui::value_lines("ABCDEF", 5, 5, letters) == Lines{"ABCD-", "EF"});
+    CHECK(ui::value_lines("BCDFGHJKLMNP", 5, 9, letters) == Lines{"", "BCDFGHJK-", "LMNP"});  // no line can hold it
+    CHECK(ui::value_lines("BCDFGH", 5, 5, letters) == Lines{"BCDF-", "GH"});
     CHECK(ui::value_lines("ABC", 0, 0, letters) == Lines{"A-", "B-", "C"});  // no room at all still ends
+}
+
+// A long word without a mark of the data: at the joint of a compound, else at a syllable, never two letters alone.
+TEST_CASE("encyclopedia: a long German word is divided where a reader would do it (#2601)", "[ui][book]") {
+    using Lines = std::vector<std::string>;
+    const auto divided = [](std::string_view word, std::int32_t room) {
+        return ui::value_lines(render::utf8_to_font_text(word), room, room,
+                               [](std::string_view text) { return static_cast<std::int32_t>(text.size()); });
+    };
+    CHECK(divided("Arbeitsgemeinschaft", 16) == Lines{"Arbeits-", "gemeinschaft"});
+    CHECK(divided("Versicherungstarife", 18) == Lines{"Versicherungs-", "tarife"});
+    CHECK(divided("Verwaltungsschreiben", 19) == Lines{"Verwaltungs-", "schreiben"});
+    CHECK(divided("Dienstagabend", 12) == Lines{"Diensta-", "gabend"});  // no linking s; the rules know no words
+    CHECK(divided("Internationale", 13) == Lines{"Internatio-", "nale"});
+    CHECK(divided("Zimmertemperatur", 15) == Lines{"Zimmertempera-", "tur"});
+    CHECK(divided("Kaffeekannen", 11) == Lines{"Kaffeekan-", "nen"});
+    CHECK(divided("Taschentuecher", 13) == Lines{"Taschentue-", "cher"});
+    CHECK(divided("Einschließung", 8) == Lines{"Ein-", "schlie-", render::utf8_to_font_text("ßung")});
+    CHECK(divided("Kompressor", 9) == Lines{"Kompres-", "sor"});
+    CHECK(divided("Kompressor", 10) == Lines{"Kompressor"});
 }
 
 TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {

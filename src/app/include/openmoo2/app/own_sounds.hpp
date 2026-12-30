@@ -39,4 +39,9 @@ struct RefusedSound {
 };
 [[nodiscard]] std::optional<RefusedSound> take_refused_sound();
 
+// What was found wrong with the sound `name` of the file `file` when it was read to its end in this run (its head can
+// be good): for the window Mods (#2605). None = nothing, or the file is another one by now.
+[[nodiscard]] std::optional<formats::SoundProblem> found_wrong(const std::filesystem::path& file,
+                                                               const std::string& name);
+
 }  // namespace openmoo2::app

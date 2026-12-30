@@ -1208,3 +1208,35 @@ TEST_CASE("own sounds: an OGG file is played, loops and begins at once the secon
     CHECK_FALSE(p.music().samples.empty());
     CHECK_FALSE(app::take_refused_sound());
 }
+
+// Its head says nothing about the length, so only reading it finds it out: the window Mods then tells it (#2605).
+TEST_CASE("own sounds: the window Mods says why a sound that proved too long is not played",
+          "[app][audio][own][mods]") {
+    Player p;
+    const Bytes longer = test::flac({.tone = {.rate = 8000, .bits = 8, .seconds = 16.0}, .says_length = false});
+    auto content = test::mod_files("test.long", "");
+    content.emplace_back("sounds/click.flac", text_of(longer));
+    const fs::path file = p.root / "mods" / "long.ommod";
+    test::write_mod(file, content);
+    p.session.mods = {"test.long:" + app::look_at_mods(p.options, p.session).files.at(0).digits()};
+    const auto row = [&p](Language language) {
+        p.session.language = language;
+        return app::mod_rows(app::look_at_mods(p.options, p.session), p.session).at(0);
+    };
+    CHECK(row(Language::english).text.find("Not played") == std::string::npos);  // nobody has read it yet
+    p.look();
+    for (int n = 0; n < 2000; ++n) {
+        p.out->pass(16ms);
+    }
+    const auto english = row(Language::english);
+    INFO(english.text);
+    CHECK(english.usable);
+    CHECK(english.text.find("Not played: sounds/click.flac: the sound is longer than 15 seconds") != std::string::npos);
+    CHECK(english.details.find("longer than 15 seconds") != std::string::npos);
+    CHECK(row(Language::german).text.find("Wird nicht gespielt: sounds/click.flac: der Ton ist") != std::string::npos);
+    // Another file in its place has none of that.
+    content.back().second = text_of(test::flac({.tone = {.rate = 8000, .bits = 8, .seconds = 1.0}}));
+    test::write_mod(file, content);
+    p.session.mods = {"test.long:" + app::look_at_mods(p.options, p.session).files.at(0).digits()};
+    CHECK(row(Language::english).text.find("Not played") == std::string::npos);
+}

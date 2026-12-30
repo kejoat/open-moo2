@@ -305,8 +305,11 @@ private:
     std::optional<std::int64_t> told_name_{};  // and what stands there
     bool moving_ = false;                      // the mark goes where the player takes it
     PressRest rest_{};                         // how long Enter and Space press nothing
-    bool counts_ = false;                      // next_key_counts()
-    std::uint64_t window_ = 0;                 // Sight::window
+    // The same where any press stops something (Screen::stops_at_any_press): only a key pressed in the window before
+    // is no wish to stop. A run of turns opens such a box anew for each turn, which begins no rest (#2600).
+    std::int64_t stops_from_ = 0;
+    bool counts_ = false;       // next_key_counts()
+    std::uint64_t window_ = 0;  // Sight::window
     Sight seen_{};
     bool places_now_ = false;  // Sight::places and Sight::anywhere as they were asked for last
     bool anywhere_now_ = false;

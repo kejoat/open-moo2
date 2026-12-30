@@ -52,6 +52,7 @@ The names are a promise to authors: a name never changes its meaning, new ones m
 | folder | the first 1000 entries |
 | later | the head is read again each time a file is opened, because it may have changed since |
 
+The window Mods names the sounds of a mod that were refused when they were read to their end in this run (`app::found_wrong`, #2605): a head may say nothing of the length.
 What fails leaves the game's own sound: with a line in the small log, and for the first one of a run a box with the reason and what helps. If a file vanishes while it plays (a drive
 that is pulled out), the game's own piece begins. A file that another
 program holds is waited for, one second for all of them together, then looked for again every ten seconds without waiting ([`held-files.md`](held-files.md)). So is a file

@@ -236,13 +236,13 @@ Transition CampaignListScreen::key(const InputEvent& e) {
             return Transition::stay();
         }
         case Key::up:
-            if (chosen_ && *chosen_ > 0) {
-                choose(*chosen_ - 1);
+            if (chosen_) {  // also on the first line: the light comes back from a button (#2604)
+                choose(*chosen_ - (*chosen_ > 0 ? std::size_t{1} : std::size_t{0}));
             }
             break;
         case Key::down:
-            if (chosen_ && *chosen_ + 1 < rows_.size()) {
-                choose(*chosen_ + 1);
+            if (chosen_) {
+                choose(std::min(*chosen_ + 1, rows_.size() - 1));
             }
             break;
         case Key::character:

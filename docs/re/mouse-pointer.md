@@ -168,7 +168,7 @@ at every size of the window, because a screen gets positions in pixels of its pi
 [`../design/mouse-pointers.md`](../design/mouse-pointers.md) "Who draws it":
 
 - **The original's pictures** are laid over the picture in the chosen size: `app::lay_pointer` with sharp edges in a wide window and over painted scenes, `ui::draw_pointer` with whole
-  dots where the canvas is 640x480. The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
+  dots where the canvas is 640x480. Smaller than 100 the clock keeps there the rows and columns with the rarest colours, or its hands of one dot would go (#2602). The dot that clicks stays: the corner on every screen, the middle in a battle (`Screen::pointer_hot`).
 - **The system's arrow** cannot be enlarged with SDL: its default cursor has one size. With any other value than 100 the window gets a cursor picture of our own, a plain white arrow with a
   black edge (`ui::plain_arrow`), through `platform::Window::set_pointer_picture`. The system moves that one, too, so there is no delay. Its base is the size the player has chosen in Windows
   (or `XCURSOR_SIZE`), times the scale of the monitor; at most 256 pixels. With 100 nothing is set, the player keeps the arrow of their system.
