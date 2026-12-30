@@ -204,6 +204,9 @@ private:
     // What decides about the galaxy of a plan in this campaign.
     [[nodiscard]] std::string mark_of(const Plan& plan) const;
     Did done(ChartResult change, std::string step);
+    // A text while it is typed: `before` makes the place it goes to, `own` = what it gets when it is left empty.
+    Words type_at(std::string step, const Path& place, std::vector<Command> before, const std::string& words,
+                  const Words& own);
     void changed();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
@@ -235,7 +238,7 @@ private:
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
     Path translated_{};                               // the text of another language that is typed
-    std::vector<std::uint8_t> table_{};               // the file of the table as this program knows it
+    std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;
