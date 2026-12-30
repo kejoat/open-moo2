@@ -66,5 +66,8 @@ void set_new_game_switches(const std::vector<std::string>& chosen, save::NewGame
 [[nodiscard]] bool turn_battle_right_button(const Session& session);
 // opt.research.keep_surplus: what the encyclopedia says a breakthrough takes of the collected points.
 [[nodiscard]] bool surplus_kept(const Session& session);
+// opt.colony.repeat_settlement_base: whether the notice about a full colony table says that the build list at this star
+// waits with its settlement base.
+[[nodiscard]] bool list_waits_with_base(const Session& session, std::uint8_t star);
 
 }  // namespace openmoo2::app

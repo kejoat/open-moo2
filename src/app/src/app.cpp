@@ -2277,6 +2277,15 @@ bool settlers_asked_together(const Session& session) {
     return rule_option_on(session, "fix.fleets.settlers_together");
 }
 
+// opt.colony.repeat_settlement_base: the next item of the list is a settlement base, too, and waits (#2474).
+bool list_waits_with_base(const Session& session, std::uint8_t star) {
+    if (!rule_option_on(session, "opt.colony.repeat_settlement_base")) {
+        return false;
+    }
+    const auto state = save::to_turn_state(*session.save, session.save_name);
+    return state && sim::base_holds_list(*state, session.viewer, star);
+}
+
 bool list_leaves_hand_behind(const Session& session) {
     return !rule_option_on(session, "fix.ui.list_put_back");
 }
@@ -2649,11 +2658,9 @@ std::string no_room_text(const Session& session, NoRoomFor who) {
 void tell_no_room(Session& session, std::uint8_t star, bool base) {
     // The mark of a window as every other one: no order of the player, so no step of its own (#1919).
     (void)mark_report_read(session, sim::ReadReport::Kind::no_room, star);
-    NoRoomFor who = base ? NoRoomFor::base : NoRoomFor::ship;
-    if (base && rule_option_on(session, "opt.colony.repeat_settlement_base")) {
-        const auto state = save::to_turn_state(*session.save, session.save_name);
-        who = state && sim::base_holds_list(*state, session.viewer, star) ? NoRoomFor::base_with_list : who;
-    }
+    const NoRoomFor who = !base                                 ? NoRoomFor::ship
+                          : list_waits_with_base(session, star) ? NoRoomFor::base_with_list
+                                                                : NoRoomFor::base;
     session.pending_reports.push_back(no_room_text(session, who));
 }
 
