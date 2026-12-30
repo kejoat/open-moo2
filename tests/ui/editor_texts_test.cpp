@@ -114,6 +114,13 @@ struct Table {
     }
 };
 
+// A value without anything in it.
+JsonValue made(JsonValue::Type type) {
+    JsonValue out;
+    out.type = type;
+    return out;
+}
+
 std::string read_file(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
@@ -371,10 +378,7 @@ TEST_CASE("editor, all texts: everything has its place on every canvas", "[ui][e
 TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") {
     Table t({1280, 720}, Language::english, 0);
     // A station by hand with very many pages is quicker made than thousands of stations.
-    JsonValue pages{.type = JsonValue::Type::array}, english{.type = JsonValue::Type::object};
-    const JsonValue* old = t.work().document().find({std::string{"text/en.json"}});
-    REQUIRE(old != nullptr);
-    english.members = old->members;
+    JsonValue english;
     std::vector<editor::Command> commands;
     constexpr int kStations = 190, kPages = 20;
     for (int s = 0; s < kStations; ++s) {
@@ -386,10 +390,10 @@ TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") 
         if (station.kind != StationKind::scene) {
             continue;
         }
-        JsonValue steps{.type = JsonValue::Type::array};
+        JsonValue steps = made(JsonValue::Type::array);
         for (int p = 0; p < kPages; ++p) {
             const std::string name = std::format("{}.page.{}", station.id, p);
-            JsonValue step{.type = JsonValue::Type::object};
+            JsonValue step = made(JsonValue::Type::object);
             step.members.push_back({"show", editor::text_value("text")});
             step.members.push_back({"text", editor::text_value(name)});
             steps.items.push_back(std::move(step));
