@@ -63,6 +63,8 @@ TEST_CASE("mod names: as long as the longest one of its kind, counted as the pla
     CHECK(of_names(R"({"hull:2": "ÄÖÜäöüß89012345"})").mod);
     CHECK(says(mistake(of_names(R"({"hull:2": "1234567890123456"})")), "must be a text of 1 to 15 characters"));
     CHECK(of_names(R"({"hull:2": "123456789012…"})").mod);
+    CHECK(of_names(R"({"race:5": "12345678901"})").mod);
+    CHECK(says(mistake(of_names(R"({"race:5": "123456789012"})")), "must be a text of 1 to 11 characters"));
     CHECK(says(mistake(of_names(R"({"hull:2": "1234567890123…"})")), "has 16 letters on the screen, at most 15"));
 }
 

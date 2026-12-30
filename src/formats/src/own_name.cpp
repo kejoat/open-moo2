@@ -31,7 +31,7 @@ constexpr std::array<NameKind, 12> kKinds{{
     {.name = "drive", .highest = 6, .first = 449, .longest = 23, .tech_table = "design.drive"},
     {.name = "hull", .highest = 5, .first = 542, .longest = 15, .several = "hulls"},
     {.name = "hulls", .highest = 5, .first = 551, .longest = 17, .one = "hull"},
-    {.name = "race", .highest = 12, .first = 645, .longest = 15, .race = true},
+    {.name = "race", .highest = 12, .first = 645, .longest = 11, .race = true},
 }};
 
 }  // namespace
