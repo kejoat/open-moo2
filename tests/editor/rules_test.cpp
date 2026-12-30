@@ -85,7 +85,7 @@ Path in_file(const Work& work, Path part) {
 std::unique_ptr<Work> by_hand(const Work& work, std::vector<Command> commands) {
     Document document = work.document();
     const auto done = document.change("by hand", std::move(commands));
-    INFO((done ? std::string{} : done.error()));
+    INFO((done ? std::string{} : done.error().en));
     REQUIRE(done.has_value());
     const fs::path root = test::unique_root("rules-by-hand"), folder = work_folder(root) / "hand";
     for (const auto& [name, text] : document.files().files) {
@@ -689,7 +689,7 @@ TEST_CASE("rules: the guide and the page work on the same map", "[editor][rules]
     to = work->plan();
     to.rivals.erase(to.rivals.begin());
     const std::string before = bytes(work->document());
-    CHECK(work->change("one", to).find("opponent") != std::string::npos);
+    CHECK(work->change("one", to).en.find("opponent") != std::string::npos);
     CHECK(bytes(work->document()) == before);
     // Ships at the home of a strong opponent and an event there: one star, one place.
     step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("reveal_star")); });
@@ -1356,7 +1356,7 @@ TEST_CASE("rules: the editor and the game agree on every map, however its goals 
             } else if (!made->commands.empty()) {
                 // What the editor offers the document takes, as one step, and undone it is the same again.
                 const auto done = document.change("step", made->commands);
-                INFO((done ? std::string{} : done.error()));
+                INFO((done ? std::string{} : done.error().en));
                 CHECK(done.has_value());
                 CHECK(document.steps() == steps + 1);
                 const std::string after = bytes(document);

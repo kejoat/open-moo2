@@ -57,7 +57,7 @@ std::unique_ptr<Work> by_hand(const Work& work, std::vector<Command> commands,
                               const Work::Look& look = test::made_up_look()) {
     Document document = work.document();
     const auto done = document.change("by hand", std::move(commands));
-    INFO((done ? std::string{} : done.error()));
+    INFO((done ? std::string{} : done.error().en));
     REQUIRE(done.has_value());
     const fs::path root = test::unique_root("chart-by-hand"), folder = work_folder(root) / "hand";
     for (const auto& [name, text] : document.files().files) {
@@ -140,9 +140,10 @@ TEST_CASE("chart review: another people is refused while a map by hand is made f
     Plan plan = work->plan();
     REQUIRE(plan.map == "map");
     plan.race = 2;
-    const std::string fault = work->change("race", plan);
-    CHECK(fault.find(work->chart().find(second)->title) != std::string::npos);
-    CHECK(fault.find("people") == std::string::npos);  // "race", as everywhere (#2081)
+    const Words fault = work->change("race", plan);
+    CHECK(fault.en.find(work->chart().find(second)->title) != std::string::npos);
+    CHECK(fault.de.find(work->chart().find(second)->title) != std::string::npos);
+    CHECK(fault.en.find("people") == std::string::npos);  // "race", as everywhere (#2081)
     CHECK(work->plan().race != 2);
     // Everything else on the first map goes on.
     plan = work->plan();
@@ -152,7 +153,7 @@ TEST_CASE("chart review: another people is refused while a map by hand is made f
 
 TEST_CASE("chart review: galaxies are made with the campaign's own rules", "[editor][chart][review]") {
     std::vector<std::string> rules;
-    const Work::Look look = [&](const Plan& plan, const std::string& said) -> Expected<GalaxyFacts, std::string> {
+    const Work::Look look = [&](const Plan& plan, const std::string& said) -> Expected<GalaxyFacts, Words> {
         rules.push_back(said);
         GalaxyFacts out = test::made_up_galaxy(plan);
         out.fingerprint.back() = said.empty() ? 'a' : 'b';
@@ -498,7 +499,7 @@ TEST_CASE("chart review: without the map after a defeat the defeat leads into no
 }
 
 TEST_CASE("chart review: a map made for another galaxy is told and made anew", "[editor][chart][review]") {
-    const Work::Look look = [](const Plan& plan, const std::string& said) -> Expected<GalaxyFacts, std::string> {
+    const Work::Look look = [](const Plan& plan, const std::string& said) -> Expected<GalaxyFacts, Words> {
         GalaxyFacts out = test::made_up_galaxy(plan);
         out.fingerprint.back() = said.empty() ? 'a' : 'b';
         return out;
@@ -727,7 +728,7 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
         // What the chart offers the document takes: a refusal here is a mistake of the chart.
         const auto taken = [&](const ChangeResult& done) {
             INFO(begin.name << ", seed " << seed << ": " << did);
-            INFO((done ? std::string{} : done.error()));
+            INFO((done ? std::string{} : done.error().en));
             CHECK(done.has_value());
         };
         const auto carry_out = [&](const ChartResult& change) {
@@ -735,7 +736,7 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                 taken(document.change("step", change->commands));
             }
         };
-        const NewMap new_map = [&](Card card) -> Expected<Document, std::string> {
+        const NewMap new_map = [&](Card card) -> Expected<Document, Words> {
             Plan plan{.race = 5, .seed = static_cast<std::uint32_t>(pick(1000))};
             plan.title = plan.begin = plan.end = "-";
             plan.rivals.push_back({.id = "rival", .race = 10});
@@ -761,7 +762,7 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                 case 1: {
                     const auto kind = static_cast<StationKind>(pick(4));
                     const auto map =
-                        kind == StationKind::map ? new_map(Card::hold) : Expected<Document, std::string>{document};
+                        kind == StationKind::map ? new_map(Card::hold) : Expected<Document, Words>{document};
                     REQUIRE(map.has_value());
                     joins = kind != StationKind::ending;  // one ending behind both is what the author asks for
                     carry_out(pick(3) ? edit.add(kind, way, std::nullopt, &*map) : edit.add_before(kind, id, &*map));

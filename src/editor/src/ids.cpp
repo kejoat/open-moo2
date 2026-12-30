@@ -457,7 +457,7 @@ Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::
     if (auto done = trial.change(step.empty() ? std::format("{} is called {}", shown_id(from), shown_id(to)) : step,
                                  Renaming{document, kind, station, from, to}.commands());
         !done) {
-        return Unexpected<Words>{{done.error(), done.error()}};
+        return Unexpected<Words>{done.error()};
     }
     // Everything the game says about both, not only what it shows, sorted into kinds: none may have become larger.
     const auto told = [](const Document& d) {

@@ -81,7 +81,7 @@ std::filesystem::path tables_folder(const std::filesystem::path& campaigns) {
 
 // ---- opening ----
 
-Expected<GalaxyFacts, std::string> Work::fair_plan(Plan& plan, const Look& look, const std::string& rules) {
+Expected<GalaxyFacts, Words> Work::fair_plan(Plan& plan, const Look& look, const std::string& rules) {
     GalaxyFacts facts;
     const std::uint32_t seed = plan.seed;
     for (int n = 0; n < kSearch; ++n) {
@@ -99,8 +99,8 @@ Expected<GalaxyFacts, std::string> Work::fair_plan(Plan& plan, const Look& look,
     return facts;
 }
 
-Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view language, std::filesystem::path campaigns,
-                                                         std::uint32_t seed, Look look) {
+Expected<std::unique_ptr<Work>, Words> Work::begin(std::string_view language, std::filesystem::path campaigns,
+                                                   std::uint32_t seed, Look look) {
     Plan plan;
     plan.language = language;
     plan.title = own_title(language);
@@ -109,7 +109,7 @@ Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view langua
     plan.seed = seed;
     auto facts = fair_plan(plan, look, {});
     if (!facts) {
-        return Unexpected<std::string>{facts.error()};
+        return Unexpected<Words>{facts.error()};
     }
     if (auto first = new_task(Card::hold, plan, *facts, language == "de")) {
         plan.tasks.push_back(std::move(*first));
@@ -121,7 +121,7 @@ Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view langua
     std::ranges::replace_if(id, [](char c) { return c == ' ' || c == ':'; }, '-');
     auto document = new_document(plan, id);
     if (!document) {
-        return Unexpected<std::string>{document.error()};
+        return Unexpected<Words>{document.error()};
     }
     std::unique_ptr<Work> out{new Work(std::move(*document), std::move(campaigns), std::move(look))};
     out->facts_ = std::move(*facts);
@@ -129,7 +129,8 @@ Expected<std::unique_ptr<Work>, std::string> Work::begin(std::string_view langua
     out->made_.emplace_back(out->facts_of_, out->facts_);
     out->renew();
     if (!out->has_map_) {
-        return Unexpected<std::string>{std::string{"the new campaign has another shape than the guide expects"}};
+        return Unexpected<Words>{{"The new campaign has another shape than the guide expects.",
+                                  "Die neue Kampagne hat eine andere Form, als der Assistent erwartet."}};
     }
     OPENMOO2_LOG_INFO("editor", "a new campaign, seed {}", plan.seed);
     return out;
@@ -159,7 +160,7 @@ Expected<std::unique_ptr<Work>, Words> Work::open(const std::filesystem::path& f
 
 // ---- changing ----
 
-Expected<GalaxyFacts, std::string> Work::galaxy_of(const Plan& plan) {
+Expected<GalaxyFacts, Words> Work::galaxy_of(const Plan& plan) {
     const std::string mark = mark_of(plan);
     if (const auto found = std::ranges::find(made_, mark, &std::pair<std::string, GalaxyFacts>::first);
         found != made_.end()) {
@@ -206,7 +207,7 @@ void Work::renew() {
                 facts_ = std::move(*facts);
             } else {
                 facts_ = {};  // the pages show an empty sky, and whatever is wrong can still be changed
-                OPENMOO2_LOG_WARN("editor", "no galaxy: {}", facts.error());
+                OPENMOO2_LOG_WARN("editor", "no galaxy: {}", facts.error().en);
             }
         }
         plan_ = std::move(plan);
@@ -253,7 +254,7 @@ bool Work::look_at_next_map() {
             continue;
         }
         if (const auto facts = galaxy_of(plan); !facts) {
-            OPENMOO2_LOG_WARN("editor", "no galaxy for {}: {}", log::untrusted(plan.map), facts.error());
+            OPENMOO2_LOG_WARN("editor", "no galaxy for {}: {}", log::untrusted(plan.map), facts.error().en);
             no_galaxy_.insert(mark);
         }
         judge();
@@ -303,7 +304,7 @@ void Work::changed() {
     }
 }
 
-std::string Work::set_field(std::string step, const Task& value, FieldKind field) {
+Words Work::set_field(std::string step, const Task& value, FieldKind field) {
     leave_rules();
     // The step before is taken back when it was about the same field, so this one leads from where it began.
     if (same_field_ == std::pair{value.id, field} && document_.undo()) {
@@ -313,7 +314,7 @@ std::string Work::set_field(std::string step, const Task& value, FieldKind field
     Plan to = plan_;
     const auto task = std::ranges::find(to.tasks, value.id, &Task::id);
     if (task == to.tasks.end()) {
-        return "there is no such goal";
+        return {"There is no such goal.", "Dieses Ziel gibt es nicht."};
     }
     switch (field) {
         case FieldKind::must:
@@ -341,7 +342,7 @@ std::string Work::set_field(std::string step, const Task& value, FieldKind field
             return {};
     }
     const std::size_t steps = document_.steps();
-    std::string fault = change(std::move(step), std::move(to));
+    Words fault = change(std::move(step), std::move(to));
     // Back at the value it had at first: there is no step to go on with.
     same_field_ = fault.empty() && document_.steps() > steps ? std::pair{value.id, field}
                                                              : std::pair{std::string{}, FieldKind::none};
@@ -349,7 +350,7 @@ std::string Work::set_field(std::string step, const Task& value, FieldKind field
 }
 
 // Another people of the player changes the galaxies of all maps, and an opponent cannot have it, too.
-Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
+Expected<std::vector<Command>, Words> Work::commands_for(const Plan& to) {
     auto out = plan_changes(document_, to);
     if (!out || to.race == plan_.race) {
         return out;
@@ -361,14 +362,13 @@ Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
                                                         s.node, std::string{"galaxy"}})
                                       : nullptr;
         if (galaxy != nullptr && !parts::text_in(*galaxy, "fingerprint").empty()) {
-            return Unexpected<std::string>{
-                plan_.language == "de"
-                    ? std::format("Die Karte \"{}\" wurde von Hand gemacht und gilt nur für dieses Volk. Ändere es in "
-                                  "den Dateien der Kampagne.",
-                                  s.title)
-                    : std::format("The map \"{}\" was made by hand and fits this race only. Change it in the files "
+            return Unexpected<Words>{
+                Words{std::format("The map \"{}\" was made by hand and fits this race only. Change it in the files "
                                   "of the campaign.",
-                                  s.title)};
+                                  s.title),
+                      std::format("Die Karte \"{}\" wurde von Hand gemacht und gilt nur für dieses Volk. Ändere es in "
+                                  "den Dateien der Kampagne.",
+                                  s.title)}};
         }
     }
     for (const Plan& before : plans_) {
@@ -382,7 +382,7 @@ Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
         }
         const auto was = galaxy_of(before), now = galaxy_of(other);
         if (!was || !now) {
-            return Unexpected<std::string>{!was ? was.error() : now.error()};
+            return Unexpected<Words>{!was ? was.error() : now.error()};
         }
         other.fingerprint = now->fingerprint;
         const auto more = plan_changes(document_, fitted(before, std::move(other), *was, *now));
@@ -394,13 +394,13 @@ Expected<std::vector<Command>, std::string> Work::commands_for(const Plan& to) {
     return out;
 }
 
-std::string Work::change(std::string step, Plan to) {
+Words Work::change(std::string step, Plan to) {
     leave_rules();
     same_field_ = {};
     document_.finish_typing();
     own_words_ = {};
     if (!has_map_) {
-        return "there is no map";
+        return {"There is no map.", "Es gibt keine Karte."};
     }
     GalaxyFacts facts = facts_;
     if (mark_of(to) != mark_of(plan_)) {
@@ -422,14 +422,14 @@ std::string Work::change(std::string step, Plan to) {
     auto commands = commands_for(to);
     if (commands && to.rivals.size() < plan_.rivals.size()) {
         if (const auto named = still_named(*commands)) {
-            return german() ? named->de : named->en;
+            return *named;
         }
     }
-    const auto done = !commands           ? ChangeResult{Unexpected<std::string>{commands.error()}}
+    const auto done = !commands           ? ChangeResult{Unexpected<Words>{commands.error()}}
                       : commands->empty() ? ChangeResult{std::monostate{}}
                                           : document_.change(std::move(step), std::move(*commands));
     if (!done) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error());
+        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error().en);
         return done.error();
     }
     if (document_.steps() == steps && plan_ == to) {
@@ -442,7 +442,7 @@ std::string Work::change(std::string step, Plan to) {
     return {};
 }
 
-std::string Work::type(Text text, std::string step, const std::string& words, std::string_view place) {
+Words Work::type(Text text, std::string step, const std::string& words, std::string_view place) {
     leave_rules();
     same_field_ = {};
     OwnText own;
@@ -454,7 +454,7 @@ std::string Work::type(Text text, std::string step, const std::string& words, st
                                                       : name_named(document_, place, plan_.map));
     }
     if (own.at.empty()) {
-        return "there is no such text";
+        return {"There is no such text.", "Diesen Text gibt es nicht."};
     }
     if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
         !done) {
@@ -513,11 +513,11 @@ void Work::finish_typing() {
     (void)change(german ? "Text des Programms" : "text of the program", std::move(filled));
 }
 
-std::string Work::another_galaxy(std::string step, std::uint32_t seed) {
+Words Work::another_galaxy(std::string step, std::uint32_t seed) {
     const std::uint32_t left = plan_.seed;
     Plan to = plan_;
     to.seed = seed;
-    std::string fault = change(std::move(step), std::move(to));
+    Words fault = change(std::move(step), std::move(to));
     if (fault.empty() && left != seed) {
         seeds_.emplace_back(plan_.map, left);
     }
@@ -528,7 +528,7 @@ bool Work::has_galaxy_before() const noexcept {
     return std::ranges::find(seeds_, plan_.map, &std::pair<std::string, std::uint32_t>::first) != seeds_.end();
 }
 
-std::string Work::galaxy_before(std::string step) {
+Words Work::galaxy_before(std::string step) {
     const auto last =
         std::ranges::find(seeds_.rbegin(), seeds_.rend(), plan_.map, &std::pair<std::string, std::uint32_t>::first);
     if (last == seeds_.rend()) {
@@ -536,7 +536,7 @@ std::string Work::galaxy_before(std::string step) {
     }
     Plan to = plan_;
     to.seed = last->second;
-    std::string fault = change(std::move(step), std::move(to));
+    Words fault = change(std::move(step), std::move(to));
     if (fault.empty()) {
         seeds_.erase(std::next(last).base());
     }
@@ -554,8 +554,8 @@ Work::Did Work::done(ChartResult change, std::string step) {
         return {.station = change->chosen};
     }
     if (const auto changed_now = document_.change(std::move(step), std::move(change->commands)); !changed_now) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", changed_now.error());
-        return {.fault = {changed_now.error(), changed_now.error()}};
+        OPENMOO2_LOG_WARN("editor", "refused: {}", changed_now.error().en);
+        return {.fault = changed_now.error()};
     }
     renew();
     changed();
@@ -568,14 +568,13 @@ Work::Did Work::change_chart(std::string step, const std::function<ChartResult(c
 }
 
 // A campaign with a new map: the people of the player, and an opponent the maps before did not have.
-Expected<Document, std::string> Work::new_map(Card card) {
+Expected<Document, Words> Work::new_map(Card card) {
     const JsonValue* player = document_.find({std::string{parts::kMain}, std::string{"player"}, std::string{"race"}});
     const bool german = plan_.language == "de";
     if (player == nullptr || !player->is_integer()) {
-        return Unexpected<std::string>{german ? "Wer spielt, wurde in dieser Kampagne von Hand gemacht. Eine neue "
-                                                "Karte lässt sich hier nicht anlegen."
-                                              : "Who plays was made by hand in this campaign. A new map cannot be "
-                                                "made here."};
+        return Unexpected<Words>{
+            {"Who plays was made by hand in this campaign. A new map cannot be made here.",
+             "Wer spielt, wurde in dieser Kampagne von Hand gemacht. Eine neue Karte lässt sich hier nicht anlegen."}};
     }
     Plan plan;
     plan.language = plan_.language;
@@ -598,7 +597,7 @@ Expected<Document, std::string> Work::new_map(Card card) {
     plan.seed = seed + kNextSeeds;
     auto facts = fair_plan(plan, look_, rules_);
     if (!facts) {
-        return Unexpected<std::string>{facts.error()};
+        return Unexpected<Words>{facts.error()};
     }
     auto task = new_task(card, plan, *facts, german);
     task = task ? std::move(task) : new_task(Card::hold, plan, *facts, german);
@@ -616,7 +615,7 @@ Work::Did Work::add_station(std::string step, StationKind kind, const WayRef& wa
     if (kind == StationKind::map) {
         auto made = new_map(Card::hold);
         if (!made) {
-            return {.fault = {made.error(), made.error()}};
+            return {.fault = made.error()};
         }
         map = std::move(*made);
     }
@@ -634,8 +633,7 @@ Work::Did Work::add_station(std::string step, StationKind kind, std::string_view
         return done(edit.add_before(kind, station), std::move(step));
     }
     const auto map = new_map(Card::hold);
-    return map ? done(edit.add_before(kind, station, &*map), std::move(step))
-               : Did{.fault = {map.error(), map.error()}};
+    return map ? done(edit.add_before(kind, station, &*map), std::move(step)) : Did{.fault = map.error()};
 }
 
 Work::Did Work::tell_story(std::string step, Story story) {
@@ -656,7 +654,7 @@ Work::Did Work::tell_story(std::string step, Story story) {
     }
     if (const auto taken = document_.take(std::move(step), made->files()); !taken) {
         renew();
-        return {.fault = {taken.error(), taken.error()}};
+        return {.fault = taken.error()};
     }
     renew();
     changed();
@@ -738,8 +736,8 @@ Work::RuleDid Work::change_rules(std::string step, std::string_view station,
         return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
     }
     if (const auto done = document_.change(std::move(step), std::move(made->commands)); !done) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error());
-        return {.fault = {done.error(), done.error()}};
+        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error().en);
+        return {.fault = done.error()};
     }
     renew();
     words_follow(before);
@@ -781,8 +779,7 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
     return kept.now;
 }
 
-std::string Work::type_place(std::string step, std::string_view station, std::string_view place,
-                             const std::string& words) {
+Words Work::type_place(std::string step, std::string_view station, std::string_view place, const std::string& words) {
     const std::pair here{std::string{station}, std::string{place}};
     if (place_ != here) {
         finish_typing();
@@ -791,7 +788,7 @@ std::string Work::type_place(std::string step, std::string_view station, std::st
     renaming_.reset();
     OwnText own = own_text(document_, rule_place_name(document_, station, place), std::format("place.{}", place));
     if (own.at.empty()) {
-        return "there is no such place";
+        return {"There is no such place.", "Diesen Ort gibt es nicht."};
     }
     if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
         !done) {
@@ -857,23 +854,23 @@ Work::Did Work::repair(std::string step, Point point) {
         }
         case Point::Repair::plan:
             if (point.plan && show_map(point.plan->map)) {
-                const std::string fault = change(std::move(step), *point.plan);
-                return {.fault = {fault, fault}, .station = point.station};
+                const Words fault = change(std::move(step), *point.plan);
+                return {.fault = fault, .station = point.station};
             }
             break;
     }
     return {.station = point.station};
 }
 
-std::string Work::type_title(std::string step, std::string_view station, const std::string& words) {
+Words Work::type_title(std::string step, std::string_view station, const std::string& words) {
     if (station.empty()) {
-        std::string fault = type(Text::title, std::move(step), words);
+        Words fault = type(Text::title, std::move(step), words);
         own_words_ = {title_path(document_), {own_title("en"), own_title("de")}};
         return fault;
     }
     const ChartStation* s = chart_.find(station);
     if (s == nullptr) {
-        return "there is no such station";
+        return {"There is no such station.", "Diese Station gibt es nicht."};
     }
     leave_rules();
     same_field_ = {};
@@ -888,13 +885,13 @@ std::string Work::type_title(std::string step, std::string_view station, const s
     return {};
 }
 
-std::string Work::type_text(std::string step, const Path& named, const std::string& words, const Words& own) {
+Words Work::type_text(std::string step, const Path& named, const std::string& words, const Words& own) {
     leave_rules();
     same_field_ = {};
     OwnText text = own_text(document_, named);
     const Path place = text.at;
     if (place.empty()) {
-        return "there is no such text";
+        return {"There is no such text.", "Diesen Text gibt es nicht."};
     }
     if (const auto done = document_.type(std::move(step), place, text_value(words), std::move(text.before)); !done) {
         return done.error();
@@ -914,14 +911,14 @@ Work::Did Work::begin_language(std::string step, std::string_view language) {
         return {.fault = {"The campaign has this language already.", "Diese Sprache hat die Kampagne schon."}};
     }
     if (const auto done = document_.change(std::move(step), std::move(commands)); !done) {
-        return {.fault = {done.error(), done.error()}};
+        return {.fault = done.error()};
     }
     renew();
     changed();
     return {};
 }
 
-std::string Work::type_row(std::string step, const TextRow& row, const std::string& words) {
+Words Work::type_row(std::string step, const TextRow& row, const std::string& words) {
     const auto member = [&](std::size_t from_end) {
         const auto* name = row.named.size() > from_end
                                ? std::get_if<std::string>(&row.named[row.named.size() - 1 - from_end])
@@ -934,20 +931,20 @@ std::string Work::type_row(std::string step, const TextRow& row, const std::stri
     if (member(0) == "name" && member(2) == "places") {
         const JsonValue* place = document_.find({row.named.begin(), row.named.end() - 1});
         return place != nullptr ? type_place(std::move(step), row.station, parts::text_in(*place, "id"), words)
-                                : std::string{"there is no such text"};
+                                : Words{"There is no such text.", "Diesen Text gibt es nicht."};
     }
     return type_text(std::move(step), row.named, words, {row.words, row.words});
 }
 
-std::string Work::type_translation(std::string step, const std::string& key, std::string_view language,
-                                   const std::string& words) {
+Words Work::type_translation(std::string step, const std::string& key, std::string_view language,
+                             const std::string& words) {
     leave_rules();
     same_field_ = {};
     own_words_ = {};
     const std::vector<std::string> languages = languages_of(document_);
     if (languages.empty() || language == languages.front() ||
         std::ranges::find(languages, language) == languages.end()) {
-        return "there is no such language";
+        return {"There is no such language.", "Diese Sprache gibt es hier nicht."};
     }
     const Path at{campaign::text_file_name(language), key};
     std::vector<Command> before;
@@ -1033,7 +1030,7 @@ Expected<TableTaken, Words> Work::take_table(std::string step) {
     }
     if (!taken->commands.empty()) {
         if (const auto done = document_.change(std::move(step), std::move(taken->commands)); !done) {
-            return Unexpected{Words{done.error(), done.error()}};
+            return Unexpected{done.error()};
         }
         taken->commands.clear();
         renew();
@@ -1178,7 +1175,7 @@ bool Work::rescue() {
         const auto kept = storage_->copies()->keep(document_.files(), CopyKind::outside, now());
         rescued_ = kept.has_value();
         if (!rescued_) {
-            why_ = {kept.error(), kept.error()};
+            why_ = kept.error();
         }
     }
     return rescued_;
@@ -1201,7 +1198,7 @@ void Work::look_outside() {
     }
 }
 
-std::string Work::take_outside() {
+Words Work::take_outside() {
     if (!storage_) {
         return {};
     }
@@ -1209,7 +1206,7 @@ std::string Work::take_outside() {
     leave_rules(false);
     same_field_ = {};
     naming_ = false;
-    if (const auto taken = storage_->take_outside(document_, now(), german()); !taken) {
+    if (const auto taken = storage_->take_outside(document_, now()); !taken) {
         return taken.error();
     }
     own_words_ = {};
@@ -1218,15 +1215,15 @@ std::string Work::take_outside() {
     return {};
 }
 
-std::string Work::keep_mine() {
+Words Work::keep_mine() {
     if (!storage_) {
         return {};
     }
-    if (const auto kept = storage_->keep_mine(now(), german()); !kept) {
+    if (const auto kept = storage_->keep_mine(now()); !kept) {
         return kept.error();
     }
     lamp_ = Lamp::saving;
-    return save_now() ? std::string{} : german() ? why_.de : why_.en;
+    return save_now() ? Words{} : why_;
 }
 
 }  // namespace openmoo2::editor

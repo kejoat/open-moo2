@@ -58,7 +58,7 @@ TEST_CASE("campaign check: our samples and the tutorial get no warning", "[campa
 
 TEST_CASE("campaign check: the ready-made stories of the editor get no warning", "[campaign][editor][authors]") {
     std::string language;
-    const NewMap new_map = [&language](Card card) -> Expected<Document, std::string> {
+    const NewMap new_map = [&language](Card card) -> Expected<Document, Words> {
         Plan plan{.language = language, .race = 5, .seed = 7};
         plan.title = plan.begin = plan.end = "A name";
         plan.rivals.push_back({.id = "rival", .race = 10});
@@ -66,7 +66,7 @@ TEST_CASE("campaign check: the ready-made stories of the editor get no warning",
         plan.fingerprint = facts.fingerprint;
         const auto task = new_task(card, plan, facts, false);
         if (!task) {
-            return Unexpected<std::string>{"no goal for this card"};
+            return Unexpected<Words>{Words{"no goal for this card", "kein Ziel für diese Karte"}};
         }
         plan.tasks.push_back(*task);
         return new_document(plan);

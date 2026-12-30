@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "file_words.hpp"
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/local_time.hpp"
@@ -91,13 +92,15 @@ void drop(const fs::path& folder) {
 }
 
 // Writes a copy whole; why not, empty = it is there.
-std::string write_copy(const fs::path& folder, const PackageFiles& files, const JsonValue& what) {
+Words write_copy(const fs::path& folder, const PackageFiles& files, const JsonValue& what) {
     std::error_code ec;
     BeforeEachStep::now();
     if (fs::exists(folder, ec)) {
         drop(folder);  // an older one, or what a stop has left of one
         if (fs::exists(folder / kMain, ec)) {
-            return "an older copy cannot be taken away; another program holds it";  // never two states in one
+            // Never two states in one.
+            return {"an older copy cannot be taken away; another program holds it",
+                    "Eine ältere Kopie lässt sich nicht wegnehmen; ein anderes Programm hält sie fest"};
         }
     }
     const auto put = [&](std::string_view name, std::string_view text) {
@@ -106,9 +109,13 @@ std::string write_copy(const fs::path& folder, const PackageFiles& files, const 
         std::error_code made;  // without the folder the writing itself fails and says so
         fs::create_directories(file.parent_path(), made);
         const auto problem = replace_file(file, bytes_of(text));
-        return problem ? std::format("copy of {}: {}", name, file_problem_text(*problem, text.size())) : std::string{};
+        if (!problem) {
+            return Words{};
+        }
+        const Words words = file_words(name, *problem, text.size());
+        return Words{std::format("copy of {}", words.en), std::format("Kopie von {}", words.de)};
     };
-    std::string fault = put(kAbout, write_json(what));
+    Words fault = put(kAbout, write_json(what));
     for (const auto& [name, text] : files.files) {
         if (fault.empty() && name != kMain) {
             fault = put(name, text);
@@ -116,7 +123,9 @@ std::string write_copy(const fs::path& folder, const PackageFiles& files, const 
     }
     const std::string* main = files.find(kMain);
     if (fault.empty()) {
-        fault = main == nullptr ? std::format("copy: there is no {}", kMain) : put(kMain, *main);
+        fault = main == nullptr
+                    ? Words{std::format("copy: there is no {}", kMain), std::format("Kopie: {} fehlt", kMain)}
+                    : put(kMain, *main);
     }
     if (!fault.empty()) {
         drop(folder);
@@ -147,8 +156,8 @@ Moment now() {
               : Moment{};
 }
 
-Expected<fs::path, std::string> Copies::keep(const PackageFiles& files, CopyKind kind, const Moment& when,
-                                             std::string_view name) {
+Expected<fs::path, Words> Copies::keep(const PackageFiles& files, CopyKind kind, const Moment& when,
+                                       std::string_view name) {
     const std::string program{version_string()};
     const std::vector<Copy> there = list();
     if (kind == CopyKind::day) {
@@ -169,13 +178,13 @@ Expected<fs::path, std::string> Copies::keep(const PackageFiles& files, CopyKind
     for (std::size_t n = 2; taken(folder); ++n) {
         folder = folder_ / std::format("{}-{}", base, n);
     }
-    std::string fault = write_copy(folder, files,
-                                   object({{"kind", text_value(kind_name(kind))},
-                                           {"name", text_value(name)},
-                                           {"time", text_value(when.text())},
-                                           {"program", text_value(program)}}));
+    Words fault = write_copy(folder, files,
+                             object({{"kind", text_value(kind_name(kind))},
+                                     {"name", text_value(name)},
+                                     {"time", text_value(when.text())},
+                                     {"program", text_value(program)}}));
     if (!fault.empty()) {
-        OPENMOO2_LOG_WARN("editor", "no copy in '{}': {}", log::path_str(folder), fault);
+        OPENMOO2_LOG_WARN("editor", "no copy in '{}': {}", log::path_str(folder), fault.en);
         return Unexpected{std::move(fault)};
     }
     OPENMOO2_LOG_INFO("editor", "copy kept: '{}'", log::path_str(folder));
@@ -217,13 +226,18 @@ std::vector<Copy> Copies::list() const {
     return out;
 }
 
-Expected<PackageFiles, std::string> Copies::read(const Copy& copy) {
-    return campaign::read_folder(copy.folder);
+Expected<PackageFiles, Words> Copies::read(const Copy& copy) {
+    auto files = campaign::read_folder(copy.folder);
+    if (!files) {
+        const auto again = campaign::read_folder(copy.folder, true);
+        return Unexpected<Words>{{files.error(), again ? files.error() : again.error()}};
+    }
+    return std::move(*files);
 }
 
 // ---- a writing of several files ----
 
-std::string Copies::begin(const Unfinished& writing, const Moment& when) {
+Words Copies::begin(const Unfinished& writing, const Moment& when) {
     std::vector<JsonMember> before;
     for (const auto& [name, hash] : writing.before) {
         before.push_back({name, text_value(hash)});

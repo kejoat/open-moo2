@@ -277,6 +277,7 @@ private:
     };
 
     [[nodiscard]] std::string say(Bilingual words) const;
+    [[nodiscard]] std::string said(const editor::Words& words) const { return german() ? words.de : words.en; }
     [[nodiscard]] std::string in_money_of_data(std::string text) const;
     [[nodiscard]] bool german() const { return language_ == Language::german; }
     [[nodiscard]] const editor::Plan& plan() const { return desk_->work->plan(); }

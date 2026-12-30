@@ -103,6 +103,11 @@ std::vector<Problem> judge(PackageFiles files) {
     return package ? (*package)->warnings : package.error();
 }
 
+// Why the game would not take these files, whatever they hold: a name, a size, their number.
+Words limits_of(const PackageFiles& files) {
+    return {campaign::fault_of_files(files), campaign::fault_of_files(files, true)};
+}
+
 // The files that the commands change.
 std::set<std::string> touched(const std::vector<Command>& commands) {
     std::set<std::string> out;
@@ -171,9 +176,9 @@ JsonValue truth_value(bool truth) {
 
 Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& files) {
     std::vector<Problem> problems;
-    if (std::string fault = campaign::fault_of_files(files); !fault.empty()) {
-        const std::string de = std::format("Das ist keine Kampagne, die sich öffnen lässt ({}).", fault);
-        problems.push_back(cannot_open(std::move(fault), de));
+    if (const Words fault = limits_of(files); !fault.empty()) {
+        problems.push_back(
+            cannot_open(fault.en, std::format("Das ist keine Kampagne, die sich öffnen lässt ({}).", fault.de)));
         return Unexpected{std::move(problems)};
     }
     Document out;
@@ -212,9 +217,9 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
     for (const FileText& f : out.tidy_) {
         tidy.files.emplace_back(f.name, f.text);
     }
-    if (const std::string fault = problems.empty() ? campaign::fault_of_files(tidy) : std::string{}; !fault.empty()) {
-        problems.push_back(cannot_open(std::format("written tidily, {}", fault),
-                                       std::format("Ordentlich geschrieben ist die Kampagne zu groß ({}).", fault)));
+    if (const Words fault = problems.empty() ? limits_of(tidy) : Words{}; !fault.empty()) {
+        problems.push_back(cannot_open(std::format("written tidily, {}", fault.en),
+                                       std::format("Ordentlich geschrieben ist die Kampagne zu groß ({}).", fault.de)));
     }
     if (!problems.empty()) {
         return Unexpected{std::move(problems)};
@@ -364,18 +369,22 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
 
 // ---- changing ----
 
-Expected<Command, std::string> Document::apply(Command c) {
-    const auto refuse = [&](std::string_view why) { return Unexpected{std::format("{}: {}", path_text(c.at), why)}; };
+Expected<Command, Words> Document::apply(Command c) {
+    const auto refuse = [&](std::string_view en, std::string_view de) {
+        const std::string at = path_text(c.at);
+        return Unexpected<Words>{{std::format("{}: {}", at, en), std::format("{}: {}", at, de)}};
+    };
     if (c.at.empty()) {
-        return refuse("no place is named");
+        return refuse("no place is named", "es ist keine Stelle genannt");
     }
     JsonValue* parent = place(c.at, c.at.size() - 1);
     if (parent == nullptr) {
-        return refuse("there is no such place");
+        return refuse("there is no such place", "diese Stelle gibt es nicht");
     }
     const auto* key = std::get_if<std::string>(&c.at.back());
     if (key != nullptr ? !parent->is_object() : !parent->is_array()) {
-        return refuse(key != nullptr ? "there is no object here" : "there is no list here");
+        return key != nullptr ? refuse("there is no object here", "hier steht kein Objekt")
+                              : refuse("there is no list here", "hier steht keine Liste");
     }
     const std::size_t size = key != nullptr ? parent->members.size() : parent->items.size();
     const std::size_t at = key != nullptr ? member_at(*parent, *key) : *std::get_if<std::size_t>(&c.at.back());
@@ -389,7 +398,8 @@ Expected<Command, std::string> Document::apply(Command c) {
                 return c;
             }
             if (key == nullptr) {
-                return refuse(std::format("the list has {} entries", size));
+                return refuse(std::format("the list has {} entries", size),
+                              std::format("die Liste hat {} Einträge", size));
             }
             parent->members.push_back({*key, std::move(c.value)});
             return erase_value(std::move(c.at));
@@ -397,20 +407,21 @@ Expected<Command, std::string> Document::apply(Command c) {
         case Command::Kind::insert:
             if (key != nullptr) {
                 if (there) {
-                    return refuse("there is one already");
+                    return refuse("there is one already", "das gibt es schon");
                 }
                 parent->members.insert(parent->members.begin() + offset(std::min(c.to, size)),
                                        {*key, std::move(c.value)});
             } else {
                 if (at > size) {
-                    return refuse(std::format("the list has {} entries", size));
+                    return refuse(std::format("the list has {} entries", size),
+                                  std::format("die Liste hat {} Einträge", size));
                 }
                 parent->items.insert(parent->items.begin() + offset(at), std::move(c.value));
             }
             return erase_value(std::move(c.at));
         case Command::Kind::erase: {
             if (!there) {
-                return refuse("there is nothing");
+                return refuse("there is nothing", "hier ist nichts");
             }
             JsonValue old;
             if (key != nullptr) {
@@ -424,7 +435,7 @@ Expected<Command, std::string> Document::apply(Command c) {
         }
         case Command::Kind::move: {
             if (!there) {
-                return refuse("there is nothing");
+                return refuse("there is nothing", "hier ist nichts");
             }
             const std::size_t to = std::min(c.to, size - 1);
             const auto turn = [&](auto& list) {
@@ -445,11 +456,11 @@ Expected<Command, std::string> Document::apply(Command c) {
             return c;
         }
     }
-    return refuse("no such command");
+    return refuse("no such command", "diesen Befehl gibt es nicht");
 }
 
-std::string Document::renew(const std::set<std::string>& names) {
-    std::string fault;
+Words Document::renew(const std::set<std::string>& names) {
+    Words fault;
     for (const std::string& name : names) {
         const auto old = std::ranges::find(tidy_, name, &FileText::name);
         const JsonValue* tree = root_.find(name);
@@ -462,11 +473,15 @@ std::string Document::renew(const std::set<std::string>& names) {
         std::string text = written(name, *tree);
         // The reader of the files decides what a value may be: whatever it would not give back does not go in.
         if (is_script(name)) {
-            fault = tree->is_string() ? fault : std::format("{}: a script is one text", name);
+            fault = tree->is_string() ? fault
+                                      : Words{std::format("{}: a script is one text", name),
+                                              std::format("{}: Ein Skript ist ein einziger Text", name)};
         } else if (const JsonParseResult read = parse_json(text); !read.value) {
-            fault = std::format("{}: {}", name, read.error);
+            const JsonWords words = json_words(read);
+            fault = {std::format("{}: {}", name, words.en), std::format("{}: {}", name, words.de)};
         } else if (!same_json(*read.value, *tree)) {
-            fault = std::format("{}: a value that a file cannot hold", name);
+            fault = {std::format("{}: a value that a file cannot hold", name),
+                     std::format("{}: ein Wert, den eine Datei nicht fassen kann", name)};
         }
         if (old != tidy_.end()) {
             old->text = std::move(text);
@@ -475,7 +490,8 @@ std::string Document::renew(const std::set<std::string>& names) {
         }
     }
     if (const JsonValue* main = root_.find(kMain); fault.empty() && main != nullptr && !is_ours(*main)) {
-        fault = std::format("{}: with another \"format\" the campaign could not be opened again", kMain);
+        fault = {std::format("{}: with another \"format\" the campaign could not be opened again", kMain),
+                 std::format("{}: Mit einem anderen \"format\" ließe sich die Kampagne nicht mehr öffnen", kMain)};
     }
     if (!fault.empty()) {
         return fault;
@@ -485,8 +501,8 @@ std::string Document::renew(const std::set<std::string>& names) {
     for (const FileText& f : tidy_) {
         tidy.files.emplace_back(f.name, f.text);
     }
-    fault = campaign::fault_of_files(tidy);
-    return fault.empty() ? campaign::fault_of_files(files()) : fault;
+    fault = limits_of(tidy);
+    return fault.empty() ? limits_of(files()) : fault;
 }
 
 void Document::take_back(std::vector<Command>& back) {
@@ -494,14 +510,14 @@ void Document::take_back(std::vector<Command>& back) {
         if (auto forth = apply(std::move(c))) {
             c = std::move(*forth);
         } else {
-            OPENMOO2_LOG_ERROR("editor", "a step does not lead back: {}", forth.error());  // a fault of apply()
+            OPENMOO2_LOG_ERROR("editor", "a step does not lead back: {}", forth.error().en);  // a fault of apply()
         }
     }
     std::ranges::reverse(back);
 }
 
 ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Command>& back) {
-    std::string fault;
+    Words fault;
     for (Command& c : commands) {
         auto done = apply(std::move(c));
         if (!done) {
@@ -517,7 +533,7 @@ ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Comm
         take_back(back);
         (void)renew(touched(back));
         back.clear();
-        OPENMOO2_LOG_DEBUG("editor", "refused: {}", log::untrusted(fault));
+        OPENMOO2_LOG_DEBUG("editor", "refused: {}", log::untrusted(fault.en));
         return Unexpected{std::move(fault)};
     }
     return std::monostate{};
@@ -585,7 +601,7 @@ ChangeResult Document::type(std::string name, Path at, JsonValue value, std::vec
 ChangeResult Document::take(std::string name, const PackageFiles& files) {
     auto other = open(files);
     if (!other) {
-        return Unexpected{campaign::sentences_of(other.error())};
+        return Unexpected<Words>{{campaign::sentences_of(other.error()), campaign::sentences_of(other.error(), true)}};
     }
     std::vector<Command> commands;
     for (const JsonMember& m : root_.members) {
@@ -633,8 +649,8 @@ bool Document::step(std::vector<Done>& from, std::vector<Done>& to) {
             names.insert(m.key);  // the ends of the lines can be others
         }
     }
-    if (const std::string fault = renew(names); !fault.empty()) {
-        OPENMOO2_LOG_ERROR("editor", "a step leads to files that cannot be read: {}", fault);  // cannot happen
+    if (const Words fault = renew(names); !fault.empty()) {
+        OPENMOO2_LOG_ERROR("editor", "a step leads to files that cannot be read: {}", fault.en);  // cannot happen
     }
     to.push_back(std::move(step));
     return true;

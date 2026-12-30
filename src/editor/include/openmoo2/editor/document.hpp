@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -62,12 +63,19 @@ struct Finding {
 // Why a campaign is not opened, as the one problem that is told.
 [[nodiscard]] campaign::Problem cannot_open(std::string en, std::string de);
 
-// A sentence for the author in both languages.
+// A sentence for the author in both languages. It cannot be made of one text: with a list of members instead of the
+// constructor `Unexpected<Words>{text}` would compile and leave the German one empty.
 struct Words {
     std::string en{}, de{};
+    Words() = default;
+    Words(std::string english, std::string german) : en(std::move(english)), de(std::move(german)) {}
+    // Of a refusal: there is none.
+    [[nodiscard]] bool empty() const noexcept { return en.empty(); }
 };
 
-using ChangeResult = Expected<std::monostate, std::string>;  // the error: why nothing was changed
+// The error: why nothing was changed. The language of the program is not that of the campaign, so whoever refuses
+// something says it in both (#2500).
+using ChangeResult = Expected<std::monostate, Words>;
 
 class Document {
 public:
@@ -135,7 +143,7 @@ private:
     };
     Document() = default;
     // Carries one command out; the command that takes it back, or why it cannot be.
-    [[nodiscard]] Expected<Command, std::string> apply(Command command);
+    [[nodiscard]] Expected<Command, Words> apply(Command command);
     [[nodiscard]] ChangeResult apply_all(std::vector<Command> commands, std::vector<Command>& back);
     void take_back(std::vector<Command>& back);
     bool step(std::vector<Done>& from, std::vector<Done>& to);
@@ -143,7 +151,7 @@ private:
     // Notes a step that was carried out.
     void remember(Done step);
     // Writes these files anew; the reason when one could not be read again.
-    [[nodiscard]] std::string renew(const std::set<std::string>& names);
+    [[nodiscard]] Words renew(const std::set<std::string>& names);
     // A tree in our layout, with the line ends its file has.
     [[nodiscard]] std::string written(std::string_view name, const JsonValue& tree) const;
     [[nodiscard]] const FileText* text_of(const std::vector<FileText>& list, std::string_view name) const noexcept;
