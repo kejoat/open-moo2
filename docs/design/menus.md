@@ -52,6 +52,8 @@ tutorial), and its eight letters fill the button like the words around it.
 - **There is room for all three** at 640, 854 and 1280 columns: the monitor then stands in rows 107 to 375 of 480, over the station and the stars, clear of
   the logo, the version number (row 436) and the frame's corners. A tenth
   row would touch the collars of the frame's pipes (rows 92 and 389).
+- **The version number** at the lower right is that of this program (`0.N.F`, [`../building.md`](../building.md) "Version number", #2642), in the original's font,
+  colours and place, the same in both languages. Classic keeps the original's "Version 1.31".
 - The entries keep their heights (22 and 23 in turn), so the row of buttons grows by 69 rows: 34 up, 35 down; the first starts at 138.
 - The monitor grows by the same 69 rows in the even part of its side pipes and of its arm, between the clamps (rows 206 to 274 once more). Corners,
   clamps, glass and the shadow on the frame are the player's picture, only moved; the frame's pipes meet the moved part at rows 128 and 349 of today's picture. A small

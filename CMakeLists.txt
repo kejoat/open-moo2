@@ -3,9 +3,10 @@
 # OpenMOO2: remake of Master of Orion II (ADR 0003, 0004, 0005). Build: see docs/building.md.
 cmake_minimum_required(VERSION 3.28)
 
-# The one place of the version number: --version, logs, crash reports and saves take it from here.
+# The one place of the version number: main menu, --version, logs, crash reports, saves and packages take it from here.
+# Until 1.0 it is 0.N.F (#2642): N = the number of the batch that brings the program to main, F = a further fix in it.
 project(OpenMOO2
-    VERSION 0.1.0
+    VERSION 0.165.0
     DESCRIPTION "Open-source remake of Master of Orion II: Battle at Antares"
     LANGUAGES C CXX)  # C only for libFLAC, libvorbis and its reader (src/formats)
 

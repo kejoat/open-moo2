@@ -11,6 +11,7 @@
 
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/version.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
@@ -186,6 +187,14 @@ CreditStyle credit_style(const content::DataFiles& data) {
     return kStyles[own ? static_cast<std::size_t>(data.language()) : 0];
 }
 
+std::string main_menu_version(bool remake) {
+    if (!remake) {
+        return "Version 1.31";
+    }
+    const Version own = openmoo2::version();
+    return std::format("Version {}.{}.{}", own.major, own.minor, own.patch);
+}
+
 Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets,
                                                                              std::optional<Language> remake) {
     auto art = std::make_shared<MainMenuArt>();
@@ -220,6 +229,7 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
+    art->version_text = main_menu_version(remake.has_value());
     if (remake) {
         art->remake = make_remake_menu(*art, assets, *remake);
     }
@@ -421,7 +431,7 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
     version.font = 1;
     version.colours[0] = 208;
     version.colours[1] = 215;
-    render::draw_text(surface.pixels(), *art.fonts, version, {492 + places.menu_x(), 433}, "Version 1.31", nullptr);
+    render::draw_text(surface.pixels(), *art.fonts, version, {492 + places.menu_x(), 433}, art.version_text, nullptr);
     if (state.credit_step >= 0) {
         draw_credit_roll(surface, art, state.credit_step, places.credits_x(), state.credits_behind);
     }

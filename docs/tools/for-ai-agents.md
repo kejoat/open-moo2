@@ -81,7 +81,7 @@ The version of the program, to record it next to your results.
 ### version show
 
 `openmoo2-tool --json version show` (the same answer as `openmoo2-tool --json --version`).
-`data` (strings): `version` ("0.1.0"), `name`.
+`data` (strings): `version` (like "0.165.0"), `name`.
 
 ## about
 
