@@ -235,6 +235,43 @@ TEST_CASE("campaign talks: parts that wait for each other are told, but not wher
     CHECK(circles(event("a", after("goal", "rich")), after("event", "a"), true) == 0);
 }
 
+TEST_CASE("campaign talks: what waits some turns for the only required goal is told (#2436)", "[campaign][authors]") {
+    // One more event with this condition, and how many are said to come after the victory.
+    const auto late = [](const std::string& when, const std::string& goals = "") {
+        std::string json = with(small_campaign(), "\"triggers\": [",
+                                R"("triggers": [{ "id": "late", "when": )" + when + R"(, "then": [] }, )");
+        if (!goals.empty()) {
+            json = with(std::move(json), "\"goals\": [", "\"goals\": [" + goals + ", ");
+        }
+        const ReadResult r = read_campaign(json);
+        INFO(sentences_of(r.problems));
+        CHECK(r.campaign.has_value());
+        return std::ranges::count_if(r.problems, [](const Problem& p) {
+            return p.warning && p.sentence(false).find("plays on after the victory") != std::string::npos &&
+                   p.sentence(true).find("nach dem Sieg weiterspielt") != std::string::npos;
+        });
+    };
+    const auto after = [](const std::string& turns) {
+        return R"({ "is": "after", "goal": "hold", "turns": )" + turns + " }";
+    };
+    const std::string turn = R"({ "is": "turn_reached", "turn": 5 })", three = after("3");
+    CHECK(late(three) == 1);
+    CHECK(late(after(R"({ "easy": 0, "normal": 0, "hard": 2 })")) == 1);
+    CHECK(late(after("0")) == 0);
+    CHECK(late(turn) == 0);
+    CHECK(late(R"({ "all": [)" + three + ", " + turn + "] }") == 1);
+    CHECK(late(R"({ "any": [)" + three + ", " + turn + "] }") == 0);
+    CHECK(late(R"({ "not": )" + three + " }") == 0);
+    CHECK(late(R"({ "some": [)" + three + ", " + turn + R"(], "count": 1 })") == 0);
+    CHECK(late(R"({ "some": [)" + three + ", " + turn + R"(], "count": 2 })") == 1);
+    // With a second required goal the map goes on; one that is not required changes nothing.
+    const auto second = [&](const char* need) {
+        return R"({ "id": "more", "need": ")" + std::string{need} + R"(", "text": "hello", "when": )" + turn + " }";
+    };
+    CHECK(late(three, second("required")) == 0);
+    CHECK(late(three, second("optional")) == 1);
+}
+
 TEST_CASE("campaign talks: at most six answers with 40 lines of reply each", "[campaign][authors]") {
     const auto many = [](std::size_t answers, std::size_t lines) {
         std::string list, reply;
