@@ -207,6 +207,9 @@ struct GalaxySettings {
     // leaves room for one or two, and for "more" (GalaxyOptions::space_monsters 1) three times the chance. Asked for by
     // the same maps.
     bool monsters_as_before = false;
+    // The planet limit takes Orion's planet and planets with a find away like any other, as in all games until
+    // 2026-12-30 (#2634, #2635). Asked for by the same maps.
+    bool limit_as_before = false;
 };
 
 // One star of a new galaxy.
