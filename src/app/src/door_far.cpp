@@ -420,7 +420,8 @@ std::string sit_down_far(Session& session) {
             session.pending_reports.push_back(lost_planet_words(session, report));
         }
     }
-    if (previous && save::full_stardate(*session.save) < save::full_stardate(*previous)) {
+    // A load there, or a new game: the turn he sees now is not the one that follows his last one.
+    if (previous && answer->first_time && save::full_stardate(*session.save) <= save::full_stardate(*previous)) {
         const std::string date = stardate_text(session, save::full_stardate(*session.save));
         session.pending_reports.push_back(render::utf8_to_font_text(
             session.language == Language::german

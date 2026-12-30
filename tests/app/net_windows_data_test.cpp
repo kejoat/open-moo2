@@ -27,6 +27,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -225,7 +226,7 @@ struct Two {
     }
     void host_round() {
         host->stack.tick();
-        app::look_after_net_game(host->session, &host->stack);
+        app::windows_of_the_round(host->session, host->stack, host_words);
         at_host.see(host->shown());
         luck.see(host->session, host->shown());
     }
@@ -244,7 +245,7 @@ struct Two {
         host_round();
         host_clicks();
         guest_screens->tick();
-        app::look_after_net_game(*guest, guest_screens.get());
+        app::windows_of_the_round(*guest, *guest_screens, guest_words);
         at_guest.see(there());
     }
     [[nodiscard]] std::string there() const { return std::string{guest_screens->top()->name()}; }
@@ -317,6 +318,7 @@ struct Two {
     std::unique_ptr<app::Session> guest{};
     std::shared_ptr<app::JoinedGame> joined{};
     std::unique_ptr<ui::ScreenStack> guest_screens{};
+    app::ProgramWords host_words{}, guest_words{};  // for the step of the main loop
     Shown at_host{}, at_guest{};
     Way luck{};
     int host_waits = 0;
@@ -457,6 +459,30 @@ TEST_CASE("network windows: a guest's battle opens in his program as at one comp
         CHECK(p.guest->data_notice.empty());
         CHECK(p.guest->lost_told.empty());  // no window was left out
     }
+    fs::remove_all(folder);
+}
+
+// The last row of the table "Who has to click" (network-step-5.md section 2).
+TEST_CASE("network windows: between two windows of a turn no box of the program comes (#2493, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const fs::path save = content::from_utf8(battle_save());
+    const fs::path folder = test::unique_root("openmoo2-net-guest-between");
+    fs::create_directories(folder);
+    Two p(save, folder, {.least = 1, .most = 10});
+    p.both_end_their_turn();
+    p.until_there("battle-target");
+    p.click_there(first_enemy_fleet(*p.guest_screens));
+    p.guest_words.lost_folder = "A word of the program.";
+    bool between = false, waited = false;
+    p.until("his next window", [&] {
+        const auto names = p.guest_screens->names();
+        waited = waited || names.back() == "turn-windows";
+        between =
+            between || (names.size() > 1 && names[names.size() - 2] == "turn-windows" && names.back() == "notice-box");
+        return std::ranges::find(names, "battle-attacked") != names.end();
+    });
+    CHECK(waited);
+    CHECK_FALSE(between);
     fs::remove_all(folder);
 }
 
