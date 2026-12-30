@@ -127,7 +127,7 @@ struct ImportFlow::Room : std::enable_shared_from_this<Room> {
     void add_checked(content::SourceCheck check, unsigned began);
     void select_for_patch(const content::SourceCheck& patch);
     void run_import(unsigned began);
-    [[nodiscard]] bool earlier_import_whole() const;
+    void look_at_earlier();
     [[nodiscard]] bool ready(std::size_t index) const;
     void go_on(unsigned began) const;
     void clear_progress();
@@ -354,10 +354,14 @@ void ImportFlow::Room::select_for_patch(const content::SourceCheck& patch) {
     }
 }
 
-// The data folder holds a whole import (a stopped or failed one leaves the earlier data as it was).
-bool ImportFlow::Room::earlier_import_whole() const {
+// After an import that was stopped or has failed: what is with the game imported earlier. As a rule it is as it was;
+// the mark of an unfinished import beside its list says that some of its files could not go back. With the lock.
+void ImportFlow::Room::look_at_earlier() {
     std::error_code ec;
-    return fs::is_regular_file(config.data_dir / std::string(content::kManifestName), ec);
+    const bool there = fs::is_regular_file(config.data_dir / std::string(content::kManifestName), ec);
+    const bool mark = fs::exists(config.data_dir / std::string(content::kUnfinishedName), ec);
+    state.earlier_whole = there && !mark;
+    state.earlier_mixed = there && mark;
 }
 
 // Imports the selected copy with the lock open; nobody gives this work up, so what it says at its end counts.
@@ -430,7 +434,7 @@ void ImportFlow::Room::run_import(unsigned began) {
         }
     } catch (const content::ImportError& e) {
         const std::scoped_lock lock(mutex);
-        state.earlier_whole = earlier_import_whole();
+        look_at_earlier();
         if (e.code() == "cancelled") {
             state.phase = FlowPhase::choose;
             OPENMOO2_LOG_INFO("app", "import cancelled");
@@ -446,7 +450,7 @@ void ImportFlow::Room::run_import(unsigned began) {
         OPENMOO2_LOG_ERROR("app", "import failed: {}", e.what());
         const std::scoped_lock lock(mutex);
         state.phase = FlowPhase::failed;
-        state.earlier_whole = earlier_import_whole();
+        look_at_earlier();
         state.error_code = "io-error";
         state.error = content::fitting(e.what());
         state.error_message = {"", {}, state.error};
@@ -463,6 +467,8 @@ ImportFlow::ImportFlow(FlowConfig config) : room_(std::make_shared<Room>(std::mo
 }
 
 ImportFlow::~ImportFlow() {
+    // They go here, not with the last thread that holds the room: else unpacked images stay when the program ends.
+    std::vector<content::SourceCheck> entries;
     std::unique_lock lock(room_->mutex);
     ++room_->stops;
     room_->tasks.clear();
@@ -470,6 +476,7 @@ ImportFlow::~ImportFlow() {
         room_->idle.wait(lock, [this] { return room_->worker == 0; });
     }
     room_->worker = 0;
+    entries.swap(room_->state.entries);
 }
 
 // For tests and the headless import: until the queue is empty.

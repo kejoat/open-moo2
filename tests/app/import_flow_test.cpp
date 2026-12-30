@@ -228,6 +228,7 @@ TEST_CASE("import flow: leaving and stopping do not wait for a drive that does n
     const c::EditionTable table = fx::fake_table();
     fx::make_game(root / "game");
     fx::make_game(root / "far");
+    fx::make_disc_image(root / "disc.iso");
     std::atomic<bool> gate{false};
     std::atomic<int> asked{0};
     const auto stand = [&] {
@@ -283,6 +284,21 @@ TEST_CASE("import flow: leaving and stopping do not wait for a drive that does n
             gate = true;
             REQUIRE(app::wait_for_errands(60s));
         }
+        {  // left with a disc image in the list: what was unpacked of it goes at once, whoever still stands there
+            auto flow = std::make_unique<app::ImportFlow>(cfg);
+            begin(*flow);
+            REQUIRE(until_asked());
+            flow->cancel();
+            flow->add_source(root / "disc.iso");
+            flow->wait_idle();
+            REQUIRE(flow->snapshot().entries.size() == 1);
+            CHECK_FALSE(fs::is_empty(root / "scratch"));
+            flow.reset();
+            CHECK_FALSE(app::wait_for_errands(0ms));
+            CHECK(fs::is_empty(root / "scratch"));
+            gate = true;
+            REQUIRE(app::wait_for_errands(60s));
+        }
         {  // stopped: said at once, and the next copy is checked and imported meanwhile
             app::ImportFlow flow(cfg);
             begin(flow);
@@ -302,6 +318,70 @@ TEST_CASE("import flow: leaving and stopping do not wait for a drive that does n
             REQUIRE(app::wait_for_errands(60s));
             CHECK(flow.snapshot().entries.size() == 1);  // what was given up has changed nothing
             CHECK(flow.snapshot().phase == app::FlowPhase::done);
+        }
+    }
+}
+
+// What a thread's work holds is gone when the thread counts as over: the program may end then.
+TEST_CASE("errand: it is over when what it held is gone, too", "[app]") {
+    std::atomic<bool> gone{false};
+    {
+        const std::shared_ptr<int> held(new int(1), [&gone](const int* p) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            delete p;  // NOLINT(cppcoreguidelines-owning-memory)
+            gone = true;
+        });
+        std::atomic<bool> begun{false};
+        const app::Errand<int> errand([held, &begun](app::Errand<int>::Room&) {
+            begun = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));  // the others let go of it meanwhile
+        });
+        while (!begun) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
+    CHECK(gone);
+}
+
+// The page after a failed import tells what is with the earlier game (#2544).
+TEST_CASE("import flow: an earlier import that is a mixture is not called unchanged", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-mixed");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    for (const bool mixed : {false, true}) {
+        CAPTURE(mixed);
+        fs::remove_all(root / "data");
+        app::FlowConfig cfg = config_for(root, table);
+        {
+            app::ImportFlow first(cfg);
+            first.add_source(root / "game");
+            first.wait_idle();
+            first.start_import();
+            first.wait_idle();
+            REQUIRE(first.snapshot().phase == app::FlowPhase::done);
+        }
+        fs::remove(root / "data" / "FONTS.LBX");  // something is left to copy
+        if (mixed) {
+            fx::write_file(root / "data" / c::kUnfinishedName, "some files could not go back");
+        }
+        cfg.simulated_free_bytes = 0;
+        app::ImportFlow flow(cfg);
+        flow.add_source(root / "game");
+        flow.wait_idle();
+        flow.start_import();
+        flow.wait_idle();
+        const app::FlowSnapshot s = flow.snapshot();
+        REQUIRE(s.phase == app::FlowPhase::failed);
+        CHECK(s.earlier_whole == !mixed);
+        CHECK(s.earlier_mixed == mixed);
+        for (const auto l : {openmoo2::Language::english, openmoo2::Language::german}) {
+            const bool en = l == openmoo2::Language::english;
+            const std::string page = app::describe_failure(s, l);
+            CHECK((page.find(en ? "is unchanged and still works" : "ist unverändert und läuft weiter") !=
+                   std::string::npos) == !mixed);
+            CHECK((page.find(en ? "not complete at the moment" : "gerade nicht vollständig") != std::string::npos) ==
+                  mixed);
         }
     }
 }
