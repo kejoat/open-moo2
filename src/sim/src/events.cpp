@@ -669,6 +669,7 @@ void Events::periodic_reset() {
 
 // Once a turn: whether an event happens, which kind and for whom; then the domination and the extra message.
 void Events::determine_event() {
+    follow_owners();
     auto& pl = w_.players;
     event_luck_tick();
     const int event_luck = event_luck_roll();
@@ -1141,8 +1142,29 @@ void Events::count_waiting(const std::array<bool, kEventKinds>& told) {
     }
 }
 
+// fix.events.new_owner (#2125): a comet, a plague and a boom belong to whoever owns their colony now. The original
+// leaves the empire they began with in the slot, for the news and for the draw of the next bad event.
+void Events::follow_owners() {
+    if (!r_.fix_new_owner) {
+        return;
+    }
+    for (const int k : {2, 16, 17}) {
+        const int colony = tgt(k);
+        if (st(k) == ev_free || st(k) == ev_done || colony < 0 || colony >= w_.num_colonies) {
+            continue;
+        }
+        const int owner = w_.colonies.i8(colony, 0);
+        if (owner >= 0 && owner < w_.num_players && owner != s8(subj(k))) {
+            OPENMOO2_LOG_DEBUG("sim", "events: event {} at colony {} goes from empire {} to empire {}", k, colony,
+                               s8(subj(k)), owner);
+            w_.events.w8(k, 0, owner);
+        }
+    }
+}
+
 // Once a turn: announcement states settle and every new or running event takes effect.
 void Events::turn_effects() {
+    follow_owners();
     auto& ev = w_.events;
     std::array<bool, kEventKinds> told{};
     for (int k = 0; k < kEventKinds; ++k) {

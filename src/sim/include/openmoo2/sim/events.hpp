@@ -199,6 +199,7 @@ private:
     void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                    const std::array<int, 3>& fleet);
     void effect_of(int k);
+    void follow_owners();
     void set_work_left(int k, int left, int second);
     void free_slot(int k);
     void count_waiting(const std::array<bool, kEventKinds>& told);

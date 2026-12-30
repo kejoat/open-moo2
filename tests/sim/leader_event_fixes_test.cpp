@@ -143,6 +143,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.combat.guardian_must_fall", [](const TurnRules& r) { return r.combat.fix_guardian_must_fall; }},
         {"fix.events.supernova_no_research", [](const TurnRules& r) { return r.events.fix_supernova_no_research; }},
         {"fix.events.finished_stays_finished", [](const TurnRules& r) { return r.events.fix_finished_events; }},
+        {"fix.events.new_owner", [](const TurnRules& r) { return r.events.fix_new_owner; }},
         {"fix.events.flux_test", [](const TurnRules& r) { return r.events.fix_flux_test; }},
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
@@ -635,6 +636,43 @@ TEST_CASE("event fixes: what is over stays over (#823, #827)", "[sim][fixes]") {
         CHECK(before > 360);
         CHECK(ended(*on, kind) == 400);
     }
+}
+
+TEST_CASE("event fixes: an event of a colony goes to whoever has conquered it (#2125)", "[sim][fixes]") {
+    // The event began with empire 0; its colony belongs to `owner` now. The empire in the slot after a turn, and after
+    // the step that draws a new event.
+    const auto subject = [](const TurnRules& r, int kind, int state, int owner, bool draw) {
+        auto w = galaxy(4711, 300);
+        w->colonies.w8(0, 0, owner);
+        w->events.w8(kind, 0, 0);
+        w->events.w8(kind, kState, state);
+        w->events.w8(kind, kTimer, 5);
+        w->events.w16(kind, kTarget, 0);
+        w->events.w16(kind, kValue, 5000);
+        w->events.w16(kind, kRest, 5000);
+        Events e(*w, r.events);
+        if (draw) {
+            e.determine_event();
+        } else {
+            e.turn_effects();
+        }
+        return static_cast<int>(w->events.u8(kind, 0));
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.new_owner"});
+    for (const int kind : {2, 16, 17}) {
+        for (const int state : {ev_running, ev_run_news}) {
+            for (const bool draw : {false, true}) {
+                INFO("kind " << kind << " state " << state << " draw " << draw);
+                CHECK(subject(*off, kind, state, 1, draw) == 0);
+                CHECK(subject(*on, kind, state, 1, draw) == 1);
+                CHECK(subject(*on, kind, state, 0, draw) == 0);
+                CHECK(subject(*on, kind, state, 0xFF, draw) == 0);  // a colony that is gone has no owner
+            }
+        }
+        CHECK(subject(*on, kind, ev_done, 1, false) == 0);  // it is over
+    }
+    CHECK(subject(*on, 6, ev_running, 1, false) == 0);  // an event of an empire stays with it
 }
 
 TEST_CASE("event fixes: comets, monsters, relations, stars without research (#819, #822, #824)", "[sim][fixes]") {

@@ -77,6 +77,7 @@ struct EventRules {
     bool fix_pirate_loot = false;            // fix.events.pirate_loot: the loot of a large treasury (#821)
     bool fix_supernova_no_research = false;  // fix.events.supernova_no_research: a least amount of work (#822)
     bool fix_finished_events = false;        // fix.events.finished_stays_finished: over is over (#823, #827)
+    bool fix_new_owner = false;              // fix.events.new_owner: a colony's event goes to its new owner (#2125)
     bool fix_flux_test = false;              // fix.events.flux_test: comets and monsters without a flux only (#824)
     bool fix_traveller_survives = false;     // fix.leaders.traveller_survives: not aboard, not lost (#1426)
     bool fix_monster_news = false;           // fix.events.monster_news: every deed of a monster is told once (#825)

@@ -470,6 +470,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.events.monster_end_told: News of the hydra's end
 ##  - fix.events.monster_leaves_once: Monsters stay and wander on
 ##  * fix.events.monster_news: Every deed of a monster is told
+##    fix.events.new_owner: News name a colony's new owner
 ##    fix.events.no_research_field: No research event without research
 ##  * fix.events.pirate_loot: Pirates never bring money
 ##    fix.events.supernova_no_research: A star does not save itself
