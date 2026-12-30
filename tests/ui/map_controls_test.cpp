@@ -1663,6 +1663,43 @@ TEST_CASE("galaxy map: Classic's clicks count when the button is let go", "[ui][
         kStar, kGround);
 }
 
+// Seen in the original on 2026-12-30 (#2473), the fields read from its table: a key waits over the map and the buttons
+// only, beside a fleet panel as well.
+TEST_CASE("galaxy map: Classic's keys do not wait on the frame", "[ui][galaxy][classic][clicks]") {
+    struct Place {
+        render::Point at;
+        bool waits;
+    };
+    for (const auto& [at, waits] : {Place{{20, 300}, false}, Place{{535, 200}, false}, Place{{22, 22}, true},
+                                    Place{{527, 421}, true}, Place{{50, 450}, true}}) {
+        CAPTURE(at.x, at.y);
+        auto map = screen();
+        int opened = 0;
+        map->set_colonies_handler([] { return ui::Transition::stay(); });
+        map->set_planets_handler([&opened] {
+            ++opened;
+            return ui::Transition::stay();
+        });
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::move(map));
+        test::mouse_part(stack, test::MouseType::mouse_down, at);
+        test::type_letters(stack, "p");
+        CHECK(opened == (waits ? 0 : 1));
+        test::mouse_part(stack, test::MouseType::mouse_up, at);
+        stack.tick();
+        CHECK(opened == 1);
+        // The same with a fleet panel open: Escape closes it.
+        stack.push(std::make_unique<ui::FleetPanel>(sim::FleetPanelView{}, std::make_shared<ui::FleetPanelArt>(),
+                                                    render::Point{121, 121}, ui::FleetPanelHooks{}));
+        test::mouse_part(stack, test::MouseType::mouse_down, at);
+        ui::InputEvent escape;
+        escape.key = ui::Key::escape;
+        stack.handle(escape);
+        CHECK(stack.size() == (waits ? 2U : 1U));
+    }
+}
+
 // A press marks the ship at once; let go on a star, the ships still marked go there (seen in the original, #2437).
 TEST_CASE("fleet panel: Classic orders at the release, also when the button comes from a ship",
           "[ui][galaxy][fleet-panel][classic][clicks]") {
