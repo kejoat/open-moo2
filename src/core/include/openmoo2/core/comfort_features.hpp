@@ -185,9 +185,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "{find} on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
      "{find} auf der Sternenkarte: Namen von Stern, Kolonie, Flotte oder Anführer tippen und hinspringen."},
     {"encyclopedia", &ComfortFeatures::encyclopedia, "Encyclopedia", "Enzyklopädie",
-     "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.",
-     "{encyclopedia} oder ein Knopf unter einem Hilfefenster: Technologien, Gebäude, Schiffsteile, Völker, "
-     "Forschungsbaum."},
+     "{encyclopedia}, or a button below a help box: technologies, buildings, ship parts, races, technology tree. "
+     "Off: the information screen has Tech Review and Reference again.",
+     "{encyclopedia} oder Knopf unter einer Hilfe: Technologien, Gebäude, Schiffsteile, Völker, Forschungsbaum. "
+     "Aus: Tech Review und Reference stehen wieder bei den Informationen."},
     {"map_notes", &ComfortFeatures::map_notes, "Notes on the map", "Notizen auf der Karte",
      "Your own sign and text at a star: {notes} in the star's box; {notes} on the map lists them.",
      "Eigenes Zeichen und Text an einem Stern: {notes} im Sternfenster; {notes} auf der Karte zeigt die Liste."},

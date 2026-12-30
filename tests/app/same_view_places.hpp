@@ -143,6 +143,15 @@ inline std::vector<Place> places(std::uint16_t own_colony, std::int16_t unknown)
         out.push_back(
             screen("info " + std::to_string(page), [page](app::Session& s) { return app::open_info_screen(s, page); }));
     }
+    // Without the encyclopedia these two are the original's lists (#2415), else pages of the Remake.
+    for (const int page : {1, 4}) {
+        out.push_back(screen("info " + std::to_string(page) + " without the encyclopedia", [page](app::Session& s) {
+            const bool book = std::exchange(s.comforts.encyclopedia, false);
+            Opened opened = app::open_info_screen(s, page);
+            s.comforts.encyclopedia = book;
+            return opened;
+        }));
+    }
     out.push_back({.name = "search",
                    .open = [](seat_test::Table& t) { return follow(t, app::open_find(t.session, map_of(t))); }});
     out.push_back({.name = "notes",

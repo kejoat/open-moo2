@@ -196,6 +196,17 @@ TEST_CASE("empire records: a load that fails leaves the running game its records
     CHECK_FALSE(app::make_sidecar(g.session).statistics.empty());  // the next save still has them
 }
 
+TEST_CASE("empire records: the pages know whether the encyclopedia is on (#2415)", "[app][record]") {
+    const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-book");
+    for (const bool book : {true, false}) {
+        CAPTURE(book);
+        g->comforts.encyclopedia = book;
+        const auto shown = app::own_info_pages(*g, two_tables::state_of(*g->save));
+        REQUIRE(shown);
+        CHECK(shown->book == book);
+    }
+}
+
 TEST_CASE("empire records: an opponent has the name of the other pages, in the letters of the fonts (#2416)",
           "[app][record]") {
     const auto g = game_in(save::SidecarMode::modern, "openmoo2-record-name");

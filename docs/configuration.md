@@ -1047,8 +1047,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #tooltips = true
 
-## H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree. Your own
-## keys: key_encyclopedia.
+## H, or a button below a help box: technologies, buildings, ship parts, races, technology tree. Off: the
+## information screen has Tech Review and Reference again. Your own keys: key_encyclopedia.
 ## Values: true or false. Default: true. Example: encyclopedia = false
 ## Only in the Remake.
 #encyclopedia = true
