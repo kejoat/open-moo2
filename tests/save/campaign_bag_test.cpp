@@ -25,7 +25,7 @@ using campaign::same_number;
 
 namespace {
 
-constexpr int kTreasury = 0x32, kTech = 0x117, kPendingOffer = 0x5A1;
+constexpr int kTreasury = 0x32, kField = 0xC4, kTech = 0x117, kLevels = 0x1D1, kPendingOffer = 0x5A1;
 constexpr int kKind = 0x23, kExperience = 0x24, kAssigned = 0x35, kStatus = 0x39, kEmployer = 0x3A;
 constexpr int kOffered = 4, kWaitsAtStar = 5, kFree = 0xFF, kDead = 0xFE, kStarSpecial = 0x28;
 
@@ -71,6 +71,15 @@ struct NewMap {
     }
     [[nodiscard]] std::int64_t money() const { return static_cast<std::int32_t>(game->players.u32(0, kTreasury)); }
     [[nodiscard]] bool knows(int technology) const { return game->players.u8(0, kTech + technology) == 3; }
+    // 0 or 1 closed, 2 open, 3 finished.
+    [[nodiscard]] int field(int number) const { return game->players.u8(0, kField + number); }
+    [[nodiscard]] std::vector<int> all_fields() const {
+        std::vector<int> out;
+        for (int f = 0; f < sim::kResearchFields; ++f) {
+            out.push_back(field(f));
+        }
+        return out;
+    }
     // Those who serve the empire.
     [[nodiscard]] std::vector<int> serving(int empire = 0) const {
         std::vector<int> out;
@@ -221,6 +230,106 @@ TEST_CASE("campaign bag: technologies come along up to their cost (#2488)", "[sa
     }
     CHECK(NewMap{}.bring(bag, technologies(std::nullopt)).technologies == bag.technologies);
     CHECK(NewMap{}.bring(bag, money(100)).technologies.empty());
+}
+
+TEST_CASE("campaign bag: research goes on where it stood, up to its cost, or begins anew (#2488)",
+          "[save][campaign][bag]") {
+    const sim::ResearchRules& research = all_rules().research;
+    // The first five fields of every branch are finished, with one technology of each.
+    Bag bag;
+    for (const int start : research.column_chain_start) {
+        int f = start;
+        for (int n = 0; n < 5; ++n, f = research.field_next[static_cast<std::size_t>(f)]) {
+            bag.fields.push_back(f);
+            bag.technologies.push_back(research.field_apps[static_cast<std::size_t>(f)][0]);
+        }
+    }
+    std::ranges::sort(bag.fields);
+    std::ranges::sort(bag.technologies);
+    const std::vector<int> new_game = NewMap{}.all_fields();
+    for (const std::optional<std::int64_t> limit :
+         {std::optional<std::int64_t>{}, std::optional<std::int64_t>{0}, std::optional<std::int64_t>{399},
+          std::optional<std::int64_t>{400}, std::optional<std::int64_t>{401}}) {
+        CAPTURE(limit.value_or(-1));
+        NewMap map;
+        const std::uint32_t draws = map.game->rng.seed();
+        const Bag along = map.bring(bag, technologies(limit));
+        CHECK(map.game->rng.seed() == draws);
+        std::vector<int> came;
+        for (const int start : research.column_chain_start) {
+            // In every branch: finished ones, then one that is open, then closed ones.
+            int f = start;
+            const auto comes = [&](int field) {
+                const bool cheap = !limit || research.cost_of(field) <= *limit;
+                return new_game[static_cast<std::size_t>(field)] == 3 ||
+                       (cheap && std::ranges::binary_search(bag.fields, field));
+            };
+            for (; comes(f); f = research.field_next[static_cast<std::size_t>(f)]) {
+                CHECK(map.field(f) == 3);
+                if (new_game[static_cast<std::size_t>(f)] != 3) {
+                    came.push_back(f);
+                }
+            }
+            CHECK(map.field(f) == 2);
+            while (f < sim::kFirstRepeatField) {
+                f = research.field_next[static_cast<std::size_t>(f)];
+                CHECK(map.field(f) < 2);
+            }
+        }
+        std::ranges::sort(came);
+        CHECK(along.fields == came);
+        CHECK((!limit || *limit > 0 || came.empty()));
+        CHECK(sim::run_turn(*map.game, all_rules()).ok);
+        const std::vector<int> after = campaign::bag_after(bag, along, *map.game, 0).fields;
+        CHECK(std::ranges::includes(after, bag.fields));  // the dear ones wait for a later map
+        CHECK(std::ranges::adjacent_find(after) == after.end());
+    }
+    // The author begins the research anew: the technologies come, the fields are those of a new game.
+    Bring anew = technologies(std::nullopt);
+    anew.technologies->progress = false;
+    NewMap map;
+    const Bag along = map.bring({.fields = bag.fields}, anew);
+    CHECK(along.fields.empty());
+    CHECK(map.all_fields() == new_game);
+    NewMap with_all;
+    CHECK(with_all.bring(bag, anew).fields.empty());
+    CHECK(std::ranges::all_of(bag.technologies, [&](int t) { return with_all.knows(t); }));
+    CHECK(sim::run_turn(*with_all.game, all_rules()).ok);
+}
+
+TEST_CASE("campaign bag: the endless levels come along, each with its price (#2488)", "[save][campaign][bag]") {
+    const sim::ResearchRules& research = all_rules().research;
+    constexpr int kFirst = sim::kFirstRepeatField, kLast = sim::kResearchFields - 1;
+    Bag bag;
+    for (int f = 1; f < sim::kUnreachableField; ++f) {
+        bag.fields.push_back(f);
+    }
+    bag.levels = {{kFirst, 3}, {kLast, 255}};
+    const auto level = [](const NewMap& map, int f) { return map.game->players.u8(0, kLevels + f); };
+    NewMap all;
+    const Bag along = all.bring(bag, technologies(std::nullopt));
+    CHECK(level(all, kFirst) == 3);
+    CHECK(level(all, kLast) == 255);
+    CHECK(level(all, kFirst + 1) == 0);
+    CHECK(all.field(kFirst) == 2);  // it never ends
+    CHECK(along.levels == bag.levels);
+    CHECK(sim::run_turn(*all.game, all_rules()).ok);
+    for (const int more : {-1, 0, 1}) {  // the second level costs exactly so much
+        CAPTURE(more);
+        NewMap map;
+        (void)map.bring(bag, technologies(research.cost_of(kFirst, 1) + more));
+        CHECK(level(map, kFirst) == (more < 0 ? 1 : 2));
+    }
+    // A branch that is not finished here has no levels.
+    NewMap early;
+    CHECK(early.bring({.levels = bag.levels}, technologies(std::nullopt)).levels.empty());
+    CHECK(level(early, kFirst) == 0);
+    // At the end the higher number counts: levels are never lost.
+    all.game->players.w8(0, kLevels + kFirst, 5);
+    all.game->players.w8(0, kLevels + kFirst + 1, 1);
+    CHECK(campaign::bag_after(bag, along, *all.game, 0).levels ==
+          std::vector<campaign::BagLevels>{{kFirst, 5}, {kFirst + 1, 1}, {kLast, 255}});
+    CHECK(campaign::bag_after(bag, {}, *NewMap{}.game, 0).levels == bag.levels);
 }
 
 TEST_CASE("campaign bag: what nobody can research has no cost and comes only without a limit (#2488)",
