@@ -11,6 +11,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -77,13 +78,11 @@ public:
         };
         detail::errand_begins();
         try {
-            std::thread([run]() mutable {
+            std::thread([mine = std::optional{run}]() mutable {
                 const crash::ThreadCover cover;
                 crash::test_crash_here("errand");
-                {  // what the work holds goes before it counts as over
-                    const auto mine = std::move(run);
-                    mine();
-                }
+                (*mine)();
+                mine.reset();  // what the work holds goes before it counts as over
                 detail::errand_ends();
             }).detach();
         } catch (const std::system_error& e) {  // the system has no thread left: then it is done here
