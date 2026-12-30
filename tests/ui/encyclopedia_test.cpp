@@ -958,7 +958,7 @@ TEST_CASE("encyclopedia, trial: stop changes to the still picture, as large and 
     // ones.
     const auto& start = like.fade(like.nearest(), 0);
     CHECK(start.palette.start == 192);
-    CHECK(start.palette.colours.size() == 2);
+    CHECK(start.palette.colours.size() == 3);  // of the frame, of the still one, and the ground
     CHECK(dots(start.image) >= wanted);
     CHECK(std::ranges::count(start.image.pixels, 193) <= dots(start.image) - wanted);
     // In the window: it runs on to the like frame, changes, is still; and back.
