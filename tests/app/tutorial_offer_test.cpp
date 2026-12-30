@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../test_tmp.hpp"
@@ -76,8 +77,41 @@ TEST_CASE("tutorial offer: its text fits the box in both languages (needs MOO2_L
     ui::Assets assets(files);
     const auto art = ui::load_metal_art(assets);
     REQUIRE(art);
+    const auto shown = [&art](const std::string& text, bool german, render::Size picture) {
+        ui::TutorialLayer layer;
+        layer.set_art(*art);
+        ui::TutorialBox box;
+        box.title = german ? "Einführung" : "Tutorial";
+        box.text = text;
+        box.buttons = ui::tutorial_offer_labels(german);
+        box.keep.inside = ui::tutorial_inside("main-menu", picture);
+        box.modal = true;
+        layer.show(std::move(box), picture);
+        ui::Surface surface;
+        surface.set_size(picture);
+        surface.set_palette((*art)->palette);
+        surface.pixels().fill_rect({0, 0, picture.w, picture.h}, 0);
+        layer.draw(surface);
+        const auto pixels = surface.pixels().pixels();
+        return std::pair{std::vector<std::uint8_t>(pixels.begin(), pixels.end()), layer.layout()};
+    };
+    KeyBindings long_name;  // the player's own key has a longer name than F1
+    std::string error;
+    REQUIRE(parse_key_line("key_help", "Shift+Space, Shift+Tab", long_name, error));
+    REQUIRE(error.empty());
     for (const bool german : {false, true}) {
-        CHECK(ui::tutorial_text_fits(**art, app::tutorial_offer_text(german, KeyBindings{})));
+        for (const KeyBindings& keys : {KeyBindings{}, long_name}) {
+            for (const render::Size picture : {render::Size{640, 480}, render::Size{1172, 480}}) {
+                const std::string text = app::tutorial_offer_text(german, keys);
+                CAPTURE(text, picture.w);
+                const auto [whole, at] = shown(text, german, picture);
+                REQUIRE(at);
+                CHECK(render::intersect(at->box, {0, 0, picture.w, picture.h}) == at->box);
+                // Another last word changes the picture: it is there (#2606).
+                const std::string other = text.substr(0, text.find_last_of(' ')) + " WWWW.";
+                CHECK(whole != shown(other, german, picture).first);
+            }
+        }
     }
 }
 

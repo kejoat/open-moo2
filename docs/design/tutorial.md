@@ -197,7 +197,7 @@ wide where a window of the game leaves no room else (between the edge of the pic
 ## The question of the first start (#306, #1068)
 
 At the first start by a person a box over the main menu asks once whether he wants the tutorial (`app/tutorial_offer.*`, Remake only). YES opens it as CAMPAIGN would, NO closes the
-box; the answer is `tutorial_offered` in the settings file. The box names CAMPAIGN, where the tutorial stays, and the right click and F1 for who says no (#1524). No question where the folder of the tutorial is missing, and none in runs by
+box; the answer is `tutorial_offered` in the settings file. The box names CAMPAIGN, where the tutorial stays, and the right click and F1 for who says no (#1524). It is as high as its text (#2606). In the first 1.5 seconds no key and no click answers it, for whoever skips the start presses once more than needed (#2609). No question where the folder of the tutorial is missing, and none in runs by
 a machine; `--tutorial-offer` shows it in a headless run. The first tour of ten steps beside any game (2026-12-22) is gone, with its switch `tutorial` and its place `tutorial_step`: a
 file that has these lines is read without a warning, and they do nothing.
 

@@ -60,7 +60,7 @@ struct TutorialKeep {
 // One step's box: texts, buttons and the place it points at.
 struct TutorialBox {
     std::string title;
-    std::string text;                  // UTF-8, at most kTutorialLines lines when wrapped
+    std::string text;                  // UTF-8; of a guide (close_fit) at most kTutorialLines lines when wrapped
     std::vector<std::string> buttons;  // one or two
     std::optional<TutorialMark> mark{};
     std::vector<TutorialMark> more_marks{};  // when the player may take one of several

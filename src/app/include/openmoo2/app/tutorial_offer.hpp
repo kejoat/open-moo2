@@ -22,11 +22,18 @@ namespace openmoo2::app {
 
 class TutorialOffer {
 public:
+    // The question comes by itself, often while somebody skips the start with Escape, Enter or a click. For so long
+    // (ticks, 1.5 seconds) nothing answers it, for the answer counts for good (#2609).
+    static constexpr std::int32_t kReadTicks = 90;
+
     // `due`: the question waits for the main menu. `answer` gets it, once. All outlive the object.
     TutorialOffer(Session& session, ui::ScreenStack& stack, bool due, std::function<void(bool yes)> answer)
         : session_(session), stack_(stack), due_(due), answer_(std::move(answer)) {}
 
-    void tick() { layer_.tick(); }
+    void tick() {
+        layer_.tick();
+        stands_ += layer_.shown() ? 1 : 0;
+    }
     // True when the screens must not get the event.
     [[nodiscard]] bool key(const ui::InputEvent& event);
     [[nodiscard]] bool mouse(const ui::InputEvent& event);
@@ -49,6 +56,7 @@ private:
     bool due_;
     std::function<void(bool yes)> answer_;
     ui::TutorialLayer layer_{};
+    std::int32_t stands_ = 0;  // ticks the question has been there
     const ui::Assets* art_of_ = nullptr;
     bool has_art_ = false;
 };

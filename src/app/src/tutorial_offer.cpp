@@ -65,10 +65,11 @@ bool TutorialOffer::key(const ui::InputEvent& event) {
     if (event.type != ui::InputEvent::Type::key_down || !layer_.shown()) {
         return false;
     }
-    if (event.key == ui::Key::enter && layer_.too_soon()) {
-        return true;  // the question has just come up by itself
-    }
     if (event.key == ui::Key::enter || event.key == ui::Key::escape) {
+        if (stands_ < kReadTicks || layer_.too_soon()) {
+            OPENMOO2_LOG_DEBUG("app", "tutorial: a key {} ticks after the question came does not answer it", stands_);
+            return true;
+        }
         answer(event.key == ui::Key::enter);
         stack_.rest_keys();
     }
@@ -83,7 +84,7 @@ bool TutorialOffer::mouse(const ui::InputEvent& event) {
         return true;
     }
     const ui::TutorialLayer::Answer got = layer_.handle(event);
-    if (got.button && layer_.shown()) {
+    if (got.button && layer_.shown() && stands_ >= kReadTicks) {
         answer(*got.button == 0);
     }
     return got.taken;
@@ -103,6 +104,7 @@ void TutorialOffer::draw(ui::Surface& surface) {
     }
     if (!layer_.shown()) {
         OPENMOO2_LOG_INFO("app", "tutorial: offered over the main menu");
+        stands_ = 0;
     }
     const bool german = session_.language == Language::german;
     const render::Size picture = surface.pixels().size();
