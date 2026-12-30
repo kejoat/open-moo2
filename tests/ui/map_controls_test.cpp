@@ -1675,6 +1675,7 @@ TEST_CASE("galaxy map: Classic's keys do not wait on the frame", "[ui][galaxy][c
         CAPTURE(at.x, at.y);
         auto map = screen();
         int opened = 0;
+        map->set_original_keys({});
         map->set_colonies_handler([] { return ui::Transition::stay(); });
         map->set_planets_handler([&opened] {
             ++opened;
