@@ -414,7 +414,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 
 | Limit | Value |
 |---|---|
-| Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB. Proposed now that films are put off: 64 MiB, 500 files ([`campaign-next.md`](campaign-next.md) section 6) |
+| Package | 64 MiB, 500 files, compression ratio at most 100 for files over 64 KiB; all texts and the script together 4 MiB, 30 languages (built, #465, section 28) |
 | Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links (also not `campaign.json` or the folder `text` of an unpacked campaign: it is refused, #2357), no names that differ only in case |
 | `campaign.json`, each text file, each galaxy | 1 MiB |
 | The script | 64 KiB, one file |
@@ -449,7 +449,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | `save` | sections `CAMP`, `MISN`, `CDEF`, the `.omrun` file |
 | `ui` | campaign list, briefing box, goals window and tracker, choice, picture and text steps, result, score card, chart of the run; entry points for scenes with foreign texts |
 | `app` | the flow from station to station, the place in `end_turn` (after `sim::run_turn`, before `check_game_end`), map end |
-| `cli` | `openmoo2-tool campaign format` (built, #1498), `check`, `numbers` and `stars` (built, #1748, #1750), `pack|info|video-help`, with `--json`; `check` is the same code as in the editor |
+| `cli` | `openmoo2-tool campaign format` (built, #1498), `check`, `numbers` and `stars` (built, #1748, #1750), `pack` and `info` (built, #465), `video-help`, with `--json`; `check` is the same code as in the editor |
 | `editor`, `editor_ui` (new) | [`campaign-editor.md`](campaign-editor.md) |
 
 **What the simulation lacked when this was written:** built since then are the state of a map and its evaluation, the end of a map
@@ -473,7 +473,7 @@ what a long story needs from the format; the numbers below stay as names.
 | 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
 | 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
 | 7 | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
-| 8 | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
+| 8 (the file, the tool and the fuzzer built, #465; the rest of the list open) | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
 | 9 | **Editor, first part**: chart, texts, checks, undo, backups, play from here, guided start, pack | anybody can build a story from generated maps; goals as a list | L | 3, 8, the owner's choice of the look |
 | 10 | **Editor, second part**: goals and events as sentences | the same without reading a manual | M | 6, 9 |
 | 11 | **Editor, third part**: sequence page with preview, languages side by side, own pictures and sound | finished looking campaigns | M | 4, 9 |
@@ -1004,3 +1004,29 @@ there the "..." of a branch has the sign when locks alone hold it (`held_by_lock
 **In a save:** lines `research <empire> <word> <number>` in `MISN`, only when there are any. A program from before this refuses a campaign with the new words with a sentence.
 
 **Not built:** locked buildings and classes of ships; the page in the campaign editor; a sentence of the game's own when something is freed.
+
+## 28. A campaign as one file (#465)
+
+Step 8 of [`campaign-next.md`](campaign-next.md), its first half; what was decided stands there in section 6. For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 15.
+
+**The file.** `name.omcampaign` is a zip archive. `src/package` reads it, the same code as for mods: never unpacked to the disk, every limit looked at before memory is taken, every name compared with a short list. `campaign_format()` is that list:
+
+| In it | |
+|---|---|
+| `campaign.json`, `text/<language>.json`, `script/main.lua` | what the game reads (`files_of()`), with the limits of a folder |
+| `readme.txt`, `licence.txt` or `license.txt` | for people; the game does not read them |
+| anything else | the whole file is refused, with a sentence that names it |
+
+**Two numbers.** The SHA-256 of the file as it lies on the disk (`PackageFiles::file_sha256`) is what two players compare; any program can compute it. The number of the content (`Package::sha256`), over the texts, is the one saves and runs go by, as before: a save holds the
+texts and no archive. A folder has only the second one, so the same campaign as a folder and as a file has the same content and is the same campaign for a run.
+
+**The run** has a second line `file <sha256>` when it was started from a file. In a save it stands in a part of its own (`FILE`, [`remake-save.md`](remake-save.md)); a file `.omrun` with it has the minor version 1. So a program from before says that a newer one wrote them, not that they are damaged.
+What was begun from a folder is written byte for byte as before.
+
+**In the program** the list and `--campaign PATH` take a file where they take a folder (`read_files()`). A file that cannot be used stands in the list with the reason. **A script in a file is asked for even with `--campaign`:** who types the name of a folder is mostly its author, but a file comes from somebody else.
+
+**The tool:** `campaign pack` makes the file from a folder that can be played, reads it back like a stranger's and compares the content before it writes; the same folder always gives the same bytes. `campaign info` and `campaign check` take both ([`../tools/campaign.md`](../tools/campaign.md)).
+
+**Tests:** `tests/campaign/packed_file_test.cpp` (the bad archives of the mods' tests, limits, the run), `tests/save/remake_save_campaign_test.cpp`, `tests/cli/campaign_tool_test.cpp`, `tests/app/campaign_file_test.cpp`; the fuzzer `fuzz_campaign_file`.
+
+**Not built (the second half):** dropping a file on the window, official campaigns, "you have it already", REPLACE or KEEP BOTH, the name the program gives a file, a sentence for a file `.zip`, comparing the numbers in a network game, opening a file in the editor.

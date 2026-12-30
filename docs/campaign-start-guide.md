@@ -6,7 +6,7 @@ A campaign can fix everything, leave a few things open, or be as free as a norma
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
 [`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json); for goals that count battles, losses and hunger (section 9): [`the-count`](design/campaign-format/the-count/campaign.json); for people who speak in the rooms of the game (section 10): [`the-visitors`](design/campaign-format/the-visitors/campaign.json); for maps into which money, technologies and leaders come along (section 13) and in which research has limits (section 14): [`the-caravan`](design/campaign-format/the-caravan/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
-**Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
+**Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. As one file to give away: section 15. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
 `campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three mistakes only the game itself can tell, with its data: the name of a star that
 is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers race`.
@@ -452,3 +452,18 @@ You decide how far research goes in your story. `research` at the top of the fil
 - **A field in which everything is locked** is passed over, and the branch goes on behind it. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.
 
 The numbers: `openmoo2-tool campaign numbers technology`. The check warns when a required goal waits for a technology that is locked and that nothing frees or gives. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) locks one and frees it on its last map. Buildings and classes of ships (`"kind": "building"`, `"hull"`) belong to the format, but this version of the game cannot lock them yet and says so.
+
+## 15. Give it to others
+
+```
+openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
+```
+
+makes **one file** of the folder. Whoever gets it puts it into the folder `campaigns` beside the saves, as it is: nothing is unpacked. Then it stands in the list of campaigns.
+
+- **Raise the version** (`"version"` in `package`) with every file you give away, and never change the `id`: two files with one `id` are versions of one campaign.
+- **A `readme.txt` and a `licence.txt`** beside `campaign.json` go into the file for whoever looks into it. The game does not read them. Everything else in the folder stays out, and the tool names it.
+- **The check number** in the list is that of the file. Two players with the same number have the same campaign. `openmoo2-tool campaign info my-campaign.omcampaign` shows it, too.
+- **Your folder stays your work.** A folder has another number than the file, and it may change at any time. Who has begun your campaign plays it to its end as it was, also when you give away a newer one.
+- **With a script** ([`modding/scripts.md`](modding/scripts.md)) the player is asked before it runs for the first time.
+- **At most** 64 MiB, and all texts together 4 MiB. `openmoo2-tool campaign check my-campaign.omcampaign` says whether a file you got can be played, and why not.

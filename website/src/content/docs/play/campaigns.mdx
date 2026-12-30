@@ -16,12 +16,12 @@ game and has none.
 Choose **Campaign** in the main menu. The list shows every campaign with its author and what it is about.
 
 - Those that come with the program stand first. Your own you put into the folder `campaigns` beside the folder of your saves
-  (`%APPDATA%\OpenMOO2\campaigns` on Windows), each in a folder of its own.
+  (`%APPDATA%\OpenMOO2\campaigns` on Windows): a file `.omcampaign` as it is, or a folder.
 - One that cannot be played stands dimmed in the list under the title its author gave it. A campaign that is not finished says just
   that, and **Details** (or the key **D**) shows what is missing, with file and line. If it lies one folder too deep after unpacking, or its file has
   a hidden second ending, the list says that, too.
 - At the right of author and version stands the start of the campaign's **check number**. Click it, or press **D**, for the whole
-  number. Two players who see the same number have the same files. A campaign that was changed has another number.
+  number. Two players who see the same number have the same campaign. One that was changed has another number. For a file `.omcampaign` it is the SHA-256 of the file.
 - Below the list you choose **easy**, **normal** or **hard**. A campaign may have only some of them. Some ask for the difficulty
   in the next window instead.
 
@@ -60,7 +60,7 @@ What you choose here counts for this campaign only. Your next normal game begins
 - **A question about a script:** some campaigns contain a small program by their author. It can change this game and nothing else: no
   files, no network, no other program. You are asked before it runs for the first time, and again when it has changed. When it
   makes a mistake, the game says so and goes on without it, and the map can then also be won like a normal game. Put a campaign of
-  somebody else into the folder `campaigns`: a start with `--campaign` on the command line counts as your yes and does not ask.
+  somebody else into the folder `campaigns`: a folder started with `--campaign` on the command line counts as your yes and is not asked for. For a file `.omcampaign` you are always asked.
 - **What you have may come along** into the next map: money, technologies with the progress of your research, leaders. The author decides what and how much; a page before the briefing says what has
   come. Leaders keep their experience; when not all may come, those with the most of it do. What stays behind can be there again on a later map. If you try a map again, the same comes along.
 - **Research can have limits.** A campaign may end the endless levels, stop at a certain cost, or lock single technologies until something happens in the story. That holds for
@@ -183,4 +183,6 @@ In a small window the picture is a list of the stations. What you have written i
 a stardate of its own for a map, and limits for what comes along into the next one. What you write so stays when you go on in the editor. [Your first campaign in half an hour](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.md) leads from an empty folder to a
 story of two maps; no programming needed. [The long guide](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-start-guide.md) tells what the player may choose, how a story branches and who speaks in it. `openmoo2-tool campaign check` names every mistake with file and line.
 
-<PageNotes checked="in OpenMOO2 (2026-12-30)." words="campaign, locked technology, research limit, bring, come along, carry over, keep leaders, keep money, story, continue, go on, leave, stations, start again, run, omrun, crash, chart, several maps, choice, ending, scene, mission, map, goals, briefing, choose race, own race, set by the campaign, difficulty, start, folder, editor, make a campaign, build a map, test, events, event, time line, goals of a map" />
+**To give your campaign to others,** `openmoo2-tool campaign pack my-campaign my-campaign.omcampaign` makes one file of its folder. Whoever gets it puts it into the folder `campaigns`; nothing has to be unpacked.
+
+<PageNotes checked="in OpenMOO2 (2026-12-30)." words="campaign, omcampaign, one file, download, share, pack, install a campaign, check number, locked technology, research limit, bring, come along, carry over, keep leaders, keep money, story, continue, go on, leave, stations, start again, run, omrun, crash, chart, several maps, choice, ending, scene, mission, map, goals, briefing, choose race, own race, set by the campaign, difficulty, start, folder, editor, make a campaign, build a map, test, events, event, time line, goals of a map" />

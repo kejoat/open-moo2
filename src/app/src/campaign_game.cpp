@@ -865,20 +865,21 @@ struct Listed {
     std::shared_ptr<const campaign::Package> package{};
 };
 Listed look_at(const Session& session, const std::filesystem::path& folder, bool own) {
+    const bool packed = campaign::is_packed(folder);  // one file, not a folder (#465)
     Listed out;
     out.row.own = own;
     out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     out.row.title = content::to_utf8(folder.filename());
     out.row.playable = false;
     std::error_code ec;
-    if (!std::filesystem::exists(folder / "campaign.json", ec)) {
+    if (!packed && !std::filesystem::exists(folder / "campaign.json", ec)) {
         if (const auto wrong = misplaced_in(folder)) {
             out.row.summary = misplaced_text(session, *wrong);
             OPENMOO2_LOG_WARN("app", "campaign in {}: {}", log::path_str(folder), out.row.summary);
             return out;
         }
     }
-    auto files = campaign::read_folder(folder, session.language == Language::german);
+    auto files = campaign::read_files(folder, session.language == Language::german);
     if (!files) {
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder), files.error());
         out.row.summary = files.error();
@@ -908,7 +909,10 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
     }
-    out.row.check = (*package)->sha256;
+    // The number of one file is that of the file itself, so any program can compute it; a folder has only that of its
+    // texts.
+    const std::string check = packed ? (*package)->files.file_sha256 : (*package)->sha256;
+    out.row.check = check;
     if (const std::string wide = without_room(session, **package); !wide.empty()) {
         out.row.summary = wide;
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
@@ -930,7 +934,7 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                .levels = c.open.levels,
                .level_later = c.open.at(campaign::StartOption::game_level).asked(),
                .own = own,
-               .check = (*package)->sha256};
+               .check = check};
     out.package = std::move(*package);
     return out;
 }
@@ -1170,6 +1174,13 @@ std::filesystem::path campaign_folder(const Options& options) {
     return saves.empty() ? saves : saves.parent_path() / "campaigns";
 }
 
+// A name with small letters, for its ending: Windows does not tell them apart.
+static std::string small_letters(std::string name) {
+    std::ranges::transform(name, name.begin(),
+                           [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    return name;
+}
+
 std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder, bool* unread) {
     std::vector<std::filesystem::path> found;
     std::error_code ec;
@@ -1177,7 +1188,14 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
         for (auto it = std::filesystem::directory_iterator(folder, ec);
              !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
             std::error_code one;
-            if (!it->is_directory(one) || !listed_name(it->path())) {
+            const auto name = listed_name(it->path());
+            if (name && it->is_regular_file(one) && !campaign::is_link(it->path()) &&
+                name->size() > campaign::campaign_format().ending.size() &&
+                small_letters(*name).ends_with(campaign::campaign_format().ending)) {
+                found.push_back(it->path());  // a campaign as one file
+                continue;
+            }
+            if (!it->is_directory(one) || !name) {
                 continue;
             }
             // A folder that does not say what is in it stands in the list, too: there the player reads why.
@@ -1300,9 +1318,10 @@ std::shared_ptr<std::vector<std::vector<StoredRun>>> add_runs(
         if (placed) {
             continue;
         }
-        rows.push_back({.about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
-                        .playable = false,
-                        .check = run.file.last().sha256});
+        rows.push_back(
+            {.about = campaign_words(session, "cannot be started now", "lässt sich gerade nicht starten"),
+             .playable = false,
+             .check = run.file.last().file_sha256.empty() ? run.file.last().sha256 : run.file.last().file_sha256});
         packages.emplace_back();
         runs->emplace_back().push_back(std::move(run));
     }
@@ -1382,8 +1401,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         checks.push_back(row.check);
     }
     std::string nothing =
-        campaign_words(session, "There is no campaign yet. Make your own, or put the folder of a campaign into: ",
-                       "Es gibt noch keine Kampagne. Mach eine eigene, oder lege den Ordner einer Kampagne hierhin: ") +
+        campaign_words(session,
+                       "There is no campaign yet. Make your own, or put a campaign (a file .omcampaign or a folder) "
+                       "into: ",
+                       "Es gibt noch keine Kampagne. Mach eine eigene, oder lege eine Kampagne (eine Datei .omcampaign "
+                       "oder einen Ordner) hierhin: ") +
         content::to_utf8(folder);
     auto list = std::make_unique<ui::CampaignListScreen>(
         std::move(*art), std::move(rows), std::move(nothing), session.language,
@@ -1409,8 +1431,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         return show_campaign_boxes(session,
                                    {{campaign_words(session, "Check number", "Prüfzahl"),
                                      titles[index] + "\n\n" + number + "\n\n" +
-                                         campaign_words(session, "Who sees the same number has the same files.",
-                                                        "Wer dieselbe Zahl sieht, hat dieselben Dateien.")}},
+                                         campaign_words(session, "Who sees the same number has the same campaign.",
+                                                        "Wer dieselbe Zahl sieht, hat dieselbe Kampagne.")}},
                                    {});
     });
     list->offer_read([&session](const std::string& title, const std::string& text) {
@@ -1483,17 +1505,19 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     return open_campaign_windows(options, session, std::move(package), level, seed, beginning(options, session));
 }
 
-// Reads the folder and starts what is in it; `name` is what an error calls it, `answers` those of --campaign-choices,
-// `named` = the player gave this folder on the command line.
+// Reads the folder, or the one file, and starts what is in it; `name` is what an error calls it, `answers` those of
+// --campaign-choices, `named` = the player gave it on the command line.
 Expected<ui::Transition, std::string> start_folder(const Options& options, Session& session,
                                                    const std::filesystem::path& folder, const std::string& name,
                                                    std::string_view answers, bool named) {
     session.editor_test.reset();
     const bool german = session.language == Language::german;
-    auto files = campaign::read_folder(folder, german);
+    const bool packed = campaign::is_packed(folder);
+    auto files = campaign::read_files(folder, german);
     if (!files) {
         std::error_code ec;
-        const auto wrong = std::filesystem::exists(folder / "campaign.json", ec) ? std::nullopt : misplaced_in(folder);
+        const auto wrong =
+            packed || std::filesystem::exists(folder / "campaign.json", ec) ? std::nullopt : misplaced_in(folder);
         return Unexpected<std::string>{
             std::format("{}: {}", name, wrong ? misplaced_text(session, *wrong) : files.error())};
     }
@@ -1506,8 +1530,10 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
                         campaign::sentences_of(mistakes, german))};
     }
     log_warnings(session, **package);
-    if (named) {
-        allow_script(session, **package, false);  // who types the name of the folder has decided: mostly its author
+    if (named && !packed) {
+        // Who types the name of the folder has decided: mostly its author. One file comes from somebody else, so the
+        // player is asked.
+        allow_script(session, **package, false);
     }
     return start_campaign(options, session, std::move(*package),
                           campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal), answers);

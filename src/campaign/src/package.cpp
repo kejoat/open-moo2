@@ -4,6 +4,7 @@
 #include "openmoo2/campaign/package.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <optional>
 #include <system_error>
@@ -149,6 +150,11 @@ std::string too_many_texts(bool german) {
     return german ? std::format("mehr als {} Dateien mit Texten", kMostTextFiles)
                   : std::format("more than {} files of texts", kMostTextFiles);
 }
+std::string too_large_together(std::uint64_t total, bool german) {
+    return german
+               ? std::format("die Kampagne hat {} Bytes Textdateien, erlaubt sind höchstens {}", total, kMaxPackedSize)
+               : std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize);
+}
 // Why the files are none of a campaign, or too large; one that is missing is no fault here.
 std::string fault_of_parts(const PackageFiles& files, bool german) {
     std::size_t total = 0;
@@ -167,12 +173,7 @@ std::string fault_of_parts(const PackageFiles& files, bool german) {
     if (files.files.size() > kMostFiles) {
         return too_many_texts(german);
     }
-    if (total <= kMaxPackedSize) {
-        return {};
-    }
-    return german
-               ? std::format("die Kampagne hat {} Bytes Textdateien, erlaubt sind höchstens {}", total, kMaxPackedSize)
-               : std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize);
+    return total <= kMaxPackedSize ? std::string{} : too_large_together(total, german);
 }
 }  // namespace
 
@@ -278,6 +279,83 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
     }
     std::ranges::sort(out.files);
     OPENMOO2_LOG_DEBUG("campaign", "{}: {} files", log::path_str(folder), out.files.size());
+    return out;
+}
+
+const package::Format& campaign_format() noexcept {
+    static constexpr std::array<package::Place, 6> kPlaces{{
+        {.ending = ".json", .most = kMaxTextFile, .only = "campaign"},
+        {.ending = ".txt", .only = "readme"},
+        {.ending = ".txt", .only = "licence"},
+        {.ending = ".txt", .only = "license"},
+        {.folder = kTextFolder, .ending = kTextEnding, .most = kMaxTextFile, .languages = true},
+        {.folder = "script/", .ending = ".lua", .most = scripting::kMaxScriptBytes, .only = "main"},
+    }};
+    static const package::Format kFormat{.name = "openmoo2-campaign",
+                                         .major = kFormatMajor,
+                                         .minor = kFormatMinor,
+                                         .main_file = kMain,
+                                         .ending = ".omcampaign",
+                                         .the_package = {"the campaign", "die Kampagne"},
+                                         .places = kPlaces};
+    return kFormat;
+}
+
+bool is_packed(const std::filesystem::path& path) {
+    std::error_code ec;
+    return std::filesystem::is_regular_file(path, ec) && path.filename() != std::filesystem::path{kMain};
+}
+
+Expected<PackageFiles, std::string> files_of(const package::Archive& archive, bool german) {
+    PackageFiles out;
+    out.file_sha256 = archive.sha256();
+    const auto played = [](std::string_view name) {
+        return name == kMain || name == kScriptFile || text_language(name).has_value();
+    };
+    std::size_t count = 0;
+    std::uint64_t total = 0;
+    for (const package::PackedFile& f : archive.files()) {
+        if (played(f.name)) {
+            ++count;
+            total += f.size;
+        }
+    }
+    if (count > kMostFiles) {
+        return Unexpected{too_many_texts(german)};
+    }
+    if (total > kMaxPackedSize) {
+        return Unexpected{too_large_together(total, german)};
+    }
+    for (const package::PackedFile& f : archive.files()) {
+        if (!played(f.name)) {
+            continue;
+        }
+        auto text = archive.read(f.name);
+        if (!text) {
+            return Unexpected{text.error().sentence(german ? Language::german : Language::english)};
+        }
+        out.files.emplace_back(f.name, std::move(*text));
+    }
+    if (std::string fault = fault_of_files(out, german); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    std::ranges::sort(out.files);
+    return out;
+}
+
+Expected<PackageFiles, std::string> read_files(const std::filesystem::path& path, bool german) {
+    if (!is_packed(path)) {
+        return read_folder(path, german);
+    }
+    const auto archive = package::Archive::open(campaign_format(), path);
+    if (!archive) {
+        return Unexpected{archive.error().sentence(german ? Language::german : Language::english)};
+    }
+    auto out = files_of(**archive, german);
+    if (out) {
+        OPENMOO2_LOG_DEBUG("campaign", "{}: {} files, SHA-256 of the file {}", log::path_str(path), out->files.size(),
+                           out->file_sha256);
+    }
     return out;
 }
 

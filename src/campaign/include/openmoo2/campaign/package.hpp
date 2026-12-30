@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The files of a campaign: read from a folder (packed files follow, docs/design/campaign.md section 13), kept together
-// inside a save, and turned into the campaign with its texts.
+// The files of a campaign: read from a folder of an author or from the one file somebody gives away
+// (docs/design/campaign.md section 28), kept together inside a save, and turned into the campaign with its texts.
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -15,6 +15,7 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/package/archive.hpp"
 
 namespace openmoo2::campaign {
 
@@ -26,6 +27,8 @@ struct PackageFiles {
     // Names of files in the folder that look like a part of the campaign and are none ("text/en.json.txt"), for a
     // warning. They are not read, not packed and not in the check number.
     std::vector<std::string> passed_over{};
+    // SHA-256 of the one file they came from, as it lies on the disk; empty for a folder and for a save.
+    std::string file_sha256{};
     [[nodiscard]] const std::string* find(std::string_view name) const noexcept;
 };
 
@@ -55,6 +58,19 @@ struct Package {
 [[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path, bool german = false);
 // The same of a folder in which files may be missing, campaign.json too: those that are there.
 [[nodiscard]] Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder, bool german = false);
+
+// ---- a campaign as one file (#465) ----
+
+// What may be in an archive `.omcampaign`: campaign.json, text/<language>.json, script/main.lua, and a readme and a
+// licence for people, which the program does not read.
+[[nodiscard]] const package::Format& campaign_format() noexcept;
+// Whether the path is that of one file and not of a folder: a file with another name than campaign.json.
+[[nodiscard]] bool is_packed(const std::filesystem::path& path);
+// The files the game reads out of an archive that was opened with campaign_format(). It is a stranger's: their number
+// and size are looked at before one of them is unpacked. Nothing is ever written to the disk.
+[[nodiscard]] Expected<PackageFiles, std::string> files_of(const package::Archive& archive, bool german = false);
+// A campaign by its path, whether it is a folder, its campaign.json or one file.
+[[nodiscard]] Expected<PackageFiles, std::string> read_files(const std::filesystem::path& path, bool german = false);
 
 // As long as one lives, open_package() on this thread does not stop at kMaxProblems but tells everything, up to `most`
 // of both kinds together: for comparing two states of a campaign, not for showing.
