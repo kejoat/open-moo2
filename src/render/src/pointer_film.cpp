@@ -26,10 +26,11 @@ PointerPicture pointer_picture(const PointerFilm* once, const PointerFilm& then,
 std::int32_t pointer_side(std::int32_t dots, std::int32_t rows, std::int32_t rows_shown, int percent) noexcept {
     constexpr double kNear = 0.125;
     constexpr double kLittle = 1e-9;  // of two whole numbers as near the smaller one counts
-    const double exact = static_cast<double>(std::max(rows_shown, 1)) * percent / (100.0 * std::max(rows, 1));
+    // The size at 100 percent, and the others from it: so two of them are never drawn towards the same whole number.
+    const double exact = static_cast<double>(std::max(rows_shown, 1)) / std::max(rows, 1);
     const double whole = std::max(std::ceil(exact - 0.5 - kLittle), 1.0);
-    const double dot = std::abs(whole - exact) <= exact * kNear + kLittle ? whole : exact;
-    const double side = dot * std::max(dots, 1);
+    const double usual = std::abs(whole - exact) <= exact * kNear + kLittle ? whole : exact;
+    const double side = usual * percent / 100 * std::max(dots, 1);
     // Too large: the most whole dots that fit.
     if (side > kMostPointerSide) {
         return std::max(kMostPointerSide / std::max(dots, 1), 1) * std::max(dots, 1);

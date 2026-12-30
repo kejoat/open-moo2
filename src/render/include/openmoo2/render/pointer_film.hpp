@@ -46,8 +46,8 @@ struct PointerPicture {
                                              std::chrono::milliseconds since) noexcept;
 
 // The side in window pixels of a pointer of `dots` dots, where a dot takes `rows_shown` / `rows` pixels (a picture of
-// so many rows, shown so high), in percent of that. A whole number of pixels for each dot where that is not more than
-// an eighth away, so the drawings keep their hard edges.
+// so many rows, shown so high), in percent of that. At 100 percent a whole number of pixels for each dot where that is
+// not more than an eighth away, so the drawings keep their hard edges.
 [[nodiscard]] std::int32_t pointer_side(std::int32_t dots, std::int32_t rows, std::int32_t rows_shown,
                                         int percent) noexcept;
 

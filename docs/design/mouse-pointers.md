@@ -55,9 +55,10 @@ and while the game paints or works a turn out.
 
 **Size.** At 100 % a drawing takes 16 dots of the game's picture on a side (`render::kPointerDots`; 32 until 2026-12-30, twice too large for the owner, #2620), where the original's pointer has 24 with
 much of it empty. Its own 32 dots are then half a dot each. Where a whole number of pixels for a dot of the game's picture is not more than an eighth away it is taken, so the drawings keep hard edges:
-4 at 2160 rows (4.5 exactly), 2 at 1080, which is 64 and 32 pixels for a drawing. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. The original's pictures that stand in
+4 at 2160 rows (4.5 exactly), 2 at 1080, which is 64 and 32 pixels for a drawing. The other sizes are worked out from that one, so each of them is really another one (#2615): 32, 48, 64, 80, 96 and 128
+at 2160 rows. Else, and in windows of fewer rows, each pixel is the mean of what lies under it. The original's pictures that stand in
 for a missing kind keep their 24 dots.
-At least 12 pixels (`kFewestPointerSide`): looked at on 2026-12-30, a smaller hand is only a spot. That counts below 720 rows alone. At most 256, for larger pointers are not safe on every system; so at 4320 rows
+At least 12 pixels (`kFewestPointerSide`): looked at on 2026-12-30, a smaller hand is only a spot. That counts below 720 rows alone: there 50 % looks like 75 %. At most 256, for larger pointers are not safe on every system; so at 4320 rows
 200 % is a little less than twice. A tooltip begins right below the pointer that is shown (`ui::pointer_gap`).
 
 `--snap-pointer` lays the pointer over the pictures of test runs (`PointerLook::lay_over`); in a run without a clock each tick has its time, so they are the same every time.

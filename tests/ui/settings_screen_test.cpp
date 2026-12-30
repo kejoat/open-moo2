@@ -9,7 +9,9 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "click_parts.hpp"
 #include "lost_press.hpp"
@@ -562,6 +564,20 @@ TEST_CASE("settings: a number of the player's own file is shown as it is (#1158)
     CHECK(shown("log_keep", Language::german) == "1500");
     v.fade_speed = 60;  // words stay words: the nearest one
     CHECK(shown("fade_speed", Language::german) == "Langsam");
+}
+
+TEST_CASE("settings: the sizes of the pointer go from 50 to 200 percent (#2615)", "[ui][settings][pointer]") {
+    const auto row = std::ranges::find(ui::settings_rows(), "pointer_size", &ui::SettingRow::key);
+    REQUIRE(row != ui::settings_rows().end());
+    std::vector<int> sizes;
+    for (const ui::SettingChoice& choice : row->choices) {
+        sizes.push_back(choice.value);
+        CHECK(choice.label.in(Language::english) == std::to_string(choice.value) + "%");
+        CHECK(choice.label.in(Language::german) == std::to_string(choice.value) + " %");
+        CHECK(choice.value >= kPointerSizeMin);
+        CHECK(choice.value <= kPointerSizeMax);
+    }
+    CHECK(sizes == std::vector{50, 75, 100, 125, 150, 200});
 }
 
 TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {

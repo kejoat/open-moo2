@@ -219,6 +219,21 @@ Key number_key(std::string_view name, std::string_view meaning, int lo, int hi, 
             .write = [field](const PlayerConfig& c) { return Lines{std::to_string(field(c))}; }};
 }
 
+// The same, but a number above the largest one counts as that: earlier versions allowed more.
+template <class Field>
+Key capped_key(std::string_view name, std::string_view meaning, int lo, int hi, int example, Field field) {
+    Key out = number_key(name, meaning, lo, hi, example, field);
+    out.values += std::format("; more counts as {}", hi);
+    out.read = [field, hi, number = std::move(out.read)](PlayerConfig& c, std::string_view text) {
+        if (const auto n = whole_number(text); n && *n > hi) {
+            field(c) = hi;
+            return true;
+        }
+        return number(c, text);
+    };
+    return out;
+}
+
 // battle_fast knows a third word beside true and false (#2427).
 void add_half_pace(Key& entry) {
     static constexpr std::string_view kHalf = "half";  // static: the lambdas use it without a capture
@@ -785,7 +800,7 @@ void add_window_keys(std::vector<Key>& t) {
                            "pictures/pointers beside the saves. --pointer wins.",
                            kPointerWords, "own_race", [](auto& c) -> auto& { return c.program.pointer; }));
     t.push_back(
-        number_key("pointer_size",
+        capped_key("pointer_size",
                    "Size of the mouse pointer in percent, for every kind of pointer. Each clicks at the same point as "
                    "before.",
                    kPointerSizeMin, kPointerSizeMax, 150, [](auto& c) -> auto& { return c.comfort.pointer_size; }));

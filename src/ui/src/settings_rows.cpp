@@ -22,13 +22,12 @@ constexpr std::array<SettingChoice, 4> kAnimationChoices{{{50, {"Slow", "Langsam
                                                           {100, {"Normal", "Normal"}},
                                                           {150, {"Fast", "Schnell"}},
                                                           {200, {"Faster", "Sehr schnell"}}}};
-constexpr std::array<SettingChoice, 7> kPointerSizes{{{75, {"75%", "75 %"}},
+constexpr std::array<SettingChoice, 6> kPointerSizes{{{50, {"50%", "50 %"}},
+                                                      {75, {"75%", "75 %"}},
                                                       {100, {"100%", "100 %"}},
                                                       {125, {"125%", "125 %"}},
                                                       {150, {"150%", "150 %"}},
-                                                      {200, {"200%", "200 %"}},
-                                                      {300, {"300%", "300 %"}},
-                                                      {400, {"400%", "400 %"}}}};
+                                                      {200, {"200%", "200 %"}}}};
 constexpr std::array<SettingChoice, kAutosaveSlotsMax> kSlotChoices{{{1, {"1", "1"}},
                                                                      {2, {"2", "2"}},
                                                                      {3, {"3", "3"}},
@@ -391,8 +390,8 @@ std::vector<SettingRow> make_rows() {
          "Tempo."},
         kAnimationChoices, &ComfortSettings::animation_speed));
     rows.push_back(choice_row("pointer_size", {"Size of the pointer", "Größe des Mauszeigers"},
-        {"How large the mouse pointer is. 100% = as your system or the original game shows it. All but the original's grow to 256 pixels at most.",
-         "Wie groß der Mauszeiger ist. 100 % = so, wie dein System oder das Originalspiel ihn zeigt. Alle außer dem des Originals werden höchstens 256 Pixel groß."},
+        {"How large the mouse pointer is. 100% = its usual size. It still clicks at the same point.",
+         "Wie groß der Mauszeiger ist. 100 % = seine übliche Größe. Er klickt weiter an derselben Stelle."},
         kPointerSizes, &ComfortSettings::pointer_size));
     rows.push_back(switch_row("pointer_moves", {"Moving pointers", "Bewegte Mauszeiger"},
         {"The pointers of the races move a little: on a click, over a ship and while you wait. A click still counts at once. Off = they stand still.",
