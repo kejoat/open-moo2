@@ -196,7 +196,8 @@ Nothing is published, no tag, no release: releases happen only on the owner's wo
 `.github/workflows/ci.yml` runs on pushes to `main` and manual runs only (feature branches are verified locally with the
 commands above). Jobs: `changes`, `guard` (no game data), `tests (python)` (incl. the layer check), `format` (clang-format 21), `linux`
 (`linux-clang-sanitize`, `linux-gcc-release`, `linux-gcc-debug`), `windows` (`windows-debug`, and the small program
-`openmoo2_reader_tests` from `windows-checked`), and the required `gate`. `macos.yml` tries once a week whether it
+`openmoo2_reader_tests` from `windows-checked`), `linux-parts` (proves that every test ran once when the sanitizer tests run in three
+parts, which they do on GitHub's machines only), and the required `gate`. `macos.yml` tries once a week whether it
 compiles on macOS. Linux jobs run on the
 shared self-hosted runners when the repository variable `USE_SELF_HOSTED` is `true`, else on `ubuntu-24.04`
 ([`ci-runners.md`](ci-runners.md)); Windows on the self-hosted
