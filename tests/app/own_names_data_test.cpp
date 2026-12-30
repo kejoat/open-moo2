@@ -151,10 +151,11 @@ std::vector<Window> windows_of(app::Session& s) {
         stack.handle(e);
         settle(stack);
     };
-    // The help of a building and of a technology, as a click with the right button opens it.
-    const auto help = [](std::size_t record) {
-        return [record](app::Session& x) -> Opened {
-            return ui::open_help_window(*x.assets, record, ui::HelpLook{}, false);
+    // The help of a building and of a technology over a list, as a click with the right button opens it.
+    const auto help = [&s](std::size_t record) {
+        return [&s, record](ui::ScreenStack& stack) {
+            stack.push(ui::open_help_window(*s.assets, record, ui::HelpLook{}, false));
+            settle(stack);
         };
     };
     std::vector<Window> out{
@@ -168,8 +169,8 @@ std::vector<Window> windows_of(app::Session& s) {
         {"leaders", [](app::Session& x) { return app::open_leaders_screen(x); }, {}, true},
         {"design", [](app::Session& x) { return app::open_ship_design_screen(x, 0, {}); }},
         {"encyclopedia", [](app::Session& x) { return app::open_encyclopedia(x); }},
-        {"help-building", help(sim::kBuildingHelpRecord[7])},
-        {"help-technology", help(40)},
+        {"help-building", [](app::Session& x) { return app::open_planets_list(x); }, help(sim::kBuildingHelpRecord[7])},
+        {"help-technology", [](app::Session& x) { return app::open_planets_list(x); }, help(40)},
     };
     for (int page = 0; page < 5; ++page) {
         out.push_back(
@@ -229,7 +230,8 @@ TEST_CASE("own names: every list and the colony show them, and nothing changes w
     }
     REQUIRE(ordered);
     CHECK(compared(game.options, s, root / "mods", "") ==
-          std::set<std::string>{"build", "colonies", "colony", "fleets", "research"});
+          std::set<std::string>{"build", "colonies", "colony", "design", "encyclopedia", "fleets", "help-building",
+                                "help-technology", "info-0", "info-1", "info-2", "report", "research"});
     fs::remove_all(root);
 }
 
@@ -260,7 +262,12 @@ TEST_CASE("own names: the same in games that were played (needs MOO2_LBX_DIR and
         REQUIRE(map.has_value());
         seen.merge(compared(game.options, game.session, root / "mods", files[n].stem().string() + "-"));
     }
-    CHECK(seen == std::set<std::string>{"build", "colonies", "colony", "fleets", "research"});
+    // The history has races only where games had several, so it is not asked for here.
+    for (const char* name : {"build", "colonies", "colony", "design", "encyclopedia", "fleets", "help-building",
+                             "help-technology", "info-1", "report", "research"}) {
+        INFO(name);
+        CHECK(seen.contains(name));
+    }
     fs::remove_all(root);
 }
 

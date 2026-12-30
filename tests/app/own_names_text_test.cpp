@@ -118,6 +118,10 @@ TEST_CASE("own names: the texts and help pages of the game have them, the ones f
     CHECK(page->text == "The Gear drives a Yard.");
     CHECK(a.help_record(240)->title == "Yard");
     CHECK(a.help_record(240)->text == "A Yard needs a Lamp.");
+    // The last technologies are called by plain words of the data, which stay in every text.
+    a.set_own_names({.things = {{83 + 204, "Gear"}}, .races = {}});
+    CHECK(a.own_text("n287 types") == "n287 types");
+    CHECK((**a.shown_tech_names())[83 + 204] == "Gear");
     // Taken away again: the data's.
     a.set_own_names({});
     CHECK(d.e(10) == "%s has no Mill for the Reds");
