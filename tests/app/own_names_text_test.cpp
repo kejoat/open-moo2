@@ -3,6 +3,7 @@
 // Own names of a mod in the texts of the game and for peoples (#2503): what is shown has them, what is stored has those
 // of the data, a typed name stays, and each text is read once. Made-up data and names.
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -24,6 +25,8 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 
 using namespace openmoo2;
@@ -241,6 +244,71 @@ TEST_CASE("own names: the summary of a turn calls a people as the mod does, the 
     view.messages = told;
     app::show_names(s, view);
     CHECK(texts(view.messages, false).front() == "Blues and Folk7 are at peace.");
+}
+
+TEST_CASE("own names: no umlaut of a mod's name gets lost in talks and in the council (#2503)", "[app][mods][names]") {
+    // Both read the text of the data sign by sign and leave out the codes from 0x80 up that they do not know. The names
+    // come in behind that. 0xF6 is the letter in the codes of our fonts.
+    const std::string own = "B\xF6hm";
+    sim::AudienceView talk;
+    talk.viewer_leader = "Me";
+    talk.facts[0x89] = own + "e";
+    CHECK(ui::fill_audience_text("\x80: \x81, \x82 and \x89\x9E.", talk, own, own + "s") ==
+          "Me: " + own + ", " + own + "s and " + own + "e.");
+    ui::CouncilArt art;
+    art.race_names = std::vector<std::string>(13, "x");
+    art.race_names[5] = own;
+    sim::CouncilView council;
+    council.candidate = {0, 1};
+    council.candidate_race = {5, 5};
+    council.candidate_race_name = {own + "s", ""};
+    CHECK(ui::fill_council_text(art, council, "\x86 or \x87\x9E?", {.first = 0, .second = 1}) ==
+          own + "s or " + own + "?");
+}
+
+// How long the log of 2000 lines takes until it is shown, in a game with many stars and ships whose names are looked
+// through. By hand: it prints a time and asks for none.
+TEST_CASE("own names: the time for a log of 2000 lines (#2503)", "[.names-time]") {
+    Data d;
+    app::Session& s = d.session;
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    game->stars.resize(250);
+    for (std::size_t n = 0; n < game->stars.size(); ++n) {
+        game->stars[n].name = n % 10 == 0 ? "Mill " + std::to_string(n) : "Star " + std::to_string(n);
+    }
+    s.save = std::move(game);
+    s.assets->set_own_names({.things = {{kBuilding7, "Yard"}, {kBuilding8, "Torch"}}, .races = {{5, "Blues"}}});
+    std::vector<TurnEvent> events(2000);
+    for (std::size_t n = 0; n < events.size(); ++n) {
+        events[n].text = "Star " + std::to_string(n % 250) + ": the Mill of the Reds is ready, now a Lamp is built.";
+        events[n].typed = n % 4 == 0 ? std::vector<std::string>{"Lamp 5"} : std::vector<std::string>{};
+    }
+    const auto timed = [](const auto& work) {
+        const auto start = std::chrono::steady_clock::now();
+        work();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    };
+    std::size_t bytes = 0;
+    const double once = timed([&] {
+        const app::ShownTexts shown(s);
+        for (const TurnEvent& e : events) {
+            bytes += shown.text(e.text, e.typed).size();
+        }
+    });
+    const double each = timed([&] {
+        for (const TurnEvent& e : events) {
+            bytes += app::shown_text(s, e.text).size();
+        }
+    });
+    s.assets->set_own_names({});
+    const double without = timed([&] {
+        const app::ShownTexts shown(s);
+        for (const TurnEvent& e : events) {
+            bytes += shown.text(e.text, e.typed).size();
+        }
+    });
+    WARN("2000 lines: " << once << " ms, with the names looked up for each line " << each << " ms, without a mod "
+                        << without << " ms (" << bytes << " bytes)");
 }
 
 TEST_CASE("own names: a list of saves changes the race and never the ruler (#2503)", "[app][mods][names]") {
