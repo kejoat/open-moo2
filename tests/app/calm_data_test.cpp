@@ -55,6 +55,7 @@ struct Shown {
     Opener open{};                        // instead of clicks
     std::vector<Click> then{};            // on the screen that is open now
     std::vector<render::Point> points{};  // small things the grid of pointers would miss
+    bool book = true;                     // false = the encyclopedia is switched off
 };
 
 std::vector<Shown> screens() {
@@ -75,6 +76,9 @@ std::vector<Shown> screens() {
         {.name = "info", .way = {{496, 452}, {100, 88}}},
         {.name = "info", .way = {{496, 452}, {100, 114}}},
         {.name = "info", .way = {{496, 452}, {100, 140}}},
+        // The original's two lists of technologies, there while the encyclopedia is off (#2415).
+        {.name = "info", .way = {{496, 452}, {100, 62}}, .book = false},
+        {.name = "info", .way = {{496, 452}, {100, 140}}, .book = false},
         {.name = "colony", .way = {{46, 452}, {56, 50}}},
         {.name = "build", .way = {{46, 452}, {56, 50}, {549, 134}}},
         {.name = "fleet-panel", .way = {{374, 38}}, .alive = {kHole}},
@@ -120,6 +124,7 @@ std::unique_ptr<Game> game_at(const Shown& screen, const fs::path& folder) {
     fs::create_directories(folder);
     auto g = open(save, data, save::SidecarMode::modern, rules, folder);
     g->session.hall_file = folder / "hall.txt";
+    g->session.comforts.encyclopedia = g->session.comforts.encyclopedia && screen.book;
     for (int n = 0; n < 20 && g->shown() != "galaxy-map"; ++n) {
         g->key(ui::Key::escape);  // the choice of the rules over a save of the original
         g->run(30);
