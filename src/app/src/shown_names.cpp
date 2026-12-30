@@ -85,11 +85,18 @@ std::string own_race_name(const Session& session, const std::string& stored) {
 // Whether the people of this record has another name than its race in the data: a player typed it. With or without a
 // mod, for a line that is written now may be shown with one later.
 bool race_typed(const Session& session, const save::Player& player) {
-    const auto strings = session.assets->data_e_strings();
-    if (!strings || player.raw.size() <= kRaceByte) {
+    if (player.raw.size() <= kRaceByte) {
         return true;
     }
-    const auto name = (*strings)->at(kFirstRaceName + player.raw[kRaceByte]);
+    const std::uint8_t race = player.raw[kRaceByte];
+    if (natural_name(player.race, race) != player.race) {
+        return false;  // these peoples are known without the table, too (#1051)
+    }
+    const auto strings = session.assets->data_e_strings();
+    if (!strings) {
+        return true;
+    }
+    const auto name = (*strings)->at(kFirstRaceName + race);
     return !name || *name != player.race;
 }
 
