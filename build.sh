@@ -63,7 +63,7 @@ mkdir -p "$VCPKG_DOWNLOADS" "$VCPKG_DEFAULT_BINARY_CACHE"
 
 # vcpkg's buildtrees/packages are not locked across build folders: each build folder gets its own; finished ports
 # still come from the shared binary cache.
-vcpkg_opts="--x-buildtrees-root=$dir/vcpkg-buildtrees;--x-packages-root=$dir/vcpkg-packages"
+vcpkg_opts="--x-buildtrees-root=$dir/vcpkg-buildtrees;--x-packages-root=$dir/vcpkg-packages;--clean-buildtrees-after-build;--clean-packages-after-build"
 
 if [[ "$action" == all || "$action" == configure ]]; then
     [[ "$(uname -s)" == Linux ]] && bash "$repo/scripts/pipewire_archive.sh" "$VCPKG_DOWNLOADS"  # its server packs it differently now
