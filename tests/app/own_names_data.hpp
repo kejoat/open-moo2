@@ -62,7 +62,7 @@ struct Data {
         }
         test::write_galaxy_file(root / "TECHNAME.LBX", test::make_lbx({test::bytes_of(names), test::bytes_of(names)}));
         std::vector<std::string> e, h;
-        for (std::size_t n = 0; n < 700; ++n) {
+        for (std::size_t n = 0; n < 790; ++n) {  // the ranks of leaders are the last ones that are asked for
             e.push_back(n >= kRaceName && n < kRaceName + 13 ? "Folk" + std::to_string(n - kRaceName)
                                                              : "e" + std::to_string(n));
             h.push_back("h" + std::to_string(n));
@@ -86,7 +86,7 @@ struct Data {
         test::write_galaxy_file(root / (german ? "RSTRING1.LBX" : "RSTRING0.LBX"),
                                 test::make_lbx({test::string_table(r)}));
         test::write_galaxy_file(root / "KENTEXT1.LBX",
-                                test::make_lbx(std::vector<formats::Bytes>(6 * 200, test::make_table(1, 8, "and"))));
+                                test::make_lbx(std::vector<formats::Bytes>(6 * 25, test::make_table(1, 8, "and"))));
         std::string help(4, '\0');
         for (int n = 0; n < 250; ++n) {
             help += n == 40    ? help_page("Whele", "The Wheel drives a Mill.")  // the data spell it otherwise here

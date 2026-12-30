@@ -64,7 +64,7 @@ constexpr std::array<std::size_t, 2> kHullDevices{14, 27};         // bits the d
 constexpr std::uint8_t kInOrbit = 0, kInTransit = 1, kLastOnMap = 2;
 constexpr std::uint16_t kOrdered = 1000, kHiddenGoal = 1500;  // as sim/src/player_view.cpp hides an open goal
 constexpr std::size_t kLeaderPost = 0x35, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
-constexpr std::uint8_t kLeaderOffers = 4, kLeaderMarooned = 5;
+constexpr std::uint8_t kLeaderOffers = 4, kLeaderMarooned = 5, kLeaderDead = 0xFE;
 
 std::uint16_t u16_at(ConstBytes b, std::size_t at) {
     return at + 1 < b.size() ? static_cast<std::uint16_t>(b[at] | (b[at + 1] << 8)) : std::uint16_t{0};
@@ -433,6 +433,9 @@ void look_at_leaders(Knows& k, const SaveFile& g) {
         if (found_by(k, g, leader) ||
             (leader[kLeaderEmployer] == k.me && (leader[kLeaderStatus] <= kLeaderOffers || offered))) {
             k.leaders[l] = true;
+        }
+        if (leader[kLeaderEmployer] == k.me && leader[kLeaderStatus] == kLeaderDead) {
+            k.leader_names[l] = true;  // he served him to the end, and a box tells of his death (#2503)
         }
         if (leader[kLeaderEmployer] != k.me || leader[kLeaderStatus] != kAtWork) {
             continue;

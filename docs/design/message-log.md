@@ -130,7 +130,7 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 
 - **Remake save**: the ancillary section `mlog` ([`remake-save.md`](remake-save.md)), one line per message
   `turn kind place number text`; after a message about a colony a line `at <planet>`, after one about a fleet
-  `at <star> <empire>` (#1144), and then, only when the message names a ship (or somebody else) that is called like a thing or a people of the game, a line
+  `at <star> <empire>` (#1144), and then, only when a ship, star, ruler or leader in the text is called like a thing or a people of the game, a line
   `names <bytes> <name> ...` (#2503, "Names in a line" below). A program of before skips these lines and keeps the messages. A file without the section (every save of before) loads with an empty log; a program that
   does not know the section keeps it and writes it back (ancillary).
 - **Hot seat**: the section holds one group per empire, each after a line `@<empire>` (see `remake-save.md`); a file with one
@@ -149,17 +149,21 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 A line is stored with the names of the player's data. The own names of a mod and the natural German names (#1051) come in when it is shown,
 once. **Given names** never change: those of ships, rulers, stars, leaders and races of one's own. Two rules say how, each in one place:
 
-- **Which given names count** (`app/src/shown_names.cpp`). Rulers, stars, leaders and own races are asked of the running game whenever a
-  text is shown (`given_names`), in the log and in every window: their records stay to the end, a dead leader's, too. A **ship** can be gone, and the
-  game calls many ships after their size. So a ship counts only in a line whose message names it, and that line keeps the name (`names_to_keep`,
-  the line `names`). No box of the program names a ship, so no ship stops the own name of a thing there. Only names that a mod or the natural
-  names could change are looked at or kept (`Assets::names_something`), whether a mod is on or not: a mod may come later.
+- **Which given names count** (`app/src/shown_names.cpp`). **Every line keeps its given names when it is written** (the line `names`): the rulers, stars,
+  leaders and own races of the game that stand in its text (`given_names`, `keep_given_names`), and the ships its message names (`names_to_keep`; the game
+  calls many ships after their size, so no other line and no box counts a ship). So it does not matter what the game knows later, when a star has got another
+  name, a ship is gone or a leader has left. Only names that a mod or the natural names could change are kept (`Assets::names_something`), whether a mod is on
+  or not: a mod may come later. A window or a box, and a line of before without its names, asks the running game (`given_names`).
 - **How names are compared** (`core/own_words.hpp`), for things and given names alike: as whole words, without the blanks at their ends, which some names of
   the data have (`name_key`), and without the marks where a long word may be parted. Another sign belongs to the name, so a ship may be called
   `*Lamp*`. Where a given name and the name of a thing begin at one place, the longer one is meant, of two equal ones the given one. A people is
   found by the name of the data, by its natural German name and by the dative of that.
 
-A line written before has no line `names`: a ship in it that is called like a thing is shown with the thing's own name.
+In a line that keeps a name, every place with this word stays, also one that means the thing. A line written before has no line `names`: a ship in it that is called
+like a thing is shown with the thing's own name.
+
+**Not covered:** `inflected_text`, which puts the dative of a people into talks and the report of a bombing (natural German names only), knows no given names: a
+star or a ruler called like the natural German name of a people would get the dative behind "von" or "mit".
 
 ## Run turns (#294)
 

@@ -23,6 +23,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -235,6 +236,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
             return;
         }
+        keep_given_names(event, given_names(session));
         log.set_limit(message_limit(session, log.size()));
         log.add(std::move(event));
         OPENMOO2_LOG_DEBUG("app", "message log: battle line, kind {} for player {}", static_cast<int>(q.kind), reader);

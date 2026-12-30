@@ -37,6 +37,7 @@
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/map_values.hpp"
 #include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/names.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -1000,6 +1001,25 @@ TEST_CASE("player copy: two games that differ in a secret give the same copy", "
             std::ranges::copy(kDeed, g.tail.begin() + static_cast<std::ptrdiff_t>(at));
         });
     }
+}
+
+TEST_CASE("player copy: a person knows the name of an officer who died in his service, nobody else does (#2503)",
+          "[save][copy]") {
+    save::SaveFile game = games().at("ships and colonies of strangers");
+    constexpr std::size_t kLeader = 5, kStatus = 0x39, kEmployer = 0x3A;
+    constexpr std::size_t kRecord = kLeader * save::copy_rules::kLeaderBytes;
+    const std::string name = "Lamp";
+    std::ranges::fill_n(game.star_gap.begin() + kRecord, 15, std::uint8_t{0});
+    std::ranges::copy(name, game.star_gap.begin() + kRecord);
+    game.star_gap[kRecord + kStatus] = 0xFE;
+    const auto told = [&](int employer) {
+        game.star_gap[kRecord + kEmployer] = static_cast<std::uint8_t>(employer);
+        return save::leader_names(copy_of(game, 0)).at(kLeader);
+    };
+    CHECK(told(0) == name);
+    CHECK(told(1).empty());
+    game.star_gap[kRecord + kStatus] = 0xFF;  // dismissed
+    CHECK(told(0).empty());
 }
 
 TEST_CASE("player copy: the spies another person sends in this turn are not told before it ends (#1521)",

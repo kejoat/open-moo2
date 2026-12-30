@@ -7,11 +7,13 @@
 // here on its way to the screen, once. Without the option and without such a mod everything stays as it is.
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/core/message_log.hpp"
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/colony_panel_view.hpp"
@@ -75,9 +77,13 @@ private:
     bool utf8_;
     std::vector<std::string> keep_{};
 };
-// The given names a line of the log about this message keeps, in UTF-8 (docs/design/message-log.md "Names in a line"):
-// those the message names and a mod or the natural names could change. A ship is in no save any more when it is gone;
-// every other given name is asked of the running game when a text is shown.
+// The given names of the running game that a mod or the natural names could change: rulers, stars, leaders and races of
+// one's own. A text that is shown never changes them.
+[[nodiscard]] std::vector<std::string> given_names(const Session& session, bool utf8 = true);
+// For every line of the log when it is written: keeps those that stand in its text with it, for later the game may not
+// know them any more (docs/design/message-log.md "Names in a line").
+void keep_given_names(TurnEvent& event, std::span<const std::string> given);
+// The same for the names in a message of the turn summary, which is the only one to name ships; in UTF-8.
 [[nodiscard]] std::vector<std::string> names_to_keep(const Session& session, const sim::SummaryMessage& message);
 
 // The names in what a screen shows.

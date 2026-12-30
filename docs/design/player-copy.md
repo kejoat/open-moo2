@@ -17,7 +17,7 @@ A rule can cover a range with many fields; when one more of them gets a name in 
 | Who | Knows |
 |---|---|
 | everybody | places, sizes and colours of the stars, nebulae, black holes, date, how the game was set up, who is gone, who has ended his turn |
-| owner | everything of his empire, colonies, ships and leaders but the lines "never" |
+| owner | everything of his empire, colonies, ships and leaders but the lines "never"; of a leader who died in his service the name (#2503) |
 | identity | ruler, race, colour: of an empire he has met, heard of or sees (a colony at an explored star, a ship, a gate, a report), of the humans, and of whom a met empire is allied or at war with |
 | statistics | traits and government: met, heard of, gone, or whose people live in his colonies |
 | graph | the history: met and alive |

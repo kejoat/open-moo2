@@ -826,7 +826,9 @@ void record_collected(Session& session) {
         e.number = 0;
         known.push_back(event_to_line(e));
     }
+    const std::vector<std::string> given = given_names(session);  // once for all lines
     for (CollectedEvent& e : turn.events) {
+        keep_given_names(e.event, given);
         if (e.logged && session.comforts.message_log && !take_known_line(known, e.event)) {
             session.log.add(e.event);
         }
