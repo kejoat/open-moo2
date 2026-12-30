@@ -1970,6 +1970,24 @@ For a player:
 - "No room" in a full build list hides every other reason; take one item out to learn whether a yard is missing, too (*verified*).
 - Whoever has complained about your colonies near its own keeps refusing treaties for that reason; the system it names is often wrong (*verified*).
 
+### What batch 162 added (2026-12-30, English 1.31, headless)
+
+*verified* = seen in the running original; *read* = read in the files only.
+
+- **The clock at the pointer** (#2477, *verified*): one counter for the whole run of the program (0x194324, 0 to 15), one step for each use, another picture with every fourth. It stands over turns that start by themselves and while a
+  save is read or written, there only when the mouse moves meanwhile. A turn ended with TURN keeps the hand, however long it takes ([`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md) "The clock").
+- **More about clicks and keys** (#2437, #2473, *verified*; the rule itself stands under batch 161): the right button counts at its release, too, and closes notices, the help and the command summary; only the help of a button opens at the press.
+  The middle button does nothing. A key waits only while the held button is over a field at that moment; on the frame of the map and in the gaps of some windows it counts at once.
+- **A second click over a film** (*verified*, one save, one to two tries each): the window behind a film ended with the left button stands about 0.3 s after the press, one ended with the right button about 0.2 s. What is over before is lost, a click after that counts.
+- **Help boxes of the new game screen** (#2456, *verified*): the box of each of the three switches shows the switch's picture, and two of the three titles need two lines because of it. In the English help archive 119 records name a picture (*read*).
+- **Spanish help, older file** (#2447, *read*): one record has the code 0xA4 inside two words, for which the font has no picture; the newer file does not.
+
+For a player:
+
+- The pointer does not change while a turn you ended yourself is worked out; that is no fault (*verified*).
+- With "wait after every turn" off a key or a click stops the row of quiet turns (*verified*).
+- A quick double click over a film is safe; from about a third of a second on the second click counts in the window behind it and can hire a leader (*verified*).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.
