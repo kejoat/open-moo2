@@ -29,7 +29,8 @@ struct HelpPage {
     std::string title{};  // empty = no title row
     std::string text{};
     std::shared_ptr<const render::Sprite> picture{};
-    render::Rect shown{};  // the part of the picture that has pixels
+    render::Rect shown{};          // the part of the picture that has pixels
+    bool new_game_button = false;  // the picture is a switch or button of the new game screen, the one just clicked
 };
 
 struct HelpWindowArt {
@@ -45,8 +46,10 @@ struct HelpWindowArt {
 [[nodiscard]] std::size_t help_record_count(Assets& assets);
 // The pages that record `record` opens. Errors name the record; a picture that cannot be read is left out.
 [[nodiscard]] Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std::size_t record);
+// Remake: `drop_new_game_buttons` leaves out the pictures of the new game screen's own buttons, so that the headline
+// has the whole width (#2456); Classic shows them as the original does.
 [[nodiscard]] Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(
-    Assets& assets, std::size_t record, bool wrap_table_lines = false);
+    Assets& assets, std::size_t record, bool wrap_table_lines = false, bool drop_new_game_buttons = false);
 
 void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look);
 
@@ -86,6 +89,7 @@ private:
 
 // The box for ScreenStack::set_help_opener; null (and a line in the log) when the record cannot be read.
 [[nodiscard]] std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look,
-                                                       bool wrap_table_lines = false);
+                                                       bool wrap_table_lines = false,
+                                                       bool drop_new_game_buttons = false);
 
 }  // namespace openmoo2::ui
