@@ -1624,6 +1624,23 @@ TEST_CASE("technology tree: < and > turn whole pages, the last one keeps its res
     CHECK(wider.first_branch() == 4);
 }
 
+TEST_CASE("technology tree: a turned page is not left scrolled past the lines of its branches (#2542)", "[ui][book]") {
+    std::vector<ui::TreeBranch> branches(8);
+    for (std::size_t b = 0; b < branches.size(); ++b) {
+        const std::size_t lines = b < 3 ? 80 : 4;  // long ones on the first page, short ones behind
+        branches[b].lines.assign(lines, {.kind = ui::TreeLineKind::open, .text = "Line"});
+    }
+    ui::TechTreeScreen tree(nullptr, std::move(branches), Language::english, {});
+    REQUIRE(tree.layout().columns == 3);
+    tree.handle(key(ui::Key::end));
+    REQUIRE(tree.first_row() > 4);
+    press(tree, tree.layout().right);
+    CHECK(tree.first_branch() == 3);
+    CHECK(tree.first_row() == 0);
+    press(tree, tree.layout().left);
+    CHECK(tree.first_row() == 0);
+}
+
 TEST_CASE("technology tree: with the option < and > move by one branch, and it can change in the open window (#2412)",
           "[ui][book]") {
     bool round = true;

@@ -667,6 +667,42 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
     }
 }
 
+// The sign before a link is ours: with French, Spanish and Italian data the fonts have a letter on the code of ">".
+TEST_CASE("encyclopedia: the sign before a link is no letter with any data (#2539, needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto data = static_cast<DataLanguage>(session.assets->language());
+    CAPTURE(session.assets->language());
+    auto book = app::make_book(session);
+    REQUIRE(book.has_value());
+    auto art = ui::load_metal_art(*session.assets);
+    REQUIRE(art.has_value());
+    ui::EncyclopediaScreen screen(*art, *book, session.language);
+    ui::Surface surface;
+    const auto& pages = (*book)->pages;
+    const auto linked = std::ranges::find_if(pages, [](const ui::BookPage& p) { return !p.links.empty(); });
+    REQUIRE(linked != pages.end());
+    screen.open(static_cast<std::size_t>(linked - pages.begin()));
+    screen.draw(surface);
+    const std::vector<std::string> marks = screen.link_marks();
+    REQUIRE_FALSE(marks.empty());
+    for (const std::string& mark : marks) {
+        CHECK(render::font_text_to_utf8(mark, data) == ">");
+        for (const render::FontFace& face : (*art)->fonts->faces) {
+            CHECK((face.advance['A'] == 0 || face.advance[static_cast<std::uint8_t>(mark.front())] != 0));
+        }
+    }
+}
+
 // The tree of a real game: what this empire never gets has its own sign (#1237), and the window speaks another language
 // as soon as the player has chosen it (#1296). OPENMOO2_BOOK_DUMP: a folder for pictures of the tree.
 TEST_CASE("encyclopedia: the tree of a real game and another language in open windows (needs MOO2_LBX_DIR)",

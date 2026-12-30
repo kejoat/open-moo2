@@ -69,6 +69,26 @@ int scrapped_by_order(const Session& session, std::int64_t stardate, int empire)
     return ships;
 }
 
+// The planets the empire has settled by order at this date, as the journal tells: "<date> found <empire> <ship>
+// <planet>". A record that begins now must not take them for planets it had before (#2541).
+std::vector<std::uint16_t> settled_by_order(const Session& session, std::int64_t stardate, int empire) {
+    const std::string head = std::format("{} found {} ", stardate, empire);
+    std::vector<std::uint16_t> out;
+    for (const std::string& line : session.journal) {
+        if (!line.starts_with(head)) {
+            continue;
+        }
+        const std::string_view rest = std::string_view{line}.substr(head.size());
+        const std::size_t space = rest.find(' ');  // behind the ship
+        std::uint16_t planet = 0;
+        if (space != std::string_view::npos &&
+            std::from_chars(rest.data() + space + 1, rest.data() + rest.size(), planet).ec == std::errc{}) {
+            out.push_back(planet);
+        }
+    }
+    return out;
+}
+
 // ---- the page about the game ----
 
 // The language of the whole screen: that of the game data (InfoArt::german), whatever the program speaks (#2487).
@@ -108,6 +128,9 @@ std::string difficulty_word(const Session& session, int difficulty) {
 std::string rules_words(const Session& session) {
     const auto enabled = active_rule_options(session);
     std::vector<std::string> on{enabled.begin(), enabled.end()};
+    // A line with a minus is no rule that is on: the mark of the original's ways, or a switch of a newer program
+    // (#2540).
+    std::erase_if(on, [](const std::string& id) { return id.starts_with('-'); });
     std::ranges::sort(on);
     const auto registry = sim::rule_option_registry();
     const sim::RulePreset preset = sim::detect_preset(registry, sim::RuleMode::remake, on);
@@ -229,7 +252,8 @@ RecordedTurn::RecordedTurn(const Session& session, sim::TurnState& before) {
         if (seat.empire >= records_->size() || seat.empire >= before.players.count()) {
             continue;
         }
-        sim::begin_record(records_->at(seat.empire), before, seat.empire);
+        sim::begin_record(records_->at(seat.empire), before, seat.empire,
+                          settled_by_order(session, before.stardate, seat.empire));
         people_.push_back(
             {.empire = seat.empire, .scrapped = scrapped_by_order(session, before.stardate, seat.empire)});
     }
@@ -277,7 +301,7 @@ std::shared_ptr<const ui::OwnPages> own_info_pages(const Session& session, const
     // The page shows this moment: the numbers as they are now, colonies founded and ships scrapped since the turn
     // began.
     const int viewer = session.viewer;
-    sim::begin_record(record, now, viewer);
+    sim::begin_record(record, now, viewer, settled_by_order(session, now.stardate, viewer));
     sim::note_turn(record, now, viewer, scrapped_by_order(session, now.stardate, viewer));
 
     auto out = std::make_shared<ui::OwnPages>();
