@@ -240,6 +240,17 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
             tell_gone(s_.defender_player, fd, s_.attacker_player);
         }
     }
+    // The guardian fell in the very last round: the original counts it as undecided, by hand the attacker has won it
+    // (fix.combat.guardian_must_fall, #2111, #2588). The report, the prize and the counts all take it from here. Ships
+    // without weapons are no part of the battle but are left behind it, as BattleSearch::one_battle looks at it.
+    const auto ships_left = [&SB](const std::vector<int>& fleet) {
+        constexpr int kMode = 0x64;  // 0: at its star
+        return std::ranges::any_of(fleet, [&SB](int ship) { return SB.u8(ship, kMode) == 0; });
+    };
+    if (r_.fix_guardian_must_fall && result == 0 && lay.is(SpecialOwner::guardian, s_.defender_player) &&
+        ships_left(fa) && !ships_left(fd)) {
+        result = 1;
+    }
     // The summary of the battle.
     {
         CombatSummary sum;
