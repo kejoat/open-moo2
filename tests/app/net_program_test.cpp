@@ -1181,3 +1181,36 @@ TEST_CASE("network program: with everybody elsewhere the host's screen says that
     CHECK_FALSE(host.data_notice.empty());
     CHECK((!host.seats || host.seats->notices.empty()));
 }
+
+// His program puts his view away when he ends his turn, as every computer does for the one who gets up.
+TEST_CASE("network program: a guest's map and message log are the same in his next turn (#2482)", "[app][net]") {
+    Programs p("openmoo2-net-program-view", {0, 1}, {.least = 1, .most = 10});
+    app::Session& guest = *p.of(0).session;
+    const auto his_map = [&](std::uint16_t e) {
+        until(p, "his map", [&] { return p.of(e).shown() == "galaxy-map" && !p.of(e).screens->fading(); });
+    };
+    const auto lines = [](const MessageLog& log) {
+        return std::ranges::count_if(log.events(), [](const auto& e) { return e.text == "A line of his own"; });
+    };
+    his_map(0);
+    guest.map_camera.scale = 10;
+    guest.fleet_filters.combat = false;
+    guest.last_destination = 3;
+    guest.log.add({.turn = 0, .text = "A line of his own"});
+    for (int turn = 0; turn < 3; ++turn) {
+        CAPTURE(turn);
+        ends_turn(p.of(0));
+        his_map(1);
+        CHECK(guest.map_camera.scale == 0);  // nothing of it stays open while he waits
+        ends_turn(p.of(1));
+        his_map(0);
+        CHECK(guest.map_camera.scale == 10);
+        CHECK_FALSE(guest.fleet_filters.combat);
+        CHECK(guest.last_destination == 3);
+        CHECK(lines(guest.log) == 1);
+        // The computer that decides keeps his log for the save.
+        REQUIRE(p.t.host->seats);
+        CHECK(lines(p.t.host->seats->at_computer == std::uint16_t{0} ? p.t.host->log : p.t.host->seats->views[0].log) ==
+              1);
+    }
+}

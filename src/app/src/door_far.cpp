@@ -385,6 +385,9 @@ std::string sit_down_far(Session& session) {
     if (!session.seats) {
         session.seats = std::make_shared<SeatMemory>();
     }
+    if (!new_here) {
+        sit_down_at_map(session);  // his view of the turn before: the map, the filters, his message log
+    }
     session.seats->at_computer = person;
     session.seats->window_for.reset();
     if (new_here) {
