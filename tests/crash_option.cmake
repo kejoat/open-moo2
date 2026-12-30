@@ -64,6 +64,25 @@ fails("a crash beside the window" "${WORK}/config/logs/crash" "reason:   std::te
 fails("an error beside the window" "${WORK}/config/logs/crash"
       "reason:   unhandled error: --test-error: cannot open 'openmoo2.ini'" --real-time --test-error --frames 1000000)
 unset(ENV{SDL_VIDEO_DRIVER})
+# A thread beside the game's (#2537): the import screen's look for copies, the turn, the check of the data's edition, and what
+# has a stack of a stated size (the game's loop beside the window, a campaign's script). The
+# report names the error, or the full stack. With a sanitizer that one belongs to the sanitizer, which says so itself.
+foreach(place IN ITEMS errand turn edition stack)
+    set(more)
+    if(place STREQUAL "errand")
+        set(more --import-screen --import-source "${WORK}/Jane Doe game")
+    elseif(place STREQUAL "stack")
+        set(more --real-time)
+        set(ENV{SDL_VIDEO_DRIVER} "dummy")
+    endif()
+    fails("an error nobody catches, in '${place}'" "${WORK}/config/logs/crash" "reason: [^\n]*--test-crash-in ${place}"
+          --test-crash-in ${place} ${more})
+    if(NOT SANITIZE)
+        fails("a full stack in '${place}'" "${WORK}/config/logs/crash" "reason: [^\n]*(STACK_OVERFLOW|SIGSEGV)"
+              --test-crash-in ${place}:overflow ${more})
+    endif()
+endforeach()
+unset(ENV{SDL_VIDEO_DRIVER})
 # The detailed log of one run has its reports beside it (docs/logging.md) and tells where the rules are.
 fails("a run with --log-file" "${WORK}/Jane Doe log/crash" "App info" --test-crash --log debug --log-file
       "${WORK}/Jane Doe log/bug.log")

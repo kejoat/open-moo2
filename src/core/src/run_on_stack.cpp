@@ -8,6 +8,8 @@
 #include <format>
 #include <system_error>
 
+#include "openmoo2/core/crash.hpp"
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -28,6 +30,8 @@ struct Work {
 };
 
 void carry_out(Work& work) noexcept {
+    const crash::ThreadCover cover;  // of the game's loop and of a campaign's script
+    crash::test_crash_here("stack");
     try {
         work.run();
     } catch (...) {

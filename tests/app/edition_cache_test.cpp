@@ -6,8 +6,10 @@
 #include <fstream>
 #include <sstream>
 
+#include "../variable.hpp"
 #include "first_start_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/content/paths.hpp"
 
 namespace fs = std::filesystem;
 namespace fx = openmoo2::test::first_start;
@@ -21,6 +23,20 @@ std::string slurp(const fs::path& p) {
     return ss.str();
 }
 }  // namespace
+
+// The check is the whole work of a thread: an error that leaves it would end the program (#2538).
+TEST_CASE("edition check: without a folder for temporary files it gives up, the program goes on", "[app][cache]") {
+    const fs::path root = fx::scratch("edition-no-temp");
+    fx::make_game(root / "game");
+    const std::string gone = openmoo2::content::to_utf8(root / "gone");
+    const openmoo2::test::Variable tmp("TMP", gone);
+    const openmoo2::test::Variable temp("TEMP", gone);
+    const openmoo2::test::Variable tmpdir("TMPDIR", gone);
+    std::error_code ec;
+    (void)fs::temp_directory_path(ec);
+    REQUIRE(ec);  // else this says nothing
+    CHECK_NOTHROW(openmoo2::app::check_data_edition(root / "game", nullptr, {}));
+}
 
 TEST_CASE("edition cache: written through a temporary file, a half line is never kept", "[app][cache]") {
     const fs::path root = fx::scratch("edition-cache");

@@ -8,7 +8,6 @@
 #include <system_error>
 #include <utility>
 
-#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/run_on_stack.hpp"
 
@@ -242,7 +241,6 @@ bool SideLoop::run(const Work& loop, const Window& window) {
         thread = std::thread([&] {
             try {
                 why = run_on_stack(kLoopStack, [&] {
-                    const crash::ThreadCover cover;
                     // SDL keeps something for each thread that calls it, and only gives back what its own threads had.
                     struct GivesBack {
                         ~GivesBack() { SDL_CleanupTLS(); }

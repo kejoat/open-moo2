@@ -74,6 +74,19 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.test_crash = true;
         } else if (a == "--test-error") {
             o.test_error = true;
+        } else if (a == "--test-crash-in") {
+            std::string_view v = value();
+            constexpr std::string_view kOverflow = ":overflow";
+            o.test_crash_overflow = v.ends_with(kOverflow);
+            if (o.test_crash_overflow) {
+                v.remove_suffix(kOverflow.size());
+            }
+            if (result.error.empty() && v != "errand" && v != "turn" && v != "edition" && v != "stack") {
+                result.error = std::format(
+                    "--test-crash-in needs 'errand', 'turn', 'edition' or 'stack', also with '{}', got '{}'", kOverflow,
+                    v);
+            }
+            o.test_crash_in = std::string{v};
         } else if (a == "--test-slow-turn") {
             const std::string_view v = value();
             constexpr std::int64_t kLongest = 60'000;
