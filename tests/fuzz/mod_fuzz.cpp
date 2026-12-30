@@ -84,7 +84,7 @@ void read(std::vector<std::uint8_t> bytes) {
         for (std::size_t at = 0; at < name.size(); at += utf8_sign(std::string_view{name}.substr(at))) {
             const std::string_view sign = std::string_view{name}.substr(at);
             const auto drawn = font_sign(code_point(sign, utf8_sign(sign)));
-            if (!drawn || drawn->front() < ' ') {
+            if (!drawn || static_cast<unsigned char>(drawn->front()) < ' ') {
                 __builtin_trap();
             }
         }

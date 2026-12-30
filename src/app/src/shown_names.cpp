@@ -11,6 +11,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/own_words.hpp"
 #include "openmoo2/save/names.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/new_game.hpp"
@@ -81,32 +82,52 @@ std::string own_race_name(const Session& session, const std::string& stored) {
     return stored;
 }
 
-// The given names of the running game, which stay as they are in every text: rulers, stars, leaders and races of one's
-// own. Ships are not among them: the game calls many after their size, so only a message that names one says that it is
-// no thing (names_to_keep()). Only those that could change.
+// Whether the people of this record has another name than its race in the data: a player typed it. With or without a
+// mod, for a line that is written now may be shown with one later.
+bool race_typed(const Session& session, const save::Player& player) {
+    const auto strings = session.assets->data_e_strings();
+    if (!strings || player.raw.size() <= kRaceByte) {
+        return true;
+    }
+    const auto name = (*strings)->at(kFirstRaceName + player.raw[kRaceByte]);
+    return !name || *name != player.race;
+}
+
+}  // namespace
+
+// Ships are not among them: the game calls many after their size, so only a message that names one says that it is no
+// thing (names_to_keep()).
 std::vector<std::string> given_names(const Session& session, bool utf8) {
     std::vector<std::string> out;
+    if (!session.save || !session.assets) {
+        return out;
+    }
     const auto keep = [&](const std::string& name) {
         if (session.assets->names_something(name)) {
             out.push_back(utf8 ? data_name(session, name) : name);
         }
     };
-    if (session.save) {
-        for (const save::Player& player : session.save->players) {
-            if (shown_race(session, player) == player.race) {
-                keep(player.race);
-            }
-            keep(player.leader);
+    for (const save::Player& player : session.save->players) {
+        if (race_typed(session, player)) {
+            keep(player.race);
         }
-        for (const save::Star& star : session.save->stars) {
-            keep(star.name);
-        }
-        std::ranges::for_each(save::leader_names(*session.save), keep);
+        keep(player.leader);
     }
+    for (const save::Star& star : session.save->stars) {
+        keep(star.name);
+    }
+    std::ranges::for_each(save::leader_names(*session.save), keep);
     return out;
 }
 
-}  // namespace
+void keep_given_names(TurnEvent& event, std::span<const std::string> given) {
+    for (const std::string& name : given) {
+        if (event.text.find(name_key(name)) != std::string::npos &&
+            std::ranges::find(event.typed, name) == event.typed.end()) {
+            event.typed.push_back(name);
+        }
+    }
+}
 
 std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
                                                             std::shared_ptr<const ui::RaceSelectArt> art) {

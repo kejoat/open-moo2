@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/battle_log.hpp"
 #include "../../src/app/src/shown_names.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
@@ -181,8 +182,10 @@ TEST_CASE("own names: a ship keeps the name its player gave it in the log of a t
             later->ships[kShip].mode = save::kShipFreeMode;
             s.save = std::move(later);
             s.log = MessageLog::from_lines(s.log.to_lines(), kLogLimitDefault);
-            CHECK(behind_place(with_words(listed(s), "is ready")) == name + " is ready beside a Torch.");
-            CHECK(with_words(listed(s), "burns") == "n542 " + name + ", 0 BC, burns like a Torch.");
+            // The line keeps the name of its ship wherever it stands, also where it means the thing.
+            const std::string thing = name == "Lamp" ? "Lamp" : "Torch";
+            CHECK(behind_place(with_words(listed(s), "is ready")) == name + " is ready beside a " + thing + ".");
+            CHECK(with_words(listed(s), "burns") == "n542 " + name + ", 0 BC, burns like a " + thing + ".");
             s.assets->set_own_names({});
             CHECK(behind_place(with_words(listed(s), "is ready")) == name + " is ready beside a Lamp.");
         }
@@ -192,7 +195,7 @@ TEST_CASE("own names: a ship keeps the name its player gave it in the log of a t
 TEST_CASE("own names: a run of turns that stops for a ship calls it by its name (#2503)", "[app][mods][names][log]") {
     Data d;
     app::Session& s = d.session;
-    end_turn(d, {{0, ship_gone()}}, "Lamp");
+    end_turn(d, {{0, ship_gone()}}, "Lamp 5");
     s.assets->set_own_names(kOwn);
     s.comforts.run_turns = true;
     s.run.active = true;
@@ -200,7 +203,42 @@ TEST_CASE("own names: a run of turns that stops for a ship calls it by its name 
     s.run.done = 1;
     app::record_turn_events(s);
     CHECK_FALSE(app::run_after_turn(s, true));
-    CHECK(s.run.note_english == "Run stopped after 1 turn: n542 Lamp, 0 BC, burns like a Torch.");
+    CHECK(s.run.note_english == "Run stopped after 1 turn: n542 Lamp 5, 0 BC, burns like a Torch.");
+}
+
+TEST_CASE("own names: a star that gets another name keeps the old one in the lines of before (#2503)",
+          "[app][mods][names][log]") {
+    Data d;
+    app::Session& s = d.session;
+    end_turn(d, {}, "Hope");
+    constexpr std::size_t kStar = 6;
+    const auto call_star = [&s](const std::string& name) {
+        auto next = std::make_shared<save::SaveFile>(*s.save);
+        next->stars[kStar].name = name;
+        s.save = std::move(next);
+    };
+    call_star("Lamp");
+    // Without a mod: it may come later. A battle writes its line itself.
+    s.news_events = {{.kind = EventKind::event, .text = "A comet hits Lamp."}};
+    app::record_turn_events(s);
+    auto tables = save::to_economy_state(*s.save, "s.gam");
+    REQUIRE(tables.has_value());
+    app::BattleQuestion q;
+    q.kind = app::BattleQuestion::Kind::attacked;
+    q.tables = &*tables;
+    q.star = static_cast<int>(kStar);
+    q.attacker = 1;
+    q.defender = 0;
+    app::log_battle(s, q, *s.save, "Lamp");
+    s.log = MessageLog::from_lines(s.log.to_lines(), kLogLimitDefault);
+    call_star("Home");
+    s.assets->set_own_names(kOwn);
+    CHECK(with_words(listed(s), "comet") == "A comet hits Lamp.");
+    CHECK(with_words(listed(s), "attacked") == "You are attacked at Lamp by Folk7.");
+    // A line of a program before has no names with it: it shows as it did.
+    s.log.clear();
+    s.log.add({.kind = EventKind::event, .turn = 1, .text = "A comet hits Lamp."});
+    CHECK(listed(s) == std::vector<std::string>{"A comet hits Torch."});
 }
 
 TEST_CASE("own names: two buildings swap their names, and window and log of a turn say the same (#2503)",
@@ -238,7 +276,16 @@ TEST_CASE("own names: the summary of a turn and its log call a people as the mod
     s.assets->set_own_names(kOwn);
     CHECK(told() == "Blues and Folk7 are at peace.");
     app::record_turn_events(s);
+    REQUIRE(s.log.size() == 1);
     CHECK(s.log.events().front().text == "Reds and Folk7 are at peace.");
+    CHECK(listed(s) == std::vector<std::string>{"Blues and Folk7 are at peace."});
+    // Written without the mod: the name of the data is no given one.
+    s.log.clear();
+    s.assets->set_own_names({});
+    app::record_turn_events(s);
+    REQUIRE(s.log.size() == 1);
+    CHECK(s.log.events().front().typed.empty());
+    s.assets->set_own_names(kOwn);
     CHECK(listed(s) == std::vector<std::string>{"Blues and Folk7 are at peace."});
 }
 
@@ -259,7 +306,8 @@ TEST_CASE(
         stored.push_back(e.text);
     }
     const std::string line = with_words(stored, "now has a");
-    CHECK(line.ends_with(" Lamp now has a Mill"));  // with the rank before the name
+    REQUIRE(line.size() > 4);
+    CHECK(line.substr(4) == " Lamp now has a Mill");  // the rank stands before the name
     CHECK(with_words(listed(s), "now has a") == line.substr(0, line.size() - 4) + "Drum");
     CHECK(with_words(listed(s), "died there") == s.pending_reports[0]);
     CHECK(with_words(listed(s), "on its way") == "A Drum is on its way.");
