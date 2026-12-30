@@ -176,15 +176,29 @@ class Workflow(unittest.TestCase):
         for check in ("check_website_numbers.py", "check_fix_register.py", "check_balance.py", "unittest discover scripts/ci"):
             self.assertIn(check, self.job("tests"))
 
+    # website as a part of a path or as a whole name: website/x, "../website", ${ROOT}/website)
+    PATH = re.compile(r"""website[/\\]|[/\\"']website["')]""")
+
+    def test_the_pattern_finds_every_way_to_write_it(self):
+        for text in ("website/a.md", "'website'", '"../website"', '"/website"', "${CMAKE_SOURCE_DIR}/website)", 'root / "website" / "x"', r"..\website\a"):
+            self.assertRegex(text, self.PATH)
+        for text in ("what the website says", "// The page of the website (#1)", "a website."):
+            self.assertNotRegex(text, self.PATH)
+
     def test_builds_and_tests_of_the_game_read_nothing_of_the_website(self):
         """The rule of #2507 stands on this: a file there that the build or a test of the game reads ends it."""
         files = [ROOT / x for x in ("CMakeLists.txt", "CMakePresets.json", "vcpkg.json", "build.sh", "build.ps1")]
-        kinds = (".cpp", ".hpp", ".h", ".c", ".cmake", ".in", ".txt", ".json", ".py", ".lua", ".rules")
+        kinds = (".cpp", ".hpp", ".h", ".c", ".inc", ".cmake", ".in", ".txt", ".json", ".py", ".lua", ".rules", ".sh", ".ps1")
         for folder in ("src", "tests", "cmake", "data", "original/tools"):
             files += [f for f in (ROOT / folder).rglob("*") if f.suffix in kinds]
+        # The scripts that ctest starts. Of test_packaging.py it runs one class only, which builds nothing of the website.
+        cmake = (ROOT / "tests/CMakeLists.txt").read_text(encoding="utf-8")
+        started = set(re.findall(r"scripts/[\w/]+\.py", cmake)) | {f"scripts/ci/{x}" for x in re.findall(r"-p (test_\w+\.py)", cmake)}
+        self.assertIn("test_packaging.py -k BuildScriptTest)", cmake)
+        self.assertGreater(len(started), 4)
+        files += [ROOT / x for x in started - {"scripts/ci/test_packaging.py"}]
         self.assertGreater(len(files), 1000)
-        path = re.compile(r"""website[/\\]|["']website["']""")
-        found = [f.relative_to(ROOT).as_posix() for f in files if f.is_file() and path.search(f.read_text(encoding="utf-8", errors="replace"))]
+        found = [f.relative_to(ROOT).as_posix() for f in files if f.is_file() and self.PATH.search(f.read_text(encoding="utf-8", errors="replace"))]
         self.assertEqual([], found, "a file of the build or of the game's tests names a file below website/: see scripts/ci/tested_before.py")
 
 
