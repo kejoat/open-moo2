@@ -7167,7 +7167,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (seen.kind == Seen::Kind::none || !seen.fonts || window.unseen()) {
             return;
         }
-        if (seen.has_sign) {  // it still stands after a pause that showed nothing, but the arrow has come back
+        // It still stands after a pause that showed nothing, but the arrow has come back. The waiting picture of a set
+        // has stayed with it: only a round that draws gives the window another one.
+        if (seen.has_sign) {
             if (seen.system_waited && !system_waits) {
                 window.show_wait_pointer(true);
                 system_waits = true;
