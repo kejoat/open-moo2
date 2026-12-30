@@ -114,6 +114,8 @@ struct Options {
     // Tests: the program runs beside its window as for a player, but without a screen, and every picture of the window
     // comes here.
     std::function<void(const render::Rgba32Image&)> watch_window{};
+    // Tests only, no option: gets every picture the program draws, in its order, with the screen on top (#2438).
+    std::function<void(const render::Rgba32Image&, std::string_view)> test_picture{};
     std::optional<MonitorPreset> monitor_look{};  // --monitor-look: over the settings file, both modes (#307)
     bool mute = false;                            // no sound (headless runs are always silent)
     bool skip_intro = false;                      // no start-up videos, as the original's /skipintro
