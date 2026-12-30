@@ -448,7 +448,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 - `number` is one technology or a list of up to 16; without `who` it holds for everybody.
 - **`allow` always helps:** also when the field of the technology was finished long ago, it opens again for this one. What the player passed over there stays passed over.
 - **`forbid` takes nothing away.** A running project for a technology that is locked now ends, its points wait for the next one.
-- Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies he sees what is locked.
+- Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch that ends there because of a lock.
 - **A field in which everything is locked** is passed over, and the branch goes on behind it. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.
 
 The numbers: `openmoo2-tool campaign numbers technology`. The check warns when a required goal waits for a technology that is locked and that nothing frees or gives. The sample [`the-caravan`](design/campaign-format/the-caravan/campaign.json) locks one and frees it on its last map. Buildings and classes of ships (`"kind": "building"`, `"hull"`) belong to the format, but this version of the game cannot lock them yet and says so.

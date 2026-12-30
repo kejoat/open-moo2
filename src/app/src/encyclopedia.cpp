@@ -861,8 +861,10 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
             }
             branch.lines.push_back({});
         }
-        if (more) {  // the branch goes on
-            branch.lines.push_back({.kind = ui::TreeLineKind::cost, .text = "..."});
+        if (more) {  // the branch goes on; the sign says when a campaign's locks hold it here
+            branch.lines.push_back(
+                {.kind = sim::held_by_locks(tree[place]) ? ui::TreeLineKind::locked : ui::TreeLineKind::cost,
+                 .text = "..."});
         }
         out.push_back(std::move(branch));
     }

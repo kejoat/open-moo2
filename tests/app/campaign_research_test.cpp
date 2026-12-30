@@ -128,6 +128,29 @@ TEST_CASE("campaign research in the program: locked at the start, saved, loaded,
     REQUIRE(app::end_turn(s).empty());
 }
 
+TEST_CASE("campaign research in the program: the tree says where locks alone hold a branch (#2502)",
+          "[app][campaign][research]") {
+    using sim::TreeAppState;
+    const auto held = [](const std::vector<std::vector<TreeAppState>>& fields) {
+        std::vector<sim::TreeStep> branch;
+        for (const auto& states : fields) {
+            sim::TreeStep step;
+            for (const TreeAppState state : states) {
+                sim::TreeApp app;
+                app.state = state;
+                step.apps.push_back(app);
+            }
+            branch.push_back(step);
+        }
+        return sim::held_by_locks(branch);
+    };
+    CHECK(held({{TreeAppState::known, TreeAppState::passed_over}, {TreeAppState::locked}, {TreeAppState::locked}}));
+    CHECK_FALSE(held({{TreeAppState::known}, {TreeAppState::locked}, {TreeAppState::open}}));  // it goes on behind
+    CHECK_FALSE(held({{TreeAppState::researching, TreeAppState::locked}, {TreeAppState::locked}}));
+    CHECK_FALSE(held({{TreeAppState::known}, {TreeAppState::never}}));  // finished without a lock
+    CHECK_FALSE(held({}));
+}
+
 TEST_CASE("campaign research in the program: a map that says nothing has no locks and saves none (#2502)",
           "[app][campaign][research][saves]") {
     auto g = test::saves::running_game("campaign-no-locks", save::SidecarMode::modern);
