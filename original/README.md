@@ -1914,6 +1914,32 @@ For a player:
   whatever it remembers, unless it also leans to the other candidate: then it abstains (*oracle*, not watched in a played game).
 - A certain building of a colony slows the ships of others within 3 parsecs to one parsec a turn. Of two fleets sent one after the other the first can take that colony, and the second flies the rest at full speed (*read*).
 
+### What batch 160 added (2026-12-29, English 1.31)
+
+*verified* = seen in the running original (saves and pictures compared); *read* = read in the program or its data only.
+
+- **A function key at the council's question about the ruling** (#2310, *verified*) is no answer. The chamber closes, nobody has won, nobody joins the ruler, it is never asked again, and the next meeting comes
+  25 turns later. `session` (0x1920E2, in a save 0x32840) stays at 3 when another empire was elected: from the next turn on every pair of empires is put at total war each turn, allies too, until that meeting; the wars stay after it. It stays at 2 when the
+  human was: nothing more happens ([`docs/re/council-screens.md`](../docs/re/council-screens.md) section 6).
+- **Ships of a build list** (#2128, *verified*, 53 prepared saves): a new ship takes the lowest free record of the empire at the click and gives it back when it is taken out; a ship that was in the list before
+  frees its record at OK only, and BUY makes the whole list count as "before". With Tactical Combat off every click uses up a number in the names, also after a removal or CANCEL. A record behind the count of ships
+  (0x21F56 in a save) raises that count for good ([`docs/re/build-screen.md`](../docs/re/build-screen.md)).
+- **A ship behind a moved pair** (an item and its repeat marker) falls out of the list and keeps its record in no list, one ship less for the empire; a refit there stays under refit with its officer aboard (*verified*).
+- **A refit taken out of the list** (#1259, *verified*): the officer who stayed aboard is forgotten and paid on; after CANCEL he is free (R136).
+- **After the notice about a refused ship** the original goes on as if it had been added: the picked line is put down, and behind "no yard" REPEAT BUILD leaves its marker alone. Only the notice about the largest
+  hull class leaves both as they were. The line of that class is dim without a yard (*verified*).
+- **News studio** (#2407, *verified*): it goes round without an end. Its header and that of the council chamber name the last picture as the one to go on with; with flag 0x20 that means from the beginning (*read* for the chamber).
+- **Star names in the words of an empire** (#2292, *read* in the five languages): only the messages 0x17, 0x20, 0x2B, 0x34, 0x3D, 0x50, 0x92 and 0x97 name the star of relation slot +0x67F.
+- **The smallest font** (#2149, *read* in every installed edition): font 0 has pictures of its own on the codes 0xCA to 0xD5 and on others above 0x7E such as 0xA3, fonts 1 to 5 have none there.
+
+For a player:
+
+- Leaving the council with a function key at "accept the ruling?" does not end the game. After another empire's election everybody is at war with everybody, but the others have not joined into one empire as after a "no"
+  (*verified*); that this is easier is a *hypothesis*.
+- No room for another ship: take one out of the build list, press OK and open the list again (*verified*).
+- Do not move a repeated item with a ship right behind it: the ship is gone, and so is its place (*verified*).
+- Send a leader to the pool before the ship is refitted: taking the refit out of the list costs the ship, and the leader is paid for nothing (*verified*).
+
 ### What batch 156 added (2026-12-28, English 1.31)
 
 *verified* = seen in the running original; *read* = read in the program only.
