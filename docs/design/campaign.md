@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built** (#620, #621, #1778, #1814, #2103, #2488; sections 18 to 26 say what works and
+Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built** (#620, #621, #1778, #1814, #2103, #2488; sections 18 to 27 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -171,7 +171,7 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | `create_ships`, `create_colony`, `remove_group`, `remove_ships` | reinforcements, a colony that is there from the start, ships that leave | built (#621, #532) |
 | `reveal_star` | marks a place as explored | built (#620) |
 | `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
-| `allow`, `forbid` | a technology, building or hull class is (not) available on this map | new: a list that the research and build checks read |
+| `allow`, `forbid` | a technology is (not) available on this map; buildings and hull classes later | technologies built (#2502, section 27) |
 
 **Rules for evaluating** (one place, one order, so that two programs always agree):
 
@@ -676,7 +676,7 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
   map without hand-fought battles give the player more than one ship.
 
 **Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`),
-`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`.
+`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hull classes.
 
 ## 20. A guide on a map (#532, #529)
 
@@ -965,3 +965,33 @@ such a campaign with a sentence.
 **The page** "What comes along" stands before the briefing, also when a save of the first turn is loaded.
 
 **Not built:** ships, designs, race picks, relations, the player's choice, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
+
+## 27. What research may do (#2502)
+
+**Decided (S192, 2026-12-30):** the author decides whether research is endless or ends at a point, which technologies are locked, also by the course of the story, what is known or unknown at the start of a map, and whether the progress of the map before is
+kept (section 26). For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 14. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json).
+
+**One kind of lock.** No endless levels and a highest cost are nothing but many locks: `limit_research` locks what costs too much and the technologies of the eight endless fields, `lock_technology` a single one or frees it, `take_technology` makes an empire
+forget one. All three are orders of the campaign (`sim/campaign_orders`), and events give them as `allow` and `forbid`. `campaign/research` gives those of the start: first of all the locks, then what comes along, then `lacks` and `knows` of each empire, then `at_start`.
+
+**Where a lock lives.** In the marks of the player table (`sim/campaign_marks.hpp`), behind those of the treaties: 16 for each empire, a bit for each technology that is locked, a bit for each of them that was on offer before, and one mark that says that
+something was noted at all. So the locks go with the table through every part of a turn. An empire without that mark is asked nothing further: an ordinary game, and a map that says nothing, play byte for byte as before (a test holds both).
+
+**What asks for it.**
+
+| Place | What a lock does |
+|---|---|
+| `Research::may_get` | false: trade, demands, gifts, theft, spoils, finds and the gifts of leaders all ask here |
+| the state "on offer" of a technology | taken away, so neither the window nor a computer player can choose it |
+| `Research::reveal_app` | never draws a locked one for a race that cannot choose |
+| the event that gives a weapon or a shield | leaves it out |
+| the last choice of a computer player, an endless level | only those that are open; with none its people do other work (as when everything is known) |
+
+`give_technology` and `knows` go past the locks on purpose: one empire can have what nobody else gets.
+
+**The branches.** The original knows a branch as a chain: a field is finished, the next one opens. With locks `settle_branch()` works out the state of the whole branch each time something in it changes: finished fields stay finished; the first one with something on offer is
+open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open.
+
+**In a save:** lines `research <empire> <word> <number>` in `MISN`, only when there are any. A program from before this refuses a campaign with the new words with a sentence.
+
+**Not built:** locked buildings and classes of ships; the page in the campaign editor; a sentence of the game's own when something is freed.

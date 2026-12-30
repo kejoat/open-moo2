@@ -182,7 +182,16 @@ struct Empire {
     int instead = -1;  // its race when the player has taken the first one
     int banner = -1;
     int personality = -1;
-    std::string ruler{};  // text key; empty = one of the race's names from the player's data
+    std::string ruler{};                // text key; empty = one of the race's names from the player's data
+    std::vector<int> knows{}, lacks{};  // technologies it has or has not at the start of the map (#2502)
+    std::uint32_t line = 0;
+};
+// What research may do, for every empire (#2502): what the author does not say is as in every game. A map says it for
+// itself, else it goes by the campaign, each member alone (research_on).
+struct ResearchLimits {
+    std::optional<bool> endless{};             // whether the levels behind the last field of a branch are there
+    std::optional<Number> max_cost{};          // research points; what costs more is locked
+    std::optional<std::vector<int>> locked{};  // technologies nobody can get until "allow" frees them
     std::uint32_t line = 0;
 };
 // A ship the orders of the map may create. `parts.name` stays empty here: the name is a text of the campaign.
@@ -241,7 +250,8 @@ struct Map {
     int others = 0;  // nameless empires up to this number in all; kOthersAsChosen = up to the chosen number
     std::vector<Place> places{};
     std::vector<Design> designs{};
-    Bring bring{};  // carried out before at_start
+    ResearchLimits research{};  // done first of all
+    Bring bring{};              // carried out before at_start
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};
     std::string first_scene{};  // told before the briefing; empty = none
@@ -332,7 +342,8 @@ struct Campaign {
     std::vector<std::string> options_on{};    // what the file names itself on top of the preset
     std::vector<std::string> options_off{};   // and what it takes away
     std::vector<Variable> variables{};
-    std::string script{};  // the file of the script, "" = none (script.hpp)
+    std::string script{};       // the file of the script, "" = none (script.hpp)
+    ResearchLimits research{};  // for every map that does not say otherwise
     std::vector<Scene> scenes{};
     std::vector<Station> stations{};
 

@@ -238,6 +238,7 @@ to the page of the guide it was opened from as long as there is one map, else to
 | What is missing, by station, with its repair | `editor/chart_check` |
 | Whether the player may stay on a won map (#2444): a lamp for the campaign and one for each map; a map has a word of its own only where it differs from the campaign | `ChartEdit::set_play_on` |
 | Whether money, technologies and leaders come along into a map (#2488): a lamp for each map that another one can come before; limits written by hand stay and are named, until it is switched off | `ChartEdit::set_bring` |
+| Not here yet: what research may do (#2502). A map with `research`, `knows` or `lacks` is one made by hand, and `allow` and `forbid` stay word for word | - |
 | Several maps in one work: the pages of the guide show the one that is chosen (`Work::show_map`) | `editor/plan`, `editor/work` |
 | Where the cards stand and how the lines run: right-angled, in the strips between the cards, never through one | `ui/chart_ways` |
 | The page: places, input, drawing | `ui/editor_chart_places`, `editor_chart`, `editor_chart_draw` |

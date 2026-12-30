@@ -30,6 +30,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/campaign/research.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -1578,10 +1579,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     // Before anything the author has the map do: his events and his script find it there.
     sim::MissionStep brought;
-    if (const campaign::Bring& bring = out->station().map.bring; !bring.nothing()) {
+    const campaign::Map& map = out->station().map;
+    campaign::limit_research(*state, *new_game_rules(session), out->mission, out->state,
+                             campaign::research_on(out->package->campaign, map), out->run.level, brought);
+    if (const campaign::Bring& bring = map.bring; !bring.nothing()) {
         out->along = campaign::bring_along(*state, *new_game_rules(session), out->mission, out->state, out->run.bag,
                                            bring, out->run.level, brought);
     }
+    campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
     } else {

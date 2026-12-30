@@ -13,6 +13,7 @@
   },
   "start": "well",
   "player": { "race": 7 },
+  "research": { "endless": false, "locked": [170] },
   "nodes": [
     {
       "id": "well",
@@ -65,6 +66,16 @@
       "bring": { "money": {}, "technologies": {}, "leaders": {} },
       "briefing": { "pages": [{ "text": "coast.briefing" }] },
       "goals": [{ "id": "settle", "need": "required", "when": { "is": "owns_systems", "who": "you", "count": 5 } }],
+      "triggers": [
+        {
+          "id": "drawing",
+          "when": { "is": "turn_reached", "turn": 30 },
+          "then": [
+            { "do": "allow", "kind": "technology", "number": 170 },
+            { "do": "message", "text": "coast.drawing" }
+          ]
+        }
+      ],
       "links": [{ "on": "won", "to": "sea" }]
     },
     {

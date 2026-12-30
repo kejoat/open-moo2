@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/research.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 
@@ -193,6 +194,53 @@ private:
             }
             if (e.banner >= 0 && !banners.insert(e.banner).second) {
                 problem(e.line, Fault::banner_taken, {std::to_string(e.banner), e.id});
+            }
+        }
+    }
+
+    // A required goal that waits for a technology which is locked by name, and which nothing on the map frees or gives.
+    void locked_technologies(const Map& m) {
+        const ResearchLimits limits = research_on(c_, m);
+        const auto human = std::ranges::find(m.empires, true, &Empire::human);
+        std::set<int> comes;  // freed or given by something, or known at the start
+        const auto look = [&](const std::vector<Effect>& list) {
+            for (const Effect& e : list) {
+                if ((e.kind == CampaignOrderKind::lock_technology && !e.hold) ||
+                    e.kind == CampaignOrderKind::give_technology) {
+                    comes.insert(e.number);
+                }
+            }
+        };
+        look(m.at_start);
+        look(m.answer_effects);
+        for (const Goal& g : m.goals) {
+            look(g.then);
+        }
+        for (const Trigger& t : m.triggers) {
+            look(t.then);
+        }
+        if (human == m.empires.end() || !c_.script.empty() || (m.bring.technologies && !limits.locked)) {
+            return;
+        }
+        comes.insert(human->knows.begin(), human->knows.end());
+        for (const Goal& g : m.goals) {
+            const Condition& when = g.when;
+            if (g.required && when.asks == Asks::game && when.kind == ConditionKind::technology &&
+                when.who == human->id && locked_by_name(limits, when.number) && !comes.contains(when.number) &&
+                room_for(problems_, true)) {
+                problems_.push_back(
+                    {.warning = true,
+                     .file = std::string{file_},
+                     .line = g.line,
+                     .station = station_,
+                     .text = std::format(
+                         "the goal {} waits for the technology {}, which is locked here, and nothing frees it "
+                         "(\"allow\") or gives it",
+                         g.id, when.number),
+                     .text_de = std::format(
+                         "das Ziel {} wartet auf die Technologie {}, die hier gesperrt ist, und nichts gibt sie "
+                         "frei (\"allow\") oder her",
+                         g.id, when.number)});
             }
         }
     }
@@ -619,6 +667,7 @@ private:
             both(s.line, "a map with \"seed\": \"random\" is another one every time, so it has no \"fingerprint\"",
                  "eine Karte mit \"seed\": \"random\" ist jedes Mal eine andere, darum hat sie kein \"fingerprint\"");
         }
+        locked_technologies(m);
         effects(m, m.at_start);
         for (const Effect& e : m.at_start) {
             // Only a warning: a game that was saved with such a campaign goes on.

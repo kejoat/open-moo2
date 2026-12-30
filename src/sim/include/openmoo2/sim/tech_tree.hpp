@@ -20,6 +20,7 @@ enum class TreeAppState : std::uint8_t {
     researching,  // the running project gives it
     passed_over,  // the field is finished without it: it comes only from others now
     never,        // research never gives it to this empire: its race, its government or the choices of the game (#1237)
+    locked,       // a campaign has locked it on this map (#2502)
 };
 // One technology of a field.
 struct TreeApp {
