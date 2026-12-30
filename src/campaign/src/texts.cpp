@@ -643,6 +643,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         };
         for (const TextUse& use : station_texts(s)) {
             look(use.key);
+            if (const std::string light = use.key + std::string{kLightText}; second.contains(light)) {
+                look(light);
+            }
         }
         for (const std::size_t scene : scenes_of(campaign, s)) {
             if (std::ranges::all_of(scenes[scene].names, [&](const auto& name) { return here.has(split(name)); })) {
