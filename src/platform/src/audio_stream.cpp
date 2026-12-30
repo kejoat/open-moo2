@@ -482,7 +482,7 @@ struct AudioStream::Impl {
         // Without it the sound itself goes on.
         static_cast<void>(echo->play_echo(audio::point_sound(samples, *format), format->rate, gain));
     }
-    // All of the program; only the main thread has streams.
+    // All of the program; only the game's thread has streams (the main one before and after it runs).
     static std::vector<Impl*>& all() {
         static std::vector<Impl*> streams;
         return streams;

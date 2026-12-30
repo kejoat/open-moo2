@@ -1398,6 +1398,10 @@ SDL_Texture* Window::new_film_texture(render::Size size) const {
 // Beside the loop: a part of what has changed goes to the hidden texture. True = that was all, it is shown now.
 bool Window::send_film(const render::Rgba32Image& picture, const Bands& changed) {
     Twins& two = impl_->twins;
+    if (two.complete && !two.sending && !impl_->lost && two.size == picture.size &&
+        std::ranges::all_of(changed, &BandPart::empty)) {
+        return true;  // the same picture: the shown texture holds it already
+    }
     std::size_t most = Twins::at_once(impl_->even.turn() * impl_->even.turns());
     if (impl_->lost) {
         most = std::numeric_limits<std::size_t>::max();  // nothing is left that could be shown meanwhile
