@@ -176,10 +176,16 @@ struct RaceTraitPlaces {
 [[nodiscard]] std::array<std::optional<std::int32_t>, sim::kInfoChartValues> maintenance_bar_places(
     const sim::InfoChart& chart, bool remake);
 
-// Curves of the history graph that end together: a spot of its own for each empire's sign. `ends`: per empire where its
-// sign would stand alone; `top` and `bottom` are the rows of the graph.
+// Empty dots between an empire's sign on the history page and its name or the end of its curve (#2514).
+inline constexpr std::int32_t kSignRoom = 3;
+// Where the sign of empire `k` stands at the end of its curve when no other is in its way: four empires share the
+// columns behind the end, fewer where the page ends. `end`: the place of the first column, `right`: the last column a
+// sign's middle may have.
+[[nodiscard]] render::Point history_sign_place(render::Point end, std::size_t k, std::int32_t right) noexcept;
+// Curves that end together: a spot of its own for each empire's sign. `ends`: `end` of each empire; `top` and `bottom`
+// are the rows of the graph.
 [[nodiscard]] std::vector<render::Point> history_sign_places(std::span<const render::Point> ends, std::int32_t top,
-                                                             std::int32_t bottom);
+                                                             std::int32_t bottom, std::int32_t right);
 
 // The Remake's income line of the chart's legend (#1890), places from the line's left edge: the amount in the column
 // of the percentages, the word centred like the names below, further right only when the amount needs the room.
