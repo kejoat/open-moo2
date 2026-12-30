@@ -444,7 +444,7 @@ against the original's whole routine in the routine oracle (method at the end of
   (the design's structure; monsters 400 / 750, 500 / 2500, 500 / 2500, 300 / 1000, 500 / 1500 guard / roaming), armour
   (the ship's armour hit points minus its armour damage), structure damage (at most structure - 1), the design picture
   (0x2B for hull class 5 of an empire), the internal systems (`combat_init_internal_space` 0x36470: computer, drive and
-  shield points by hull class from the rule table `combat.hull_internal`, the drive x3 with special 31; per weapon slot
+  shield points by hull class from the rule table `combat.hull_internal`, the drive x3 with a working special 27; per weapon slot
   one point per 10 space units of one weapon before miniaturization; per special the special's space / 10, specials 27,
   11, 4, 14, 24 none), the current shield and drive points from the damage percents, the computer from its damage, the
   shield maximum (combat.md, 0x494A8) on all four facings, the special devices (0x4C9F6: cloak from specials 6 / 23,
