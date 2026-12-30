@@ -464,7 +464,7 @@ void MapRulesScreen::draw_spot(NativePainter& painter, NativePainter& metal, con
                                      : kFieldGround,
                               s.on ? kChosenEdge : kEdgeLight);
             ReadingInk ink(painter, *at.font, missing ? kWrong : kFieldWords);
-            ink.line({s.rect.x + 4, s.rect.y + 1}, cut(*at.font, s.label, s.rect.w - 8));
+            ink.line({s.rect.x + 4, s.rect.y + 1}, cut_line(*at.font, s.label, s.rect.w - 8));
             break;
         }
         case Spot::Kind::text:
