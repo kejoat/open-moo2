@@ -51,6 +51,8 @@ struct Stack {
 
 constexpr std::int32_t kLampRows = 17;  // of a line with a lamp
 constexpr Bilingual kMayStay{"May stay after the victory", "Bleiben nach dem Sieg"};
+constexpr Bilingual kBring{"Money, knowledge, leaders come along", "Geld, Wissen, Anführer kommen mit"};
+constexpr Bilingual kBringPart{"Something comes along, with limits", "Etwas kommt mit, mit Grenzen"};
 
 struct Rows {
     std::int32_t pitch, field;  // of a line, of a field with one line
@@ -110,6 +112,9 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
     switch (s.kind) {
         case StationKind::map: {
             out.map_play_on = box.down(kLampRows, 4);
+            if (s.behind_map || s.brings) {  // nothing can come into a first map
+                out.map_bring = box.down(kLampRows, 4);
+            }
             if (!s.by_hand) {
                 constexpr std::int32_t kGap = 16;
                 const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
@@ -374,6 +379,13 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
                        .rect = at.map_play_on,
                        .label = say(kMayStay),
                        .on = s->play_on});
+        if (at.map_bring.w > 0) {
+            out.push_back({.id = kMapBring,
+                           .kind = Spot::Kind::lamp,
+                           .rect = at.map_bring,
+                           .label = say(s->brings_part ? kBringPart : kBring),
+                           .on = s->brings});
+        }
     }
     if (s->kind == StationKind::ending) {
         constexpr std::array<Bilingual, 2> kNames{{{"victory", "Sieg"}, {"defeat", "Niederlage"}}};

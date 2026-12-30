@@ -1,0 +1,12 @@
+{
+  "title": "The caravan",
+  "summary": "Three maps in a row. What you save, learn and whom you hire comes along, a part of it at first, then everything.",
+  "well.title": "The well",
+  "well.briefing": "Fill the chests of the caravan, {ruler}.\n\nWhat you learn on the way is worth as much as money. The next road is long.",
+  "pass.title": "The pass",
+  "pass.briefing": "The pass is narrow: half of the money stays behind, and only two companions can come.\n\nHold three star systems, so that the caravan can rest.",
+  "coast.title": "The coast",
+  "coast.briefing": "The others have caught up with you, and nothing was lost.\n\nBehind five more star systems lies the sea.",
+  "sea.title": "The sea",
+  "sea.text": "The caravan puts down its load. From now on others will carry it, on ships."
+}

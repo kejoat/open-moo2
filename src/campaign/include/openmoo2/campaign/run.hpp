@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -50,6 +51,7 @@ struct Run {
     std::vector<MapResult> results{};       // the maps behind the player, in their order
     Choices choices{};                      // the answers at the start; none in a campaign that asks nothing
     std::vector<Decision> decisions{};      // at the forks behind the player, in their order
+    Bag bag{};                              // what can come along into this map or a later one (bag.hpp)
     friend bool operator==(const Run&, const Run&) = default;
 };
 
@@ -102,9 +104,10 @@ template <class T>
 [[nodiscard]] MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission,
                                   const sim::MissionState& state, std::int64_t turns);
 // The run after the map: at the next station with the variables as they are now, or at the same map with one attempt
-// more and the variables it was entered with.
+// more and the variables and the bag it was entered with. `bag` = what is in the bag now (bag_after); empty in a
+// campaign that takes nothing along.
 [[nodiscard]] Run after_map(const Campaign& campaign, const Run& run, const Station& station,
-                            const sim::MissionState& state, const MapResult& result);
+                            const sim::MissionState& state, const MapResult& result, Bag bag = {});
 
 // The sum of the run at an ending: the points of the maps and of the ending, then 80, 100 or 130 % by the lowest level
 // that was played.

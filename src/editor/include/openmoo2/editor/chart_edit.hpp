@@ -63,6 +63,9 @@ public:
     // Whether the player may stay on a map he has won (#2444): `station` = one map, "" = every map that says nothing
     // itself. What is as it would be anyway does not stand in the file.
     [[nodiscard]] ChartResult set_play_on(std::string_view station, bool allowed) const;
+    // Whether money, technologies and leaders come along into the map (#2488): all of them, or nothing. Limits are
+    // written by hand; they go when it is switched off.
+    [[nodiscard]] ChartResult set_bring(std::string_view station, bool all) const;
     // A title of its own for a station that shares its text with the campaign or with another station; with it the
     // place of the text. No commands = it has one.
     struct OwnTitle {
