@@ -28,7 +28,7 @@ Status 2026-12-25: the tutorial as a small campaign is complete. The owner has a
 | Rules | *Recommended* | the player only confirms |
 | Race | number 5 of the data | no weakness to explain, its government is good at research |
 
-**Why 1505** (searched among the numbers 1 to 1699): a good free planet two turns away (3.9 parsecs: medium, rich minerals, room for 9 people, feeds its first
+**Why 1505** (searched among the numbers 1 to 1699): a good free planet two turns away (3.9 parsecs: medium, rich minerals, feeds its first
 people itself); behind it, 3.1 parsecs farther, a star that cannot be reached from home (6.04 parsecs) but from that colony, with a good planet; no guardian
 near; exactly one empire is met, on the turn after the founding.
 
@@ -39,6 +39,7 @@ What the campaign file prepares:
 | Start | the ships a new game gives to the player and the neighbour are taken away | the player gets the ships the steps speak of, one after the other; no foreign scout comes by |
 | Start | the player has one scout | step 11 needs no choosing |
 | Start | the neighbour has a colony at the target (one colonist) and two weak ships with the slowest drive, held there (without any drive a battle puts both on the same place) | the near target; the battle |
+| Start | the planet for the colony gets a climate like the Earth's; the small one beside it, which had more food and minerals, only the usual minerals; the barren one behind it is medium and no longer huge (#1809, `change_planet`) | the marked planet is clearly the best of the list: 2 food, 5 industry a worker, room for 12 |
 | Turn 2 | the player's colony ship | it is there when the scout has found a planet, and not before, so the game does not ask every turn whether to settle at home |
 | Turn 5 | two warships (small hull, the fastest drive, eight beams, ten bombs, strong shield) and two transports | after the colony ship is used up: 5 of 6 command points, no extra cost |
 | War | locked for 30 turns once it is declared | no offer of peace between two steps |
@@ -61,7 +62,7 @@ What the campaign file prepares:
 | 10 | 0 | people | one worker to the scientists | research 9 becomes 14, building takes longer in return |
 | 11 | 0 | scout | the ship, the star next door | look before you send people |
 | 12 | 0-2 | turns_1 | TURN, twice | everybody moves at the same time |
-| 13 | 2 | settle | closes the report, PLANETS, the best planet | room for 9 people, more than on any other; the smaller one beside it gives more per person, but holds only 3 (#1809) |
+| 13 | 2 | settle | closes the report, PLANETS, the best planet | food, rich minerals and room for 12 people; no planet of the list beats it in food, minerals or size (#1809) |
 | 14 | 2-4 | turns_2 | TURN, twice | - |
 | 15 | 4 | found | YES | more people, more industry, longer reach |
 | 16 | 4 | landed | watches the landing, looks at the colony, RETURN | it asks what to build; in an own game it gets an order here |
@@ -185,7 +186,7 @@ clicks and for what stays free, and into the box's dots for a mark in a box (`Sc
 
 ## Is the advice good play?
 
-24 games on 1505 to turn 50, four random states for each way, the colony on turn 3 in all of them, without war. Measured, means of four:
+Measured before the colony's planet became a better one (#1809), and not repeated since: all ways use the same planet. 24 games on 1505 to turn 50, four random states for each way, the colony on turn 3 in all of them, without war. Measured, means of four:
 
 | Way | Turn 30: people / industry / research / BC | Turn 50 | New buildings |
 |---|---|---|---|

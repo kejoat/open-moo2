@@ -368,6 +368,7 @@ Die Bedingungen aus Abschnitt 9, `after` und `asked_for` (Abschnitt 10) und `cho
 | `end_map` | `outcome` | die Karte endet: `won` (gewonnen), `lost` (verloren) oder ein Ergebnis, das ein Weg mit `"on"` nennt |
 | `give_money` | `who`, `amount` | gibt Geld, oder nimmt es |
 | `reveal_star` | `who`, `place` | das Reich hat den Stern gesehen |
+| `change_planet` | `place`, `orbit`, `climate` (0 bis 9), `minerals` (0 bis 4), `size` (0 bis 4, darf fehlen) | ein Planet, auf dem niemand wohnt, bekommt ein anderes Klima, andere Bodenschätze und eine andere Größe |
 | `scene` | `scene` | das Gespräch wird gezeigt (Abschnitt 10) |
 
 Schiffe, Kolonien, Gebäude, Technologien und Verträge: [`design/campaign.md`](design/campaign.md), Abschnitt 19 (englisch).

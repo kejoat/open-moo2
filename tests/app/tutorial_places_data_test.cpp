@@ -790,15 +790,22 @@ TEST_CASE("tutorial places: the words about the best planet are true for the lis
                 return static_cast<int>(list->view().planets.at(order[at]).max_population);
             };
             int others = 0;
-            bool three = false;
+            const sim::PlanetsListPlanet& best = list->view().planets.at(order[line]);
             for (std::size_t p = 0; p < order.size(); ++p) {
-                others = p == line ? others : std::max(others, most(p));
-                three = three || most(p) == 3;
+                if (p == line) {
+                    continue;
+                }
+                // Nothing in the list beats it (#1809): the player sees food, minerals, size and room.
+                const sim::PlanetsListPlanet& other = list->view().planets.at(order[p]);
+                CAPTURE(p, other.food, other.minerals, other.size, best.food, best.minerals, best.size);
+                CHECK(other.food <= best.food);
+                CHECK(other.minerals <= best.minerals);
+                CHECK(other.size <= best.size);
+                others = std::max(others, most(p));
             }
             CAPTURE(box.text, most(line), others);
             CHECK(most(line) > others);  // room for more people than anywhere else
             CHECK(box.text.find(std::to_string(most(line)) + (german ? " Leute" : " people")) != std::string::npos);
-            CHECK(three);  // the planet the text compares it with
             // The disc of the planet reaches as far to the left of the frame's middle as to the right (#1812). Up and
             // down the frame stands in the middle of the dark field (#2434, above): the disc lies higher, its name
             // below it, and there is still room over it.

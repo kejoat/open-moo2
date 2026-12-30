@@ -368,6 +368,7 @@ The conditions of section 9, `after` and `asked_for` (section 10) and `chosen`, 
 | `end_map` | `outcome` | the map ends: `won`, `lost` or a result that a link names with `"on"` |
 | `give_money` | `who`, `amount` | BC, or takes them |
 | `reveal_star` | `who`, `place` | it has seen the star |
+| `change_planet` | `place`, `orbit`, `climate` (0 to 9), `minerals` (0 to 4), `size` (0 to 4, may be missing) | a planet where nobody lives gets another climate, other minerals and another size |
 | `scene` | `scene` | the talk is shown (section 10) |
 
 Ships, colonies, buildings, technologies and treaties: [`design/campaign.md`](design/campaign.md), section 19.

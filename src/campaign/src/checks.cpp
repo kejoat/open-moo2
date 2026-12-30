@@ -1072,10 +1072,11 @@ private:
                  .whom = empire_number(m_, e.whom),
                  .star = place_star(m_, e.place),
                  .orbit = e.orbit,
-                 .index = of_goal                                   ? index_of(m_.goals, e.ref)
-                          : of_group                                ? group(e.ref)
-                          : e.kind == CampaignOrderKind::show_scene ? index_of(c_.scenes, e.ref)
-                                                                    : index_of(c_.variables, e.ref),
+                 .index = of_goal                                      ? index_of(m_.goals, e.ref)
+                          : of_group                                   ? group(e.ref)
+                          : e.kind == CampaignOrderKind::show_scene    ? index_of(c_.scenes, e.ref)
+                          : e.kind == CampaignOrderKind::change_planet ? e.size
+                                                                       : index_of(c_.variables, e.ref),
                  .number = e.kind == CampaignOrderKind::create_ships ? index_of(m_.designs, e.design) : e.number,
                  .amount = e.amount.at(level_),
                  .hold = e.hold,

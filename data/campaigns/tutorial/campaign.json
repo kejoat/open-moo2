@@ -68,6 +68,9 @@
         { "do": "remove_ships", "who": "player" },
         { "do": "remove_ships", "who": "rival" },
         { "do": "create_ships", "who": "player", "place": "home", "design": "scout", "group": "scout" },
+        { "do": "change_planet", "place": "colony", "orbit": 3, "climate": 8, "minerals": 3 },
+        { "do": "change_planet", "place": "colony", "orbit": 2, "climate": 5, "minerals": 2 },
+        { "do": "change_planet", "place": "colony", "orbit": 4, "climate": 2, "minerals": 1, "size": 2 },
         { "do": "create_colony", "who": "rival", "place": "target", "orbit": 1, "count": 1 },
         { "do": "create_ships", "who": "rival", "place": "target", "design": "sentry", "group": "sentry", "hold": true },
         { "do": "create_ships", "who": "rival", "place": "target", "design": "picket", "group": "picket", "hold": true }

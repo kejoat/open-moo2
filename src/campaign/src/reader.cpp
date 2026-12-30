@@ -191,11 +191,11 @@ constexpr std::array kConditions{
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
 constexpr std::array<std::string_view, 4> kLaterEffects{"give_leader", "hand_over_star", "spawn_monster", "game_event"};
 // The names of the effects, for the one that is misspelt.
-constexpr std::array<std::string_view, 22> kEffects{
+constexpr std::array<std::string_view, 23> kEffects{
     "message",     "scene",           "show_goal",     "end_goal",      "set_flag",     "add",
     "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group", "remove_ships",
     "order",       "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",
-    "lock_treaty", "change_relation", "allow",         "forbid"};
+    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -1013,6 +1013,15 @@ private:
             who_and_place({"do", "who", "place", "orbit", "count"}, CampaignOrderKind::create_colony);
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
             out.amount = number_in(v, "count", 1, sim::kMissionPeople, same_number(1));
+        } else if (name == "change_planet") {
+            only(v, what, {"do", "place", "orbit", "climate", "minerals", "size"});
+            constexpr int kMostClimate = 9, kMostMinerals = 4, kMostSize = 4;
+            out.kind = CampaignOrderKind::change_planet;
+            out.place = id_in(v, "place", what);
+            out.orbit = need_whole(v, "orbit", what, 0, kMaxOrbit);
+            out.number = need_whole(v, "climate", what, 0, kMostClimate);
+            out.size = whole_in(v, "size", kMostSize, -1);
+            out.amount = same_number(need_whole(v, "minerals", what, 0, kMostMinerals));
         } else if (name == "set_treaty") {
             who_and_whom({"do", "who", "whom", "treaty"}, CampaignOrderKind::set_treaty);
             if (const JsonValue* m = need(v, "treaty", what)) {

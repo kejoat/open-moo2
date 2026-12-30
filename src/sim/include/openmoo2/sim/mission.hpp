@@ -139,6 +139,9 @@ enum class CampaignOrderKind : std::uint8_t {
     // opens; a repeatable field has `amount` levels (#2488). Only a field that is open now, with
     // `hold` also a closed one behind a field that stays open (#2502).
     bring_field,
+    // The planet at `star`, place `orbit`, has the climate `number` (0..9) and the minerals `amount` (0..4) from now on
+    // (#1809), and the size `index` (0..4, -1 = as it is). Only one without a colony or an outpost.
+    change_planet,
 };
 
 struct CampaignOrder {
