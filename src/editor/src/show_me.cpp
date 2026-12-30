@@ -127,7 +127,9 @@ Target in_station(const Document& document, const ChartStation& s, bool guided, 
     if (member == "title") {
         return {.where = Where::title};
     }
-    if (at.size() == kNode + 1 && (member == "options" || member == "steps" || member == "epilogue")) {
+    // Lists that are changed on the station as a whole, and the switch for what comes along into a map (#2488).
+    if (at.size() == kNode + 1 &&
+        (member == "options" || member == "steps" || member == "epilogue" || member == "bring")) {
         return {.where = Where::station};
     }
     switch (s.kind) {
