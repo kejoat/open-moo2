@@ -143,6 +143,24 @@ TEST_CASE("show me: a way, a title, a page and an answer are found on the chart"
     CHECK(target(*wrong_question, "empire:nobody").where == Where::page);
 }
 
+TEST_CASE("show me: what comes along into a map before which there is none is switched off on the chart",
+          "[editor][showme]") {
+    const auto base = new_work();
+    const auto first =
+        by_hand(*base, {set_value(node_at(*base, "map", {std::string{"bring"}}), json(R"({ "money": {} })"))});
+    const Target there = target(*first, "can come along");
+    CHECK(there.where == Where::station);
+    CHECK(there.station == "map");
+    REQUIRE(first->change_chart("off", [](const ChartEdit& e) { return e.set_bring("map", false); }).fault.empty());
+    CHECK(all_of(*first).find("can come along") == std::string::npos);
+    // A limit inside of it is written by hand: there the file is named.
+    const auto limit = by_hand(
+        *base, {set_value(node_at(*base, "map", {std::string{"bring"}}), json(R"({ "money": { "percent": 900 } })"))});
+    const Target file = target(*limit, "does not fit here");
+    CHECK(file.where == Where::file);
+    CHECK(file.line > 0);
+}
+
 TEST_CASE("show me: the name of the campaign, the start, a station nobody comes to", "[editor][showme]") {
     const auto base = new_work();
     // The first map has the title of the campaign until it gets one of its own: the campaign is meant.
