@@ -281,6 +281,7 @@ private:
     std::function<bool()> moves_{};
     std::shared_ptr<const TurningPicture> turning_{};  // of the open page
     MotionSwitch motion_switch_{};
+    bool clicked_here_ = false;  // since the window opened
     std::function<bool()> trial_{};
     std::optional<StopPicture> trial_picture_{};  // made when it is needed
     Motion motion_ = Motion::held;

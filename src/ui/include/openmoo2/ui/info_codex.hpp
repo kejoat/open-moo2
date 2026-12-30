@@ -19,8 +19,13 @@ inline constexpr render::Rect kInfoReturn{535, 434, 91, 30};
 // By so much the frame of RETURN reaches farther to the left with a second plate in it.
 inline constexpr std::int32_t kCodexColumns = 74;
 
-// Its field, which ends where the one of RETURN begins.
+// Its field, up to the rim of its plate, and the one of RETURN, which begins there while CODEX is shown.
 [[nodiscard]] render::Rect codex_field(const InfoPlaces& places) noexcept;
+[[nodiscard]] render::Rect return_field(const InfoPlaces& places) noexcept;
+// The picture of RETURN held down without the old left end of the frame, where CODEX's plate is now; it is drawn so
+// many columns farther to the right.
+inline constexpr std::int32_t kOldFrameEnd = 11;
+[[nodiscard]] render::Sprite return_beside_codex(const render::Sprite& pressed);
 // Where the four buttons below the history stand: in one row, but in two in a window so narrow that the row would end
 // below CODEX (S197). Without CODEX they stand as in the original.
 [[nodiscard]] render::Point graph_button_at(const InfoPlaces& places, std::size_t graph) noexcept;

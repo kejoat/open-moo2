@@ -808,6 +808,29 @@ TEST_CASE(
     CHECK(asked == std::vector<int>{12, 12});
 }
 
+TEST_CASE("encyclopedia: the second half of the double click that opened it presses nothing (#2480)", "[ui][book]") {
+    ui::EncyclopediaScreen s(plain_art(), pictured(1), Language::english, 0);
+    s.set_canvas({640, 480});
+    ui::Surface surface;
+    s.draw(surface);
+    ui::InputEvent press;
+    press.type = ui::InputEvent::Type::mouse_down;
+    press.pos = {500, 446};  // Close, and CODEX of the information screen
+    press.clicks = 2;
+    const auto let_go = [&] {
+        ui::InputEvent up = press;
+        up.type = ui::InputEvent::Type::mouse_up;
+        return s.handle(up);
+    };
+    CHECK(s.handle(press).kind == Kind::stay);
+    CHECK(let_go().kind == Kind::stay);
+    // Once the window has had a click of its own, a quick second one counts as well.
+    press.pos = {500, 446};
+    press.clicks = 2;
+    const auto down = s.handle(press);
+    CHECK((down.kind == Kind::pop || let_go().kind == Kind::pop));
+}
+
 TEST_CASE("encyclopedia: a button beside the turning picture holds it and lets it go on, by mouse and keys (#2499)",
           "[ui][book][mark]") {
     struct Back {

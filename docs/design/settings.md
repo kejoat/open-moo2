@@ -89,7 +89,7 @@ a rule option.**
 | `find_by_name` | true/false | true | key J: find a star, colony, fleet or leader by name, #298, [`find-and-notes.md`](find-and-notes.md); forced off in Classic | `ui::comfort_action`, `app::open_find` |
 | `undo_orders` | true/false | true | key U takes back the orders of the turn, #302, [`undo.md`](undo.md); forced off in Classic | `app::Comforts`, `UndoHistory` |
 | `replays` | true/false | true | the game is recorded in its save and can be watched again (key V on the map), #300, [`replay.md`](replay.md); off: no new recording begins; forced off in Classic | `Session::replay` |
-| `encyclopedia` | true/false | true | key H: the encyclopedia and the technology tree, #305, [`encyclopedia.md`](encyclopedia.md); forced off in Classic | `app::Comforts` |
+| `encyclopedia` | true/false | true | key H, CODEX on the galaxy map (#1892) and beside RETURN on the information screen (#2480): the encyclopedia and the technology tree, #305, [`encyclopedia.md`](encyclopedia.md); forced off in Classic | `app::Comforts` |
 | `scouts` | true/false | true | key E on the fleet panel and the fleets screen: the marked warships explore by themselves, #301, [`scouts.md`](scouts.md); forced off in Classic | `ui::comfort_action`, `app::toggle_scouts` |
 | `design_fill` | true/false | true | F and FILL fill the ship on the design screen, Shift + D on the build screen the free design slots, #700, #1053, [`design-fill.md`](design-fill.md); forced off in Classic | `app::Comforts::look`, `sim::fill_ship`, `app::fill_free_designs` |
 | `show_tips` | true/false | true | a tip that comes once, for a key that is switched on, #1053, [`comfort-features.md`](comfort-features.md) "Where a key is shown"; forced off in Classic | `app::Comforts::show_tip` |
