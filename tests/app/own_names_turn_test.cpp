@@ -296,6 +296,14 @@ TEST_CASE(
     Data d;
     app::Session& s = d.session;
     end_turn(d, {}, "Mill", false, "Lamp");
+    auto flying = std::make_shared<save::SaveFile>(*s.save);
+    save::Ship& ship = flying->ships[kShip];  // in orbit, so the game has a ship "Mill"
+    ship.owner = 0;
+    ship.mode = 0;
+    ship.star_or_trip = 0;
+    ship.x = flying->stars[0].x;
+    ship.y = flying->stars[0].y;
+    s.save = std::move(flying);
     // A mod that is on already while the turn ends: nothing of it gets into the log. Two names are swapped.
     s.assets->set_own_names(
         {.things = {{kBuilding7, "Drum"}, {kBuilding9, "Mill"}, {kBuilding8, "Torch"}}, .races = {}});
