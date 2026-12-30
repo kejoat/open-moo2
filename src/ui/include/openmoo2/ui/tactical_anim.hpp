@@ -259,6 +259,7 @@ struct TacticalFrameArt {
     bool first_turn = false;     // see TacticalFrame::first_turn
     bool hide_cloaked = false;   // the Remake: the panel tells nothing of a hidden enemy ship that has its turn
     bool shorten_names = false;  // the Remake: a name too wide for the panel's list ends in "..." (#1840)
+    bool box_apart = false;      // draw_tactical_frame() leaves the boarding box to draw_tactical_frame_box()
     render::Size canvas{};       // moments recorded for another one are fitted to it; empty = drawn as they are
 };
 // The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
@@ -269,5 +270,6 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
                          TacticalTarget target, const TacticalScene* in_panel = nullptr,
                          const TacticalScene* status = nullptr);
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame);
+void draw_tactical_frame_box(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame);
 
 }  // namespace openmoo2::ui

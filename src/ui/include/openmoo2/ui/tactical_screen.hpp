@@ -66,6 +66,8 @@ inline constexpr render::Point kTacticalPanelAt{0, 351};
 [[nodiscard]] inline render::ClipRect tactical_map_clip(const Surface& surface) noexcept {
     return {0, 0, surface.width() - 1, tactical_map_height(surface.height()) - 1};
 }
+// How many rows of the battlefield show behind the panel's outer edge in each column (draw_behind_panel_edge).
+using PanelEdge = std::vector<std::uint8_t>;
 inline constexpr std::int32_t kTacticalLayerCount = 3;
 
 // One combat record as the screen reads it (the original's 0x139-byte record, slot 0 = the planet / colony slot).
@@ -513,6 +515,9 @@ private:
     // drawn and the ship it is of.
     std::optional<std::pair<int, bool>> old_list_{};
     TacticalOptionsPanel options_{};
+    [[nodiscard]] bool on_battlefield(render::Point at) const noexcept;
+    PanelEdge panel_edge_{};                 // Remake: where the battlefield shows behind the panel's edge
+    Surface higher_{};                       // the picture it is drawn on, kept from frame to frame
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
     bool right_held_ = false;                // the right mouse button went down on the map
     int series_clicks_ = 1;                  // of the last press of a mouse button: 2 and more = a double click

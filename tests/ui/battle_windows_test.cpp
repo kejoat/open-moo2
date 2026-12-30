@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -49,7 +50,8 @@ struct Played {
     std::unique_ptr<ui::TacticalScreen> screen{};
     sim::TacticalState* state = nullptr;
 
-    explicit Played(std::int32_t width, bool with_switches = true, const std::vector<std::string>& rules = {}) {
+    explicit Played(std::int32_t width, bool with_switches = true, const std::vector<std::string>& rules = {},
+                    std::shared_ptr<const ui::TacticalArt> map = std::make_shared<ui::TacticalArt>()) {
         const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
         REQUIRE(file.has_value());
         auto run = std::make_unique<ui::TacticalRun>();
@@ -73,8 +75,7 @@ struct Played {
         run->state.auto_defender = 0;
         state = &run->state;
         auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
-        screen =
-            std::make_unique<ui::TacticalScreen>(std::move(setup), std::make_shared<ui::TacticalArt>(), std::move(run));
+        screen = std::make_unique<ui::TacticalScreen>(std::move(setup), std::move(map), std::move(run));
         screen->set_canvas_width(width);
         for (int k = 0; k < 5000 && !screen->waiting() && !screen->ended(); ++k) {
             screen->tick();
@@ -674,6 +675,86 @@ TEST_CASE("battle windows: with SCAN or BOARD lit a click means the ship below t
                 return m.kind == sim::TacticalMove::Kind::order && m.order.kind == Kind::fire_stack;
             });
             CHECK(fired == !ship);
+        }
+    }
+}
+
+// The original's panel has a black line along its top and black corners outside of its frame, painted in its picture.
+TEST_CASE("battle panel: in the Remake the battlefield goes on behind its outer edge, Classic keeps it black (#2616)",
+          "[ui][tactical][wide][classic]") {
+    constexpr std::uint8_t kSky = 77, kMetal = 50;
+    constexpr std::array<std::int32_t, 6> kCorner{9, 5, 3,
+                                                  2, 2, 1};  // black columns of the first rows, as the original's
+    const auto raw = [](render::Size size, const std::function<std::uint8_t(render::Point)>& colour) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = size;
+        s->coding = render::Sprite::Coding::raw;
+        for (std::int32_t y = 0; y < size.h; ++y) {
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                s->bytes.push_back(colour({x, y}));
+            }
+        }
+        return s;
+    };
+    auto art = std::make_shared<ui::TacticalArt>();
+    art->layers[0] = raw({640, 480}, [](render::Point) { return kSky; });
+    art->panel = raw({640, 129}, [&](render::Point p) {
+        const std::int32_t side = std::min(p.x, 639 - p.x);
+        const bool notch = p.y == 0 && p.x >= 300 && p.x < 340;  // there the frame reaches up to the battlefield
+        const std::int32_t black = kCorner.at(static_cast<std::size_t>(std::min(p.y, 5)));
+        return side < black || (p.y == 0 && !notch) ? std::uint8_t{1} : kMetal;
+    });
+    for (const bool tiles : {false, true}) {
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1138, 480},
+                                          render::Size{1280, 540}, render::Size{1138, 495}}) {
+            CAPTURE(tiles, canvas.w, canvas.h);
+            Played p(canvas.w, true, {}, art);
+            p.on.battle_tiles = tiles;
+            p.screen->set_canvas(canvas);
+            const auto drawn = [&](bool remake) {
+                p.screen->set_remake_input(remake);
+                ui::Surface s;
+                s.set_size(canvas);
+                p.screen->draw(s);
+                return s;
+            };
+            const ui::Surface classic = drawn(false);
+            const std::int32_t top = ui::tactical_map_height(canvas.h);
+            const std::int32_t last = canvas.w - 1;
+            const auto at = [](const ui::Surface& s, std::int32_t x, std::int32_t y) { return s.pixels().at({x, y}); };
+            CHECK(at(classic, 100, top) <= 1);
+            CHECK(p.screen->pointer_cursor({100, top}) == ui::kPointerNormal);
+            const ui::Surface remake = drawn(true);
+            // Nothing else is another one: only what was black at the outer edge, and there the battlefield is.
+            int other = 0;
+            int filled = 0;
+            for (std::int32_t y = 0; y < canvas.h; ++y) {
+                for (std::int32_t x = 0; x < canvas.w; ++x) {
+                    if (at(remake, x, y) != at(classic, x, y)) {
+                        const bool edge = y >= top && y < top + ui::kPanelEdgeRows && at(classic, x, y) <= 1;
+                        other += edge ? 0 : 1;
+                        filled += edge && at(remake, x, y) == kSky ? 1 : 0;
+                    }
+                }
+            }
+            CHECK(other == 0);
+            // The whole line but the notch, and both corners.
+            CHECK(filled > canvas.w - 100);
+            for (std::int32_t k = 0; k < ui::kPanelEdgeRows; ++k) {
+                CAPTURE(k);
+                const std::int32_t black = kCorner.at(static_cast<std::size_t>(k));
+                for (const std::int32_t x : {0, black - 1, last, last - black + 1}) {
+                    CHECK(at(remake, x, top + k) == kSky);
+                }
+                if (k > 0) {
+                    CHECK(at(remake, black, top + k) == kMetal);
+                    CHECK(at(remake, last - black, top + k) == kMetal);
+                }
+            }
+            // The pointer over it is the one over the battlefield, on the frame it is the plain one.
+            CHECK(p.screen->pointer_cursor({0, top + 4}) == p.screen->pointer_cursor({0, top - 1}));
+            CHECK(p.screen->pointer_cursor({0, top + 4}) != ui::kPointerNormal);
+            CHECK(p.screen->pointer_cursor({20, top + 4}) == ui::kPointerNormal);
         }
     }
 }
