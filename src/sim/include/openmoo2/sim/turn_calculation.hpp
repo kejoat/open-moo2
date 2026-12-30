@@ -94,10 +94,16 @@
 //     empires, too, as after trade and research (fix.diplomacy.treaty_end_penalty, #2458); while a finished settlement
 //     base waits for a free colony record, the next one in the list waits with its production, and a repeat goes on
 //     behind it (opt.colony.repeat_settlement_base, #2474), computer empires build as before.
+//  19 2026-12-30, under switches which older recordings may hold: a computer fleet weighs two colonies at a star in
+//  full
+//     (fix.ai.strong_ships, #2586), an event goes with a colony that a refused ruling hands over
+//     (fix.events.new_owner, #2587), with kept research points a computer empire chooses its next field by what is
+//     left to pay (opt.research.keep_surplus, #2585), and a campaign counts the guardian that falls in the last round
+//     of a computed battle as a victory (fix.combat.guardian_must_fall, #2588).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 18;
+inline constexpr std::uint32_t kTurnCalculation = 19;
 
 }  // namespace openmoo2::sim

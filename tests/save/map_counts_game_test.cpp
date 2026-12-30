@@ -259,6 +259,116 @@ TEST_CASE("map counts: shot down, captured, fled, and a battle nobody wins (#181
     }
 }
 
+namespace {
+
+// What came of a person's computed attack on the guardian, which has fought somebody else before in the same turn.
+struct LastRound {
+    int rounds = -1;  // of his attack; -1: the guardian chose him first
+    bool falls = false, prize = false;
+    int report = 99;  // the result in the report he sees
+    std::int64_t won = 0, lost = 0, drawn = 0;
+};
+
+// The guardian destroys the scout of empire 1 in no time. Computed battles go by hull class and technology, not by the
+// ship's own weapons: the person knows a beam that gets through the guardian's shield and a computer with which it
+// always hits, his ship outlives fifty rounds, and a small hull keeps missiles and special weapons out of it. So the
+// guardian, which has taken `damage` before, is hit once in every round. With `dies_too` the first hit destroys his
+// ship, and `settlers` stand beside it, a ship without weapons.
+LastRound attack_guardian(std::uint32_t seed, int damage, bool fix, bool dies_too = false, bool settlers = false) {
+    static constexpr int kGuardian = 9;  // static: the hooks below use it without a capture
+    constexpr int kHull = 0x10, kDamage = 0x7D, kPrize = 0x1EF, kStrongBeam = 47, kBestComputer = 110;
+    sim::TurnRules rules = all_rules();
+    rules.combat.fix_guardian_must_fall = fix;
+    Fight f{seed, false, false};
+    sim::TurnState& s = *f.game;
+    const std::vector<int> others = group_of(s, 0);
+    const int guardian = group_of(s, 1).front();
+    s.ships.w8(guardian, kOwner, kGuardian);
+    s.ships.w8(guardian, kHull, 1);
+    s.ships.w16(guardian, kDamage, damage);
+    for (const int technology : {kStrongBeam, kBestComputer}) {
+        s.players.w8(0, kTechnology + technology, 3);
+    }
+    s.ships.w8(others[1], kOwner, 0);
+    s.ships.w16(others[1], kDamage, dies_too ? 1 : -32000);  // the latter is more than fifty rounds can do
+    s.ships.w8(others[2], settlers ? kOwner : kMode, settlers ? 0 : kFree);
+    LastRound out;
+    f.hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{kGuardian, -1}; };
+    f.hooks.battle_fought = [&out](const sim::TurnState&, const sim::BattleFight& b, int rounds) {
+        if (b.attacker == 0 && b.defender == kGuardian) {
+            out.rounds = rounds;
+        }
+    };
+    f.hooks.battle_summary = [&out](sim::TurnState&, sim::EconomyState&, const sim::CombatSummary& c) {
+        if (c.attacker == 0 && c.defender == kGuardian) {
+            out.report = c.result;
+        }
+    };
+    const sim::TurnReport report = sim::run_turn(s, rules, f.hooks);
+    INFO(report.error);
+    REQUIRE(report.ok);
+    sim::MapCounts t;
+    sim::count_turn(s, t);
+    out.prize = s.players.u8(0, kPrize) != 0;
+    out.falls = s.ships.i8(guardian, kOwner) != kGuardian || s.ships.u8(guardian, kMode) == kFree;
+    out.won = t.sum(Count::battle_won, 0, kGuardian, f.star);
+    out.lost = t.sum(Count::battle_won, kGuardian, 0, f.star);
+    out.drawn = t.sum(Count::battle_drawn, 0, kGuardian, f.star);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("map counts: the guardian that falls in the very last round is a won battle, also in the report (#2588)",
+          "[save][campaign][counts][fixes]") {
+    // The least damage before the battle with which the guardian falls at all: it is hit in every round, so then it
+    // falls in the very last one, where the original calls the battle undecided.
+    constexpr int kNearlyGone = 149;  // one point is left: the scout's shots do nothing to its shield
+    int last = 0;
+    for (std::uint32_t n = 0; n < 40 && last < 2; ++n) {
+        const std::uint32_t seed = 50U + n * 104729U;
+        int stands = -8000, falls = kNearlyGone;  // below zero: more to destroy than the ship has
+        if (const LastRound far = attack_guardian(seed, falls, true); far.rounds < 0 || !far.falls) {
+            continue;
+        }
+        while (falls - stands > 1) {
+            const int middle = (stands + falls) / 2;
+            (attack_guardian(seed, middle, true).falls ? falls : stands) = middle;
+        }
+        CAPTURE(seed, falls);
+        const LastRound with = attack_guardian(seed, falls, true);
+        const LastRound without = attack_guardian(seed, falls, false);
+        ++last;
+        CHECK(with.rounds == 50);
+        CHECK(with.falls);
+        CHECK(with.prize);
+        CHECK(with.report == 1);
+        CHECK(std::array{with.won, with.lost, with.drawn} == std::array<std::int64_t, 3>{1, 0, 0});
+        CHECK(without.rounds == 50);
+        CHECK(without.report == 0);
+        CHECK(std::array{without.won, without.lost, without.drawn} == std::array<std::int64_t, 3>{0, 0, 1});
+        // One point less, and it stands when the rounds are over: no victory with the switch either.
+        const LastRound over = attack_guardian(seed, stands, true);
+        CHECK(over.rounds == 50);
+        CHECK_FALSE(over.falls);
+        CHECK_FALSE(over.prize);
+        CHECK(over.report < 0);
+        CHECK(over.won == 0);
+        // The guardian and his only warship destroy each other in one round: he has won when any ship of his is left.
+        for (const bool settlers : {false, true}) {
+            CAPTURE(settlers);
+            const LastRound both = attack_guardian(seed, kNearlyGone, true, true, settlers);
+            CHECK(both.rounds == 3);  // the first round in which beams fire
+            CHECK(both.falls);
+            CHECK(both.prize == settlers);
+            CHECK(both.report == (settlers ? 1 : 0));
+            CHECK(both.won == (settlers ? 1 : 0));
+            CHECK(both.drawn == (settlers ? 0 : 1));
+        }
+    }
+    CHECK(last > 0);
+}
+
 TEST_CASE("map counts: ships that have nowhere to go fall to the side that beat them (#1814)",
           "[save][campaign][counts]") {
     Fight f{91, true, false};

@@ -16,6 +16,7 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_small.hpp"
 
@@ -442,6 +443,36 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
         for (const int p : {2, 3}) {
             CHECK(t.players.u8(p, kElim) == answer);
             CHECK(t.players.u8(p, kMaster) == kNone8);
+        }
+    }
+}
+
+TEST_CASE("turn links: an event goes with a colony that a refused ruling hands over (#2587)",
+          "[sim][turn][council][fixes]") {
+    constexpr int kSlotState = 1, kSlotTarget = 3;
+    const TurnRules original = classic_rules();
+    TurnRules repaired = original;
+    repaired.events.fix_new_owner = true;
+    for (const int kind : {2, 16, 17}) {  // a comet, a plague, a boom
+        for (const int answer : {0, 1}) {
+            CAPTURE(kind, answer);
+            const auto after = [&](const TurnRules& rules) {
+                TurnState t = council_game(4);
+                t.colonies.w8(0, 0, 2);  // the colony with the event is empire 2's
+                t.stars.w8(0, 0x38, 4);
+                t.events.w8(kind, 0, 2);
+                t.events.w8(kind, kSlotState, ev_run_news);
+                t.events.w16(kind, kSlotTarget, 0);
+                REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 2, .answer = answer})).ok);
+                return std::array<std::int64_t, 3>{t.colonies.u8(0, 0), t.events.u8(kind, 0), t.rng.seed()};
+            };
+            const auto before = after(original);
+            const auto now = after(repaired);
+            CHECK(before[0] == (answer == 1 ? 1 : 2));  // the elected empire takes it when the ruling is refused
+            CHECK(before[1] == 2);
+            CHECK(now[0] == before[0]);
+            CHECK(now[1] == now[0]);
+            CHECK(now[2] == before[2]);
         }
     }
 }

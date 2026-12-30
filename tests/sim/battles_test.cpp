@@ -527,3 +527,35 @@ TEST_CASE("battles: who falls together with the guardian gets no prize with the 
     CHECK(bs.one_battle(0, 0, guardian, -1, 0) == 0);
     CHECK(prizes == 0);
 }
+
+TEST_CASE("battles: a colony of great worth is not cut at 32 bits with the repair (#2586)", "[sim][battles][fixes]") {
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        EconomyState s = two_empires(false);
+        s.stars.w16(kStar, 0x4A + 2, 8);  // a second colony of empire 1 at the star
+        s.planets.w16(8, 0, 1);
+        s.planets.w8(8, 2, kStar);
+        s.colonies.w8(1, 0, 1);
+        s.colonies.w16(1, 2, 8);
+        s.num_colonies = 2;
+        for (int i = 0; i < 3; ++i) {
+            warship(s, i, 0, kStar);
+        }
+        BattleEnv env;
+        env.strength = [](int, int) { return 50000; };  // 150,000 together
+        env.orbital_base = [](int, int) { return 60000; };
+        env.bomb_strengths = [](int) { return std::array<int, 4>{500, 500, 500, 500}; };
+        env.ground_defence = [](int, int) { return 100; };
+        int better = 40000;
+        env.colony_value = [&better](int colony, int) { return colony == 0 ? better : 15000; };
+        BattleSearch bs(s, 8, 0, 0, env);
+        bs.fix_strong_ships = fix;
+        bs.build_presence();
+        const auto seed = s.rng.seed();
+        bs.collect_targets(kStar, 0);
+        CHECK(bs.ai_target(kStar, 0) == std::array<int, 3>{-1, fix ? 0 : 1, 0});
+        better = 20000;  // below the limit both ways choose the better one
+        CHECK(bs.ai_target(kStar, 0) == std::array<int, 3>{-1, 0, 0});
+        CHECK(s.rng.seed() == seed);
+    }
+}

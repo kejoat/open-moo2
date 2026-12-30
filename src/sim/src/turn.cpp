@@ -1066,6 +1066,8 @@ void council_trigger(Ctx& c) {
         c.effect("council", {-1});  // a council convenes this turn
         if (c.hooks.council_vote) {
             council_session(c);
+            // A refused ruling hands colonies over, and the news of this turn come later (#2587).
+            with_events(c, [](Events& e) { e.follow_owners(); });
         } else {
             ts.notes.emplace_back("a council convened; nobody votes for the human, the session was skipped");
         }
@@ -2697,6 +2699,7 @@ void battle_step(Ctx& c) {
         bs.attacker_in_front = ts.people_equal;
         bs.fix_lost_colony_retreat = c.r.combat.fix_lost_colony_retreat;
         bs.fix_guardian_must_fall = c.r.combat.fix_guardian_must_fall;
+        bs.fix_strong_ships = c.r.ai.fix_strong_ships;
         bs.run();
         // The star discoveries read the presence marks as the battles left them.
         const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
