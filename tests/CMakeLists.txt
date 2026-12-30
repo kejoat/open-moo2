@@ -194,6 +194,14 @@ add_test(NAME smoke_openmoo2_test_crash
                  "-DSANITIZE=${OPENMOO2_SANITIZE}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/crash_option.cmake")
 set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 9000)  # 15 programs, 600 s each
+# Two real programs on this computer play a network game (#2482). It opens a port: not on somebody's Windows computer,
+# where the firewall could ask with a window (the script skips it then).
+if(NOT APPLE)
+    add_test(NAME smoke_openmoo2_two_programs
+             COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DTESTS=$<TARGET_FILE:openmoo2_tests>" "-DRULES=${OPENMOO2_OWN_RULES}"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/two-programs" -P "${CMAKE_CURRENT_SOURCE_DIR}/two_programs.cmake")
+    set_tests_properties(smoke_openmoo2_two_programs PROPERTIES TIMEOUT 900 SKIP_REGULAR_EXPRESSION "two programs: skipped")
+endif()
 # Test runs never touch the player's folders (#556): the program with a made-up user folder.
 add_test(NAME smoke_openmoo2_player_folders
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DRULES=${OPENMOO2_OWN_RULES}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/player-folders"

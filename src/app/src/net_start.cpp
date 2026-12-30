@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The start options of a network game (net_start.hpp).
+#include "net_start.hpp"
+
+#include <chrono>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/net_game.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/net/library_line.hpp"
+
+namespace openmoo2::app {
+
+#if defined(__APPLE__)
+// The library is not part of the program there (src/net/CMakeLists.txt).
+struct NetStart::Library {};
+NetStart::NetStart(const Options& options) : options_(options) {}
+NetStart::~NetStart() = default;
+std::string NetStart::begin(Session& /*session*/, ui::ScreenStack& /*stack*/, std::function<void()> /*system*/) {
+    return options_.net_port != 0 || !options_.net_place.empty() ? "network games do not work on macOS yet" : "";
+}
+void NetStart::frame() {}
+#else
+
+struct NetStart::Library {
+    net::LineLibrary runs{};
+};
+
+NetStart::NetStart(const Options& options) : options_(options) {
+    if (options.net_port != 0 || !options.net_place.empty()) {
+        library_ = std::make_unique<Library>();
+    }
+}
+
+NetStart::~NetStart() = default;
+
+std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::function<void()> system) {
+    if (!library_) {
+        return {};
+    }
+    if (!net::LineLibrary::started()) {
+        return "the library for network games does not start on this computer";
+    }
+    const std::string name = "network game";
+    if (options_.net_port != 0) {
+        auto game = std::make_shared<HostedGame>(
+            session, std::make_shared<net::LibraryConnector>(net::LibraryWay{.port = options_.net_port}));
+        const std::vector<sim::PlayerId> seats(options_.net_seats.begin(), options_.net_seats.end());
+        const auto place = game->open(seats);
+        if (!place) {
+            return place.error();
+        }
+        session.net_game = std::move(game);
+        // The screen of the loaded game does not know yet that some of its people sit elsewhere.
+        auto next = open_next_player(session, name);
+        if (!next) {
+            return next.error();
+        }
+        stack.request(ui::Transition::restart(std::move(*next)));
+        OPENMOO2_LOG_INFO("app", "this program decides, others can join at {}", *place);
+        return {};
+    }
+    auto game = std::make_shared<JoinedGame>(session, std::make_shared<net::LibraryConnector>(), options_.net_place,
+                                             [system = std::move(system)] {
+                                                 system();
+                                                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                                             });
+    if (!game->fault().empty()) {
+        return game->fault();
+    }
+    session.net_game = std::move(game);
+    stack.request(ui::Transition::restart(others_play_screen(session, name)));
+    OPENMOO2_LOG_INFO("app", "this program joins the game at {}", options_.net_place);
+    return {};
+}
+
+void NetStart::frame() {
+    if (library_) {
+        net::LineLibrary::look_after();  // also for lines that have ended and still say why
+    }
+}
+#endif
+
+}  // namespace openmoo2::app

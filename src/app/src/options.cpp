@@ -13,6 +13,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 
@@ -95,6 +96,37 @@ ParseResult parse_options(std::span<const std::string_view> args) {
                 result.error = std::format("--test-slow-turn needs 0 to {} milliseconds, got '{}'", kLongest, v);
             } else if (result.error.empty()) {
                 o.test_slow_turn = static_cast<std::int32_t>(n);
+            }
+        } else if (a == "--host") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 1024 || n > 65535)) {
+                result.error = std::format("--host needs a port from 1024 to 65535, got '{}'", v);
+            } else if (result.error.empty()) {
+                o.net_port = static_cast<std::uint16_t>(n);
+            }
+        } else if (a == "--net-seats") {
+            std::string_view v = value();
+            while (result.error.empty() && !v.empty()) {
+                const std::string_view one = v.substr(0, v.find(','));
+                std::int64_t n = 0;
+                if (!parse_int(one, n) || n < 0 || n >= sim::kMostEmpires) {
+                    result.error = std::format("--net-seats needs numbers of empires with commas, got '{}'", one);
+                    break;
+                }
+                o.net_seats.push_back(static_cast<std::uint16_t>(n));
+                v.remove_prefix(std::min(v.size(), one.size() + 1));
+            }
+        } else if (a == "--join") {
+            const std::string_view v = value();
+            // Other computers come with the home network (network-step-5.md, piece 6).
+            constexpr std::string_view kHere = "127.0.0.1:";
+            std::int64_t n = 0;
+            if (result.error.empty() &&
+                (!v.starts_with(kHere) || !parse_int(v.substr(kHere.size()), n) || n < 1024 || n > 65535)) {
+                result.error = std::format("--join needs 127.0.0.1:PORT, got '{}'", v);
+            } else if (result.error.empty()) {
+                o.net_place = std::string{v};
             }
         } else if (a == "--busy-shot") {
             o.busy_shot = std::string{value()};
@@ -500,6 +532,23 @@ std::string option_conflict(const Options& o) {
     }
     if (o.real_time && (!o.headless || !o.snap_at.empty() || !o.window_shot.empty())) {
         return "--real-time is a test feature, needs --headless and takes no pictures at a tick";
+    }
+    if (o.net_port != 0 || !o.net_place.empty() || !o.net_seats.empty()) {
+        if (!o.headless) {
+            return "--host, --net-seats and --join are test features and need --headless";
+        }
+        if (o.presentation == Presentation::classic) {
+            return "--host and --join do not work with --classic";
+        }
+        if (o.net_port != 0 && (!o.net_place.empty() || o.load.empty() || o.net_seats.empty())) {
+            return "--host needs --load and --net-seats, and not --join";
+        }
+        if (o.net_port == 0 && (o.net_place.empty() || !o.net_seats.empty())) {
+            return "--net-seats goes with --host";
+        }
+        if (!o.net_place.empty() && (!o.load.empty() || !o.campaign.empty())) {
+            return "--join gets its game from the other program, without --load or --campaign";
+        }
     }
     return {};
 }
