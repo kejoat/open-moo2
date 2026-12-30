@@ -851,6 +851,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     // The original writes its automatic save at once, also with automatic saves switched off (docs/re/new-game-state.md
     // "Autosave of a new game"). In the Remake slot 10 stays the game of before until the first turn.
     if (session.program_is_classic() && !(session.auto_save_dir.empty() && session.save_dir.empty())) {
+        session.clock.count();
         if (const std::string err = write_new_game_save(session, setup_end); !err.empty()) {
             OPENMOO2_LOG_WARN("app", "the automatic save of the new game was not written: {}", err);
         }

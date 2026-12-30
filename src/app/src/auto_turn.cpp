@@ -41,11 +41,14 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
         return cannot_open(session, art.error());
     }
     OPENMOO2_LOG_DEBUG("app", "quiet turn: the next-turn note");
-    return ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(std::move(*art), [&map](bool go_on) {
+    session.clock.show();  // the turn starts by itself: the pointer is the clock from the note on (#2477)
+    return ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(std::move(*art), [&session, &map](bool go_on) {
         OPENMOO2_LOG_DEBUG("app", "next-turn note closed, go on={}", go_on);
         if (go_on) {
             // The turn replaces the map, so it starts from the map's own tick once the note is gone.
             map.set_start_prompt([](ui::GalaxyMapScreen& self) { return self.press_turn(); });
+        } else {
+            session.clock.hide();
         }
     }));
 }
@@ -77,6 +80,7 @@ void arm_next_turn(Session& session, ui::Screen& map) {
     if (session.options.turn_wait || !session.run.note_english.empty() || session.game_end ||
         campaign_map_ended(session) || !session.save || galaxy == nullptr || galaxy->has_start_prompt() ||
         !quiet_turn(session, galaxy->view())) {
+        session.clock.hide();
         return;
     }
     galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return show_note(session, self); });
