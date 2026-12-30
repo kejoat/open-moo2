@@ -2297,6 +2297,7 @@
  ],
  "excluded": {
   "OPENMOO2_OTHER_OPENAL": "a build of OpenAL Soft that somebody else made, instead of a copy of ours: that an exchanged file plays (tests/platform/spatial_mixer_test.cpp, #1878)",
+  "OPENMOO2_LINE_TESTS": "the tests of the network line open ports on 127.0.0.1: ctest sets it on Linux and on servers, so they run there and not beside the game data (tests/net/library_line_test.cpp, #2483)",
   "OPENMOO2_CARD_TESTS": "the tests that need a graphics card must reach it instead of being skipped, before a release on a PC with a card (tests/platform/card.hpp)",
   "OPENMOO2_LANGUAGE": "set by the test itself: the language of the computer in a made-up folder (#1588)",
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",

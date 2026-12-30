@@ -1,6 +1,6 @@
 # The library for the connection: check and trial (issue #2457, network play step 4)
 
-Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189),** once the repaired code word has been read once more. The libraries are in the build (#2483), private to the module `net`; nothing in the program calls them yet. What was decided: GameNetworkingSockets behind an interface of our own,
+Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189).** The libraries and the line are in the module `net` (#2483); nothing in the program calls them yet. What was decided: GameNetworkingSockets behind an interface of our own,
 tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial (section 10).
 
 ## 1. In short
@@ -57,7 +57,7 @@ description: a password-authenticated key exchange, here [CPace](https://datatra
 Only functions of libsodium are put together: ristretto255, SHA-512 and its secret stream (XChaCha20-Poly1305, which counts by itself). It is still our own code in a delicate place. Three readers have gone through it (2026-12-30): no fault in the
 method, and nobody could get in or read along; what they found around it is repaired.
 
-**The rules around it** (`tests/trial/word_door.hpp`):
+**The rules around it** (`net/word_door.hpp`):
 
 | Rule | Why |
 |---|---|
@@ -138,8 +138,8 @@ left for the library is the way through routers (step 10), sending again what wa
 
 ## 10. The trial
 
-It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connector` over the library (`library_line`), the layer of the code word (`code_word`), somebody in the middle, and two programs that play. It ran on GitHub's machines (Ubuntu 24.04 with gcc,
-`windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
+It was made beside the game (#2457); since #2483 its files are in the module `net` and its tests in `tests/net`: a `net::Connector` over the library, the layer of the code word, and somebody in the middle. The two programs that play stay in `tests/trial/` (`-DOPENMOO2_NET_TRIAL=ON`) until the
+game itself can be started as host and guest (#2482). All of it ran on GitHub's machines (Ubuntu 24.04 with gcc, `windows-latest` with MSVC), only over 127.0.0.1. `net::Connector` stayed as it is.
 
 | What | Line | Result |
 |---|---|---|
@@ -148,7 +148,7 @@ It lies in `tests/trial/`, outside of the game and of its tests: a `net::Connect
 | Sealed packets sent twice, swapped, left out, changed, shortened, sent back | without a network | nothing false arrives, the line ends |
 | The line breaks at each packet of the proof | without a network | the guest gets in at the next try |
 | Wrong words, silent strangers, a stream of strangers, others at the same address, another version, nonsense at every step (4300 lines) | without a network | as the rules of section 4 say; no finding by AddressSanitizer and UBSan |
-| 22 checks taken out, one after the other, and four of the line | without a network; over 127.0.0.1 | each time the tests turn red (`without_checks.py`) |
+| 22 checks taken out, one after the other, and four of the line | without a network; over 127.0.0.1 | each time the tests turn red (`tests/net/without_checks.py`) |
 | 24 messages of up to 200 KB, both ways | good | 1 s on both systems |
 | the same | 5 of 100 packets lost, 5 twice, 10 late, 50 ms | 5 to 6 s |
 | 24 messages of up to 60 KB | 20 of 100 lost, 500 ms | 55 s |
@@ -176,13 +176,14 @@ The guest gives more than a hundred orders in a turn and waits for each answer; 
 
 ## 11. What step 5 gets from it, and what it has to know
 
-- `library_line.*`, `code_word.*` and `word_door.*` become part of `net` after the security reader, with an entry in `THIRD_PARTY_NOTICES.md`.
+- The line stands in the module `net` (#2483): `net/word_door.hpp` (`WordHost`, `WordGuest`) and `net/library_line.hpp` (`LineLibrary`, `LibraryConnector`) are for everybody and show no type of the two libraries; `code_word.hpp` stays inside. `library_line.hpp` listens on 127.0.0.1 only, until the home network opens (step 5, piece 6).
+- Its tests open ports on 127.0.0.1, and the guest's socket is open on all addresses. So they run only where `OPENMOO2_LINE_TESTS` is set: ctest sets it on Linux and on servers (`CI`). The test program by itself and ctest on somebody's Windows computer skip them, because the firewall could ask with a window.
 - The code word goes under the hello, not behind it: `WordHost` and `WordGuest` are each a `net::Connector` over another one, so `Channel` does not change. `WordHost::accept()` gives only proven lines and says whose seat it is (`seat_of`).
   `NetHost` has to use that seat, not the first free one.
 - The page shows a word for each free seat; it stays the same as long as it is there. `wrong_tries()` counts, and from `kWarnFrom` (20) on the page says that somebody is guessing. When there is no word, `offer_of()` says why, and the page has to tell the two apart: **used** (the person has been in and
   may come back) or **closed** (too many wrong tries; a button offers the seat again).
 - **One waiting line for each seat in `NetHost`,** the newer one takes the place of the older: else a guest with a seat opens eight proven lines, says nothing, and the others hear "too many connections" for 15 s each.
-- **`accept()` goes on being called** after `stop_listening()` and while a turn is calculated, else new lines pile up inside the library. A guest's program calls `Library::look_after()` in every frame, as long as it has a line or had one: closed lines still send
+- **`accept()` goes on being called** after `stop_listening()` and while a turn is calculated, else new lines pile up inside the library. A guest's program calls `LineLibrary::look_after()` in every frame, as long as it has a line or had one: closed lines still send
   their last words there, for three seconds at most.
 - A guest who comes back with a secret and is refused has typed nothing: the page offers "try again" (`try_again()`), keeps the secret, and says that the host can give a new word.
 - **The secret of a seat** (32 bytes, made at the proof of its word):

@@ -22,8 +22,10 @@ In short:
 | the compared list | `app/game_list.hpp` |
 | the two ends: `NetHost`, `NetGuest` | `app/net_play.hpp` |
 | the bad line for tests | `tests/net/bad_line.hpp` |
+| the line of the library, the code word ([`network-library.md`](network-library.md)) | `net/library_line.hpp`, `net/word_door.hpp` |
 
-The module `net` lies between `ui` and `app`, uses only `core` and knows nothing of the game. Nothing in it waits, reads a clock or starts a thread: the time comes in as an argument.
+The module `net` lies between `ui` and `app`, uses only `core` and knows nothing of the game. Nothing in it waits, reads a clock or starts a thread: the time comes in as an argument. One exception: the network library behind
+`library_line.hpp` runs a thread of its own, and its end waits up to three seconds for the last words of closed lines.
 
 `Connector` and `Finder` have no form in the program yet. Step 4 tries a library behind the first, step 10 puts the codes behind the second; in step 5 the word a person types is the address itself.
 

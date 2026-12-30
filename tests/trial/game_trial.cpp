@@ -19,10 +19,10 @@
 #include <vector>
 
 #include "../app/two_tables.hpp"
-#include "library_line.hpp"
 #include "openmoo2/app/net_play.hpp"
 #include "openmoo2/core/sha256.hpp"
-#include "word_door.hpp"
+#include "openmoo2/net/library_line.hpp"
+#include "openmoo2/net/word_door.hpp"
 
 using namespace two_tables;
 using net::Ended;
@@ -36,7 +36,7 @@ double setting(const char* name, double otherwise) {
     const char* said = std::getenv(name);
     return said != nullptr && *said != '\0' ? std::atof(said) : otherwise;
 }
-trial::Weather weather() {
+net::LineWeather weather() {
     return {.lost = static_cast<float>(setting("TRIAL_LOST", 0)),
             .twice = static_cast<float>(setting("TRIAL_TWICE", 0)),
             .mixed = static_cast<float>(setting("TRIAL_MIXED", 0)),
@@ -70,8 +70,8 @@ fs::path word_file() {
     REQUIRE(said != nullptr);
     return said;
 }
-trial::LibraryWay way(std::uint16_t listens) {
-    return {.port = listens, .cut_after = cut_after(), .first_packets = static_cast<int>(trial::kLargestProof)};
+net::LibraryWay way(std::uint16_t listens) {
+    return {.port = listens, .cut_after = cut_after(), .first_packets = static_cast<int>(net::kLargestProof)};
 }
 Millis tick() {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -144,9 +144,9 @@ TEST_CASE("the host", "[host]") {
     const int turns = static_cast<int>(expected.size() / 3);
     REQUIRE(turns > 0);
 
-    const trial::Library library(weather());
-    trial::LibraryConnector below(way(port()));
-    trial::WordHost door(below, now, trial::address_of, trial::take_large);
+    const net::LineLibrary library(weather());
+    net::LibraryConnector below(way(port()));
+    net::WordHost door(below, now, net::address_of, net::take_large);
     REQUIRE(door.listen().has_value());
     {
         const fs::path beside = word_file().string() + ".new";
@@ -163,7 +163,7 @@ TEST_CASE("the host", "[host]") {
         const Millis time = tick();
         while (auto line = door.accept()) {
             ++lines;
-            REQUIRE(trial::WordHost::seat_of(*line) == kFar);
+            REQUIRE(net::WordHost::seat_of(*line) == kFar);
             host->arrived(std::move(line), time);
         }
         host->pump(time);
@@ -260,9 +260,9 @@ TEST_CASE("the host", "[host]") {
 }
 
 TEST_CASE("the guest", "[guest]") {
-    const trial::Library library(weather());
-    trial::LibraryConnector below(way(0));
-    trial::WordGuest door(below, now, trial::take_large);
+    const net::LineLibrary library(weather());
+    net::LibraryConnector below(way(0));
+    net::WordGuest door(below, now, net::take_large);
     for (const Millis end = now() + 240'000; !fs::exists(word_file());) {  // the host plays his game alone first
         REQUIRE(now() < end);
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -283,7 +283,7 @@ TEST_CASE("the guest", "[guest]") {
     for (const Millis end = now() + 240'000; !guest.join() && now() < end;) {
         INFO(net::to_string(guest.ended()));
         REQUIRE_FALSE(guest.final());
-        if (door.why() == trial::End::wrong_word) {  // on a very bad line the proof can come too late: typed again
+        if (door.why() == net::WordEnd::wrong_word) {  // on a very bad line the proof can come too late: typed again
             REQUIRE(++typed < 4);
             REQUIRE(door.use(word));
         }
@@ -291,7 +291,7 @@ TEST_CASE("the guest", "[guest]") {
     }
     REQUIRE(guest.here());
     REQUIRE(guest.empire() == static_cast<sim::PlayerId>(kFar));
-    session->door = std::make_shared<app::Door>(guest.line(), static_cast<sim::PlayerId>(kFar));
+    session->door = std::make_shared<app::LibraryPort>(guest.line(), static_cast<sim::PlayerId>(kFar));
 
     int played = 0;
     int questions = 0;
@@ -301,7 +301,7 @@ TEST_CASE("the guest", "[guest]") {
     bool goodbye = false;
     while (true) {
         guest.pump(tick());
-        trial::Library::look_after();
+        net::LineLibrary::look_after();
         if (const app::NetQuestion* q = guest.question(); q != nullptr && q->number != answered) {
             const app::BattleQuestion& asked = *q->asked.question;
             const auto copy = app::copy_from_bytes(q->asked.copy);
