@@ -977,7 +977,8 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 
-**The page** "What comes along" stands before the briefing, also when a save of the first turn is loaded.
+**The page** "What comes along" stands before the briefing, also when a save of the first turn is loaded. A technology that came along and that the map takes away again at once (`lacks`, section 27) is not named, nor is it in the
+lines `along` of the save (`drop_lost()`, #2611); the bag keeps it for a later map.
 
 **Not built:** ships, designs, race picks, relations, the player's choice, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
 
