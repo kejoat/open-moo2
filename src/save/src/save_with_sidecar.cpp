@@ -119,6 +119,25 @@ bool keep_sidecar_of(const std::filesystem::path& from, const std::filesystem::p
     return !held(save) && !replace_file(before, bytes_of(save ? no_sidecar_line(bytes_of(*save)) : std::string{}));
 }
 
+// Before a save is written or moved to `path`: another one whose name differs only in the letter case keeps the
+// companion that this one would take, now under exactly its own name (#2244). False = it cannot, so nothing may be
+// written.
+bool leave_to_twin(const std::filesystem::path& path) {
+    const std::filesystem::path twin = twin_with_sidecar(path);
+    if (twin.empty()) {
+        return true;
+    }
+    const SettledSidecar settled = settle_sidecar(twin);
+    if (!settled.in_place || settled.file.empty()) {
+        return settled.in_place;
+    }
+    std::error_code ec;
+    std::filesystem::rename(settled.file, own_sidecar_path(twin), ec);
+    OPENMOO2_LOG_INFO("save", "'{}' {} its companion file under its own name", log::path_str(twin),
+                      ec ? "cannot get" : "has");
+    return !ec;
+}
+
 // Whether the folder of `file` lists it, though its own path may be too long to open (#2094).
 bool listed_but_too_long(const std::filesystem::path& file) {
     if (!path_too_long(file, kShortFilePath)) {
@@ -144,7 +163,7 @@ std::string replace_save_files(const std::filesystem::path& path, std::span<cons
         return std::format("{}: {}", path_to_generic_text(file), file_problem_text(problem, size));
     };
     // A saving that did not end comes first: its `.old` may be the only right sidecar and is needed below.
-    if (!settle_sidecar(path).in_place) {
+    if (!leave_to_twin(path) || !settle_sidecar(path).in_place) {
         return error(sidecar_path(path), FileProblem::replace, sidecar_size);
     }
     // Looked for once: which file it is can change with what is written below (#2244).
@@ -243,6 +262,9 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path) {
 
 std::string move_save_with_sidecar(const std::filesystem::path& from, const std::filesystem::path& to) {
     std::error_code ec;
+    if (!leave_to_twin(to)) {
+        return "the companion file of a save with the same name in other letters cannot be renamed";
+    }
     if (!settle_sidecar(to).in_place) {  // the save there may have to stay, and `.old` is all it has
         return "the companion file of the save there cannot be put back";
     }
@@ -279,7 +301,9 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
         } else {
             std::filesystem::rename(to_before, to_companion, ec);
         }
-        std::filesystem::remove(from_companion, ec);
+        if (!std::filesystem::equivalent(from_companion, to_companion, ec)) {  // the same name in other letters
+            std::filesystem::remove(from_companion, ec);
+        }
         std::filesystem::remove(from_before, ec);
     }
     return {};

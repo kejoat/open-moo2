@@ -453,6 +453,17 @@ public:
         }
         return {};
     }
+    // Whether nothing but the goal that wins the map could come before this.
+    [[nodiscard]] bool only_the_victory() const {
+        const std::vector<JsonValue>& goals = list_in(map, "goals");
+        for (std::size_t i = 0; i < goals.size(); ++i) {
+            const std::string id = text_in(goals[i], "id");
+            if (!id.empty() && !waits_in(within, "goals", i) && !waits_back("goal", id) && wins_alone(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
     // A name for a new event or goal: not that of one that is gone while something still speaks of it (#2321).
     [[nodiscard]] std::string new_id(std::string_view wanted, const JsonValue& list, std::string_view member) const {
         std::vector<std::string> taken;
@@ -474,6 +485,11 @@ public:
             }
             if (slot.kind == SlotKind::past) {
                 const auto& [member, id] = any_past();
+                if (id.empty() && only_the_victory()) {
+                    return Unexpected<Words>{
+                        Words{"Add another event first, then you can choose the goal here, too.",
+                              "Füge erst ein weiteres Ereignis hinzu, dann kannst du hier auch das Ziel wählen."}};
+                }
                 if (id.empty()) {
                     return Unexpected<Words>{Words{"Nothing on this map can come before this yet.",
                                                    "Auf dieser Karte kann noch nichts davor kommen."}};

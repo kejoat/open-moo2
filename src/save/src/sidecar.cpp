@@ -81,6 +81,13 @@ bool same_but_case(const Name& a, const Name& b) {
     return std::ranges::equal(a, b, {}, small, small);
 }
 
+// Whether the sidecar at `file` is of the save at `save_path` as it is now.
+bool fits(const std::filesystem::path& file, const std::filesystem::path& save_path) {
+    const auto save = read_file_text(save_path, kMaxOriginalFile);
+    const auto sidecar = read_sidecar_file(file);
+    return save && sidecar && match_sidecar(*sidecar, bytes_of(*save)) == SidecarMatch::ok;
+}
+
 // The companion of a save whose exact name `wanted` nothing has: the same name in other letters. One that is named
 // exactly after another save belongs to that one. Of several the one that fits the save counts, else the first.
 // `suffix_at` = where kSidecarSuffix begins in the file name.
@@ -108,17 +115,10 @@ std::filesystem::path in_other_case(const std::filesystem::path& save_path, cons
         return wanted;
     }
     std::ranges::sort(found);
-    if (found.size() > 1) {
-        if (const auto save = read_file_text(save_path, kMaxOriginalFile)) {
-            for (const fs::path& file : found) {
-                const auto sidecar = read_sidecar_file(file);
-                if (sidecar && match_sidecar(*sidecar, bytes_of(*save)) == SidecarMatch::ok) {
-                    return file;
-                }
-            }
-        }
-    }
-    return found.front();
+    const auto right = found.size() > 1
+                           ? std::ranges::find_if(found, [&](const fs::path& file) { return fits(file, save_path); })
+                           : found.begin();
+    return right != found.end() ? *right : found.front();
 }
 
 }  // namespace
@@ -422,7 +422,7 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
     return out;
 }
 
-std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
+std::filesystem::path own_sidecar_path(const std::filesystem::path& save_path) {
     // A backup has the end of its name behind both: SAVE3.GAM.openmoo2.backup, SAVE3.GAM.openmoo2.backup-2.
     const bool backup = is_backup(save_path);
     const std::filesystem::path save = backup ? save_path.parent_path() / save_path.stem() : save_path;
@@ -431,14 +431,40 @@ std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
     if (backup) {
         p += save_path.extension();
     }
+    return p;
+}
+
+std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
+    const std::filesystem::path p = own_sidecar_path(save_path);
+    const std::filesystem::path save = is_backup(save_path) ? save_path.parent_path() / save_path.stem() : save_path;
     // Windows finds a file in any letter case by itself, and a Remake save needs no companion.
     std::error_code ec;
-    if (kNamesAreText || !save_path.has_filename() ||
-        same_but_case(std::string_view{path_to_text(save.extension())}, std::string_view{kRemakeSuffix}) ||
-        std::filesystem::exists(p, ec)) {
-        return p;
+    const bool look = !kNamesAreText && save_path.has_filename() && !std::filesystem::exists(p, ec) &&
+                      !same_but_case(std::string_view{path_to_text(save.extension())}, std::string_view{kRemakeSuffix});
+    return look ? in_other_case(save_path, p, save.filename().native().size()) : p;
+}
+
+std::filesystem::path twin_with_sidecar(const std::filesystem::path& path) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path companion = sidecar_path(path);
+    if (fs::exists(path, ec) || !fs::exists(companion, ec)) {
+        return {};
     }
-    return in_other_case(save_path, p, save.filename().native().size());
+    const auto name = path.filename().native();
+    const fs::path dir = path.parent_path();
+    std::vector<fs::path> found;
+    for (fs::directory_iterator it(dir.empty() ? fs::path{"."} : dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::path file = dir / it->path().filename();
+        std::error_code one;
+        if (same_but_case(file.filename().native(), name) && it->is_regular_file(one) &&
+            sidecar_path(file) == companion) {
+            found.push_back(file);
+        }
+    }
+    std::ranges::sort(found);
+    const auto right = std::ranges::find_if(found, [&](const fs::path& file) { return fits(companion, file); });
+    return right != found.end() ? *right : found.empty() ? fs::path{} : found.front();
 }
 
 Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::filesystem::path& path) {

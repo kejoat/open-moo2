@@ -32,6 +32,8 @@ public:
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
     // A system he is asked to give (#2068): the map of the stars and its lines stand under the answers, which move up.
     void show_system(AudienceSystem system);
+    [[nodiscard]] const std::optional<AudienceSystem>& system() const noexcept { return state_.system; }
+    [[nodiscard]] const sim::AudienceView& view() const noexcept { return view_; }
     // Something of the program that lives as long as this screen (who sits at the computer, #596).
     void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
     Transition handle(const InputEvent& event) override;

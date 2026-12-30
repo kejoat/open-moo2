@@ -444,6 +444,62 @@ TEST_CASE("hotseat: a better offer is asked for only where there can be one (#20
     CHECK_FALSE(headings[3].empty());
 }
 
+// Seen in the original (2026-12-30) with the same save: the first human demands a system of the second one.
+TEST_CASE("hotseat: who is asked for a system sees it on the map (#2068, needs MOO2_LBX_DIR)", "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string talk = content::environment_variable("OPENMOO2_HOTSEAT_TALK_SAVE");
+    if (dir.empty() || talk.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_TALK_SAVE is not set");
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
+    constexpr std::size_t kStar = 13, kPromised = 0x68;
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool of_system : {true, false}) {
+            CAPTURE(static_cast<int>(mode), of_system);
+            app::Options options;
+            options.data_dir = dir;
+            options.load = talk;
+            app::Session session;
+            session.rules = shared_rules;
+            session.game_mode = mode;
+            session.program_mode = mode;
+            auto first = app::open_galaxy_map(options, session);
+            INFO((first ? std::string{} : first.error()));
+            REQUIRE(first.has_value());
+            ui::ScreenStack stack;
+            stack.push(std::move(*first));
+            for (const char* step :
+                 {"click:250,222", "click:421,447", "click:378,432", "click:60,90", "tick:400", "click:60,187"}) {
+                run_step(stack, step);
+            }
+            run_step(stack, of_system ? "click:60,292" : "click:60,208");
+            std::size_t of_asker = 0;
+            if (of_system) {
+                const auto* map = dynamic_cast<const ui::AudienceScreen*>(stack.top());
+                REQUIRE(map != nullptr);
+                REQUIRE(map->state().map_pick);
+                of_asker = session.save->star_count;
+                run_step(stack, "click:78,242");
+            }
+            const auto* asked = dynamic_cast<const ui::HumanAnswerScreen*>(stack.top());
+            REQUIRE(asked != nullptr);
+            REQUIRE(asked->answers().entries.size() == 2);
+            REQUIRE(asked->system().has_value() == of_system);
+            if (of_system) {
+                CHECK(asked->system()->name.find(session.save->stars[kStar].name) != std::string::npos);
+                CHECK(asked->system()->colonists.find('5') != std::string::npos);
+                CHECK(asked->system()->planets.size() == 1);
+                CHECK(asked->view().star_dots.size() == of_asker);
+                CHECK(asked->lit_line() == 0);
+                run_step(stack, "click:40,129");  // yes: the star is promised to the one who asked
+                CHECK(session.save->stars[kStar].raw[kPromised] == 0);
+            }
+        }
+    }
+}
+
 TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of the others (needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
