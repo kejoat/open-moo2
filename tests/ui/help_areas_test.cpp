@@ -223,6 +223,49 @@ TEST_CASE("help areas: the player's help archive has every record (needs MOO2_LB
     }
 }
 
+TEST_CASE(
+    "help areas: the Remake's boxes of the new game buttons have no picture and a title of one line, Classic's stay "
+    "(#2456, needs MOO2_LBX_DIR)",
+    "[ui][help][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    REQUIRE(files.error() == "");
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts.has_value());
+    render::TextStyle face;
+    face.font = 4;  // of the titles
+    int buttons = 0;
+    for (std::size_t record = 0; record < ui::help_record_count(assets); ++record) {
+        INFO("record " << record);
+        const auto classic = ui::load_help_window(assets, record);
+        const auto remake = ui::load_help_window(assets, record, false, true);
+        REQUIRE(classic.has_value());
+        REQUIRE(remake.has_value());
+        REQUIRE((*classic)->pages.size() == (*remake)->pages.size());
+        for (std::size_t k = 0; k < (*classic)->pages.size(); ++k) {
+            const ui::HelpPage& before = (*classic)->pages[k];
+            const ui::HelpPage& after = (*remake)->pages[k];
+            CHECK(after.title == before.title);
+            CHECK(after.text == before.text);
+            if (!before.new_game_button) {
+                CHECK(after.picture == before.picture);  // every other picture stays
+                continue;
+            }
+            ++buttons;
+            CHECK(before.picture != nullptr);
+            CHECK(after.picture == nullptr);
+            CHECK(render::text_width(**fonts, face, after.title) <= 339);  // the whole width of the box
+            CHECK(ui::HelpWindow(*remake, ui::HelpLook::plain).box().h <=
+                  ui::HelpWindow(*classic, ui::HelpLook::plain).box().h);
+        }
+    }
+    CHECK(buttons == 5);  // three switches, Accept and Cancel
+}
+
 TEST_CASE("help areas: the replacement boxes of the ship design explain themselves and how to leave them (#246, #258)",
           "[ui][help]") {
     ui::DesignPartBox part{.computer = true, .options = std::vector<sim::DesignPartOption>(2)};

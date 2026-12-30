@@ -42,6 +42,8 @@ The notice box of `TEXTBOX.LBX` ([`build-screen.md`](build-screen.md) "The notic
 - **Picture:** a record may name a picture (archive +80, entry +94, frame +96). Only its visible part counts: its right edge stands at x 354,
   its top at the title's row, the title wraps 6 pixels before it, and the row is as high as the higher of the two. It is drawn in
   the screen's palette, not remapped.
+  **Remake only (#2456):** the five boxes of the new game screen whose picture is the switch or button just clicked (`NEWGAME.LBX` entries 23 to 27)
+  stand without it, so the title has all 339 pixels and one line. Classic shows the picture as the original does.
 - **Place:** x 130, centred in the 480 rows. On the galaxy map (screen number 0) x 84 and centred in 400 rows from y 21, at least y 5.
 - **Colours:** the ramp at 0xA0 + 3 x group of the box's palette, looked up in the screen's palette; group 2 = colony screen, colonies
   list, build queue, landing; 3 = information; 1 = main menu; 0 = the rest.

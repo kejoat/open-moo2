@@ -51,6 +51,12 @@ std::string text_at(std::span<const std::uint8_t> bytes, std::size_t at, std::si
     return out;
 }
 
+// The switches (23 to 25) and the two buttons (26, 27) of the new game screen, which its help records show again. Told
+// by the picture and not by the record, because the records have other numbers in some copies.
+bool is_new_game_button(std::string_view archive, std::size_t entry) {
+    return archive == "NEWGAME.LBX" && entry >= 23 && entry <= 27;
+}
+
 // The box of the picture's pixels that are not clear.
 render::Rect shown_part(const render::Sprite& sprite) {
     const PixelImage image = to_pixels(sprite);
@@ -86,6 +92,7 @@ void load_picture(Assets& assets, std::span<const std::uint8_t> record, HelpPage
     if (auto sprite = assets.sprite(archive, entry, record[kFrameAt])) {
         page.picture = *sprite;
         page.shown = shown_part(**sprite);
+        page.new_game_button = is_new_game_button(archive, entry);
     } else {
         OPENMOO2_LOG_WARN("ui", "help box without its picture: {}", sprite.error());
     }
@@ -253,7 +260,8 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
 
 // Loads the pages with the box pictures and fonts.
 Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Assets& assets, std::size_t record,
-                                                                             bool wrap_table_lines) {
+                                                                             bool wrap_table_lines,
+                                                                             bool drop_new_game_buttons) {
     auto art = std::make_shared<HelpWindowArt>();
     art->wrap_table_lines = wrap_table_lines;
     auto pages = load_help_pages(assets, record);
@@ -266,6 +274,12 @@ Expected<std::shared_ptr<const HelpWindowArt>, std::string> load_help_window(Ass
         }
     }
     art->pages = std::move(*pages);
+    for (HelpPage& page : art->pages) {
+        if (drop_new_game_buttons && page.new_game_button) {
+            page.picture.reset();
+            page.shown = {};
+        }
+    }
     art->box = std::move(*box);
     art->fonts = std::move(*fonts);
     return std::shared_ptr<const HelpWindowArt>{std::move(art)};
@@ -351,8 +365,9 @@ void HelpWindow::draw(Surface& surface) {
 }
 
 // See the header.
-std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool wrap_table_lines) {
-    auto art = load_help_window(assets, record, wrap_table_lines);
+std::unique_ptr<Screen> open_help_window(Assets& assets, std::size_t record, HelpLook look, bool wrap_table_lines,
+                                         bool drop_new_game_buttons) {
+    auto art = load_help_window(assets, record, wrap_table_lines, drop_new_game_buttons);
     if (!art) {
         OPENMOO2_LOG_WARN("ui", "no help box: {}", art.error());
         return nullptr;
