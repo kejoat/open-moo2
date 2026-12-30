@@ -136,7 +136,7 @@ TEST_CASE("campaign file: its script is asked for, also by its name on the comma
     auto files = test::small_files(
         test::with(test::small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
     files.files.insert(files.files.begin() + 1,
-                       {std::string{campaign::kScriptFile}, "on('turn', function(t) return end)\n"});
+                       {std::string{campaign::kScriptFile}, "on('turn_end', function(event) end)\n"});
     REQUIRE(campaign::open_package(files).has_value());
     const fs::path root = test::unique_root("campaign-file-script");
     (void)pack(root / "s.omcampaign", files);
