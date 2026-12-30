@@ -4,6 +4,7 @@
 #include "openmoo2/campaign/bag.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <format>
 #include <functional>
@@ -14,6 +15,8 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/research.hpp"
 
 namespace openmoo2::campaign {
 namespace {
@@ -24,12 +27,19 @@ using sim::CampaignOrderKind;
 // Offsets in the records (docs/re/formats/save.md).
 constexpr int kTreasury = 0x32, kFieldState = 0xC4, kTechState = 0x117, kFieldLevels = 0x1D1, kKnown = 3, kFinished = 3,
               kOpen = 2;
-constexpr int kLeaderExperience = 0x24, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
+constexpr int kLeaderExperience = 0x24, kLeaderGeneral = 0x26, kLeaderSpecial = 0x2A, kLeaderStatus = 0x39,
+              kLeaderEmployer = 0x3A;
+constexpr int kGetsAll = 0x8B5, kOnOffer = 1;  // of an empire: every technology of a field is his; of a technology
 constexpr int kLastServing = 3, kDead = 0xFE;  // states of a leader
 
 constexpr int kHighestExperience = 30'000;  // the original's limit
 constexpr int kMostLevels = 255;            // one byte
+constexpr std::int64_t kHighestSkills = std::numeric_limits<std::uint32_t>::max();
 constexpr std::int64_t kNoLimit = std::numeric_limits<std::int64_t>::max();
+
+bool draws_skills(int leader) {
+    return std::ranges::find(sim::kLeadersWithDrawnSkills, leader) != sim::kLeadersWithDrawnSkills.end();
+}
 
 bool knows(const sim::TurnState& game, int empire, int technology) {
     return game.players.u8(empire, kTechState + technology) == kKnown;
@@ -114,7 +124,15 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
                            !sim::technology_locked(game.players, who, t);
                 });
             // Those that give everything are finished as soon as their technologies come, whatever the author says.
-            const bool wanted = something && std::ranges::binary_search(bag.fields, field) &&
+            // Whoever gets all of a field has it finished only when all of it comes: this map may have a technology the
+            // one before left out of the game, and with the field finished nobody could research it any more.
+            const bool gets_all = game.players.u8(who, kGetsAll) != 0 || sim::field_gives_all(field);
+            const bool whole =
+                !gets_all || std::ranges::all_of(rules.field_apps[static_cast<std::size_t>(field)], [&](int t) {
+                    return t <= 0 || game.players.u8(who, kTechState + t) != kOnOffer ||
+                           std::ranges::binary_search(bag.technologies, t);
+                });
+            const bool wanted = something && whole && std::ranges::binary_search(bag.fields, field) &&
                                 rules.cost_of(field) <= limit && (progress || sim::field_gives_all(field));
             if (state(field) != kFinished && (!wanted || !finish(field, 0))) {
                 break;
@@ -144,8 +162,9 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
                 sim::MissionState& state, const Bag& bag, const Bring& bring, Level level, sim::MissionStep& step) {
     Bag along;
     const int who = mission.human;
-    const auto order = [&](CampaignOrderKind kind, int number, std::int64_t amount) {
-        const CampaignOrder given{.kind = kind, .who = who, .number = number, .amount = amount};
+    const auto order = [&](CampaignOrderKind kind, int number, std::int64_t amount,
+                           std::array<std::uint32_t, 2> skills = {}) {
+        const CampaignOrder given{.kind = kind, .who = who, .number = number, .amount = amount, .skills = skills};
         const std::string why = sim::carry_out_order(game, mission, state, given, step, &rules);
         if (!why.empty()) {
             OPENMOO2_LOG_WARN("campaign", "does not come along: {}: {}", sim::campaign_order_text(given), why);
@@ -168,7 +187,9 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
             // What has no cost is above every limit. The endless levels at the end of a branch are no technologies.
             const std::int64_t cost = technology_cost(rules.research, t).value_or(kNoLimit);
             const bool level_only = rules.research.app_field[static_cast<std::size_t>(t)] >= sim::kFirstRepeatField;
-            if (cost <= limit && !level_only && !sim::technology_locked(game.players, who, t)) {
+            // What the settings of this map leave out of the game waits in the bag, as what is locked.
+            if (cost <= limit && !level_only && !sim::technology_locked(game.players, who, t) &&
+                !sim::left_out_of_game(game.options, rules.research, t)) {
                 wanted.emplace_back(cost, t);
             }
         }
@@ -204,7 +225,7 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         const std::int64_t most = bring.leaders->choose ? bring.leaders->choose->at(level) : kNoLimit;
         for (const BagLeader& l : wanted) {
             if (static_cast<std::int64_t>(along.leaders.size()) < most &&
-                order(CampaignOrderKind::bring_leader, l.number, l.experience)) {
+                order(CampaignOrderKind::bring_leader, l.number, l.experience, l.skills)) {
                 along.leaders.push_back(l);
             }
         }
@@ -215,6 +236,15 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
                       along.money, along.technologies.size(), along.fields.size(), along.leaders.size(), bag.money,
                       bag.technologies.size(), bag.fields.size(), bag.leaders.size());
     return along;
+}
+
+void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along) {
+    const auto waits = [&along](const BagLeader& l) {
+        return std::ranges::find(along.leaders, l.number, &BagLeader::number) == along.leaders.end();
+    };
+    if (empire >= 0 && empire < game.num_players && std::ranges::any_of(bag.leaders, waits)) {
+        sim::watch_service(game.players, empire);
+    }
 }
 
 Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire) {
@@ -251,12 +281,22 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
     for (int l = 0; l < game.leaders.count(); ++l) {
         const int status = game.leaders.u8(l, kLeaderStatus);
         const bool serves = status <= kLastServing && game.leaders.i8(l, kLeaderEmployer) == empire;
+        if (sim::was_let_go(game.players, l)) {  // also one who had stayed behind and was hired anew
+            drop(l);
+        }
+        const auto stayed = std::ranges::find(out.leaders, l, &BagLeader::number);
+        const int before = stayed == out.leaders.end() ? 0 : stayed->experience;
         if (serves || status == kDead) {
             drop(l);
         }
         if (serves) {
-            const int experience = std::clamp<int>(game.leaders.i16(l, kLeaderExperience), 0, kHighestExperience);
-            out.leaders.push_back({.number = l, .experience = experience});
+            BagLeader now{.number = l,
+                          .experience = std::clamp<int>(game.leaders.i16(l, kLeaderExperience), before,
+                                                        std::max(before, kHighestExperience))};
+            if (draws_skills(l)) {
+                now.skills = {game.leaders.u32(l, kLeaderGeneral), game.leaders.u32(l, kLeaderSpecial)};
+            }
+            out.leaders.push_back(now);
         }
     }
     std::ranges::sort(out.leaders, {}, &BagLeader::number);
@@ -286,6 +326,9 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
     }
     for (const BagLeader& l : bag.leaders) {
         out.push_back(std::format("{} leader {} {}", word, l.number, l.experience));
+        if (l.skills != std::array<std::uint32_t, 2>{}) {
+            out.back() += std::format(" {} {}", l.skills[0], l.skills[1]);
+        }
     }
     return out;
 }
@@ -318,11 +361,20 @@ bool read_bag_line(std::string_view line, Bag& bag) {
     }
     const std::int64_t low = bag.leaders.empty() ? 0 : std::int64_t{bag.leaders.back().number} + 1;
     std::int64_t number = 0, experience = 0;
-    if (!read_number(cut(line, ' '), low, sim::kLeaderSlotCount - 1, number) ||
-        !read_number(line, 0, kHighestExperience, experience)) {
+    std::array<std::int64_t, 2> skills{};
+    if (!read_number(cut(line, ' '), low, sim::kLeaderSlotCount - 1, number)) {
         return false;
     }
-    bag.leaders.push_back({.number = static_cast<int>(number), .experience = static_cast<int>(experience)});
+    // The skills only of the two who have others in every new game, and then not none at all.
+    const bool with_skills = draws_skills(static_cast<int>(number)) && line.find(' ') != std::string_view::npos;
+    if (!read_number(with_skills ? cut(line, ' ') : line, 0, kHighestExperience, experience) ||
+        (with_skills && (!read_number(cut(line, ' '), 0, kHighestSkills, skills[0]) ||
+                         !read_number(line, 0, kHighestSkills, skills[1]) || skills[0] + skills[1] == 0))) {
+        return false;
+    }
+    bag.leaders.push_back({.number = static_cast<int>(number),
+                           .experience = static_cast<int>(experience),
+                           .skills = {static_cast<std::uint32_t>(skills[0]), static_cast<std::uint32_t>(skills[1])}});
     return true;
 }
 
