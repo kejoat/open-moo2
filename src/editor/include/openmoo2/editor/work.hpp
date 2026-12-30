@@ -214,6 +214,7 @@ private:
     std::string map_{};  // the station plan_ is about
     bool has_map_ = false;
     bool naming_ = false;                             // the name of a star is being typed on that map
+    bool words_typed_ = false;                        // the words before or after that map were typed
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left

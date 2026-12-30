@@ -355,3 +355,42 @@ TEST_CASE("check list: more than fifty mistakes say how many are left", "[editor
     CHECK(told == campaign::kMaxProblems);
     CHECK(work->untold() == kWrong - campaign::kMaxProblems);
 }
+
+// ---- what the review of #2491 found ---------------------------------------------------------------------------------
+
+TEST_CASE("check list review: looking at a campaign changes nothing in it", "[editor][showme][review]") {
+    const auto base = new_work();
+    const Path briefing =
+        node_at(*base, "map", {std::string{"briefing"}, std::string{"pages"}, std::size_t{0}, std::string{"text"}});
+    const std::string name = key_at(*base, briefing);
+    const JsonValue words = *base->document().find(text_at(name));
+    for (const bool misspelt : {false, true}) {  // the text is not there, or it stands under a wrong name
+        INFO("misspelt " << misspelt);
+        std::vector<Command> damage{erase_value(text_at(name))};
+        if (misspelt) {
+            damage.push_back(set_value(text_at(name + "s"), words));
+        }
+        const auto work = by_hand(*base, std::move(damage));
+        const auto files = work->document().files().files;
+        REQUIRE(stops(*work));
+        const std::size_t points = work->points().size();
+        REQUIRE(work->show_map("map"));
+        work->finish_typing();  // as every page does when it is left
+        CHECK(work->document().files().files == files);
+        CHECK(work->undo_name().empty());
+        CHECK(work->points().size() == points);
+        CHECK(work->lamp() == Work::Lamp::saved);
+    }
+    // What was typed here and left empty is filled all the same, and what was undone can be done again.
+    const auto work = new_work();
+    REQUIRE(work->type(Work::Text::begin, "t", "").empty());
+    work->finish_typing();
+    CHECK_FALSE(work->plan().begin.empty());
+    REQUIRE(work->type(Work::Text::begin, "t", "Mine").empty());
+    work->finish_typing();
+    REQUIRE(work->undo());
+    const std::string redo = work->redo_name();
+    REQUIRE_FALSE(redo.empty());
+    work->finish_typing();
+    CHECK(work->redo_name() == redo);
+}

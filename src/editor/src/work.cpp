@@ -449,6 +449,7 @@ std::string Work::type(Text text, std::string step, const std::string& words, st
         return done.error();
     }
     naming_ = text == Text::place;
+    words_typed_ = words_typed_ || text == Text::begin || text == Text::end;
     own_words_ = {};
     renew();
     changed();
@@ -479,7 +480,10 @@ void Work::finish_typing() {
         }
     }
     document_.finish_typing();
-    if (!has_map_ || (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
+    // Only what was typed here is filled: whoever looks at a campaign must not change it. A text that is missing or
+    // stands under another name in a file by hand is told instead (chart_check.hpp).
+    if (!std::exchange(words_typed_, false) || !has_map_ ||
+        (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
         return;
     }
     const bool german = plan_.language == "de";
@@ -885,6 +889,7 @@ bool Work::undo() {
     leave_rules(false);
     same_field_ = {};
     own_words_ = {};
+    words_typed_ = false;
     if (!document_.undo()) {
         return false;
     }
@@ -897,6 +902,7 @@ bool Work::redo() {
     leave_rules(false);
     same_field_ = {};
     own_words_ = {};
+    words_typed_ = false;
     if (!document_.redo()) {
         return false;
     }
