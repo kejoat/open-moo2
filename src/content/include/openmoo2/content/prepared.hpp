@@ -26,8 +26,9 @@ struct PrepareOptions {
     std::filesystem::path scratch_dir{};  // base folder for the extraction; default_scratch_dir() if empty
     // Only extract files whose upper-case name satisfies this (all LBX files if empty); folders are never filtered.
     std::function<bool(std::string_view)> keep{};
-    ProgressFn progress{};                          // stage "extract"
-    FileFn on_file{};                               // the file being extracted (may throw ImportError("cancelled"))
+    ProgressFn progress{};  // stage "extract"
+    // The file being extracted or the folder being searched (may throw ImportError("cancelled")).
+    FileFn on_file{};
     std::uint64_t most_bytes = kMostUnpackedBytes;  // more than this is refused before anything is written
 };
 
