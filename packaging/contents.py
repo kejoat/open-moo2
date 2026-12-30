@@ -19,8 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = "share/doc/OpenMOO2"
-# Built with the libraries, but no part of the programs
-TOOLS = re.compile(r"catch2|vcpkg-.*")
+# Built with the libraries, but no part of the programs (xcb-util-m4: help for building others, its licence text is empty)
+TOOLS = re.compile(r"catch2|vcpkg-.*|xcb-util-m4")
 # What a port leaves that only points to a library of the system: such a one brings nothing and needs no licence text.
 POINTERS = re.compile(r".*\.(cmake|pc|json)|usage|vcpkg_abi_info\.txt")
 
