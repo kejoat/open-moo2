@@ -26,7 +26,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 4;
+inline constexpr std::uint16_t kNetForm = 5;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
@@ -116,10 +116,14 @@ struct TurnWord {
     std::vector<std::uint8_t> missing{};     // the empires whose people have not ended their turn
     std::optional<std::uint8_t> playing{};   // the empire whose person sits at the game now
     std::optional<std::uint8_t> asked{};     // the empire whose person the turn waits for, wherever they sit
+    std::vector<std::uint8_t> gone{};        // the empires whose person sits elsewhere and has no line now
     std::vector<std::uint8_t> stand_in{};    // the empires that are played at the host for somebody who is gone (S186)
     std::optional<std::uint32_t> seconds{};  // that are left; nothing = there is no limit (S97, step 7)
     friend bool operator==(const TurnWord&, const TurnWord&) = default;
 };
+// Who sits down next: the first in the row who has not ended the turn and is not gone, and the first of all when
+// everybody is gone. Nothing while somebody sits at the game or the turn runs.
+[[nodiscard]] std::optional<std::uint8_t> next_in_row(const TurnWord& turn);
 [[nodiscard]] NetBytes write_turn(const TurnWord& turn);
 [[nodiscard]] NetRead<TurnWord> read_turn(std::span<const std::uint8_t> bytes);
 

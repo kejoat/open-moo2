@@ -10,7 +10,7 @@ from pathlib import Path
 
 HELLO, LIST, SEAT, REQUEST, OWN_LINES, ANSWER, QUESTION, REPLY, TURN = range(1, 10)
 HASH = "a" * 64
-FORM = 4  # kNetForm: the form of the messages below
+FORM = 5  # kNetForm: the form of the messages below
 
 
 def u8(n):
@@ -132,7 +132,7 @@ def messages():
         "answer-change": (ANSWER, answer(4, game=copy(b"\7" * 200 + b"new" + b"\7" * 297, b"\7" * 500))),
         "reply": (REPLY, u32(1) + u32(-1) + u32(249)),
         "turn": (TURN, u32(7) + u32(35010) + u8(1) + many([u8(1), u8(2)]) + maybe(u8(1)) + maybe(u8(2))
-                 + many([u8(3)]) + maybe(u32(90))),
+                 + many([u8(2)]) + many([u8(3)]) + maybe(u32(90))),
         "huge-list": (LIST, u32(0xFFFFFFFF)), "huge-copy": (ANSWER, answer(1, game=u8(1) + u32(4 << 20) + bytes(17))),
     }
     for name, (kind, fields) in questions.items():
