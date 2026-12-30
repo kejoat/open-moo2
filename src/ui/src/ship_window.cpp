@@ -41,6 +41,13 @@ constexpr render::Rect kCentredNameWindow{kNameWindow.x - kToMiddle, kNameWindow
 // Its field: as far left of the window as the original's, to the window's right edge.
 constexpr render::Rect kCentredNameField{kShipNameField.x - kToMiddle, kShipNameField.y,
                                          kX + kCentredRight + 1 - (kShipNameField.x - kToMiddle), kShipNameField.h};
+// The two dark fields for pictures, from the box: the ship's, and the officer's or emblem's. The Remake's right one
+// mirrors the left one, so that all four gaps beside the three fields of that row are equal (#2593).
+constexpr std::int32_t kBoxWidth = 326;
+constexpr std::int32_t kPictureTop = 26, kPictureBottom = 105;
+constexpr std::int32_t kShipLeft = 10, kShipRight = 95;
+constexpr std::int32_t kSignLeft = 236, kSignRight = 308;
+constexpr std::int32_t kEvenSignLeft = kBoxWidth - 1 - kShipRight, kEvenSignRight = kBoxWidth - 1 - kShipLeft;
 constexpr std::size_t kTypedMax = 14;  // one character less than the ship record holds
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
@@ -219,6 +226,21 @@ render::Sprite ship_picture(const render::Sprite& ship, int shield, const std::a
         }
     }
     return out;
+}
+
+// Where a picture starts, from the box, whose seen columns stand in the middle of the Remake's right field (#2593).
+std::int32_t even_sign_start(const render::Sprite& picture) {
+    std::int32_t first = 0;
+    std::int32_t last = picture.size.w - 1;
+    if (picture.coding == render::Sprite::Coding::rle && !picture.runs.empty()) {
+        first = picture.size.w;
+        last = 0;
+        for (const render::SpriteRun& run : picture.runs) {
+            first = std::min(first, run.column);
+            last = std::max(last, run.column + static_cast<std::int32_t>(run.count) - 1);
+        }
+    }
+    return kEvenSignLeft + (kEvenSignRight + 1 - kEvenSignLeft - (last + 1 - first)) / 2 - first;
 }
 
 // A picture in the 32 greys every battle palette starts with, by the brightness of its colours on the screen.
@@ -594,12 +616,13 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
 
     // Striped background, then the windows for the two pictures.
     for (std::int32_t y = 0; y <= 387; ++y) {  // two rows of colour, one black
-        surface.pixels().fill_rect({kX, kY + y, 326, 1},
+        surface.pixels().fill_rect({kX, kY + y, kBoxWidth, 1},
                                    y % 3 == 2 ? std::uint8_t{0} : colours.ramp[view.battle ? 1 : 2]);
     }
-    c.window(10, 26, 95, 105);
+    c.window(kShipLeft, kPictureTop, kShipRight, kPictureBottom);
     if (!view.layout.special(owner)) {
-        c.window(236, 26, 308, 105);
+        c.window(centred_name ? kEvenSignLeft : kSignLeft, kPictureTop, centred_name ? kEvenSignRight : kSignRight,
+                 kPictureBottom);
     }
     // The ship: as drawn in battle, or with the outlines of its shield.
     constexpr render::Point kShipAt{kX + 10, kY + 24};
@@ -610,12 +633,16 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     }
     // Officer (grey in battle) or the empire's icon.
     if (art.portrait) {
+        // The original's column, or (Remake) the one that puts the picture into the middle of its field.
+        const auto column = [&](std::int32_t original) {
+            return kX + (centred_name ? even_sign_start(*art.portrait) : original);
+        };
         if (view.officer_portrait < 0) {
-            surface.draw(remapped_sprite(*art.portrait, remap), {kX + 246, kY + 39});
+            surface.draw(remapped_sprite(*art.portrait, remap), {column(246), kY + 39});
         } else if (view.battle) {
-            surface.draw(grey_picture(*art.portrait, surface.palette()), {kX + 235, kY + 25});
+            surface.draw(grey_picture(*art.portrait, surface.palette()), {column(235), kY + 25});
         } else {
-            surface.draw(*art.portrait, {kX + 236, kY + 22});
+            surface.draw(*art.portrait, {column(236), kY + 22});
         }
     }
     draw_bonuses(c, art, r, view.layout, centred_name);
