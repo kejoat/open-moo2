@@ -232,6 +232,7 @@ private:
     bool mine_ = false;
     std::vector<std::size_t> row_of_{};  // of every entry
     std::size_t focus_ = 0;
+    bool untouched_ = true;  // no entry of the list has been the open page since it was made
     BookPart part_ = BookPart::list;
     std::size_t part_at_ = 0;  // the lit link, chapter or button
     // What the pointer lights: nothing while the keys are used, and nothing while a button, a bar or a marked text
