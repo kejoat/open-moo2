@@ -10,6 +10,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
+#include <format>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -69,19 +70,33 @@ struct Program {
     }
 };
 
+// Made-up data with pictures for the program's boxes, so they open as in the main loop. A program lists the files of
+// its data once, when it starts: they have to lie there by then.
+fs::path data_with_boxes(const std::string& name) {
+    fs::path dir = data_with_stories(name);
+    const auto part = test::square_picture(1, 3);
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    test::write_galaxy_file(dir / "TEXTBOX.LBX",
+                            test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
+    return dir;
+}
+
 // The programs of a game of two people, those of `elsewhere` at computers of their own.
 class Programs {
 public:
-    Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere, bad_line::Weather weather)
-        : Programs(folder, elsewhere, std::make_shared<bad_line::Connector>(now, weather, 11), nullptr) {}
+    // `boxes`: the data have the pictures of the program's boxes.
+    Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere, bad_line::Weather weather,
+             bool boxes = false)
+        : Programs(boxes ? data_with_boxes(folder) : data_with_stories(folder), elsewhere,
+                   std::make_shared<bad_line::Connector>(now, weather, 11), nullptr) {}
     // Over the line of the library, with the clock of the computer. `calls`: what the guests call with.
-    Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere,
-             std::shared_ptr<net::Connector> listens, std::shared_ptr<net::Connector> calls)
+    Programs(const fs::path& data, const std::set<std::uint16_t>& elsewhere, std::shared_ptr<net::Connector> listens,
+             std::shared_ptr<net::Connector> calls)
         : real(calls != nullptr),
           line(std::move(listens)),
           guest_line(calls ? std::move(calls) : line),
           connector(std::dynamic_pointer_cast<bad_line::Connector>(line)),
-          t(data_with_stories(folder), 2, elsewhere, {},
+          t(data, 2, elsewhere, {},
             [this](TwoTables& tables, std::uint16_t e, app::Session& session, const app::AskPerson&) {
                 begin(tables, e, session);
             }) {
@@ -181,7 +196,11 @@ void until(Programs& p, const char* what, const There& there) {
     for (; n < 60'000 && !there(); ++n) {
         p.round();
     }
-    INFO("waited for: " << what << ", the host shows " << p.host.shown() << ", notice: " << p.t.host->data_notice);
+    std::string seen = "the host shows " + p.host.shown() + ", notice: " + p.t.host->data_notice;
+    for (auto& [e, guest] : p.guests) {
+        seen += std::format("; guest {} shows {}, notice: {}", e, guest.shown(), guest.session->data_notice);
+    }
+    INFO("waited for: " << what << "; " << seen);
     REQUIRE(there());
 }
 
@@ -274,7 +293,7 @@ TEST_CASE("network program: the same over the line of the library, also a bad on
         }
     }
     REQUIRE(listens);
-    Programs p(bad ? "openmoo2-net-library-bad" : "openmoo2-net-library", {0, 1}, listens,
+    Programs p(data_with_stories(bad ? "openmoo2-net-library-bad" : "openmoo2-net-library"), {0, 1}, listens,
                std::make_shared<net::LibraryConnector>());
     play(p, bad ? 3 : 5, false);
     CHECK(p.joined(0).guest().here());
@@ -765,6 +784,11 @@ namespace {
 
 constexpr render::Point kTurnButton{576, 455}, kSomewhere{320, 300};
 
+// A box over the map: whoever plays reads it before he does anything else.
+bool box_open(Program& program) {
+    return program.shown() == "notice-box" || program.shown() == "titled-box";
+}
+
 void click_at(ui::ScreenStack& screens, render::Point at) {
     ui::InputEvent e;
     e.pos = at;
@@ -780,12 +804,7 @@ void click_at(ui::ScreenStack& screens, render::Point at) {
 // Nobody meets anybody and both people research for long, so TURN asks nothing. The empire of `falls` has lost
 // everything: the first turn ends it. Nothing here sets the mode of the game, only the program does.
 struct LastPerson {
-    LastPerson(const std::string& folder, std::uint16_t falls) : p(folder, {1}, {.least = 1, .most = 10}) {
-        // Pictures for the program's boxes: they open here as in the main loop.
-        const auto part = test::square_picture(1, 3);
-        const auto spot = test::RleFrame(0).run(0, {3}).done();
-        test::write_galaxy_file(p.t.data / "TEXTBOX.LBX",
-                                test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
+    LastPerson(const std::string& folder, std::uint16_t falls) : p(folder, {1}, {.least = 1, .most = 10}, true) {
         for (app::Session* s : {p.t.one.get(), p.t.host.get()}) {
             auto game = std::make_shared<save::SaveFile>(far_apart());
             for (save::Colony& c : game->colonies) {
@@ -819,25 +838,26 @@ struct LastPerson {
     void host_sits_down() {
         int n = 0;
         until(p, "the host's map", [&] {
-            if ((p.host.shown() == "hand-over" || p.host.shown() == "notice-box") && ++n % 60 == 0) {
+            if ((p.host.shown() == "hand-over" || box_open(p.host)) && ++n % 60 == 0) {
                 click_at(*p.host.screens, kSomewhere);
             }
             return p.host.shown() == "galaxy-map" && !p.host.screens->fading();
         });
     }
-    // TURN until the map is gone or the turn is over: a window that cannot be shown takes a click of its own.
+    // TURN until the map is gone or the turn is over. A box over the map is read first, and a window that cannot be
+    // shown takes a click of its own.
     void presses_turn(Program& program) {
         before = date(host());
         news_seen = 0;
-        const auto plays = [&] { return program.shown() == "galaxy-map" || program.shown() == "notice-box"; };
+        const auto plays = [&] { return program.shown() == "galaxy-map" || box_open(program); };
         for (int n = 0; n < 6000 && plays() && date(host()) == before; ++n) {
-            if (n % 60 == 0) {  // a box is read first
+            if (n % 60 == 0) {
                 click_at(*program.screens, program.shown() == "galaxy-map" ? kTurnButton : kSomewhere);
             }
             p.round();
             news_seen = std::max(news_seen, host().pending_news.size());
         }
-        INFO("notice: " << program.session->data_notice);
+        INFO("he sees " << program.shown() << ", notice: " << program.session->data_notice);
         REQUIRE((!plays() || date(host()) != before));
     }
     void host_plays() {
@@ -847,7 +867,7 @@ struct LastPerson {
     void guest_sits_down() {
         int n = 0;
         until(p, "the guest's map", [&] {
-            if (p.of(1).shown() == "notice-box" && ++n % 60 == 0) {
+            if (box_open(p.of(1)) && ++n % 60 == 0) {
                 click_at(*p.of(1).screens, kSomewhere);
             }
             return p.of(1).shown() == "galaxy-map" && !p.of(1).screens->fading();
@@ -1167,23 +1187,31 @@ TEST_CASE("network last person: a saved turn that does not go on shows the host 
     REQUIRE(save::write_remake_save_file(file, *save).has_value());
     g.host_loads(file);
     bool map_here = false, call_here = false;
-    int notices = 0;  // each is a try that has failed
-    std::string said_before;
+    const auto date = LastPerson::date(g.host());
+    int tries = 0, tries_alone = 0;  // the screen of the turn comes for each
+    std::string shown_before;
     for (int n = 0; n < 600; ++n) {
         g.p.round();
-        const std::string said = g.host().data_notice;
-        notices += !said.empty() && said_before.empty() ? 1 : 0;
-        said_before = said;
+        const std::string shown = g.p.host.shown();
+        tries += shown == "turn-battles" && shown_before != shown ? 1 : 0;
+        shown_before = shown;
         map_here = map_here || g.p.host.shown() == "galaxy-map";
         call_here = call_here || (g.p.host.shown() == "hand-over" && !called(g.p.host).empty());
-        if (n % 60 == 59) {
+        tries_alone = n < 400 ? tries : tries_alone;
+        if (n >= 400 && n % 60 == 59) {  // nobody is at the host, then somebody comes by
             click_at(*g.p.host.screens, kSomewhere);
         }
     }
     CHECK_FALSE(map_here);
     CHECK_FALSE(call_here);
-    // The turn did fail, and it was tried again, but not at every moment: 600 rounds are about ten seconds.
-    CHECK((broken || (notices >= 2 && notices <= 4)));
+    if (!broken) {
+        // The turn did fail, and it was tried again without a click, but not at every moment: 600 rounds are about ten
+        // seconds.
+        CHECK(LastPerson::date(g.host()) == date);
+        CHECK(tries_alone >= 2);
+        CHECK(tries <= 4);
+        CHECK_FALSE(app::console_notice(g.host()).empty());
+    }
     CHECK(g.host().far_people.contains(1));
 }
 
@@ -1277,10 +1305,10 @@ TEST_CASE("network program: a box comes when somebody sits at the host again (#2
     bool box = false;
     int n = 0;
     until(g.p, "the box", [&] {
-        if (g.p.host.shown() == "hand-over" && ++n % 60 == 0) {
-            click_at(*g.p.host.screens, kSomewhere);
+        box = box || g.p.host.shown() == "notice-box";
+        if ((g.p.host.shown() == "hand-over" || box_open(g.p.host)) && ++n % 60 == 0) {
+            click_at(*g.p.host.screens, kSomewhere);  // the news of the turn come in a box of their own
         }
-        box = g.p.host.shown() == "notice-box";
         return box;
     });
     CHECK(g.host().seats->notices.empty());
@@ -1327,7 +1355,7 @@ TEST_CASE("network last person: a turn that fails at once leaves no map of his a
         test::rename_when_free(data / name, away / name);
     }
     const auto before = LastPerson::date(g.host());
-    click_at(*g.p.host.screens, kTurnButton);
+    g.presses_turn(g.p.host);
     until(g.p, "his seat", [&] { return g.host().far_people.contains(1); });
     until(g.p, "the console", [&] { return g.p.host.shown() == "hand-over"; });
     CHECK(LastPerson::date(g.host()) == before);
