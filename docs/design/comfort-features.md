@@ -288,7 +288,7 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
 | Switch | Shows | Where it comes from |
 |---|---|---|
 | `map_tax_rate` | galaxy map, money box: "Tax 30%" (German data "Steuer 30%") in the dark strip above the coins, font 1. While the tax box is open the figure follows each click, as the income does. The tooltip of the box names it too | the empire's rate (`sim::MapValues::tax_rate`) |
-| `summary_settlers` | turn summary (the window after a turn and the page of the information screen): one row for every planet and turn of arrival, below the messages, the next arrival first: "3 colonists reach (planet) in 2 turns (3502.3)." A click opens the colony | the empire's list of colonists under way (`sim::settlers_under_way`); the date is that of the turn that begins with their arrival |
+| `summary_settlers` | turn summary (the window after a turn and the page of the information screen): one row for every planet and turn of arrival, below the messages, the next arrival first: "3 colonists reach (planet) in 2 turns (3502.3)." The row speaks the language of the game data, as the messages above it do (#2494). A click opens the colony | the empire's list of colonists under way (`sim::settlers_under_way`); the date is that of the turn that begins with their arrival |
 | `research_chance` | research box and the choice at the start of a turn: the chance in percent of every project, at the left edge of the dark field in its heading (Q59); the points stay at the right edge | the draw at the end of the turn at today's research (`sim::research_chances`) |
 
 - **The rows never open the summary by themselves.** The window opens for the same messages as before; without one, the page of

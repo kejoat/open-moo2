@@ -71,18 +71,9 @@ int scrapped_by_order(const Session& session, std::int64_t stardate, int empire)
 
 // ---- the page about the game ----
 
-// The language of the whole screen: that of the game data (InfoArt::german), whatever the program speaks (#2487).
-Language page_language(const Session& session) {
-    constexpr unsigned kGermanData = 1;
-    if (!session.assets) {
-        return session.language;
-    }
-    return session.assets->language() == kGermanData ? Language::german : Language::english;
-}
-
 // A text of the program in that language and the codes of the game's fonts.
 std::string words(const Session& session, std::string_view en, std::string_view de) {
-    return render::utf8_to_font_text(std::string{page_language(session) == Language::german ? de : en});
+    return render::utf8_to_font_text(std::string{list_language(session) == Language::german ? de : en});
 }
 
 // A word of the player's data, else ours.
@@ -112,7 +103,7 @@ std::string rules_words(const Session& session) {
     const auto registry = sim::rule_option_registry();
     const sim::RulePreset preset = sim::detect_preset(registry, sim::RuleMode::remake, on);
     if (preset != sim::RulePreset::custom) {
-        return render::utf8_to_font_text(std::string{ui::rules_preset_title(preset).in(page_language(session))});
+        return render::utf8_to_font_text(std::string{ui::rules_preset_title(preset).in(list_language(session))});
     }
     const std::vector<std::string> usual =
         sim::preset_options(registry, sim::RuleMode::remake, sim::RulePreset::recommended);

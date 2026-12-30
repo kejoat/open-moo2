@@ -84,8 +84,8 @@ ui::Transition next_invader_notice(Session& session);
 ui::Transition next_turn_summary(Session& session);
 
 // The rows about the viewer's colonists on their way (#702) that follow the messages of the turn summary, in its window
-// and on the information screen; none while the comfort `summary_settlers` is off (always in Classic). They never open
-// the window by themselves.
+// and on the information screen, in the language of those messages (#2494); none while the comfort `summary_settlers`
+// is off (always in Classic). They never open the window by themselves.
 [[nodiscard]] std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState& state);
 
 // The next pending report as a notice box over the map, or a stay when none is left (the caller arms the map's prompt

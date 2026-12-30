@@ -1380,7 +1380,8 @@
    "why": "screens against DOSBox captures",
    "tests": [
     "information screen: every page*",
-    "information screen: one language and a menu*"
+    "information screen: one language and a menu*",
+    "settlers' lines: both windows*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
@@ -1392,7 +1393,8 @@
    "why": "the same screen with the German data",
    "tests": [
     "information screen: every page*",
-    "information screen: one language and a menu*"
+    "information screen: one language and a menu*",
+    "settlers' lines: both windows*"
    ],
    "env": {
     "MOO2_LBX_DIR": "install:1.31-de",

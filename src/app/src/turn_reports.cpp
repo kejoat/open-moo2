@@ -743,7 +743,7 @@ ui::Transition next_invader_notice(Session& session) {
     return ui::Transition::push(std::move(*film));
 }
 
-// Colonists on their way, one row for every planet and turn of arrival.
+// Colonists on their way, one row for every planet and turn of arrival, in the language of the messages above them.
 std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState& state) {
     std::vector<ui::SummaryRow> out;
     if (!session.comforts.settlers || !session.assets) {
@@ -753,7 +753,7 @@ std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState&
     for (const sim::SettlerGroup& group : sim::settlers_under_way(state, session.viewer)) {
         out.push_back({.text = ui::settler_row(printed_planet_name(session, group.star, group.planet), group.count,
                                                group.turns, state.stardate + date_shift(session), separator,
-                                               group.colony >= 0, session.language),
+                                               group.colony >= 0, list_language(session)),
                        .colony = group.colony});
     }
     OPENMOO2_LOG_DEBUG("app", "settler_rows: {} rows about colonists under way", out.size());
