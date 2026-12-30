@@ -7,7 +7,9 @@
 #include <memory>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 
 using namespace openmoo2;
 using std::chrono::milliseconds;
@@ -214,4 +216,71 @@ TEST_CASE("pointer look: the people of the player, once a game has started (#242
     CHECK(app::played_race(session) == 12);
     session.viewer = 2;
     CHECK_FALSE(app::played_race(session));
+}
+
+// The one who ended the turn last stays the viewer while the turn calls another one to a battle or an answer.
+TEST_CASE("pointer look: of several people the race of the one the window is for (#2426)", "[app][pointer][hotseat]") {
+    const auto game = [](bool two) {
+        auto out = std::make_shared<save::SaveFile>();
+        out->players.resize(3);
+        for (std::size_t i = 0; i < 3; ++i) {
+            out->players[i].raw[0x25] = static_cast<std::uint8_t>(4 + i);
+            out->players[i].raw[save::kSeatControlOffset] = i == 0 || (two && i == 1) ? save::kHumanControl : 0;
+        }
+        save::set_game_mode(*out, two ? save::GameMode::hotseat : save::GameMode::single);
+        return out;
+    };
+    app::Session session;
+    session.in_game = true;
+    session.save = game(true);
+    session.viewer = 1;
+    CHECK(app::played_race(session) == 5);  // nobody has sat down yet
+    session.seats = std::make_shared<app::SeatMemory>();
+    session.seats->at_computer = 1;
+    CHECK(app::played_race(session) == 5);
+    session.seats->window_for = 0;  // his battle, although the other one has ended the turn
+    CHECK(app::played_race(session) == 4);
+    session.seats->window_for = -1;  // both of them, or a call to the computer
+    CHECK(app::played_race(session) == 5);
+    session.seats->answering = std::uint16_t{0};  // a talk of two people
+    CHECK(app::played_race(session) == 4);
+    session.seats->answering = std::uint16_t{7};  // no such empire
+    CHECK_FALSE(app::played_race(session));
+    session.save = game(false);  // one person alone: always his own
+    session.viewer = 0;
+    CHECK(app::played_race(session) == 4);
+}
+
+// Without a waiting pointer of the player's own the original's clock stands there: handed over once, not 18 times a
+// second (#2477).
+TEST_CASE("pointer look: the clock of a battle is one film where the set has none (#2426)", "[app][pointer]") {
+    Look l;
+    const auto images = std::make_shared<formats::PaletteEntry>();
+    for (std::size_t n = 0; n < 4; ++n) {
+        images->cursors[14 + n][n] = 5;  // numbers 15 to 18
+        images->cursors[6 + n][n] = 5;   // 7 to 10: outside a battle the clock, in it the way of a ship
+    }
+    l.surface.set_pointer_images(images);
+    auto own = std::make_shared<ui::PointerSet>();
+    own->shapes[kNormal] = l.looks->shapes[kNormal];
+    l.looks = own;
+    const auto clock = l.at(0, kClock + 2, true);
+    REQUIRE(clock);
+    REQUIRE(clock->then.film->pictures.size() == 4);
+    CHECK(clock->then.film->each == milliseconds{55});
+    CHECK(clock->then.film->hot == render::Point{12, 12});
+    for (std::size_t n = 0; n < 4; ++n) {
+        CHECK(clock->then.film->pictures[n].bytes[n * 4 + 3] == 255);
+    }
+    for (int tick = 1; tick < 40; ++tick) {
+        CHECK_FALSE(l.at(tick * 16, kClock + tick % 4, true));
+    }
+    // Outside a battle it stands still during a wait, as the original's.
+    const auto outside = l.at(1000, 9);
+    REQUIRE(outside);
+    CHECK(outside->then.film->pictures.size() == 1);
+    CHECK(outside->then.film->pictures[0].bytes[2 * 4 + 3] == 255);
+    l.moves = false;
+    CHECK(l.at(1100, kClock, true)->then.film->pictures.size() == 1);
+    CHECK_FALSE(l.at(1116, kClock + 1, true));
 }

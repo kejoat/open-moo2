@@ -1,6 +1,6 @@
 # The mouse pointers of the Remake (#2426, #2440)
 
-Remake only. Classic always shows the original's pointer, whatever was chosen (`app::pointer_style`), and has no movements (`effective_comfort_settings`). What the
+Remake only. Classic shows the original's pointer, whatever was chosen in the settings (`app::pointer_style`; only `pointer = system` written by hand or `--pointer system` gives the system's), and has no movements (`effective_comfort_settings`). What the
 original does: [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
 
 ## What the player chooses
@@ -11,7 +11,7 @@ Setting `pointer`, page Controls, "Mouse pointer" (decided by the owner, S191):
 |---|---|---|
 | the system's (default) | `auto` or `system` | the arrow of the system; no kinds |
 | the original's | `original` | the 20 pictures of the player's data, drawn into the game's picture |
-| your race | `own_race` | the set of the race whose picture the player has; until a game has started the original's. With several people at one computer that of the one whose turn it is |
+| your race | `own_race` | the set of the race whose picture the player has; until a game has started the original's. With several people at one computer that of the one the open window is for (`human_at_computer`), so also in a battle or a talk after somebody else has ended the turn. Where that is nobody alone (a call to the computer, two people who fight each other) that of the one who ended the turn last |
 | one race | `race_1` to `race_13` | always this set; the numbers are the order of the race selection. The names in the settings come from the player's data |
 | own pictures | `own_files` | the player's own files, see below |
 
@@ -50,7 +50,7 @@ and while the game paints or works a turn out.
 - **A click is never held up or moved.** The screens get it before anybody asks for the pointer, the place of the mouse is the place that counts (`Screen::system_pointer`, as with the
   system's arrow), and the dot that clicks is the same in every picture of a shape. The original's pictures in a battle, whose middle counts, are hung there with their middle.
 - **The waiting pointer** stands where the original has its clock ([`../re/mouse-pointer.md`](../re/mouse-pointer.md) "The clock"): over turns that start by themselves, and while a game is read if the mouse
-  was moving. Not in a turn the player ends, as there.
+  was moving. Not in a turn the player ends, as there. Where a set has no waiting pointer the original's clock stands there; that of a battle (15 to 18, 18 pictures a second) goes to the window as one film.
 
 **Size.** At 100 % a dot of a drawing is as large as a dot of the original's pointer on the same screen, and the drawings have 32 instead of 24. Where a whole number of pixels for a dot is not more
 than an eighth away it is taken, so the drawings keep hard edges: 4 at 2160 rows (4.5 exactly), 2 at 1080. Else, in small windows, each pixel is the mean of what lies under it.
@@ -98,4 +98,4 @@ log alone. With no usable file the explanation of the row says so.
 
 `pointer_set_test` (drawings, numbers, wrong texts), `pointer_film_test` (which picture when, sizes, the dot that clicks), `pointer_look_test` (clicks, waiting, movements off),
 `own_pointers_test` (hostile files), `png_transparency_test`, `window_beside_test` (the window plays on while the loop is busy), and with the player's data `pointer_set_data_test`:
-whose set is seen when, Classic's pictures with every choice, and the same screens after the same clicks with every kind of pointer.
+whose set is seen when, Classic's pictures with every choice, the same screens after the same clicks with every kind of pointer, and the clock while a game is read, also out of a battle.

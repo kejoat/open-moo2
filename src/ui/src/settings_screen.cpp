@@ -619,7 +619,6 @@ MarkFields SettingsScreen::mark_fields() const {
     return out;
 }
 
-// The dialog: rows, scroll bar, the marked row's help and the two buttons.
 // The picture's right edge and middle lie at `right_middle`.
 void SettingsScreen::draw_small_picture(Surface& surface, const render::PointerFilmPtr& film,
                                         render::Point right_middle) {
@@ -652,6 +651,7 @@ void SettingsScreen::draw_small_picture(Surface& surface, const render::PointerF
     }
 }
 
+// The dialog: rows, scroll bar, the marked row's help and the two buttons.
 void SettingsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
