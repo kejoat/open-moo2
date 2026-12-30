@@ -1054,21 +1054,98 @@ TEST_CASE("faults: a settlement base set to repeat, a whole turn with the real c
             }
         }
     }
-    SECTION("a base that waits for a free colony record ends the repeat: no second one is built over it") {
-        for (const bool with_option : {false, true}) {
-            CAPTURE(with_option);
+    // YES finds no free colony record: the player reads it and the base waits.
+    const auto no_room = [](TurnState& s, const TurnRules& rules) {
+        REQUIRE(settle(s, rules, 1).refusal == CommandRefusal::no_free_colony);
+        const CommandResult r = apply_command(
+            s, rules, Command{.player = kPlayer, .order = ReadReport{.kind = ReadReport::Kind::no_room, .number = 0}});
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.colonies.u8(0, kBaseReady) == 1);
+    };
+    // Every other colony record is an outpost of the empire at the other stars.
+    const auto fill_table = [](TurnState& s) {
+        const int first = s.num_planets;
+        for (int c = s.num_colonies; c < s.colonies.count(); ++c) {
+            const int planet = s.num_planets++;
+            const int star = 1 + ((planet - first) / 5);
+            s.stars.w16(star, 0x4A + (2 * ((planet - first) % 5)), static_cast<std::uint32_t>(planet));
+            s.stars.w8(star, 0x14, kNobody);
+            s.planets.w8(planet, 2, static_cast<std::uint32_t>(star));
+            s.planets.w8(planet, 4, 3);
+            put_colony(s, c, planet, kPlayer, true);
+            s.num_stars = star + 1;
+        }
+    };
+    const auto queue_now = [](const TurnState& s) {
+        Queue out;
+        for (int k = 0; k < kQueueSlots && s.colonies.i16(0, kQueue + 2 * k) != -1; ++k) {
+            out.push_back(s.colonies.i16(0, kQueue + 2 * k));
+        }
+        return out;
+    };
+    const int cost = none->economy.building_cost[static_cast<std::size_t>(kColonyBaseBuilding)];
+    SECTION("a base that waits for a free colony record leaves the repeat as it is (#2474)") {
+        for (const TurnRules* rules : {none.get(), option.get()}) {
             TurnState s = system({3, 3, 3, 3});  // no record is kept for the empire
             start_queue(s);
-            const CommandResult no = settle(s, *option, 1);
-            REQUIRE(no.refusal == CommandRefusal::no_free_colony);
-            const CommandResult r = apply_command(
-                s, with_option ? *option : *none,
-                Command{.player = kPlayer, .order = ReadReport{.kind = ReadReport::Kind::no_room, .number = 0}});
-            INFO(r.message);
-            REQUIRE(r.ok());
-            CHECK(s.colonies.u8(0, kBaseReady) == 1);  // it waits for the next turn
-            CHECK(s.colonies.i16(0, kQueue) == (with_option ? kBehind : kColonyBaseBuilding));
-            CHECK(s.colonies.i16(0, kQueue + 2) == (with_option ? -1 : kQueueRepeat));
+            no_room(s, *rules);
+            CHECK(queue_now(s) == repeated);
+        }
+    }
+    SECTION("the next base in the list waits with its production until the first one has settled (#2474)") {
+        const Queue plain{kColonyBaseBuilding, kColonyBaseBuilding};
+        const Queue both{kColonyBaseBuilding, kQueueRepeat, kColonyBaseBuilding};
+        for (const Queue& items : {plain, both, repeated}) {
+            CAPTURE(items);
+            TurnState s = system({3, 3, 3, 3});
+            fill_table(s);
+            const Queue waiting = items == plain ? Queue{kColonyBaseBuilding} : items;
+            CHECK(finish(s, *option, items) == waiting);
+            for (int turn = 0; turn < 3; ++turn) {
+                CAPTURE(turn);
+                no_room(s, *option);
+                s.colonies.w16(0, kProgress, static_cast<std::uint32_t>(cost));
+                end_turn(s, *option);
+                CHECK(queue_now(s) == waiting);
+                CHECK(s.colonies.i16(0, kProgress) >= cost);
+            }
+            // An outpost far away is given up: the first base has its record, and in the next turn the second is there.
+            const int last = s.num_colonies - 1;
+            s.planets.w16(s.colonies.i16(last, 2), 0, 0xFFFF);
+            s.colonies.w8(last, 0, kNobody);
+            s.colonies.w16(last, 2, 0xFFFF);
+            end_turn(s, *option);
+            CHECK(queue_now(s) == waiting);
+            REQUIRE(settle(s, *option, 1).ok());
+            CHECK(s.colonies.u8(0, kBaseReady) == 0);
+            end_turn(s, *option);
+            CHECK(s.colonies.u8(0, kBaseReady) == 1);
+            CHECK(queue_now(s) == (items == plain  ? Queue{}
+                                   : items == both ? Queue{kColonyBaseBuilding}  // two planets for two bases
+                                                   : repeated));
+        }
+    }
+    SECTION("without the option, and for a computer empire, the second one is built over it as in the original") {
+        for (const bool person : {true, false}) {
+            std::vector<Queue> left;
+            std::vector<int> progress;
+            for (const TurnRules* rules : {none.get(), option.get()}) {
+                TurnState s = system({3, 3, 3, 3});
+                fill_table(s);
+                s.players.w8(kPlayer, 0x28, person ? 100U : 1U);
+                s.colonies.w8(0, kBaseReady, 1);
+                left.push_back(finish(s, *rules, {kColonyBaseBuilding, kBehind}));
+                progress.push_back(s.colonies.i16(0, kProgress));
+            }
+            CAPTURE(person, left, progress);
+            if (person) {
+                CHECK(left.front() == Queue{kBehind});
+                CHECK(left.back() == Queue{kColonyBaseBuilding, kBehind});
+            } else {
+                CHECK(left.front() == left.back());
+                CHECK(progress.front() == progress.back());
+            }
         }
     }
     SECTION("without the mark one base is one base") {

@@ -10280,6 +10280,15 @@
 					"event": "built",
 					"issue": 2282,
 					"commit": null
+				},
+				{
+					"date": "2026-12-30",
+					"event": "changed",
+					"issue": 2474,
+					"note": {
+						"en": "When all 250 colonies of the game are taken, a finished base waits. The next one in the list was built over it and lost, and the repeat ended without a word. Now the next one waits with its production, and the repeat goes on.",
+						"de": "Sind alle 250 Kolonien des Spiels vergeben, wartet eine fertige Basis. Die nächste in der Liste wurde über sie gebaut und ging verloren, und die Wiederholung endete ohne ein Wort. Jetzt wartet die nächste mit ihrer Produktion, und die Wiederholung geht weiter."
+					}
 				}
 			]
 		},
