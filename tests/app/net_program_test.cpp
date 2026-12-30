@@ -1764,6 +1764,27 @@ TEST_CASE("network clicks: whoever still has to play at the host gets a box over
     REQUIRE(p.host.shown() == "next-player");
 }
 
+TEST_CASE("network clicks: a box over the list stops nobody when whoever was played for is back (#2489, S186)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-back", kNobodyFalls);
+    g.host_plays();  // the person at the host is through
+    g.guest_goes();
+    REQUIRE(g.p.game().host()->play_here(1));
+    until(g.p, "the list", [&] { return g.p.host.shown() == "next-player" && !g.p.host.screens->fading(); });
+    has_to_say(g.p.host, "The first word.");
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"next-player", "notice-box"});
+    // He comes back before anybody has sat down for him, and nobody clicks at the host.
+    REQUIRE(g.p.connector->listen().has_value());
+    g.guest_sits_down();
+    CHECK(g.p.host.shown() == "hand-over");
+    CHECK(has(app::console_notice(g.host()), "The first word."));
+    g.guest_plays();
+    g.next_turn("the turn");
+}
+
 TEST_CASE("network clicks: over the map at the host, and over what is opened by hand, a box stays (#2489)",
           "[app][net][hotseat]") {
     LastPerson g("openmoo2-net-clicks-map", kNobodyFalls);

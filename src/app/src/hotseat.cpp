@@ -956,7 +956,13 @@ void nobody_clicks(Session& session, ui::ScreenStack& screens) {
     if (boxes != 0 && under != names.rend()) {
         const auto* const console = dynamic_cast<const ui::HandOverScreen*>(screens.find(*under));
         const bool over_console = console != nullptr && console->waits_for_others();
-        if (!over_console && !(nobody && boxes + 1 == names.size())) {
+        // The list of the players waits for somebody here, until everybody is through or plays elsewhere: whoever was
+        // played for can come back while a box lies over it.
+        const bool list_is_over = *under == "next-player" &&
+                                  std::ranges::all_of(save::living_seats(*session.save), [&](const save::Seat& seat) {
+                                      return seat.done || session.far_people.contains(seat.empire);
+                                  });
+        if (!over_console && !list_is_over && !(nobody && boxes + 1 == names.size())) {
             return;  // for somebody who sits here: a window of the turn, or what he has opened by hand
         }
         std::vector<std::string> words;

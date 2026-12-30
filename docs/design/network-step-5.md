@@ -144,7 +144,7 @@ The question for every window: who else waits while it is open? A person who has
 | What lies there | A box of the program (a file, a setting, a save that failed) | A window of the turn that only tells | A question | A menu opened by hand, and boxes over it |
 |---|---|---|---|---|
 | **Host, somebody plays here:** their map or a window over it | stays | - | - | stays |
-| **Host, the list of the players:** somebody here still has to play | stays, over the list | - | - | stays |
+| **Host, the list of the players:** somebody here still has to play | stays, over the list; when nobody here has to play any more, because whoever was played for is back, its words go onto the console | - | - | stays |
 | **Host, the console:** whoever sits here is through, or is called while the others play | its words go onto the console | its words go onto the console (what is left of a turn) | - | stays, and stops the others until piece 4 |
 | **Host, the turn runs** | waits until the turn is over | stays: it opens only for somebody who sits here | stays | - |
 | **Host, nobody plays here:** the console, or a map or a turn that is over by mistake | its words go onto the console, and that takes the place of the map or the turn | goes to the others; what is left goes onto the console | goes to the others | stays, and stops the others until piece 4 |
