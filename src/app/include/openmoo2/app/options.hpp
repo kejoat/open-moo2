@@ -36,6 +36,11 @@ struct Options {
     std::int32_t test_slow_turn = 0;
     std::string busy_shot{};
     std::function<void(Session&)> test_session{};  // tests only, no option: sees the session before the main loop
+    // A network game on this computer for headless tests (#2482, src/net_start.hpp): --host PORT opens the game of
+    // --load for the people of --net-seats, --join 127.0.0.1:PORT takes part in one. 0 and "" = none.
+    std::uint16_t net_port = 0;
+    std::vector<std::uint16_t> net_seats{};
+    std::string net_place{};
     int test_busy_fails = 0;  // tests only, no option: so often the picture with the sign does not reach the window
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file

@@ -479,3 +479,37 @@ TEST_CASE("options: --mute, a headless run and OPENMOO2_MUTE each keep the game 
     options.headless = true;
     CHECK(app::stays_silent(options, false));
 }
+
+TEST_CASE("options: a network game is for headless tests on this computer only (#2482)", "[app][options][net]") {
+    const app::ParseResult host = parse({"--headless", "--load", "a.omsave", "--host", "24000", "--net-seats", "1,4"});
+    CHECK(host.error.empty());
+    CHECK(host.options.net_port == 24000);
+    CHECK(host.options.net_seats == std::vector<std::uint16_t>{1, 4});
+    const app::ParseResult guest = parse({"--headless", "--join", "127.0.0.1:24000"});
+    CHECK(guest.error.empty());
+    CHECK(guest.options.net_place == "127.0.0.1:24000");
+    const auto refused = [](std::initializer_list<std::string_view> args) { return !parse(args).error.empty(); };
+    // Never with a window, never in Classic.
+    CHECK(refused({"--load", "a.omsave", "--host", "24000", "--net-seats", "1"}));
+    CHECK(refused({"--join", "127.0.0.1:24000"}));
+    CHECK(refused({"--headless", "--classic", "--join", "127.0.0.1:24000"}));
+    CHECK(refused({"--headless", "--classic", "--load", "a.omsave", "--host", "24000", "--net-seats", "1"}));
+    // No other computer, no name, no port of the system.
+    for (const std::string_view place :
+         {"192.168.1.20:24000", "localhost:24000", "127.0.0.1", "127.0.0.1:", "127.0.0.1:80", "127.0.0.1:70000",
+          "127.0.0.1:24000x", "127.0.0.10:24000", "[::1]:24000", "0.0.0.0:24000"}) {
+        CAPTURE(place);
+        CHECK(refused({"--headless", "--join", place}));
+    }
+    CHECK(refused({"--headless", "--load", "a.omsave", "--host", "80", "--net-seats", "1"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--host", "70000", "--net-seats", "1"}));
+    // What belongs together.
+    CHECK(refused({"--headless", "--host", "24000", "--net-seats", "1"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--host", "24000"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--host", "24000", "--net-seats", "13"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--host", "24000", "--net-seats", "one"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--net-seats", "1"}));
+    CHECK(refused({"--headless", "--load", "a.omsave", "--join", "127.0.0.1:24000"}));
+    CHECK(refused(
+        {"--headless", "--load", "a.omsave", "--host", "24000", "--net-seats", "1", "--join", "127.0.0.1:24001"}));
+}

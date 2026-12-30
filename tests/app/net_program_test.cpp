@@ -2,16 +2,20 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // A network game in the running program (#2482): two programs with their stacks of screens and what the main loop does
 // for them, a bad line between them, and beside them the same game at one computer. The maps open and the turns run by
-// themselves; the game stays the same, byte for byte. One process, no network, made-up data.
+// themselves; the game stays the same, byte for byte. One process, made-up data; only the test over the library's line
+// opens ports, on 127.0.0.1.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -21,6 +25,8 @@
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/net/library_line.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "two_tables.hpp"
@@ -63,7 +69,14 @@ struct Program {
 class Programs {
 public:
     Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere, bad_line::Weather weather)
-        : connector(std::make_shared<bad_line::Connector>(now, weather, 11)),
+        : Programs(folder, elsewhere, std::make_shared<bad_line::Connector>(now, weather, 11), nullptr) {}
+    // Over the line of the library, with the clock of the computer. `calls`: what the guests call with.
+    Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere,
+             std::shared_ptr<net::Connector> listens, std::shared_ptr<net::Connector> calls)
+        : real(calls != nullptr),
+          line(std::move(listens)),
+          guest_line(calls ? std::move(calls) : line),
+          connector(std::dynamic_pointer_cast<bad_line::Connector>(line)),
           t(data_with_stories(folder), 2, elsewhere, {},
             [this](TwoTables& tables, std::uint16_t e, app::Session& session, const app::AskPerson&) {
                 begin(tables, e, session);
@@ -88,7 +101,7 @@ public:
 
     // A moment of all programs.
     void round() {
-        now += 16;
+        pass(16);
         host.round();
         for (auto& [e, guest] : guests) {
             guest.round();
@@ -97,6 +110,13 @@ public:
     void pass_round_of_host() {
         now += 16;
         host.round();
+    }
+    void pass(Millis time) {
+        now += time;
+        if (real) {
+            net::LineLibrary::look_after();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
     }
     [[nodiscard]] Program& of(std::uint16_t e) {
         const auto guest = guests.find(e);
@@ -108,18 +128,22 @@ public:
     }
 
     Millis now = 0;
-    std::shared_ptr<bad_line::Connector> connector;
+    bool real = false;
+    std::string place{};
+    std::shared_ptr<net::Connector> line, guest_line;
+    std::shared_ptr<bad_line::Connector> connector;  // the same, null with the library
     Program host{};
     std::map<std::uint16_t, Program> guests{};
     TwoTables t;
 
 private:
     void begin(TwoTables& tables, std::uint16_t e, app::Session& session) {
-        const app::NetClock clock = [this] { return now; };
+        const app::NetClock clock = [this] { return real ? app::steady_millis() : now; };
         if (!tables.host->net_game) {
-            auto game = std::make_shared<app::HostedGame>(*tables.host, connector, clock, counted_secret);
-            const auto place = game->open({});
-            REQUIRE(place.has_value());
+            auto game = std::make_shared<app::HostedGame>(*tables.host, line, clock, counted_secret);
+            const auto opened = game->open({});
+            REQUIRE(opened.has_value());
+            place = *opened;
             tables.host->net_game = game;
             host.session = tables.host.get();
         }
@@ -127,9 +151,9 @@ private:
         hosted.host()->give_away(static_cast<sim::PlayerId>(e));
         // While he waits for an answer the other computer goes on.
         session.net_game = std::make_shared<app::JoinedGame>(
-            session, connector, "the next room",
+            session, guest_line, place,
             [this] {
-                now += 5;
+                pass(5);
                 host.round();
             },
             clock);
@@ -137,7 +161,7 @@ private:
         guest.session = &session;
         guest.screens->push(app::others_play_screen(session, "one door"));
         for (int n = 0; n < 2000 && !session.door; ++n) {
-            now += 16;
+            pass(16);
             tables.host->net_game->frame();
             session.net_game->frame();
         }
@@ -223,6 +247,32 @@ TEST_CASE("network program: two guests play a whole game, and the host's program
                {.lost = 300, .twice = 300, .cut = 4, .least = 2, .most = 30, .largest = 1200});
     play(p, 10, false);
     CHECK(p.connector->counts().cut > 0);
+    CHECK(p.joined(0).guest().here());
+    CHECK(p.joined(1).guest().here());
+}
+
+TEST_CASE("network program: the same over the line of the library, also a bad one (#2482)", "[app][net][hotseat]") {
+    if (content::environment_variable("OPENMOO2_LINE_TESTS").empty()) {
+        SKIP("opens ports on 127.0.0.1: only with OPENMOO2_LINE_TESTS, see tests/CMakeLists.txt");
+    }
+    const bool bad = GENERATE(false, true);
+    CAPTURE(bad);
+    const net::LineLibrary library(bad ? net::LineWeather{.lost = 5, .twice = 5, .mixed = 5, .delay = 20}
+                                       : net::LineWeather{});
+    REQUIRE(net::LineLibrary::started());
+    std::random_device luck;
+    std::shared_ptr<net::LibraryConnector> listens;
+    for (int n = 0; n < 50 && !listens; ++n) {  // the library wants a number, so numbers are tried
+        listens = std::make_shared<net::LibraryConnector>(
+            net::LibraryWay{.port = static_cast<std::uint16_t>(20000 + luck() % 40000)});
+        if (!listens->listen().has_value()) {
+            listens.reset();
+        }
+    }
+    REQUIRE(listens);
+    Programs p(bad ? "openmoo2-net-library-bad" : "openmoo2-net-library", {0, 1}, listens,
+               std::make_shared<net::LibraryConnector>());
+    play(p, bad ? 3 : 5, false);
     CHECK(p.joined(0).guest().here());
     CHECK(p.joined(1).guest().here());
 }
@@ -632,4 +682,63 @@ TEST_CASE("network program: the main loop looks after the game in every round an
         CHECK(seen->frames == std::min(lasts, 40));  // one that is over goes at once
         CHECK(seen->gone);
     }
+}
+
+// ---- the files for two real programs (tests/two_programs.cmake) ----
+
+namespace {
+fs::path files_folder() {
+    const std::string folder = content::environment_variable("OPENMOO2_NET_FILES");
+    if (folder.empty()) {
+        SKIP("OPENMOO2_NET_FILES is not set: tests/two_programs.cmake runs this");
+    }
+    return content::from_utf8(folder);
+}
+
+// He researches the field that costs most. A program asks for the next one with a window whose pictures the made-up
+// data do not have, and no turn ends before it is chosen.
+void works_long_on_a_field(app::Session& session, std::uint16_t empire) {
+    REQUIRE(app::take_seat(session, empire, "two programs").has_value());
+    auto state = save::to_research_state(*session.save, "two programs");
+    REQUIRE(state.has_value());
+    const sim::Research research(*state, app::play_rules(session)->research);
+    const auto fields = research.human_choices(empire);
+    REQUIRE(fields.has_value());
+    REQUIRE_FALSE(fields->empty());
+    const auto longest = std::ranges::max_element(
+        *fields, {}, [&](const auto& choice) { return research.field_cost(empire, choice.field); });
+    const sim::ChooseResearch order{.field = static_cast<std::uint8_t>(longest->field),
+                                    .app = static_cast<std::uint16_t>(longest->apps.front())};
+    REQUIRE(app::issue_command(session, {.player = static_cast<sim::PlayerId>(empire), .order = order}).ok());
+    app::leave_computer(session);
+}
+}  // namespace
+
+TEST_CASE("network files: made-up data and a game of two people for two programs (#2482)", "[.][net-files]") {
+    const fs::path folder = files_folder();
+    fs::remove_all(folder / "data");
+    fs::create_directories(folder);
+    fs::copy(data_with_stories("openmoo2-net-two"), folder / "data", fs::copy_options::recursive);
+    const auto session = program(folder / "data", game_of(2));
+    for (std::uint16_t empire = 0; empire < 2; ++empire) {
+        works_long_on_a_field(*session, empire);
+    }
+    const std::string error = app::write_quick_save(*session, folder / "START.omsave");
+    INFO(error);
+    REQUIRE(error.empty());
+}
+
+TEST_CASE("network files: the two programs have played (#2482)", "[.][net-check]") {
+    const fs::path folder = files_folder();
+    const auto start = save::read_remake_save_file(folder / "START.omsave");
+    const auto end = save::read_remake_save_file(folder / "END.omsave");
+    REQUIRE(start.has_value());
+    REQUIRE(end.has_value());
+    const auto date = [](const save::RemakeSave& save) {
+        const auto game = save::to_game_save(save, "two programs");
+        REQUIRE(game.has_value());
+        return save::full_stardate(*game);
+    };
+    WARN("from " << date(*start) << " to " << date(*end));
+    CHECK(date(*end) >= date(*start) + 3);
 }
