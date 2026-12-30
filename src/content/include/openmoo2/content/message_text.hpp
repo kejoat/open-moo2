@@ -20,4 +20,9 @@ namespace openmoo2::content {
 // A damaged data file in plain words: what is wrong with it ("the file ends before the end its table gives").
 [[nodiscard]] std::string damage_reason(std::string_view code, UiLanguage language);
 
+// The name of a known edition (EditionProfile::label, English) in a language; any other text comes back as it is.
+[[nodiscard]] std::string edition_name(std::string_view label, UiLanguage language);
+// The same for a line with little room: without what stands in brackets at its end, or a short name of its own.
+[[nodiscard]] std::string short_edition_name(std::string_view label, UiLanguage language);
+
 }  // namespace openmoo2::content

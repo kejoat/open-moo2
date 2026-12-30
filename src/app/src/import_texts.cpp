@@ -377,7 +377,7 @@ std::string upgrade_status(const content::SourceCheck& check, const EntryUpgrade
         return de(l) ? "braucht den Patch 1.31" : "needs the 1.31 patch";
     }
     if (check.source.kind == content::SourceKind::imported) {
-        return de(l) ? "schon importiert, Patch 1.31 fehlt" : "imported already, 1.31 patch not added";
+        return de(l) ? "importiert, Patch 1.31 fehlt" : "imported, 1.31 patch missing";
     }
     if (check.detection.pre_131) {
         return de(l) ? "bereit, älter als 1.31" : "ready, older than 1.31";
@@ -420,13 +420,13 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
     }
     if (check.damaged() && only_missing(check)) {
         if (repair.complete) {
-            return de(l) ? "bereit, fehlende Dateien kommen dazu" : "ready, missing files are added";
+            return de(l) ? "bereit, wird ergänzt" : "ready, will be completed";
         }
         return de(l) ? "nötige Dateien fehlen" : "needed files are missing";
     }
     if (check.damaged()) {
         if (repair.complete) {
-            return de(l) ? "bereit, beschädigte Dateien werden ersetzt" : "ready, damaged files are replaced";
+            return de(l) ? "bereit, wird repariert" : "ready, will be repaired";
         }
         return de(l) ? "beschädigt" : "damaged";
     }
@@ -471,14 +471,14 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
         std::string out;
         if (missing && one) {
             out = de(l) ? std::format("Gefunden: {}, aber eine Datei fehlt, ohne die das Spiel nicht läuft: {}. ",
-                                      d.edition_label, listed)
+                                      content::edition_name(d.edition_label, ui(l)), listed)
                         : std::format("Found: {}, but one file is missing without which the game does not run: {}. ",
-                                      d.edition_label, listed);
+                                      content::edition_name(d.edition_label, ui(l)), listed);
         } else if (missing) {
             out = de(l) ? std::format("Gefunden: {}, aber {} Dateien fehlen, ohne die das Spiel nicht läuft: {}. ",
-                                      d.edition_label, names.size(), listed)
+                                      content::edition_name(d.edition_label, ui(l)), names.size(), listed)
                         : std::format("Found: {}, but {} files are missing without which the game does not run: {}. ",
-                                      d.edition_label, names.size(), listed);
+                                      content::edition_name(d.edition_label, ui(l)), names.size(), listed);
         } else {
             const std::string what = one     ? std::string{de(l) ? "eine Datei ist beschädigt" : "one file is damaged"}
                                      : de(l) ? std::format("{} Dateien sind beschädigt", names.size())
@@ -487,11 +487,11 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                               "Gefunden: {}, aber {}: {}. Das heißt: {}. Diese Kopie ist keine andere Version, "
                               "sondern kaputt (zum Beispiel ein abgebrochener Download oder eine beschädigte "
                               "Datei). ",
-                              d.edition_label, what, listed, reasons)
+                              content::edition_name(d.edition_label, ui(l)), what, listed, reasons)
                         : std::format(
                               "Found: {}, but {}: {}. That means: {}. This copy is not another version, it is broken "
                               "(for example an interrupted download or a damaged file). ",
-                              d.edition_label, what, listed, reasons);
+                              content::edition_name(d.edition_label, ui(l)), what, listed, reasons);
         }
         if (repair.complete) {
             std::string from;
@@ -582,14 +582,15 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
     }
     switch (d.match) {
         case content::Match::exact:
-            out = de(l) ? std::format(
-                              "Gefunden: {}. Alle Dateien sind vorhanden und unverändert ({} Dateien, {}). "
-                              "Sprachen der Texte: {}. Diese Kopie ist bereit zum Import.",
-                              d.edition_label, files, size, language_names(d.languages, l))
-                        : std::format(
-                              "Found: {}. All files are there and unchanged ({} files, {}). Languages of the "
-                              "texts: {}. This copy is ready to import.",
-                              d.edition_label, files, size, language_names(d.languages, l));
+            out = de(l)
+                      ? std::format(
+                            "Gefunden: {}. Alle Dateien sind vorhanden und unverändert ({} Dateien, {}). "
+                            "Sprachen der Texte: {}. Diese Kopie ist bereit zum Import.",
+                            content::edition_name(d.edition_label, ui(l)), files, size, language_names(d.languages, l))
+                      : std::format(
+                            "Found: {}. All files are there and unchanged ({} files, {}). Languages of the "
+                            "texts: {}. This copy is ready to import.",
+                            content::edition_name(d.edition_label, ui(l)), files, size, language_names(d.languages, l));
             break;
         case content::Match::close: {
             const std::size_t differ = d.scores.empty() ? 0 : d.scores.front().different + d.scores.front().extra;
@@ -605,14 +606,15 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                                                                      : "one file differs or is extra"}
                                      : de(l)     ? std::format("{} Dateien weichen ab oder kommen dazu", differ)
                                                  : std::format("{} files differ or are extra", differ);
-            out = de(l) ? std::format(
-                              "Gefunden: {}, mit Abweichungen: {}{} Sprachen der Texte: {}. Der Import geht trotzdem; "
-                              "das Spiel nimmt, was passt.",
-                              d.edition_label, what, more, language_names(d.languages, l))
-                        : std::format(
-                              "Found: {}, with differences: {}{} Languages of the texts: {}. The import still works; "
-                              "the game takes what fits.",
-                              d.edition_label, what, more, language_names(d.languages, l));
+            out = de(l)
+                      ? std::format(
+                            "Gefunden: {}, mit Abweichungen: {}{} Sprachen der Texte: {}. Der Import geht trotzdem; "
+                            "das Spiel nimmt, was passt.",
+                            content::edition_name(d.edition_label, ui(l)), what, more, language_names(d.languages, l))
+                      : std::format(
+                            "Found: {}, with differences: {}{} Languages of the texts: {}. The import still works; "
+                            "the game takes what fits.",
+                            content::edition_name(d.edition_label, ui(l)), what, more, language_names(d.languages, l));
             break;
         }
         case content::Match::incomplete:
@@ -621,22 +623,24 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                                   "Das sieht nach {} aus, aber eine Datei fehlt: {}. Ohne sie läuft das Spiel nicht. "
                                   "Füge eine weitere Quelle hinzu, die sie hat (zum Beispiel die Disc), oder wähle "
                                   "eine andere Kopie.",
-                                  d.edition_label, file_list(check.missing, 4, l))
+                                  content::edition_name(d.edition_label, ui(l)), file_list(check.missing, 4, l))
                             : std::format(
                                   "This looks like {}, but one file is missing: {}. The game cannot run without it. "
                                   "Add another source that has it (for example the disc), or choose another copy.",
-                                  d.edition_label, file_list(check.missing, 4, l));
+                                  content::edition_name(d.edition_label, ui(l)), file_list(check.missing, 4, l));
             } else {
                 out = de(l) ? std::format(
                                   "Das sieht nach {} aus, aber {} Dateien fehlen: {}. Ohne sie läuft das Spiel "
                                   "nicht. Füge eine weitere Quelle hinzu, die sie hat (zum Beispiel die Disc), "
                                   "oder wähle eine andere Kopie.",
-                                  d.edition_label, check.missing.size(), file_list(check.missing, 4, l))
+                                  content::edition_name(d.edition_label, ui(l)), check.missing.size(),
+                                  file_list(check.missing, 4, l))
                             : std::format(
                                   "This looks like {}, but {} files are missing: {}. The game cannot run without "
                                   "them. Add another source that has them (for example the disc), or choose another "
                                   "copy.",
-                                  d.edition_label, check.missing.size(), file_list(check.missing, 4, l));
+                                  content::edition_name(d.edition_label, ui(l)), check.missing.size(),
+                                  file_list(check.missing, 4, l));
             }
             break;
         case content::Match::unknown:
@@ -653,8 +657,10 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
             break;
     }
     if (check.source.kind == content::SourceKind::imported) {
-        out = de(l) ? std::format("Dieses Spiel hast du früher importiert: {}.", d.edition_label)
-                    : std::format("This is the game you imported earlier: {}.", d.edition_label);
+        out = de(l) ? std::format("Dieses Spiel hast du früher importiert: {}.",
+                                  content::edition_name(d.edition_label, ui(l)))
+                    : std::format("This is the game you imported earlier: {}.",
+                                  content::edition_name(d.edition_label, ui(l)));
     }
     if (d.match != content::Match::unknown) {
         out += describe_upgrade(d, upgrade, check.source.kind == content::SourceKind::imported, l);
@@ -805,10 +811,10 @@ std::string describe_result(const FlowSnapshot& s, Language l, DataLanguage text
     const content::ImportResult& r = *s.result;
     std::string out =
         de(l) ? std::format("Importiert: {} ({} Dateien, {} neu kopiert, {} schon vorhanden). Sprachen der Texte: {}.",
-                            r.detection.edition_label, r.files, r.copied, r.skipped,
+                            content::edition_name(r.detection.edition_label, ui(l)), r.files, r.copied, r.skipped,
                             language_names(r.detection.languages, l))
               : std::format("Imported: {} ({} files, {} newly copied, {} already there). Languages of the texts: {}.",
-                            r.detection.edition_label, r.files, r.copied, r.skipped,
+                            content::edition_name(r.detection.edition_label, ui(l)), r.files, r.copied, r.skipped,
                             language_names(r.detection.languages, l));
     if (texts != DataLanguage::automatic && (s.languages.there.size() > 1 || s.languages.in_part)) {
         out += "\n" + texts_sentence(s.languages, texts, untouched, l);
