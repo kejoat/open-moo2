@@ -10,6 +10,7 @@
 #include <format>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -605,18 +606,34 @@ void draw_notice(Surface& surface, const render::FontSet& fonts, const std::stri
     style.colours.fill(kNumberHuman);
     style.colours[0] = kNumberShade;
     std::int32_t pitch = 0;
-    std::int32_t fits = 0;
+    std::vector<WrappedLine> lines;
+    std::size_t fits = 0;
     for (const auto& [font, height] : {std::pair{std::size_t{3}, 16}, std::pair{std::size_t{2}, 12}}) {
         style.font = font;
         pitch = height;
-        fits = std::max<std::int32_t>((kEnd - y) / pitch, 1);
-        if (std::cmp_less_equal(wrap_text(fonts, style, told, kWidth).size(), fits)) {
+        fits = static_cast<std::size_t>(std::max((kEnd - y) / pitch, 1));
+        lines = wrap_text(fonts, style, told, kWidth);
+        if (lines.size() <= fits) {
             break;
         }
     }
-    surface.set_clip({0, y, surface.width() - 1, y + fits * pitch - 1});
-    draw_wrapped_text(surface, fonts, style, {kLeft, y}, kWidth, pitch, told, TextAlign::centred);
-    surface.clear_clip();
+    std::string shown = told;
+    if (lines.size() > fits) {
+        shown.clear();
+        for (std::size_t n = 0; n < fits; ++n) {
+            for (const std::string& word : lines[n].words) {
+                shown += word + " ";
+            }
+        }
+        do {  // the last words give way to "..."
+            while (!shown.empty() && shown.back() == ' ') {
+                shown.pop_back();
+            }
+            shown.erase(shown.find_last_of(' ') + 1);
+        } while (!shown.empty() && wrap_text(fonts, style, shown + "...", kWidth).size() > fits);
+        shown += "...";
+    }
+    draw_wrapped_text(surface, fonts, style, {kLeft, y}, kWidth, pitch, shown, TextAlign::centred);
 }
 
 }  // namespace
