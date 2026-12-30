@@ -280,6 +280,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.",
     "# The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir\n"
     "# wins.",
+    // Until #2532: the name of the document without its address.
+    "# What the program writes down for bug reports (docs/logging.md). The small log with starts, exits and errors\n"
+    "# is always kept, in the folder logs beside this file.",
     // Until #2427: the pace between normal and fast.
     "# Fast animations in tactical battles, as the last battle left them.",
     "# Values: true or false. Default: false. Example: battle_fast = true",
