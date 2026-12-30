@@ -261,7 +261,8 @@ void look_for_missing_file(Session& session) {
 }
 
 void look_again_without_click(Session& session) {
-    if (!session.data_missing.empty()) {
+    // The file can have been named in another box, and this notice be about something else.
+    if (!session.data_missing.empty() && session.data_notice.find(session.data_missing) != std::string::npos) {
         session.data_notice.clear();
     }
     look_for_missing_file(session);
