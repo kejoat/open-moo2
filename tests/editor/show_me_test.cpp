@@ -147,7 +147,7 @@ TEST_CASE("show me: the name of the campaign, the start, a station nobody comes 
     const auto base = new_work();
     // The first map has the title of the campaign until it gets one of its own: the campaign is meant.
     const auto unnamed = by_hand(*base, {set_value(text_at("title"), text_value(std::string(70, 'a')))});
-    CHECK(target(*unnamed, "too long").where == Where::campaign);
+    CHECK(target(*unnamed, "one line of at most").where == Where::campaign);
 
     const auto no_start = by_hand(*base, {erase_value(main_at({std::string{"start"}}))});
     const Target start = target(*no_start, "no beginning");
