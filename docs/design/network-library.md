@@ -1,6 +1,6 @@
 # The library for the connection: check and trial (issue #2457, network play step 4)
 
-Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189),** once the repaired code word has been read once more. Until then the library is no part of the game, and `vcpkg.json` does not name it. What was decided: GameNetworkingSockets behind an interface of our own,
+Status 2026-12-30: **read and tried out; decided: it becomes part of the game, with libsodium (S189),** once the repaired code word has been read once more. The libraries are in the build (#2483), private to the module `net`; nothing in the program calls them yet. What was decided: GameNetworkingSockets behind an interface of our own,
 tried out first (S66); always encrypted, the encryption library is asked about by name (S53). "Read" below means: in the source of exactly this version, or on the project's own page. "Tried" means: seen in our trial (section 10).
 
 ## 1. In short
