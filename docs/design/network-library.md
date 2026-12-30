@@ -66,7 +66,7 @@ method, eleven things around it, repaired since. **A security reader looks at it
 | It is good for the first proof only. From the common key both sides then make a random secret of the seat (32 bytes) and use that when they come back | whoever overhears the word comes too late |
 | The guest proves first. A wrong word has an end of its own, also when a proof stays unanswered, and the guest's program does not try again by itself | the host sees every wrong try; somebody in the middle gets one guess at each end and the person notices it |
 | Five wrong words from one address: ten minutes nobody from there. Twenty for one word in all: the seat gets another word | the second one, because addresses cost nothing. So a stranger's chance is one in 200 million for each word |
-| Without a proof: eight lines, two for each address, the oldest goes when a new one comes; 5 seconds for each step, 10 in all; packets of at most 1 KiB | strangers who say nothing keep nobody out for long |
+| Without a proof: eight lines, two for each address, the oldest goes when a new one comes; 5 seconds to the first packet, 10 for the whole proof; packets of at most 1 KiB | strangers who say nothing keep nobody out for long |
 | Both sides give half of the session's name; the version stands in the first packet of each side and in the key | "another version" is said, not "line cut" |
 | Word, keys and everything between are wiped after use | a crash report should not hold them. What the compiler leaves on the stack is not covered; no real dump was looked at |
 | `can_take_part()` before the pages to open and to join | the sentence comes before the attempt, not after |

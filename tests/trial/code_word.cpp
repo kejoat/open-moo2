@@ -168,7 +168,7 @@ std::optional<Known> known_from_word(std::string_view typed) {
 ProvenConnection::ProvenConnection(Line line, const Known& known, Clock clock, Grow grow)
     : line_(std::move(line)), clock_(std::move(clock)), grow_(std::move(grow)), calls_(true), known_(known) {
     begun_ = clock_();
-    begin_step(kGreeting);
+    due_ = kGreeting;
     if (sodium_init() < 0 || known_.size == 0) {
         end(End::broken);
     }
@@ -177,7 +177,7 @@ ProvenConnection::ProvenConnection(Line line, const Known& known, Clock clock, G
 ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
     : line_(std::move(line)), clock_(std::move(clock)), find_(std::move(find)), grow_(std::move(grow)), calls_(false) {
     begun_ = clock_();
-    begin_step(kFirst);
+    due_ = kFirst;
     if (sodium_init() < 0) {
         end(End::broken);
         return;
@@ -185,11 +185,6 @@ ProvenConnection::ProvenConnection(Line line, Find find, Clock clock, Grow grow)
     randombytes_buf(session_.data(), kHalfSession);
     const std::array<std::uint8_t, 1> version{kWordVersion};
     say(kGreeting, {version, Data{session_}.first(kHalfSession)});
-}
-
-void ProvenConnection::begin_step(std::uint8_t kind) {
-    due_ = kind;
-    step_begun_ = clock_();
 }
 
 void ProvenConnection::end(End why) {
@@ -275,8 +270,8 @@ void ProvenConnection::work() {
     if (end_ != End::no || proven_) {
         return;
     }
-    const Millis now = clock_();
-    const bool late = now - step_begun_ > kProofTime || now - begun_ > kWholeProofTime;
+    const Millis most = due_ == kGreeting ? kAnswerTime : due_ == kFirst ? kFirstTime : kProofTime;
+    const bool late = clock_() - begun_ > most;
     if (late || !line_->open()) {
         // The other one has seen the caller's proof of the word and says nothing: his word is another one, or he only
         // wanted to know whether his guess was right. The person decides about another try, no program.
@@ -339,7 +334,8 @@ void ProvenConnection::take_greeting(Data body) {
     }
     const std::array<std::uint8_t, 1> version{kWordVersion};
     say(kFirst, {version, known_.name, Data{session_}.subspan(kHalfSession), own_});
-    begin_step(kSecond);
+    due_ = kSecond;
+    begun_ = clock_();
 }
 
 void ProvenConnection::take_first(Data body) {
@@ -373,7 +369,7 @@ void ProvenConnection::take_first(Data body) {
         return;
     }
     say(kSecond, {own_});
-    begin_step(kCallerProof);
+    due_ = kCallerProof;
 }
 
 void ProvenConnection::take_second(Data body) {
@@ -382,7 +378,7 @@ void ProvenConnection::take_second(Data body) {
         return;
     }
     say(kCallerProof, {own_proof_});
-    begin_step(kCalledProof);
+    due_ = kCalledProof;
 }
 
 void ProvenConnection::take_caller_proof(Data body) {
@@ -400,7 +396,7 @@ void ProvenConnection::take_caller_proof(Data body) {
     std::array<std::uint8_t, kStreamHead> head{};
     crypto_secretstream_xchacha20poly1305_init_push(&out_.value, head.data(), key_out_.value.data());
     say(kCalledProof, {own_proof_, head});
-    begin_step(kGot);
+    due_ = kGot;
 }
 
 void ProvenConnection::take_called_proof(Data body) {
