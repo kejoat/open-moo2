@@ -38,7 +38,8 @@ void for_each_run(const render::Sprite& sprite, const Use& use) {
 }  // namespace
 
 Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_picture(
-    const std::vector<std::shared_ptr<const render::Sprite>>& frames, const formats::PalettePart& palette) {
+    const std::vector<std::shared_ptr<const render::Sprite>>& frames, const formats::PalettePart& palette,
+    const GlassColours* glass) {
     const std::size_t room = formats::Palette::kColors - kTurningColours;
     if (frames.empty() || palette.colours.empty() || palette.colours.size() > room) {
         return Unexpected<std::string>{
@@ -61,14 +62,33 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
     auto out = std::make_shared<TurningPicture>();
     out->palette = {.start = kTurningColours, .colours = palette.colours, .marks = palette.marks};
     const int colours = static_cast<int>(palette.colours.size());
+    // Every glass colour that is met gets a place behind the picture's own ones.
+    std::array<std::int16_t, formats::kFontBlendCount> mixed{};
+    const auto through_glass = [&](std::size_t which) {
+        if (mixed[which] == 0) {
+            const formats::BlendColour& c = (*glass)[which];
+            const auto mix = [&c](int below, int colour) {
+                return static_cast<std::uint8_t>((below * (100 - c.percent) + colour * c.percent) / 100);
+            };
+            mixed[which] = static_cast<std::int16_t>(kTurningColours + out->palette.colours.size());
+            out->palette.colours.push_back({mix(kBelowGlass.r, c.r), mix(kBelowGlass.g, c.g), mix(kBelowGlass.b, c.b)});
+        }
+        return mixed[which];
+    };
+    // Few pictures have any; one whose colours would not fit beside its own ones keeps its glass as it is.
+    const bool can_mix = glass != nullptr && palette.colours.size() + formats::kFontBlendCount <= room;
     for (const auto& frame : frames) {
         PixelImage part({last.x - first.x + 1, last.y - first.y + 1});
         for_each_run(*frame, [&](const render::Point& at, std::span<const std::uint8_t> bytes) {
             for (std::size_t i = 0; i < bytes.size(); ++i) {
                 const int value = bytes[i];
+                const render::Point to{at.x - first.x + static_cast<std::int32_t>(i), at.y - first.y};
+                if (can_mix && frame->translucent && value >= formats::kBlendFirst) {
+                    part.set(to.x, to.y, through_glass(static_cast<std::size_t>(value - formats::kBlendFirst)));
+                    continue;
+                }
                 const bool own = value >= palette.start && value < palette.start + colours;
-                part.set(at.x - first.x + static_cast<std::int32_t>(i), at.y - first.y,
-                         static_cast<std::int16_t>(own ? value - palette.start + kTurningColours : value));
+                part.set(to.x, to.y, static_cast<std::int16_t>(own ? value - palette.start + kTurningColours : value));
             }
         });
         out->frames.push_back(std::move(part));
@@ -78,19 +98,13 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
 
 Expected<std::shared_ptr<const TurningPicture>, std::string> load_turning_picture(Assets& assets, int app) {
     const std::string archive = std::format("TANM_{:03}.LBX", app);
-    auto picture = assets.picture(archive, 0);
-    if (!picture) {
-        return Unexpected<std::string>{picture.error()};
+    auto read = assets.frames_once(archive, 0);
+    if (!read) {
+        return Unexpected<std::string>{read.error()};
     }
-    std::vector<std::shared_ptr<const render::Sprite>> frames;
-    for (std::size_t f = 0; f < (*picture)->frame_count; ++f) {
-        auto frame = assets.sprite(archive, 0, f);
-        if (!frame) {
-            return Unexpected<std::string>{frame.error()};
-        }
-        frames.push_back(std::move(*frame));
-    }
-    auto out = make_turning_picture(frames, (*picture)->palette.value_or(formats::PalettePart{}));
+    const auto glass = assets.blend_colours();
+    auto out =
+        make_turning_picture(read->sprites, read->palette.value_or(formats::PalettePart{}), glass ? &*glass : nullptr);
     if (!out) {
         return Unexpected<std::string>{archive + ": " + out.error()};
     }
