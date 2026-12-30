@@ -203,6 +203,53 @@ TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only,
     }
 }
 
+namespace {
+
+// Three groups; the last one has so many entries that the list scrolls.
+std::shared_ptr<const ui::Book> three_groups() {
+    auto made = std::make_shared<ui::Book>();
+    made->groups = {"First", "Second", "Third"};
+    for (int i = 0; i < 90; ++i) {
+        made->pages.push_back(page_named("T" + std::to_string(10 + i)));
+        made->pages.back().group = std::min(i / 4, 2);
+    }
+    return made;
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia: an arrow has one colour and leaves room before the name (#2629, #2630)", "[ui][book]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
+        CAPTURE(canvas.w);
+        ui::EncyclopediaScreen s(letter_art(), three_groups(), Language::english, 2);
+        ui::Surface surface;
+        s.set_canvas(canvas);
+        surface.set_size(canvas);
+        // What stands left of the names between the heading and the end of an entry's line: only the arrow, in its
+        // colour, and so many free columns before the names.
+        const auto check_arrow = [&](int group, std::size_t entry, int colour) {
+            CAPTURE(group, entry);
+            REQUIRE(s.heading_rect(group));
+            REQUIRE(s.entry_rect(entry));
+            const render::Rect heading = *s.heading_rect(group);
+            const render::Rect line = *s.entry_rect(entry);
+            const std::int32_t top = heading.y + heading.h;
+            const render::Rect place{line.x, top, s.layout().list.x - line.x, line.y + line.h - top};
+            s.draw(surface);
+            const auto found = colours_in(surface, place);
+            REQUIRE(found.size() == 1);
+            CHECK(found.begin()->first == colour);
+            CHECK(found.begin()->second > 40);
+        };
+        check_arrow(0, 2, kBright);
+        // The pointer on an entry of the next group: a second, weaker arrow.
+        const render::Rect other = s.entry_rect(6).value();
+        point_at(s, {other.x + 40, other.y + 4});
+        check_arrow(1, 6, kPlain);
+        check_arrow(0, 2, kBright);
+    }
+}
+
 TEST_CASE("technology tree: the letters under the pointer have no green edge, their band stays (#2627)", "[ui][book]") {
     constexpr render::Size kCanvas{1280, 540};
     std::vector<ui::TreeBranch> branches(8);
