@@ -7,7 +7,7 @@ What a person without a command line sees: [`../installation.md`](../installatio
 | Where | What |
 |---|---|
 | `content/first_start.*` | `portable_root()` (portable mode), `data_state()` (usable / unfinished / incomplete / outdated / none), `needed_files_missing()`, `discover_drives()` (discs in drives; Linux: mounts below `/media`, `/run/media`; macOS `/Volumes`), `check_source()` (one source, read-only: a disc image goes through the importer's scratch folder, then `detect()`; never throws, the error ends up in the result), `missing_files()` |
-| `app/import_flow.*` | `ImportFlow`: the list of copies (found by itself or added), the selected main source, the import itself. One worker thread does everything slow (hashing, extracting an image, copying); the screen takes a `snapshot()` every tick. Cancel = an exception from the importer's progress callback (code `cancelled`). Other ready copies are passed as text sources |
+| `app/import_flow.*` | `ImportFlow`: the list of copies (found by itself or added), the selected main source, the import itself. Everything slow (searching, hashing, extracting an image, copying) runs in an `Errand` (`app/errand.hpp`), one thing after the other; the screen takes a `snapshot()` every tick. See "Nothing waits for a drive". Other ready copies are passed as text sources |
 | `app/import_texts.*` | all words, English and German: labels, the plain sentences about a copy (`describe_entry`), notices, progress, result, failure. No game text; edition labels and file names come from the edition table |
 | `app/import_screen.*` | `ImportScreen` (a `ui::Screen`): drawing, mouse and keys; knows nothing about SDL; dialogs and "start" come in through `ImportScreenHost` |
 | `app/first_start.*` | `first_start_wanted()` (the decision, pure), `run_first_start()` (own window and loop before the game's own, with `--snap`, `--snap-at`, `--input-script`, `--frames` for tests), the hook in `app::run` |
@@ -113,3 +113,14 @@ fixtures are synthetic folders and disc images with a made-up edition table; no 
 ## Not yet
 
 - Nothing known; see the issue for the clean-system test by someone else.
+
+## Nothing waits for a drive
+
+A drive that starts, a disc that cannot be read well or a folder on a network drive that is gone answers when it likes (#2527, #2536).
+
+- What the flow and its work share lies in a room that both hold (`ImportFlow::Room`). Each piece of work knows the number of stops it began with; when
+  that has changed, it changes nothing any more.
+- **Stop** gives a check up at once: the screen is free, the next copy is looked at by a new thread, and the old one runs out behind it. It asks before every
+  folder, file and piece of an image, so it ends soon when the drive answers.
+- **Leaving** the screen or closing the window waits only for an import, because that one writes files: it stops at its next file.
+- When the program ends, what still runs gets one second (`LastErrands`), as with the load page ([`load-page.md`](load-page.md)).

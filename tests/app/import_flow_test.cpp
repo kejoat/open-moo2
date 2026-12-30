@@ -8,12 +8,14 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 #include "first_start_fixture.hpp"
+#include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/content/importer.hpp"
@@ -215,6 +217,213 @@ TEST_CASE("import flow: while a drive starts the check can be stopped and nothin
     flow.wait_idle();
     CHECK(flow.snapshot().phase == app::FlowPhase::done);
     CHECK(flow.snapshot().entries.size() == 1);
+    CHECK(app::wait_for_errands(std::chrono::seconds(60)));  // it still looks at the variables of this test
+}
+
+// A drive, or a folder on a network drive that is gone, answers when it likes: neither the end of the screen nor the
+// next copy waits for it (#2536).
+TEST_CASE("import flow: leaving and stopping do not wait for a drive that does not answer", "[app][first-start]") {
+    using namespace std::chrono_literals;
+    const fs::path root = fx::scratch("flow-gate");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    fx::make_game(root / "far");
+    std::atomic<bool> gate{false};
+    std::atomic<int> asked{0};
+    const auto stand = [&] {
+        ++asked;
+        for (int ms = 0; ms < 60000 && !gate; ++ms) {  // an end, should the flow wait after all
+            std::this_thread::sleep_for(1ms);
+        }
+    };
+    const auto until_asked = [&] {
+        for (int ms = 0; ms < 30000 && asked == 0; ++ms) {
+            std::this_thread::sleep_for(1ms);
+        }
+        return asked.load() > 0;
+    };
+    enum class Where : std::uint8_t { search, drives, folder };
+    for (const Where where : {Where::search, Where::drives, Where::folder}) {
+        CAPTURE(static_cast<int>(where));
+        app::FlowConfig cfg = config_for(root, table);
+        const auto slow = [&stand] {
+            stand();
+            return std::vector<c::Candidate>{};
+        };
+        if (where == Where::search) {
+            cfg.finder = slow;
+        } else if (where == Where::drives) {
+            cfg.drives = slow;
+        } else {  // the first look at the chosen folder
+            cfg.on_file_hook = [&stand](std::string_view name) {
+                if (name.ends_with("far")) {
+                    stand();
+                }
+            };
+        }
+        const auto begin = [&](app::ImportFlow& flow) {
+            gate = false;
+            asked = 0;
+            if (where == Where::search) {
+                flow.search();
+            } else if (where == Where::drives) {
+                flow.add_drives();
+            } else {
+                flow.add_source(root / "far");
+            }
+        };
+        {  // left in the middle of it
+            auto flow = std::make_unique<app::ImportFlow>(cfg);
+            begin(*flow);
+            REQUIRE(until_asked());
+            const auto from = std::chrono::steady_clock::now();
+            flow.reset();
+            CHECK(std::chrono::steady_clock::now() - from < 10s);
+            CHECK_FALSE(app::wait_for_errands(0ms));  // it still stands there
+            gate = true;
+            REQUIRE(app::wait_for_errands(60s));
+        }
+        {  // stopped: said at once, and the next copy is checked and imported meanwhile
+            app::ImportFlow flow(cfg);
+            begin(flow);
+            REQUIRE(until_asked());
+            flow.cancel();
+            CHECK(flow.snapshot().notice == app::FlowNotice::check_stopped);
+            CHECK_FALSE(flow.snapshot().searching);
+            CHECK(flow.snapshot().busy.empty());
+            flow.add_source(root / "game");
+            flow.wait_idle();
+            CHECK_FALSE(app::wait_for_errands(0ms));
+            REQUIRE(flow.can_import());
+            flow.start_import();
+            flow.wait_idle();
+            CHECK(flow.snapshot().phase == app::FlowPhase::done);
+            gate = true;
+            REQUIRE(app::wait_for_errands(60s));
+            CHECK(flow.snapshot().entries.size() == 1);  // what was given up has changed nothing
+            CHECK(flow.snapshot().phase == app::FlowPhase::done);
+        }
+    }
+}
+
+// Whether a copy is in the list already is asked of its drive, too: the screen reads the state meanwhile (#2536).
+TEST_CASE("import flow: the screen does not wait while listed copies are compared", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-compare");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    std::atomic<bool> gate{false}, asked{false};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.before_compare = [&] {
+        asked = true;
+        for (int ms = 0; ms < 5000 && !gate; ++ms) {  // an end, should the screen wait after all
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    app::ImportFlow flow(cfg);
+    flow.add_source(root / "game");
+    for (int ms = 0; ms < 30000 && !asked; ++ms) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(asked);
+    CHECK(flow.snapshot().entries.empty());  // answers although the drive does not
+    CHECK_FALSE(gate);
+    flow.cancel();
+    gate = true;
+    REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
+    CHECK(flow.snapshot().entries.empty());
+}
+
+// An import writes files: whoever closes the window waits until it has stopped (#2536).
+TEST_CASE("import flow: closing waits for an import that is writing", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-writes");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    std::atomic<bool> hold{false}, held{false}, through{false};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.on_file_hook = [&](std::string_view) {
+        if (hold) {
+            held = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            through = true;
+        }
+    };
+    {
+        app::ImportFlow flow(cfg);
+        flow.add_source(root / "game");
+        flow.wait_idle();
+        REQUIRE(flow.can_import());
+        hold = true;
+        flow.start_import();
+        for (int ms = 0; ms < 30000 && !held; ++ms) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE(held);
+    }
+    CHECK(through);
+    CHECK(app::wait_for_errands(std::chrono::seconds(60)));
+    CHECK_FALSE(fs::exists(root / "data" / c::kManifestName));
+}
+
+// A backup disk has tens of thousands of folders: the search among them ends when it is stopped (#2527).
+TEST_CASE("import flow: the search in a large folder or drive can be stopped, and closing does not wait for its end",
+          "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-large");
+    const c::EditionTable table = fx::fake_table();
+    constexpr int kFolders = 200;
+    for (int i = 0; i < kFolders; ++i) {
+        fs::create_directories(root / "disk" / ("folder" + std::to_string(i)));
+    }
+    std::atomic<int> folders{0};
+    std::atomic<bool> hold{true};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.drives = {};
+    cfg.mounts = {root / "disk"};
+    cfg.on_file_hook = [&](std::string_view) {
+        ++folders;
+        while (hold) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    };
+    const auto until_first_folder = [&] {
+        for (int ms = 0; ms < 30000 && folders == 0; ++ms) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    for (const bool drive : {false, true}) {
+        CAPTURE(drive);
+        const auto look = [&](app::ImportFlow& flow) {
+            folders = 0;
+            hold = true;
+            if (drive) {
+                flow.add_drives();
+            } else {
+                flow.add_source(root / "disk");
+            }
+            until_first_folder();
+        };
+        app::ImportFlow flow(cfg);
+        look(flow);
+        REQUIRE(folders == 1);
+        flow.cancel();
+        hold = false;
+        flow.wait_idle();
+        const app::FlowSnapshot s = flow.snapshot();
+        REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
+        CHECK(folders == 1);  // it went into no other folder
+        CHECK(s.entries.empty());
+        CHECK(s.busy.empty());
+        CHECK_FALSE(s.searching);
+        CHECK(s.notice == app::FlowNotice::check_stopped);
+        // The window is closed in the middle of a search.
+        {
+            app::ImportFlow closed(cfg);
+            look(closed);
+            hold = false;
+        }
+        REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
+        CHECK(folders < kFolders);
+    }
 }
 
 TEST_CASE("import flow: a drive that fails ends the search", "[app][first-start]") {

@@ -1,5 +1,6 @@
 # What the thread sanitizer reports in libraries that are not ours (preset linux-clang-thread).
-# The message bus of the system, reached through SDL: two locks of its own in both orders, all on one thread.
+# The message bus of the system, reached through SDL: two locks of its own in both orders. The window's thread serves it, and
+# the sound's thread may ask it for its priority. None of our own locks may be taken inside a call of the bus.
 deadlock:libdbus-1.so
 # The library that gives sounds a place: how its own threads hand over memory cannot be seen from outside.
 race:libopenal.so

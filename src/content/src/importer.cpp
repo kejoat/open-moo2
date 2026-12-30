@@ -15,7 +15,6 @@
 #include <set>
 #include <span>
 #include <sstream>
-#include <thread>
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -23,6 +22,7 @@
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/lbx.hpp"
@@ -124,6 +124,22 @@ fs::path with_part(fs::path target) {
     return target;
 }
 
+// Renames; a file that another program holds for a moment (a virus scanner) gets some more tries.
+void move_file(const fs::path& from, const fs::path& to) {
+    const auto until = std::chrono::steady_clock::now() + kPatience;
+    std::error_code ec;
+    do {
+        ec.clear();
+        fs::rename(from, to, ec);
+        if (!ec) {
+            return;
+        }
+    } while (wait_for_next_try(until));
+    throw ImportError("io-error",
+                      std::format("cannot rename '{}' to '{}': {}", to_utf8(from), to_utf8(to), ec.message()),
+                      "cannot-rename", {to_utf8(from), to_utf8(to), ec.message()});
+}
+
 // Writes `text` to a *.part file and renames it over `target`.
 void write_atomically(const fs::path& target, const std::string& text) {
     const fs::path tmp = with_part(target);
@@ -136,13 +152,7 @@ void write_atomically(const fs::path& target, const std::string& text) {
                               {to_utf8(tmp)});
         }
     }
-    std::error_code ec;
-    fs::rename(tmp, target, ec);
-    if (ec) {
-        throw ImportError("io-error",
-                          std::format("cannot rename '{}' to '{}': {}", to_utf8(tmp), to_utf8(target), ec.message()),
-                          "cannot-rename", {to_utf8(tmp), to_utf8(target), ec.message()});
-    }
+    move_file(tmp, target);
     OPENMOO2_LOG_DEBUG("content", "wrote {} ({} bytes)", log::path_str(target), text.size());
 }
 
@@ -205,12 +215,7 @@ void copy_bytes(const fs::path& from, const fs::path& to) {
     out.close();
     std::error_code ec;
     fs::remove(to, ec);
-    fs::rename(part, to, ec);
-    if (ec) {
-        throw ImportError("io-error",
-                          std::format("cannot rename '{}' to '{}': {}", to_utf8(part), to_utf8(to), ec.message()),
-                          "cannot-rename", {to_utf8(part), to_utf8(to), ec.message()});
-    }
+    move_file(part, to);
     OPENMOO2_LOG_TRACE("content", "copied {} to {}: {} bytes", log::path_str(from), log::path_str(to), copied);
 }
 
@@ -603,22 +608,6 @@ PatchRun lay_patches(const ImportOptions& options, const EditionTable& table, st
     return run;
 }
 
-// Renames; a file that another program holds for a moment (a virus scanner) gets some more tries.
-void move_file(const fs::path& from, const fs::path& to) {
-    std::error_code ec;
-    for (int attempt = 0; attempt < 5; ++attempt) {
-        ec.clear();
-        fs::rename(from, to, ec);
-        if (!ec) {
-            return;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    throw ImportError("io-error",
-                      std::format("cannot rename '{}' to '{}': {}", to_utf8(from), to_utf8(to), ec.message()),
-                      "cannot-rename", {to_utf8(from), to_utf8(to), ec.message()});
-}
-
 // The files the manifest of `dir` lists; names that would leave the folder are left out.
 std::set<std::string> listed_files(const Manifest& m) {
     std::set<std::string> out;
@@ -999,6 +988,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         PrepareOptions po;
         po.scratch_dir = options.scratch_dir;
         po.progress = options.progress;
+        po.on_file = options.on_file;
         po.keep = [&](std::string_view n) {
             return lacking.contains(std::string(n)) || damaged_need.contains(std::string(n));
         };

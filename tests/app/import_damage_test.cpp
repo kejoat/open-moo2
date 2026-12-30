@@ -16,10 +16,12 @@
 
 #include "first_start_fixture.hpp"
 #include "import_pictures.hpp"
+#include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/app/reimport.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/message_text.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -662,6 +664,7 @@ TEST_CASE("stop: the check of a copy can be stopped, and what is queued behind i
     CHECK_FALSE(screen.checking());
     // Now Esc leaves.
     CHECK(screen.handle(esc).kind == ui::Transition::Kind::quit);
+    CHECK(app::wait_for_errands(std::chrono::seconds(60)));  // the hook looks at the variables of this test
 }
 
 TEST_CASE("stop: the second check of a listed copy leaves the list as it was, and the sentence is true (#1306)",
@@ -698,6 +701,37 @@ TEST_CASE("stop: the second check of a listed copy leaves the list as it was, an
     REQUIRE(s.notice == app::FlowNotice::check_stopped);
     CHECK(app::describe_notice(s.notice, Language::english).find("the list stays as it was") != std::string::npos);
     CHECK(app::describe_notice(s.notice, Language::german).find("die Liste bleibt") != std::string::npos);
+    CHECK(app::wait_for_errands(std::chrono::seconds(60)));  // the hook looks at the variables of this test
+}
+
+TEST_CASE("stop: the page of the settings closes while a drive does not answer (#2536)", "[app][first-start]") {
+    const fs::path root = fx::scratch("stop-page");
+    const c::EditionTable table = big_table();
+    std::atomic<bool> gate{false};
+    std::atomic<bool> asked{false};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.finder = [&] {
+        asked = true;
+        for (int ms = 0; ms < 60000 && !gate; ++ms) {  // an end, should the page wait after all
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return std::vector<c::Candidate>{};
+    };
+    auto page = app::make_reimport_screen(std::move(cfg), nullptr, [] {}, false, {});
+    for (int ms = 0; ms < 30000 && !asked; ++ms) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(asked);
+    (void)page->tick();
+    CHECK(page->handle(key_down(ui::Key::escape)).kind == ui::Transition::Kind::stay);  // stops the check
+    (void)page->tick();
+    CHECK(page->handle(key_down(ui::Key::escape)).kind == ui::Transition::Kind::pop);  // leaves
+    const auto from = std::chrono::steady_clock::now();
+    page.reset();
+    CHECK(std::chrono::steady_clock::now() - from < std::chrono::seconds(10));
+    CHECK_FALSE(app::wait_for_errands(std::chrono::milliseconds(0)));  // the drive still stands there
+    gate = true;
+    REQUIRE(app::wait_for_errands(std::chrono::seconds(60)));
 }
 
 TEST_CASE("disc image: extracted and hashed once for the check, not again by the import", "[content][first-start]") {

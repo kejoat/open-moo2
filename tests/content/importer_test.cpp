@@ -11,8 +11,11 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
+#include <utility>
 
+#include "../held_folder.hpp"  // windows.h
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/content/edition.hpp"
@@ -20,6 +23,7 @@
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/source.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace fs = std::filesystem;
@@ -216,6 +220,97 @@ TEST_CASE("find_data_root: folder, nested folder, disc image, nothing", "[conten
     write_file(root / "few" / "a" / "A.LBX", "x");
     CHECK(c::find_data_root(root / "few") == root / "few" / "a");
 }
+
+TEST_CASE("find_data_root: the search can be stopped before every folder (#2527)", "[content][import]") {
+    const fs::path root = scratch("imp-stop-search");
+    for (int i = 0; i < 50; ++i) {
+        fs::create_directories(root / "disk" / ("folder" + std::to_string(i)));
+    }
+    int asked = 0;
+    const c::FileFn stop = [&asked](std::string_view) {
+        if (++asked == 5) {
+            throw c::ImportError("cancelled", "stopped");
+        }
+    };
+    const auto code_of = [](const auto& search) {
+        try {
+            search();
+        } catch (const c::ImportError& e) {
+            return e.code();
+        }
+        return std::string{"none"};
+    };
+    CHECK(code_of([&] { (void)c::find_data_root(root / "disk", stop); }) == "cancelled");
+    CHECK(asked == 5);
+    // The same out of a check of a folder and out of the search of the drives, which passes over what is no game.
+    asked = 0;
+    c::PrepareOptions options;
+    options.on_file = stop;
+    CHECK(code_of([&] { (void)c::prepare_source(root / "disk", options); }) == "cancelled");
+    CHECK(asked == 5);
+    asked = 0;
+    CHECK(code_of([&] { (void)c::drives_among({root / "disk", root / "disk"}, stop); }) == "cancelled");
+    CHECK(asked == 5);
+}
+
+#if defined(_WIN32)
+namespace {
+// A file that a virus scanner has open: it can be read and written, but not renamed or removed.
+class ScannedFile {
+public:
+    explicit ScannedFile(const fs::path& file)
+        : held_(::CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, nullptr)) {
+        REQUIRE(held_ != INVALID_HANDLE_VALUE);
+    }
+    ~ScannedFile() { (void)let_go(); }
+    ScannedFile(const ScannedFile&) = delete;
+    ScannedFile& operator=(const ScannedFile&) = delete;
+    ScannedFile(ScannedFile&&) = delete;
+    ScannedFile& operator=(ScannedFile&&) = delete;
+    // False = it had let go before.
+    bool let_go() {
+        const HANDLE held = std::exchange(held_, INVALID_HANDLE_VALUE);
+        return held != INVALID_HANDLE_VALUE && ::CloseHandle(held) != 0;
+    }
+
+private:
+    HANDLE held_;
+};
+}  // namespace
+
+// A virus scanner opens every new file for a moment; then it cannot be renamed (#2528).
+TEST_CASE("import: a new file that another program holds for a moment does not end the first import",
+          "[content][import]") {
+    const fs::path root = scratch("imp-held");
+    make_game(root / "src");
+    const fs::path data = root / "data";
+    c::ImportOptions opt;
+    opt.source = root / "src";
+    opt.data_dir = data;
+    // The scanner lets go of each file when the program waits for it.
+    std::optional<ScannedFile> archive;
+    std::optional<ScannedFile> list;
+    int waits = 0;
+    const openmoo2::InsteadOfWaiting instead([&] {
+        ++waits;
+        if (archive && archive->let_go()) {
+            return true;
+        }
+        return list && list->let_go();
+    });
+    opt.on_file = [&](std::string_view name) {
+        if (!archive && fs::exists(data / c::kUnfinishedName)) {  // the copying begins
+            archive.emplace(data / (std::string(name) + ".part"));
+            list.emplace(data / (std::string(c::kManifestName) + ".part"));
+        }
+    };
+    CHECK_NOTHROW(c::import_data(opt, fake_table()));
+    CHECK(waits == 2);
+    CHECK(c::verify_data(data).passed());
+    CHECK_FALSE(fs::exists(data / (std::string(c::kManifestName) + ".part")));
+}
+#endif
 
 TEST_CASE("detect: exact, close, incomplete, unknown", "[content][import]") {
     const fs::path root = scratch("imp-detect");

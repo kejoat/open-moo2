@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/content/edition.hpp"
+
 namespace openmoo2::content {
 
 inline constexpr std::string_view kGogProductId = "1207661633";
@@ -96,7 +98,8 @@ struct SteamAppManifest {
 
 // The folder that directly holds the data files, found from what the user gave: the folder itself, or the shallowest
 // sub folder (up to 3 levels) with at least 20 *.LBX files, else the one with the most. Throws ImportError:
-// source-not-found (also for a file: disc images go through prepare_source), no-game-data.
-[[nodiscard]] std::filesystem::path find_data_root(const std::filesystem::path& given);
+// source-not-found (also for a file: disc images go through prepare_source), no-game-data. `on_folder` hears of every
+// folder before it is opened and may throw ImportError("cancelled"): a whole disk has tens of thousands (#2527).
+[[nodiscard]] std::filesystem::path find_data_root(const std::filesystem::path& given, const FileFn& on_folder = {});
 
 }  // namespace openmoo2::content
