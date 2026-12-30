@@ -1984,7 +1984,7 @@ MarkFields GalaxyMapScreen::mark_fields() const {
     };
     if (game_handler_) {
         out.begin_area();
-        out.parts.push_back({.place = out.places.size(), .area = map_layout_.place(kGamePlate)});
+        out.parts.push_back({.place = out.places.size(), .area = map_layout_.place(kGameLight)});
         button(kGameButton, true);
     }
     // The stars and fleets in sight; the others are reached with the arrows, which move the map along.

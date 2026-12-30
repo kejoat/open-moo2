@@ -109,29 +109,100 @@ std::array<Joint, 9> joints(const LongBar& bar) {
 
 // ---- the shape of the buttons ----
 
-// The dark line of each painted joint at some rows, from the left end of the bar to its right end; ZOOM stands between
-// the fourth and the fifth.
-constexpr std::array<std::int32_t, 6> kLineRows{427, 436, 445, 454, 463, 473};
-constexpr std::array<std::array<std::int32_t, kLineRows.size()>, kPaintedBar + 2> kLines{
-    {{21, 16, 12, 9, 6, 6},
-     {93, 91, 86, 84, 82, 82},
-     {166, 164, 161, 159, 158, 158},
-     {236, 236, 235, 234, 234, 233},
-     {309, 309, 308, 308, 308, 308},
-     {381, 381, 383, 383, 383, 384},
-     {454, 454, 457, 459, 460, 460},
-     {527, 528, 530, 532, 535, 535}}};
+// The outline of the painted buttons, dot by dot (#2513). Each edge is a list of steps: from this row on the last (or
+// the first) dot of the button lies in this column. The half-dark dots beside a joint belong to the joint, so the upper
+// corners are round as they are painted. A row of 0 ends a list.
+struct EdgeStep {
+    std::int32_t row = 0, column = 0;
+};
+using Edge = std::array<EdgeStep, 16>;
 
-// The column of a line in a row, between the measured rows on the straight way.
-std::int32_t line_at(std::size_t line, std::int32_t row) noexcept {
-    const auto& at = kLines.at(line);
-    std::size_t n = 0;
-    while (n + 2 < kLineRows.size() && row > kLineRows.at(n + 1)) {
-        ++n;
+// The first dots of the buttons, from COLONIES to INFO.
+constexpr std::array<Edge, kPaintedBar> kFirst{
+    {{{{428, 23},
+       {429, 21},
+       {430, 20},
+       {434, 19},
+       {436, 18},
+       {437, 17},
+       {438, 16},
+       {439, 15},
+       {443, 14},
+       {447, 13},
+       {450, 12},
+       {453, 11},
+       {455, 10},
+       {458, 9},
+       {461, 8},
+       {465, 7}}},
+     {{{428, 95},
+       {429, 94},
+       {432, 93},
+       {436, 92},
+       {437, 91},
+       {438, 90},
+       {441, 89},
+       {444, 88},
+       {447, 87},
+       {452, 86},
+       {456, 85},
+       {459, 84},
+       {465, 83}}},
+     {{{428, 168},
+       {429, 167},
+       {430, 166},
+       {436, 165},
+       {437, 164},
+       {441, 163},
+       {445, 162},
+       {451, 161},
+       {456, 160},
+       {461, 159}}},
+     {{{428, 312}, {429, 311}, {452, 310}}},
+     {{{428, 383}, {429, 382}, {437, 383}, {440, 384}, {461, 385}}},
+     {{{428, 456}, {429, 455}, {433, 456}, {438, 457}, {439, 458}, {440, 459}, {447, 460}, {457, 461}}}}};
+// Their last dots.
+constexpr std::array<Edge, kPaintedBar> kLast{
+    {{{{428, 90},
+       {429, 91},
+       {433, 90},
+       {436, 89},
+       {437, 87},
+       {438, 86},
+       {440, 85},
+       {444, 84},
+       {447, 83},
+       {453, 82},
+       {458, 81},
+       {467, 80}}},
+     {{{428, 162}, {429, 163}, {437, 161}, {438, 160}, {440, 159}, {446, 158}, {452, 157}, {464, 156}}},
+     {{{428, 234}, {429, 235}, {435, 234}, {436, 233}, {437, 232}}},
+     {{{428, 378}, {429, 380}, {443, 381}, {454, 382}}},
+     {{{428, 451}, {429, 452}, {430, 453}, {438, 454}, {441, 455}, {446, 456}, {452, 457}, {460, 458}}},
+     {{{428, 525},
+       {429, 527},
+       {433, 528},
+       {436, 527},
+       {439, 528},
+       {443, 529},
+       {447, 530},
+       {453, 531},
+       {457, 532},
+       {460, 533},
+       {464, 534},
+       {469, 533},
+       {473, 532},
+       {474, 531}}}}};
+
+// The column of an edge in a row.
+std::int32_t edge_at(const Edge& edge, std::int32_t row) noexcept {
+    std::int32_t out = edge.front().column;
+    for (const EdgeStep& step : edge) {
+        if (step.row != 0 && step.row <= row) {
+            out = step.column;
+        }
     }
-    const std::int32_t from = kLineRows.at(n), to = kLineRows.at(n + 1);
-    const std::int32_t here = std::clamp(row, from, to);
-    return (at.at(n) * (to - here) + at.at(n + 1) * (here - from) + (to - from) / 2) / (to - from);
+    return out;
 }
 
 // ---- the letters ----
@@ -475,18 +546,16 @@ std::int32_t LongBar::shift(std::int32_t x) const noexcept {
 }
 
 BarSpan painted_span(std::size_t painted, std::int32_t row) noexcept {
-    const std::size_t line = painted < 3 ? painted : painted + 1;
-    return {line_at(line, row) + 1, line_at(line + 1, row)};
+    return {edge_at(kFirst.at(painted), row), edge_at(kLast.at(painted), row) + 1};
 }
 
 BarSpan LongBar::span(std::size_t k, std::int32_t row) const noexcept {
-    // The painted line each joint of the long bar shows; ZOOM's joint has one at each side.
-    constexpr std::array<std::size_t, kLongBar + 1> kShows{0, 1, 2, 2, 3, 5, 6, 6, 7};
-    constexpr std::size_t kZoom = kBarSide;
+    // Each end is that of the painted button its joint comes from.
     const std::array<Joint, kLongBar + 1> parts = joints(*this);
-    const std::size_t left = k == kZoom ? kShows[kZoom] + 1 : kShows.at(k);
-    return {line_at(left, row) + parts.at(k).shift_at(row) + 1,
-            line_at(kShows.at(k + 1), row) + parts.at(k + 1).shift_at(row)};
+    const Joint& left = parts.at(k);
+    const Joint& right = parts.at(k + 1);
+    return {painted_span(*left.art_behind, row).from + left.shift_at(row),
+            painted_span(*right.art_before, row).to + right.shift_at(row)};
 }
 
 render::Rect LongBar::field(BarButton button) const noexcept {
