@@ -183,7 +183,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-136 rows on six pages: 127 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
+137 rows on six pages: 128 settings of `openmoo2.ini`, seven lines that open a window and two that act at once (next piece of music, tips again). The player's own keys stand behind "change the keys",
 42 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -344,7 +344,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 37 | weapons with numbers | `battle_numbers` | F |
 |  | 38 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-45 rows, 7 headings: these 38, `natural_names`, `encyclopedia_still` (#2471) and `tech_tree_round` (#2412) after the encyclopedia, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
+46 rows, 7 headings: these 38, `natural_names`, `encyclopedia_still` (#2471), `encyclopedia_stop_still` (a trial, #2499) and `tech_tree_round` (#2412) after the encyclopedia, and `map_tax_rate`, `map_buttons`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 
