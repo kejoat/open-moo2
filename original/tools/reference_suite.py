@@ -11,6 +11,8 @@ headless and muted in a few processes side by side, and prints how many tests ra
 reason of every skip. A skip that is not on the table's short list of allowed skips counts as an error: a silent
 skip is how a broken match with the original went unnoticed. So does a list of cases that got shorter (#1191):
 `reference_cases.json` holds the number of cases of every reference, written by `--write-counts`, never by hand.
+Runs with "alone" in the table measure real time: they start one after the other when all others are done. One that is
+red all the same (somebody else keeps the PC busy) runs once more, and the report names what came out both times.
 
 Examples:
     py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
@@ -77,6 +79,7 @@ class TestResult:
     detail: str = ""  # failure text or skip reason
     run: str = ""
     seconds: float = 0.0
+    said: str = ""  # the last of what the test itself printed (its measured numbers)
 
 
 @dataclass
@@ -88,6 +91,7 @@ class RunResult:
     assertions: int = 0
     tests: list[TestResult] = field(default_factory=list)
     problem: str = ""  # the whole run failed: crash, nothing matched, no report
+    first_try: RunResult | None = None  # of a run with "alone" that was red at first: that result, this one is the second
 
 
 def load_table(path: Path = TABLE) -> dict:
@@ -260,6 +264,7 @@ def parse_junit(path: Path, run_id: str) -> tuple[list[TestResult], int]:
             out.append(TestResult(name, "skipped", " ".join(lines) or "(no reason given)", run_id, seconds))
         else:
             out.append(TestResult(name, "passed", "", run_id, seconds))
+        out[-1].said = " | ".join((case.findtext("system-out") or "").strip().splitlines()[-5:])[:600]
     return out, assertions
 
 
@@ -350,6 +355,53 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
     return result
 
 
+def is_red(result: RunResult) -> bool:
+    return bool(result.problem) or any(t.status == "failed" for t in result.tests)
+
+
+def run_alone(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout: int) -> RunResult:
+    """A run that measures real time, while no other one of the suite works; red = once more, and that result counts."""
+    first = run_one(run, exe, refs, game, scratch, timeout)
+    if not is_red(first):
+        return first
+    second_scratch = scratch / "second"  # nothing of the first try lies in the way
+    second_scratch.mkdir(exist_ok=True)
+    second = run_one(run, exe, refs, game, second_scratch, timeout)
+    second.first_try = first
+    return second
+
+
+def run_all(runs: list[dict], exe: Path, refs: Path, game: Path, scratch: Path, timeout: int, jobs: int) -> list[RunResult]:
+    """All runs, `jobs` side by side, then those with "alone", one after the other. The results in the order of `runs`."""
+    results: dict[str, RunResult] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {r["id"]: pool.submit(run_one, r, exe, refs, game, scratch, timeout) for r in runs if not r.get("alone")}
+        for run_id, f in futures.items():
+            results[run_id] = f.result()
+    for r in runs:
+        if r.get("alone"):
+            results[r["id"]] = run_alone(r, exe, refs, game, scratch, timeout)
+    return [results[r["id"]] for r in runs]
+
+
+def both_tries(result: RunResult) -> dict | None:
+    """What came out at the first and at the second try of a run that was red at first, for the tests that were red in
+    one of them; None = it ran only once."""
+    first = result.first_try
+    if first is None:
+        return None
+    red = {t.name for r in (first, result) for t in r.tests if t.status == "failed"}
+
+    def told(r: RunResult) -> list[str]:
+        lines = [f"problem: {r.problem}"] if r.problem else []
+        for t in r.tests:
+            if t.name in red:
+                what = " / ".join(ln.strip() for ln in t.detail.splitlines()[:6])[:400]
+                lines.append(f"{t.status}: {t.name}" + "".join(f"; {x}" for x in (what, t.said) if x))
+        return lines or ["passed"]
+    return {"run": result.run_id, "first": told(first), "second": told(result)}
+
+
 def allowed_skip(name: str, table: dict) -> str | None:
     """The reason from the table if this test may be skipped, else None."""
     for entry in table["allowed_skips"]:
@@ -396,6 +448,7 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
                      for t in combined["failed"]],
         "skips": [{"test": t.name, "reason": t.detail, "allowed": allowed_skip(t.name, table)} for t in combined["skipped"]],
         "problems": [{"run": r.run_id, "problem": r.problem} for r in results if r.problem],
+        "repeats": [tries for r in results if (tries := both_tries(r))],
     }
 
 
@@ -415,6 +468,11 @@ def print_report(rep: dict, out=None) -> None:
     for f in rep["failures"]:
         first = " / ".join(ln.strip() for ln in f["detail"].splitlines()[:6])
         emit(f"FAILED [{', '.join(f['runs'])}] {f['test']}\n    {first[:600]}")
+    for r in rep["repeats"]:
+        emit(f"RAN TWICE, alone: {r['run']} (red at first; the second try counts)")
+        for words, lines in (("first", r["first"]), ("second", r["second"])):
+            for line in lines:
+                emit(f"    {words} try: {line}")
     for s in rep["skips"]:
         tag = f"allowed: {s['allowed']}" if s["allowed"] else "NOT ALLOWED"
         emit(f"SKIPPED ({tag}) {s['test']}\n    reason: {s['reason']}")
@@ -457,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.list:
             for run in table["runs"]:
                 what = f"recorded game {run['recorded']}" if "recorded" in run else f"tests {run['tests']}"
-                print(f"{run['id']}{' (slow)' if run.get('slow') else ''}: {what}; {run.get('why', '')}")
+                print(f"{run['id']}{' (slow)' if run.get('slow') else ''}{' (alone)' if run.get('alone') else ''}: {what}; {run.get('why', '')}")
                 for var, spec in run.get("env", {}).items():
                     print(f"    {var} = {spec}")
             for var, why in sorted(table["excluded"].items()):
@@ -499,9 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             for line in more:
                 log.warning("more cases than noted, note them with --write-counts: %s", line)
             started = time.monotonic()
-            with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-                futures = [pool.submit(run_one, r, exe, refs, game, scratch, args.timeout) for r in runs]
-                results = [f.result() for f in futures]
+            results = run_all(runs, exe, refs, game, scratch, args.timeout, args.jobs)
             for r in results:  # after the run, so that the other cases are compared all the same
                 r.problem = "; ".join(t for t in (wrong.get(r.run_id, ""), r.problem) if t)
             rep_table = table if not args.only else {**table, "allowed_skips": table["allowed_skips"]}

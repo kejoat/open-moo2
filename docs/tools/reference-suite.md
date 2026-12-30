@@ -31,6 +31,9 @@ The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 
 py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow-only --jobs 4
 ```
 
+**Runs that measure real time** (`"alone"` in the table, with the reason: `beside-run`, `pointer-clock`, `turn-line`, `turn-line-de`) start when all others are done, one after the other, so that their limits can stay strict: beside ten
+others `beside-run` got 384 of the more than 400 pictures it wants, alone about 480. Red all the same, because somebody else keeps the PC busy: that run starts once more, alone, the second result counts, and `RAN TWICE` names what came out both times.
+
 Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts 4 test processes side by side
 (`--jobs N`; more than 16 gain nothing, the longest group alone sets the time; about 130 MB each), headless
 (`SDL_VIDEODRIVER=offscreen`) and muted, each in its own scratch working folder (the crash tests write
@@ -43,7 +46,7 @@ reason. A test counts as ran when at least one run executed it; a skip in one ru
 covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, a test skipped that
 is not on the table's `allowed_skips` (each with a reason), or a reference has fewer cases than noted (below); 2 setup
 error (no test program, a reference missing, bad arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
-`failures` (with `runs`, every run the test failed in), `skips` (with `allowed`), `problems`.
+`failures` (with `runs`, every run the test failed in), `skips` (with `allowed`), `problems`, `repeats` (`run`, `first` and `second`: what came out at both tries of a run with `alone`).
 
 ## The table `original/tools/reference_suite.json`
 
@@ -51,6 +54,7 @@ error (no test program, a reference missing, bad arguments). `--json`: keys `ran
   to value. Values: `game` (the installed game, `original/install/1.31-en`), `install:NAME` (another install next to it),
   `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
   `slow`: only with `--slow` or `--slow-only`; `timeout`: seconds for this run instead of `--timeout`. A run that is stopped for its time shows what it has written to the standard error until then.
+  `alone`: why this run measures real time and must have the PC for itself (above).
   Several runs may use the same variable with different case folders; one test may run in several runs.
   A run with `recorded` in place of `tests` and `env` plays a recorded game with the game program of the same build: `tool` (`human_cmp.py` or `series_cmp.py` in [`turncmp`](../../original/tools/turncmp/README.md)), `series` (`refs:PATH`), `args`
   (`--known 6:orders,11:turn` names the differences that are explained; any other turns the run red). Most of them are slow runs.
