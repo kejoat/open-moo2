@@ -246,7 +246,8 @@ public:
     struct Stand {
         std::uint32_t stardate = 0;             // x 10
         std::vector<std::uint8_t> missing{};    // whose people have not ended their turn
-        std::optional<std::uint8_t> playing{};  // whose person sits at the game
+        std::optional<std::uint8_t> playing{};  // whose person sits at the game; the last one always does
+        bool alone = false;                     // one person is left
     };
     [[nodiscard]] Stand stand();
     // Counts the games that this table has seen: another number, and nothing of before belongs to the game any more.
@@ -285,6 +286,7 @@ private:
     Session& session_;
     std::map<sim::PlayerId, Chair> chairs_{};
     int games_ = 0;
+    std::shared_ptr<const void> game_{};  // Session::own_files, another one for every game that is loaded or begun
 };
 
 // The bombs over a colony when its attacker sits at another computer: he cannot stop them one by one yet, so all fall,
