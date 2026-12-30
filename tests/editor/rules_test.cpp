@@ -287,7 +287,7 @@ TEST_CASE("rules: time passed since an event, a goal or a scene, and a talk the 
 
 TEST_CASE("rules: a new condition never waits for what waits for it, and a longer circle is told (#2321)",
           "[editor][rules]") {
-    const auto work = new_work();
+    auto work = new_work();
     const Form& after = *condition_form("after");
     const Slot& what = *after.slot("event");
     const auto when = [](const char* list, std::size_t n) { return Path{std::string{list}, n, std::string{"when"}}; };
@@ -296,14 +296,22 @@ TEST_CASE("rules: a new condition never waits for what waits for it, and a longe
         out.insert(out.end(), {std::string{"all"}, std::size_t{1}});
         return out;
     };
+    // The first event waits for the goal: chosen by hand, for the page never picks the goal that wins the map (#2436).
+    const auto by_goal = [&] {
+        const JsonValue goal = text_value(part_at(*work, {std::string{"goals"}, std::size_t{0}}).find("id")->string);
+        JsonValue all = json(R"({"all": [{"is": "after", "goal": "", "turns": 5}]})");
+        all.members[0].value.items[0].members[1].value = goal;
+        all.members[0].value.items.insert(all.members[0].value.items.begin(), part_at(*work, when("triggers", 0)));
+        work = by_hand(*work, {set_value(in_file(*work, when("triggers", 0)), std::move(all))});
+        REQUIRE(part_at(*work, second("triggers", 0)).find("goal") != nullptr);
+    };
     const auto refused = [&](const Path& at) {
         const auto did = work->change_rules("s", kMap, [&](const RuleEdit& e) { return e.add_condition(at, after); });
         CHECK_FALSE(did.fault.de.empty());
         return did.fault.en.find("can come before this") != std::string::npos;
     };
     step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
-    step(*work, [&](const RuleEdit& e) { return e.add_condition(when("triggers", 0), after); });
-    REQUIRE(part_at(*work, second("triggers", 0)).find("goal") != nullptr);
+    by_goal();
     // The goal has nothing to wait for, then the second event, and never the first one.
     CHECK(refused(when("goals", 0)));
     step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::money); });
@@ -327,6 +335,41 @@ TEST_CASE("rules: a new condition never waits for what waits for it, and a longe
     const auto joins = choices_for(work->document(), kMap, when("triggers", 1), join_slot(), {}, false);
     step(*work, [&](const RuleEdit& e) { return e.choose(when("triggers", 1), join_slot(), joins[1]); });
     CHECK_FALSE(told(*work, "in a circle"));
+}
+
+TEST_CASE("rules: what waits for the only goal of a map comes after the victory (#2436)", "[editor][rules]") {
+    const auto work = new_work();  // one goal, and the player has to reach it
+    const Form& after = *condition_form("after");
+    const Slot& what = *after.slot("event");
+    const Path when{std::string{"triggers"}, std::size_t{0}, std::string{"when"}};
+    const Path second{when[0], when[1], when[2], std::string{"all"}, std::size_t{1}};
+    const auto warned = [&] { return told(*work, "plays on after the victory"); };
+    // The page does not pick it by itself: there is nothing else yet.
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+    const auto did = work->change_rules("s", kMap, [&](const RuleEdit& e) { return e.add_condition(when, after); });
+    CHECK(did.fault.en.find("can come before this") != std::string::npos);
+    // A second event is taken, not the goal; the author can choose the goal, and is told.
+    step(*work, [](const RuleEdit& e) { return e.add_event(EventCard::money); });
+    step(*work, [&](const RuleEdit& e) { return e.add_condition(when, after); });
+    CHECK(part_at(*work, second).find("event") != nullptr);
+    CHECK_FALSE(warned());
+    const auto all = choices_for(work->document(), kMap, second, what, {}, false);
+    const auto goal = std::ranges::find(all, std::string_view{"goal"}, &RuleChoice::member);
+    REQUIRE(goal != all.end());
+    step(*work, [&](const RuleEdit& e) { return e.choose(second, what, *goal); });
+    CHECK(warned());
+    CHECK(good(work->points()));
+    playable(work->document());
+    // A second goal the player has to reach: the map goes on after the first one.
+    const auto added = step(*work, [&](const RuleEdit& e) { return e.add_goal(*condition_form("treasury")); });
+    CHECK_FALSE(warned());
+    step(*work, [&](const RuleEdit& e) { return e.remove({added.chosen[0], added.chosen[1]}); });
+    CHECK(warned());
+    // So a new goal may wait for it.
+    const auto fresh = new_work();
+    const auto next = step(*fresh, [&](const RuleEdit& e) { return e.add_goal(after); });
+    CHECK(part_at(*fresh, {next.chosen[0], next.chosen[1], std::string{"when"}}).find("goal") != nullptr);
+    CHECK_FALSE(told(*fresh, "plays on after the victory"));
 }
 
 TEST_CASE("rules: only the scenes of this map can come before something (#2321)", "[editor][rules]") {
