@@ -115,7 +115,7 @@ public:
             case CampaignOrderKind::take_technology:
                 return run_technology_loss(g_, r_, o.who, o.number);
             case CampaignOrderKind::bring_field:
-                return run_field_brought(g_, r_, o.who, o.number, static_cast<int>(o.amount));
+                return run_field_brought(g_, r_, o.who, o.number, static_cast<int>(o.amount), o.hold);
             case CampaignOrderKind::set_treaty:
             case CampaignOrderKind::declare_war:
             case CampaignOrderKind::lock_treaty:
@@ -740,8 +740,11 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
             if (!there || (repeats && (o.amount < 1 || o.amount > kMostLevels))) {
                 return std::format("there is no field {} with {} levels", o.number, o.amount);
             }
+            // `hold`: an earlier field of the branch stays open, so this one is still closed (#2502).
             const int state = game.players.u8(o.who, kFieldState + o.number);
-            return state == kOpen ? std::string{} : std::format("field {} is not open (state {})", o.number, state);
+            return state == kOpen || (o.hold && state < kOpen)
+                       ? std::string{}
+                       : std::format("field {} is not open (state {})", o.number, state);
         }
         case CampaignOrderKind::give_leader:
         case CampaignOrderKind::bring_leader: {
@@ -821,6 +824,9 @@ std::string campaign_order_text(const CampaignOrder& order) {
     }
     if (order.kind == CampaignOrderKind::set_treaty) {
         out += std::format(" treaty={}", kTreaties[static_cast<std::size_t>(order.treaty) % kTreaties.size()]);
+    }
+    if (order.kind == CampaignOrderKind::bring_field && order.hold) {
+        out += " behind";
     }
     if (order.kind == CampaignOrderKind::create_ships || order.kind == CampaignOrderKind::hold_group) {
         out += order.hold ? " hold" : " free";
