@@ -697,12 +697,11 @@ std::size_t exchange_data(const fs::path& dir) {
                 back(old / name, dir / name);
             }
         }
-        const bool mixed = before_known &&
-                           (std::ranges::any_of(before, [&](const auto& name) { return fs::exists(old / name, ec); }) ||
-                            std::ranges::any_of(now, [&](const auto& name) {
-                                return is_new(name) && fs::exists(dir / name, ec) && !fs::exists(stage / name, ec);
-                            }));
-        if (mixed) {
+        const auto still_away = [&](const std::string& name) { return fs::is_regular_file(old / name, ec); };
+        const auto still_there = [&](const std::string& name) {
+            return is_new(name) && fs::exists(dir / name, ec) && !fs::exists(stage / name, ec);
+        };
+        if (before_known && (std::ranges::any_of(before, still_away) || std::ranges::any_of(now, still_there))) {
             mark_as_mixed(dir);
         }
         fs::remove(stage / manifest, ec);  // a new import goes on with the staged files, nothing does it by itself
