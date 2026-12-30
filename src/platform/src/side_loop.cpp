@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/platform/side_loop.hpp"
 
+#include <SDL3/SDL_thread.h>
+
 #include <string>
 #include <system_error>
 #include <utility>
@@ -241,6 +243,10 @@ bool SideLoop::run(const Work& loop, const Window& window) {
             try {
                 why = run_on_stack(kLoopStack, [&] {
                     const crash::ThreadCover cover;
+                    // SDL keeps something for each thread that calls it, and only gives back what its own threads had.
+                    struct GivesBack {
+                        ~GivesBack() { SDL_CleanupTLS(); }
+                    } const gives_back;
                     loop();
                 });
             } catch (...) {
