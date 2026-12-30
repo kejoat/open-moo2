@@ -377,13 +377,10 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
                                 std::nullopt, false);
         },
         true);
-    if (humans) {
-        screen->set_seat(races_taken(humans),
-                         [&options, &session, humans] { return choose_next_human(options, session, humans); });
-    } else {
-        screen->set_seat(
-            {}, [&options, &session, settings] { return choose_race(options, session, settings, {}, RaceWay::back); });
-    }
+    // No fade in the original, for several people either (seen 2026-12-30, #2640).
+    screen->set_seat(races_taken(humans), [&options, &session, settings, humans] {
+        return choose_race(options, session, settings, humans, RaceWay::back);
+    });
     return ui::Transition::replace(std::move(screen));
 }
 

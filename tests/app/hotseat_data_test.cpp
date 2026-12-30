@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "../test_tmp.hpp"
+#include "new_game_walk.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -42,6 +43,7 @@
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
@@ -809,4 +811,60 @@ TEST_CASE("hotseat: the Remake gives a turn up whose question cannot be shown (n
     run_step(stack, "click:320,300");
     CHECK(shown() == "battle-target");
     CHECK(session.data_notice.empty());
+}
+
+// The original changes the picture at once, for several people as for one (seen 2026-12-30).
+TEST_CASE("hotseat: Escape from the pictures of an own race does not fade (#2640, needs MOO2_LBX_DIR)",
+          "[app][newgame][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool several : {false, true}) {
+            CAPTURE(mode == save::SidecarMode::classic, several);
+            new_game_walk::Menu game(dir, mode);
+            ui::ScreenStack& stack = game.stack;
+            const auto top = [&] { return std::string{stack.top()->name()}; };
+            const auto races = [&]() -> const ui::RaceSelectState& {
+                const auto* screen = dynamic_cast<const ui::RaceSelectScreen*>(stack.top());
+                INFO("on top: " << top());
+                REQUIRE(screen != nullptr);
+                return screen->state();
+            };
+            run_step(stack, several ? "k:m" : "k:n");
+            if (several) {
+                run_step(stack, "click:425,177");
+            }
+            run_step(stack, "click:480,403");
+            run_step(stack, "k:enter");
+            if (several) {  // the second human: the race of the first one is taken
+                run_step(stack, "click:400,110");
+                run_step(stack, "k:enter");
+                REQUIRE(top() == "banner-select");
+                run_step(stack, "click:140,180");
+                REQUIRE(top() == "hotseat-setup");
+                run_step(stack, "click:300,228");
+            }
+            const auto taken = races().taken;
+            CHECK(std::ranges::count(taken, true) == (several ? 1 : 0));
+            run_step(stack, "click:537,398");
+            REQUIRE(races().picture_mode);
+            // The lowest light of the picture while Escape does its work: 10 = no fade.
+            const auto escape = [&] {
+                stack.handle(key("esc"));
+                int least = stack.fade_level();
+                for (int n = 0; n < kScreenTicks; ++n) {
+                    stack.tick();
+                    least = std::min(least, static_cast<int>(stack.fade_level()));
+                }
+                return least;
+            };
+            CHECK(escape() == 10);
+            CHECK_FALSE(races().picture_mode);
+            CHECK(races().taken == taken);
+            CHECK(escape() == 0);  // one step further back is the original's fade
+            CHECK(top() == (several ? "hotseat-setup" : "new-game-options"));
+        }
+    }
 }
