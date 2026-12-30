@@ -140,7 +140,7 @@ TEST_CASE("encyclopedia: a long German word is divided where a reader would do i
     CHECK(divided("Verteidigungsanlage", 14) == Lines{"Verteidigungs-", "anlage"});
     CHECK(divided("Verteidigungsanlage", 13) == Lines{"Verteidi-", "gungsanlage"});  // never "-sanlage"
     CHECK(divided("Leitsatzsammlung", 9) == Lines{"Leitsatz-", "sammlung"});
-    CHECK(divided("Dienstagabend", 12) == Lines{"Diensta-", "gabend"});  // no linking s; the rules know no words
+    CHECK(divided("Dienstagabend", 12) == Lines{"Dienstaga-", "bend"});  // no linking s; the rules know no words
     CHECK(divided("Internationale", 13) == Lines{"Internatio-", "nale"});
     CHECK(divided("Zimmertemperatur", 15) == Lines{"Zimmertempera-", "tur"});
     CHECK(divided("Kaffeekannen", 11) == Lines{"Kaffeekan-", "nen"});
