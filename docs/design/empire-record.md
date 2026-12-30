@@ -5,7 +5,7 @@ Status 2026-12-29: **built** (decision S182). Remake only; Classic keeps the fiv
 The information screen of the Remake has two pages of its own:
 
 - **Your empire over time:** six curves of the own empire: income, production, research, food left over, population, command points.
-- **This game and your wars:** the turn, the difficulty, the galaxy, the rules, the mods and the last save; colonies founded, conquered and lost, ships built and scrapped; a table of battles and ships against each opponent.
+- **This game and your wars:** the turn, the difficulty, the galaxy, the rules, the mods and the last save; colonies founded, conquered and lost, ships built and scrapped; a table of battles and ships against each opponent. A wide window has larger letters, unless the table is too long for them (14 opponents or more at 480 rows, #2578).
 
 Both show only the own empire and what its player knows anyway. An empire he has not met has no name there, and how many empires there are is never told.
 

@@ -2134,3 +2134,54 @@ TEST_CASE("picks again: the introduction closes with Classic's right button only
         CHECK(screen.help().areas.empty() == !classic);
     }
 }
+
+TEST_CASE("name fields: the mouse reaches the last letters of the longest name in the Remake (#2570)",
+          "[ui][newgame][text-edit]") {
+    const std::string letters = "abcdefghijklmn";
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<std::string> taken;
+        const auto take = [&](const std::string& name) {
+            taken.push_back(name);
+            return ui::Transition::stay();
+        };
+        // The cursor goes to the start, then a click behind the last letter and Backspace: that letter is gone.
+        const auto check = [&](test::FieldStack& f, auto& screen, const std::string& name, render::Point end) {
+            screen.set_original_field(classic);
+            f.key(ui::Key::home);
+            f.click(end);
+            CHECK(taken.empty());  // in Classic a click on the field would take the name, this is beside it
+            if (!classic) {
+                f.key(ui::Key::backspace);
+                CHECK(screen.state().name == name.substr(0, name.size() - 1));
+                f.click({end.x - 16, end.y}, 2);  // twice: the whole word
+                f.type("z");
+                CHECK(screen.state().name == "z");
+            }
+        };
+        const std::string shorter = letters.substr(0, 13);  // 104 pixels, the most the ruler's box takes
+        test::FieldStack ruler(classic);
+        check(ruler, ruler.open<ui::RulerNameScreen>(ruler_art(), shorter, take), shorter,
+              {ui::kRulerNameAt.x + 13 * 8, ui::kRulerNameAt.y + 5});
+        test::FieldStack star(classic);
+        check(star, star.open<ui::HomeStarPromptScreen>(prompt_art(), letters, take), letters,
+              {ui::kHomePromptNameAt.x + 14 * 8, ui::kHomePromptNameAt.y + 5});
+
+        // An own race: 13 letters of 11 pixels.
+        auto art = std::make_shared<ui::CustomRaceArt>(*custom_art());
+        auto fonts = std::make_shared<render::FontSet>();
+        fonts->faces[4].advance.fill(11);
+        art->fonts = fonts;
+        test::FieldStack f(classic);
+        auto& sheet = f.open<ui::CustomRaceScreen>(art, sim::CustomRace{}, nullptr);
+        f.click({ui::kCustomNameAt.x + 2, ui::kCustomNameAt.y + 5});
+        REQUIRE(sheet.state().editing_name);
+        for (int n = 0; n < 20; ++n) {
+            f.key(ui::Key::backspace);
+        }
+        f.type(shorter);
+        REQUIRE(sheet.state().name == shorter);
+        f.click({ui::kCustomNameAt.x + 13 * 11 - 1, ui::kCustomNameAt.y + 5});
+        CHECK(sheet.state().editing_name == !classic);
+    }
+}

@@ -6,11 +6,14 @@
 #include "openmoo2/ui/native_look.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "../../src/ui/src/info_draw.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/key_texts.hpp"
@@ -21,10 +24,14 @@
 #include "openmoo2/ui/editor_keys.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
+#include "openmoo2/ui/info_own_pages.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
+#include "openmoo2/ui/minefield_help.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/note_screens.hpp"
+#include "openmoo2/ui/report_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -314,6 +321,65 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
                   first.x - at.panel().at.x);
             for (const KeyChord& chord : action.keys) {
                 CHECK(painter.width(body, "(" + ui::key_cell_text(chord, lang) + ")") <= first.w);
+            }
+        }
+        // Also the longest keys with Shift, chosen and used twice (#2577).
+        const std::int32_t next_key = ui::key_page_cell_rect(0, 1).x - first.x;
+        for (const KeyChord& chord :
+             {KeyChord{KeyChord::Kind::space, 0, true}, KeyChord{KeyChord::Kind::tab, 0, true}, key_of('w')}) {
+            const std::string text = ui::key_cell_text(chord, lang);
+            INFO("key: " << text);
+            CHECK(painter.width(body, "(" + text + " !)") <= next_key);
+        }
+        // The Remake's words about the minefield stay in their box of the race report (#2576).
+        {
+            sim::CombatRules rules;
+            rules.net_chance = {20, 30, 40, 50, 80, 100};
+            const std::array<std::string, 6> hulls{"Mmmmmmm", "Mmmmmmm", "Mmmmmmm", "Mmmmmmm", "Mmmmmmm", "Mmmmmmm"};
+            ui::ReportArt report;
+            report.fonts = (*metal)->fonts;
+            ui::ReportListGroup group;
+            group.entries.resize(1);
+            group.entries[0].help = ui::minefield_help(rules, hulls, lang);
+            group.entries[0].own_help = true;
+            report.lists[0] = {group};
+            for (const std::int32_t width : {640, 854, 1138}) {
+                INFO("race report, width " << width);
+                ui::ReportState state;
+                state.places = ui::TechnologyPlaces::for_width(width, 1);
+                ui::Surface page;
+                page.set_size({width, 480});
+                ui::draw_technology_lists(page, report, state);
+                int below = 0;
+                for (std::int32_t y = 413; y < 480; ++y) {
+                    below += static_cast<int>(width - std::ranges::count(std::as_const(page).pixels().row(y), 0));
+                }
+                CHECK(below == 0);
+            }
+        }
+        // The table of the wars, with a line for everybody there can be (#2578).
+        for (const render::Size canvas : {render::Size{640, 480}, render::Size{1138, 480}, render::Size{1280, 540}}) {
+            for (std::size_t wars = 0; wars <= 15; ++wars) {
+                INFO("wars: " << wars << ", width " << canvas.w);
+                ui::InfoArt info;
+                info.fonts = (*metal)->fonts;
+                info.german = lang == Language::german;
+                auto own = std::make_shared<ui::OwnPages>();
+                own->turns = {{.turn = 1}};
+                own->game.assign(6, ui::OwnFact{"Label", "Value"});
+                own->counts = own->game;
+                own->wars.assign(wars, ui::OwnWar{.name = "Somebody", .won = 1});
+                ui::InfoState state;
+                state.own = own;
+                state.places = ui::InfoPlaces::for_canvas(canvas);
+                ui::Surface page;
+                page.set_size(canvas);
+                ui::info::draw_game_page(page, info, state);
+                int below = 0;
+                for (std::int32_t y = 414 + state.places.down(); y < canvas.h; ++y) {
+                    below += static_cast<int>(canvas.w - std::ranges::count(std::as_const(page).pixels().row(y), 0));
+                }
+                CHECK(below == 0);
             }
         }
         // What the page says of a key used twice, for every letter on every action (#1298).

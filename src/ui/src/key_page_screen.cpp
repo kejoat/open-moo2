@@ -46,6 +46,9 @@ render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noex
 }
 
 std::string key_cell_text(const KeyChord& chord, Language language) {
+    if (language == Language::german && chord.shift && chord.kind == KeyChord::Kind::space) {
+        return "Umsch+Leer";  // the whole word would run into the next key (#2577)
+    }
     std::string text = shown_key(chord, language);
     constexpr std::string_view kLong = "Umschalt";
     if (text.starts_with(kLong)) {

@@ -14,8 +14,10 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 
 using namespace openmoo2;
 
@@ -43,13 +45,15 @@ const Rules& classic() {
 }
 
 // The tactical screen with a person playing one side.
-std::unique_ptr<ui::TacticalScreen> human_screen(std::shared_ptr<const ui::TacticalPanelArt> panel = nullptr) {
+std::unique_ptr<ui::TacticalScreen> human_screen(std::shared_ptr<const ui::TacticalPanelArt> panel = nullptr,
+                                                 const ComfortFeatures* comforts = nullptr) {
     const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = file->state;
     run->pictures = file->pictures;
     run->panel = std::move(panel);
+    run->comforts = comforts;
     run->combat = &classic().combat;
     run->rules = &classic().tactical;
     sim::CombatState& c = run->state.combat;
@@ -321,4 +325,65 @@ TEST_CASE("tactical options: nothing under the enlarged panel is explained (#192
     ui::set_access_look({});
     CHECK(enlarged < plain);
     CHECK(explained() == plain);
+}
+
+TEST_CASE("tactical options: between the tiles nothing goes through the open panel (#2569)",
+          "[ui][tactical][wide][help]") {
+    ComfortFeatures on;
+    on.battle_tiles = true;
+    for (const std::int32_t width : {854, 1138, 1280}) {
+        CAPTURE(width);
+        auto panel = std::make_shared<ui::TacticalPanelArt>();
+        panel->fonts = std::make_shared<render::FontSet>();
+        auto screen = human_screen(panel, &on);
+        const render::Size canvas{width, ui::kScreenSize.h};
+        screen->set_canvas(canvas);
+        const ui::BattleTilePlan plan = ui::battle_tiles_for(width, on);
+        REQUIRE_FALSE(plan.tiles.empty());
+        const auto places = ui::TacticalPanelPlaces::for_tiles(canvas, plan);
+        const render::ClipRect& button =
+            ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
+        click(*screen, {places.on_canvas((button.x1 + button.x2) / 2), (button.y1 + button.y2) / 2});
+        for (int k = 0; k < 40; ++k) {
+            screen->tick();
+        }
+        REQUIRE(screen->options().is_open());
+        const auto view = [&] {
+            const ui::TacticalSetup& s = screen->setup();
+            return std::pair{s.view_x, s.view_y};
+        };
+        const render::Rect plate = ui::options_plate(ui::options_shift(canvas));
+        ui::TacticalOptionsPanel lamps = screen->options();
+        lamps.shift = ui::options_shift(canvas);
+        const auto before = view();
+        int moved = 0;
+        int explained = 0;
+        for (std::int32_t y = plate.y; y < plate.y + plate.h; y += 5) {
+            for (std::int32_t x = plate.x; x < plate.x + plate.w; x += 5) {
+                if (lamps.hit({x, y}).what != ui::TacticalOptionsHit::What::nothing) {
+                    continue;
+                }
+                click(*screen, {x, y});
+                screen->tick();
+                moved += view() == before ? 0 : 1;
+                explained += screen->help().record_at({x, y}) ? 1 : 0;
+            }
+        }
+        CHECK(moved == 0);
+        CHECK(explained == 0);
+        CHECK(screen->options().is_open());
+        // What the plate leaves of the small map goes on working.
+        std::int32_t free = -1;
+        for (std::int32_t x = ui::kTacticalRadar.x1; x <= ui::kTacticalRadar.x2; ++x) {
+            free = places.on_canvas(x) >= plate.x + plate.w ? places.on_canvas(x) : free;
+        }
+        if (free >= 0) {
+            click(*screen, {free, ui::kTacticalRadar.y1 + 2});
+            screen->tick();
+            const auto high_view = view();
+            click(*screen, {free, ui::kTacticalRadar.y2 - 2});
+            screen->tick();
+            CHECK(view() != high_view);
+        }
+    }
 }

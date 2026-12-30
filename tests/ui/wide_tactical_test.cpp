@@ -614,13 +614,14 @@ TEST_CASE("tactical panel: a stack whose middle is off the map is not drawn at a
     sim::TacticalState s = two_ships(25, 55);
     s.view_x = kView;
     s.view_y = kView;
-    const auto drawn = [&](int x, int y) {
+    const auto drawn = [&](int x, int y, std::int32_t width = ui::kScreenSize.w) {
         sim::RecordTable& K = s.combat.stacks;
         K.w16(0, mf::weapon, kFighter);
         K.w16(0, mf::count, 4);
         K.w16(0, mf::x, x);
         K.w16(0, mf::y, y);
         ui::Surface surface;
+        surface.set_size({width, ui::kScreenSize.h});
         ui::draw_tactical_stacks(surface, art, s, classic().combat, 1, -1, -1, std::nullopt);
         for (std::int32_t row = 0; row < ui::kScreenSize.h; ++row) {
             if (std::ranges::count(std::as_const(surface).pixels().row(row), std::uint8_t{9}) > 0) {
@@ -637,6 +638,12 @@ TEST_CASE("tactical panel: a stack whose middle is off the map is not drawn at a
     CHECK(drawn(kLeft + 100, kLeft));
     CHECK_FALSE(drawn(kLeft + 100, kLeft - 1));
     CHECK_FALSE(drawn(kLeft + 100, kBottom));
+    // On a wide canvas the last cell can be cut: it is shown, as a ship there is (#2568).
+    for (const std::int32_t width : {854, 1066, 1138, 1148, 1280}) {
+        CAPTURE(width);
+        CHECK(drawn(kLeft + width - 1, kLeft + 100, width));
+        CHECK_FALSE(drawn(kLeft + (width + 19) / 20 * 20, kLeft + 100, width));
+    }
 }
 
 // The fighters of side 8 are pictures of their own (0x4a269).

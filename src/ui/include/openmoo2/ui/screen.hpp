@@ -537,6 +537,11 @@ public:
         chosen_ = chosen;
         on_boxes_ = boxes.factor > 1 && !wide() && !opaque();
         picture_ = on_boxes_ ? boxes.picture : picture;
+        if (frame_place_) {  // the screen below has this size now
+            frame_shift_ = frame_place_(
+                chosen ? picture
+                       : render::Size{std::min(picture.w, below_most_.w), std::min(picture.h, below_most_.h)});
+        }
         const render::Size most = !wide() || (chosen && opaque()) ? picture_ : largest_canvas();
         const render::Size own{std::min(picture_.w, most.w), std::min(picture_.h, most.h)};
         if (own != canvas_) {
@@ -551,6 +556,19 @@ public:
     void set_canvas_width(std::int32_t width) { set_canvas({width, picture_.h}); }
     // Moves the frame of a popup from the middle of a larger canvas, e.g. beside the star it belongs to.
     void set_frame_shift(std::int32_t columns, std::int32_t rows = 0) noexcept { frame_shift_ = {columns, rows}; }
+    // The same over a wide screen whose parts move with its size: asked again at every change of it (#2574). `most`:
+    // the largest canvas of that screen.
+    using FramePlace = std::function<render::Point(render::Size below)>;
+    void set_frame_place(FramePlace place, render::Size most) {
+        frame_place_ = std::move(place);
+        below_most_ = most;
+    }
+    // A box over this one stands where this one stands.
+    void share_frame_place(Screen& box) const {
+        box.frame_shift_ = {frame_shift_.x, 0};
+        box.frame_place_ = frame_place_;
+        box.below_most_ = below_most_;
+    }
     [[nodiscard]] std::int32_t frame_shift() const noexcept { return frame_shift_.x; }
     // Picture column and row of this screen's pixel (0, 0).
     [[nodiscard]] std::int32_t frame_x() const noexcept {
@@ -650,6 +668,8 @@ private:
     bool on_boxes_ = false;  // this is a box with larger dots than the picture below it
     bool chosen_ = false;
     render::Point frame_shift_{};
+    FramePlace frame_place_{};               // none: the shift stays as it was set
+    render::Size below_most_ = kScreenSize;  // for it: the largest canvas of the screen below
 };
 
 }  // namespace openmoo2::ui

@@ -303,7 +303,7 @@ frame and the moved help areas. The extra width is shared by the three panels:
   did. The two screens show the same place and look the same.
 - **Popups** (both refit boxes, questions, notices) stand over the middle panel as in the original (`box_shift`), so the
   lists beside them stay readable; a box over a refit box stands where that one stands. Their 640x480 frame is moved like
-  that of the star box.
+  that of the star box, and anew when the window changes its size (`set_frame_place`, #2574).
 
 More rows of the canvas make the lists and the description higher ([`tall-screens.md`](tall-screens.md), "What step 6 built").
 
@@ -328,7 +328,7 @@ they are squeezed:
   stands at the left edge (more units one by one before a number takes their place), the officer, LEADERS and RETURN at
   the right edge, the button for idle colonists below the colonists.
 - **Frame**: the rails and the lines are continued where they have one shade for a while, so no step is seen.
-- **Boxes** stand in the middle, the garrison box above the garrison. The box with the colonies is a wide screen itself:
+- **Boxes** stand in the middle, the garrison box above the garrison, also after another size of the window (#2574). The box with the colonies is a wide screen itself:
   it keeps its size, but the colonists hang at the pointer on the whole canvas.
 - **Ends of roads and buildings**: the pictures of the outermost corners and of the cells (0, 5) and (5, 0) are cut off at the
   original's edges. The missing end is taken from the picture of the same road or building one place further along
@@ -382,8 +382,8 @@ panel stand. Cells stay 20 pixels, so columns are added; the field has 81 of the
 | 1620 (only at a chosen picture size) | 81: the whole field | 0 |
 
 Two fleets in open space start 30 cells apart, so from 854 columns on both are in sight; a planet and its base stand up to 45 cells from the
-attacker and need 1066 or more. A cell that is cut at the right edge is drawn and takes
-clicks, but a ship there does not count as seen.
+attacker and need 1066 or more. A cell that is cut at the right edge is drawn, with ships, missiles
+and fighters (#2568), and takes clicks, but a ship there does not count as seen.
 
 ### The battle's view and the screen's view
 
@@ -408,7 +408,8 @@ fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.
 
 ### The panel
 
-With tiles (next section) only its two ends, the buttons and the small map are used. Without them the panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
+With tiles (next section) only its two ends, the buttons and the small map are used. There the open options panel lies over a part of the small map: its plate takes the clicks, and nothing under it is
+explained (#2569). Without them the panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
 the buttons in the middle, the systems (or the ship under the pointer) and the radar at the right edge. Between them the plate around the
 buttons goes on: brushed metal of the plain pixels beside the buttons in the same row. The radar frames the cells in sight.
 
@@ -714,5 +715,5 @@ Nothing is open here (2026-12-26). Where the reason matters:
 - **Changed after the same decision:** the leaders screen has a wider star map with names and a card (S70, #469); the bottom panel of the battle has windows with more information, the tiles,
   with one switch, `battle_tiles` (S68, #468).
 - The map scrolls when the pointer touches the window's edge: a setting, off at first (#437).
-- The colonies list can also be sorted by morale, growth, distance and people (S64, #436).
+- The colonies list can also be sorted by morale, growth, distance and people (S64, #436). While these buttons take the place of the original's (below 852 columns), a right click on them gives the help of the whole screen (#2573).
 - Council, audience, news and the invaders' room fill the height and stand in a frame, or in a picture of the player's own ("The painted scenes"; S74, S115; #617, #618, #904).

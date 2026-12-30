@@ -1249,3 +1249,25 @@ TEST_CASE("colony send box: Classic's bar takes a held button", "[ui][colony][cl
                          },
                          {100, 300}, {ui::kSendBarField.x + 5, ui::kSendBarField.y + 3});
 }
+
+TEST_CASE("wide colony: the garrison box goes with the garrison when the window changes its size (#2574)",
+          "[ui][colony][wide][tall]") {
+    Clicked t("openmoo2-colony-garrison-size");
+    REQUIRE_FALSE(t.art->panel->garrison.empty());
+    const render::Rect troops = t.art->panel->garrison.front().field();
+    const ui::Transition opened = t.click({troops.x, troops.y});
+    REQUIRE(t.logged() == "garrison ");
+    REQUIRE(opened.next);
+    ui::Screen& box = *opened.next;
+    const render::Size most = t.screen->largest_canvas();
+    for (const render::Size size : {render::Size{640, 480}, render::Size{1280, 540}, render::Size{854, 480},
+                                    render::Size{1138, 480}, render::Size{2560, 1080}, render::Size{640, 480}}) {
+        CAPTURE(size.w, size.h);
+        box.set_canvas(size);
+        // Where a box stands that is opened at this size.
+        const render::Point shift =
+            ui::ColonyPlaces::for_canvas({std::min(size.w, most.w), std::min(size.h, most.h)}).garrison_box_shift();
+        CHECK(box.frame_x() == ui::frame_left(size.w, shift.x));
+        CHECK(box.frame_y() == ui::frame_top(size.h, shift.y));
+    }
+}

@@ -1800,6 +1800,16 @@ static bool on_name_field(const render::Rect& field, render::Point box, render::
     return field.contains({at.x - box.x, at.y - box.y});
 }
 
+// Where the mouse reaches a name. The original's fields end before the last letters of a long one; in the Remake
+// (`tools`) they go on to one letter behind the longest name, which is `limit` pixels wide (#2570).
+static render::Rect mouse_field(render::Rect field, std::int32_t limit, const TextTools* tools) {
+    constexpr std::int32_t kBeforeName = 10, kOneLetter = 14;
+    if (tools != nullptr) {
+        field.w = std::max(field.w, kBeforeName + limit + kOneLetter);
+    }
+    return field;
+}
+
 static render::Rect moved(const render::Rect& field, render::Point box) {
     return {field.x + box.x, field.y + box.y, field.w, field.h};
 }
@@ -1838,9 +1848,13 @@ RulerNameScreen::RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::s
 }
 
 ClickSound RulerNameScreen::click_sound(render::Point at) const {
-    return on_accept(at)                                        ? ClickSound::button
-           : on_name_field(kRulerNameField, kRulerDialogAt, at) ? ClickSound::field
-                                                                : ClickSound::none;
+    return on_accept(at)                                     ? ClickSound::button
+           : on_name_field(name_field(), kRulerDialogAt, at) ? ClickSound::field
+                                                             : ClickSound::none;
+}
+
+render::Rect RulerNameScreen::name_field() const {
+    return mouse_field(kRulerNameField, kRulerNameWidthLimit, text_tools());
 }
 
 bool RulerNameScreen::on_accept(render::Point p) const {
@@ -1855,7 +1869,7 @@ Transition RulerNameScreen::finish() {
 }
 
 bool RulerNameScreen::drag_from(render::Point press) const {
-    return text_tools() != nullptr && on_name_field(kRulerNameField, kRulerDialogAt, press);
+    return text_tools() != nullptr && on_name_field(name_field(), kRulerDialogAt, press);
 }
 
 Transition RulerNameScreen::handle(const InputEvent& e) {
@@ -1864,7 +1878,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
         return cancel_();
     }
     if (text_tools() != nullptr &&
-        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kRulerNameField, kRulerDialogAt), kRulerNameAt.x,
+        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(name_field(), kRulerDialogAt), kRulerNameAt.x,
                       [this](const std::string& name) {
                           return name.size() < kRulerNameMaxChars && ruler_name_has_room(*art_, name);
                       })) {
@@ -1892,9 +1906,9 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
-        field_.touched(on_name_field(kRulerNameField, kRulerDialogAt, e.pos));
+        field_.touched(on_name_field(name_field(), kRulerDialogAt, e.pos));
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const bool on_field = on_name_field(kRulerNameField, kRulerDialogAt, e.pos);
+        const bool on_field = on_name_field(name_field(), kRulerDialogAt, e.pos);
         const bool act = std::exchange(pressed_, false) && (on_accept(e.pos) || field_.takes_name(on_field));
         field_.touched(on_field);
         if (act) {
@@ -2005,15 +2019,19 @@ HomeStarPromptScreen::HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> 
     state_.name = std::move(default_name);
 }
 
+render::Rect HomeStarPromptScreen::name_field() const {
+    return mouse_field(kStarNameField, kHomePromptWidthLimit, text_tools());
+}
+
 render::Rect HomeStarPromptScreen::accept_field() const {
     return {place_.at.x + kHomePromptAcceptAt.x - kHomePromptAt.x,
             place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w, art_->accept->size.h};
 }
 
 ClickSound HomeStarPromptScreen::click_sound(render::Point at) const {
-    return accept_field().contains(at)                    ? ClickSound::button
-           : on_name_field(kStarNameField, place_.at, at) ? ClickSound::field
-                                                          : ClickSound::none;
+    return accept_field().contains(at)                  ? ClickSound::button
+           : on_name_field(name_field(), place_.at, at) ? ClickSound::field
+                                                        : ClickSound::none;
 }
 
 // ACCEPT lights up while the mouse button is held on it (#954).
@@ -2040,7 +2058,7 @@ static bool star_name_has_room(const render::FontSet& fonts, const std::string& 
 }
 
 bool HomeStarPromptScreen::drag_from(render::Point press) const {
-    return text_tools() != nullptr && on_name_field(kStarNameField, place_.at, press);
+    return text_tools() != nullptr && on_name_field(name_field(), place_.at, press);
 }
 
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
@@ -2051,7 +2069,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         return name_kept_ ? name_kept_() : Transition::pop();  // no other name (original 1.31, issue #181)
     }
     if (text_tools() != nullptr &&
-        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kStarNameField, place_.at),
+        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(name_field(), place_.at),
                       place_.at.x + kHomePromptNameAt.x - kHomePromptAt.x,
                       [this](const std::string& name) { return star_name_has_room(*art_->fonts, name); })) {
         ticks_ = kRulerCursorBlinkTicks;  // the cursor is seen where it goes
@@ -2078,12 +2096,12 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
-        field_.touched(on_name_field(kStarNameField, place_.at, e.pos));
+        field_.touched(on_name_field(name_field(), place_.at, e.pos));
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
         if (!std::exchange(pressed_, false)) {  // of the press that opened the box: it does not end the typing (#1640)
             return Transition::stay();
         }
-        const bool on_field = on_name_field(kStarNameField, place_.at, e.pos);
+        const bool on_field = on_name_field(name_field(), place_.at, e.pos);
         const bool act = accept_field().contains(e.pos) || field_.takes_name(on_field);
         field_.touched(on_field);
         if (act) {
@@ -2680,10 +2698,18 @@ std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
     for (const CustomOption& o : custom_options()) {
         out.push_back({.field = custom_option_field(o)});
     }
-    out.push_back({.field = kCustomNameField, .own = text_tools() != nullptr});  // Remake: the mouse marks letters
+    out.push_back({.field = name_field(), .own = text_tools() != nullptr});  // Remake: the mouse marks letters
     out.push_back({.field = field(0), .picture = art_->pressed_buttons[0].get(), .at = kCustomClearAt});
     out.push_back({.field = field(1), .picture = art_->pressed_buttons[1].get(), .at = kCustomAcceptAt});
     return out;
+}
+
+render::Rect CustomRaceScreen::name_field() const {
+    return mouse_field(kCustomNameField, kCustomNameMaxWidth, text_tools());
+}
+
+bool CustomRaceScreen::drag_from(render::Point press) const {
+    return text_tools() != nullptr && state_.editing_name && name_field().contains(press);
 }
 
 bool CustomRaceScreen::edit_name(const InputEvent& e) {
@@ -2707,7 +2733,7 @@ bool CustomRaceScreen::edit_name(const InputEvent& e) {
         state_.edit.key(state_.name, e, rule, &tools);
     } else {
         const bool begins = e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left &&
-                            kCustomNameField.contains(e.pos) && !state_.editing_name;
+                            name_field().contains(e.pos) && !state_.editing_name;
         if (begins) {
             OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name begins");
             state_.editing_name = true;
@@ -2718,7 +2744,7 @@ bool CustomRaceScreen::edit_name(const InputEvent& e) {
         }
         render::TextStyle style;
         style.font = kCustomNameFont;
-        if (!state_.edit.mouse(e, kCustomNameField, state_.name, [&](render::Point at) {
+        if (!state_.edit.mouse(e, name_field(), state_.name, [&](render::Point at) {
                 return sign_at(state_.name, at.x - kCustomNameAt.x, name_width(*art_->fonts, style));
             })) {
             return false;
@@ -2801,7 +2827,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::mouse_down) {
         // A click on the name bar starts editing, a click anywhere else ends it.
-        if (const bool on = kCustomNameField.contains(e.pos); on != state_.editing_name) {
+        if (const bool on = name_field().contains(e.pos); on != state_.editing_name) {
             state_.editing_name = on;
             name_before_ = state_.name;
         }

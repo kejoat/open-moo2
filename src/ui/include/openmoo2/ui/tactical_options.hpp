@@ -93,6 +93,11 @@ private:
     std::int32_t target_ = kOptionsClosedY;
 };
 
+// The plate of the open panel with its bare metal, moved by options_shift.
+[[nodiscard]] constexpr render::Rect options_plate(render::Point shift) noexcept {
+    return {kOptionsX + shift.x, kOptionsOpenY + shift.y, kOptionsPictureW, kOptionsPictureH};
+}
+
 // The panel over the finished screen: the picture at its row with the lamps, and once open the two buttons.
 void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel);
 // The grid lines over the map (colour 4, every 20 pixels), only over this part of it: the field, where the canvas is

@@ -1432,6 +1432,11 @@ ScreenHelp ColoniesListScreen::help() const {
         return {};  // the next click only closes the summary
     }
     ScreenHelp help = layout_.help();
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row() && state_.more_sorts) {
+        // The original's seven buttons are not on show: their texts would explain the wrong ones (#2573).
+        constexpr std::int16_t kFirst = 527, kLast = 533;
+        std::erase_if(help.areas, [](const HelpArea& a) { return a.record >= kFirst && a.record <= kLast; });
+    }
     for (std::size_t row = 0; hidden_features_ && row < layout_.rows(); ++row) {
         if (row_at(row) != nullptr) {
             help.own.push_back(list_name_field(row, layout_));

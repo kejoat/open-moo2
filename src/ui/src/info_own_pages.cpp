@@ -216,6 +216,7 @@ void draw_curve(Surface& surface, const InfoArt& art, const InfoState& state, st
 }
 
 constexpr std::int32_t kSmallHead = 24, kLargeHead = 29;  // from a box's top to its first line
+constexpr std::int32_t kClosestWars = 9;                  // rows from one war to the next, at least
 
 // A box with a heading and lines.
 void draw_facts(Surface& surface, const InfoArt& art, const render::Rect& box, std::string_view heading,
@@ -232,6 +233,13 @@ void draw_facts(Surface& surface, const InfoArt& art, const render::Rect& box, s
                     box.x + box.w - 7, y, fact.value);
         y += pitch;
     }
+}
+
+// The rows that box needs for `wars` lines and their sum, as close together as they get.
+std::int32_t least_wars_box(const render::FontSet& fonts, std::size_t wars, bool large) {
+    const std::int32_t line_height = fonts.faces[large ? 3 : 2].height + 4;
+    return (large ? kLargeHead : kSmallHead) + 2 * line_height + 4 + static_cast<std::int32_t>(wars) * kClosestWars +
+           1 + fonts.faces[2].height;
 }
 
 // The table of the wars: the names at the left, a column for each number, the sum at the foot.
@@ -296,7 +304,7 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
     const std::int32_t first = words_top + line_height + 3;
     info::line(surface, {left, first - 4}, {edge(count - 1), first - 4}, info::kGreenLine);
     const auto rows = static_cast<std::int32_t>(pages.wars.size()) + 1;
-    const std::int32_t pitch = std::clamp((box.y + box.h - 6 - first) / rows, 9, large ? 20 : 16);
+    const std::int32_t pitch = std::clamp((box.y + box.h - 6 - first) / rows, kClosestWars, large ? 20 : 16);
     const std::size_t font = pitch < line_height ? std::size_t{2} : normal;  // 16 rows still fit
     std::int32_t y = first;
     const auto row = [&](const OwnWar& war, const info::Colours& ink) {
@@ -487,10 +495,14 @@ void draw_game_page(Surface& surface, const InfoArt& art, const InfoState& state
     const OwnPages& pages = *state.own;
     const std::int32_t width = kWidth + state.places.extra();
     const std::int32_t height = kHeight + state.places.down();
-    const bool large = roomy(state.places);
-    const std::int32_t pitch = large ? 18 : (state.places.down() >= 60 ? 16 : 14);
     const auto lines = static_cast<std::int32_t>(std::max(pages.game.size(), pages.counts.size()));
-    const std::int32_t upper = (large ? kLargeHead : kSmallHead) + lines * pitch + 5;
+    constexpr std::int32_t kLargePitch = 18;
+    const std::int32_t large_upper = kLargeHead + lines * kLargePitch + 5;
+    // With 480 rows the longest table (13 empires) has room only for the smaller letters (#2578).
+    const bool large =
+        roomy(state.places) && least_wars_box(*art.fonts, pages.wars.size(), true) <= height - large_upper - kGap;
+    const std::int32_t pitch = large ? kLargePitch : (state.places.down() >= 60 ? 16 : 14);
+    const std::int32_t upper = large ? large_upper : kSmallHead + lines * pitch + 5;
     // The left box has the longer values.
     const std::int32_t left = (width - kGap) * 56 / 100;
     draw_facts(surface, art, {kLeft, kTop, left, upper}, own(art.german, "This game", "Dieses Spiel"), pages.game,

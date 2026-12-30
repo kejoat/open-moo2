@@ -1240,6 +1240,9 @@ Transition ColonyScreen::click(render::Point at) {
         if (next.next) {
             const render::Point shift = places_.garrison_box_shift();
             next.next->set_frame_shift(shift.x, shift.y);
+            next.next->set_frame_place(
+                [](render::Size below) { return ColonyPlaces::for_canvas(below).garrison_box_shift(); },
+                largest_canvas());
         }
         return covered(std::move(next));
     }

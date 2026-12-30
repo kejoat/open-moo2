@@ -36,6 +36,7 @@ struct ReportEntry {
     bool viewer_knows = false;  // the viewing empire knows it too (normal colour; otherwise the brighter one)
     std::string name{};
     std::string help{};
+    bool own_help = false;  // the Remake's own words (Assets::own_help), not the data's
     std::shared_ptr<const render::Sprite> picture{};
     std::optional<formats::PalettePart> palette{};  // the picture's own palette part
 };

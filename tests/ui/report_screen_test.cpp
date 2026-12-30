@@ -298,3 +298,49 @@ TEST_CASE("race report with keys: the list, the tabs, RETURN; nothing in Classic
         CHECK(walk.stack.finished());
     }
 }
+
+TEST_CASE("race report: the Remake's own words are set smaller until their box holds them (#2576)", "[ui][report]") {
+    // The two sizes of letters have the measures of the game's fonts; every letter is a bar as high as its line.
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        render::FontFace& face = fonts->faces[f];
+        const bool small = f < 2;
+        face.height = small ? 9 : 12;
+        face.hspace = small ? 1 : 2;
+        face.vspace = small ? 2 : 1;
+        face.advance.fill(small ? std::uint8_t{3} : std::uint8_t{4});
+        for (std::int16_t y = 0; y < face.height; ++y) {
+            face.glyphs['m'].push_back({0, y, 1});
+        }
+    }
+    // The last row with a letter under the picture.
+    const auto last_row = [&](std::size_t words, bool own, std::int32_t down) {
+        ui::ReportArt art;
+        art.fonts = fonts;
+        ui::ReportEntry entry;
+        for (std::size_t k = 0; k < words; ++k) {
+            entry.help += "mmmmm ";
+        }
+        entry.own_help = own;
+        ui::ReportListGroup group;
+        group.entries = {entry};
+        art.lists[0] = {group};
+        ui::ReportState state;
+        state.places.down = down;
+        ui::Surface surface;
+        surface.set_size({640, 480 + down});
+        ui::draw_technology_lists(surface, art, state);
+        std::int32_t last = -1;
+        for (std::int32_t y = 268; y < 480 + down; ++y) {
+            for (std::int32_t x = 436; x < 612; ++x) {
+                last = surface.pixels().at({x, y}) != 0 ? y : last;
+            }
+        }
+        return last;
+    };
+    CHECK(last_row(65, false, 0) >= 413);  // the data's words stand as the original sets them
+    CHECK(last_row(65, true, 0) < 413);
+    CHECK(last_row(65, true, 0) > 340);
+    CHECK(last_row(65, true, 60) == last_row(65, false, 60));  // with more rows the larger letters have room
+    CHECK(last_row(20, true, 0) == last_row(20, false, 0));
+}
