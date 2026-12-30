@@ -287,6 +287,9 @@ std::vector<TurnEvent> listed_messages(Session& session) {
         if (view) {
             event = reachable_place(session, *view, event);
         }
+        if (session.assets) {
+            event.text = session.assets->closed_gaps(event.text);
+        }
         event.text = shown.text(event.text, event.typed);
     }
     return events;

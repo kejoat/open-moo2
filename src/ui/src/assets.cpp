@@ -638,6 +638,23 @@ bool Assets::names_something(std::string_view codes) {
     return all_names_->in_text(codes) != codes || natural_text(codes) != codes;  // that one knows the singular, too
 }
 
+std::string Assets::closed_gaps(std::string_view text) {
+    if (!gaps_) {
+        std::vector<OwnWords::Word> words;
+        if (const auto names = tech_names()) {
+            const auto data = static_cast<DataLanguage>(language());
+            for (const std::string& name : **names) {
+                std::string torn = name;
+                std::ranges::replace(torn, '\b', ' ');
+                words.push_back(
+                    {.name = render::font_text_to_utf8(torn, data), .shown = render::font_text_to_utf8(name, data)});
+            }
+        }
+        gaps_ = OwnWords{std::move(words)};
+    }
+    return gaps_->in_text(text);
+}
+
 std::optional<std::string> Assets::own_race(std::size_t race, std::string_view stored) const {
     const auto own = own_names_.races.find(race);
     return own != own_names_.races.end() && race < race_names_.size() && race_names_[race] == stored

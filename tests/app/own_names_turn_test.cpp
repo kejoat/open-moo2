@@ -192,6 +192,23 @@ TEST_CASE("own names: a ship keeps the name its player gave it in the log of a t
     }
 }
 
+TEST_CASE("message log: a long word of the data that may be parted has no gap, one of an older log is closed (#2643)",
+          "[app][log][names]") {
+    Data d(true);
+    app::Session& s = d.session;
+    end_turn(d, {{0, built(12)}}, "Hope");
+    app::record_turn_events(s);
+    CHECK(behind_place(with_words(listed(s), "is built")) == "a Windmill is built.");
+    s.log = MessageLog::from_lines(s.log.to_lines(), kLogLimitDefault);
+    CHECK(behind_place(with_words(listed(s), "is built")) == "a Windmill is built.");
+    // As a program of before has saved it. Only the whole name is closed, and not what is a name itself.
+    s.log.clear();
+    s.log.add({.kind = EventKind::colony, .turn = 1, .text = "A Wind mill, no Wind  mill, Wind mills or Water wheel."});
+    CHECK(listed(s) == std::vector<std::string>{"A Windmill, no Wind  mill, Wind mills or Water wheel."});
+    s.assets->set_own_names({.things = {{kBuilding12, "Sail"}}, .races = {}});
+    CHECK(listed(s) == std::vector<std::string>{"A Sail, no Wind  mill, Wind mills or Water wheel."});
+}
+
 TEST_CASE("own names: a run of turns that stops for a ship calls it by its name (#2503)", "[app][mods][names][log]") {
     Data d;
     app::Session& s = d.session;
