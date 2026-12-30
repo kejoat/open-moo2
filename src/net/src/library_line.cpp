@@ -196,19 +196,14 @@ public:
         SteamAPI_ISteamNetworkingUtils_SetConnectionConfigValueInt32(
             utils(), line_, k_ESteamNetworkingConfig_RecvMaxMessageSize, static_cast<int>(kPacket));
     }
-    [[nodiscard]] std::string address() const {
+    [[nodiscard]] Origin address() const {
         SteamNetConnectionInfo_t info;
         if (closed_ || !SteamAPI_ISteamNetworkingSockets_GetConnectionInfo(sockets(), line_, &info)) {
             return {};
         }
-        SteamNetworkingIPAddr from = info.m_addrRemote;
-        from.m_port = 0;
-        if (!from.IsIPv4()) {
-            std::fill_n(from.m_ipv6 + 8, 8, uint8{0});
-        }
-        std::array<char, SteamNetworkingIPAddr::k_cchMaxString> text{};
-        from.ToString(text.data(), text.size(), false);
-        return text.data();
+        std::array<std::uint8_t, 16> bytes{};
+        std::ranges::copy(info.m_addrRemote.m_ipv6, bytes.begin());
+        return origin_of(bytes);
     }
     [[nodiscard]] std::optional<LineFacts> facts() const {
         SteamNetConnectionInfo_t info;
@@ -372,9 +367,9 @@ std::optional<LineFacts> facts_of(const Connection& line) {
     return ours != nullptr ? ours->facts() : std::nullopt;
 }
 
-std::string address_of(const Connection& line) {
+Origin address_of(const Connection& line) {
     const auto* ours = dynamic_cast<const LibraryConnection*>(&line);
-    return ours != nullptr ? ours->address() : std::string{};
+    return ours != nullptr ? ours->address() : Origin{};
 }
 void take_large(Connection& line) {
     if (auto* ours = dynamic_cast<LibraryConnection*>(&line)) {

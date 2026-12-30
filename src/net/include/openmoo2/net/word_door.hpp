@@ -17,6 +17,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -75,6 +76,18 @@ enum class WordEnd : std::uint8_t {
     broken,         // a packet that is none, or that somebody has changed
 };
 
+// Where a line comes from, twice. `home` counts the waiting places: of an IPv6 address the first half, because the rest
+// costs nothing. `device` counts the wrong words. For addresses of a home network it is the whole address: all devices
+// there have the same first half, and one of them must not lock out the others. Whoever makes up many of them only gets
+// more tries of the 2000 that a word has at all. For every other address it is the home.
+struct Origin {
+    std::string home{}, device{};
+    Origin() = default;
+    Origin(std::string both) : home(both), device(std::move(both)) {}  // NOLINT(google-explicit-constructor)
+};
+// `address`: the 16 bytes of an IPv6 address, or of an IPv4 address written as one (::ffff:192.0.2.1).
+[[nodiscard]] Origin origin_of(std::span<const std::uint8_t, 16> address);
+
 class WordHost final : public Connector {
 public:
     static constexpr std::size_t kMostUnproven = 64;      // when one more comes, one of the address with the most goes
@@ -86,9 +99,8 @@ public:
     static constexpr int kWrongOfWord = 2000;
     static constexpr int kWarnFrom = 20;  // wrong tries from which the page says that somebody is guessing
     static constexpr std::size_t kMostAddresses = 256;  // that are remembered
-    using Address = std::function<std::string(const Connection&)>;
+    using Address = std::function<Origin(const Connection&)>;
 
-    // `address`: where a line comes from; for IPv6 the half that names the home, because the rest costs nothing.
     WordHost(Connector& below, LineClock clock, Address address, LineGrows grow = {});
     ~WordHost() override;
 
@@ -135,8 +147,8 @@ private:
     };
     [[nodiscard]] std::optional<Known> find(const KnownName& name) const;
     [[nodiscard]] std::optional<int> seat_with(const Known& known) const;
-    void count_wrong(const std::string& address, const Known& used);
-    [[nodiscard]] bool shut_out(const std::string& address);
+    void count_wrong(const std::string& device, const Known& used);
+    [[nodiscard]] bool shut_out(const std::string& device);
     [[nodiscard]] std::optional<Known> new_word() const;
     void let_visitors_in();
     // Sends one away who has proved nothing. False: there is none.

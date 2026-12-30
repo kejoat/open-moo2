@@ -329,7 +329,8 @@ TEST_CASE("library line: before the proof a large packet ends the line, and addr
     REQUIRE(place.has_value());
     const auto line = stranger.connect(place.value());
     REQUIRE(line);
-    CHECK(net::address_of(*line) == "127.0.0.1");
+    CHECK(net::address_of(*line).home == "127.0.0.1");
+    CHECK(net::address_of(*line).device == "127.0.0.1");
     line->send(Bytes(5000, 2));
     CHECK(until(
         5000,

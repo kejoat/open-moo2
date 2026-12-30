@@ -84,10 +84,13 @@ struct Room {
     }
     Millis now = 100'000;
     bad_line::Connector wire{now, {}, 1};
-    std::string from = "home";  // where the next one comes from; "*" = each from another address
+    std::string from = "home";                         // where the next one comes from; "*" = each from another address
+    std::optional<std::array<std::uint8_t, 16>> at{};  // the same as the bytes of an address
     int others = 0;
     WordHost host{wire, [this] { return now; },
-                  [this](const Connection&) { return from == "*" ? "other " + std::to_string(++others) : from; }};
+                  [this](const Connection&) -> Origin {
+                      return at ? origin_of(*at) : from == "*" ? "other " + std::to_string(++others) : from;
+                  }};
     WordGuest guest{wire, [this] { return now; }};
     std::vector<Line> in{}, out{};
 };
@@ -307,6 +310,50 @@ TEST_CASE("code word: a wrong word has an end of its own, and no program tries a
     REQUIRE(room.join(room.guest, word) != nullptr);
     CHECK(room.in.size() == 1);
     CHECK(room.guest.why() == WordEnd::no);
+}
+
+TEST_CASE("code word: in a home network one device does not lock out the others (#2650)", "[net][word]") {
+    Room room;
+    const auto address = [](std::array<std::uint8_t, 8> home, std::uint8_t device) {
+        std::array<std::uint8_t, 16> out{};
+        std::ranges::copy(home, out.begin());
+        out[15] = device;
+        return out;
+    };
+    // Somebody types a word at this address: why he does not get in, or WordEnd::no when he does.
+    const auto types = [&](const std::array<std::uint8_t, 16>& at, const std::string& word) {
+        room.at = at;
+        WordGuest who(room.wire, [&room] { return room.now; });
+        const std::size_t before = room.in.size();
+        (void)room.join(who, word);
+        return room.in.size() > before ? WordEnd::no : who.why();
+    };
+    const auto wrong_words = [&](const std::array<std::uint8_t, 16>& at, const std::string& word) {
+        for (int n = 0; n < WordHost::kWrongOfAddress; ++n) {
+            CHECK(types(at, other_word(word)) == WordEnd::wrong_word);
+        }
+        CHECK(types(at, word) == WordEnd::busy);  // from there not with the right one either
+    };
+    // Addresses of a home network: fe80::/10 and fc00::/7.
+    for (const std::array<std::uint8_t, 8> home :
+         {std::array<std::uint8_t, 8>{0xFE, 0x80}, std::array<std::uint8_t, 8>{0xFD, 0x12, 0x34}}) {
+        CAPTURE(int{home[0]});
+        const std::string word = room.host.offer(1);
+        wrong_words(address(home, 1), word);
+        CHECK(types(address(home, 2), word) == WordEnd::no);
+    }
+    // One home on the internet: all its devices count as one.
+    const std::string word = room.host.offer(1);
+    const std::array<std::uint8_t, 8> far{0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 7},
+        other{0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 8};
+    wrong_words(address(far, 1), word);
+    CHECK(types(address(far, 2), word) == WordEnd::busy);
+    CHECK(types(address(other, 2), word) == WordEnd::no);
+    // The waiting places go by the home everywhere, and an IPv4 address has only one name.
+    CHECK(origin_of(address({0xFE, 0x80}, 1)).home == origin_of(address({0xFE, 0x80}, 2)).home);
+    const Origin four = origin_of(std::array<std::uint8_t, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 192, 0, 2, 1});
+    CHECK(four.home == "192.0.2.1");
+    CHECK(four.device == four.home);
 }
 
 TEST_CASE("code word: wrong words are counted: five from one address, 2000 for a word in all", "[net][word]") {
