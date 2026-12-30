@@ -95,7 +95,8 @@ by side (#2496): part k takes every third test by its number (`ctest -I k,,3`). 
   of `ci.yml` needs it.
 - **Every part builds for itself.** Handing on one build would save machine time, which costs nothing, but nobody would be done sooner.
 - **Every third is even enough.** With the times of three runs of 2026-12-29 and 30 the slowest part takes 38 to 48 minutes; a choice by the listed
-  costs would take 38 to 42. No test needs another one before it (no `DEPENDS`, no fixtures); keep it so.
+  costs would take 38 to 42. The first run (2026-12-30): 33, 36 and 48 minutes instead of 99, the slowest on a machine that needed 1.7 times
+  as long for the same tests; with the building, which found nothing in the cache, 108 minutes. No test needs another one before it (no `DEPENDS`, no fixtures); keep it so.
 - One job, as before, when only some tests are wanted (`tests`) or none.
 
 ## Switch on / off
