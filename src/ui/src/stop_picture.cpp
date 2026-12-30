@@ -15,7 +15,7 @@ namespace {
 struct Colour {
     double r = 0, g = 0, b = 0;
 };
-constexpr Colour kGround{6, 6, 8};  // of the window's dark field, below what is clear
+constexpr formats::Vga6 kGround{6, 6, 8};  // of the window's dark field, below what is clear
 
 double distance(const Colour& a, const Colour& b) noexcept {
     return (a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b);
@@ -168,9 +168,10 @@ void StopPicture::lay(const PixelImage& still, const formats::PalettePart& colou
     }
 }
 
-// The screen has room for 64 colours of a picture. Where both have more, the two most alike become one until they fit.
+// The screen has room for 64 colours of a picture, one of them the ground, into which a picture vanishes. Where both
+// have more, the two most alike become one until they fit.
 void StopPicture::join_colours() {
-    constexpr std::size_t kRoom = formats::Palette::kColors - kTurningColours;
+    constexpr std::size_t kRoom = formats::Palette::kColors - kTurningColours - 1;
     struct Group {
         Colour colour;
         std::vector<std::size_t> members;
@@ -212,6 +213,7 @@ void StopPicture::join_colours() {
             (i < a.size() ? of_turning_[i] : of_still_[i - a.size()]) = g;
         }
     }
+    fade_.palette.colours.push_back(kGround);
 }
 
 const StopPicture::Shown& StopPicture::fade(std::size_t frame, int part) {
@@ -222,10 +224,10 @@ const StopPicture::Shown& StopPicture::fade(std::size_t frame, int part) {
     faded_part_ = part;
     const PixelImage& from = turning_->frames.at(frame);
     fade_.image = PixelImage(still_.image.size);
-    // What two colours give, by their places in the joined palette; the last place is the ground.
+    // What two colours give, by their places in the joined palette; the last one is the ground, for what is clear.
     const std::vector<formats::Vga6>& colours = fade_.palette.colours;
-    const std::size_t ground = colours.size();
-    std::vector<std::int16_t> mixed((ground + 1) * (ground + 1), -1);
+    const std::size_t ground = colours.size() - 1;
+    std::vector<std::int16_t> mixed(colours.size() * colours.size(), -1);
     const auto place = [ground](std::int16_t value, int start, const std::vector<std::size_t>& of_part) {
         const std::int32_t index = value - start;
         return value == PixelImage::kClear || index < 0 || index >= static_cast<std::int32_t>(of_part.size())
@@ -240,10 +242,10 @@ const StopPicture::Shown& StopPicture::fade(std::size_t frame, int part) {
             if (a == ground && b == ground) {
                 continue;
             }
-            std::int16_t& out = mixed[a * (ground + 1) + b];
+            std::int16_t& out = mixed[a * colours.size() + b];
             if (out < 0) {
-                const Colour c = a == ground ? kGround : of(colours[a]);
-                const Colour d = b == ground ? kGround : of(colours[b]);
+                const Colour c = of(colours[a]);
+                const Colour d = of(colours[b]);
                 const Colour e{c.r + (d.r - c.r) * way, c.g + (d.g - c.g) * way, c.b + (d.b - c.b) * way};
                 out = static_cast<std::int16_t>(kTurningColours + nearest_of(colours, e));
             }
