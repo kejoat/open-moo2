@@ -36,6 +36,4 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q148-1.webp | The step with "Calm pictures" on: A: with the steady ring, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q148-2.webp | The step with "Calm pictures" on: B: only the brackets, as today, for question Q148 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |

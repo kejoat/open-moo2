@@ -19,30 +19,10 @@
 			],
 			"recommend": "B",
 			"why": "It is exactly what you asked for: the same thing, the same size, the same place, no jump."
-		},
-		{
-			"id": "Q148",
-			"when": "later",
-			"issue": 2463,
-			"title": "Tutorial with \"Calm pictures\" on: how shall it show where the home star is?",
-			"asked": "2026-12-30",
-			"about": "One step of the tutorial shows your home star: the map moves there and the star blinks (your wish, #1010; for less movement you had named only the blinking). \"Calm pictures\" is a switch of the Remake that is off at first and promises that nothing blinks. So with it on, the star does not blink today and has only the small corner brackets that every marked place has: it is easy to miss. An agent has built a steady ring of light for this case. Nobody had ordered it, so it waits for your answer. Without \"Calm pictures\" nothing changes: the star blinks.",
-			"pictures": [
-				{ "title": "The step with \"Calm pictures\" on", "note": "Test pictures of the running program, 1280x540, the shape of your screen.", "images": [
-					{ "file": "q148-1.webp", "label": "A: with the steady ring", "alt": "The map with a ring of light round one star", "width": 1280, "height": 540 },
-					{ "file": "q148-2.webp", "label": "B: only the brackets, as today", "alt": "The same map with four small corners round the star", "width": 1280, "height": 540 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "Steady ring", "means": "With \"Calm pictures\" on, a ring of light that does not move stands round the star while the step speaks of it. It lies behind open boxes and never on the metal frame." },
-				{ "key": "B", "name": "Only the brackets, as today", "means": "Nothing new. With \"Calm pictures\" on, the star has only the four small corners." },
-				{ "key": "C", "name": "Blink all the same", "means": "The star blinks in this one step even with \"Calm pictures\" on, against what the switch promises." }
-			],
-			"recommend": "A",
-			"why": "The star is found at once, and the switch keeps its promise. Who does not use the switch never sees it."
 		}
 	],
 	"solved": [
+		{ "id": "S198", "issue": 2463, "date": "2026-12-30", "title": "Tutorial: the ring of light, and a version with it everywhere", "decision": "The ring stays for the star. In addition there is an option that shows the ring of light in the whole tutorial instead of the white corners: round for a star, an almost rectangular frame with rounded corners for everything else.", "effect": "Remake only, an option to switch on and off, off at first. It holds for the tutorial and for the guides of campaigns." },
 		{ "id": "S197", "issue": 2480, "date": "2026-12-30", "title": "CODEX beside RETURN in every window", "decision": "The button stands beside RETURN in all windows, 4:3 too, and its word has letters of the same size and width as RETURN.", "effect": "Remake only. On the one page of the 4:3 window where four small buttons are in the way, these make room; nothing is covered." },
 		{ "id": "S196", "issue": 2480, "date": "2026-12-30", "title": "CODEX stands beside RETURN on the Information screen", "decision": "The CODEX button stands beside RETURN on the Information screen.", "effect": "Remake only: in every window that is wider than 4:3 there is room for it on all pages, so it is built there. For windows of 4:3, where one page has its own buttons at this place, there is a question of its own." },
 		{ "id": "S195", "issue": 292, "date": "2026-12-30", "title": "The two install packages are built and tried", "decision": "Yes, build both and try them. This replaces S40.", "effect": "After batch 162 the Windows setup and the Linux package are built. Nothing is released. The Windows one is tried in Windows Sandbox at a time the owner names." },
