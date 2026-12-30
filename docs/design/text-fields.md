@@ -57,7 +57,7 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 | Backspace, Delete; with Ctrl | a sign, a word; Ctrl + Backspace empties a name (#1398) |
 | Shift + Enter | a new line, in a note |
 
-- In the boxes for the names of rulers, stars and own races the mouse reaches every letter of the longest name; the original's click fields are shorter (#2570).
+- In the fields for the names of rulers, stars, own races and ship designs the mouse reaches every letter of the longest name; the original's click fields are shorter (#2570).
 - A letter takes the place of what is marked. A field opens with the cursor at the end and nothing marked.
 - Where Backspace as the first key emptied the field (save, ship, ship design) it still does.
 - **Find:** Up, Down, Page Up, Page Down, Home and End stay with the list; with Shift, Home and End mark.

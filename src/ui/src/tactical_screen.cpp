@@ -2027,6 +2027,20 @@ Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
     return KeyUse::own;
 }
 
+// Between the tiles the plate lies over the small map, where the original's lies beside it: it takes the clicks, also
+// while it slides (#2569). An enlarged one takes them everywhere (#1920).
+bool TacticalScreen::on_options_plate(render::Point at) const {
+    if (!options_.shown()) {
+        return false;
+    }
+    const BoxScale boxes = box_scale();
+    const render::Point on_boxes = boxes.to_box(at);
+    if (options_.is_open() && options_zoom_ && options_zoom_->dest.contains(on_boxes)) {
+        return true;
+    }
+    return !tiles().tiles.empty() && options_plate(options_shift(boxes.picture), options_.y()).contains(on_boxes);
+}
+
 // The sounds of the original's fields (table and clicks recorded 2026-12-28, #1976): the buttons 40, the tabs, the
 // lines of the weapons, the portrait and the switches of the options 41, the map and the radar none. While the computer
 // or AUTO plays there is one field without a sound.
@@ -2046,6 +2060,9 @@ ClickSound TacticalScreen::click_sound(render::Point at) const {
         if (hit.what != TacticalOptionsHit::What::nothing) {
             return hit.what == TacticalOptionsHit::What::flip ? ClickSound::field : ClickSound::button;
         }
+    }
+    if (on_options_plate(at)) {
+        return ClickSound::none;  // the click does nothing
     }
     const BattleTilePlan plan = tiles();
     if (battle_tile_at(plan, open_tabs_, run_->language, in_panel_rows(at)).tile != nullptr) {
@@ -2255,15 +2272,13 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (options_.is_open()) {
         // An enlarged options panel takes its clicks where it is seen.
         const render::Point on_boxes = boxes.to_box(event.pos);
-        const bool zoomed = options_zoom_ && options_zoom_->dest.contains(on_boxes);
         const render::Point at = options_zoom_ ? zoom_source(*options_zoom_, on_boxes) : on_boxes;
         if (const TacticalOptionsHit hit = options_.hit(at); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
-        // Between the tiles its plate lies over the small map (#2569).
-        if (zoomed || (!tiles().tiles.empty() && options_plate(options_.shift).contains(on_boxes))) {
-            return Transition::stay();
-        }
+    }
+    if (on_options_plate(event.pos)) {
+        return Transition::stay();
     }
     if (on_map) {
         return waiting() && !options_.shown() ? click_map(event.pos) : Transition::stay();
@@ -2403,11 +2418,11 @@ ScreenHelp TacticalScreen::help() const {
         }
         add_battle_tiles_help(out, plan, open_tabs_, lines, systems, parts.down, listed_.at(shown));
     }
-    // An enlarged options panel hides more than the original's: nothing under it is explained (#1920).
+    // Nothing under the options panel is explained: an enlarged one (#1920), or the plate between the tiles (#2569).
     if (options_.is_open() && options_zoom_) {
         out.own.push_back(box_scale().to_whole(options_zoom_->dest));
-    } else if (options_.is_open() && !plan.tiles.empty()) {  // nor under its plate between the tiles (#2569)
-        out.own.push_back(box_scale().to_whole(options_plate(options_shift(box_scale().picture))));
+    } else if (options_.shown() && !plan.tiles.empty()) {
+        out.own.push_back(box_scale().to_whole(options_plate(options_shift(box_scale().picture), options_.y())));
     }
     return out;
 }

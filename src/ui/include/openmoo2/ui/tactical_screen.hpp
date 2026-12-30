@@ -474,7 +474,8 @@ private:
     [[nodiscard]] TacticalPick pick(render::Point at) const { return pick(at, hot()); }
     [[nodiscard]] TacticalPick pick(render::Point at, std::int32_t from_mouse) const;
     [[nodiscard]] TacticalTarget last_target() const;
-    [[nodiscard]] BattleTilePlan tiles() const;  // those of a wide panel
+    [[nodiscard]] BattleTilePlan tiles() const;                   // those of a wide panel
+    [[nodiscard]] bool on_options_plate(render::Point at) const;  // its plate takes a click there
     void draw_wait_line(Surface& surface, const BattleTilePlan& plan) const;
     // Rows the panel stands lower than in the original, and a point of the canvas in the original's rows of the panel.
     [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }

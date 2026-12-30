@@ -93,9 +93,9 @@ private:
     std::int32_t target_ = kOptionsClosedY;
 };
 
-// The plate of the open panel with its bare metal, moved by options_shift.
-[[nodiscard]] constexpr render::Rect options_plate(render::Point shift) noexcept {
-    return {kOptionsX + shift.x, kOptionsOpenY + shift.y, kOptionsPictureW, kOptionsPictureH};
+// The plate of the panel with its bare metal, moved by options_shift; `row`: its top row while it slides.
+[[nodiscard]] constexpr render::Rect options_plate(render::Point shift, std::int32_t row = kOptionsOpenY) noexcept {
+    return {kOptionsX + shift.x, row + shift.y, kOptionsPictureW, kOptionsPictureH};
 }
 
 // The panel over the finished screen: the picture at its row with the lamps, and once open the two buttons.

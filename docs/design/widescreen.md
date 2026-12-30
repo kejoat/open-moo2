@@ -408,7 +408,7 @@ fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.
 
 ### The panel
 
-With tiles (next section) only its two ends, the buttons and the small map are used. There the open options panel lies over a part of the small map: its plate takes the clicks, and nothing under it is
+With tiles (next section) only its two ends, the buttons and the small map are used. There the open options panel lies over a part of the small map: its plate takes the clicks without a sound, also while it slides, and nothing under it is
 explained (#2569). Without them the panel is drawn as in the original and cut at two plain places. The ship, its portrait and the list of weapons stand at the left edge,
 the buttons in the middle, the systems (or the ship under the pointer) and the radar at the right edge. Between them the plate around the
 buttons goes on: brushed metal of the plain pixels beside the buttons in the same row. The radar frames the cells in sight.
