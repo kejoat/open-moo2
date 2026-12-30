@@ -418,7 +418,7 @@ void point_at(ui::Screen& s, render::Point at) {
 
 }  // namespace
 
-TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only that one (#2417)", "[ui][book]") {
+TEST_CASE("technology tree: the line under the pointer glows, and only that one (#2417)", "[ui][book]") {
     auto art = plain_art();
     // Every grey as well: the colour search passes over the highest red a palette has.
     for (std::uint8_t grey = 0; grey < 64; ++grey) {
@@ -426,50 +426,9 @@ TEST_CASE("encyclopedia and tree: the line under the pointer glows, and only tha
     }
     art->palette[kBandColour] = {1, 14, 1};
     art->palette[kBandColour + 1] = {34, 50, 24};
-    art->palette[kBandColour + 2] = {2, 28, 2};  // the arrow of the open page is no light
     constexpr render::Size kCanvas{1280, 540};
-    ui::EncyclopediaScreen s(art, pictured(3), Language::english, 0);
-    CHECK(glowing_place(s, kCanvas).w == 0);
-    const auto holds = [&](render::Point at) {
-        point_at(s, at);
-        const render::Rect lit = glowing_place(s, kCanvas);
-        return lit.contains(at) && lit.h <= ui::kBookRow + 2;
-    };
-    CHECK(holds({s.layout().list.x + 5, s.layout().list.y + 4}));
-    // The whole line behind the arrow, up to the scroll bar or to the line before the page.
-    const render::Rect whole = glowing_place(s, kCanvas);
-    CHECK(whole.x == s.layout().list.x - 2);
-    CHECK(whole.x + whole.w == s.layout().page.x - 13);
-    // The keys have their own light: the pointer's goes out, and the first movement brings it back (review of #2417).
-    s.handle(key(ui::Key::down));
-    CHECK(glowing_place(s, kCanvas).w == 0);
-    CHECK(holds({s.layout().list.x + 6, s.layout().list.y + 4}));
-    // A button is held and the mouse goes over the list: letting go there presses no line, so none is lit.
     ui::InputEvent press;
     press.button = ui::MouseButton::left;
-    press.type = ui::InputEvent::Type::mouse_down;
-    press.pos = {s.layout().close.x + 5, s.layout().close.y + 5};
-    s.handle(press);
-    point_at(s, {s.layout().list.x + 5, s.layout().list.y + 4});
-    CHECK(glowing_place(s, kCanvas).w == 0);
-    press.type = ui::InputEvent::Type::mouse_up;
-    press.pos = {s.layout().list.x + 5, s.layout().list.y + 4};
-    CHECK(s.handle(press).kind == Kind::stay);
-    CHECK(glowing_place(s, kCanvas).w > 0);
-    // Another window lay over it: where the pointer is now is not known.
-    s.shown_again();
-    CHECK(glowing_place(s, kCanvas).w == 0);
-    REQUIRE(s.link_rect(1));
-    CHECK(holds({s.link_rect(1)->x + 5, s.link_rect(1)->y + 4}));
-    CHECK(holds({s.layout().areas[3].x + 20, s.layout().areas[3].y + 4}));
-    // Text, the empty part of the list and the title are nothing to click.
-    for (const render::Point at : {render::Point{s.layout().page.x + 5, s.layout().page.y + 30},
-                                   render::Point{s.layout().list.x + 5, s.layout().list.y + 40},
-                                   render::Point{s.layout().page.x + 5, s.layout().page.y + 4}}) {
-        point_at(s, at);
-        CHECK(glowing_place(s, kCanvas).w == 0);
-    }
-
     std::vector<ui::TreeBranch> branches(8);
     for (ui::TreeBranch& b : branches) {
         b.lines.push_back({.kind = ui::TreeLineKind::field, .text = "Field"});

@@ -1191,9 +1191,6 @@ void EncyclopediaScreen::draw_row(NativePainter& painter, const Row& row, const 
             painter.line(book_look::kDim, at, row.first);
             break;
         case Row::Kind::link: {
-            if (glowing) {
-                book_look::draw_glow(painter, {place.x - 4, place.y - 1, place.w + 8, place.h});
-            }
             const TextLook& look = glowing ? book_look::kOpen : entry_look(book_->pages[links_[row.link].page].state);
             painter.line(look, {at.x + 2, at.y}, row.first);
             painter.line(look, {at.x + kLinkIndent, at.y}, row.second);
@@ -1272,11 +1269,7 @@ void EncyclopediaScreen::draw_arrow(NativePainter& painter, std::size_t entry, b
 void EncyclopediaScreen::draw_mine(NativePainter& painter, const render::Rect& line) const {
     constexpr Bilingual kMine{"Only what you have", "Nur was du hast"};
     constexpr std::int32_t kBox = 7;
-    const bool glowing = line.contains(pointed());
-    if (glowing) {
-        book_look::draw_glow(painter, line);
-    }
-    const TextLook& look = glowing ? book_look::kOpen : mine_ ? book_look::kHave : book_look::kSwitch;
+    const TextLook& look = line.contains(pointed()) ? book_look::kOpen : mine_ ? book_look::kHave : book_look::kSwitch;
     render::Framebuffer8& s = painter.surface().pixels();
     const render::Rect box{layout_.search.x, line.y + 4, kBox, kBox};
     s.fill_rect(box, painter.colour(look.body));
@@ -1293,12 +1286,10 @@ void EncyclopediaScreen::draw_motion(NativePainter& painter) const {
     if (!place) {
         return;
     }
-    const bool glowing = place->contains(pointed());
-    const TextLook& look = glowing ? book_look::kOpen : book_look::kEntry;
+    const TextLook& look = place->contains(pointed()) ? book_look::kOpen : book_look::kEntry;
     render::Framebuffer8& s = painter.surface().pixels();
     s.fill_rect(*place, painter.colour(look.body));
-    s.fill_rect({place->x + 1, place->y + 1, place->w - 2, place->h - 2},
-                glowing ? painter.colour(book_look::kBand) : std::uint8_t{0});
+    s.fill_rect({place->x + 1, place->y + 1, place->w - 2, place->h - 2}, 0);
     constexpr std::array<std::int32_t, 7> kTriangle{1, 3, 5, 7, 5, 3, 1};
     for (std::size_t row = 0; row < kTriangle.size(); ++row) {
         const std::int32_t wide = moving_ ? 7 : kTriangle[row];
@@ -1334,17 +1325,12 @@ void EncyclopediaScreen::draw_list(NativePainter& painter) {
             continue;
         }
         const std::size_t page = shown_[*row.entry];
-        const bool glowing = under == row.entry;
-        if (glowing) {
-            const render::Rect whole = list_line(v);
-            book_look::draw_glow(painter, {layout_.list.x - 2, y, whole.x + whole.w - layout_.list.x + 2, kBookRow});
-        }
         if (page == page_) {
             open = row.entry;
         }
-        const TextLook& look = glowing         ? book_look::kOpen
-                               : page == page_ ? book_look::kOpen
-                                               : entry_look(book_->pages[page].state);
+        // The brightness of the letters alone says what a line is (#2627, #2628).
+        const TextLook& look =
+            page == page_ || under == row.entry ? book_look::kOpen : entry_look(book_->pages[page].state);
         painter.line(look, {layout_.list.x, y + 2}, fitted(look, book_->pages[page].name, layout_.list.w));
     }
     if (under && under != open) {
@@ -1401,11 +1387,8 @@ void EncyclopediaScreen::draw(Surface& surface) {
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
         const render::Rect& place = layout_.areas[a];
-        const bool glowing = area_at(pointed()) == static_cast<BookArea>(a);
-        if (glowing) {
-            book_look::draw_glow(painter, {place.x + 2, place.y - 1, place.w - 4, place.h + 2});
-        }
-        const TextLook& look = glowing ? book_look::kOpen : chosen ? book_look::kOpen : book_look::kEntry;
+        const bool lit = chosen || area_at(pointed()) == static_cast<BookArea>(a);
+        const TextLook& look = lit ? book_look::kOpen : book_look::kEntry;
         const std::int32_t width = painter.text(look, {place.x + place.w / 2, place.y + 2},
                                                 book_area_word(static_cast<BookArea>(a), language_), TextPlace::centre);
         if (chosen) {
