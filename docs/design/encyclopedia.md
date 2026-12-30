@@ -38,6 +38,9 @@ counts for all pages and for the next start. A picture is held at the frame it s
 picture has another size (0.74 to 2.07 times) and in 81 of the 172 another view, which only the disturbed half has: changing to it would jump. A page begins at the frame that is nearest to its view
 (`nearest_frame`). What a held page shows is decided in one place, `EncyclopediaScreen::find_turning`.
 
+**A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the clear half has a
+similar view (at least 80 % of both shapes cover each other), the turning picture first runs on to that frame. Then the two change within a quarter of a second. After his choice the setting goes, and with way B the file, too.
+
 Only the open page has its frames in memory, and its archive is closed
 again at once. Five pictures also use colours of the scene they were made for; these are taken from there.
 
