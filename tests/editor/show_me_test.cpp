@@ -236,9 +236,9 @@ TEST_CASE("show me: goals, events and the name of a star", "[editor][showme]") {
     REQUIRE(long_name != two->points().end());
     // The German name is wrong: the field on the page of goals has the English one, which is right.
     const Target german = two->target_of(*long_name);
-    CHECK(german.where == Where::file);
-    CHECK(german.file == "text/de.json");
-    CHECK(german.line > 1);
+    CHECK(german.where == Where::texts);  // the table with both languages (#2515)
+    CHECK(german.member == "de");
+    CHECK(german.text_key == key_at(*base, star));
     // The same mistake in the main language leads there.
     const auto one = by_hand(*base, {set_value(text_at(key_at(*base, star)), text_value("Much too long a name"))});
     INFO(all_of(*one));

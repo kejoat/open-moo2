@@ -236,6 +236,16 @@ bool told_before(const Told& told, const Chart& chart, const Finding& f, const s
 
 // ---- other languages ----
 
+// The language of "text/de.json" when the campaign has it, else "".
+std::string language_of_file(const Document& document, std::string_view file) {
+    for (const std::string& language : languages_of(document)) {
+        if (campaign::text_file_name(language) == file) {
+            return language;
+        }
+    }
+    return {};
+}
+
 // "42 texts have no German version."
 Words not_translated_words(std::size_t count, const std::string& language) {
     struct Name {
@@ -486,6 +496,16 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                        .line = f.problem.line});
         if (f.problem.fault == Fault::language_missing && f.problem.warning && !f.problem.values.empty()) {
             out.back().language = f.problem.values.front();  // the main one is no matter of translating
+        } else if (const std::string language = language_of_file(document, f.problem.file);
+                   !language.empty() && f.problem.file != words_file) {
+            // The words of another language are wrong: the table of all texts has them beside the right ones.
+            const JsonValue* star = f.problem.fault == Fault::star_name ? document.find(out.back().where) : nullptr;
+            const std::string name = star != nullptr ? text_in(*star, "name")
+                                     : names_a_text(f.problem.fault) && !f.problem.values.empty()
+                                         ? f.problem.values.front()
+                                         : std::string{};
+            out.back().language = name.empty() ? std::string{} : language;
+            out.back().text_key = name;
         }
         // Something that is not there: the part that speaks of it can go.
         if (const Path part = part_to_take(out.back().at); !part.empty() && speaks_of_nothing(f.problem.fault)) {
