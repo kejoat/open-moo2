@@ -226,6 +226,7 @@ struct SavedState {
     bool known = false;   // it could be read, and somebody is still in the game
     bool broken = false;  // it is no save any more, or a game that is over
     GameIdentity game{};
+    std::string old_mark{};  // the game's mark in answers from before #2149, which took the names as they are written
     GameProgress progress{};
     std::string way{};                   // to the map of a campaign (way_of)
     std::optional<campaign::Run> run{};  // of that campaign
@@ -307,12 +308,19 @@ fs::file_time_type latest(const WrittenAt& at) {
     return at.clock == WrittenAt::Clock::behind ? fs::file_time_type::max() : at.time;
 }
 
+std::string mark_of(const GameIdentity& game);  // below, with the answers
+
 SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     SavedState out{.file = file, .written = written_at(file)};
     const save::Sidecar* sidecar = save.sidecar ? &*save.sidecar : nullptr;
     out.known = !nobody_left(save.save);
     out.broken = !out.known;
     out.game = game_identity(save.save, sidecar);
+    GameIdentity as_written = out.game;  // a campaign has no names there
+    for (std::size_t i = 0; i < as_written.empires.size(); ++i) {
+        as_written.empires[i] = {save.save.players[i].leader, save.save.players[i].race};
+    }
+    out.old_mark = mark_of(as_written);
     out.progress = game_progress(save.save, sidecar);
     out.run = run_of(sidecar);
     out.way = way_of(out.run ? &*out.run : nullptr);
@@ -1087,7 +1095,8 @@ bool answered(std::string_view answers, std::string_view game, std::string_view 
 }
 bool answered(const Session& session, std::string_view now, const SavedState& state) {
     const std::string game = mark_of(state.game), stamp = stamp_text(state);
-    return answered(session.options.declined_states, game, stamp) || answered(now, game, stamp);
+    return answered(session.options.declined_states, game, stamp) || answered(now, game, stamp) ||
+           answered(session.options.declined_states, state.old_mark, stamp);
 }
 
 bool either_format(const fs::path& file) {
