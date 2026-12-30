@@ -578,7 +578,12 @@ bool Research::lock_app(int player, int a, bool locked) {
     const int f = r_.app_field[static_cast<std::size_t>(a)];
     const bool field = f > 0 && f < kUnreachableField;
     if (locked) {
-        put(offer, app_state(player, a) == 1);
+        // On offer again when it is freed is also what the empire passed over in a field that opened once more (#2518):
+        // it is off the list there, though neither the race nor the game leaves it out. For a race that cannot choose
+        // `hidden` below says it.
+        const bool passed = field && app_state(player, a) == 0 && u8(player, kOffRandomResearch) == 0 &&
+                            !government_technology(a) && !never_offered(s_, r_, player, a);
+        put(offer, app_state(player, a) == 1 || passed);
         put(lock, true);
         if (app_state(player, a) == 1) {
             set_u8(player, kOffAppState + a, 0);

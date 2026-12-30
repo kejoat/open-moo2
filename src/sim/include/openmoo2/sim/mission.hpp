@@ -136,7 +136,8 @@ enum class CampaignOrderKind : std::uint8_t {
     limit_research,
     take_technology,  // `who` does not know technology `number` any more
     // Field `number` of the research, finished on the map before, is finished here for `who`, too, and the next one
-    // opens; a repeatable field has `amount` levels (#2488). Only a field that is open now.
+    // opens; a repeatable field has `amount` levels (#2488). Only a field that is open now, with
+    // `hold` also a closed one behind a field that stays open (#2502).
     bring_field,
 };
 

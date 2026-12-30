@@ -496,6 +496,56 @@ TEST_CASE("campaign research: a race that cannot choose always has something on 
     CHECK(has(map.offers(), all[1]));
 }
 
+TEST_CASE("campaign research: allow brings back what was passed over, too, in a field that opened again (#2518)",
+          "[save][campaign][research]") {
+    for (const bool finished : {false, true}) {  // whether the field is finished once more before the story comes to it
+        CAPTURE(finished);
+        NewMap map;
+        const int f = open_field(map, 3);
+        std::vector<int> offered;
+        std::ranges::copy_if(apps_of(f), std::back_inserter(offered),
+                             [&](int t) { return t > 0 && map.tech(t) == kOffered; });
+        const int late = offered[0], taken = offered[1], passed = offered[2];
+        map.lock(late, true);
+        campaign::Bring bring;
+        bring.technologies.emplace();
+        const campaign::Bag bag{.technologies = {taken}, .fields = {f}};
+        (void)campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, bring, campaign::Level::normal,
+                                    map.step);
+        map.lock(late, false);
+        REQUIRE(map.field(f) == kOpen);
+        REQUIRE_FALSE(has(map.offers(), passed));
+        if (finished) {
+            REQUIRE(map.order({.kind = Order::give_technology, .who = 0, .number = late}).empty());
+            REQUIRE(map.field(f) == kFinished);
+        }
+        map.lock(passed, true);
+        CHECK(shown(map, passed) == sim::TreeAppState::locked);
+        CHECK_FALSE(has(map.offers(), passed));
+        map.lock(passed, false);
+        CHECK(map.field(f) == kOpen);
+        CHECK(has(map.offers(), passed));
+        CHECK(has(map.offers(), late) == !finished);
+        CHECK(shown(map, passed) == sim::TreeAppState::open);
+        check_branches(map, 0);
+    }
+    // What the race or the game never has stays out, whatever the story says.
+    NewMap map;
+    for (int t = 1; t < sim::kResearchApps; ++t) {
+        if (map.tech(t) == 0 && !sim::start_technology(t)) {
+            CAPTURE(t);
+            sim::ResearchState rs;
+            rs.players = map.game->players;
+            rs.num_players = map.game->num_players;
+            rs.options = map.game->options;
+            const bool never = sim::never_offered(rs, research(), 0, t) || sim::government_technology(t);
+            map.lock(t, true);
+            map.lock(t, false);
+            CHECK((map.tech(t) == 0 || !never));
+        }
+    }
+}
+
 TEST_CASE("campaign research: a rival does not wait for a start field that locks hold shut (#2502)",
           "[save][campaign][research]") {
     // The six fields a computer player finishes before all others. On a pre-warp map none of them is known yet.
@@ -557,6 +607,7 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
         return n;
     };
     const std::array<int, 2> before{ordinary(1), ordinary(2)};
+    std::array<int, 2> without_target{};  // turns in a row
     for (int turn = 1; turn <= 200 && (ordinary(1) == before[0] || ordinary(2) == before[1]); ++turn) {
         game.turn();
         for (const int who : {1, 2}) {
@@ -564,7 +615,10 @@ TEST_CASE("campaign research: a rival does not wait for a start field that locks
             INFO("turn " << turn << " empire " << who << " researches field " << target << " with "
                          << game.game->players.i16(who, 0xAC) << " points a turn, "
                          << static_cast<std::int32_t>(game.game->players.u32(who, 0x1EB)) << " collected");
-            REQUIRE((turn < 5 || target != 0));  // it never stands still
+            // It never stands still. One turn without a target is possible: what it researched came by trade.
+            int& idle = without_target[static_cast<std::size_t>(who - 1)];
+            idle = target == 0 ? idle + 1 : 0;
+            REQUIRE((turn < 5 || idle < 2));
             check_branches(game, who);
         }
     }
