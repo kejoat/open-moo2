@@ -62,6 +62,12 @@ private:
     std::unique_ptr<Room> room_;  // the handler's own stack; Windows keeps a part of the thread's
 };
 
+// For the hidden test option --test-crash-in: the thread that comes by the place of this name crashes there, by an
+// error that nobody catches or by a call that never ends. Said before the threads begin; one place at a time.
+void plan_test_crash(std::string place, bool overflow);
+// A place that can be planned: "errand", "turn", "edition", "stack" (run_on_stack). Does nothing else.
+void test_crash_here(std::string_view place) noexcept;
+
 // Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure. No
 // minidump: the error was caught, so the stack it would show is gone, and it holds the player's folders.
 std::filesystem::path write_report(std::string_view reason);

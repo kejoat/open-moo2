@@ -63,6 +63,11 @@ struct Options {
     // Hidden test option --test-error: an exception leaves the main loop in the first frame, as an unexpected error
     // does.
     bool test_error = false;
+    // Hidden test option --test-crash-in PLACE[:overflow]: the program crashes on purpose in the thread `errand` (with
+    // --import-screen), `turn`, `edition` or `stack` (with --real-time) (#2537), by an error that nobody catches or by
+    // an overflow of the stack.
+    std::string test_crash_in{};
+    bool test_crash_overflow = false;
     // Hidden test options for the sign that a turn is being worked out (#2121): --test-slow-turn MS lets every turn
     // take so much longer, before and after each question or battle in it, --busy-shot PATH writes the picture with the
     // sign as PNG. Both need --headless.

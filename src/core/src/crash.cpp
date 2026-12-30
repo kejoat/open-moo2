@@ -21,6 +21,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -862,6 +863,48 @@ ThreadCover::~ThreadCover() {
     }
 }
 #endif
+
+namespace {
+
+// What plan_test_crash has said.
+struct PlannedCrash {
+    std::string place{};
+    bool overflow = false;
+};
+PlannedCrash& planned_crash() {
+    static PlannedCrash planned;
+    return planned;
+}
+
+// Calls itself until the stack is full: every call keeps some of it and has something to do after the next one.
+// NOLINTNEXTLINE(misc-no-recursion)
+int fill_stack(int depth) {
+    std::array<volatile char, 4096> kept{};
+    kept[static_cast<std::size_t>(depth) % kept.size()] = 1;
+    return depth < 0 ? 0 : fill_stack(depth + 1) + kept[0];
+}
+
+[[noreturn]] void fail_uncaught(const std::string& place) {
+    throw std::runtime_error("--test-crash-in " + place);
+}
+
+}  // namespace
+
+void plan_test_crash(std::string place, bool overflow) {
+    planned_crash() = {.place = std::move(place), .overflow = overflow};
+}
+
+void test_crash_here(std::string_view place) noexcept {
+    const PlannedCrash& planned = planned_crash();
+    if (planned.place.empty() || planned.place != place) {
+        return;
+    }
+    OPENMOO2_LOG_INFO("app", "--test-crash-in: crashing now on purpose in '{}', a crash report follows", place);
+    if (planned.overflow) {
+        static_cast<void>(fill_stack(0));
+    }
+    fail_uncaught(planned.place);  // this function is noexcept: nobody can catch it
+}
 
 bool install(const Options& options, std::string* error) {
     OPENMOO2_LOG_SCOPE("CrashInstall", "dir={}", log::path_str(options.report_dir));
