@@ -30,6 +30,7 @@
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/info_codex.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "seat_table.hpp"
 
@@ -253,7 +254,10 @@ std::vector<Row> table() {
          [](Player& p) {
              p.open(app::open_info_screen(p.session(), static_cast<int>(ui::InfoPage::history)));
              const auto before = p.session().save;
-             p.click({240, 432});
+             const auto* const info = dynamic_cast<const ui::InfoScreen*>(p.t->stack.top());
+             REQUIRE(info != nullptr);
+             const render::Point corner = ui::graph_button_at(info->state().places, 0);  // CODEX moves it (#2480)
+             p.click({corner.x + 7, corner.y + 5});
              REQUIRE(p.session().save != before);
          }},
         {"another tax rate", true,
