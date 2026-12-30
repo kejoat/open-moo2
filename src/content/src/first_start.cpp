@@ -71,7 +71,7 @@ DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage ch
         const std::size_t missing = needed_files_missing(files).size();
         return missing == 0 || missing * 2 > needed_files().size() ? DataState::usable : DataState::incomplete;
     }
-    OPENMOO2_LOG_DEBUG("content", "{}: no manifest, the mark of a stopped import or a mixture: unfinished", log::path_str(dir));
+    OPENMOO2_LOG_DEBUG("content", "{}: no manifest, a stopped import or a mixture: unfinished", log::path_str(dir));
     return DataState::unfinished;
 }
 
