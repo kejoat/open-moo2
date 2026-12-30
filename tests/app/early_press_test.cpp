@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -39,6 +40,7 @@ struct Run {
     int slow = 0;
     int columns = 0;
     int fails = 0;  // so often the picture with the sign does not reach the window
+    std::optional<app::PointerStyle> pointer{};
 };
 // The turns it ends, and the game after the last one.
 struct Played {
@@ -48,7 +50,7 @@ struct Played {
 
 // Runs the program with this script on a new game of one human, made of the synthetic data.
 Played play(const Run& how) {
-    const auto& [script, classic, slow, columns, fails] = how;
+    const auto& [script, classic, slow, columns, fails, pointer] = how;
     const fs::path data = test::make_galaxy_data("openmoo2-early-press", true);
     constexpr std::array<sim::HumanSetup, 1> kHuman{{{5, 0}}};
     sim::NewGameSettings settings;
@@ -92,6 +94,7 @@ Played play(const Run& how) {
     o.save_dir = content::to_utf8(data / "saves");
     o.save_to = content::to_utf8(data / "AFTER.GAM");  // written at the end of every turn
     o.test_slow_turn = slow;
+    o.pointer = pointer;
     o.canvas_width = columns;
     o.test_busy_fails = fails;
     o.busy_shot = content::to_utf8(data / "busy.png");
@@ -174,6 +177,30 @@ TEST_CASE("Classic shows no sign while a turn is worked out, and keeps the press
     CHECK(play({.script = "at 10 window_click 576 454\nat 10 key t\nat 80 move 5 5\n", .classic = true, .slow = 900})
               .turns == 2);
     CHECK(app::busy_signs_shown() == 0);
+}
+
+// In the original only a turn that starts by itself shows the clock; the Remake's sign has it, too (#2477).
+TEST_CASE("the sign of a long turn has the clock at the game's own pointer, and Classic none (#2477)",
+          "[app][turn][input-script][classic]") {
+    const std::string moved = "at 9 move 300 200\nat 10 key t\nat 80 move 5 5\n";
+    constexpr auto kOriginal = app::PointerStyle::original;
+    const Played quick = play({.script = moved, .pointer = kOriginal});
+    for (const int columns : {0, 1000}) {
+        INFO("columns " << columns);
+        const Played slow = play({.script = moved, .slow = 900, .columns = columns, .pointer = kOriginal});
+        CHECK(app::busy_signs_shown() == 1);
+        CHECK(app::clocks_shown() == 1);
+        CHECK((slow.game == quick.game));
+        // The system draws the pointer: the program cannot change it, and the sign is enough.
+        (void)play({.script = moved, .slow = 900, .columns = columns, .pointer = app::PointerStyle::system});
+        CHECK(app::busy_signs_shown() == 1);
+        CHECK(app::clocks_shown() == 0);
+    }
+    // Nobody has moved the mouse yet, so there is no pointer.
+    (void)play({.script = "at 10 key t\nat 80 move 5 5\n", .slow = 900, .pointer = kOriginal});
+    CHECK(app::clocks_shown() == 0);
+    CHECK(play({.script = moved, .classic = true, .slow = 900}).turns == 1);
+    CHECK(app::clocks_shown() == 0);
 }
 
 TEST_CASE("the main loop works out no picture while nobody sees the window, and the turns go on (#1852)",

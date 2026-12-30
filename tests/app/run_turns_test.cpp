@@ -304,6 +304,18 @@ TEST_CASE("run turns: a stopped run does not go on by itself with \"wait after e
     g.session.run.note_english.clear();
     app::arm_next_turn(g.session, *map);
     CHECK(map->has_start_prompt());
+    // The turn that starts by itself has the clock at the pointer, from its note on until somebody stops it (#2477).
+    CHECK_FALSE(g.session.clock.shown());
+    g.stack->tick();
+    REQUIRE(g.stack->top()->name() == "turn-note");
+    CHECK(g.session.clock.number() == 7);
+    g.stack->handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape});
+    CHECK_FALSE(g.session.clock.shown());
+    // And a map that waits for the player has the ordinary one again.
+    g.session.clock.show();
+    g.session.options.turn_wait = true;
+    app::arm_next_turn(g.session, *map);
+    CHECK_FALSE(g.session.clock.shown());
 }
 
 TEST_CASE("run turns: every reason the player wants stops it, a reason switched off does not", "[app][run]") {
