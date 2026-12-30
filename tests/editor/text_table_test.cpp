@@ -281,7 +281,7 @@ TEST_CASE("text table: nothing in the file runs in a spreadsheet program", "[edi
     b.german();
     const std::string evil = "=HYPERLINK(\"http://example.org\")";
     TextTable all = table_of(b.with({evil, "+1", "-1", "@x"}, {evil, "'=2"}));
-    all.rows.front().station = "=1+1";  // a file by hand may have any id
+    all.rows.front().title = "=1+1";  // a station may have any name
     const std::string file = table_file(all, ';', false);
     for (std::size_t at = 0; (at = file.find_first_of(";\n", at)) != std::string::npos; ++at) {
         if (at + 2 < file.size() && file[at + 1] == '"') {

@@ -328,6 +328,9 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
     for (NamedText& text : named_texts(document)) {
         TextRow row{.key = std::move(text.key), .named = std::move(text.named), .station = std::move(text.station)};
         row.where = where_words(row.named);
+        if (const ChartStation* station = chart.find(row.station); station != nullptr) {
+            row.title = station->title.empty() ? station->id : station->title;
+        }
         if (const auto words = main.find(row.key); words != main.end()) {
             row.words = *words->second;
         }
@@ -461,9 +464,10 @@ std::string table_file(const TextTable& table, char separator, bool german) {
         line({"key", "where", table.main, table.other});
     }
     for (const TextRow& row : table.rows) {
-        const std::string place =
-            guarded(row.station.empty() ? (german ? row.where.de : row.where.en)
-                                        : std::format("{}: {}", row.station, german ? row.where.de : row.where.en));
+        // As the page says it: "A letter: page 2".
+        const std::string_view whole = german ? "Kampagne" : "Campaign";
+        const std::string place = guarded(std::format("{}: {}", row.title.empty() ? whole : std::string_view{row.title},
+                                                      german ? row.where.de : row.where.en));
         if (table.other.empty()) {
             line({row.key, place, guarded(row.words)});
         } else {

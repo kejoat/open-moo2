@@ -23,6 +23,7 @@ struct TextRow {
     std::string key{};      // its name in the files of the languages
     Path named{};           // where campaign.json names it
     std::string station{};  // "" = of the campaign or of a scene
+    std::string title{};    // of that station, else its id
     Words where{};          // "page 2", "answer 1", "goal" ...
     std::string words{};    // in the main language
     std::string other{};    // in the other one
