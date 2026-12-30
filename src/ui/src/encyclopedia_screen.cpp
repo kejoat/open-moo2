@@ -397,6 +397,10 @@ void EncyclopediaScreen::look_at_hides() {
         return;
     }
     hide_ = now;
+    // The book's own sentences name nothing that is hidden: another choice, other sentences on the same pages.
+    if (auto again = source_ ? source_() : nullptr; again && again->pages.size() == book_->pages.size()) {
+        book_ = std::move(again);
+    }
     const auto hidden = [this](std::size_t page) { return book_hidden(book_->pages[page].state, hide_); };
     std::erase_if(history_, hidden);
     buttons_.enable(0, over_tree_ || !history_.empty());
