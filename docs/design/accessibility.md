@@ -217,8 +217,8 @@ the program's own lists. Someone who adds a screen adds it to that table.
 
 ## Epilepsy friendly
 
-A switch of its own (#2498, S199), off by default, never in Classic. It draws some things slower and a little darker; no rule, random draw, sound or
-length of a battle changes. Its text promises no medical safety, and nothing here or on the website may.
+A switch of its own (#2498, S199), off by default, never in Classic. It draws some things slower and a little darker; no rule, random draw or sound
+changes, and no length of a battle up to 200 percent animation speed (more counts as 200, see below). Its text promises no medical safety, and nothing here or on the website may.
 
 The measure is the guideline WCAG 2.3.1: at most three flashes a second over a quarter of a view (`tests/flash_check.hpp`). A second, smaller view stands for a
 large monitor close by; the switch keeps both. Three places were over the guideline; everything else that was measured (films, scenes, talks, ground battles, bombs, all
