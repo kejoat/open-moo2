@@ -1439,6 +1439,7 @@ void ScreenStack::tick_top() {
 // One clock tick: the fade, else the top screen.
 void ScreenStack::tick() {
     ++ticks_;
+    tick_access_clock();
     follow_mark();
     look_again(ticks_ % kLookTicks == 0);
     if (phase_ != Phase::none) {

@@ -15,6 +15,7 @@
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -149,6 +150,17 @@ TEST_CASE("game menu: the panel comes out in 14 steps and goes back before the m
         CHECK(screen.tick().kind == ui::Transition::Kind::stay);
     }
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("game menu: with \"Epilepsy friendly\" it is there and gone at once (#2498)", "[ui][game-menu]") {
+    ui::set_access_look({.epilepsy = true});
+    Log log;
+    ui::GameMenuScreen screen(blank_art(false), {}, actions(log));
+    CHECK_FALSE(screen.state().slide);
+    CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+    ui::set_access_look({.calm = true});  // the other switch leaves it as it is
+    CHECK(ui::GameMenuScreen(blank_art(false), {}, actions(log)).state().slide);
+    ui::set_access_look({});
 }
 
 TEST_CASE("game menu: keys and buttons of the main page", "[ui][game-menu]") {

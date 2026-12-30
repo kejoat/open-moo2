@@ -271,6 +271,10 @@ void draw_tactical_effects(Surface& surface, const TacticalArt& map, const Tacti
                 picture = it->second[static_cast<std::size_t>(op.frame)];
             }
         }
+        if (picture && op.glass == Op::kWebGlass) {  // a web that opens
+            const auto& all = map.effects->pictures.at(op.entry);
+            picture = all.at(static_cast<std::size_t>(web_opening(op.frame, static_cast<int>(all.size()))));
+        }
         const auto of = std::ranges::find(setup.ships, op.ship, &TacticalShip::slot);
         const auto draw = [&](Point at) {
             const render::BlendTable* glass = glass_of(map, op.glass);

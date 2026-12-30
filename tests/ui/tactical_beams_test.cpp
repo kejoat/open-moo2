@@ -86,6 +86,21 @@ TEST_CASE("tactical beams: the shield takes a shot", "[ui][tactical]") {
     }
 }
 
+TEST_CASE("tactical beams: a shield knows when shots keep it in the row it repeats (#2498)", "[ui][tactical]") {
+    std::vector<sim::TacticalShot> shots(6, {.weapon = 3, .count = 1, .absorbed = 9, .shield_hit = true});
+    int in_row = 0;
+    for (const auto& f : ui::plan_beams(volley(std::move(shots)), nullptr)) {
+        for (const auto& op : f.ops) {
+            if (op.kind == Kind::shield) {
+                INFO("picture " << op.frame);
+                CHECK(op.under_fire == (op.frame >= 4 && op.frame <= 6));
+                in_row += op.under_fire ? 1 : 0;
+            }
+        }
+    }
+    CHECK(in_row > 6);
+}
+
 TEST_CASE("tactical beams: a beam that is thrown back has a sound of its own at the shield (#1678)", "[ui][tactical]") {
     using Order = audio::EffectOrder::Kind;
     constexpr auto kUsual = audio::Effect::beam_hit_shield, kBack = audio::Effect::beam_back_at_shield;

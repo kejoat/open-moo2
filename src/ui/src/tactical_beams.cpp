@@ -670,6 +670,7 @@ void Plan::shield() {
         shield_sounds_ = false;
     }
     op.frame = shield_frame_ % count;
+    op.under_fire = shield_state_ == 2;
     now_.ops.push_back(std::move(op));
 }
 
@@ -705,6 +706,7 @@ void Plan::field() {
     const int turn = 4 - std::abs(op.facing % 8 - 4);
     op.entry = kEntryField + std::clamp(ship.size, 0, 3) * 5 + turn;
     op.frame = field_picture_ % (art_ != nullptr ? std::max(1, art_->frames(op.entry)) : kUsual);
+    op.under_fire = field_state_ == 2;
     now_.ops.push_back(std::move(op));
 }
 
