@@ -16,7 +16,9 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -202,6 +204,17 @@ private:
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& session,
                                                                                const std::string& name);
 
+// What this computer has told a person at another one in this turn, or has seen of his empire: his orders are compared
+// with it (door_check.hpp).
+struct ToldHim {
+    std::vector<sim::DesignRecordBytes> designs{};  // what his design slots have held
+    // By empire: the lines of its exchange, the technology he gets and the one it wants for it. His screen keeps older
+    // ones until an order builds them anew, so every line counts that he was offered.
+    std::map<std::uint8_t, std::set<std::pair<std::uint16_t, std::uint16_t>>> exchange{};
+    // The proposal whose counter-offer he has heard and not answered yet.
+    std::optional<sim::ProposeTreaty> asked{};
+};
+
 // The computer that decides: it holds the game in an ordinary session with several humans, and some of them sit at
 // other computers.
 class HostTable {
@@ -267,12 +280,16 @@ private:
         Answer last_answer{};
         save::SaveFile copy{};  // as he has it now
         bool seen = false;      // he has sat here since this computer was started
+        ToldHim told{};
         std::optional<SeatNews> news{};
         std::map<std::uint32_t, UndoHistory::Point> points{};  // the game after his requests, as far as he can go back
     };
     [[nodiscard]] Answer sit(Chair& chair, sim::PlayerId empire);
     [[nodiscard]] Answer order(Chair& chair, sim::PlayerId empire, const std::string& text, bool preview);
-    [[nodiscard]] Answer talk(sim::PlayerId empire, std::uint8_t other);
+    [[nodiscard]] Answer talk(Chair& chair, sim::PlayerId empire, std::uint8_t other);
+    // Whoever has heard a counter-offer answers it: with anything but that proposal next, it is a NO, as in the scene
+    // at one computer. True: the game has changed.
+    bool close_question(Chair& chair, sim::PlayerId empire, const Request* next);
     [[nodiscard]] Answer mark(sim::PlayerId empire, const ScreenMark& mark);
     // False when it is more than any game has; then nothing is taken.
     [[nodiscard]] bool keep(sim::PlayerId empire, const OwnLines& own);
