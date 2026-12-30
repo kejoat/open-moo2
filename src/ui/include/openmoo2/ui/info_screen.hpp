@@ -253,8 +253,7 @@ public:
     void set_own_pages(std::shared_ptr<const OwnPages> own);
     // Whether the encyclopedia is on now: the settings can open over this screen, so it is asked at every look (#2487).
     void set_book(std::function<bool()> on) { book_ = std::move(on); }
-    // Remake (#2480): CODEX beside RETURN, while the encyclopedia is on and in windows with room for it. `explain`: a
-    // right click on it.
+    // Remake (#2480): CODEX beside RETURN, while the encyclopedia is on. `explain`: a right click on it.
     struct Codex {
         std::function<Transition()> open{};
         std::function<Transition()> explain{};

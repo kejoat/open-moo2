@@ -534,9 +534,11 @@ text panels become wider by half of `extra` each.
 
 ## The information screen and the race report
 
-**CODEX beside RETURN** (#2480, S196, `ui/info_codex.*`, Remake, while the encyclopedia is on): in windows that are wider than 4:3 and have at least 700 columns. It does what H does; a right click
-explains it, the tooltip names the key. The frame of RETURN reaches 74 columns farther to the left and holds its plate a second time, out of the player's own picture; the word is in our own letters.
-At 640 columns the four buttons of the history end where it would stand, so 4:3 has none (Q154 is open). It has no setting of its own.
+**CODEX beside RETURN** (#2480, S196, S197, `ui/info_codex.*`, Remake, while the encyclopedia is on): in every window. It does what H does; a right click
+explains it, the tooltip names the key. The frame of RETURN reaches 74 columns farther to the left and holds its plate a second time, out of the player's own picture; the word is in our own letters,
+drawn after the measures of RETURN's: 9 rows high, a letter every 9 columns, uprights of two and a half columns, level strokes of little more than one row.
+Below 700 columns (4:3) the row of the history's four buttons would end below it (253 columns, 228 are free), so they stand in two rows there, and MORE of the race statistics moves three columns
+to the left (`graph_button_at`, `more_button_at`). Classic, and the Remake without the encyclopedia, have them where the original has them. The button has no setting of its own.
 
 `ui/wide_info.hpp`: `TechnologyPlaces` for the technology lists, which both screens have, and `InfoPlaces` for the other pages. The plates at the
 left (page buttons, finances; portrait and relations) keep their size, the green field becomes wider, RETURN stays at its right end. The pipes of the
