@@ -14,6 +14,7 @@
 #include "editor_texts_places.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_chart.hpp"
 #include "openmoo2/ui/editor_check.hpp"
@@ -266,7 +267,8 @@ TypedField TextsScreen::field_of(bool main, const Places& at) const {
     TypedField out{.rect = at.fields[main ? 0 : 1], .width = at.font->measure(), .pitch = at.font->pitch()};
     const editor::TextRow* r = row();
     // A text written by hand may have lines where the editor makes none.
-    out.lines = r != nullptr && (editor::limit_of(*r).lines || (main ? r->words : r->other).contains('\n'));
+    out.lines =
+        r != nullptr && (editor::limit_of(*r).lines || (main ? r->words : r->other).find('\n') != std::string::npos);
     if (out.lines) {
         out.rows = at.field_rows;
     } else {
