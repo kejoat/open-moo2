@@ -495,6 +495,7 @@ std::int64_t g_pictures = 0;
 std::int64_t g_busy_signs = 0;
 std::int64_t g_clocks = 0;
 int g_clock_picture = 0;
+std::int32_t g_clock_hot = 0;
 std::int64_t g_waits = 0;
 std::int64_t g_waits_ended = 0;
 std::string g_start_failure;
@@ -5709,6 +5710,7 @@ void begin_start() noexcept {
     g_busy_signs = 0;
     g_clocks = 0;
     g_clock_picture = 0;
+    g_clock_hot = 0;
     g_waits = 0;
     g_waits_ended = 0;
     g_start_failure.clear();
@@ -5726,6 +5728,9 @@ std::int64_t clocks_shown() noexcept {
 }
 int clock_picture() noexcept {
     return g_clock_picture;
+}
+std::int32_t clock_hot() noexcept {
+    return g_clock_hot;
 }
 std::int64_t busy_signs_shown() noexcept {
     return g_busy_signs;
@@ -6868,7 +6873,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                                .number = number,
                                                .battle = battle,
                                                .hot = hot,
-                                               .moves = comfort.pointer_moves,
+                                               .moves = comfort.pointer_moves && !ui::access_look().calm,
                                                .rows = p.logical.h,
                                                .rows_shown = p.dest.h * factor,
                                                .percent = comfort.pointer_size,
@@ -6903,7 +6908,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             .battle = stack.has("tactical"),
             .fade = stack.fade_level(),
             .pointer_factor = stack.pointer_factor(),
-            .clock_hot = stack.has("tactical") ? stack.pointer_hot(PointerClock::in_battle(session.clock.next())) : 0};
+            .clock_hot = stack.has("tactical") ? ui::kBattlePointerHot : 0};
+    };
+    // The dot of the original's picture that clicks. That of a clock which is laid now belongs to the picture drawn
+    // last: its battle, or the question over it, may be closed already.
+    const auto pointer_dot = [&](int number) {
+        if (laid_clock == 0) {
+            return stack.pointer_hot(number);
+        }
+        g_clock_hot = look_drawn.clock_hot;
+        return look_drawn.clock_hot;
     };
     const auto compose = [&](bool with_pointer, bool again = false) -> const render::Rgba32Image& {
         const Look look = again ? look_drawn : look_now();
@@ -6912,7 +6926,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const int number = pointer_number();
             pointer = {surface.pointer_images().get(), number,
                        pointer_place(options, *mouse), look.pointer_factor,
-                       comfort.pointer_size,           stack.pointer_hot(number)};
+                       comfort.pointer_size,           pointer_dot(number)};
         }
         return wide_stage.compose(surface, p.logical, look.stars ? &backdrop : nullptr, look.fade, pointer,
                                   look.framed);
@@ -7051,7 +7065,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (with_pointer && mouse) {
             const int number = pointer_number();
             ui::draw_pointer(canvas, *surface.pointer_images(), number, pointer_place(options, *mouse),
-                             comfort.pointer_size, stack.pointer_hot(number));
+                             comfort.pointer_size, pointer_dot(number));
         }
     };
     const render::Rgba32Image* laid_whole = nullptr;
