@@ -1309,7 +1309,8 @@ render::Rect painted_button(const ui::Screen& top, const render::Framebuffer8& p
 }
 
 // The light of a button of the map's bar ends where the painted button does (#2513): below the rail, whose dots are
-// darker than the rim, and at both ends before the dark dots of the joint.
+// darker than the rim, and at both ends before the dark dots of the joint. In the rows of the round corners it ends at
+// the curve round the dark slot: at most one more dot is between them (#2594).
 void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette& colours, const ui::LitPart& part) {
     const auto light = [&](std::int32_t x, std::int32_t y) { return int{colours.at(plain.at({x, y})).g}; };
     const render::Rect& a = part.area;
@@ -1333,6 +1334,17 @@ void check_outline(const render::Framebuffer8& plain, const formats::Vga6Palette
         }
         for (const auto& [end, way] : {std::pair{first, -1}, std::pair{last, 1}}) {
             const std::int32_t x = a.x + end;
+            constexpr std::int32_t kCurve = 2, kCornerRows = 6, kSideRows = 12;  // between both the bevel ends
+            if (y >= kCornerRows && y < kSideRows) {
+                continue;
+            }
+            if (y < kCornerRows) {
+                constexpr int kSlot = 17;
+                const int slot = std::min(light(x - way, a.y + y), light(x - 2 * way, a.y + y));
+                INFO("corner, row " << a.y + y << ", column " << x << ", slot " << slot);
+                CHECK((y < kCurve || slot <= kSlot));
+                continue;
+            }
             const int joint =
                 std::min({light(x + way, a.y + y), light(x + 2 * way, a.y + y), light(x + 3 * way, a.y + y)});
             INFO("row " << a.y + y << ", column " << x << ", joint " << joint);
