@@ -1632,6 +1632,10 @@ TEST_CASE("network last person: whatever opens at the host while nobody plays th
     CHECK(g.p.host.shown() == "hand-over");
     CHECK(called(g.p.host).empty());
     CHECK(app::console_notice(g.host()).starts_with("The second word. The first word."));
+    // What stands there already comes only once.
+    g.p.host.screens->push(box_with(g.host(), "The first word."));
+    g.p.round();
+    CHECK(app::console_notice(g.host()).starts_with("The second word. The first word."));
     g.guest_plays();
     g.next_turn("the turn");
     // What somebody has opened by hand stays, with the box over it.
@@ -2044,8 +2048,13 @@ TEST_CASE("network clicks: a window of the turn stays for whoever sits at the ho
     save::set_turn_done(*done, 1, true);
     g.host().save = std::move(done);
     const auto before = LastPerson::date(g.host());
+    // A turn that failed for want of a file has left words. The next one begins without them: it says them anew when
+    // the file is still missing, and nobody has to click them away.
+    g.host().data_missing = "TECHNAME.LBX";
+    g.host().data_notice = "The turn did not run: the file TECHNAME.LBX cannot be read.";
     // The turn stands at its first step, and what the program has to say waits for its end.
     g.p.host.screens->request(ui::Transition::restart(app::turn_screen(g.host(), "one door")));
+    CHECK(g.host().data_notice.empty());
     REQUIRE(g.p.host.screens->top()->waits_for_others());
     refuses(g.p.host, "first.png");
     has_to_say(g.p.host, "The first word.");
