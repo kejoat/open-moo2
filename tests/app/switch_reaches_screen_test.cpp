@@ -17,6 +17,7 @@
 #include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/build_screen_parts.hpp"
 #include "../../src/app/src/fleet_handlers.hpp"
+#include "../../src/app/src/ship_design_flow.hpp"
 #include "../../src/app/src/switch_asks.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
@@ -210,6 +211,11 @@ TEST_CASE("switches of screens: Classic never names the price of a refit", "[app
     s.program_mode = save::SidecarMode::classic;
     CHECK(build_view(s).refit_price_words[0].empty());
     CHECK(build_view(s).refit_price_words[1].empty());
+    // The same on the design screen (#2737): the original's own read-out, whatever the game has switched on.
+    CHECK_FALSE(app::design_screen_rules(s)->design.refit_price_shown);
+    CHECK(app::play_rules(s)->design.refit_price_shown);  // the game itself keeps its switch
+    s.program_mode = save::SidecarMode::modern;
+    CHECK(app::design_screen_rules(s)->design.refit_price_shown);
 }
 
 TEST_CASE("switches of screens: the notice about a full colony table names the build list that waits (#2474)",
