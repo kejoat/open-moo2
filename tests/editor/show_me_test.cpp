@@ -540,8 +540,10 @@ TEST_CASE("check list review: the guide's advice is all there, and what stops th
     INFO(all_of(*work));
     CHECK(stops(*work));
     CHECK(work->points().front().kind == Advice::Kind::stop);
-    CHECK(target(*work, "cannot be settled").at == Path{std::string{"goals"}, std::size_t{1}});
-    CHECK(target(*work, "Systems you can settle").at == Path{std::string{"goals"}, std::size_t{0}});
+    CHECK(target(*work, "cannot be settled").at ==
+          Path{std::string{"goals"}, std::size_t{1}, std::string{"when"}, std::string{"place"}});
+    CHECK(target(*work, "Systems you can settle").at ==
+          Path{std::string{"goals"}, std::size_t{0}, std::string{"when"}, std::string{"count"}});
     CHECK(work->advice().kind == Advice::Kind::stop);  // PLAY of the guide is dim, too
     // Each repair takes its own away, and at last nothing is left.
     for (std::size_t left = work->points().size(); left > 0; --left) {
@@ -658,4 +660,66 @@ TEST_CASE("check list review: a list that is too short is mended on its station"
     const Target few = one->target_of(one->points().front());
     CHECK(few.where == Where::station);
     CHECK(few.station == choice);
+}
+
+TEST_CASE("show me: a hint about a goal leads to the value that is wrong (#2822)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto with_goal = [&](const char* goal) {
+        return by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}), json(goal))});
+    };
+    const auto many = with_goal(
+        R"({ "id": "hold", "need": "required", "when": { "is": "owns_systems", "who": "player", "count": 60 } })");
+    const Target count = target(*many, "The goal asks for 60");
+    CHECK(count.where == Where::rule);
+    CHECK(count.member == "count");
+    CHECK(count.at == Path{std::string{"goals"}, std::size_t{0}, std::string{"when"}, std::string{"count"}});
+    const auto soon = with_goal(R"({ "id": "hold", "need": "required", "hold_turns": 20, "until_turn": 4,
+        "when": { "is": "owns_systems", "who": "player", "count": 2 } })");
+    const Target until = target(*soon, "but the time ends with turn 4");
+    CHECK(until.where == Where::rule);
+    CHECK(until.member == "until_turn");
+}
+
+TEST_CASE("check list: a time that is too short is told once, in plain words (#2823)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto with_goal = [&](const std::string& until) {
+        return by_hand(
+            *base, {set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}),
+                              json(R"({ "id": "hold", "need": "required", "hold_turns": 20, "until_turn": )" + until +
+                                   R"(, "when": { "is": "owns_systems", "who": "player", "count": 2 } })"))});
+    };
+    const auto one = with_goal("4");
+    INFO(all_of(*one));
+    CHECK(one->points().size() == 1);
+    // The guide does not know numbers for each level: there the reader's own sentence stands, in words, too.
+    const auto levels = with_goal(R"({ "easy": 60, "normal": 60, "hard": 4 })");
+    INFO(all_of(*levels));
+    REQUIRE(levels->points().size() == 1);
+    const Point& p = levels->points().front();
+    CHECK(p.text.en.find("cannot be reached before its last turn is over (Hard)") != std::string::npos);
+    CHECK(p.text.de.find("nicht zu erreichen (Schwer)") != std::string::npos);
+    CHECK(p.text.en.find("not made with the editor") == std::string::npos);
+    CHECK(p.text.en.find("until_turn") == std::string::npos);
+}
+
+TEST_CASE("check list: an empty page is told, and SHOW ME leads to it (#2824)", "[editor][showme]") {
+    const auto base = new_work();
+    const std::string choice = added(*base, StationKind::choice, "map");
+    const std::string scene = added(*base, StationKind::scene, "map");
+    const auto empty = [&](const Path& named, const char* words) {
+        return by_hand(*base, {set_value(text_at(key_at(*base, named)), text_value(words))});
+    };
+    for (const char* words : {"", "  "}) {
+        const auto page =
+            empty(node_at(*base, scene, {std::string{"steps"}, std::size_t{0}, std::string{"text"}}), words);
+        const Target there = target(*page, "is empty");
+        CHECK(there.where == Where::page);
+        CHECK(there.station == scene);
+        CHECK_FALSE(stops(*page));  // the campaign can be played all the same
+    }
+    const auto question = empty(node_at(*base, choice, {std::string{"text"}}), "");
+    CHECK(target(*question, "is empty").where == Where::page);
+    const auto answer =
+        empty(node_at(*base, choice, {std::string{"options"}, std::size_t{0}, std::string{"text"}}), "");
+    CHECK(target(*answer, "is empty").where == Where::answer);
 }

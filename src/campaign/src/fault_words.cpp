@@ -115,6 +115,12 @@ constexpr std::array kWords{
           "\"%1\" ist schon nach dem ersten Spielzug erfüllt: Verlangt wird nicht mehr, als am Anfang da ist.",
           "\"of_start\": 150 is half as much again; or a \"hold_turns\"",
           "\"of_start\": 150 ist um die Hälfte mehr; oder ein \"hold_turns\""},
+    Words{Fault::goal_too_late, "\"%1\" cannot be reached before its last turn is over (%k2).",
+          "\"%1\" ist bis zu seinem letzten Spielzug nicht zu erreichen (%k3).", "\"until_turn\" is too early",
+          "\"until_turn\" ist zu früh"},
+    Words{Fault::goal_too_high, "\"%1\" asks for more than what is counted for it can ever be (%k2).",
+          "\"%1\" verlangt mehr, als dafür je gezählt werden kann (%k3).", "the \"max\" of its counter",
+          "das \"max\" seines Zählers"},
     Words{
         Fault::never_again,
         "Once it has gone wrong, \"%1\" can never be reached any more, but the map goes on. Let the map be lost then.",
@@ -203,8 +209,8 @@ constexpr std::array kWords{
     Words{Fault::title_long,
           "The title \"%k1\" should be one line of at most %2 characters: a longer one is shown with \"...\".",
           "Der Titel \"%k1\" sollte eine Zeile mit höchstens %2 Zeichen sein: Ein längerer wird mit \"...\" gezeigt."},
-    Words{Fault::text_empty, "The text \"%k1\" is empty: the player sees a line or a heading without words.",
-          "Der Text \"%k1\" ist leer: Zu sehen ist eine Zeile oder Überschrift ohne Worte."},
+    Words{Fault::text_empty, "The text \"%k1\" is empty: the player sees a page, a line or a heading without words.",
+          "Der Text \"%k1\" ist leer: Zu sehen ist eine Seite, Zeile oder Überschrift ohne Worte."},
     Words{Fault::summary_long,
           "The text \"%k1\" has %2 letters: the list of campaigns shows about %3 of them at once, and the player must "
           "open a box for the rest.",

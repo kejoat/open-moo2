@@ -464,7 +464,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         }
     }
     // Titles and goals are headings and lines of their own: an empty one is a row without a name, a long title is cut.
+    std::set<std::string_view> short_ones;
     const auto short_text = [&](const std::string& key, std::string_view station, bool title) {
+        short_ones.insert(key);
         for (const std::string& language : campaign.languages) {
             if (key.empty() || !texts.has(key, language)) {
                 continue;
@@ -561,6 +563,13 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         for (const std::string& language : campaign.languages) {
             const std::string file = std::format("text/{}.json", language);
             if (texts.has(use.key, language)) {
+                const std::string words = texts.find(use.key, language);
+                // The pages, questions and answers; titles and goals were looked at above, the script knows its own.
+                if (words.find_first_not_of(" \n") == std::string::npos && !short_ones.contains(use.key) &&
+                    !names.contains(use.key) && !by_script.contains(use.key) && use.key != campaign.summary) {
+                    problem(
+                        numbered(Fault::text_empty, {use.key}, file, texts.line(use.key, language), use.station, true));
+                }
                 if (!names.contains(use.key)) {  // those of places were looked at above
                     letters_of(texts, use, language, file, problem);
                 }

@@ -643,7 +643,8 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
                      .repaired = moved.star >= 0 ? std::optional{changed(moved)} : std::nullopt,
                      .button = {"Move it", "Verlegen"},
                      .task = t.id,
-                     .about = Advice::About::star});
+                     .about = Advice::About::star,
+                     .field = FieldKind::star});
                 continue;  // how long the way there takes is another matter on another star
             }
         }
@@ -658,7 +659,8 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
                            .repaired = changed(less),
                            .button = {std::format("Take {}", less.count), std::format("{} nehmen", less.count)},
                            .task = t.id,
-                           .about = Advice::About::goal});
+                           .about = Advice::About::goal,
+                           .field = FieldKind::count});
             continue;  // with fewer systems the time is another one, too
         }
         if (t.card == Card::ally) {
@@ -682,7 +684,8 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
                                .button = other.card == Card::ally ? Words{"Another one", "Ein anderer"}
                                                                   : Words{"Destroy it", "Vernichten"},
                                .task = t.id,
-                               .about = Advice::About::goal});
+                               .about = Advice::About::goal,
+                               .field = FieldKind::rival});
                 continue;
             }
         }
@@ -697,7 +700,8 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
                  .repaired = changed(later),
                  .button = {std::format("Turn {}", later.until), std::format("Spielzug {}", later.until)},
                  .task = t.id,
-                 .about = Advice::About::goal});
+                 .about = Advice::About::goal,
+                 .field = FieldKind::until});
         }
     }
     return out;

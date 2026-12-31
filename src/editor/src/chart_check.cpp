@@ -163,6 +163,29 @@ Path in_list(const Document& document, const Chart& chart, const std::string& st
     return out;
 }
 
+// Adds the member of a goal that holds this field of the guide, so SHOW ME lights the very value (#2822).
+void add_field(Path& goal, FieldKind field) {
+    switch (field) {
+        case FieldKind::count:
+            goal.insert(goal.end(), {std::string{"when"}, std::string{"count"}});
+            break;
+        case FieldKind::rival:
+            goal.insert(goal.end(), {std::string{"when"}, std::string{"whom"}});
+            break;
+        case FieldKind::star:
+            goal.insert(goal.end(), {std::string{"when"}, std::string{"place"}});
+            break;
+        case FieldKind::until:
+            goal.emplace_back(std::string{"until_turn"});
+            break;
+        case FieldKind::none:
+        case FieldKind::must:
+        case FieldKind::hold:
+        case FieldKind::treaty:
+            break;
+    }
+}
+
 // The place of a finding in campaign.json; of a text the member that names it, for the file of a language says nothing
 // about where the player reads it.
 Path place_of(const Document& document, const Chart& chart, const std::vector<NamedText>& texts, const Finding& f) {
@@ -214,6 +237,7 @@ struct Told {
     std::set<std::string, std::less<>> no_victory{};        // maps nobody can win
     std::set<std::pair<std::string, std::string>> names{};  // map and place: the name does not fit
     std::set<std::pair<std::string, std::string>> stars{};  // map and place: another one has this star
+    std::set<std::pair<std::string, std::string>> late{};   // map and goal: its time is too short
 };
 
 // Whether a sentence of the reader says that this member is missing.
@@ -259,6 +283,8 @@ bool told_before(const Told& told, const Chart& chart, const Finding& f, const s
             return told.no_victory.contains(station);
         case Fault::star_name:  // the guide knows the words of the main language only
             return p.file == words_file && told.names.contains(place(1));
+        case Fault::goal_too_late:
+            return told.late.contains(place(0));
         case Fault::star_taken:
             return told.stars.contains(place(0)) || told.stars.contains(place(2));
         default:
@@ -419,6 +445,7 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
     const std::vector<NamedText> texts = named_texts(document);
     const std::string words_file = words_file_of(document);
     Told told;
+    InRules in_rules{document};
     for (const Point& p : out) {
         told.start = told.start || p.repair == Point::Repair::begin;
         if (p.way && !p.way->station.empty()) {
@@ -460,6 +487,12 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                 told.names.emplace(plan.map, star);
             } else if (advice.about == Advice::About::star) {
                 told.stars.emplace(plan.map, star);
+            } else if (advice.field == FieldKind::until) {
+                told.late.emplace(plan.map, advice.task);
+            }
+            const bool field = advice.field != FieldKind::none;
+            if (field) {
+                add_field(where, advice.field);
             }
             out.push_back({.kind = advice.kind,
                            .text = {on_map(advice.text.en), on_map(advice.text.de)},
@@ -469,10 +502,12 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .plan = std::move(advice.repaired),
                            .task = std::move(advice.task),
                            .where = std::move(where)});
+            if (field) {
+                in_rules.tell(out.back());
+            }
         }
     }
     std::optional<std::set<std::string>> listed;  // the texts that the table has; read only when it is asked for
-    InRules in_rules{document};
     for (const Finding& f : found) {
         if (f.problem.fault == Fault::translation_missing) {
             continue;  // one line for all of them, below
@@ -481,7 +516,8 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         const bool blank = only_blank(f.problem);
         const bool typed = blank && station == naming && f.problem.file == words_file;
         if (f.problem.fault == Fault::never_reached || typed ||
-            (!f.problem.warning && told_before(told, chart, f, station, words_file))) {
+            ((!f.problem.warning || f.problem.fault == Fault::goal_too_late) &&
+             told_before(told, chart, f, station, words_file))) {
             continue;
         }
         Path where = place_of(document, chart, texts, f);
