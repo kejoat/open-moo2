@@ -282,9 +282,6 @@ TEST_CASE("editor, all texts review: emptied letter by letter a text gets back a
     std::size_t tried = 0;
     for (std::size_t n = 0; n < t.page().table().rows.size(); ++n) {
         const editor::TextRow before = t.page().table().rows[n];
-        if (!editor::limit_of(before).lines) {  // titles get the program's name, a star is asked for its own
-            continue;
-        }
         INFO(before.where.en << ": " << before.words);
         const auto row = t.page().row_rect(n);
         REQUIRE(row.has_value());
@@ -370,6 +367,40 @@ TEST_CASE("editor, all texts review: a table that brings an older translation sa
     }
 }
 
+TEST_CASE("editor, all texts review: a table of somebody else is read twice before it writes over anything",
+          "[ui][editor][texts][review]") {
+    for (const bool german : {false, true}) {
+        INFO("german " << german);
+        Table t({1280, 720}, german ? Language::german : Language::english);
+        t.click(kBegin);
+        t.fields.type("Mein");
+        t.click(kWrite);  // the folder of the tables is there
+        const std::string key = t.page().table().rows[0].key, other = t.page().table().other;
+        std::ofstream(t.work().table_path(), std::ios::binary) << "key," << other << "\r\n" << key << ",Fremd\r\n";
+        const auto read = [&](int clicks) {
+            const render::Rect r = t.spot(kTake).rect;
+            t.fields.click({r.x + r.w / 2, r.y + r.h / 2}, clicks);
+        };
+        read(1);
+        read(2);  // the second half of a double click is no answer
+        CHECK(t.german(0) == "Mein");
+        CHECK(t.page().status() == (german
+                                        ? "0 Texte übernommen. Unverändert: 1. Noch einmal einlesen ersetzt das."
+                                        : "0 texts taken. Unchanged: 1. Reading the table once more replaces that."));
+        // Something else in between: it is asked anew.
+        t.click(check_spot::kNextPoint);
+        read(1);
+        CHECK(t.german(0) == "Mein");
+        for (int n = 0; n < 2 * ScreenStack::kTicksPerSecond; ++n) {
+            t.fields.stack.tick();
+        }
+        read(1);
+        CHECK(t.german(0) == "Fremd");
+        t.fields.ctrl('z');
+        CHECK(t.german(0) == "Mein");
+    }
+}
+
 TEST_CASE("editor, all texts: F8 goes from gap to gap, and what is emptied is one again", "[ui][editor][texts]") {
     Table t;
     t.click(kBegin);
@@ -416,7 +447,7 @@ TEST_CASE("editor, all texts: the table goes out and comes back", "[ui][editor][
         REQUIRE(fs::exists(file));
         CHECK(t.page().status().find(".csv") != std::string::npos);
         std::string text = read_file(file);
-        CHECK(text.find(german ? "\"key\";\"where\"" : "\"key\",\"where\"") != std::string::npos);
+        CHECK(text.find(german ? "\"key\";\"where (own." : "\"key\",\"where (own.") != std::string::npos);
         // The translator writes the second one and sends the file back, with one line too many.
         const std::string key = t.page().table().rows[1].key;
         const std::size_t line = text.find("\"" + key + "\"");
@@ -581,6 +612,18 @@ TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") 
                     .change_chart("hint", [](const editor::ChartEdit& e) { return e.set_bring("map", true); })
                     .fault.empty());
         t.function(8);
+        // The last of them all is translated last: its place in the file is looked for among all others.
+        JsonValue nearly = *t.work().document().find({std::string{"text/en.json"}});
+        const std::string last = t.page().table().rows.back().key;
+        std::erase_if(nearly.members, [&](const JsonMember& m) { return m.key == last; });
+        std::string csv = "key,de\r\n";
+        for (const JsonMember& m : nearly.members) {
+            csv += "\"" + m.key + "\",Wort\r\n";
+        }
+        std::ofstream(t.work().table_path(), std::ios::binary) << csv;
+        REQUIRE(t.work().take_table("t", true).has_value());
+        timed("the first letter of the last text", 1,
+              [&] { REQUIRE(t.work().type_translation("t", last, "de", "x").empty()); });
         timed("a letter, read twice", 20, [&] { t.fields.type("x"); });
         timed("the check, read twice", 5, [&] { (void)t.work().document().check(); });
     }

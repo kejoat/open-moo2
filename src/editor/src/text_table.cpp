@@ -96,6 +96,68 @@ Said words_of(const Document& document, const std::string& file) {
     return out;
 }
 
+// The texts of the campaign, still without their words: what its parts name, in the order of the file, each with the
+// second text a page of a guide may have; at the end what only a script may show.
+std::vector<TextRow> rows_of(const Document& document) {
+    std::vector<TextRow> out;
+    std::vector<NamedText> texts = named_texts(document);
+    std::set<std::string, std::less<>> named;
+    for (const NamedText& text : texts) {
+        named.insert(text.key);
+    }
+    const Said main = words_of(document, words_file_of(document));
+    for (NamedText& text : texts) {
+        TextRow row{.key = std::move(text.key), .named = std::move(text.named), .station = std::move(text.station)};
+        row.where = where_words(row.named);
+        row.star = text.star;
+        out.push_back(std::move(row));
+        // For a player who has the places marked with light (#2501). No part names it, and each may be missing.
+        const TextRow& first = out.back();
+        std::string light = first.key + std::string{campaign::kLightText};
+        if (member_at(first.named, kNode) == "guide" && main.contains(light) && named.insert(light).second) {
+            TextRow second{.key = std::move(light), .station = first.station};
+            second.where = {first.where.en + ", with light", first.where.de + ", mit Licht"};
+            second.optional = true;
+            out.push_back(std::move(second));
+        }
+    }
+    // A script shows texts that no part of the campaign names, and only it knows which: so all the others.
+    if (const JsonValue* file = document.find({words_file_of(document)});
+        file != nullptr && document.find({std::string{campaign::kScriptFile}}) != nullptr) {
+        for (const JsonMember& m : file->members) {
+            if (m.value.is_string() && named.insert(m.key).second) {
+                out.push_back({.key = m.key, .where = {"script", "Skript"}});
+            }
+        }
+    }
+    return out;
+}
+
+std::string id_of(const Document& document) {
+    const JsonValue* package = document.find({std::string{kMain}, std::string{"package"}});
+    return package != nullptr ? text_in(*package, "id") : std::string{};
+}
+
+// What the head of the second column says beside "where": the campaign the table was written for, and its main
+// language. Who translates has no reason to touch it, and whatever stands there takes no line of the table.
+constexpr std::string_view kWhere = "where";
+struct Origin {
+    std::string campaign{}, main{};
+};
+std::string head_of(const Origin& from) {
+    return from.campaign.empty() ? std::string{kWhere} : std::format("{} ({}, {})", kWhere, from.campaign, from.main);
+}
+std::optional<Origin> origin_in(std::string_view head) {
+    const std::string begin = std::format("{} (", kWhere);
+    const std::size_t comma = head.rfind(", ");
+    if (!head.starts_with(begin) || !head.ends_with(')') || comma == std::string_view::npos || comma < begin.size()) {
+        return std::nullopt;
+    }
+    Origin out{.campaign = std::string{head.substr(begin.size(), comma - begin.size())},
+               .main = std::string{head.substr(comma + 2, head.size() - comma - 3)}};
+    return campaign::text_file_name(out.main).empty() ? std::nullopt : std::optional{std::move(out)};
+}
+
 // ---- cells ----
 
 // Whether a spreadsheet program would run it, with any number of apostrophes in front (#2515): a table made from a
@@ -245,7 +307,7 @@ Words fault_of_words(std::string_view words, const TextRow* row) {
                             [](char c) { return (static_cast<unsigned char>(c) < 0x20U && c != '\n') || c == 0x7F; })) {
         return {"the text has a sign that cannot be shown", "der Text hat ein Zeichen, das sich nicht zeigen lässt"};
     }
-    if (row != nullptr && limit_of(*row).star && !campaign::star_name_fault(words).empty()) {
+    if (row != nullptr && limit_of(*row).star && !campaign::star_name_fault(words, false).empty()) {
         return {std::format("a star needs a name of 1 to {} letters", campaign::kStarNameLetters),
                 std::format("ein Stern braucht einen Namen mit 1 bis {} Buchstaben", campaign::kStarNameLetters)};
     }
@@ -305,7 +367,9 @@ JsonValue with_texts(const Document& document, const std::string& file,
 // ---- the texts ------------------------------------------------------------------------------------------------------
 
 std::size_t TextTable::missing() const noexcept {
-    return other.empty() ? 0 : static_cast<std::size_t>(std::ranges::count(rows, false, &TextRow::there));
+    return other.empty() ? 0 : static_cast<std::size_t>(std::ranges::count_if(rows, [](const TextRow& r) {
+        return !r.there && !r.optional;
+    }));
 }
 
 TextTable read_text_table(const Document& document, const Chart& chart, std::string_view other) {
@@ -314,6 +378,7 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
     if (languages.empty()) {
         return out;
     }
+    out.campaign = id_of(document);
     out.main = languages.front();
     const auto wanted = std::ranges::find(languages.begin() + 1, languages.end(), other);
     out.other = wanted != languages.end() ? *wanted : languages.size() > 1 ? languages[1] : std::string{};
@@ -326,11 +391,10 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
         order.emplace(chart.stations[station].id, order.size() + 1);
     }
     std::vector<std::pair<std::size_t, TextRow>> rows;
-    for (NamedText& text : named_texts(document)) {
-        TextRow row{.key = std::move(text.key), .named = std::move(text.named), .station = std::move(text.station)};
-        row.where = where_words(row.named);
+    for (TextRow& row : rows_of(document)) {
         if (const ChartStation* station = chart.find(row.station); station != nullptr) {
-            row.title = station->title.empty() ? station->id : station->title;
+            // One by hand may be as long as a book, and it stands in every line of its station.
+            row.title = shortened(station->title.empty() ? station->id : station->title, campaign::kTitleSigns);
         }
         if (const auto words = main.find(row.key); words != main.end()) {
             row.words = *words->second;
@@ -341,6 +405,7 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
         }
         const auto place = order.find(row.station);
         const std::size_t rank = place != order.end()                  ? place->second
+                                 : row.named.empty()                   ? order.size() + 2  // of a script
                                  : member_at(row.named, 1) == "scenes" ? order.size() + 1
                                                                        : std::size_t{0};
         rows.emplace_back(rank, std::move(row));
@@ -350,24 +415,13 @@ TextTable read_text_table(const Document& document, const Chart& chart, std::str
     for (auto& [rank, row] : rows) {
         out.rows.push_back(std::move(row));
     }
-    // A script shows texts that no part of the campaign names, and only it knows which. So all the others of the main
-    // language come last, in the order of the file.
-    const JsonValue* file = document.find({words_file_of(document)});
-    if (file != nullptr && document.find({std::string{campaign::kScriptFile}}) != nullptr) {
-        std::set<std::string, std::less<>> named;
-        for (const TextRow& row : out.rows) {
-            named.insert(row.key);
-        }
-        for (const JsonMember& m : file->members) {
-            if (!m.value.is_string() || !named.insert(m.key).second) {
-                continue;
-            }
-            const auto version = second.find(m.key);
-            TextRow row{.key = m.key, .where = {"script", "Skript"}, .words = m.value.string};
-            row.there = version != second.end();
-            row.other = row.there ? *version->second : std::string{};
-            out.rows.push_back(std::move(row));
-        }
+    return out;
+}
+
+std::set<std::string> keys_of_table(const Document& document) {
+    std::set<std::string> out;
+    for (TextRow& row : rows_of(document)) {
+        out.insert(std::move(row.key));
     }
     return out;
 }
@@ -416,10 +470,11 @@ std::vector<Command> begin_language(const Document& document, std::string_view l
     return out;
 }
 
-TextLimit limit_of(const TextRow& row) noexcept {
+TextLimit limit_of(const TextRow& row, bool main) noexcept {
     const std::string_view member = member_at(row.named, row.named.size() - 1);
     const std::string_view list = member_at(row.named, kNode);
-    if (member == "name" && list == "places") {
+    // A translation stands for every part that shares the text, so it has to fit a star's name if one of them is that.
+    if ((member == "name" && list == "places") || (row.star && !main)) {
         return {.letters = campaign::kStarNameLetters, .star = true};
     }
     if (member == "title") {
@@ -433,9 +488,9 @@ TextLimit limit_of(const TextRow& row) noexcept {
 }
 
 bool names_a_star(const Document& document, std::string_view key) {
-    std::vector<NamedText> texts = named_texts(document);
+    const std::vector<NamedText> texts = named_texts(document);
     const auto text = std::ranges::find(texts, key, &NamedText::key);
-    return text != texts.end() && limit_of(TextRow{.key = text->key, .named = text->named}).star;
+    return text != texts.end() && text->star;
 }
 
 std::vector<Command> translate(const Document& document, std::string_view key, std::string_view language,
@@ -458,13 +513,17 @@ std::vector<Command> translate(const Document& document, std::string_view key, s
         return {};
     }
     // Behind the last one before it that is there.
+    std::map<std::string_view, std::size_t> there;  // the number of each: both files may have thousands
+    for (std::size_t i = 0; i < texts->members.size(); ++i) {
+        there.emplace(texts->members[i].key, i);
+    }
     std::size_t place = 0;
     for (const JsonMember& m : main->members) {
         if (m.key == key) {
             break;
         }
-        const auto before = std::ranges::find(texts->members, m.key, &JsonMember::key);
-        place = before != texts->members.end() ? static_cast<std::size_t>(before - texts->members.begin()) + 1 : place;
+        const auto before = there.find(m.key);
+        place = before != there.end() ? before->second + 1 : place;
     }
     return {insert_value(at, text_value(words), place)};
 }
@@ -484,10 +543,11 @@ std::string table_file(const TextTable& table, char separator, bool german) {
         }
         out += kEnd;
     };
+    const std::string head = head_of({table.campaign, table.main});
     if (table.other.empty()) {
-        line({"key", "where", table.main});
+        line({"key", head, table.main});
     } else {
-        line({"key", "where", table.main, table.other});
+        line({"key", head, table.main, table.other});
     }
     for (const TextRow& row : table.rows) {
         // As the page says it: "A letter: page 2".
@@ -503,7 +563,7 @@ std::string table_file(const TextTable& table, char separator, bool german) {
     return out;
 }
 
-Expected<TableTaken, Words> read_table_file(const Document& document, std::string_view bytes) {
+Expected<TableTaken, Words> read_table_file(const Document& document, std::string_view bytes, bool over) {
     const auto refuse = [](std::string en, std::string de) { return Unexpected{Words{std::move(en), std::move(de)}}; };
     if (bytes.size() > kMostTableBytes) {
         return refuse(
@@ -536,6 +596,21 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
                       "Der Tabelle fehlt die Spalte \"key\" mit den Namen der Texte.");
     }
     const auto key_column = static_cast<std::size_t>(key_at - names->cells.begin());
+    // Which campaign it was written for. Every campaign made here has a "title" and an "end.text": a table of another
+    // one would put its words into this one.
+    bool ours = false;
+    for (const std::string& name : names->cells) {
+        const std::optional<Origin> from = origin_in(name);
+        if (from && from->main != languages.front()) {
+            const Words was = language_name(from->main), is = language_name(languages.front());
+            return refuse(std::format("This table belongs to a campaign whose first language is {}. Here it is {}.",
+                                      shortened(was.en, 20), is.en),
+                          std::format("Diese Tabelle gehört zu einer Kampagne, deren erste Sprache {} ist. Hier ist es "
+                                      "{}.",
+                                      shortened(was.de, 20), is.de));
+        }
+        ours = ours || (from && from->campaign == id_of(document));
+    }
     struct Column {
         std::size_t at = 0;
         std::string language{};
@@ -562,6 +637,14 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
         if (name == languages.front()) {
             main_column = i;
         } else if (std::ranges::find(languages, name) != languages.end()) {
+            const std::string file = campaign::text_file_name(name);
+            if (const JsonValue* now = document.find({file}); now != nullptr && !now->is_object()) {
+                // Something else stands there, by a slip perhaps: a new list in its place would take it away.
+                return refuse(std::format("{} is no list of texts. Repair that file first; nothing was changed.", file),
+                              std::format("{} ist keine Liste von Texten. Bringe zuerst diese Datei in Ordnung; es "
+                                          "wurde nichts geändert.",
+                                          file));
+            }
             columns.push_back({.at = i, .language = name, .now = words_of(document, campaign::text_file_name(name))});
         } else if (!campaign::text_file_name(name).empty()) {
             leave(names->number, std::format("the campaign does not have the language {}", name),
@@ -575,9 +658,9 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
     // Every text the campaign has: those it names, and those of its main language, which a script may show.
     const Said main = words_of(document, words_file_of(document));
     std::map<std::string, TextRow, std::less<>> known;
-    for (NamedText& text : named_texts(document)) {
-        std::string key = text.key;
-        known.emplace(std::move(key), TextRow{.key = std::move(text.key), .named = std::move(text.named)});
+    for (TextRow& row : rows_of(document)) {
+        std::string key = row.key;
+        known.emplace(std::move(key), std::move(row));
     }
     std::set<std::string> seen;
     std::size_t lines = 0;
@@ -630,9 +713,17 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
                 leave(line->number, std::format("{}: {}", key, fault.en), std::format("{}: {}", key, fault.de));
                 continue;
             }
+            // Somebody has written another translation. It gives way to a table of this campaign with the same
+            // original; to any other one only when the author says so.
+            const auto now = column.now.find(key);
+            const bool other = now != column.now.end() && !trimmed(*now->second).empty();
+            if (other && !over && (!ours || older)) {
+                ++out.asked;
+                continue;
+            }
             column.fresh.emplace(key, words);
             ++out.texts;
-            out.replaced += column.now.contains(key) ? std::size_t{1} : std::size_t{0};
+            out.replaced += other ? std::size_t{1} : std::size_t{0};
             out.older += older ? std::size_t{1} : std::size_t{0};
         }
     }

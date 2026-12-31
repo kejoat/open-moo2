@@ -144,8 +144,8 @@ public:
     [[nodiscard]] std::filesystem::path table_path() const;
     // Writes the table; what somebody else has put into the file is kept beside it. The error: why it cannot be.
     [[nodiscard]] Expected<std::filesystem::path, Words> write_table(std::string_view other, bool german);
-    // Takes what the file has, as one step.
-    [[nodiscard]] Expected<TableTaken, Words> take_table(std::string step);
+    // Takes what the file has, as one step. `over`: also where the author has to say so (TableTaken::asked).
+    [[nodiscard]] Expected<TableTaken, Words> take_table(std::string step, bool over = false);
 
     // ---- changing ----
     // The document becomes what `to` says, as one step; numbers and texts nobody has touched follow. The result says
@@ -204,6 +204,8 @@ private:
     // What decides about the galaxy of a plan in this campaign.
     [[nodiscard]] std::string mark_of(const Plan& plan) const;
     Did done(ChartResult change, std::string step);
+    // A text or a translation that was left empty, in the step in which it was typed.
+    void finish_texts();
     // A text while it is typed: `before` makes the place it goes to, `own` = what it gets when it is left empty.
     Words type_at(std::string step, const Path& place, std::vector<Command> before, const std::string& words,
                   const Words& own);
@@ -238,6 +240,7 @@ private:
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::pair<Path, Words> own_words_{};              // the text that is typed, and what it gets when it is left empty
     Path translated_{};                               // the text of another language that is typed
+    std::string place_words_{};                       // what the name at place_ gets back when it is left empty
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart

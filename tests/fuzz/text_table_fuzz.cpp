@@ -59,7 +59,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     static const std::string kEnglish = kOurs.file_text("text/en.json"), kMain = kOurs.file_text("campaign.json");
     static const bool kPlayed = campaign::open_package(kOurs.files()).has_value();
     must(kPlayed);
-    const auto taken = editor::read_table_file(kOurs, {reinterpret_cast<const char*>(data), size});
+    const auto taken = editor::read_table_file(kOurs, {reinterpret_cast<const char*>(data), size}, size % 2 != 0);
     if (!taken) {
         must(!taken.error().en.empty() && !taken.error().de.empty() && is_utf8(taken.error().en));
         return 0;

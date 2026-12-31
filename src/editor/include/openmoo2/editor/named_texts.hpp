@@ -16,6 +16,7 @@ struct NamedText {
     std::string key{};      // its name in the files of the languages
     Path named{};           // the member of campaign.json with that name
     std::string station{};  // the station it lies in, "" = it belongs to the campaign or to a scene
+    bool star = false;      // here or somewhere else it is the name of a star, which has little room
 };
 // In the order of the file, each name once, at its first place. A script may show more texts than these.
 [[nodiscard]] std::vector<NamedText> named_texts(const Document& document);
