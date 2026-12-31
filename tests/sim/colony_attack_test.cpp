@@ -13,7 +13,9 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -374,6 +376,41 @@ TEST_CASE("colony attack: the bombing a human watches starts from the state befo
     attack.run({0}, 1, kColony, presence, kStar);
     CHECK(stages == std::vector<int>{1, 2});
     CHECK(s.colonies.u8(kColony, 0xA) == 2);
+}
+
+TEST_CASE("colony attack: a star buys peace only when the campaign allows it (#2590)", "[sim][colony][campaign]") {
+    for (const int until : {0, 35010, 35011}) {
+        CAPTURE(until);
+        EconomyState s = world(1);
+        s.difficulty = 3;
+        ship(s, 0, 0, 0, 1);
+        s.players.w16(1, 0x29, 0xFFFF);
+        s.players.w8_of(0, dip::kTreaty, 1, 6);
+        s.players.w8_of(1, dip::kTreaty, 0, 6);
+        for (const int star : {kStar, kStar + 1}) {
+            s.stars.set_mask(star, 0x38, 1 << 1);
+            s.stars.w8_of(star, 0x67, 0, -1);
+            s.stars.w8_of(star, 0x67, 1, -1);
+        }
+        if (until != 0) {  // Classic has no marks.
+            lock_treaty(s.players, 0, 1, static_cast<std::uint32_t>(until));
+        }
+        ColonyAttackEnv env;
+        env.stardate = 35010;
+        env.range_ok = [](int, int, int) { return true; };
+        env.tactical_bombardment = [](const std::vector<int>&, int, BombRecord& rec) { rec[3] = 2; };
+        int peace = 0;
+        env.make_peace = [&](int, int) { ++peace; };
+        const CampaignCombatEnv combat;
+        ColonyAttack attack(s, attack_rules(), env, combat, 6, 0);
+        BattlePresence presence;
+        presence.player.resize(6);
+        attack.run({0}, 1, kColony, presence, kStar);
+        const bool locked = until > env.stardate;
+        CHECK(peace == (locked ? 0 : 1));
+        CHECK(s.stars.i8_of(kStar, 0x67, 1) == (locked ? -1 : layout_of(s.players).handed_over(0)));
+        CHECK(s.colonies.i8(kColony, 0) == (locked ? -1 : 1));  // the bombs fall during the lock
+    }
 }
 
 // The clips of #260: only a human who owns (monster) or chooses (destroy) the colony sees them.

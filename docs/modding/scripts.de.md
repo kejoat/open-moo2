@@ -133,7 +133,7 @@ Ein Befehl gibt `true` zurück, oder `false` und einen Grund, wenn das Spiel ihn
 | `act.give_building(who, place, number)` | schenkt seiner größten Kolonie an diesem Ort ein Gebäude |
 | `act.reveal_star(who, place)` | es hat den Stern von jetzt an gesehen |
 | `act.set_treaty(who, whom, treaty)` | setzt den Vertrag der beiden: die fünf Wörter von `game.treaty` |
-| `act.lock_treaty(who, whom, turns)` | niemand kann ihren Vertrag oder Krieg beenden, 1 bis 1000 Spielzüge lang |
+| `act.lock_treaty(who, whom, turns)` | niemand kann ihren Vertrag oder Krieg beenden, 1 bis 1000 Spielzüge lang. In dieser Zeit schickt keines der beiden Reiche eine Flotte zum heimlich geplanten Angriff auf das andere oder tritt ihm einen Stern für Frieden ab |
 | `act.declare_war(who, whom)` | sie sind im Krieg |
 | `act.change_relation(who, whom, amount)` | ändert, was die beiden voneinander halten, von -100 bis 100 |
 

@@ -393,6 +393,7 @@ all other cases whole dots do not allow that, and a box has the dots of the map:
 
 - `ui::BoxScale`: the boxes have a picture of their own with larger dots over the finer one, in the middle of it. On it they are laid out as at the automatic size,
   also beside their star, and `draw_over` puts what they paint over the map. The setting "Larger boxes" (accessibility) works on that picture as ever.
+  A change to the map size alone also moves an open star box or fleet panel to the place it would open at now.
 - **The page of the settings** is a box too, and one of its lines changes its size under the pointer. The page moves so that this line stays under it (`SettingsScreen::resized`), so clicks at one place go through
   the sizes and change nothing else. Where it would leave the window for that (a page opened at a small size that becomes large) it stays inside, and a click counts again when the pointer has moved. The line chosen with the keys stays.
 - `Screen::in_frame` and `Screen::in_picture` lead from the pointer to the box and from the box to the map below it (stars and buttons beside an open box, the way of a fleet).

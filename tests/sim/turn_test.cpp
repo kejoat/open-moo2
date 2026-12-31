@@ -17,6 +17,7 @@
 #include "economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 
 using namespace openmoo2;
@@ -676,18 +677,23 @@ TEST_CASE("turn: a secret plan against nobody breaks no alliance with the repair
 }
 
 // Three people and the computer's empire 1, whose fleet stands at its home (star 0); its plan is a planet at star 1.
-TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also the second and third (#985)",
-          "[sim][turn]") {
+TEST_CASE("turn: a secret plan sends its fleet against the human it notes unless a lock stops it (#985, #2591)",
+          "[sim][turn][campaign]") {
     TurnRules rules = classic_rules();
-    rules.ai.fix_secret_attacks = true;
+    enum class Truce { none, classic, ordinary, locked, other_lock, expired };
     struct Try {
         int noted;   // the human of the plan
         int holder;  // who has the planet now
+        Truce truce = Truce::none;
         bool fix_owner = false;
     };
-    for (const auto& [noted, holder, fix_owner] :
-         {Try{0, 0}, Try{2, 2}, Try{3, 3}, Try{-1, 2}, Try{2, 0}, Try{2, 2, true}, Try{2, 0, true}}) {
-        CAPTURE(noted, holder, fix_owner);
+    for (const auto& [noted, holder, truce, fix_owner] :
+         {Try{0, 0}, Try{2, 2}, Try{3, 3}, Try{-1, 2}, Try{2, 0}, Try{0, 0, Truce::classic}, Try{2, 2, Truce::ordinary},
+          Try{2, 2, Truce::locked}, Try{2, 2, Truce::other_lock}, Try{2, 2, Truce::expired}, Try{2, 0, Truce::locked},
+          Try{2, 2, Truce::none, true}, Try{2, 0, Truce::none, true}, Try{2, 2, Truce::locked, true},
+          Try{2, 0, Truce::locked, true}}) {
+        CAPTURE(noted, holder, truce, fix_owner);
+        rules.ai.fix_secret_attacks = truce != Truce::classic;
         rules.ai.fix_plan_owner = fix_owner;
         TurnState t = empty_state();
         t.num_players = 4;
@@ -727,6 +733,15 @@ TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also 
         t.players.w8(1, 0x59E, 0);     // the star where the fleet gathers
         t.players.w16(1, 0x7C7, 1);
         t.players.w8(1, 0x7CA, noted);
+        if (truce != Truce::none) {
+            t.players.w8_of(1, dip::kTreaty, noted, 3);
+            t.players.w8_of(noted, dip::kTreaty, 1, 3);
+        }
+        if (truce == Truce::other_lock) {
+            lock_treaty(t.players, 3, 1, 35020);
+        } else if (truce == Truce::locked || truce == Truce::expired) {
+            lock_treaty(t.players, noted, 1, truce == Truce::expired ? 35010U : 35020U);
+        }
         AiFleetData& fd = t.ai_fleet_data;
         std::ranges::fill(fd.fleet, std::uint8_t{0xFF});
         const auto slot = static_cast<std::size_t>(fd.fleet_row());
@@ -741,14 +756,22 @@ TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also 
             }
         }
         REQUIRE(run_turn(t, rules, hooks).ok);
-        const bool goes = noted == holder;  // a planet that has changed hands is left alone
-        const bool dropped = fix_owner && !goes;
+        const bool dropped =
+            fix_owner && noted != holder;  // a planet that has changed hands ends the plan, locked or not
+        const bool waits = truce == Truce::locked && !dropped;
+        const bool goes = noted == holder && !waits;
         CHECK(t.players.i16(1, 0x7C7) == (dropped ? -1 : 1));
+        if (waits) {
+            CHECK(t.players.i8(1, 0x7CA) == noted);
+        }
+        if (truce == Truce::locked) {
+            CHECK(t.players.u8_of(1, dip::kTreaty, noted) == 3);
+        }
         CHECK((t.ships.u8(0, 0x7F) == 6) == goes);
         CHECK((t.ships.u16(0, 0x65) != 0) == goes);
         for (const int human : {0, 2, 3}) {
             CAPTURE(human);
-            const bool war = human == noted && !dropped;
+            const bool war = human == noted && !waits && !dropped;
             CHECK((t.players.u8(1, dip::kTreaty + human) >= 4) == war);
             CHECK((t.players.u8(human, dip::kTreaty + 1) >= 4) == war);
         }

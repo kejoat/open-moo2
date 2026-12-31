@@ -166,6 +166,24 @@ TEST_CASE("star system popup: the box sits in the quadrant away from the star", 
     CHECK(ui::popup_origin({100, 200}) == render::Point{22, 22});
 }
 
+TEST_CASE("star system popup: a resize moves the note and its click with the star box", "[ui][popup][wide]") {
+    test::Ground map;
+    ui::StarSystemPopup box(load(test_view(true), "openmoo2-popup-resize"), kOrigin, {});
+    render::Rect drawn{};
+    box.set_footer({.rect = {kOrigin.x, kOrigin.y + ui::kPopupSize.h + 1, ui::kPopupSize.w, 18},
+                    .draw = [&](ui::Surface&, render::Rect strip) { drawn = strip; },
+                    .open = [] { return ui::Transition::stay(); }});
+    box.follow_map(map, [] { return ui::MapBoxPlace{.anchor = {400, 300}}; });
+    const render::Size fine{1280, 960};  // the map grows, the boxes still have 640 by 480 dots
+    box.set_canvas(fine, ui::BoxScale::over(fine, 2), true);
+    CHECK(box.origin() == render::Point{22, 22});
+    ui::Surface surface;
+    box.draw(surface);
+    CHECK(drawn == render::Rect{22, 22 + ui::kPopupSize.h + 1, ui::kPopupSize.w, 18});
+    CHECK(box.takes_beside({23, drawn.y + 1}));
+    CHECK_FALSE(box.takes_beside({kOrigin.x, kOrigin.y + ui::kPopupSize.h + 1}));
+}
+
 TEST_CASE("star system popup: orbit positions equal the values read from the running game", "[ui][popup]") {
     CHECK(ui::orbit_placement(7, 0, 35001) == ui::OrbitPlacement{-45, 6, 17});
     CHECK(ui::orbit_placement(7, 2, 35001) == ui::OrbitPlacement{-82, -25, 13});

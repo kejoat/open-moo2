@@ -1803,6 +1803,14 @@ ClickSound StarSystemPopup::click_sound(render::Point at) const {
     return on.ship || popup_planet_has_field(*art_, on) ? ClickSound::field : ClickSound::none;
 }
 
+render::Rect StarSystemPopup::reanchor(render::Point anchor) {
+    const render::Point next = popup_origin(anchor);
+    footer_.rect.x += next.x - origin_.x;
+    footer_.rect.y += next.y - origin_.y;
+    origin_ = next;
+    return {origin_.x, origin_.y, kPopupSize.w, kPopupSize.h};
+}
+
 render::Rect StarSystemPopup::title() const noexcept {
     const render::Rect box = shown();
     return {origin_.x + kPopupTitle.x, origin_.y + kPopupTitle.y, kPopupTitle.w, std::min(kPopupTitle.h, box.h)};
@@ -1919,7 +1927,7 @@ void StarSystemPopup::draw(Surface& surface) {
         *corner_drawn_ = origin_;
     }
     if (footer_.draw) {
-        footer_.draw(surface);
+        footer_.draw(surface, footer_.rect);
     }
     if (close_lit_ && art_->close_pressed) {
         const std::optional<render::ClipRect> saved_clip = surface.clip();

@@ -582,6 +582,24 @@ TEST_CASE("fleet panel: another empire's warship is named by its hull only", "[u
     CHECK(v.ship_label(1) == "Two");
 }
 
+TEST_CASE("fleet panel: a resize changes the corner and keeps the marks and scroll position",
+          "[ui][fleet-panel][wide]") {
+    test::Ground map;
+    ui::FleetPanel panel(view_with(12), test_art(), {100, 100}, {});
+    REQUIRE(panel.scroll_list(1) == 1);
+    panel.clear_marks();
+    panel.follow_map(map, [] { return ui::MapBoxPlace{.shift = {-50, 20}, .anchor = {400, 300}}; });
+    panel.set_canvas({960, 600});
+    CHECK(panel.frame_x() == 110);
+    CHECK(panel.frame_y() == 80);
+    CHECK(panel.map_anchor() == render::Point{510, 380});
+    CHECK(panel.layout().box == ui::fleet_panel_layout(panel.view(), {400, 300}).box);
+    CHECK(panel.state().first_row == 1);
+    CHECK(panel.marked_slots().empty());
+    panel.show(view_with(12));
+    CHECK(panel.place() == render::Point{22, 22});
+}
+
 TEST_CASE("fleet panel: showing the same ships again (a rename) keeps the marks and the scroll position (#280)",
           "[ui][fleet-panel]") {
     ui::FleetPanel panel(view_with(12), test_art(), {100, 100}, {});
