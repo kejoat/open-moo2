@@ -5,15 +5,16 @@
 			"id": "Q162",
 			"when": "now",
 			"issue": 2583,
-			"title": "Shall computer players keep their plans of revenge?",
+			"title": "Two repairs of the computer players' secret attacks: on in new games?",
 			"asked": "2026-12-31",
-			"about": "STILL BEING MEASURED: an independent reading found faults in this repair and in one of its counts, so please wait with your answer; the new numbers come here. What it is about: if you anger a computer player again and again, for example with spies, it plans an attack on one of your planets. In the original it has mostly forgotten that plan one turn later (55 of 88 times), so nothing happens. We have a repair for it, with a switch of its own. The first measurement (1000 pairs of games with a person who sabotages every empire) said: less than 1 percent more colonies lost in all, the person is beaten as often as before (790 instead of 789), and the computer empires do not get stronger. Classic stays as the original either way.",
+			"about": "Computer players on the three harder levels plan attacks in secret, and the original makes two mistakes with that. (1) Revenge is forgotten: if you anger a computer player again and again, for example with spies, it plans an attack on one of your planets, but mostly it has forgotten the plan one turn later. Our repair gives it 20 turns to send a fleet. (2) War over a planet you no longer have: if you lose the planet while the fleet is under way, war is still declared on you. Our repair drops the plan. Measured with 1000 games of a person whose spies sabotage everybody, the strongest case: with (1) you lose 0.9 percent more colonies and are beaten 781 instead of 780 times; with (2) 0.1 percent fewer colonies, beaten 780 times as before; with both 0.8 percent more colonies, beaten 781 times. In 600 more games the computer empires get no stronger (at most 0.3 percent fewer people). So neither shifts the game by more than your limit of 1 to 2 percent, and who provokes nobody notices nothing of the first. The first measurement had counting faults; these numbers replace it. Classic stays as the original in every case.",
 			"options": [
-				{ "key": "A", "name": "On in new Remake games", "means": "Whoever provokes has to reckon with revenge, as it was meant. Games already begun keep their rule." },
-				{ "key": "B", "name": "Off, everybody can switch it on", "means": "As it is built now: computer players mostly forget their plan." }
+				{ "key": "A", "name": "Both on in new Remake games", "means": "The computer players do what was meant, and the game stays as hard as it is. Games already begun keep their rules." },
+				{ "key": "B", "name": "Only the second on", "means": "No war over a planet you lost. Provoking stays as harmless as in the original." },
+				{ "key": "C", "name": "Both off", "means": "As it is built now. Everybody can switch them on in the rules." }
 			],
 			"recommend": "A",
-			"why": "The repair makes provoking count, and the game gets hardly harder. It is asked only because one of the numbers, the colonies lost to secret attacks, rises by more than your limit of 1 to 2 percent."
+			"why": "Both correct a plain mistake of the original, and the measurement shows that the game does not get harder by it."
 		},
 		{
 			"id": "Q161",
