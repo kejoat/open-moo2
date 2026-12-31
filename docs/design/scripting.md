@@ -1,6 +1,6 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: second stage, 2026-12-27: the game calls the room. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room for campaigns; scripts of mods are planned in section 12. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
@@ -376,3 +376,73 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
 (2026-12-25), on 2026-12-26 one reading while everything was put together and three of the result, and on 2026-12-27
 one of the scripts in campaigns (end of section 9). What the first ones found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
+
+## 12. Scripts of mods (plan 2026-12-31, #2801 to #2806)
+
+Decided: scripts in mods belong to 1.0 (S193); rule scripts see the whole state, a page for a player only what he may see (S17, B3); the bar of B4. Not decided yet is only what
+the end of this section asks. The file, the window and the save stand in [`mods.md`](mods.md) 5, 7 and 9.
+
+**What a script can that numbers cannot.** A number is the same for everybody and for the whole game. A script looks at how the game stands, remembers something and acts once. Three examples:
+
+- *The loan:* whoever has been in debt for five turns gets 200 BC once, and pays 25 a turn back later.
+- *The one who fell behind:* every 25 turns the empire with the fewest colonies gets a technology that three others know.
+- *The long peace:* two empires that have not been at war for 50 turns think better of each other, a little every ten turns, and each person reads why.
+
+**What it may never do:** files, network, other programs, the clock, the random numbers of the game; change a battle, an order of a person or a decision of a computer player; end the game, declare a war or
+make a treaty; touch the program's settings, windows or words; run in Classic. It can spoil the game that is played, and only that one (section 8).
+
+**The moments, in this order.** Everything happens behind the finished turn and its check for the end of the game; when that has ended the game, no script is asked.
+
+1. The turn with the game's own events, as always.
+2. A campaign: its events, goals and its own script. There only mods count that the campaign names (S57), so until #2801 to #2806 and the campaigns that need mods are built: none.
+3. `turn_end` of every mod, one after the other in the order of the mods that the game was begun with. Then `turn_start` of the next turn in the same order. For turn 1 it comes when the galaxy is made.
+
+A mod sees what those before it have done. **Opposite wishes** need no judge: presents add up, a flag belongs to one mod alone, and every order is checked again at the moment it is carried out. When two
+set the same thing the later one has it, as with numbers. No mod can read or change the memory of another one.
+
+| Limit | One mod | All together |
+|---|---|---|
+| mods with a script in a game | | 8; one more does not count, and the player is told before the game begins |
+| instructions | 500,000 per event, 1,250,000 per turn | 10,000,000 per turn, as the script of a campaign: measured 1 second with the worst attack known, 1 ms with honest ones |
+| orders | 64 per event, 128 per turn | follows |
+| messages to one person | 1 per event, 2 per turn | 8 per turn; one more gives `false` |
+| flags and counters | 64 | follows |
+
+The share of a mod is fixed and does not hang on how many others there are: a script that runs alone runs beside others, too.
+
+**Names.** A mod knows no map, so `who` is the number of an empire, from 1 to `game.empires()`; `game.person(who)` says whether a person plays it. Buildings and technologies have the numbers of section 3.
+Flags and counters are named in `mod.json` with their limits, as in a campaign.
+
+**The player's yes** comes when a mod with a script is switched on, in the words of the campaigns' question with the title of the mod. It counts for exactly this text and stands in the same list. A new version of a
+mod does not count until it is switched on again (as today), and asks then only if its text is another one. A game that was begun elsewhere asks when it is loaded; after a no **this game goes on without the script**,
+because nothing in an ordinary game hangs on it. `--mod` on the command line counts as a yes, as `--campaign` does.
+
+**The first fault** ends this one script for this game; what the event had ordered is dropped. The others run on. The player reads: "The script of the mod X was stopped at the end of turn 12: there is a mistake in it.
+The game goes on without it." A PC that cannot run a script holds one turn back, then the game goes on without (section 9, point 4).
+
+**Saves.** The text, the words and the state of every script are in the save, so a mod that is taken out, changed or added touches only the next new game. **Recordings** take a turn in which a script changed the game
+as it was. The kept games are saves and need nothing. **Several people at one computer:** `act.tell(who, text)` reaches one person, when he sits down. **Network game:** all have the same mods (S51); the
+scripts run only at the computer that decides. The others get messages to themselves, as the number of the mod and the key of the text, and never the state of a script.
+
+**One way for both.** Used as they are: the room, its prices, the check of the text, the engine, the host with its limits, and in the rules `condition_value()` and `carry_out_order()`. More general becomes: the
+seam (`GameAccess`, today `CampaignAccess`); the list of functions, which says for each whether campaigns, mods or both have it; the lines of a state in a save; the question and the sentence about a stop, which take
+a title. What a campaign's script gets, costs and may do does not change by one instruction, and a test holds that.
+
+**Pieces,** each with its own tests:
+
+| | What | Needs |
+|---|---|---|
+| 1, #2801 | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
+| 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials; ending a script by hand in a running game | 1 |
+| 3, #2803 | several people at one computer, network | 1, and the network steps |
+| 4, #2804 | the report page | the answer below |
+| 5, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
+| 6, #2806 | security reading by somebody else, long fuzzing | all |
+
+**Open, for the owner:**
+
+1. *Windows made by scripts* (B2 names panels, reports, menu entries, dialogs and orders as from a click). Proposed for 1.0: **one report page for each mod**, text and tables, opened from the window Mods, seeing only
+   what this player may see and giving no orders. Panels on the game's screens, own dialogs and orders wait. Reason: a page can hide nothing and break no screen; everything else has to fit 640 x 480 and wide windows, two
+   languages and every screen, and each order from a window is one more thing the computer that decides has to check.
+2. *Scripts in the middle of a calculation* (B2: filters at the income of a colony, growth, costs, chances). Proposed: **not in 1.0**. Every forecast, tooltip and plan of a computer player calculates the same numbers thousands
+   of times a turn, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
