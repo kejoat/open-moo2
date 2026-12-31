@@ -88,6 +88,9 @@ ui::Transition press(Session& session, ui::GalaxyMapScreen& map) {
 }
 
 ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
+    if (!session.run.active) {
+        return ui::Transition::stay();  // stopped after the map of the next turn had asked for the box
+    }
     std::shared_ptr<const ui::HelpBoxArt> art;
     if (session.assets) {
         if (auto metal = ui::load_metal_art(*session.assets)) {

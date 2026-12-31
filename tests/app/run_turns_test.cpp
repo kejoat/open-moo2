@@ -501,6 +501,10 @@ TEST_CASE("run turns: not with more than one human, not in Classic, not when swi
     setup(classic, "openmoo2-run-classic", true);
     CHECK_FALSE((classic.comforts->key(shift_t()) && classic.session.run.active));
     CHECK_FALSE(classic.session.run.active);
+    ui::InputEvent f10;
+    f10.key = ui::Key::function;
+    f10.number = 10;
+    CHECK_FALSE(classic.comforts->interrupt_run(f10));
 
     Game off;
     setup(off, "openmoo2-run-off");
@@ -779,20 +783,27 @@ TEST_CASE("run turns: every key and click stops a run in every phase and goes no
         e.pos = {320, 200};
         return e;
     };
-    // Phase 1: the box of the run stands (it takes its own input).
+    // Phase 1: the box must stop the run before the program handles F10.
     REQUIRE(g.comforts->key(shift_t()));
     for (int n = 0; n < 20 && g.stack->top()->name() != "run-turns"; ++n) {
         g.stack->tick();
         g.comforts->tick();
     }
     REQUIRE(g.stack->top()->name() == "run-turns");
-    g.stack->handle(key(ui::Key::escape));
+    auto f10 = key(ui::Key::function);
+    f10.number = 10;
+    REQUIRE(g.comforts->interrupt_run(f10));
     CHECK_FALSE(g.session.run.active);
+    CHECK(g.stack->top()->name() == "galaxy-map");
     settle(g);
     // Phases 2 to 4 (between two turns, a turn that was computed, a window that just closed): the bare map is on top
     // while the run is on. Every key and every press is swallowed and stops the run; the map does nothing.
-    const std::vector<ui::InputEvent> inputs{key(ui::Key::escape), key(ui::Key::character, 'g'),
-                                             key(ui::Key::character, 't'), key(ui::Key::character, 'c'), click()};
+    const std::vector<ui::InputEvent> inputs{f10,
+                                             key(ui::Key::escape),
+                                             key(ui::Key::character, 'g'),
+                                             key(ui::Key::character, 't'),
+                                             key(ui::Key::character, 'c'),
+                                             click()};
     for (const ui::InputEvent& input : inputs) {
         g.session.run.active = true;
         g.session.run.done = 2;
@@ -807,8 +818,36 @@ TEST_CASE("run turns: every key and click stops a run in every phase and goes no
         CHECK(g.session.save->header.stardate_x10 == stardate);
         CHECK(g.stack->top() == map);  // no window opened
     }
+    // The map of the next turn has asked for the box already: it does not come any more, and the next key is the map's.
+    auto* const asked = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+    REQUIRE(asked != nullptr);
+    g.session.run.active = true;
+    app::arm_run_turns(g.session, *asked);
+    REQUIRE(asked->has_start_prompt());
+    REQUIRE(g.comforts->interrupt_run(f10));
+    for (int n = 0; n < 20; ++n) {
+        g.stack->tick();
+        g.comforts->tick();
+        REQUIRE(g.stack->top()->name() == "galaxy-map");
+    }
+    CHECK_FALSE(asked->has_start_prompt());
+    // The turn worker may still be on top while the player sees the last picture of the run.
+    struct Working final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
+        [[nodiscard]] bool only_works() const override { return true; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface&) override {}
+    };
+    g.stack->push(std::make_unique<Working>());
+    g.session.run.active = true;
+    CHECK(g.comforts->interrupt_run(f10));
+    CHECK_FALSE(g.session.run.active);
+    CHECK(g.stack->top()->name() == "turn-battles");
+    g.session.run.active = true;
+    CHECK(g.comforts->mouse(click()));
+    CHECK_FALSE(g.session.run.active);
     // Without a run the same keys are not taken by it.
-    CHECK_FALSE(g.comforts->interrupt_run());
+    CHECK_FALSE(g.comforts->interrupt_run(f10));
 }
 
 // The text of a stop or a message may name a star or a leader: the log gets the kind and the length only (#517).

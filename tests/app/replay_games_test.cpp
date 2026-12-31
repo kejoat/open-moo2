@@ -117,7 +117,7 @@ public:
     }
     static void key(Running& r, ui::Key which, char c = 0, bool ctrl = false) {
         const ui::InputEvent e = key_event(which, c, ctrl);
-        if (!r.comforts->interrupt_run() && !r.comforts->key(e) && !r.stack.finished()) {
+        if (!r.comforts->interrupt_run(e) && !r.comforts->key(e) && !r.stack.finished()) {
             r.stack.handle(e);
             r.session.undo.observe(r.session);
         }
