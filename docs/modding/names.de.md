@@ -42,6 +42,7 @@ Namen bleiben auf deinem Bildschirm, ein Mod braucht nur die Zahl. `openmoo2-too
   Anführungszeichen erscheinen in ihrer einfachen Form, Auslassungspunkte zählen als drei Buchstaben.
 - Kurze Namen sehen am besten aus. Ein einziger sehr langer Name macht eine ganze Liste klein, ein schmales Feld schneidet ihn an seinem Rand ab, und ab etwa 24 Buchstaben kann ein
   Name beim Schiffsentwurf und in der Übersicht der Technologien in die nächste Spalte laufen.
+  Im Schiffsfenster werden Namen verkleinert, damit Platz für Schadenszeichen und Trefferpunkte bleibt. Was dann noch übersteht, wird am Spaltenrand abgeschnitten.
 
 Mit einem Fehler darin zählt nichts vom Mod.
 
@@ -69,6 +70,6 @@ In allen Fenstern und in den Texten und Hilfeseiten des Spiels, die den alten al
 - **Gemalte Wörter.** Die sechs Schiffsgrößen zur Auswahl beim Schiffsentwurf sind ein Bild.
 - **Die Worte von OpenMOO2 selbst.** Eine Frage nach dem Speichern, Laden oder Löschen sagt immer die Wahrheit.
 
-In einem deutschen Text steht ein Name so, wie er ist, ohne andere Endung.
+In der Hilfe, in Nachrichten und im Meldungsprotokoll ändert die Einstellung für natürliche Volksnamen nur den umgebenden Text. Auch bei mehrteiligen Namen bleiben Schreibweise und Endungen erhalten.
 
 Beispiel: [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) gibt einem Gebäude und seiner Technologie einen Namen auf Deutsch und Englisch.

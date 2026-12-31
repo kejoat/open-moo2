@@ -7,6 +7,8 @@
 #include <map>
 #include <utility>
 
+#include "openmoo2/core/german_names.hpp"
+
 namespace openmoo2 {
 namespace {
 
@@ -60,23 +62,27 @@ std::size_t given_bytes(std::string_view rest, std::span<const std::string> keep
 }
 
 OwnWords::OwnWords(std::vector<Word> words) {
-    std::map<std::string, std::string> all;
+    std::map<std::string, Word> all;
     for (Word& w : words) {
         const std::string name = name_key(w.name);
         if (name.empty() || !is_word_letter(name.front())) {
             continue;
         }
-        const bool stays = w.shown == w.name;
-        const auto [at, fresh] = all.emplace(name, stays ? name : w.shown);
-        if (!fresh && at->second != (stays ? name : w.shown)) {
-            at->second = name;
+        const auto& shown = w.shown == w.name ? name : w.shown;
+        const auto [at, fresh] = all.try_emplace(name, Word{name, shown, w.literal});
+        if (!fresh) {
+            if (at->second.shown != shown) {
+                at->second = Word{name, name};
+            } else {
+                at->second.literal = at->second.literal && w.literal;
+            }
         }
     }
     first_.resize(256);
-    for (auto& [name, shown] : all) {
-        changes_ = changes_ || shown != name;
+    for (auto& [name, word] : all) {
+        changes_ = changes_ || word.literal || word.shown != name;
         first_[static_cast<unsigned char>(name.front())].push_back(words_.size());
-        words_.push_back({.name = name, .shown = std::move(shown)});
+        words_.push_back(std::move(word));
     }
     for (std::vector<std::size_t>& places : first_) {
         std::ranges::stable_sort(
@@ -84,12 +90,21 @@ OwnWords::OwnWords(std::vector<Word> words) {
     }
 }
 
-std::string OwnWords::in_text(std::string_view text, std::span<const std::string> keep) const {
+std::string OwnWords::in_text(std::string_view text, std::span<const std::string> keep, bool natural) const {
     if (!changes_ || first_.empty()) {  // empty: moved from
-        return std::string{text};
+        return natural ? natural_text(text, keep) : std::string{text};
     }
     std::string out;
     out.reserve(text.size() + 16);
+    std::size_t start = 0;
+    const auto original = [&](std::size_t end) {
+        const auto part = text.substr(start, end - start);
+        if (natural && !part.empty()) {
+            out += natural_text(part, keep);
+        } else {
+            out += part;
+        }
+    };
     for (std::size_t at = 0; at < text.size();) {
         const std::string_view rest = text.substr(at);
         const std::size_t given = given_bytes(rest, keep);
@@ -103,19 +118,23 @@ std::string OwnWords::in_text(std::string_view text, std::span<const std::string
             }
         }
         if (given > 0 && given >= taken) {
-            out += rest.substr(0, given);
             at += given;
         } else if (word != nullptr) {
-            out += word->shown == word->name ? rest.substr(0, taken) : std::string_view{word->shown};
+            if (word->shown != word->name || (natural && word->literal)) {
+                original(at);
+                out += word->shown;
+                start = at + taken;
+            }
             at += taken;
         } else if (!is_word_letter(text[at])) {
-            out += text[at++];
+            ++at;
         } else {  // a word that is none
             while (at < text.size() && (is_word_letter(text[at]) || text[at] == kSoftHyphen)) {
-                out += text[at++];
+                ++at;
             }
         }
     }
+    original(text.size());
     return out;
 }
 

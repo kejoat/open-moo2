@@ -15,9 +15,11 @@
 #include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -340,6 +342,91 @@ static std::shared_ptr<ui::ShipWindowArt> lettered_art(std::uint8_t advance) {
     }
     art->fonts = fonts;
     return art;
+}
+
+TEST_CASE("ship window: wide names stay in their columns only in the Remake", "[ui][ship-window][classic]") {
+    namespace sf = sim::sf;
+    struct Background final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "background"; }
+        [[nodiscard]] bool wide() const noexcept override { return true; }
+        [[nodiscard]] render::Size largest_canvas() const noexcept override { return {2240, 960}; }
+        [[nodiscard]] bool shows_more(render::Size, render::Size) const override { return true; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& surface) override { surface.fill(0); }
+    };
+    auto view = ship("A");
+    view.record.w8(0, sf::specials, 6);  // systems 1 and 2
+    view.record.w8(0, sf::damaged_specials, 6);
+    view.record.w8(0, sf::armour_type, 1);
+    view.record.w8(0, sf::shield_type, 1);
+    view.record.w16(0, sf::shield_hp, 32767);
+    view.record.w16(0, sf::shield_hp_max, 32767);
+    view.record.w16(0, sf::weapon(0, sf::w_id), 1);
+    view.record.w8(0, sf::weapon(0, sf::w_count), 1);
+    view.record.w16(0, sf::weapon(0, sf::w_mods), 7);
+    auto art = lettered_art(9);
+    auto names = std::make_shared<std::vector<std::string>>(600, "A");
+    art->texts.names = names;
+    render::TextStyle body;
+    body.font = 1;
+    const int points = render::text_width(*art->fonts, body, "(32767/32767)");
+    struct Row {
+        std::size_t name, length;
+        int y, start, end;  // end is the first column to leave untouched
+    };
+    constexpr int mark = ui::kBattleMarkSize + 2;
+    const std::vector<Row> rows{{ui::kDesignNameArmour + 1, 23, 118, 165, 321},
+                                {ui::kDesignNameShield + 1, 25, 160, 165, 321 - points},
+                                {ui::kDesignNameWeapon + 1, 28, 209, 8, 155},
+                                {ui::kDesignNameMod, 16, 209, 208, 320},
+                                {ui::kDesignNameSpecial + 1, 34, 320, 8 + mark, 168},
+                                {ui::kDesignNameSpecial + 2, 34, 320, 168 + mark, 321}};
+    for (const bool remake : {false, true}) {
+        for (const bool battle : {false, true}) {
+            view.battle = battle;
+            for (const int width : {640, 1120}) {
+                for (const int factor : {1, 2}) {
+                    if (!remake && factor > 1) {
+                        continue;
+                    }
+                    const render::Size size{width * factor, 480 * factor};
+                    ui::set_access_look({.signs = remake, .large_boxes = factor > 1});
+                    ui::ScreenStack stack;
+                    stack.push(std::make_unique<Background>());
+                    auto window = std::make_unique<ui::ShipWindowScreen>(view, art);
+                    if (remake) {
+                        window->centre_name();
+                    }
+                    const auto* shown = window.get();
+                    stack.push(std::move(window));
+                    stack.set_canvas(size, {.now = factor > 1, .box_factor = factor});
+                    ui::Surface reference;
+                    stack.draw(reference);
+                    REQUIRE(reference.pixels().size() == size);
+                    const int left = shown->frame_x() + 159, top = shown->frame_y() + 46;
+                    for (const Row& row : rows) {
+                        CAPTURE(remake, battle, width, factor, row.name);
+                        ui::Surface wide;
+                        (*names)[row.name].assign(row.length, 'W');
+                        stack.draw(wide);
+                        (*names)[row.name] = "A";
+                        int inside = 0, outside = 0;
+                        for (int y = (top + row.y) * factor; y < (top + row.y + 10) * factor; ++y) {
+                            for (int x = 0; x < size.w; ++x) {
+                                if (wide.pixels().at({x, y}) != reference.pixels().at({x, y})) {
+                                    const int column = x / factor - left;
+                                    ++(column >= row.start && column < row.end ? inside : outside);
+                                }
+                            }
+                        }
+                        CHECK(inside > 0);
+                        CHECK((outside == 0) == remake);
+                    }
+                }
+            }
+        }
+    }
+    ui::set_access_look({});
 }
 
 // The columns that differ between the window of a ship with that name and of one without: where the name is drawn.

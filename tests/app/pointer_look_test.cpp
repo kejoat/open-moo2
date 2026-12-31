@@ -135,6 +135,24 @@ TEST_CASE("pointer look: a shot is seen although the wait begins (#2440)", "[app
     }
 }
 
+TEST_CASE("pointer look: turning movement off stops a click at once", "[app][pointer]") {
+    for (const bool wait : {false, true}) {
+        Look l;
+        REQUIRE(l.at(0, 1));
+        l.look.press(ui::MouseButton::left);
+        const auto click = l.at(10, 1);
+        REQUIRE(click);
+        REQUIRE(click->once.film);
+        REQUIRE(click->once.film->length() > milliseconds{1});
+        l.moves = false;
+        const auto still = l.at(11, wait ? 7 : 1);
+        REQUIRE(still);
+        CHECK_FALSE(still->once.film);
+        REQUIRE(still->then.film);
+        CHECK(still->then.film->pictures.size() == 1);
+    }
+}
+
 TEST_CASE("pointer look: switched off, every pointer stands still (#2440)", "[app][pointer]") {
     Look l;
     l.moves = false;

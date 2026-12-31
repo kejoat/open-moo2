@@ -572,18 +572,18 @@ OwnWords Assets::words_for(bool utf8) {
         return utf8 ? render::font_text_to_utf8(codes, static_cast<DataLanguage>(language())) : codes;
     };
     std::vector<OwnWords::Word> words;
-    const auto add = [&](const std::string& name, const std::string& shown) {
-        words.push_back({.name = written(name), .shown = written(shown)});
+    const auto add = [&](const std::string& name, const std::string* own = nullptr) {
+        words.push_back({.name = written(name), .shown = written(own ? *own : name), .literal = own != nullptr});
     };
     for (std::size_t race = 0; race < race_names_.size(); ++race) {
         const std::string& name = race_names_[race];
         const auto own = own_names_.races.find(race);
-        add(name, own == own_names_.races.end() ? name : own->second);
+        add(name, own == own_names_.races.end() ? nullptr : &own->second);
         // Some texts have the natural German name already.
         if (const std::string natural = natural_name(name, static_cast<int>(race));
             natural != name && own != own_names_.races.end()) {
-            add(natural, own->second);
-            add(dative_name(natural), own->second);  // in a waiting text of a campaign
+            add(natural, &own->second);
+            add(dative_name(natural), &own->second);  // in a waiting text of a campaign
         }
     }
     if (const auto names = tech_names()) {
@@ -597,7 +597,7 @@ OwnWords Assets::words_for(bool utf8) {
                     const std::string& name = (**names)[place];
                     // The names of the last technologies are plain words, which the data also use as headings.
                     const bool plain = place >= kFirstPlainWord && place <= kLastPlainWord;
-                    add(name, plain || own == own_names_.things.end() ? name : own->second);
+                    add(name, plain || own == own_names_.things.end() ? nullptr : &own->second);
                     things.insert(place);
                     known.insert(name_key(name));
                 }
@@ -607,7 +607,7 @@ OwnWords Assets::words_for(bool utf8) {
         for (std::size_t place = 0; place < (*names)->size(); ++place) {
             const std::string& name = (**names)[place];
             if (!things.contains(place) && !known.contains(name_key(name))) {
-                add(name, name);
+                add(name);
             }
         }
     }
@@ -692,11 +692,8 @@ bool Assets::set_natural_names(bool on) {
     return changed;
 }
 
-std::string Assets::shown_text(std::string text) const {
-    if (!own_codes_.empty()) {
-        text = own_text(text);
-    }
-    return natural_names_ ? natural_text(text) : std::move(text);
+std::string Assets::shown_text(std::string_view text, std::span<const std::string> keep, bool utf8) const {
+    return (utf8 ? own_utf8_ : own_codes_).in_text(text, keep, natural_names_);
 }
 
 std::string Assets::shown_help_title(std::size_t record, std::string title) const {

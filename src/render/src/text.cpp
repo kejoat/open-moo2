@@ -487,11 +487,11 @@ void draw_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, P
 }
 
 void draw_squeezed_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
-                        std::int32_t width) noexcept {
+                        std::int32_t width, const ClipRect* clip) noexcept {
     const TextStyle fitted = squeezed_style(fonts, style, text, width);
     const std::size_t meant = std::min<std::size_t>(style.font, formats::kFontCount - 1);
     const std::int32_t down = (fonts.faces[meant].height - fonts.faces[fitted.font].height) / 2;
-    draw_text(fb, fonts, fitted, {at.x, at.y + down}, text, nullptr);
+    draw_text(fb, fonts, fitted, {at.x, at.y + down}, text, clip);
 }
 
 }  // namespace openmoo2::render

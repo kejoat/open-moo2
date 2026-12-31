@@ -34,6 +34,14 @@ TEST_CASE("own words: a name in a text becomes the own one, as a whole word (#25
     CHECK(words.in_text("").empty());
 }
 
+TEST_CASE("own words: the same German word inside and outside a replacement", "[core][names]") {
+    const OwnWords words = of({{"Wheel", "Rad mit Psilonier"}, {"Lamp", "Wheel"}});
+    const std::vector<std::string> typed{"mit Psilonier II"};
+    CHECK(words.in_text("Wheel, mit Psilonier, Lamp, mit Psilonier II", typed, true) ==
+          "Rad mit Psilonier, mit Psiloniern, Wheel, mit Psilonier II");
+    CHECK(words.in_text("Wheel, mit Psilonier") == "Rad mit Psilonier, mit Psilonier");
+}
+
 TEST_CASE("own words: two things may swap their names, for a text is only read once", "[core][names]") {
     const OwnWords words = of({{"Mill", "Lamp"}, {"Lamp", "Mill"}});
     CHECK(words.in_text("the Mill and the Lamp") == "the Lamp and the Mill");

@@ -66,7 +66,7 @@ std::optional<PointerLook::News> PointerLook::follow(const Wanted& wanted, Ms no
     const auto goes_on = [&](const std::optional<std::size_t>& from) {
         return from && shape && (*shape == *from || *shape == kWaiting);
     };
-    Part once = goes_on(clicked_) ? sized(once_.film) : Part{};
+    Part once = wanted.moves && goes_on(clicked_) ? sized(once_.film) : Part{};
     bool begins = false;
     if (const auto pressed = std::exchange(pressed_, std::nullopt); goes_on(pressed) && wanted.moves) {
         if (const auto& film = wanted.looks->shapes[*pressed].click) {

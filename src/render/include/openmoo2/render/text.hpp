@@ -131,7 +131,7 @@ inline constexpr std::array<std::int32_t, formats::kFontCount> kSmallestBlank{0,
                                        std::int32_t width) noexcept;
 // Draws a text squeezed like that; in a smaller font it stands in the middle of the line of the font it was meant for.
 void draw_squeezed_text(Framebuffer8& fb, const FontSet& fonts, const TextStyle& style, Point at, std::string_view text,
-                        std::int32_t width) noexcept;
+                        std::int32_t width, const ClipRect* clip = nullptr) noexcept;
 
 // Draws with the top-left corner of the first glyph cell at `at`: outline passes first, then the text. `clip` null =
 // only the canvas bounds limit it.

@@ -42,6 +42,7 @@ names stay on your screen, a mod needs only the number. `openmoo2-tool mod check
   marks are drawn in their simple form, an ellipsis counts as three letters.
 - Short names look best. One very long name makes a whole list small, a narrow panel cuts it off at its edge, and from about 24 letters on a name can run into the next column on the design
   screen and in the review of technologies.
+  In the ship window, names shrink to fit beside damage signs and hit points. Anything still too wide is cut off at the column edge.
 
 With one mistake in it nothing of the mod counts.
 
@@ -68,6 +69,6 @@ In all windows, and in the texts and help pages of the game that hold the old on
 - **Painted words.** The six ship sizes to choose from on the design screen are a picture.
 - **The words of OpenMOO2 itself.** A question about saving, loading or deleting always says the truth.
 
-In a German text a name is put in as it is, without another ending.
+In German help, news and log entries the grammar option changes only the surrounding text. Even a name of several words keeps its spelling and endings.
 
 Example: [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) gives one building and its technology a name in English and German.

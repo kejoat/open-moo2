@@ -95,7 +95,8 @@ public:
     bool set_natural_names(bool on);
     [[nodiscard]] bool natural_names() const noexcept { return natural_names_; }
     // A text read past these functions (a record of the help archive).
-    [[nodiscard]] std::string shown_text(std::string text) const;
+    [[nodiscard]] std::string shown_text(std::string_view text, std::span<const std::string> keep = {},
+                                         bool utf8 = false) const;
     // The same for a title or text of the help archive: one of the Spanish files has two codes that the original draws
     // nothing for and the Remake's fonts have a sign on (#2447). Classic keeps every byte.
     [[nodiscard]] std::string shown_help(std::string text) const;
