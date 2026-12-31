@@ -22,7 +22,9 @@ constexpr std::size_t kBoxEntry = 11, kButtonEntry = 13, kFirstBanner = 46, kBan
 constexpr render::Size kBoxSize{408, 245};  // the original's, before it is made larger
 
 // Colours of the console's palette (hotseat_screens.cpp has the same): six entries for each banner.
-constexpr int kSeatColours = 0x70, kBright = 4, kDark = 2;
+constexpr int kSeatColours = 0x70, kBright = 4, kDim = 3;
+constexpr std::uint8_t kPlainShade = kSeatColours + 6 * 3,
+                       kPlain = kPlainShade + kDim;  // the silver of the fourth banner
 constexpr std::uint8_t kWordShade = 0x9A, kWord = 0x9F;
 
 constexpr std::int32_t kButtonHeight = 24, kSeatButtonWidth = 86, kButtonGap = 6;
@@ -206,6 +208,33 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(Asset
     return std::shared_ptr<const NetRoomArt>{std::move(art)};
 }
 
+std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8) {
+    constexpr std::size_t kLines = 2;  // both versions named need two
+    const render::TextStyle style = style_of({.font = 2});
+    const auto wrapped = [&](const std::string& text) { return wrap_text(fonts, style, text, kWide); };
+    const auto words = [](const WrappedLine& line) {
+        std::string out;
+        for (const std::string& word : line.words) {
+            out += (out.empty() ? "" : " ") + word;
+        }
+        return out;
+    };
+    std::vector<std::string> out;
+    const std::vector<WrappedLine> lines = wrapped(render::utf8_to_font_text(utf8));
+    for (std::size_t n = 0; n < lines.size() && n < kLines; ++n) {
+        out.push_back(words(lines[n]));
+    }
+    if (lines.size() > kLines) {  // whole words give way to the dots
+        std::string& last = out.back();
+        while (!last.empty() && wrapped(last + "...").size() > 1) {
+            const std::size_t blank = last.find_last_of(' ');
+            last.erase(blank == std::string::npos ? 0 : blank);
+        }
+        last += "...";
+    }
+    return out;
+}
+
 NetRoomScreen::NetRoomScreen(std::shared_ptr<const NetRoomArt> art, NetRoomLook skin, Look look, Act act)
     : art_(std::move(art)),
       skin_(skin),
@@ -359,8 +388,11 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     const bool roomy = pitch() >= kRoomyPitch;
     const Line first{.font = roomy ? std::size_t{4} : std::size_t{3},
                      .shade = ink(base),
-                     .body = ink(base + (seat.there ? kBright : kDark))};
-    const Line second{.font = roomy ? std::size_t{2} : std::size_t{1}, .shade = ink(base), .body = ink(base + kDark)};
+                     .body = ink(base + (seat.there ? kBright : kDim))};
+    // Below it silver for everybody: the darker shades of the banners cannot be read.
+    const Line second{.font = roomy ? std::size_t{2} : std::size_t{1}, .shade = kPlainShade, .body = kPlain};
+    Line state = first;
+    state.body = ink(base + kBright);
     const std::int32_t high = fonts.faces[first.font].height + 1;
     const std::int32_t y = top + (pitch() - high - fonts.faces[second.font].height) / 2;
     const std::int32_t end =
@@ -368,7 +400,7 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     constexpr std::int32_t kGap = 8;
     write(surface, fonts, first, {plan.name, y}, seat.name, plan.state - plan.name - kGap);
     write(surface, fonts, second, {plan.name, y + high}, seat.race_name, plan.state - plan.name - kGap);
-    write(surface, fonts, first, {plan.state, y}, render::utf8_to_font_text(seat.state), end - plan.state);
+    write(surface, fonts, state, {plan.state, y}, render::utf8_to_font_text(seat.state), end - plan.state);
     write(surface, fonts, second, {plan.state, y + high}, render::utf8_to_font_text(seat.more), end - plan.state);
 }
 
@@ -409,18 +441,12 @@ void NetRoomScreen::draw(Surface& surface) {
     }
     middle(3, plan.players, render::utf8_to_font_text(view_.players));
     middle(2, plan.battles, render::utf8_to_font_text(view_.battles));
-    // The last refusal: both versions named need two lines.
-    constexpr std::size_t kLines = 2;
-    constexpr std::int32_t kLinePitch = 12;
-    const std::vector<WrappedLine> lines =
-        wrap_text(fonts, style_of({.font = 2}), render::utf8_to_font_text(view_.refused), kWide);
-    for (std::size_t n = 0; n < lines.size() && n < kLines; ++n) {
-        std::string words;
-        for (const std::string& word : lines[n].words) {
-            words += (words.empty() ? "" : " ") + word;
-        }
-        words += n + 1 == kLines && lines.size() > kLines ? "..." : "";
-        middle(2, plan.refused + static_cast<std::int32_t>(n) * kLinePitch, words);
+    std::int32_t y = plan.refused;
+    for (const std::string& line : net_room_lines(fonts, view_.refused)) {
+        constexpr std::int32_t kLinePitch = 12;
+        draw_wrapped_text(surface, fonts, style_of({.font = 2}), {kMiddle - kWide / 2, y}, kWide, kLinePitch, line,
+                          TextAlign::centred);
+        y += kLinePitch;
     }
     for (const Place& place : places()) {
         const bool held =

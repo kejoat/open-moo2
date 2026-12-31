@@ -75,6 +75,9 @@ struct NetRoomArt {
 [[nodiscard]] Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
     Assets& assets, const std::vector<NetRoomView::Seat>& seats, NetRoomLook look);
 
+// The sentence about the last refusal as the room prints it: two lines at most, "..." where it is longer.
+[[nodiscard]] std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8);
+
 class NetRoomScreen final : public Screen {
 public:
     using Look = std::function<NetRoomView()>;
