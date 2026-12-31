@@ -6,8 +6,10 @@
 // stands behind it again. Parts written by hand stay as they are.
 #include <cstddef>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -19,6 +21,8 @@ namespace openmoo2::editor {
 struct ChartChange {
     std::vector<Command> commands{};
     std::string chosen{};  // the station to look at afterwards
+    // The texts (file and name) that get other words by it: those of the program that nobody has touched.
+    std::set<std::pair<std::string, std::string>> words{};
 };
 using ChartResult = Expected<ChartChange, Words>;  // the error: why it is not possible
 
