@@ -263,6 +263,7 @@ void HostTable::look_for_other_game() {
         }
         chair = Chair{.ask = std::move(chair.ask)};
         if (person) {
+            session_.seats_elsewhere.insert(empire);
             send_elsewhere(session_, empire);
             OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
         } else {
@@ -309,6 +310,7 @@ HostTable::Roster HostTable::roster() const {
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
     look_for_other_game();
     chairs_[empire].ask = std::move(ask);
+    session_.seats_elsewhere.insert(empire);
     send_elsewhere(session_, empire);
     OPENMOO2_LOG_INFO("app", "empire {} sits at another computer", empire);
 }
@@ -427,8 +429,11 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         if (!keep(empire, o->own)) {
             return {.code = Code::not_understood};
         }
-        if (chair.news) {
-            chair.news->first_look = false;  // his program has given the orders of the new turn: never twice (#1722)
+        // His program has given the orders of the new turn: never twice (#1722).
+        if (const auto news = session_.far_news.find(empire); news != session_.far_news.end()) {
+            auto heard = std::make_shared<SeatNews>(*news->second);
+            heard->first_look = false;
+            news->second = std::move(heard);
         }
         // These lines join the state before them, as a mark of a screen does: whoever goes back to it keeps
         // them (#2376).
@@ -518,16 +523,29 @@ Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
             OPENMOO2_LOG_ERROR("app", "{}", news.error());
             return {.code = Code::not_now};
         }
-        chair.news = std::move(*news);
+        // What he had got and not read when the line broke or the game was saved: the game itself says only that he has
+        // been told.
+        if (const auto kept = session_.far_news.find(empire); kept != session_.far_news.end()) {
+            const SeatNews& before = *kept->second;
+            if (news->news.items.empty() && !news->news.invaders) {
+                news->news = before.news;
+            }
+            news->first_look = before.first_look;
+            news->reports.insert(news->reports.begin(), before.reports.begin(), before.reports.end());
+            if (news->new_ships.leaving.empty()) {
+                news->new_ships = before.new_ships;
+            }
+        }
+        session_.far_news[empire] = std::make_shared<const SeatNews>(std::move(*news));
         chair.requests = chair.orders = 0;
         chair.told = {};
-    } else if (chair.news && save::reports_done(*session_.save, empire)) {
-        chair.news.reset();  // he is through with the windows of this turn
+    } else if (save::reports_done(*session_.save, empire)) {
+        session_.far_news.erase(empire);  // he is through with the windows of this turn
     }
     send_copy(chair, empire, out, true);  // also gives numbers to what is new
-    if (out.code == Code::ok && chair.news) {
+    if (const auto news = session_.far_news.find(empire); out.code == Code::ok && news != session_.far_news.end()) {
         // His numbers in the news. A colony he does not know is told by the names alone, its place by the star.
-        out.news = chair.news;
+        out.news = *news->second;
         const save::PersonNumbers& numbers = session_.person_numbers[empire];
         for (NewsTold& told : out.news->news.items) {
             sim::StoryArgs& args = told.item.args;
@@ -866,7 +884,7 @@ Answer HostTable::done(Chair& chair, sim::PlayerId empire, const OwnLines& own) 
     out.all_done = finish_seat(session_);
     leave_computer(session_);
     chair.points.clear();
-    chair.news.reset();
+    session_.far_news.erase(empire);
     return out;
 }
 

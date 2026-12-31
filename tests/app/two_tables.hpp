@@ -667,6 +667,21 @@ inline fs::path data_with_stories(const std::string& name) {
     return dir;
 }
 
+// Made-up data with pictures for the program's boxes and for the list of the players, so they open as with real ones. A
+// program lists the files of its data once, when it starts: they have to lie there by then.
+inline fs::path data_with_boxes(const std::string& name) {
+    fs::path dir = data_with_stories(name);
+    const auto part = test::square_picture(1, 3);
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    test::write_galaxy_file(dir / "TEXTBOX.LBX",
+                            test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
+    test::write_galaxy_file(dir / "MULTIGM.LBX", test::make_lbx(std::vector<formats::Bytes>(200, part)));
+    std::vector<formats::Bytes> fonts(16, test::make_palette_entry());
+    fonts[0] = test::make_galaxy_font_entry();
+    test::write_galaxy_file(dir / "FONTS.LBX", test::make_lbx(fonts));
+    return dir;
+}
+
 // The recording of a game plays from its start to its end and gives that game. To be asked after an order or a turn:
 // the mark that somebody has ended his turn is recorded only with the next of them.
 inline void plays_again(const app::Session& s) {

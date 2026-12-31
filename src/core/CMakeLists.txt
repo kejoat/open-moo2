@@ -38,6 +38,7 @@ openmoo2_add_module(core SOURCES
     src/comfort_settings.cpp
     src/config_file.cpp
     src/config_old_texts.cpp
+    src/private_file.cpp
     src/config_lines.cpp
     src/config_write.cpp
     src/system_info.cpp
@@ -55,7 +56,8 @@ add_dependencies(openmoo2_core openmoo2_build_number)
 # spdlog and cpptrace stay private: other modules log through openmoo2/core/log.hpp only (ADR 0011).
 target_link_libraries(openmoo2_core PRIVATE spdlog::spdlog cpptrace::cpptrace)
 if(WIN32)
-    target_link_libraries(openmoo2_core PRIVATE dbghelp)   # MiniDumpWriteDump
+    target_link_libraries(openmoo2_core PRIVATE dbghelp   # MiniDumpWriteDump
+                                                 advapi32)  # the rights of private_file.cpp
 endif()
 # Log lines show source paths relative to the repository root (other builds than Debug carry no root at all, see
 # openmoo2_configure_target).

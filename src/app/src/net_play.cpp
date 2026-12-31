@@ -152,9 +152,31 @@ NetHost::~NetHost() {
     close();
 }
 
-void NetHost::give_away(sim::PlayerId empire) {
-    seats_[empire] = {};
+void NetHost::give_away(sim::PlayerId empire, const SeatSecret& kept) {
+    seats_[empire] = {.secret = kept, .taken = !same_secret(kept, SeatSecret{})};
     give_to_line(empire);
+}
+
+bool NetHost::offer_anew(sim::PlayerId empire) {
+    const auto it = seats_.find(empire);
+    if (it == seats_.end() || line_of(empire) != nullptr || it->second.stand_in) {
+        return false;
+    }
+    OPENMOO2_LOG_INFO("app", "the seat of empire {} is offered anew: the old secret does not count any more", empire);
+    const bool person = it->second.person;
+    it->second = {};
+    it->second.person = person;
+    return true;
+}
+
+std::map<sim::PlayerId, SeatSecret> NetHost::secrets() const {
+    std::map<sim::PlayerId, SeatSecret> out;
+    for (const auto& [empire, seat] : seats_) {
+        if (seat.taken) {
+            out[empire] = seat.secret;
+        }
+    }
+    return out;
 }
 
 // The table asks this host for him from now on.
@@ -180,6 +202,7 @@ void NetHost::take_back(sim::PlayerId empire) {
         open_.reset();  // the turn puts the question anew, here
     }
     table_.take_back(empire);
+    table_.no_seat(empire);
 }
 
 bool NetHost::play_here(sim::PlayerId empire) {
@@ -903,6 +926,12 @@ void NetGuest::leave() {
         channel_->end(Ended::left);
         ended_ = Ended::left;
     }
+}
+
+void NetGuest::begin_anew() {
+    leave();
+    secret_ = {};
+    ended_ = Ended::no;
 }
 
 void NetGuest::send(NetKind kind, NetBytes bytes, Millis now) {

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
@@ -20,6 +21,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/saved_seats.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/core/map_notes.hpp"
@@ -27,6 +29,7 @@
 #include "openmoo2/core/rule_file.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/person_numbers.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/empire_record.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
@@ -110,6 +113,28 @@ void waiting_items(const Lines& lines) {
     app::restore_build_waits(session);
     app::restore_scouts(session);
     must(app::build_wait_lines(session) == waits && app::scout_lines(session) == scouts);
+}
+
+save::SaveFile two_people() {
+    save::SaveFile game;
+    game.player_count = 2;
+    game.players.resize(2);
+    for (save::Player& player : game.players) {
+        player.raw[save::kSeatControlOffset] = save::kHumanControl;
+    }
+    return game;
+}
+
+// The people of a network game: what is read is written again, and only living people of the game have a line.
+void net_seats(const Lines& lines) {
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.save = std::make_shared<const save::SaveFile>(two_people());
+    app::restore_saved_seats(session, lines);
+    must(session.seats_elsewhere.size() <= 2 && session.far_news.size() <= 2);
+    const Lines written = app::saved_seat_lines(session);
+    app::restore_saved_seats(session, written);
+    must(app::saved_seat_lines(session) == written);
 }
 
 // The numbers of people at other computers: whatever the lines say, no number leads out of the tables.
@@ -208,7 +233,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const std::span<const std::uint8_t> bytes(data + 1, size - 1);
     const std::string text(bytes.begin(), bytes.end());
-    switch (data[0] % 11) {
+    switch (data[0] % 12) {
         case 0:
             waiting_turn(lines_of(text));
             break;
@@ -238,6 +263,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             break;
         case 9:
             before_orders(lines_of(text));
+            break;
+        case 11:
+            net_seats(lines_of(text));
             break;
         default:
             empire_records(lines_of(text));

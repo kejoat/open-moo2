@@ -26,6 +26,9 @@ struct RunningGame {
           door(s.door),
           far_people(s.far_people),
           person_numbers(s.person_numbers),
+          seats_elsewhere(s.seats_elsewhere),
+          far_news(s.far_news),
+          net_game_id(s.net_game_id),
           campaign(s.campaign),
           landing(s.pending_landing),
           reports(s.pending_reports),
@@ -92,6 +95,9 @@ struct RunningGame {
         s.door = std::move(door);
         s.far_people = std::move(far_people);
         s.person_numbers = std::move(person_numbers);
+        s.seats_elsewhere = std::move(seats_elsewhere);
+        s.far_news = std::move(far_news);
+        s.net_game_id = std::move(net_game_id);
         s.campaign = std::move(campaign);
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
@@ -159,6 +165,9 @@ struct RunningGame {
     decltype(Session::door) door;
     decltype(Session::far_people) far_people;
     decltype(Session::person_numbers) person_numbers;
+    decltype(Session::seats_elsewhere) seats_elsewhere;
+    decltype(Session::far_news) far_news;
+    std::string net_game_id;
     decltype(Session::campaign) campaign;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;

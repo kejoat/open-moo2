@@ -55,6 +55,9 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.door = std::make_shared<app::Door>(app::Line{}, sim::PlayerId{1});
         s.far_people = {1};
         s.person_numbers[1].planets = {4};
+        s.seats_elsewhere = {1};
+        s.net_game_id = "0123";
+        s.far_news[1] = std::make_shared<const app::SeatNews>();
         s.pending_landing = std::uint16_t{4};
         s.pending_reports = {"a report"};
         s.pending_news.emplace_back();
@@ -111,6 +114,9 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.door == nullptr);
         CHECK(s.far_people.empty());
         CHECK(s.person_numbers.empty());
+        CHECK(s.seats_elsewhere.empty());
+        CHECK(s.net_game_id.empty());
+        CHECK(s.far_news.empty());
         CHECK_FALSE(s.pending_landing.has_value());
         CHECK(s.pending_reports.empty());
         CHECK(s.pending_news.empty());

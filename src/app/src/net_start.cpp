@@ -10,6 +10,7 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/net_game.hpp"
+#include "openmoo2/app/seat_store.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/net/library_line.hpp"
 
@@ -49,6 +50,9 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     if (options_.net_port != 0) {
         auto game = std::make_shared<HostedGame>(
             session, std::make_shared<net::LibraryConnector>(net::LibraryWay{.port = options_.net_port}));
+        if (!session.seats_file.empty()) {
+            game->keep_seats_in(std::make_shared<SeatStore>(session.seats_file));
+        }
         const std::vector<sim::PlayerId> seats(options_.net_seats.begin(), options_.net_seats.end());
         const auto place = game->open(seats);
         if (!place) {
@@ -59,11 +63,16 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
         OPENMOO2_LOG_INFO("app", "this program decides, others can join at {}", *place);
         return {};
     }
-    auto game = std::make_shared<JoinedGame>(session, std::make_shared<net::LibraryConnector>(), options_.net_place,
-                                             [system = std::move(system)] {
-                                                 system();
-                                                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                                             });
+    const auto store = session.seats_file.empty() ? nullptr : std::make_shared<SeatStore>(session.seats_file);
+    const auto known = store ? store->seat_at(options_.net_place) : std::nullopt;
+    auto game = std::make_shared<JoinedGame>(
+        session, std::make_shared<net::LibraryConnector>(), options_.net_place,
+        [system = std::move(system)] {
+            system();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        },
+        steady_millis, known.value_or(SeatSecret{}));
+    game->keep_seat_in(store, known.has_value());
     if (!game->fault().empty()) {
         return game->fault();
     }

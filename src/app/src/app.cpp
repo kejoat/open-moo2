@@ -32,6 +32,7 @@
 #include <utility>
 #include <vector>
 
+#include "alone_question.hpp"
 #include "battle_log.hpp"
 #include "battle_questions.hpp"
 #include "build_screen_parts.hpp"
@@ -89,6 +90,7 @@
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/app/saved_seats.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/screen_music.hpp"
 #include "openmoo2/app/settings_host.hpp"
@@ -1048,6 +1050,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.scouts = scout_lines(session);
     sc.statistics = empire_record_lines(session);
     sc.person_numbers = person_number_lines(session);
+    sc.net_seats = saved_seat_lines(session);
     sc.turn = turn_record_lines(session);
     if (written == nullptr) {
         written = session.save.get();
@@ -1212,6 +1215,9 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
 
 // Loads the save of options.load into the session and returns the galaxy map (hot seat: the next player's screen);
 // the message says what failed.
+static Expected<std::unique_ptr<ui::Screen>, std::string> show_loaded_game(Session& session,
+                                                                           const std::filesystem::path& load_path,
+                                                                           const std::string& name);
 static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={}", options.load);
     const std::filesystem::path load_path = content::from_utf8(options.load);
@@ -1594,6 +1600,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     session.save = save;
     const bool unheard = std::ranges::any_of(session.loaded_windows, &WaitingWindows::unheard);
     note_news(session, hotseat_game(session) || unheard);
+    if (session.sidecar) {
+        restore_saved_seats(session, session.sidecar->net_seats);
+    }
     if (unheard) {
         call_him_first(session);
     }
@@ -1630,20 +1639,36 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         }
         OPENMOO2_LOG_INFO("app", "the game was saved in the middle of a turn: {} answers and battles are played again",
                           session.turn->steps.size());
-        take_over_settings(session);
-        remember_loaded_state(session, load_path);  // left before the turn has run again, nothing is written (#1118)
-        return turn_screen(session, options.load);
     }
     take_over_settings(session);
+    if (others_missing(session)) {  // S204: asked before anything of the game is seen, also its waiting turn
+        remember_loaded_state(session, load_path);
+        return alone_console(session, [&session, load_path, name = options.load] {
+            auto shown = show_loaded_game(session, load_path, name);
+            return shown ? ui::Transition::restart(std::move(*shown)) : cannot_open(session, shown.error());
+        });
+    }
+    return show_loaded_game(session, load_path, options.load);
+}
+
+// The first screen of the game that has just been loaded into the session.
+static Expected<std::unique_ptr<ui::Screen>, std::string> show_loaded_game(Session& session,
+                                                                           const std::filesystem::path& load_path,
+                                                                           const std::string& name) {
+    if (session.turn) {
+        remember_loaded_state(session, load_path);  // left before the turn has run again, nothing is written (#1118)
+        return turn_screen(session, name);
+    }
     // Somebody whose empire fell in Classic is still to be told, also when one person is left of several.
     const bool to_tell = session.program_is_remake() &&
                          std::ranges::any_of(session.loaded_windows, [](const auto& w) { return !w.fallen.empty(); });
     if (played_by_seats(session) || to_tell) {
         remember_loaded_state(session, load_path);  // who only looks and leaves writes nothing (#1451)
-        return open_next_player(session, options.load);
+        return open_next_player(session, name);
     }
     restore_waiting_windows(session);
-    auto map = build_galaxy_map(session, options.load);
+    tell_kept_news(session, static_cast<std::uint16_t>(session.viewer));
+    auto map = build_galaxy_map(session, name);
     if (map) {
         arm_loaded_reports(session, **map);
         arm_campaign_end(session, **map);
@@ -4169,6 +4194,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         session.pending_invaders.reset();
         return err->message;
     }
+    session.far_news.clear();  // of the turn before
     next->before_orders = {};
     decided = store_turn_messages(session, *next, *state) || decided;
     if (seats) {
@@ -6028,6 +6054,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.hall_file = hall_file_in(keep, options.presentation == Presentation::classic);
         session.last_race_file = keep / "last-race.txt";
         session.edition_cache = keep / "edition-check.cache";
+        session.seats_file = keep / "network-seats.txt";
     }
     session.main_menu = [&options, &session]() -> ui::Transition {
         auto menu = open_main_menu(options, session);

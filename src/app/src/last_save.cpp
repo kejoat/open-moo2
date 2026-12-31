@@ -74,6 +74,7 @@ void LastSave::game_is_whole() {
     whole_.records = session_.records;
     whole_.invader_prices = session_.invader_prices;
     whole_.council_winner = session_.council_winner;
+    whole_.far_news = session_.far_news;
     whole_.viewer = session_.viewer;
     whole_.turn_of_save = turn_runs(session_) && session_.turn->again;
 }
@@ -90,6 +91,7 @@ bool LastSave::put_back() {
     session_.records = whole_.records;
     session_.invader_prices = whole_.invader_prices;
     session_.council_winner = whole_.council_winner;
+    session_.far_news = whole_.far_news;
     session_.viewer = whole_.viewer;
     session_.journal.resize(std::min(session_.journal.size(), whole_.window.journal));
     if (whole_.seats) {

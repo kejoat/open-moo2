@@ -77,6 +77,19 @@ void let_report_end(std::chrono::milliseconds most) noexcept;
 // minidump: the error was caught, so the stack it would show is gone, and it holds the player's folders.
 std::filesystem::path write_report(std::string_view reason);
 
+// While one lives, a minidump holds the stacks of the threads and nothing of the memory they point to: something is in
+// the program that must never be passed on with a report (the secrets of the seats of a network game).
+class StacksOnly {
+public:
+    StacksOnly() noexcept;
+    ~StacksOnly();
+    StacksOnly(const StacksOnly&) = delete;
+    StacksOnly& operator=(const StacksOnly&) = delete;
+    StacksOnly(StacksOnly&&) = delete;
+    StacksOnly& operator=(StacksOnly&&) = delete;
+    [[nodiscard]] static bool now() noexcept;
+};
+
 // Folder of the reports (the spare one after a report had to go there), empty before install().
 [[nodiscard]] std::filesystem::path report_dir();
 

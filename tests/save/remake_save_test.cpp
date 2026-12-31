@@ -945,6 +945,22 @@ TEST_CASE("remake save: the numbers of thirteen people who know everything", "[s
     REQUIRE(older->unknown_sections.size() == 1);
     CHECK(older->unknown_sections[0].payload.size() == size);
     CHECK(serialized(*older).size() == b.size());
+    // The people of a network game (#2766): as they are, and kept by a program that does not know them.
+    RemakeSave seats = r;
+    seats.net_seats = {"1 elsewhere", "2 elsewhere", "1 news 35010 8 00ff"};
+    Bytes with_seats = serialized(seats);
+    const auto again = parse_remake_save(with_seats, "r.omsave");
+    REQUIRE(again.has_value());
+    CHECK(again->net_seats == seats.net_seats);
+    CHECK(again->unknown_sections.empty());
+    with_seats[find_section(with_seats, "seat")] = 'x';
+    fix_sums(with_seats);
+    const auto without = parse_remake_save(with_seats, "r.omsave");
+    REQUIRE(without.has_value());
+    CHECK(without->net_seats.empty());
+    CHECK(without->unknown_sections.size() == 1);
+    seats.net_seats = {"1 else\nwhere"};
+    CHECK_FALSE(serialize_remake_save(seats, "r.omsave").has_value());
     // More than any game has: said with the numbers, by the writer and by the reader.
     const std::vector<std::string> once = r.person_numbers;
     for (std::size_t all = size; all <= kRemakeMaxNumbersSection; all += size) {

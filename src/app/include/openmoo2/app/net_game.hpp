@@ -18,6 +18,8 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/net_play.hpp"
+#include "openmoo2/app/seat_store.hpp"
+#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/net/connection.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
@@ -81,6 +83,8 @@ public:
                std::function<SeatSecret()> secret = random_secret, NetPatience patience = {});
     ~HostedGame() override;
 
+    // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
+    void keep_seats_in(std::shared_ptr<SeatStore> store) { store_ = std::move(store); }
     // From now on others can join, and the seats of `elsewhere` wait for them. Gives the place where; the error is a
     // sentence for the log, and nothing has changed then.
     [[nodiscard]] Expected<std::string, std::string> open(const std::vector<sim::PlayerId>& elsewhere,
@@ -110,6 +114,11 @@ private:
     NetPatience patience_;
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
+    std::shared_ptr<SeatStore> store_{};
+    std::pair<std::string, SeatStore::Seats> kept_{};  // what the store has got last: the number of the game, its seats
+    crash::StacksOnly no_secret_in_a_report_{};
+    void keep_seats();
+    [[nodiscard]] SeatStore::Seats stored_seats() const;
     [[nodiscard]] std::optional<sim::PlayerId> next_here() const;
     std::set<std::uint16_t> shown_{};            // who sat elsewhere when the screen that waits was made ...
     std::optional<sim::PlayerId> shown_next_{};  // ... and who could sit down here
@@ -133,6 +142,9 @@ public:
                std::vector<ListedPart> mods = {}, NetPatience patience = {});
     ~JoinedGame() override;
 
+    // Where his secret waits for the next start. `known`: the one given to the constructor comes from there; when this
+    // game has no such seat, he asks once as somebody new.
+    void keep_seat_in(std::shared_ptr<SeatStore> store, bool known);
     [[nodiscard]] NetGuest& guest() noexcept { return *guest_; }
     [[nodiscard]] const std::string& fault() const noexcept { return fault_; }  // why it cannot begin
 
@@ -175,7 +187,12 @@ private:
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
+    std::string place_;
     std::unique_ptr<NetGuest> guest_;
+    std::shared_ptr<SeatStore> store_{};
+    SeatSecret kept_{};              // what the store has got last
+    bool secret_of_before_ = false;  // from an earlier run, and nobody has said yet that it counts
+    crash::StacksOnly no_secret_in_a_report_{};
     std::string fault_{};
     bool over_ = false;
     std::shared_ptr<const void> game_{};  // Session::own_files: another one, and he has loaded or begun his own game

@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The file with the secrets of the seats (seat_store.hpp, #2766): what is written comes back, whatever is damaged does
+// not count, and nobody but this account may open it.
+#include "openmoo2/app/seat_store.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "../held_file.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/private_file.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+const std::string kGame(32, 'a'), kOther(32, 'b');
+
+app::SeatSecret secret(std::uint8_t n) {
+    app::SeatSecret out{};
+    out.front() = n;
+    out.back() = static_cast<std::uint8_t>(200 - n);
+    return out;
+}
+
+fs::path fresh(const char* name) {
+    const fs::path folder = test::unique_root(name);
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    return folder / "network-seats.txt";
+}
+std::string text_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+void write(const fs::path& file, const std::string& text) {
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+}
+
+}  // namespace
+
+TEST_CASE("seat store: the seats of a game and those at other computers come back (#2766)", "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store"));
+    CHECK(store.seats_of(kGame).empty());
+    CHECK_FALSE(store.seat_at("192.168.1.20:47624"));
+    CHECK(store.keep_seats(kGame, {}));  // nothing to say
+    CHECK_FALSE(fs::exists(store.file()));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}, {4, secret(2)}}));
+    REQUIRE(store.keep_seats(kOther, {{1, secret(3)}}));
+    REQUIRE(store.keep_seat_at("192.168.1.20:47624", secret(4)));
+    REQUIRE(store.keep_seat_at("[fe80::1]:47624", secret(5)));
+    const app::SeatStore again(store.file());  // the next start
+    CHECK(again.seats_of(kGame) == app::SeatStore::Seats{{1, secret(1)}, {4, secret(2)}});
+    CHECK(again.seats_of(kOther) == app::SeatStore::Seats{{1, secret(3)}});
+    CHECK(again.seat_at("192.168.1.20:47624") == secret(4));
+    CHECK(again.seat_at("[fe80::1]:47624") == secret(5));
+    // A new person on a seat, and a game that is over.
+    REQUIRE(store.keep_seats(kGame, {{4, secret(6)}}));
+    CHECK(again.seats_of(kGame) == app::SeatStore::Seats{{4, secret(6)}});
+    REQUIRE(store.keep_seats(kGame, {}));
+    CHECK(again.seats_of(kGame).empty());
+    CHECK(again.seats_of(kOther).size() == 1);
+    // What could break the lines of the file, or is no secret.
+    CHECK_FALSE(store.keep_seat_at("two words", secret(7)));
+    CHECK_FALSE(store.keep_seat_at("line\nbreak", secret(7)));
+    CHECK_FALSE(store.keep_seat_at("", secret(7)));
+    CHECK_FALSE(store.keep_seat_at("somewhere", {}));
+    CHECK_FALSE(store.keep_seats("no number", {{1, secret(1)}}));
+}
+
+TEST_CASE("seat store: the sixteen games used last stay (#2766)", "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-many"));
+    const auto game = [](int n) { return app::game_id_from(secret(static_cast<std::uint8_t>(n))); };
+    for (int n = 1; n <= 16; ++n) {
+        REQUIRE(store.keep_seats(game(n), {{1, secret(1)}, {2, secret(2)}}));
+        REQUIRE(store.keep_seat_at("place" + std::to_string(n), secret(3)));
+    }
+    REQUIRE(store.keep_seats(game(1), {{1, secret(9)}}));  // played again
+    REQUIRE(store.keep_seats(game(17), {{1, secret(1)}}));
+    CHECK(store.seats_of(game(1)).size() == 1);
+    CHECK(store.seats_of(game(2)).empty());
+    CHECK(store.seats_of(game(3)).size() == 2);
+    CHECK(store.seats_of(game(17)).size() == 1);
+    CHECK(store.seat_at("place1"));  // the games of others are counted for themselves
+    REQUIRE(store.keep_seat_at("place17", secret(3)));
+    CHECK_FALSE(store.seat_at("place1"));
+}
+
+TEST_CASE("seat store: a damaged entry does not count, and never gives another secret (#2766)", "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-damaged"));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}, {2, secret(2)}}));
+    REQUIRE(store.keep_seat_at("here", secret(3)));
+    const std::string good = text_of(store.file());
+    const app::SeatStore::Seats seats = store.seats_of(kGame);
+    // Each byte of the file in turn is another one.
+    int lost = 0;
+    for (std::size_t at = 0; at < good.size(); ++at) {
+        std::string bad = good;
+        bad[at] = bad[at] == '0' ? '1' : '0';
+        write(store.file(), bad);
+        for (const auto& [empire, kept] : store.seats_of(kGame)) {
+            REQUIRE(seats.contains(empire));
+            REQUIRE(seats.at(empire) == kept);
+        }
+        const auto his = store.seat_at("here");
+        REQUIRE((!his || *his == secret(3)));
+        lost += store.seats_of(kGame).size() < 2 || !his ? 1 : 0;
+    }
+    CHECK(lost > static_cast<int>(good.size()) / 2);
+    // Cut off anywhere, zeros after a power failure, no text at all.
+    for (const std::string& bad : {good.substr(0, good.size() / 2), good.substr(0, 30) + std::string(200, '\0'),
+                                   std::string(500, '\xFF'), std::string{}}) {
+        write(store.file(), bad);
+        for (const auto& [empire, kept] : store.seats_of(kGame)) {
+            CHECK(seats.at(empire) == kept);
+        }
+        CHECK(store.keep_seats(kOther, {{1, secret(4)}}));  // the file is whole again
+        CHECK(store.seats_of(kOther).size() == 1);
+        CHECK(store.seats_of(kGame).size() <= 1);
+    }
+    // One secret for two seats: whose it is nobody knows.
+    REQUIRE(store.keep_seats(kGame, {{1, secret(5)}, {2, secret(5)}, {3, secret(6)}}));
+    CHECK(store.seats_of(kGame) == app::SeatStore::Seats{{3, secret(6)}});
+}
+
+TEST_CASE("seat store: nothing is written over a file this program cannot read (#2766)", "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-newer"));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
+    std::string newer = text_of(store.file());
+    newer.replace(newer.find(" 1\n"), 3, " 2\n");
+    write(store.file(), newer);
+    CHECK(store.seats_of(kGame).empty());
+    CHECK_FALSE(store.keep_seats(kOther, {{1, secret(2)}}));
+    CHECK(text_of(store.file()) == newer);
+    // Another program holds it for itself.
+    REQUIRE(fs::remove(store.file()));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
+    {
+        const test::HeldFile held(store.file());
+        CHECK(store.seats_of(kGame).empty());
+        CHECK_FALSE(store.keep_seats(kOther, {{1, secret(2)}}));
+    }
+    CHECK(store.seats_of(kGame).size() == 1);
+}
+
+TEST_CASE("private file: only this account may open it, also after it was replaced (#2766)", "[core][net]") {
+    const fs::path file = fresh("openmoo2-private-file");
+    const std::vector<std::uint8_t> first{1, 2, 3}, second{4, 5};
+    write(file, "open to whoever the folder lets in");
+    CHECK_FALSE(only_ours(file.parent_path() / "none"));
+    REQUIRE_FALSE(replace_private_file(file, first).has_value());
+    CHECK(only_ours(file));
+    CHECK(text_of(file) == "\x01\x02\x03");
+    // What a killed program left is not written into.
+    fs::path beside = file;
+    beside += ".tmp";
+    write(beside, "left");
+    REQUIRE_FALSE(replace_private_file(file, second).has_value());
+    CHECK(only_ours(file));
+    CHECK(text_of(file) == "\x04\x05");
+    CHECK_FALSE(fs::exists(beside));
+    // A folder that is not there: no file, and no trace.
+    CHECK(replace_private_file(file.parent_path() / "no folder" / "file", first).has_value());
+}
+
+TEST_CASE("crash: a minidump holds only the stacks as long as somebody asks for that (#2766)", "[core][crash]") {
+    const bool before = crash::StacksOnly::now();
+    {
+        const crash::StacksOnly one;
+        {
+            const crash::StacksOnly two;
+            CHECK(crash::StacksOnly::now());
+        }
+        CHECK(crash::StacksOnly::now());
+    }
+    CHECK(crash::StacksOnly::now() == before);
+}

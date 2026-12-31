@@ -80,7 +80,10 @@ openmoo2_add_module(app
         src/net_play.cpp
         src/net_room.cpp
         src/net_room_window.cpp
+        src/alone_question.cpp
         src/net_start.cpp
+        src/saved_seats.cpp
+        src/seat_store.cpp
         src/new_game.cpp
         src/planet_facts.cpp
         src/open_windows.cpp

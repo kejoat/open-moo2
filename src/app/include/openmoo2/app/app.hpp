@@ -163,6 +163,7 @@ struct CampaignStart;  // the campaign of the running game (app/campaign_game.hp
 struct TurnRecord;     // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
 struct SeatMemory;     // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 class Door;            // the computer that decides, for a person at another one (app/door.hpp)
+struct SeatNews;       // what waits for a person at another computer (app/door.hpp)
 class TurnGuests;      // the people at other computers, for a turn that runs here (app/door.hpp)
 class NetGame;         // a network game in the running program (app/net_game.hpp)
 
@@ -335,6 +336,8 @@ struct Session {
     // The custom race a game was started with last and its file beside the hall of fame (sim::LastRace); an empty path
     // = kept in memory only. Unset: not read yet.
     std::filesystem::path last_race_file{};
+    // The secrets of the seats of network games (seat_store.hpp); empty = nothing is kept for the next start.
+    std::filesystem::path seats_file{};
     std::optional<sim::LastRace> last_race{};
     // Classic without that file: the table the original fills in, kept until a score is written.
     std::optional<sim::HallOfFame> default_hall{};
@@ -418,6 +421,14 @@ struct Session {
     // empty in every game at one computer.
     std::set<std::uint16_t> far_people{};
     std::map<std::uint16_t, save::PersonNumbers> person_numbers{};
+    // What a save says of them (saved_seats.hpp). Whose seat is one for another computer: also while somebody here
+    // plays for him, and in a loaded game that nobody has opened again. And the news of the turn, with the numbers of
+    // the game, that he has got and not read yet.
+    std::set<std::uint16_t> seats_elsewhere{};
+    std::map<std::uint16_t, std::shared_ptr<const SeatNews>> far_news{};
+    // The number of a network game, in its saves: under it the secrets of its seats stand in `seats_file` (SeatStore),
+    // "" = it was never opened. By the number alone nobody gets a seat.
+    std::string net_game_id{};
     // There, too: who asks them during a turn (Remake). It stays when another game is loaded, as the people do.
     std::shared_ptr<TurnGuests> guests{};
     // The network game this program is part of, at either end (Remake); null in every other game. The main loop gives
@@ -476,6 +487,9 @@ struct Session {
         door.reset();
         far_people.clear();
         person_numbers.clear();
+        seats_elsewhere.clear();
+        far_news.clear();
+        net_game_id.clear();
         campaign.reset();
         script_misses = 0;
         pending_landing.reset();

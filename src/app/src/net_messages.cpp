@@ -737,6 +737,14 @@ std::optional<std::uint8_t> next_in_row(const TurnWord& turn) {
     return there != turn.missing.end() ? *there : turn.missing.front();
 }
 
+NetBytes write_news(const SeatNews& news) {
+    SeatNews boxes = news;
+    std::erase_if(boxes.reports, [](const std::string& report) { return !is_lost_planet_box(report); });
+    return write_plain(boxes, NetKind::answer, [](WireWriter& w, const SeatNews& n) { news_fields(w, n); });
+}
+NetRead<SeatNews> read_news(std::span<const std::uint8_t> bytes) {
+    return read_plain<SeatNews>(bytes, [](WireReader& r, SeatNews& n) { news_fields(r, n); });
+}
 NetBytes write_turn(const TurnWord& turn) {
     return write_plain(turn, NetKind::turn, [](WireWriter& w, const TurnWord& t) { turn_fields(w, t); });
 }
