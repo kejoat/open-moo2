@@ -202,7 +202,7 @@ Task task_of(const JsonValue& goal, const Parts& parts, std::string_view player,
     bool ours = false;
     if (is == "owns_systems") {
         known.card = Card::hold;
-        ours = amount("count", kMostSystems);
+        ours = amount("count", kMostMoney);  // more than any galaxy has is read, too: the advice says so (#2821)
     } else if (is == "owns_star") {
         known.card = Card::settle;
         known.place = text_in(*when, "place");
@@ -698,7 +698,9 @@ Expected<Document, Words> new_document(const Plan& plan, std::string_view id) {
         return Unexpected<Words>{
             {campaign::sentences_of(document.error()), campaign::sentences_of(document.error(), true)}};
     }
-    if (const auto changed = change_plan(*document, "new", plan); !changed) {
+    Plan first = plan;
+    first.map = "map";  // the only one here, whatever it is called where the plan comes from (#2820)
+    if (const auto changed = change_plan(*document, "new", first); !changed) {
         return Unexpected<Words>{changed.error()};
     }
     auto fresh = Document::open(document->files());  // without the step
