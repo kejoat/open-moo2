@@ -69,9 +69,9 @@
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
-			"title": "Encyclopedia: what shall the picture show when you press stop?",
+			"title": "Encyclopedia: what shall the picture show when you stop it?",
 			"asked": "2026-12-30",
-			"about": "You wished for a small play/stop button beside the picture, and no jump when it is pressed. All 172 turning pictures were measured. Different size and place can be put right by scaling. But the still pictures of the game show many things from another side: for 81 of the 172 there is no moment of the turning picture that looks the same. You want to try both ways before you decide. So the program gets a row in the settings for the trial, \"Encyclopedia: stop shows\", with both ways; at first it is B. When you have tried them, choose here; the row then goes away again.",
+			"about": "You wished to stop the picture and let it play again (now with a click on it), and no jump when it stops. All 172 turning pictures were measured. Different size and place can be put right by scaling. But the still pictures of the game show many things from another side: for 81 of the 172 there is no moment of the turning picture that looks the same. You want to try both ways before you decide. So the program gets a row in the settings for the trial, \"Encyclopedia: stop shows\", with both ways; at first it is B. When you have tried them, choose here; the row then goes away again.",
 			"pictures": [
 				{ "title": "Three technologies", "note": "Left while it turns, in the middle A after stop, right B after stop.", "images": [
 					{ "file": "q155-1.webp", "label": "Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side", "alt": "Nine pictures in three rows: turning, still picture, halted picture", "width": 1444, "height": 1152 }
