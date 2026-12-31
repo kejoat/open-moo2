@@ -15,6 +15,7 @@
 #include "openmoo2/app/empire_records.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
@@ -372,6 +373,7 @@ std::string sit_down_far(Session& session) {
     // older state of the game, in which his numbers mean something else.
     const bool new_here = !session.save || answer->first_time;
     const auto previous = session.save;
+    const bool another_state = session.net_game && session.net_game->another_state();
     const auto letters_there = copy->beside.names_language;
     session.names_unknown = !letters_there;
     session.door->set_letters(letters_there, names_language(session));
@@ -420,8 +422,8 @@ std::string sit_down_far(Session& session) {
             session.pending_reports.push_back(lost_planet_words(session, report));
         }
     }
-    // A load there, or a new game: the turn he sees now is not the one that follows his last one.
-    if (previous && answer->first_time && save::full_stardate(*session.save) <= save::full_stardate(*previous)) {
+    // The turn he sees now is not the one that follows his last one.
+    if (another_state) {
         const std::string date = stardate_text(session, save::full_stardate(*session.save));
         session.pending_reports.push_back(render::utf8_to_font_text(
             session.language == Language::german

@@ -53,6 +53,8 @@ public:
     [[nodiscard]] virtual std::string sign() const { return {}; }
     // What has to be shown now, whatever is open; asked in every round of the main loop.
     [[nodiscard]] virtual std::optional<ui::Transition> calls() { return std::nullopt; }
+    // Whether the other computer has loaded or begun another game since the person of this program sat down last.
+    [[nodiscard]] virtual bool another_state() const { return false; }
     // This program is no part of it any more.
     [[nodiscard]] virtual bool over() const = 0;
 };
@@ -141,8 +143,11 @@ public:
     [[nodiscard]] std::string sign() const override;
     // A window whose question nobody waits for any more closes. Without a connection for a minute, and at once when the
     // game was closed there or another try would end alike, a box says why and asks how to go on (no_connection_box).
-    // The same when the game is over there (game_over_box) and when his empire has fallen (fallen_box).
+    // The same when the game is over there (game_over_box) and when his empire has fallen (fallen_box). His map closes
+    // when it is not his turn there any more, and he sits down anew: another game was loaded there, or somebody was
+    // called to play for him while he had no connection.
     [[nodiscard]] std::optional<ui::Transition> calls() override;
+    [[nodiscard]] bool another_state() const override;
     // The answers to that box: a minute more, or the main menu. His seat stays his.
     void try_again();
     // The answer to the boxes about the end of the game or of his empire: the console, until another one runs there.
@@ -161,6 +166,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
+    void look_who_plays();
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
@@ -176,6 +182,9 @@ private:
     net::Millis again_at_ = 0;
     std::optional<TurnWord> old_{};  // what he had been told when he began to wait
     net::Millis old_until_ = 0, sit_at_ = 0;
+    bool plays_ = false;                     // he sits here, and the other computer has said that it is his turn
+    bool lost_ = false;                      // he still sits here, but there it is his turn no more
+    std::optional<std::uint32_t> sat_in_{};  // the game (TurnWord::game) in which he sat down last
     std::string name_ = "network game";      // of the game, for its screens
     std::optional<std::uint32_t> window_{};  // the open window that waits for him
     bool borrowed_ = false;                  // the session's game is only what a window shows

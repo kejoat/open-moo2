@@ -233,6 +233,9 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
         }
     }
     gone_.reset();
+    if (std::holds_alternative<Request::Sit>(request.what)) {
+        plays_ = lost_ = false;  // until the other computer names him anew
+    }
     return guest_->line()(request);
 }
 
@@ -264,6 +267,7 @@ void JoinedGame::frame() {
             session_.door =
                 std::make_shared<Door>([this](const Request& request) { return ask(request); }, *guest_->empire());
         }
+        look_who_plays();
         return;
     }
     gone_ = gone_.value_or(now);
@@ -271,6 +275,28 @@ void JoinedGame::frame() {
         again_at_ = now + kAgainEvery;
         guest_->start();
     }
+}
+
+// The other computer says whose turn it is. A word from before he sat down does not know of that yet, so his turn can
+// only be lost after a word that has named him.
+void JoinedGame::look_who_plays() {
+    const auto& turn = guest_->turn();
+    const auto& person = guest_->empire();
+    if (!turn || !person || !session_.seats || session_.seats->at_computer != std::uint16_t{*person}) {
+        plays_ = lost_ = false;
+        return;
+    }
+    const bool his = turn->playing == *person && (!plays_ || turn->game == sat_in_) &&
+                     std::ranges::find(turn->stand_in, *person) == turn->stand_in.end();
+    lost_ = plays_ && !his;
+    if (his) {
+        plays_ = true;
+        sat_in_ = turn->game;
+    }
+}
+
+bool JoinedGame::another_state() const {
+    return sat_in_ && guest_->turn() && guest_->turn()->game != *sat_in_;
 }
 
 // Until the next word comes he only knows the state from before he ended his turn: by that it is still his.
@@ -366,6 +392,12 @@ std::optional<ui::Transition> JoinedGame::calls() {
         return waits_for_next_game();
     }
     heard_fall_ = heard_fall_ && (fell || !guest_->here());
+    if (lost_ && guest_->here() && !ended && !fell) {
+        OPENMOO2_LOG_INFO("app", "empire {}: the map here is not that of his turn any more, he sits down anew",
+                          *guest_->empire());
+        lost_ = plays_ = false;
+        return waits_for_next_game();
+    }
     const NetQuestion* question = guest_->question();
     if (!window_ || (question != nullptr && question->number == *window_)) {
         return std::nullopt;

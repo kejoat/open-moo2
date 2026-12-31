@@ -1566,11 +1566,18 @@ TEST_CASE("network last person: he comes back before the click at the host (#248
 
 TEST_CASE("network last person: a turn that fails at once leaves no map of his at the host (#2489)",
           "[app][net][hotseat]") {
-    LastPerson g("openmoo2-net-last-at-once", 0);
+    // With a second person at the host, who is through, nothing else takes the map away.
+    const std::uint16_t falls = GENERATE(std::uint16_t{0}, kNobodyFalls);
+    CAPTURE(falls);
+    LastPerson g("openmoo2-net-last-at-once", falls);
+    if (falls == kNobodyFalls) {
+        g.host_plays();
+    }
     g.guest_goes();
     REQUIRE(g.p.game().host()->play_here(1));
     OwnData data(g.host(), g.p.t.data, "openmoo2-net-last-at-once-host");
     g.host_sits_down();
+    CHECK(g.host().viewer == 1);
     g.reads(g.p.host);
     REQUIRE(g.p.connector->listen().has_value());
     until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
@@ -1865,6 +1872,25 @@ bool has(const std::string& words, const char* part) {
     return words.find(part) != std::string::npos;
 }
 
+// Until the guest sits at the turn that runs at the host, not only at a map that is open from before. Reads the boxes
+// over it and returns their words.
+std::string sits_down_anew(LastPerson& g) {
+    Program& guest = g.p.of(1);
+    until(g.p, "his map of this turn", [&] {
+        return app::human_at_computer(g.host()) == std::uint16_t{1} && guest.shown() == "galaxy-map" &&
+               !guest.screens->fading();
+    });
+    std::string words;
+    for (int n = 1; n <= 300; ++n) {
+        g.p.round();
+        if (n % 60 == 0 && box_open(guest)) {
+            words += box_says(guest) + "\n";
+            click_at(*guest.screens, kSomewhere);
+        }
+    }
+    return words;
+}
+
 // A question with YES and NO, which only somebody who sits here can answer.
 class Question final : public ui::Screen {
 public:
@@ -1909,11 +1935,52 @@ TEST_CASE("network clicks: a box over the list stops nobody when whoever was pla
     CHECK(g.p.host.screens->names() == std::vector<std::string_view>{"next-player", "notice-box"});
     // He comes back before anybody has sat down for him, and nobody clicks at the host.
     REQUIRE(g.p.connector->listen().has_value());
-    g.guest_sits_down();
+    (void)sits_down_anew(g);
     CHECK(g.p.host.shown() == "hand-over");
     CHECK(has(app::console_notice(g.host()), "The first word."));
     g.guest_plays();
     g.next_turn("the turn");
+}
+
+TEST_CASE("network clicks: a guest's map closes by itself when it is not his turn there any more (#2493, S186)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-clicks-old-map", kNobodyFalls);
+    Program& guest = g.p.of(1);
+    enum class While : std::uint8_t { short_break, called, played };  // what happens at the host while he is gone
+    const auto what = GENERATE(While::short_break, While::called, While::played);
+    CAPTURE(static_cast<int>(what));
+    g.host_plays();
+    g.guest_sits_down();
+    g.reads(guest);
+    g.guest_goes();
+    if (what != While::short_break) {
+        REQUIRE(g.p.game().host()->play_here(1));
+    }
+    if (what == While::played) {
+        g.host_sits_down();
+        CHECK(g.host().viewer == 1);
+        g.presses_turn(g.p.host);
+        g.next_turn("the turn that somebody played for him");
+    }
+    CHECK(guest.shown() == "galaxy-map");  // he can look at it without a connection
+    REQUIRE(g.p.connector->listen().has_value());
+    if (what == While::short_break) {
+        for (int n = 0; n < 300; ++n) {
+            g.p.round();
+            CHECK(guest.shown() == "galaxy-map");
+        }
+        CHECK(g.p.joined(1).guest().here());
+    } else {
+        if (what == While::played) {
+            until(g.p, "the console", [&] { return guest.shown() == "hand-over"; });
+            g.host_plays();  // he comes first in the row
+        }
+        const std::string words = sits_down_anew(g);
+        CHECK_FALSE(has(words, "Another state"));  // nothing was loaded
+        CHECK(LastPerson::date(*guest.session) == LastPerson::date(g.host()));
+    }
+    g.guest_plays();  // TURN once
+    g.next_turn("his turn");
 }
 
 TEST_CASE("network clicks: over the map at the host, and over what is opened by hand, a box stays (#2489)",
@@ -2128,9 +2195,7 @@ TEST_CASE("network last person: a guest hears that another state of the game is 
         told = box != nullptr ? box->text() : told;
         if (!told.starts_with("Another state") && ++n % 60 == 0) {
             if (box_open(guest)) {
-                click_at(*guest.screens, kSomewhere);
-            } else if (on_map && guest.shown() == "galaxy-map" && LastPerson::date(*guest.session) != then) {
-                click_at(*guest.screens, kTurnButton);  // of the turn that is gone: he sits down again
+                click_at(*guest.screens, kSomewhere);  // the map of the turn that is gone closes by itself
             }
         }
         return told.starts_with("Another state");
