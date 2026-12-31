@@ -194,8 +194,6 @@ public:
     }
     void press_lost() override;
     Transition tick() override;
-    // While the panel moves it takes nothing: Classic keeps a key for the window that is open then (#2603).
-    [[nodiscard]] bool only_works() const override { return closing_ || state_.slide.has_value(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         if (state_.edit) {
             return KeyUse::own;

@@ -969,9 +969,10 @@ TEST_CASE("game menu: a volume bar follows the pointer only while it lies under 
     }
 }
 
-// The click counts first, then the key, for the window that is open then (docs/re/input-fields.md): not for the panel
-// that slides. The original was not looked at in this window.
-TEST_CASE("game menu: Classic's keys wait while the panel moves (#2603)", "[ui][game-menu][classic][clicks]") {
+// Whether the original keeps a key for the window behind was not looked at here (docs/re/input-fields.md, #2603): until
+// then none reaches the map, where T would end the turn.
+TEST_CASE("game menu: a pressed letter does nothing while the panel moves (#2603)",
+          "[ui][game-menu][classic][clicks]") {
     // The map: it writes down its keys.
     struct Map final : ui::Screen {
         explicit Map(std::string& to) : keys(&to) {}
@@ -995,14 +996,14 @@ TEST_CASE("game menu: Classic's keys wait while the panel moves (#2603)", "[ui][
         auto made = std::make_unique<ui::GameMenuScreen>(blank_art(false), ui::GameMenuState{}, actions(log));
         const ui::GameMenuScreen& menu = *made;
         stack.push(std::move(made));
-        // Pressed while it opens: Classic's menu gets it when it stands.
+        // Pressed while it opens.
         stack.tick();
         test::type_letters(stack, "l");
         for (int n = 0; n < 2 * ui::kGameMenuSlideSteps; ++n) {
             stack.tick();
         }
         REQUIRE(stack.size() == 2);
-        CHECK(menu.state().page == (classic ? ui::GameMenuPage::load : ui::GameMenuPage::main));
+        CHECK(menu.state().page == ui::GameMenuPage::main);
     }
     for (const bool classic : {true, false}) {
         CAPTURE(classic);
@@ -1018,15 +1019,15 @@ TEST_CASE("game menu: Classic's keys wait while the panel moves (#2603)", "[ui][
         const render::Point back{295 + 40, 332 + 10};  // RETURN
         test::mouse_part(stack, test::MouseType::mouse_down, back);
         if (classic) {
-            test::type_letters(stack, "p");
+            test::type_letters(stack, "t");
         }
         test::mouse_part(stack, test::MouseType::mouse_up, back);
         CHECK(stack.size() == 2);  // it slides away
-        test::type_letters(stack, "q");
+        test::type_letters(stack, "t");
         for (int n = 0; n < 2 * ui::kGameMenuSlideSteps; ++n) {
             stack.tick();
         }
         CHECK(stack.size() == 1);
-        CHECK(keys == (classic ? "pq" : ""));
+        CHECK(keys.empty());
     }
 }
