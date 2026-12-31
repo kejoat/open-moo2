@@ -69,7 +69,9 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
   by the popup, copied back), so its coordinates, clip rectangles and blending stay the original's. The stack
   subtracts the frame's position from the mouse position. Frames are centred, unless the popup belongs to a point of
   the map: then the frame is moved so that the box comes to lie beside the star (`map_frame_shift`,
-  `Screen::set_frame_shift`).
+  `Screen::set_frame_shift`). When the picture changes size in the Remake, the open star box or fleet panel asks the
+  map for the new position of the star or fleet. Both the frame and the corner inside it move as on a fresh opening.
+  A frame still growing continues at the same step from the new position.
 - **Backdrop**: the star field of the map, darkened, with a shadow towards the screen. It is converted to RGB with its own
   palette, so it never takes colours from the screen's 256. It fades together with the screen. Around videos, and
   without game data, the surround stays black. `ui::Backdrop` makes the picture, `app::WideStage` puts everything

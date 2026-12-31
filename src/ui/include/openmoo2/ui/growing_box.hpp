@@ -5,7 +5,10 @@
 // growing boxes, docs/re/game-menu.md "Growing boxes"): ten steps of a crackling frame, the frame at the box's place,
 // then the box itself.
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -30,6 +33,36 @@ struct GrowingFrame {
 // crackle from it and puts it back afterwards, so the game itself does not change.
 void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, int step, std::uint32_t seed);
 
+// The frame shift and the two points in that frame. A fleet grows from its icon, a star from the anchor itself.
+struct MapBoxPlace {
+    render::Point shift{};
+    render::Point anchor{};
+    render::Point from{};
+};
+
+// A star or fleet box on the Remake map asks for its place again after a resize.
+class MapBoxScreen : public Screen {
+public:
+    using Locate = std::function<std::optional<MapBoxPlace>()>;
+    // The opening already used this map size. Only a later change should move the box.
+    void follow_map(const Screen& map, Locate locate) {
+        set_canvas(map.whole_picture(), map.box_scale(), false);
+        locate_ = std::move(locate);
+    }
+
+private:
+    friend class GrowingBoxScreen;
+    void picture_changed() override;
+    // Move the box inside its frame and return its new bounds.
+    virtual render::Rect reanchor(render::Point anchor) = 0;
+    Locate locate_{};
+    struct Growth {
+        render::Point shift, from;
+        render::Rect box;
+    };
+    std::optional<Growth> growth_{};
+};
+
 // Plays the growing frame, then becomes the opened box.
 class GrowingBoxScreen final : public Screen {
 public:
@@ -48,6 +81,7 @@ public:
     [[nodiscard]] std::unique_ptr<Screen> take_box() noexcept { return std::move(opened_); }
 
 private:
+    void picture_changed() override;
     render::Point from_;
     render::Rect box_;
     std::uint32_t seed_;

@@ -1993,6 +1993,7 @@ int place_invader(Ctx& c, int size, int leader, int star);
 ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, ColonyLoss*& loss) {
     TurnState& ts = c.ts;
     ColonyAttackEnv e;
+    e.stardate = ts.stardate;
     e.colony_calculation = [&ai](int colony) { ai.colony_calculation(colony); };
     e.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
     e.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };

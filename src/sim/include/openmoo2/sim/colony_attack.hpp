@@ -72,6 +72,7 @@ inline constexpr std::array<int, 5> kColonyPictureWidth{56, 80, 108, 134, 150};
 
 // What the loss of a colony needs from the caller: recalculation and travel times.
 struct ColonyAttackEnv {
+    std::int64_t stardate = 35000;  // campaign treaty locks, in tenths
     // ---- other areas ----
     std::function<void(int colony)> colony_calculation = [](int) {};  // 0xE2A70
     std::function<void(int ship)> remove_ship = [](int) {};           // 0xA163A

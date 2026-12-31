@@ -348,6 +348,9 @@ start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](dip
 `fix.ai.plan_owner` drops the plan before steps 2 and 3 if the recorded empire no longer owns
 the colony. Ships already on their way keep their orders. The switch is on in new games of the Remake (S203) and off in Classic.
 
+In a Remake campaign a treaty lock with the recorded owner makes the plan wait before step 2 (#2591), unless
+`fix.ai.plan_owner` has dropped it before. An ordinary truce still lets the fleet leave as in the original.
+
 **Transports** (0xDA99C), the empire's ships last first:
 - warships (kind 0) with mission 1 (attack) or 6 (invasion) fill two per-star arrays: 1 for a fleet in orbit, else the
   smallest turns left + 1 of a fleet on its way there; a fleet in orbit also records its star as the star to follow

@@ -1659,17 +1659,18 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
 void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map);
 }  // namespace
 
-// Where the 640x480 frame of a popup about the map point `at` goes on a larger canvas, and the point inside it.
-struct MapPopupPlace {
-    render::Point shift{};
-    render::Point anchor{};
-};
-// A popup near an edge of a larger canvas is shifted to stay on it.
-static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
+// Where the 640x480 frame goes, and where the box and its growing frame start inside it.
+static ui::MapBoxPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at,
+                                       std::optional<render::Point> icon = std::nullopt) noexcept {
     const ui::BoxScale& boxes = map.box_scale();  // a box may have larger dots than the map (#454)
     at = boxes.to_box(at);
     const render::Point shift = ui::map_frame_shift(boxes.picture, at);
-    return {shift, {at.x - ui::frame_left(boxes.picture.w, shift.x), at.y - ui::frame_top(boxes.picture.h, shift.y)}};
+    const auto inside = [&](render::Point p) {
+        return render::Point{p.x - ui::frame_left(boxes.picture.w, shift.x),
+                             p.y - ui::frame_top(boxes.picture.h, shift.y)};
+    };
+    const render::Point from = icon ? boxes.to_box(render::Point{icon->x + 3, icon->y + 3}) : at;
+    return {shift, inside(at), inside(from)};
 }
 
 // CODEX: the first page of the encyclopedia over the screen it is pressed on.
@@ -1748,7 +1749,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         if (auto colony = open_colony_at_once(session, star)) {
             return std::move(*colony);
         }
-        const MapPopupPlace place = map_popup_place(*galaxy, at);
+        const ui::MapBoxPlace place = map_popup_place(*galaxy, at);
         ui::Transition t = star_popup(session, star, ui::popup_origin(place.anchor), {});
         if (t.next) {
             t.next->set_frame_shift(place.shift.x, place.shift.y);
@@ -1757,6 +1758,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             if (session.program_is_classic()) {
                 box->open_like_original(session.star_box_corner, galaxy->pointer());
                 galaxy->leave_colours([box](formats::Vga6Palette& p) { ui::popup_planet_colours(box->art(), p); });
+            } else {
+                box->follow_map(*galaxy, [galaxy, star]() -> std::optional<ui::MapBoxPlace> {
+                    if (star >= galaxy->view().stars.size()) {
+                        return std::nullopt;
+                    }
+                    const auto& s = galaxy->view().stars[star];
+                    return map_popup_place(*galaxy, galaxy->viewport().to_screen(s.x, s.y));
+                });
             }
             box->set_map_hooks(
                 {.pass =
@@ -1779,7 +1788,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                  .movable = session.program_is_classic()});
         }
         const render::Point box = ui::popup_origin(place.anchor);
-        return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
+        return grow_open(session, place.from, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
                          place.shift);
     });
     // A click on a fleet icon opens the fleet panel.
@@ -1792,12 +1801,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             return panel;
         }
         const render::Rect box = opened->layout().box;
-        const render::Point shift = map_popup_place(galaxy, anchor).shift;
-        const ui::BoxScale& boxes = galaxy.box_scale();
-        const render::Point middle = boxes.to_box(render::Point{at->x + 3, at->y + 3});
-        const render::Point from{middle.x - ui::frame_left(boxes.picture.w, shift.x),
-                                 middle.y - ui::frame_top(boxes.picture.h, shift.y)};
-        return grow_open(session, from, box, std::move(panel), shift);
+        const ui::MapBoxPlace place = map_popup_place(galaxy, anchor, at);
+        return grow_open(session, place.from, box, std::move(panel), place.shift);
     });
     if (session.game_menu) {
         map->set_game_handler([&session] { return session.game_menu(); }, session.program_is_remake());
@@ -2544,11 +2549,11 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         map.set_selected_fleet(std::nullopt);
         map.light_star(std::nullopt);
     };
-    hooks.settle = [&session, &map, name, anchor](const ui::FleetPanel& panel, bool outpost) {
-        return settle_from_panel(session, name, map, anchor, panel.place(), outpost, panel.slots());
+    hooks.settle = [&session, &map, name](const ui::FleetPanel& panel, bool outpost) {
+        return settle_from_panel(session, name, map, panel.map_anchor(), panel.place(), outpost, panel.slots());
     };
-    hooks.war = [&session, &map, name, anchor, shown](ui::FleetPanel& panel, ui::PanelButton button) {
-        return press_war_button(session, name, map, anchor, panel, button, shown);
+    hooks.war = [&session, &map, name, shown](ui::FleetPanel& panel, ui::PanelButton button) {
+        return press_war_button(session, name, map, panel.map_anchor(), panel, button, shown);
     };
     hooks.message = [&session](std::string text) { return warning_box(session, std::move(text)); };
     add_panel_extras(session, hooks);
@@ -2582,7 +2587,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         shown->show(now, next);
         return panel_view_of_ship(session, name, next);
     };
-    const MapPopupPlace place = map_popup_place(map, anchor);
+    const ui::MapBoxPlace place = map_popup_place(map, anchor);
     if (session.program_is_classic() && (*art)->ship_palette) {
         map.leave_colours([&part = *(*art)->ship_palette](formats::Vga6Palette& palette) {
             for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette.size(); ++i) {
@@ -2592,6 +2597,14 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
     panel->set_frame_shift(place.shift.x, place.shift.y);
+    if (session.program_is_remake()) {
+        panel->follow_map(map, [&map, shown]() -> std::optional<ui::MapBoxPlace> {
+            if (shown->icon >= map.view().fleets.size()) {
+                return std::nullopt;
+            }
+            return map_popup_place(map, map.panel_anchor(shown->icon), map.icon_position(shown->icon));
+        });
+    }
     if (!session.options.auto_select_ships) {
         panel->clear_marks();
     }

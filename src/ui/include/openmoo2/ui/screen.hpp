@@ -535,6 +535,7 @@ public:
     // The same with the scale of the boxes over that picture; `chosen`: its size is the player's, and a full screen
     // that shows more by it fills it, however large.
     void set_canvas(render::Size picture, const BoxScale& boxes, bool chosen) {
+        const bool resized = whole_ != picture || boxes_ != boxes;
         whole_ = picture;
         boxes_ = boxes;
         chosen_ = chosen;
@@ -550,6 +551,9 @@ public:
         if (own != canvas_) {
             canvas_ = own;
             canvas_changed();
+        }
+        if (resized) {
+            picture_changed();
         }
     }
     // The picture this screen is part of, in its own dots, also for a box with larger ones.
@@ -614,6 +618,8 @@ public:
 
 protected:
     virtual void canvas_changed() {}
+    // The map below a box can change size even when the box's own canvas stays the same.
+    virtual void picture_changed() {}
     // The other kind of pointer is shown from now on: another point of it may count.
     virtual void pointer_changed() {}
     [[nodiscard]] bool system_pointer() const noexcept { return system_pointer_; }

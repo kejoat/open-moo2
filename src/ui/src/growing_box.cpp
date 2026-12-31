@@ -122,6 +122,26 @@ void draw_growing_frame(Surface& surface, render::Point from, render::Rect box, 
     }
 }
 
+void MapBoxScreen::picture_changed() {
+    if (locate_) {
+        if (const auto place = locate_()) {
+            set_frame_shift(place->shift.x, place->shift.y);
+            growth_ = Growth{place->shift, place->from, reanchor(place->anchor)};
+        }
+    }
+}
+
+void GrowingBoxScreen::picture_changed() {
+    if (auto* popup = dynamic_cast<MapBoxScreen*>(opened_.get()); popup && popup->locate_) {
+        share_canvas(*popup);
+        if (const auto& growth = popup->growth_) {
+            set_frame_shift(growth->shift.x, growth->shift.y);
+            from_ = growth->from;
+            box_ = growth->box;
+        }
+    }
+}
+
 // One step per tick, then the box itself.
 Transition GrowingBoxScreen::tick() {
     if (step_ < kGrowingSteps) {

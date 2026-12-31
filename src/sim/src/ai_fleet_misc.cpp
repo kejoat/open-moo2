@@ -448,6 +448,9 @@ void AiFleets::invasion_plan() {
         pl.w16(p_, 0x7C7, 0xFFFF);
         return;
     }
+    if (treaty_locked(pl, p_, owner, env_.stardate)) {
+        return;  // Keep the plan until the campaign allows war.
+    }
     if (still_owned) {
         const int staging = econ::star_byte(pl.u8(p_, 0x59E));
         if (fleet_slot(p_, staging) != -1) {

@@ -11,6 +11,7 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -182,6 +183,10 @@ MindControlRefusal ColonyAttack::mind_control_refusal(int attacker, int colony) 
 // 0xE4A09: the defender may give up the star (not its home star, no surrender mark yet, the star in the attacker's
 // supply range, and the defender has colonies at another star).
 bool ColonyAttack::may_surrender(int star, int defender, int attacker) {
+    // The defender gives up the star in exchange for peace.
+    if (treaty_locked(s_.players, defender, attacker, env_.stardate)) {
+        return false;
+    }
     const int home = s_.players.i16(defender, kPyHome);
     if (home != -1 && s_.planets.u8(home, kPlStar) == star) {
         return false;

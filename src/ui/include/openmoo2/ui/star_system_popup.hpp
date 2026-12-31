@@ -27,6 +27,7 @@
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/box_drag.hpp"
+#include "openmoo2/ui/growing_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/running_frames.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -262,7 +263,7 @@ void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) n
                                                       std::string_view text, std::int32_t max_width);
 
 // The box over the galaxy map: hover, CLOSE, clicks on own colonies and fleet icons.
-class StarSystemPopup final : public Screen {
+class StarSystemPopup final : public MapBoxScreen {
 public:
     // `open_colony` is called with the colony index of an own colony or outpost that was clicked; it returns the
     // transition (the app pushes the colony screen or the notice of an outpost, or stays when it could not be built).
@@ -294,7 +295,7 @@ public:
     // A strip outside the box with something of the Remake (the player's note of the star, #304). Unset = none.
     struct Footer {
         render::Rect rect{};  // in the box's own frame
-        std::function<void(Surface&)> draw{};
+        std::function<void(Surface&, render::Rect)> draw{};
         std::function<Transition()> open{};  // a left click on it, or its key
     };
     void set_footer(Footer footer) { footer_ = std::move(footer); }
@@ -343,6 +344,7 @@ public:
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
+    render::Rect reanchor(render::Point anchor) override;
     [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
     // The part of the box inside the map window: pushed down it looks out with its title only.
     [[nodiscard]] render::Rect shown() const noexcept {

@@ -3,7 +3,8 @@
 // Data-gated: small things of the running original that Classic did not do yet, played on the program's own screens in
 // both modes: the name of a star after an outpost was founded with the animations off (#1640), the notice of an own
 // outpost in the star box (#1648), the edges of POOL and DISMISS (#1649), the order in which transports land (#1652).
-// Runs when MOO2_LBX_DIR names the data folder and MOO2_SAVE_DIR the folder of the recorded saves.
+// Also compares open map boxes with fresh ones after a resize. Runs when MOO2_LBX_DIR names the data folder and
+// MOO2_SAVE_DIR the folder of the recorded saves.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -22,6 +23,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/growing_box.hpp"
 #include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
@@ -194,6 +196,81 @@ void found_by_button(Game& g) {
 }
 
 }  // namespace
+
+TEST_CASE("map boxes: after a resize the box and growing frame match a fresh opening in the Remake",
+          "[app][wide][classic][data]") {
+    const fs::path folder = unique_root("openmoo2-map-box-resize");
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const bool fleet : {false, true}) {
+            const bool classic = mode == save::SidecarMode::classic;
+            CAPTURE(classic, fleet);
+            auto g = recorded(mode, folder);
+            const auto star = static_cast<std::size_t>(settler(*g, false).star);
+            g->run(60);
+            REQUIRE(g->shown() == "galaxy-map");
+            auto& map = dynamic_cast<ui::GalaxyMapScreen&>(*g->stack.top());
+            const auto icon = sim::fleet_at_star(map.view(), star, static_cast<std::uint8_t>(g->session.viewer));
+            REQUIRE(icon);
+            g->session.options.auto_select_colony = false;
+            g->session.options.expanding_help = true;
+            const auto open = [&] { return fleet ? map.open_fleet(*icon) : map.open_star(star); };
+            const auto corner = [fleet](const ui::Screen& screen) {
+                return fleet ? dynamic_cast<const ui::FleetPanel&>(screen).place()
+                             : dynamic_cast<const ui::StarSystemPopup&>(screen).origin();
+            };
+            const auto width = *g->session.panel_width;
+            auto first = open();
+            REQUIRE(first.next);
+            REQUIRE(first.next->name() == "growing-box");
+            g->stack.push(std::move(first.next));
+            for (int step = 0; step < 4; ++step) {
+                g->stack.tick();
+            }
+            const render::Size large{1080, 720};
+            if (!classic) {
+                g->stack.set_canvas(large);
+            } else {
+                *g->session.panel_width = width;  // Classic places the panel by its predecessor's width.
+            }
+            auto fresh = open();
+            REQUIRE(fresh.next);
+            REQUIRE(fresh.next->name() == "growing-box");
+            fresh.next->set_canvas(map.whole_picture());
+            for (int step = 0; step < 4; ++step) {
+                (void)fresh.next->tick();
+            }
+            ui::Surface actual, expected;
+            g->stack.top()->draw(actual);
+            fresh.next->draw(expected);
+            CHECK(std::ranges::equal(actual.pixels().pixels(), expected.pixels().pixels()));
+            CHECK(g->stack.top()->frame_x() == fresh.next->frame_x());
+            CHECK(g->stack.top()->frame_y() == fresh.next->frame_y());
+            for (int step = 4; step <= ui::kGrowingSteps; ++step) {
+                g->stack.tick();
+            }
+            REQUIRE(g->shown() == (fleet ? "fleet-panel" : "star-system-popup"));
+            const auto original = corner(*g->stack.top());
+            g->session.options.expanding_help = false;
+            for (const auto size : {ui::kScreenSize, large, render::Size{840, 480}, ui::kScreenSize}) {
+                CAPTURE(size.w, size.h);
+                g->stack.set_canvas(size);
+                const auto& box = *g->stack.top();
+                if (classic) {
+                    CHECK(box.frame_shift() == 0);
+                    CHECK(corner(box) == original);
+                } else {
+                    auto again = open();
+                    REQUIRE(again.next);
+                    again.next->set_canvas(map.whole_picture());
+                    CHECK(box.frame_x() == again.next->frame_x());
+                    CHECK(box.frame_y() == again.next->frame_y());
+                    CHECK(corner(box) == corner(*again.next));
+                }
+            }
+        }
+    }
+    fs::remove_all(folder);
+}
 
 TEST_CASE("classic details: a star's name is asked for after an outpost when the animations are off (#1640)",
           "[app][classic][data]") {
