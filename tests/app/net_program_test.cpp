@@ -1990,6 +1990,63 @@ TEST_CASE("network program: only battles involving a remote seat skip tactical c
     CHECK(session->save->header.raw[save::kTacticalOffOffset] == 0);
 }
 
+// Saved in the middle of a battle on the screen of one computer, and opened again with that person elsewhere.
+TEST_CASE("network program: a battle open in a save never comes to the host's screen for a guest (#2781)",
+          "[app][net]") {
+    const bool elsewhere = GENERATE(false, true);
+    CAPTURE(elsewhere);
+    const fs::path data = data_with_boxes("openmoo2-net-open-battle");
+    auto first = program(data, game_of(2));
+    const int star = meeting(*first, false);
+    const auto before = first->save;
+    app::TurnRecord record;
+    record.options = app::turn_switches(*first);
+    bool fought = false;
+    sim::TurnHooks hooks;
+    hooks.battle_target = [&](sim::TurnState&, sim::EconomyState&, int at, int human) {
+        const auto answer = at == star && human == 0 ? app::BattleAnswer{3, -1} : app::kNoBattleAnswer;
+        if (!fought) {
+            record.steps.push_back({.question = static_cast<int>(app::BattleQuestion::Kind::target), .answer = answer});
+        }
+        return answer;
+    };
+    hooks.tactical_battle = [&](sim::TurnState&, sim::EconomyState&, const sim::BattleFight&) {
+        if (!std::exchange(fought, true)) {
+            record.steps.push_back(
+                {.kind = app::TurnStep::Kind::battle, .moves = std::make_shared<sim::TacticalMoves>()});
+        }
+        return 1;
+    };
+    REQUIRE(app::end_turn(*first, hooks).empty());
+    REQUIRE(fought);
+
+    auto saved = app::parse_turn_record(app::format_turn_record(record));
+    REQUIRE(saved.has_value());
+    auto session = program(data, *before);
+    battle_words(*session, false);
+    session->turn = std::make_shared<app::TurnRecord>(std::move(*saved));
+    if (elsewhere) {
+        app::send_elsewhere(*session, 0);
+    }
+    Program screen;
+    screen.session = session.get();
+    screen.screens->push(app::turn_screen(*session, "battle"));
+    std::set<std::string> seen;
+    for (int n = 0; n < 3000 && session->turn; ++n) {
+        screen.round();
+        seen.insert(screen.shown());
+        if (seen.contains("tactical") || seen.contains("hand-over")) {
+            break;  // the battle, or the call to the one who fights it
+        }
+    }
+    CHECK((seen.contains("tactical") || seen.contains("hand-over")) == !elsewhere);
+    if (elsewhere) {
+        CHECK_FALSE(session->turn);  // the turn is over
+        REQUIRE(session->seats);
+        CHECK(reports_at(session->seats->views[0].log, star, "Battle at ") == 1);
+    }
+}
+
 TEST_CASE("network program: a guest's computed battle survives a cut and the next sit (#2781, #2782)", "[app][net]") {
     enum class Cut { none, before, on_way, after, reload, stand_in, overflow };
     const Cut cut =
