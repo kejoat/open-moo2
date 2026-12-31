@@ -346,6 +346,7 @@ std::string sit_down_far(Session& session) {
     if (!session.door) {
         return "this computer decides itself: there is no other one to ask";
     }
+    const bool unheard = session.net_game && session.door->lost();  // something he did got no answer
     auto answer = session.door->sit();
     if (!answer) {
         return answer.error();
@@ -429,6 +430,13 @@ std::string sit_down_far(Session& session) {
             session.language == Language::german
                 ? std::format("Am anderen Computer wurde ein anderer Spielstand geöffnet: Sternzeit {}.", date)
                 : std::format("Another state of the game was opened at the other computer: stardate {}.", date)));
+    } else if (unheard) {
+        session.pending_reports.push_back(render::utf8_to_font_text(
+            session.language == Language::german
+                ? "Die Verbindung war unterbrochen. Was du in dieser Zeit getan hast, zählt vielleicht nicht: So steht "
+                  "das Spiel am anderen Computer."
+                : "The connection was broken. What you did meanwhile may not count: this is how the game stands at the "
+                  "other computer."));
     }
     session.pending_summary =
         news.reports_open && !save::messages_shown(*session.save, person) && summary_opens(session, *session.save);

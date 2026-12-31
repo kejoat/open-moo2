@@ -151,6 +151,7 @@ void seat_fields(Wire& w, Ref<Wire, SeatWord> seat) {
     w.block(seat.secret, "secret");
     w.list(seat.played, kMostPlayed, "turns played for him",
            [](Wire& in, Ref<Wire, std::uint32_t> date) { in.whole(date, "date"); });
+    w.whole(seat.missed, "question without his answer");
 }
 
 template <class Wire>

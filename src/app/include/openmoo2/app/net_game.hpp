@@ -93,8 +93,8 @@ public:
     void game_changed() override;
     // Also after a load, which has forgotten who sits elsewhere.
     void begins_waiting() override;
-    // When everybody is through, the turn: the last one may have been somebody elsewhere. And another choice when a
-    // seat is played here now, or not any more.
+    // When everybody is through, the turn: the last one may have been somebody elsewhere. And another choice when
+    // somebody here is next now, or not any more.
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
     // By the row, and never while somebody plays.
     [[nodiscard]] bool may_sit(sim::PlayerId empire) const override;
@@ -110,7 +110,9 @@ private:
     NetPatience patience_;
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
-    std::set<std::uint16_t> shown_{};  // who sat elsewhere when the screen that waits was made
+    [[nodiscard]] std::optional<sim::PlayerId> next_here() const;
+    std::set<std::uint16_t> shown_{};            // who sat elsewhere when the screen that waits was made ...
+    std::optional<sim::PlayerId> shown_next_{};  // ... and who could sit down here
     net::Millis turn_again_ = 0;
 };
 
@@ -145,7 +147,8 @@ public:
     // game was closed there or another try would end alike, a box says why and asks how to go on (no_connection_box).
     // The same when the game is over there (game_over_box) and when his empire has fallen (fallen_box). His map closes
     // when it is not his turn there any more, and he sits down anew: another game was loaded there, or somebody was
-    // called to play for him while he had no connection.
+    // called to play for him while he had no connection. The same after an order that got no answer. When another game
+    // is open there, everything closes that belongs to the one before.
     [[nodiscard]] std::optional<ui::Transition> calls() override;
     [[nodiscard]] bool another_state() const override;
     // The answers to that box: a minute more, or the main menu. His seat stays his.
@@ -167,6 +170,7 @@ public:
 private:
     [[nodiscard]] std::optional<Answer> ask(const Request& request);
     void look_who_plays();
+    void tell_missed();
     Session& session_;
     std::shared_ptr<net::Connector> connector_;
     NetClock clock_;
@@ -182,12 +186,14 @@ private:
     net::Millis again_at_ = 0;
     std::optional<TurnWord> old_{};  // what he had been told when he began to wait
     net::Millis old_until_ = 0, sit_at_ = 0;
-    bool plays_ = false;                     // he sits here, and the other computer has said that it is his turn
-    bool lost_ = false;                      // he still sits here, but there it is his turn no more
-    std::optional<std::uint32_t> sat_in_{};  // the game (TurnWord::game) in which he sat down last
-    std::string name_ = "network game";      // of the game, for its screens
-    std::optional<std::uint32_t> window_{};  // the open window that waits for him
-    bool borrowed_ = false;                  // the session's game is only what a window shows
+    bool plays_ = false;                         // he sits here, and the other computer has said that it is his turn
+    bool lost_ = false;                          // he still sits here, but there it is his turn no more
+    std::optional<std::uint32_t> sat_in_{};      // the game (TurnWord::game) in which he sat down last
+    std::optional<std::uint32_t> copy_of_{};     // the one whose copy the session holds: its names count for no other
+    std::optional<std::uint32_t> game_there_{};  // the one that was open there at the last look
+    std::string name_ = "network game";          // of the game, for its screens
+    std::optional<std::uint32_t> window_{};      // the open window that waits for him
+    bool borrowed_ = false;                      // the session's game is only what a window shows
     std::shared_ptr<Attacks> confirmed_ = std::make_shared<Attacks>();
     std::pair<std::uint32_t, std::uint32_t> confirmed_in_{};  // the game and the turn they belong to
 };

@@ -21,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/door.hpp"
@@ -83,6 +84,8 @@ public:
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
     // often. Nothing of the game is touched while a turn runs.
     void pump(net::Millis now);
+    // Where the game stands now, for whoever asks told() before the next pump().
+    void look_anew();
 
     // A turn with windows. Requests wait until it is over.
     void turn_comes() override;
@@ -126,12 +129,12 @@ private:
     void arrived(std::unique_ptr<net::Connection> line, net::Millis now);
     struct Seat {
         SeatSecret secret{};
-        // The guest has said something since he got the secret. Before that nobody knows whether it has reached him,
-        // and once his line is gone the seat is free again.
+        // His secret has reached him. Before that his seat is free again once his line is gone.
         bool taken = false;
         net::Ended ended = net::Ended::no;    // why his last line ended
         bool stand_in = false;                // play_here()
         std::vector<std::uint32_t> played{};  // the turns in which somebody played for him, until he has heard of them
+        std::uint32_t missed = 0;             // the last question that the turn did not wait for any longer
     };
     void look_after(Line& line, net::Millis now);
     void give_to_line(sim::PlayerId empire);
@@ -142,6 +145,7 @@ private:
     // The windows and the question that wait for the guest of this line, one after the other.
     void send_waiting(Line& line, net::Millis now);
     void tell_stand(net::Millis now);
+    void tell(Line& line, net::Millis now);
     void show(sim::PlayerId empire, TurnQuestion question);
     void begin(sim::PlayerId empire, std::optional<TurnQuestion> question, bool council);
     [[nodiscard]] std::optional<std::pair<int, int>> look();
@@ -237,6 +241,8 @@ public:
     // The turns (stardate x 10) in which somebody at the host played for him while he was gone, until he has read them.
     [[nodiscard]] const std::vector<std::uint32_t>& played() const noexcept { return played_; }
     void forget_played() noexcept { played_.clear(); }
+    // Whether an answer of his came too late, because he gave it without a line. True once.
+    [[nodiscard]] bool take_missed() noexcept { return std::exchange(missed_, false); }
 
 private:
     [[nodiscard]] std::optional<Answer> ask_host(const Request& request);
@@ -270,6 +276,7 @@ private:
     int room_ = kMostQuestions;          // questions that may come now
     net::Millis room_since_ = 0;
     std::optional<NetReply> replied_{};  // to the last question
+    bool missed_ = false;                // take_missed()
     Sha256Digest mark_{};                // of the last question
     std::optional<sim::PlayerId> empire_{};
     std::optional<Hello> host_{};

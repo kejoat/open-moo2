@@ -58,7 +58,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build, both with the signs of the list (section 4). This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, and the turns in which somebody played for him (at most 200) | 1 KiB |
+| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, the turns in which somebody played for him (at most 200), and the number of the last question that a turn did not wait for any longer | 1 KiB |
 | request (4) | guest | number, which one, its fields; an order as text | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
@@ -116,7 +116,7 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 
 1. Both say hello. Another form, version or build: goodbye with the reason, after the own hello has arrived.
 2. Both send their lists and compare.
-3. The guest asks for a seat. A new one gets the first free seat and a secret. Whoever brings the secret gets his seat back, and an older line of his ends.
+3. The guest asks for a seat. A new one gets the first free seat and a secret; the seat is his as soon as that word has arrived (`Channel::all_arrived`), before he has asked for anything. Whoever brings the secret gets his seat back, and an older line of his ends.
 4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s, for his first word 3 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.
@@ -131,7 +131,7 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 **Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs; the last person of a game at once as long as nobody has sat down for him yet, else when the turn begins to run that somebody has played for him. `take_back` is something else: it ends the seat. After `close()` the host goes on looking who has come, and sends everybody away with a goodbye.
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
-**Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
+**Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. Whoever still has some of them on their way hears behind them that the turn is over, so his next map never opens before them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
 
 **A request and a question** never wait for each other: a guest ends the wait for his request as soon as he is asked, and while a turn runs the time of a request stands still.
 

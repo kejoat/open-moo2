@@ -194,7 +194,13 @@ TEST_CASE("network game: a broken message ends one line and nothing else (#1971)
     t.sit(1);
     const auto game = t.host->save;
     using Kind = app::NetKind;
+    // A seat is his who has got it, also when he has said nothing yet (#2717): each of them gets a free one.
+    const auto free_seat = [&] {
+        net.host->take_back(2);
+        net.host->give_away(2);
+    };
     const auto ended = [&](bool sits, Kind kind, Bytes bytes) {
+        free_seat();
         Rogue rogue(net, sits);
         INFO("kind " << static_cast<int>(kind) << ", " << bytes.size() << " bytes, sits " << sits);
         CHECK(rogue.channel->ended() == Ended::no);
@@ -221,6 +227,7 @@ TEST_CASE("network game: a broken message ends one line and nothing else (#1971)
     CHECK(ended(true, Kind::seat, app::write_seat({}).value()) == Ended::unexpected);
     CHECK(ended(true, Kind::reply, Bytes(3)) == Ended::broken_message);
     // The answer to a question that nobody knows is no fault: the turn has gone on, or the host was started anew.
+    free_seat();
     Rogue late(net, true);
     (void)late.say(Kind::reply, app::write_reply({.number = 5}).value(), 400);
     CHECK(late.channel->ended() == Ended::no);
