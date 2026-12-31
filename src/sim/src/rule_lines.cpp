@@ -25,6 +25,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Computergegner packen nicht mehr Jäger in ein Schiff, als hineinpassen."},
     {"fix.ai.heavy_mount", "Computer players build heavy beam weapons only as you can build them, too.",
      "Computergegner bauen schwere Strahlenwaffen nur so, wie du sie auch bauen kannst."},
+    {"fix.ai.plan_owner", "A computer player drops its secret attack plan if you lose the planet it chose.",
+     "Verlierst du den Zielplaneten, gibt der Computergegner seinen geheimen Angriffsplan auf."},
     {"fix.ai.revenge_plan", "A computer player you have angered does not forget its planned attack a turn later.",
      "Ein verärgerter Computergegner vergisst seinen geplanten Angriff nicht mehr."},
     {"fix.ai.secret_attacks", "Every secret plan of a computer player can send a fleet, not only its first one.",

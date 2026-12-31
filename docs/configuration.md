@@ -375,6 +375,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.ai.design_rival: Computer players arm against empires they know
 ##    fix.ai.fighter_space: Fighters take the space they need
 ##    fix.ai.heavy_mount: Heavy mounts only where they are allowed
+##  - fix.ai.plan_owner: No war over a planet you lost
 ##  - fix.ai.revenge_plan: A plan of revenge is not forgotten
 ##    fix.ai.secret_attacks: Secret attacks also after the first
 ##    fix.ai.settlers_when_behind: Small computer empires go on settling

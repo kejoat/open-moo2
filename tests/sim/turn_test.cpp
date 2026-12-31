@@ -683,9 +683,12 @@ TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also 
     struct Try {
         int noted;   // the human of the plan
         int holder;  // who has the planet now
+        bool fix_owner = false;
     };
-    for (const auto& [noted, holder] : {Try{0, 0}, Try{2, 2}, Try{3, 3}, Try{-1, 2}, Try{2, 0}}) {
-        CAPTURE(noted, holder);
+    for (const auto& [noted, holder, fix_owner] :
+         {Try{0, 0}, Try{2, 2}, Try{3, 3}, Try{-1, 2}, Try{2, 0}, Try{2, 2, true}, Try{2, 0, true}}) {
+        CAPTURE(noted, holder, fix_owner);
+        rules.ai.fix_plan_owner = fix_owner;
         TurnState t = empty_state();
         t.num_players = 4;
         t.num_stars = t.num_planets = t.num_colonies = 2;
@@ -739,12 +742,15 @@ TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also 
         }
         REQUIRE(run_turn(t, rules, hooks).ok);
         const bool goes = noted == holder;  // a planet that has changed hands is left alone
+        const bool dropped = fix_owner && !goes;
+        CHECK(t.players.i16(1, 0x7C7) == (dropped ? -1 : 1));
         CHECK((t.ships.u8(0, 0x7F) == 6) == goes);
         CHECK((t.ships.u16(0, 0x65) != 0) == goes);
         for (const int human : {0, 2, 3}) {
             CAPTURE(human);
-            CHECK((t.players.u8(1, dip::kTreaty + human) >= 4) == (human == noted));
-            CHECK((t.players.u8(human, dip::kTreaty + 1) >= 4) == (human == noted));
+            const bool war = human == noted && !dropped;
+            CHECK((t.players.u8(1, dip::kTreaty + human) >= 4) == war);
+            CHECK((t.players.u8(human, dip::kTreaty + 1) >= 4) == war);
         }
     }
 }

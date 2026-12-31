@@ -126,6 +126,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     rules.fix_exchange_demanded_tech = on("fix.diplomacy.exchange_demanded_tech");
     rules.fix_secret_attacks = on("fix.ai.secret_attacks");
     rules.fix_revenge_plan = on("fix.ai.revenge_plan");
+    rules.fix_plan_owner = on("fix.ai.plan_owner");
     rules.fix_joint_war_price = on("fix.diplomacy.joint_war_price");
     rules.fix_treaty_end_penalty = on("fix.diplomacy.treaty_end_penalty");
 }
@@ -135,6 +136,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.research, enabled);
     apply_rule_fixes(rules.design, enabled);
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
+    rules.ai.fix_plan_owner = on("fix.ai.plan_owner");
     rules.ai.fix_secret_attacks = on("fix.ai.secret_attacks");
     rules.ai.fix_strong_ships = on("fix.ai.strong_ships");
     rules.ai.fix_settlers_when_behind = on("fix.ai.settlers_when_behind");

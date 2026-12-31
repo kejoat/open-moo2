@@ -31,6 +31,7 @@ struct AiQueueRow {
 // The numbers of the computer players (ai.* in the rule file).
 struct AiRules {
     bool fix_colony_worth_flags = false;  // fix.ai.colony_worth_flags (set per game, not read from files)
+    bool fix_plan_owner = false;          // fix.ai.plan_owner: drop the plan if the target has lost the planet
     bool fix_secret_attacks = false;      // fix.ai.secret_attacks: no war on a number that is no empire (#1256)
     // Set per game as well: the ways a computer player's plans went wrong (#1735, #1736, #1737, #1738, #1741, #1743).
     bool fix_strong_ships = false;          // fix.ai.strong_ships: a strength above 32,767 is not below zero
