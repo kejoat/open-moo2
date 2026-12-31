@@ -140,7 +140,7 @@ render::Point FleetPanelLayout::scroll_bar_at() const noexcept {
 
 // Size and place of the box: large above the small limit; in the map corner away from the fleet.
 FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
-                                    std::optional<std::int32_t> last_width) {
+                                    std::optional<std::int32_t> last_width, std::optional<MapBoxSide> side) {
     FleetPanelLayout l;
     l.large = view.ships.size() > kPanelSmallMax;
     const auto rows = static_cast<std::int32_t>((view.ships.size() + kPanelColumns - 1) / kPanelColumns);
@@ -174,8 +174,8 @@ FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Poi
     }
     const std::int32_t bottom = kMapBottom - h;
     // On the dividing lines themselves the original takes the top left corner.
-    const bool to_right = anchor.x < 253 && anchor.y != 200;
-    const bool to_bottom = anchor.y < 200 && anchor.x != 253;
+    const bool to_right = side ? side->right : anchor.x < 253 && anchor.y != 200;
+    const bool to_bottom = side ? side->below : anchor.y < 200 && anchor.x != 253;
     l.box = {to_right ? right : kMapLeft, to_bottom ? bottom : kMapTop, w, h};
     return l;
 }
@@ -549,14 +549,14 @@ void FleetPanel::clear_marks() {
     all_marked_ = false;
 }
 
-FleetPanelLayout FleetPanel::layout_at_anchor() const {
+FleetPanelLayout FleetPanel::layout_at_anchor(std::optional<MapBoxSide> side) const {
     return fleet_panel_layout(view_, anchor_,
-                              hooks_.last_width ? std::optional<std::int32_t>{*hooks_.last_width} : std::nullopt);
+                              hooks_.last_width ? std::optional<std::int32_t>{*hooks_.last_width} : std::nullopt, side);
 }
 
-render::Rect FleetPanel::reanchor(render::Point anchor) {
+render::Rect FleetPanel::reanchor(render::Point anchor, std::optional<MapBoxSide> side) {
     anchor_ = anchor;
-    layout_ = layout_at_anchor();
+    layout_ = layout_at_anchor(side);
     place_ = place();
     return layout_.box;
 }

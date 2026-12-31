@@ -131,30 +131,40 @@ bool MapBoxScreen::stand_on(MapBoxSide side) {
     if (!opened) {
         return true;
     }
-    const auto stand = [this](const MapBoxPlace& place) {
-        const render::Rect box = reanchor(place.anchor);
+    const auto stand = [this](const MapBoxPlace& place, std::optional<MapBoxSide> on) {
+        const render::Rect box = reanchor(place.anchor, on);
         set_frame_shift(place.shift.x, place.shift.y);
         growth_ = Growth{place.shift, place.from, box};
         return side_of_map_box({box.x, box.y});
     };
-    const MapBoxSide usual = stand(*opened);
+    const MapBoxSide usual = stand(*opened, std::nullopt);
     if (usual == side) {
         return true;
     }
     // Both ways as before, else at least left or right of it, else above or below.
     for (const MapBoxSide wish : {side, MapBoxSide{side.right, usual.below}, MapBoxSide{usual.right, side.below}}) {
         const auto place = wish == usual ? std::nullopt : locate_(wish);
-        if (!place || stand(*place) != wish) {
+        if (!place) {
             continue;
         }
         constexpr std::int32_t kStarRoom = 8;  // of its picture around the middle
-        const render::Rect& box = growth_->box;
-        const render::Rect covered{box.x - kStarRoom, box.y - kStarRoom, box.w + 2 * kStarRoom, box.h + 2 * kStarRoom};
-        if (!covered.contains(place->from)) {
+        const MapBoxSide own = stand(*place, std::nullopt);
+        const render::Rect box = own == wish || stand(*place, wish) == wish ? growth_->box : render::Rect{};
+        if (box.w == 0 ||
+            render::Rect{box.x - kStarRoom, box.y - kStarRoom, box.w + 2 * kStarRoom, box.h + 2 * kStarRoom}.contains(
+                place->from)) {
+            continue;
+        }
+        // Where the original's rule would take another corner for this anchor, the box has to lie wholly on the side it
+        // is to keep.
+        const render::Point star = place->anchor;
+        const bool beside = wish.right ? box.x >= star.x + kStarRoom : box.x + box.w <= star.x - kStarRoom;
+        const bool over = wish.below ? box.y >= star.y + kStarRoom : box.y + box.h <= star.y - kStarRoom;
+        if ((own.right == wish.right || beside) && (own.below == wish.below || over)) {
             return wish == side;
         }
     }
-    (void)stand(*opened);
+    (void)stand(*opened, std::nullopt);
     return false;
 }
 

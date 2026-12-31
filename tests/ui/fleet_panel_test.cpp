@@ -647,6 +647,21 @@ TEST_CASE("fleet panel: after a resize it stays on its side of the fleet while t
     CHECK_FALSE(is_right());
     CHECK_FALSE(covers());
 
+    // A small panel has room beside a fleet where the original's rule would change the side.
+    auto small =
+        std::make_unique<ui::FleetPanel>(view_with(2), test_art(), render::Point{240, 300}, ui::FleetPanelHooks{});
+    REQUIRE(small->place().x > 239);
+    small->follow_map(map, locate);
+    resize(*small, {960, 480}, {420, 300});
+    REQUIRE(small->place().x > 239);
+    REQUIRE(place_beside({640, 480}, {260, 300}, std::nullopt).anchor.x >= 253);
+    resize(*small, {640, 480}, {260, 300});
+    CHECK(small->place().x > 239);
+    CHECK(small->place().x + small->frame_x() > 260 + 8);
+    // Right of the fleet there is no room any more: the panel does not stay in its corner above it.
+    resize(*small, {700, 480}, {400, 300});
+    CHECK(small->place().x < 239);
+
     // The frame that is still growing goes to the same place.
     resize(panel, {640, 480}, {240, 300});
     REQUIRE(is_right());

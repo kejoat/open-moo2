@@ -65,8 +65,8 @@ public:
 private:
     friend class GrowingBoxScreen;
     void picture_changed() override;
-    // Move the box inside its frame and return its new bounds.
-    virtual render::Rect reanchor(render::Point anchor) = 0;
+    // Move the box inside its frame and return its new bounds; without a side to the one it opens on for this anchor.
+    virtual render::Rect reanchor(render::Point anchor, std::optional<MapBoxSide> side) = 0;
     // The corner of the box inside its frame.
     [[nodiscard]] virtual render::Point corner() const noexcept = 0;
     Locate locate_{};
