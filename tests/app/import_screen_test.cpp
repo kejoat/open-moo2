@@ -6,12 +6,15 @@
 #include "openmoo2/app/import_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <set>
+#include <string_view>
 #include <vector>
 
 #include "first_start_fixture.hpp"
+#include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/content/edition.hpp"
@@ -444,6 +447,60 @@ TEST_CASE("import screen: the importing page shows the stage, the count and a ba
     }
 }
 
+// The list tells a search that was stopped from one that has found nothing, whatever is done next (#2774).
+TEST_CASE("import screen: after a stopped search the list says so until one has run to its end", "[app][first-start]") {
+    const fs::path root = fx::scratch("screen-stopped");
+    const c::EditionTable table = fx::fake_table();
+    for (const Language language : kLanguages) {
+        CAPTURE(static_cast<int>(language));
+        app::FlowConfig config = config_for(root, table, {}, language);
+        app::ImportFlow* running = nullptr;  // stopped in the middle of its search
+        config.finder = [&running] {
+            if (running != nullptr) {
+                running->cancel();
+            }
+            return std::vector<c::Candidate>{};
+        };
+        app::ImportFlow flow(config);
+        app::ImportScreen screen(flow, language, {});
+        const auto list = [&] {
+            flow.wait_idle();
+            REQUIRE(openmoo2::app::wait_for_errands(std::chrono::seconds(30)));
+            (void)screen.tick();
+            ui::Surface surface;
+            screen.draw(surface);
+            std::vector<std::uint8_t> pixels;
+            const auto r = app::import_layout::kList;
+            for (std::int32_t y = r.y; y < r.y + r.h; ++y) {
+                for (std::int32_t x = r.x; x < r.x + r.w; ++x) {
+                    pixels.push_back(surface.pixels().at({x, y}));
+                }
+            }
+            return pixels;
+        };
+        flow.search();
+        const auto none = list();
+        running = &flow;
+        flow.search();
+        const auto stopped = list();
+        CHECK(flow.snapshot().notice == app::FlowNotice::check_stopped);
+        CHECK(stopped != none);
+        // Another line under the list changes nothing in it.
+        flow.start_import();
+        CHECK(flow.snapshot().notice == app::FlowNotice::nothing_to_import);
+        CHECK(list() == stopped);
+        flow.add_drives();
+        CHECK(list() == stopped);
+        CHECK(flow.snapshot().notice == app::FlowNotice::no_drive);
+        running = nullptr;
+        flow.search();
+        CHECK(list() == none);
+        const std::string_view line = app::import_labels(language).empty_stopped;
+        CHECK(line.starts_with(language == Language::german ? "Die Suche wurde gestoppt." : "The search was stopped."));
+    }
+    fs::remove_all(root);
+}
+
 TEST_CASE("import screen: every text fits its box in both languages", "[app][first-start]") {
     namespace layout = app::import_layout;
     for (const Language language : kLanguages) {
@@ -459,6 +516,7 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
         CHECK(render::plain_wrap(t.empty_none, layout::kList.w - 20, layout::kBodyScale).size() <=
               static_cast<std::size_t>((layout::kList.h - 16) / layout::kBodyLine));
         CHECK(render::plain_wrap(t.empty_searching, layout::kList.w - 20, layout::kBodyScale).size() <= 3);
+        CHECK(render::plain_wrap(t.empty_stopped, layout::kList.w - 20, layout::kBodyScale).size() <= 3);
         // Every button label of every page fits its button.
         for (const app::ImportButton id :
              {app::ImportButton::folder, app::ImportButton::image, app::ImportButton::drive, app::ImportButton::remove,
