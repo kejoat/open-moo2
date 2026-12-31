@@ -44,7 +44,9 @@ openmoo2_add_module(ui
         src/tech_tree_screen.cpp
         src/turning_picture.cpp
         src/word_division.cpp
+        src/book_pictures.cpp
         src/book_room.cpp
+        src/picture_fit.cpp
         src/stop_picture.cpp
         src/note_screens.cpp
         src/text_edit.cpp

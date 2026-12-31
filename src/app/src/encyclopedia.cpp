@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "book_links.hpp"
 #include "book_texts.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -30,6 +31,7 @@
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tech_tree.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/book_pictures.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/map_values.hpp"
@@ -298,12 +300,14 @@ private:
             if (field <= kKnownFromStart || field >= sim::kFirstRepeatField) {
                 continue;
             }
+            std::vector<std::size_t> others;
             for (const int other : r.field_apps[static_cast<std::size_t>(field)]) {
                 if (const auto found = tech_page_.find(other); other != app && found != tech_page_.end()) {
-                    book_.pages[at].links.push_back(
-                        {tr("Same field: ", "Selbes Gebiet: ") + book_.pages[found->second].name, found->second});
+                    others.push_back(found->second);
                 }
             }
+            sentence(at, "The same field of research also holds ", "Zum selben Forschungsgebiet gehören auch ",
+                     std::move(others));
         }
     }
 
@@ -394,8 +398,6 @@ private:
         if (found == tech_page_.end()) {
             return;
         }
-        const std::string what = book_.pages[page].area == BookArea::buildings ? tr("Building: ", "Gebäude: ")
-                                                                               : tr("Ship part: ", "Schiffsteil: ");
         // What it gives stands on its page with the numbers of the running rules, so nobody has to follow the link
         // (#2470).
         std::vector<ui::BookFact>& facts = book_.pages[found->second].facts;
@@ -407,9 +409,19 @@ private:
             facts.push_back({tr("Ship part:", "Schiffsteil:"), given.at(0).value});
             facts.insert(facts.end(), given.begin() + 1, given.end());
         }
-        book_.pages[found->second].links.push_back({what + book_.pages[page].name, page});
-        book_.pages[page].links.push_back(
-            {tr("Technology: ", "Technologie: ") + book_.pages[found->second].name, found->second});
+        if (book_.pages[page].area == BookArea::buildings) {
+            sentence(found->second, "It makes a building possible: ", "Sie ermöglicht ein Gebäude: ", {page});
+        } else {
+            sentence(found->second, "It gives a ship part: ", "Sie bringt ein Schiffsteil: ", {page});
+        }
+        sentence(page, "The technology for it: ", "Die Technologie dafür: ", {found->second});
+    }
+
+    // Names other pages below the text of `page`, unless the text does it already (#2816).
+    void sentence(std::size_t page, std::string_view english, std::string_view german, std::vector<std::size_t> to) {
+        if (!to.empty()) {
+            sentences_[page].push_back({.before = tr(english, german), .after = ".", .pages = std::move(to)});
+        }
     }
 
     // One part of a ship: named after its technology, described by that technology's record.
@@ -582,7 +594,9 @@ private:
                                           tr("food ", "Nahrung ") + std::format("{}", e.climate_food[c]) +
                                               tr(", population ", ", Bevölkerung ") +
                                               std::format("{} %", e.climate_pop_percent[c])});
+                    page.kinds.push_back(trimmed(word(ui::kPlanetClimateWords[c])));
                 }
+                page.shows = ui::BookShows::climates;
             } else if (record == kMineralRecord) {
                 for (std::size_t m = 0; m < e.mineral_industry.size(); ++m) {
                     page.facts.push_back({word(ui::kPlanetMineralWords[m]) + ":",
@@ -594,7 +608,9 @@ private:
                     page.facts.push_back(
                         {word(ui::kPlanetSizeWords[s]) + ":",
                          tr("population base ", "Grundbevölkerung ") + std::format("{}", e.size_pop_base[s])});
+                    page.kinds.push_back(trimmed(word(ui::kPlanetSizeWords[s])));
                 }
+                page.shows = ui::BookShows::sizes;
             }
             add(std::move(page));
         }
@@ -607,7 +623,8 @@ private:
     // Pick pages with their costs, then race pages linked to the picks each race starts with.
     void races_and_abilities() {
         const sim::RaceRules& r = race_rules(session_);
-        std::map<std::uint16_t, std::size_t> picks;  // help record -> page
+        std::map<std::uint16_t, std::size_t> picks;                  // help record -> page
+        std::map<std::size_t, std::vector<std::size_t>> races_with;  // page of a trait -> pages of races
         for (std::uint16_t record = kStatFirst; record <= kPickLast; ++record) {
             BookPage page{.area = BookArea::abilities};
             if (!record_page(page, record)) {
@@ -643,19 +660,20 @@ private:
             if (!record_page(page, record)) {
                 continue;
             }
+            page.shows = ui::BookShows::race;
+            page.race = race;
             const std::size_t at = add(std::move(page));
             if (!data || race >= data->picks.size()) {
                 continue;
             }
             // What the race starts with (the race selection screen shows the same).
             const sim::PickBlock& block = data->picks[race];
+            std::vector<std::size_t> traits;
             const auto has = [&](std::uint16_t wanted) {
-                const auto found = picks.find(wanted);
-                if (found == picks.end()) {
-                    return;
+                if (const auto found = picks.find(wanted); found != picks.end()) {
+                    traits.push_back(found->second);
+                    races_with[found->second].push_back(at);
                 }
-                book_.pages[at].links.push_back({book_.pages[found->second].name, found->second});
-                book_.pages[found->second].links.push_back({tr("Race: ", "Volk: ") + book_.pages[at].name, at});
             };
             for (std::size_t k = 1; k < block.size() && k <= 9; ++k) {
                 if (block[k] != 0) {
@@ -671,6 +689,10 @@ private:
                 has(static_cast<std::uint16_t>(kAbilityFirst + k - 10 + skip));
             }
             has(static_cast<std::uint16_t>(kGovernmentFirst + static_cast<std::uint8_t>(block[0]) / 2));
+            sentence(at, "Traits of this race: ", "Eigenschaften dieses Volks: ", std::move(traits));
+        }
+        for (auto& [trait, races] : races_with) {
+            sentence(trait, "Races with this trait: ", "Völker mit dieser Eigenschaft: ", std::move(races));
         }
     }
 
@@ -815,15 +837,20 @@ private:
              "verlangen keinen Sold.");
     }
 
-    // The pages of the planets name each other.
+    // Every name of another page in a text leads there; the pages of the planets name each other.
     void link() {
         const std::vector<std::size_t> planets = book_.in_area(BookArea::planets);
         for (const std::size_t from : planets) {
-            for (const std::size_t to : planets) {
-                if (from != to) {
-                    book_.pages[from].links.push_back({book_.pages[to].name, to});
-                }
-            }
+            std::vector<std::size_t> others;
+            std::ranges::copy_if(planets, std::back_inserter(others), [from](std::size_t to) { return to != from; });
+            sentence(from, "More about planets: ", "Mehr über Planeten: ", std::move(others));
+        }
+        const auto hidden = [this](std::size_t page) {
+            return ui::book_hidden(book_.pages[page].state, session_.comforts.book_hide);
+        };
+        BookLinker linker(book_, data_language_, hidden, tr(" and ", " und "));
+        for (std::size_t page = 0; page < book_.pages.size(); ++page) {
+            linker.page(page, sentences_[page]);
         }
     }
 
@@ -836,8 +863,9 @@ private:
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::optional<sim::ResearchState> own_{};  // of whoever sits at the computer
     std::map<int, std::size_t> tech_page_{};
-    std::map<int, std::string> titles_{};  // title_of()
-    std::map<int, int> app_group_{};       // technology -> its category
+    std::map<std::size_t, std::vector<LinkSentence>> sentences_{};  // page -> what names others below its text
+    std::map<int, std::string> titles_{};                           // title_of()
+    std::map<int, int> app_group_{};                                // technology -> its category
     int other_ = -1;
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     ui::Book book_{};
@@ -1014,8 +1042,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
                 return (*picture)->turns ? std::move(*picture) : nullptr;
             },
             [&session] { return session.options.animations && !session.comforts.book_still; });
+        // Portraits and globes, read when their page is opened.
+        window.set_pictures([&session](const ui::BookPage& page) -> std::shared_ptr<const ui::BookPicture> {
+            auto picture = page.shows == ui::BookShows::race
+                               ? ui::load_race_picture(*session.assets, page.race)
+                               : ui::load_planet_pictures(*session.assets, page.shows, page.kinds);
+            if (!picture) {
+                OPENMOO2_LOG_WARN("app", "encyclopedia: a page stays without its picture: {}", picture.error());
+                return nullptr;
+            }
+            return std::move(*picture);
+        });
         window.set_trial([&session] { return session.comforts.book_stop_still; });
-        // Its button is the setting itself, so the choice stays for all pages and for the next start.
+        // A click on the picture is the setting itself, so the choice stays for all pages and for the next start.
         window.set_motion_switch(
             {.there = [&session] { return session.options.animations && session.remember_comforts != nullptr; },
              .press =

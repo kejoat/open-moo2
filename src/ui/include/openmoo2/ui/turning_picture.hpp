@@ -18,28 +18,32 @@
 namespace openmoo2::ui {
 
 struct TurningPicture {
-    std::vector<PixelImage> frames{};  // all of one size, so that nothing jumps while it turns; none is disturbed
-    formats::PalettePart palette{};    // from colour kTurningColours on
-    bool turns = true;                 // false: without the disturbance nothing moves in it
+    std::vector<PixelImage>
+        frames{};                    // all of one size, so that nothing jumps while it turns; the disturbed are calmed
+    formats::PalettePart palette{};  // from colour kTurningColours on
+    bool turns = true;               // false: without the disturbance nothing moves in it
+    bool whole = false;              // the frames are a whole turn: the first one follows the last one
 
-    // One round goes through the frames and back, so that every step leads to a neighbour.
-    [[nodiscard]] std::size_t round() const noexcept { return frames.size() < 2 ? 1 : 2 * frames.size() - 2; }
+    // One round goes once round, or through the frames and back, so that every step leads to a neighbour.
+    [[nodiscard]] std::size_t round() const noexcept {
+        return whole && !frames.empty() ? frames.size() : frames.size() < 2 ? 1 : 2 * frames.size() - 2;
+    }
     [[nodiscard]] std::size_t frame_at(std::size_t step) const noexcept {
         const std::size_t at = step % round();
         return at < frames.size() ? at : round() - at;
     }
 };
-// The original's round is a whole turn of 30 frames, and its first half is disturbed like a hologram: stripes, noise
-// and jumps of brightness. The encyclopedia leaves that half out (S190); the scene keeps it.
-inline constexpr std::size_t kDisturbedFrames = 15;
+// The original's round is a whole turn of 30 frames, 12 degrees each. The first 9 are disturbed like a hologram, with
+// stripes, noise and jumps of brightness. The encyclopedia takes that out of them (#2811, S190); the scene keeps it.
+inline constexpr std::size_t kDisturbedFrames = 9;
 inline constexpr std::uint16_t kTurningColours = 192;  // here the still pictures have theirs, too
 
 // The picture of technology `app`; nothing of its archive stays in memory. The error names the archive.
 [[nodiscard]] Expected<std::shared_ptr<const TurningPicture>, std::string> load_turning_picture(Assets& assets,
                                                                                                 int app);
-// Makes the pictures out of the frames of an archive: leaves out the disturbed ones at the beginning, cuts the others
-// to what is seen in any of them, moves their colours. Five pictures also use colours outside their own part; `scene`
-// has these as the original's scene shows them.
+// Makes the pictures out of the frames of an archive: cuts them to what is seen in any of them, moves their colours,
+// calms the disturbed ones at the beginning. More frames than those are a whole turn. Five pictures also use colours
+// outside their own part; `scene` has these as the original's scene shows them.
 [[nodiscard]] Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_picture(
     std::span<const std::shared_ptr<const render::Sprite>> frames, const formats::PalettePart& palette,
     const formats::PalettePart& scene = {});
@@ -49,20 +53,18 @@ inline constexpr std::uint16_t kTurningColours = 192;  // here the still picture
 [[nodiscard]] std::size_t nearest_frame(const TurningPicture& turning, const PixelImage& still,
                                         const formats::PalettePart& colours);
 
-// The original's clock of 18.2 passes a second, from a screen clock of 60: true when a pass is due.
-class OriginalClock {
+// The pace in the encyclopedia: 12 pictures a second from a screen clock of 60, so a whole turn takes 2.5 seconds
+// (#2811). The scene goes through its 18.2 a second.
+class TurningPace {
 public:
-    bool tick() noexcept {
-        time_ += 18207;
-        if (time_ < 60000) {
-            return false;
-        }
-        time_ -= 60000;
-        return true;
+    static constexpr int kTicks = 5;
+    bool tick() noexcept {  // true when the next picture is due
+        time_ = (time_ + 1) % kTicks;
+        return time_ == 0;
     }
 
 private:
-    std::int32_t time_ = 0;
+    int time_ = 0;
 };
 
 }  // namespace openmoo2::ui

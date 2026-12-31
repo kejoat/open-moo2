@@ -43,10 +43,16 @@ struct BookFact {
     std::string label{};
     std::string value{};
 };
+// A part of a page's text that leads to another page (#2816): `size` bytes from `at` on. They stand in the order of the
+// text and never lie over each other.
 struct BookLink {
-    std::string label{};
     std::size_t page = 0;
+    std::size_t at = 0;
+    std::size_t size = 0;
 };
+// What a page has in its room besides a picture of its own: the portrait of a race (#2814), or a globe for every
+// climate or size of planets (#2812).
+enum class BookShows : std::uint8_t { nothing, race, climates, sizes };
 struct BookPage {
     BookArea area = BookArea::technologies;
     std::string name{};  // font codes
@@ -61,7 +67,10 @@ struct BookPage {
     std::string id{};                               // of a page of our own, for links to it (#2816); empty = none
     std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
     BookState state = BookState::general;
-    int group = -1;  // index into Book::groups, -1 = in none (#2469)
+    BookShows shows = BookShows::nothing;
+    std::size_t race = 0;              // whose portrait
+    std::vector<std::string> kinds{};  // the names below the globes, font codes
+    int group = -1;                    // index into Book::groups, -1 = in none (#2469)
 };
 
 struct Book {

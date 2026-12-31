@@ -271,9 +271,12 @@ std::string Comforts::tooltip(render::Point at) {
         return log->tooltip(at);
     }
     if (const auto* book = dynamic_cast<const ui::EncyclopediaScreen*>(top)) {
-        const auto button = book->motion_rect();
-        return button && button->contains(at) ? ui::book_motion_tooltip(book->moving(), session_.language)
-                                              : std::string{};
+        if (const auto known = book->mine_rect(); known && known->contains(at)) {
+            return ui::book_known_tooltip(book->only_mine(), session_.language);
+        }
+        const auto picture = book->motion_rect();
+        return picture && picture->contains(at) ? ui::book_motion_tooltip(book->moving(), session_.language)
+                                                : std::string{};
     }
     if (const auto* info = dynamic_cast<const ui::InfoScreen*>(top)) {
         constexpr auto kCodex = ui::BarButton::codex;
