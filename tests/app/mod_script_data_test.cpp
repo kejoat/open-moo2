@@ -19,7 +19,6 @@
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
@@ -244,12 +243,13 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
         REQUIRE(several.has_value());
         // The two questions stand in the box with YES and NO, which has less room and squeezes what does not fit: its
         // letters must stay those of a notice at least.
-        const std::string quoted = std::format("\"{}\"", shortened(title, 40));
+        const auto plain = test::read_mod(scripted("local a = 1", "A Loan for Everybody")).mod;
+        REQUIRE(plain);
         for (const std::string& question :
-             {app::mod_script_question(s, title),
-              app::mod_load_question(s, std::format("{}, {} and more: 6", quoted, quoted)),
+             {app::mod_script_question(s, title), app::mod_load_question(s, mods::scripts_of(std::vector{mod})),
+              app::mod_load_question(s, mods::scripts_of(std::vector(8, mod))),
               app::mod_script_question(s, "A Loan for Everybody"),
-              app::mod_load_question(s, "\"A Loan for Everybody\"")}) {
+              app::mod_load_question(s, mods::scripts_of(std::vector(2, plain)))}) {
             INFO(question);
             render::ParagraphStyle style;
             style.font = 4;

@@ -25,18 +25,20 @@ static_assert(mods::kMostScriptFiles <= save::kRemakeMaxCampaign, "a save has no
 
 constexpr std::size_t kLongestText = 600;  // letters of a message, so that its box fits the screen
 constexpr std::size_t kMostNamed = 2;      // titles in one sentence
+constexpr std::size_t kLongestOfTwo = 24;  // letters of a title beside another one
 constexpr std::size_t kLongestName = 40;   // letters of a title in a box
 constexpr std::array<Language, 2> kLanguages{Language::english, Language::german};  // in the order of BothTexts
 
 // The title of a mod as one line, in quotation marks.
-std::string title_of(const mods::Mod& mod, Language language) {
+std::string title_of(const mods::Mod& mod, Language language, std::size_t longest = kLongestName) {
     std::string title = mod.title(language == Language::german ? "de" : "en");
     std::ranges::replace(title, '\n', ' ');
-    return std::format("\"{}\"", shortened(title, kLongestName));
+    return std::format("\"{}\"", shortened(title, longest));
 }
 
 // "\"A\", \"B\" and 2 more".
 std::string titles_of(const mods::GameScripts& scripts, Language language, const auto& counts) {
+    const std::size_t longest = std::ranges::count_if(scripts, counts) > 1 ? kLongestOfTwo : kLongestName;
     std::string out;
     std::size_t named = 0, more = 0;
     for (const mods::GameScript& s : scripts) {
@@ -44,7 +46,7 @@ std::string titles_of(const mods::GameScripts& scripts, Language language, const
             continue;
         }
         if (named++ < kMostNamed) {
-            out += (out.empty() ? "" : ", ") + title_of(*s.mod, language);
+            out += (out.empty() ? "" : ", ") + title_of(*s.mod, language, longest);
         } else {
             ++more;
         }
@@ -110,7 +112,9 @@ std::string mod_script_question(const Session& session, const std::string& title
                      shortened(title, kLongestName));
 }
 
-std::string mod_load_question(const Session& session, const std::string& titles) {
+std::string mod_load_question(const Session& session, const mods::GameScripts& scripts) {
+    const std::string titles =
+        titles_of(scripts, session.language, [&session](const mods::GameScript& s) { return is_unknown(session, s); });
     return session.language == Language::german
                ? std::format(
                      "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Ein Skript kann dieses Spiel "
@@ -330,7 +334,7 @@ std::unique_ptr<ui::Screen> behind_mod_question(Session& session, std::unique_pt
             marks.push_back(mods::script_mark(*s.mod));
         }
     }
-    std::string text = mod_load_question(session, titles_of(*session.mod_scripts, session.language, unknown));
+    std::string text = mod_load_question(session, *session.mod_scripts);
     return script_question_screen(session, std::move(first), std::move(text), std::move(marks), [&session] {
         auto without = std::make_shared<mods::GameScripts>(*session.mod_scripts);
         decline_unknown(session, *without);
