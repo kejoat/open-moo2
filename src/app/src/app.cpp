@@ -1641,6 +1641,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     take_over_settings(session);
     if (others_missing(session)) {  // S204: asked before anything of the game is seen, also its waiting turn
         remember_loaded_state(session, load_path);
+        if (options.net_port != 0) {
+            return hand_over_screen(session, -1);  // the game is opened for them at once (NetStart)
+        }
         return alone_console(session, [&session, load_path, name = options.load] {
             auto shown = show_loaded_game(session, load_path, name);
             return shown ? ui::Transition::restart(std::move(*shown)) : cannot_open(session, shown.error());
@@ -5645,6 +5648,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     OPENMOO2_LOG_SCOPE("app::open_end_of_game", "scores={}", session.end_scores.size());
     if (!session.game_end) {
         return Unexpected<std::string>{"end of the game: the game is not over"};
+    }
+    if (session.net_game) {
+        session.net_game->game_ended();
     }
     if (!session.assets || !session.files) {
         session.game_end.reset();

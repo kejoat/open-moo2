@@ -131,8 +131,9 @@ struct Game {
 
 inline std::unique_ptr<Game> open(const fs::path& save, const std::string& data, save::SidecarMode mode,
                                   const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder,
-                                  DataLanguage language = DataLanguage::automatic) {
+                                  DataLanguage language = DataLanguage::automatic, bool for_others = false) {
     auto g = std::make_unique<Game>();
+    g->options.net_port = for_others ? 47624 : 0;  // --host: a saved network game opens without its question
     g->session.data_language = language;
     g->options.load = content::to_utf8(save);
     g->options.data_dir = data;

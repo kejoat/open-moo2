@@ -4,17 +4,21 @@
 // not count, and nobody but this account may open it.
 #include "openmoo2/app/seat_store.hpp"
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/private_file.hpp"
 
 using namespace openmoo2;
@@ -148,6 +152,31 @@ TEST_CASE("seat store: nothing is written over a file this program cannot read (
         CHECK(store.seats_of(kGame).empty());
         CHECK_FALSE(store.keep_seats(kOther, {{1, secret(2)}}));
     }
+    CHECK(store.seats_of(kGame).size() == 1);
+}
+
+TEST_CASE("seat store: while another program is busy there nothing is written, and nothing is lost (#2766)",
+          "[app][net]") {
+    app::SeatStore store(fresh("openmoo2-seat-store-busy"));
+    REQUIRE(store.keep_seats(kGame, {{1, secret(1)}}));
+    std::atomic<bool> has{false}, let_go{false};
+    std::thread other([&] {  // a lock counts between threads as between programs
+        const FolderLock lock(store.file().parent_path());
+        has = true;
+        while (!let_go) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{5});
+        }
+    });
+    while (!has) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    }
+    const bool written = store.keep_seats(kOther, {{1, secret(2)}});
+    let_go = true;
+    other.join();
+    CHECK_FALSE(written);
+    CHECK(store.seats_of(kGame).size() == 1);
+    CHECK(store.seats_of(kOther).empty());
+    CHECK(store.keep_seats(kOther, {{1, secret(2)}}));
     CHECK(store.seats_of(kGame).size() == 1);
 }
 

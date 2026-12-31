@@ -42,7 +42,8 @@ std::filesystem::path beside(const std::filesystem::path& file) {
 
 #if defined(_WIN32)
 
-// The number of the account this program runs under; empty when Windows does not say.
+// The number (SID) of the account this program runs under; empty when Windows does not say. A copy of its own: what
+// Windows answers holds a pointer into itself, which leads nowhere once the answer is copied or gone.
 std::vector<std::uint8_t> own_account() {
     HANDLE token = nullptr;
     if (::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token) == 0) {
@@ -53,17 +54,22 @@ std::vector<std::uint8_t> own_account() {
     std::vector<std::uint8_t> user(size);
     const bool good = size != 0 && ::GetTokenInformation(token, TokenUser, user.data(), size, &size) != 0;
     ::CloseHandle(token);
-    return good ? user : std::vector<std::uint8_t>{};
-}
-PSID sid_of(std::vector<std::uint8_t>& user) {
-    return reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid;  // NOLINT(*-reinterpret-cast)
+    if (!good) {
+        return {};
+    }
+    const PSID sid = reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid;  // NOLINT(*-reinterpret-cast)
+    std::vector<std::uint8_t> out(::GetLengthSid(sid));
+    if (::CopySid(static_cast<DWORD>(out.size()), out.data(), sid) == 0) {
+        return {};
+    }
+    return out;
 }
 
 // Makes the file with one entry in its access list: everything, for this account. "P": nothing comes from the folder.
 bool write_ours(const std::filesystem::path& temp, std::span<const std::uint8_t> bytes) {
     std::vector<std::uint8_t> user = own_account();
     LPWSTR name = nullptr;
-    if (user.empty() || ::ConvertSidToStringSidW(sid_of(user), &name) == 0) {
+    if (user.empty() || ::ConvertSidToStringSidW(user.data(), &name) == 0) {
         return false;
     }
     const std::wstring list = L"D:P(A;;FA;;;" + std::wstring{name} + L")";
@@ -141,7 +147,7 @@ bool only_ours(const std::filesystem::path& file) {
     for (DWORD n = 0; ours && n < list->AceCount; ++n) {
         void* entry = nullptr;
         ours = ::GetAce(list, n, &entry) != 0 && static_cast<ACE_HEADER*>(entry)->AceType == ACCESS_ALLOWED_ACE_TYPE &&
-               ::EqualSid(&static_cast<ACCESS_ALLOWED_ACE*>(entry)->SidStart, sid_of(user)) != 0;
+               ::EqualSid(&static_cast<ACCESS_ALLOWED_ACE*>(entry)->SidStart, user.data()) != 0;
     }
     ::LocalFree(rights);
     return ours;

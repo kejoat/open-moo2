@@ -117,13 +117,21 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
                                       patience_);
     host_->listen([connector = connector_] { return connector->accept(); });
     const SeatStore::Seats stored = stored_seats();
-    for (const sim::PlayerId empire : elsewhere) {
+    // Whoever sat elsewhere in the saved game has a seat, also when he was not named: nobody here is asked for him, and
+    // his secret stays.
+    std::set<sim::PlayerId> all(elsewhere.begin(), elsewhere.end());
+    for (const save::Seat& seat : people) {
+        if (session_.seats_elsewhere.contains(seat.empire)) {
+            all.insert(static_cast<sim::PlayerId>(seat.empire));
+        }
+    }
+    for (const sim::PlayerId empire : all) {
         const auto his = stored.find(empire);
         host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
     }
     session_.guests = host_;
     keep_seats();
-    OPENMOO2_LOG_INFO("app", "the game is open for {} people at other computers", elsewhere.size());
+    OPENMOO2_LOG_INFO("app", "the game is open for {} people at other computers", all.size());
     return place;
 }
 
@@ -133,7 +141,7 @@ void HostedGame::close() {
     }
     OPENMOO2_LOG_INFO("app", "the network game is closed");
     host_->close();
-    keep_seats();  // whoever has a seat finds it again when the game is opened the next time
+    keep_seats(true);  // whoever has a seat finds it again when the game is opened the next time
     connector_->stop_listening();
     // Nobody sits elsewhere from now on. But a save made after this still says whose seats they were: the game can be
     // opened again.
@@ -159,9 +167,9 @@ SeatStore::Seats HostedGame::stored_seats() const {
     return store_ && !session_.net_game_id.empty() ? store_->seats_of(session_.net_game_id) : SeatStore::Seats{};
 }
 
-// Writes only when a seat has got another person or the game another number. The number is made here, once for a game,
-// and goes into its saves; by it alone nobody gets a seat.
-void HostedGame::keep_seats() {
+// Writes only when a seat has got another person or the game another number, and again after a while when that failed.
+// The number is made here, once for a game, and goes into its saves; by it alone nobody gets a seat.
+void HostedGame::keep_seats(bool now) {
     if (!store_ || !session_.save || !session_.in_game) {
         return;
     }
@@ -172,11 +180,29 @@ void HostedGame::keep_seats() {
         session_.net_game_id = game_id_from(secret_());
     }
     // Of a game that is over nothing stays.
-    std::pair now{session_.net_game_id, session_.game_end ? SeatStore::Seats{} : host_->secrets()};
-    if (now != kept_) {
-        (void)store_->keep_seats(now.first, now.second);  // when that fails the log says so, and the next change tries
-        kept_ = std::move(now);
+    std::pair seats{session_.net_game_id, session_.game_end ? SeatStore::Seats{} : host_->secrets()};
+    if (seats == kept_ || (unkept_ && !now && clock_() < keep_again_)) {
+        return;
     }
+    unkept_ = !store_->keep_seats(seats.first, seats.second);
+    if (unkept_) {
+        keep_again_ = clock_() + kKeepAgain;  // the room says so, the log says why
+    } else {
+        kept_ = std::move(seats);
+    }
+}
+
+void HostedGame::game_ended() {
+    if (store_ && !session_.net_game_id.empty()) {
+        (void)store_->keep_seats(session_.net_game_id, {});
+        kept_ = {session_.net_game_id, {}};
+    }
+}
+
+NetRoom HostedGame::waiting_room() const {
+    NetRoom out = host_ ? host_->waiting_room() : NetRoom{};
+    out.unkept = unkept_ && !out.seats.empty();
+    return out;
 }
 
 void HostedGame::game_changed() {
@@ -326,8 +352,7 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
 
 void JoinedGame::keep_seat_in(std::shared_ptr<SeatStore> store, bool known) {
     store_ = std::move(store);
-    secret_of_before_ = known;
-    kept_ = known ? guest_->secret() : SeatSecret{};
+    secret_of_before_ = known;  // written again when he sits there: it is the game used last then
 }
 
 JoinedGame::~JoinedGame() {
@@ -354,9 +379,19 @@ void JoinedGame::frame() {
     if (guest_->here()) {
         gone_.reset();
         asked_ = secret_of_before_ = false;
-        if (store_ && guest_->empire() && guest_->secret() != kept_) {
-            (void)store_->keep_seat_at(place_, guest_->secret());
-            kept_ = guest_->secret();
+        if (store_ && guest_->empire() && guest_->secret() != kept_ && now >= keep_again_) {
+            if (store_->keep_seat_at(place_, guest_->secret())) {
+                kept_ = guest_->secret();
+            } else {
+                keep_again_ = now + HostedGame::kKeepAgain;
+                if (!std::exchange(told_unkept_, true)) {
+                    session_.data_notice = render::utf8_to_font_text(
+                        session_.language == Language::german
+                            ? "Dein Platz kann hier nicht gemerkt werden. Nach einem Neustart brauchst du einen neuen "
+                              "Code."
+                            : "Your seat cannot be remembered here. After a new start you need a new code.");
+                }
+            }
         }
         if (!session_.door && guest_->empire()) {
             session_.door =

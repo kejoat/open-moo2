@@ -142,6 +142,15 @@ TEST_CASE("network room window: how long somebody is gone, the code and the warn
     CHECK(more(1) == "has other game data");
 }
 
+TEST_CASE("network room window: seats that cannot be remembered are named (#2766)", "[app][net]") {
+    Room room = four_seats();
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::english).battles.find("are calculated") !=
+          std::string::npos);
+    room.unkept = true;
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::english).battles.starts_with("Seats not remembered"));
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::german).battles.starts_with("Plätze nicht gemerkt"));
+}
+
 TEST_CASE("network room window: the last refusal that says something, by our sentences alone (#2766)", "[app][net]") {
     Room room = four_seats();
     CHECK(app::net_room_view(room, kPlace, kNow, Language::english).refused.empty());
@@ -362,6 +371,10 @@ TEST_CASE("network room window: both looks with the player's data (#2766, needs 
                 const auto lines = ui::net_room_lines(*(*art)->base.fonts, view.refused);
                 REQUIRE(lines.size() == 2);
                 CHECK(lines[0] + " " + lines[1] == render::utf8_to_font_text(view.refused));
+                Room told = shown;
+                told.unkept = true;
+                CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
+                          .size() == 1);
                 return std::make_unique<ui::NetRoomScreen>(
                     std::move(*art), skin, [view] { return view; },
                     [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
