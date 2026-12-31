@@ -15,6 +15,7 @@
 
 #include "game_inputs.hpp"
 #include "home_star.hpp"
+#include "mod_scripts.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -792,6 +793,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         }
         campaign = std::move(*prepared);
     }
+    // The scripts of the switched-on mods hear of the first turn (#2801). In a campaign only the author's counts.
+    NewModScripts scripts;
+    if (!campaign) {
+        const bool alone = humans.size() == 1 && !session.net_game;
+        auto begun = begin_mod_scripts(session, *built, alone);
+        if (!begun) {
+            return Unexpected<std::string>{std::format("new game: the scripts of the mods: {}", begun.error())};
+        }
+        scripts = std::move(*begun);
+    }
     // Numbers of a mod or of own tables can make a galaxy that no save holds, or that Classic cannot write. Looked at
     // while the game of before still stands: this one would be written over its automatic save.
     if (const std::string why = unreadable_game(session, *built); !why.empty()) {
@@ -823,6 +834,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.forget_game();
     session.names_unknown = choices.names_unknown;
     session.campaign = std::move(campaign);
+    session.mod_scripts = std::move(scripts.scripts);
+    session.rules_notice = std::move(scripts.told);
+    for (const std::string& order : scripts.journal) {
+        std::ranges::move(save::journal_lines(save::full_stardate(*session.save), order),
+                          std::back_inserter(session.journal));
+    }
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"). The Remake has one without any, too: its rules

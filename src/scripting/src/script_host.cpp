@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Start, events and end of a campaign's script. No Lua in here.
+// Start, events and end of a script. No Lua in here.
 #include "openmoo2/scripting/script_host.hpp"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <exception>
 #include <format>
 #include <new>
@@ -18,6 +20,16 @@ namespace {
 constexpr std::uint32_t kAllEvents = (1U << kEventCount) - 1U;
 constexpr std::size_t kMaxDetailBytes = 500;
 constexpr std::size_t kMaxTracebackBytes = 2000;
+constexpr std::array<std::string_view, 5> kFaultNames{"none", "error", "instructions", "memory", "machine"};
+constexpr std::int64_t kMostSaved = 1'000'000'000;  // turns and counts in a save
+
+// A whole number from 0 to kMostSaved.
+std::optional<std::int64_t> saved_number(std::string_view s) {
+    std::int64_t out = 0;
+    const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), out);
+    const bool whole = !s.empty() && error == std::errc{} && end == s.data() + s.size();
+    return whole && out >= 0 && out <= kMostSaved ? std::optional{out} : std::nullopt;
+}
 
 // What an exception that left the engine means. Called inside of a catch block.
 EngineResult of_exception() {
@@ -48,6 +60,63 @@ std::string_view to_string(Fault fault) noexcept {
             return "this PC cannot run it";
     }
     return "?";
+}
+
+// A date before the start of a game (a changed save) gives a turn below 0, which counts nothing.
+std::string stop_words(const ScriptStop& stop) {
+    return std::format("{} {} {}", kFaultNames[static_cast<std::size_t>(stop.fault) % kFaultNames.size()],
+                       to_string(stop.event), std::max<std::int64_t>(stop.turn, 0));
+}
+
+std::optional<ScriptStop> read_stop(std::span<const std::string_view> words) {
+    if (words.size() != 3) {
+        return std::nullopt;
+    }
+    const auto fault = std::ranges::find(kFaultNames, words[0]);
+    const auto turn = saved_number(words[2]);
+    for (std::size_t i = 0; i < kEventCount; ++i) {
+        const auto event = static_cast<Event>(i);
+        if (to_string(event) == words[1] && turn && fault != kFaultNames.end() && fault != kFaultNames.begin()) {
+            return ScriptStop{.fault = static_cast<Fault>(fault - kFaultNames.begin()), .event = event, .turn = *turn};
+        }
+    }
+    return std::nullopt;
+}
+
+std::string state_words(const ScriptState& state) {
+    return std::format("{} {} {} {}", std::max<std::int64_t>(state.turn, 0), state.instructions, state.messages,
+                       state.commands);
+}
+
+std::optional<ScriptState> read_state(std::span<const std::string_view> words) {
+    if (words.size() != 4) {
+        return std::nullopt;
+    }
+    const auto turn = saved_number(words[0]), instructions = saved_number(words[1]);
+    const auto messages = saved_number(words[2]), commands = saved_number(words[3]);
+    if (!turn || !instructions || !messages || !commands) {
+        return std::nullopt;
+    }
+    return ScriptState{.turn = *turn,
+                       .instructions = static_cast<std::uint64_t>(*instructions),
+                       .messages = static_cast<std::uint32_t>(*messages),
+                       .commands = static_cast<std::uint32_t>(*commands)};
+}
+
+ScriptPlace place_of(std::string_view message) noexcept {
+    for (const std::string_view head : {std::string_view{"main.lua:"}, std::string_view{"line "}}) {
+        if (!message.starts_with(head)) {
+            continue;
+        }
+        const std::string_view rest = message.substr(head.size());
+        std::uint32_t line = 0;
+        const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), line);
+        const auto used = static_cast<std::size_t>(end - rest.data());
+        if (error == std::errc{} && rest.substr(used).starts_with(": ")) {
+            return {.line = line, .words = rest.substr(used + 2)};
+        }
+    }
+    return {.words = message};
 }
 
 std::string describe(const ScriptStop& stop) {
@@ -126,7 +195,7 @@ void ScriptHost::restore(ScriptState state) {
     }
 }
 
-void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
+void ScriptHost::dispatch(const EventInfo& event, GameAccess& game) {
     if (gone_ != nullptr) {
         // A command of the script caused this moment. Answering it here could go round in circles for ever.
         OPENMOO2_LOG_WARN("scripting", "event {} in turn {} dropped: the script is still busy", to_string(event.event),
@@ -166,8 +235,8 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     };
     bool gone = false;
     const Busy busy(gone_, gone);
-    ApiSession session(campaign, limits_.messages_per_turn - state_.messages,
-                       limits_.commands_per_turn - state_.commands);
+    ApiSession session(game, limits_.messages_per_turn - state_.messages, limits_.commands_per_turn - state_.commands,
+                       limits_.owner);
     EngineResult result;
     try {
         result = engine_->run(text_, event, session, limits);
@@ -192,7 +261,7 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
                        event.turn, session.commands().size(), result.instructions);
     try {
         for (const Command& command : session.commands()) {
-            const std::string why = campaign.apply(command);
+            const std::string why = game.apply(command);
             if (gone) {
                 OPENMOO2_LOG_INFO("scripting",
                                   "the script went away with its order {}; what it ordered after it is dropped",

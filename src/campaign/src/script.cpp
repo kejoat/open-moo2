@@ -24,7 +24,6 @@ using scripting::Event;
 using scripting::Function;
 using scripting::Value;
 
-constexpr std::array<std::string_view, 5> kFaultNames{"none", "error", "instructions", "memory", "machine"};
 constexpr std::size_t kMostFirstTexts = 8;
 
 std::vector<std::string_view> words_of(std::string_view line) {
@@ -41,15 +40,6 @@ std::vector<std::string_view> words_of(std::string_view line) {
 bool to_number(std::string_view s, std::int64_t most, std::int64_t& out) {
     const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), out);
     return !s.empty() && error == std::errc{} && end == s.data() + s.size() && out >= 0 && out <= most;
-}
-
-std::optional<Event> event_named(std::string_view name) {
-    for (std::size_t i = 0; i < scripting::kEventCount; ++i) {
-        if (to_string(static_cast<Event>(i)) == name) {
-            return static_cast<Event>(i);
-        }
-    }
-    return std::nullopt;
 }
 
 }  // namespace
@@ -70,15 +60,11 @@ std::vector<std::string> script_lines(const ScriptRun& run) {
     if (run.mark.empty()) {
         return out;
     }
-    const scripting::ScriptState& s = run.state;
-    // A date before the start of a game (a changed save) gives a turn below 0, which counts nothing.
-    out.push_back(std::format("script {} {} {} {} {} {} {}", run.mark, kScriptRules,
-                              run.end == ScriptEnd::other_program ? "ended" : "runs", std::max<std::int64_t>(s.turn, 0),
-                              s.instructions, s.messages, s.commands));
-    if (s.stop) {
-        out.push_back(std::format("script_stop {} {} {}",
-                                  kFaultNames[static_cast<std::size_t>(s.stop->fault) % kFaultNames.size()],
-                                  to_string(s.stop->event), std::max<std::int64_t>(s.stop->turn, 0)));
+    out.push_back(std::format("script {} {} {} {}", run.mark, kScriptRules,
+                              run.end == ScriptEnd::other_program ? "ended" : "runs",
+                              scripting::state_words(run.state)));
+    if (run.state.stop) {
+        out.push_back("script_stop " + scripting::stop_words(*run.state.stop));
     }
     for (const std::string& text : run.first_texts) {
         out.push_back(std::format("script_text {}", text));
@@ -87,40 +73,33 @@ std::vector<std::string> script_lines(const ScriptRun& run) {
 }
 
 ScriptRun parse_script(std::span<const std::string> lines, const Package& package) {
-    constexpr std::int64_t kMostTurns = 1'000'000'000, kMostCount = 1'000'000'000;
+    constexpr std::int64_t kMostCount = 1'000'000'000;
     ScriptRun out;
     std::int64_t rules = 0;
     bool readable = true;
     const std::string* const text = script_of(package);
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const auto w = words_of(lines[i]);
+        const std::span<const std::string_view> values{w};
         const std::string_view key = w.empty() ? std::string_view{} : w.front();
         if (!key.starts_with("script")) {
             continue;
         }
         bool ok = false;
-        std::int64_t turn = 0, instructions = 0, messages = 0, commands = 0;
         if (key == "script" && out.mark.empty() && w.size() == 8) {
+            const auto state = scripting::read_state(values.subspan(4));
             ok = w[1].size() == 64 && w[1].find_first_not_of("0123456789abcdef") == std::string_view::npos &&
-                 to_number(w[2], kMostCount, rules) && (w[3] == "runs" || w[3] == "ended") &&
-                 to_number(w[4], kMostTurns, turn) && to_number(w[5], kMostCount, instructions) &&
-                 to_number(w[6], kMostCount, messages) && to_number(w[7], kMostCount, commands);
+                 to_number(w[2], kMostCount, rules) && (w[3] == "runs" || w[3] == "ended") && state;
             if (ok) {
                 out.mark = w[1];
                 out.end = w[3] == "ended" ? ScriptEnd::other_program : ScriptEnd::none;
-                out.state = {.turn = turn,
-                             .instructions = static_cast<std::uint64_t>(instructions),
-                             .messages = static_cast<std::uint32_t>(messages),
-                             .commands = static_cast<std::uint32_t>(commands)};
+                out.state = *state;
             }
         } else if (key == "script_stop" && !out.mark.empty() && !out.state.stop && w.size() == 4) {
-            const auto fault = std::ranges::find(kFaultNames, w[1]);
-            const auto event = event_named(w[2]);
-            ok = fault != kFaultNames.end() && fault != kFaultNames.begin() && event &&
-                 to_number(w[3], kMostTurns, turn);
+            const auto stop = scripting::read_stop(values.subspan(1));
+            ok = stop.has_value();
             if (ok) {
-                out.state.stop = scripting::ScriptStop{
-                    .fault = static_cast<scripting::Fault>(fault - kFaultNames.begin()), .event = *event, .turn = turn};
+                out.state.stop = *stop;
                 out.end = out.end == ScriptEnd::none ? ScriptEnd::fault : out.end;
             }
         } else if (key == "script_text" && !out.mark.empty() && out.first_texts.size() < kMostFirstTexts &&
@@ -156,7 +135,7 @@ ScriptRun parse_script(std::span<const std::string> lines, const Package& packag
 // ---- answers and orders ----
 
 // The seam to the closed room: every name is looked up here, every number asked for its place in the game's tables.
-class MapScript::Access final : public scripting::CampaignAccess {
+class MapScript::Access final : public scripting::GameAccess {
 public:
     Access(const ScriptedMap& map, sim::MissionState& state) : map_(map), state_(state) {}
 

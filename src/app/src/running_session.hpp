@@ -27,6 +27,7 @@ struct RunningGame {
           far_people(s.far_people),
           person_numbers(s.person_numbers),
           campaign(s.campaign),
+          mod_scripts(s.mod_scripts),
           landing(s.pending_landing),
           reports(s.pending_reports),
           news(s.pending_news),
@@ -93,6 +94,7 @@ struct RunningGame {
         s.far_people = std::move(far_people);
         s.person_numbers = std::move(person_numbers);
         s.campaign = std::move(campaign);
+        s.mod_scripts = std::move(mod_scripts);
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
         s.pending_news = std::move(news);
@@ -160,6 +162,7 @@ struct RunningGame {
     decltype(Session::far_people) far_people;
     decltype(Session::person_numbers) person_numbers;
     decltype(Session::campaign) campaign;
+    decltype(Session::mod_scripts) mod_scripts;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
     decltype(Session::pending_news) news;

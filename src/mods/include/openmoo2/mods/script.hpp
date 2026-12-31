@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The scripts of mods in a game (#2801, docs/design/scripting.md section 12; Remake only). Each mod may bring one. It
+// runs behind a finished turn in the closed room of the campaigns' scripts: what it asks is answered from the state of
+// the game, what it orders goes through the checked orders of the campaigns (sim/mission.hpp).
+//
+// A game holds its scripts itself: the text, its words and what it remembers stand in the save, so nothing changes when
+// the mod is gone. Nothing lives between two turns but these plain values, so a turn that is dropped, run again or
+// loaded gives the same game.
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/mods/mod.hpp"
+#include "openmoo2/scripting/script_host.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::mods {
+
+// The number of the prices, limits and moments a mod's script runs with. It goes up with every change after which the
+// same script could do something else: a saved game goes on without it when the number is another one, and says so.
+inline constexpr int kScriptRules = 1;
+inline constexpr std::size_t kMostScripts = 8;  // in a game; more do not count, and the player is told
+// The files of all scripts in a save: each with the names and heads of its small archive.
+inline constexpr std::size_t kMostScriptFiles = kMostScripts * (kMostCarried + (std::size_t{64} << 10));
+
+// How a script stands.
+enum class ScriptEnd : std::uint8_t {
+    none,           // it runs
+    fault,          // a fault stopped it: state.stop
+    other_program,  // the game was saved with other prices and limits, or its lines cannot be read
+    declined,       // the player has said no to it in this game
+};
+
+// One script of a game with what it remembers.
+struct GameScript {
+    std::shared_ptr<const Mod> mod{};  // of a loaded game: made of what the save holds, never of a file in the folder
+    ScriptEnd end = ScriptEnd::none;
+    scripting::ScriptState state{};
+    std::vector<std::int64_t> values{};  // by Mod::variables
+    bool ended_now = false;              // read_scripts() has just ended it: the player is to be told. Not in a save
+    [[nodiscard]] bool runs() const noexcept { return mod != nullptr && end == ScriptEnd::none; }
+};
+using GameScripts = std::vector<GameScript>;
+
+// SHA-256 of the text, for what the player has allowed; empty without a script.
+[[nodiscard]] std::string script_mark(const Mod& mod);
+// The scripts a new game begins with: of the mods in their order, those without one passed over, at most kMostScripts.
+[[nodiscard]] GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods);
+
+// ---- in a save ----
+
+// What a save holds: the scripts as small mod files in one archive, and a line for each value. Both empty without one.
+[[nodiscard]] std::vector<std::uint8_t> script_files(const GameScripts& scripts);
+[[nodiscard]] std::vector<std::string> script_lines(const GameScripts& scripts);
+// Back again. Nothing about a script keeps a game from being loaded: one that this program would run in another way has
+// ended, one that cannot be read at all is `lost`.
+struct ReadScripts {
+    GameScripts scripts{};
+    std::size_t lost = 0;
+};
+[[nodiscard]] ReadScripts read_scripts(std::span<const std::uint8_t> files, std::span<const std::string> lines,
+                                       const RuleFile& base, const sim::RuleLimits& limits);
+
+// ---- a turn ----
+
+// What the player is told, in its order.
+struct ScriptNews {
+    std::size_t script = 0;  // place in GameScripts
+    int empire = -1;         // the person a message is for
+    std::string text{};      // key of the text
+    bool stopped = false;    // no message: the script has ended, state.stop says why
+    friend bool operator==(const ScriptNews&, const ScriptNews&) = default;
+};
+struct ScriptsStep {
+    std::vector<ScriptNews> news{};
+    std::vector<std::string> journal{};  // the orders that changed the game
+    bool game_changed = false;
+    // Why this PC could not run a script (no memory left, another C library): the turn must not count. Empty = it
+    // could.
+    std::string machine_fault{};
+};
+// Behind a finished turn: `turn_end` of every script in their order, then `turn_start` of the next turn. With `begins`,
+// before the first turn, only the latter. `scripts` and `game` change; whoever drops the turn drops both. Classic runs
+// none, whatever else has gone wrong before.
+[[nodiscard]] ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::TurnRules& rules,
+                                      GameMode mode, bool begins = false);
+
+// ---- for authors ----
+
+// What openmoo2-tool mod check says about a script. It is run: first its text, then its functions with made-up answers,
+// in a hundred turns. That finds misspelt words and faults in what is reached; it proves nothing about the rest.
+struct ScriptReport {
+    std::vector<package::Problem> problems{};
+    std::vector<std::string> events{};  // the moments it listens to
+    std::uint64_t instructions = 0;     // the most that one event took
+    bool cut_short = false;             // the trial had calculated enough: not everything was tried
+};
+[[nodiscard]] ScriptReport try_script(const Mod& mod);
+
+}  // namespace openmoo2::mods

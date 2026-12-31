@@ -19,6 +19,7 @@
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/mods/mod.hpp"
 #include "openmoo2/mods/order.hpp"
+#include "openmoo2/mods/script.hpp"
 #include "openmoo2/package/archive.hpp"
 
 namespace openmoo2::cli {
@@ -60,6 +61,7 @@ struct Checked {
     Tables rules{};
     std::shared_ptr<const package::Archive> archive{};
     mods::ReadMod read{};
+    mods::ScriptReport script{};  // tried without a game; its problems stand in `read`, too
 };
 Expected<Checked, CommandResult> check(const Args& args) {
     std::vector<sim::KeptNumber> limited;
@@ -91,6 +93,10 @@ Expected<Checked, CommandResult> check(const Args& args) {
                                 "in seinem Ordner mods nimmt das Spiel nur Dateien, deren Name auf .ommod endet"}});
     }
     if (out.read.mod) {
+        out.script = mods::try_script(*out.read.mod);
+        for (const package::Problem& p : out.script.problems) {
+            package::tell(out.read.problems, p);
+        }
         // Each number is allowed; whether all of them together are, the readers of the tables say.
         const auto changed = mods::apply_mods(*out.rules.numbers, {out.read.mod}, {0}, limits);
         if (const std::string fault = content::new_numbers_fault(*out.rules.numbers, changed.numbers); !fault.empty()) {
@@ -121,7 +127,7 @@ Expected<Checked, CommandResult> check(const Args& args) {
 }
 
 bool changes_nothing(const mods::Mod& mod) {
-    return mod.numbers.empty() && mod.sounds.empty() && mod.named_things().empty();
+    return mod.numbers.empty() && mod.sounds.empty() && mod.named_things().empty() && mod.script.empty();
 }
 
 // The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
@@ -168,6 +174,7 @@ CommandResult run_check(const CommandContext& ctx) {
         return refused(*checked, args.positional[0]);
     }
     const mods::Mod& mod = *checked->read.mod;
+    const mods::ScriptReport& script = checked->script;
     const sim::RuleLimits limits = content::rule_limits(*checked->rules.numbers);
     CommandResult r;
     r.data = {{"id", mod.head.id},
@@ -177,6 +184,7 @@ CommandResult run_check(const CommandContext& ctx) {
               {"tables", std::to_string(mod.tables)},
               {"sounds", std::to_string(mod.sounds.size())},
               {"names", std::to_string(mod.named_things().size())},
+              {"script", mod.script.empty() ? "none" : std::format("{} bytes", mod.script.size())},
               {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
               {"content_sha256", mod.content}};
     std::string numbers;
@@ -207,6 +215,18 @@ CommandResult run_check(const CommandContext& ctx) {
                                  json_quote(thing), json_quote(language), json_quote(name));
         }
     }
+    std::string moments;
+    for (const std::string& event : script.events) {
+        moments += (moments.empty() ? "" : ", ") + json_quote(event);
+    }
+    if (!mod.script.empty()) {
+        r.text += std::format("  {}: {}; at most {} of {} instructions in an event of the trial\n", mods::kScriptFile,
+                              moments.empty() ? "listens to nothing" : "listens to " + moments, script.instructions,
+                              scripting::kModLimits.instructions);
+        if (script.cut_short) {
+            r.text += "note: the script does so much work that not everything was tried\n";
+        }
+    }
     for (const package::Problem& p : checked->read.problems) {
         r.text += std::format("note: {}\n", p.sentence(Language::english));
     }
@@ -220,10 +240,14 @@ CommandResult run_check(const CommandContext& ctx) {
     }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"sounds\": [{}], \"names\": [{}], \"warnings\": {}, \"left_out\": [{}]}}",
+        "\"sounds\": [{}], \"names\": [{}], \"script\": {}, \"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, names, problems_json(checked->read.problems),
-        others);
+        json_quote(mod.sha256), json_quote(mod.content), numbers, sounds, names,
+        mod.script.empty()
+            ? std::string{"null"}
+            : std::format("{{\"bytes\": {}, \"moments\": [{}], \"instructions\": {}, \"all_tried\": {}}}",
+                          mod.script.size(), moments, script.instructions, script.cut_short ? "false" : "true"),
+        problems_json(checked->read.problems), others);
     return r;
 }
 

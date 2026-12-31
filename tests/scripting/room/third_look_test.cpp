@@ -407,7 +407,7 @@ TEST_CASE("script room third look: a deep error costs more than a flat one", "[s
 
 // #984: no memory for the program at the first call or at a later one, caught in every way that a script has.
 TEST_CASE("script room third look: a script cannot see that the program had no memory", "[scripting][room]") {
-    class Scarce final : public CampaignAccess {
+    class Scarce final : public GameAccess {
     public:
         int calls_left = 0;  // then one call has no memory, all later ones have
         bool failed = false;

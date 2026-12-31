@@ -21,7 +21,10 @@
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/own_name.hpp"
 #include "openmoo2/formats/sound_decoder.hpp"
+#include "openmoo2/formats/zip.hpp"
 #include "openmoo2/package/fields.hpp"
+#include "openmoo2/scripting/script_host.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::mods {
 
@@ -30,7 +33,7 @@ using package::Place;
 using package::Problem;
 
 const package::Format& mod_format() noexcept {
-    static constexpr std::array<Place, 15> kPlaces{{
+    static constexpr std::array<Place, 16> kPlaces{{
         {.ending = ".json", .only = "mod"},
         {.ending = ".txt", .only = "readme"},
         {.ending = ".txt", .only = "licence"},
@@ -45,7 +48,8 @@ const package::Format& mod_format() noexcept {
         {.folder = "music/", .ending = formats::kSoundEndings[1], .most = package::kMostEntryBytes},
         {.folder = "music/", .ending = formats::kSoundEndings[2], .most = package::kMostEntryBytes},
         {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
-        // Known only so that a mod with scripts gets a sentence of its own.
+        {.folder = "script/", .ending = ".lua", .only = "main"},
+        // Known only so that a script in the wrong place gets a sentence of its own.
         {.folder = "scripts/", .ending = ".lua"},
     }};
     static const package::Format kFormat{.name = "openmoo2-mod",
@@ -146,6 +150,9 @@ public:
         if (!package::has_mistake(out_.problems)) {
             mod_->sha256 = archive_.sha256();
             mod_->content = to_hex(content_.finish());
+            carry();
+        }
+        if (!package::has_mistake(out_.problems)) {
             out_.mod = mod_;
         }
         OPENMOO2_LOG_DEBUG("mods", "mod {} {}: {} numbers in {} tables, {} problems, usable={}",
@@ -168,12 +175,161 @@ private:
         }
         content_.update(std::format("{} {}\n", name, text->size()));
         content_.update(*text);
+        if (archive_.has(kScriptFile) && !name.starts_with("rules/")) {
+            carried_.emplace_back(name, *text);
+        }
         return std::move(*text);
     }
 
+    // script/main.lua: only its signs are looked at. Nothing of it runs before the player has said yes.
+    void script_file() {
+        if (!archive_.has(kScriptFile)) {
+            if (!mod_->variables.empty()) {
+                mistake(std::string{mod_format().main_file}, 0,
+                        std::format("\"variables\" are for a script, and there is no {}", kScriptFile),
+                        std::format("\"variables\" sind für ein Skript, und es gibt keine Datei {}", kScriptFile));
+            }
+            return;
+        }
+        auto text = file(std::string{kScriptFile});
+        if (!text) {
+            return;
+        }
+        if (text->empty()) {
+            mistake(std::string{kScriptFile}, 0, "the script is empty", "das Skript ist leer");
+            return;
+        }
+        if (const std::string why = scripting::check_script_text(*text); !why.empty()) {
+            const scripting::ScriptPlace place = scripting::place_of(why);
+            mistake(std::string{kScriptFile}, place.line, std::string{place.words}, std::string{place.words});
+            return;
+        }
+        mod_->script = std::move(*text);
+    }
+    // What a save takes along of a mod with a script.
+    void carry() {
+        if (mod_->script.empty()) {
+            return;
+        }
+        std::vector<formats::ZipFile> files;
+        std::size_t bytes = 0;
+        for (const auto& [name, text] : carried_) {
+            files.push_back({.name = name, .bytes = {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()}});
+            bytes += text.size();
+        }
+        if (bytes > kMostCarried) {
+            package::tell(out_.problems,
+                          {.text = {std::format("mod.json, the texts and the script have {} bytes together; with a "
+                                                "script at most {} are allowed, for every save holds them",
+                                                bytes, kMostCarried),
+                                    std::format("mod.json, die Texte und das Skript haben zusammen {} Bytes; mit einem "
+                                                "Skript sind höchstens {} erlaubt, denn jeder Spielstand enthält sie",
+                                                bytes, kMostCarried)}});
+            return;
+        }
+        mod_->carried = formats::write_stored_zip(files);
+    }
+
+    // A whole number of a variable, or `otherwise` when it is not there or wrong.
+    static std::int64_t whole(const JsonValue& e, std::string_view name, std::int64_t least, std::int64_t most,
+                              std::int64_t otherwise, const Fields& fields) {
+        const JsonValue* m = e.find(name);
+        if (m == nullptr) {
+            return otherwise;
+        }
+        if (!m->is_integer() || m->integer < least || m->integer > most) {
+            fields.mistake(
+                m->line,
+                std::format("\"{}\" must be a whole number from {} to {}, not {}", name, least, most, json_excerpt(*m)),
+                std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", name, least, most,
+                            json_excerpt(*m)));
+            return otherwise;
+        }
+        return m->integer;
+    }
+    static bool truth(const JsonValue& e, std::string_view name, const Fields& fields) {
+        const JsonValue* m = e.find(name);
+        if (m != nullptr && !m->is_bool()) {
+            fields.mistake(m->line, std::format("\"{}\" must be true or false, not {}", name, json_excerpt(*m)),
+                           std::format("\"{}\" muss true oder false sein, nicht {}", name, json_excerpt(*m)));
+            return false;
+        }
+        return m != nullptr && m->boolean;
+    }
+
+    // "variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 1000, "each_empire": true }]
+    void variables(const JsonValue& v, const Fields& fields) {
+        for (const JsonValue& e : fields.list(v, "variables", 0, kMostVariables)) {
+            if (fields.object(e, "variables")) {
+                variable(e, fields);
+            }
+        }
+    }
+    void variable(const JsonValue& e, const Fields& fields) {
+        constexpr std::array<std::string_view, 6> kParts{"id", "type", "min", "max", "start", "each_empire"};
+        fields.only(e, "variables", kParts);
+        const JsonValue* id = fields.need(e, "id");
+        const JsonValue* type = fields.need(e, "type");
+        if (id == nullptr || type == nullptr) {
+            return;
+        }
+        const bool each = truth(e, "each_empire", fields);
+        constexpr std::size_t kNumber = 3;  // "_13" behind the name of one for each empire
+        const std::size_t longest = scripting::kMaxIdLength - (each ? kNumber : std::size_t{0});
+        if (!id->is_string() || !scripting::is_id(id->string) || id->string.size() > longest) {
+            fields.mistake(id->line,
+                           std::format("\"id\" must be small letters, digits and _, a letter first, at most {} "
+                                       "characters, not {}",
+                                       longest, json_excerpt(*id)),
+                           std::format("\"id\" darf nur Kleinbuchstaben, Ziffern und _ haben, zuerst einen Buchstaben, "
+                                       "höchstens {} Zeichen, nicht {}",
+                                       longest, json_excerpt(*id)));
+            return;
+        }
+        if (!type->is_string() || (type->string != "flag" && type->string != "counter")) {
+            fields.mistake(type->line,
+                           std::format("\"type\" must be \"flag\" or \"counter\", not {}", json_excerpt(*type)),
+                           std::format("\"type\" muss \"flag\" oder \"counter\" sein, nicht {}", json_excerpt(*type)));
+            return;
+        }
+        ScriptVariable one{.id = id->string, .counter = type->string == "counter"};
+        if (one.counter) {
+            one.limits.min = whole(e, "min", -kMostCounter, kMostCounter, 0, fields);
+            one.limits.max = whole(e, "max", -kMostCounter, kMostCounter, kMostCounter, fields);
+            if (one.limits.min > one.limits.max) {
+                fields.mistake(e.line,
+                               std::format("the counter {} goes from {} to {}: \"min\" must be the smaller number",
+                                           one.id, one.limits.min, one.limits.max),
+                               std::format("der Zähler {} geht von {} bis {}: \"min\" muss die kleinere Zahl sein",
+                                           one.id, one.limits.min, one.limits.max));
+                return;
+            }
+            one.start = whole(e, "start", one.limits.min, one.limits.max,
+                              std::clamp<std::int64_t>(0, one.limits.min, one.limits.max), fields);
+        } else {
+            for (const std::string_view of_counter : {"min", "max"}) {
+                if (const JsonValue* m = e.find(of_counter)) {
+                    fields.mistake(m->line, std::format("a flag has no \"{}\"", of_counter),
+                                   std::format("ein Schalter (flag) hat kein \"{}\"", of_counter));
+                }
+            }
+            one.start = truth(e, "start", fields) ? 1 : 0;
+        }
+        const std::string name = one.id;
+        for (int n = 1; n <= (each ? sim::kMostEmpires : 1); ++n) {
+            one.id = each ? std::format("{}_{}", name, n) : name;
+            if (std::ranges::find(mod_->variables, one.id, &ScriptVariable::id) != mod_->variables.end()) {
+                fields.mistake(e.line, std::format("\"{}\" stands twice in \"variables\"", one.id),
+                               std::format("\"{}\" steht zweimal in \"variables\"", one.id));
+                return;
+            }
+            mod_->variables.push_back(one);
+        }
+    }
+
     void whole_file(const JsonValue& v, const Fields& fields) {
-        constexpr std::array<std::string_view, 6> kKnown{"$schema", "format", "format_version",
-                                                         "package", "after",  "not_with"};
+        constexpr std::array<std::string_view, 7> kKnown{"$schema", "format",   "format_version", "package",
+                                                         "after",   "not_with", "variables"};
         fields.only(v, {}, kKnown);
         mod_->head = package::read_head(v, fields);
         const package::Head& head = mod_->head;
@@ -206,6 +362,7 @@ private:
                 mod_->not_with.push_back(std::move(other));
             }
         }
+        variables(v, fields);
     }
     // The id of another mod.
     std::string other_mod(const JsonValue& v, const Fields& fields) const {
@@ -225,8 +382,8 @@ private:
             scripts = scripts || name.starts_with("scripts/");
         }
         if (scripts) {
-            mistake("scripts", 0, "this mod needs scripts, which come in a later version of OpenMOO2",
-                    "dieser Mod braucht Skripte, die in einer späteren Version von OpenMOO2 kommen");
+            mistake("scripts", 0, std::format("a mod has one script, and its file is {}", kScriptFile),
+                    std::format("ein Mod hat ein Skript, und seine Datei heißt {}", kScriptFile));
             return;
         }
         for (const package::PackedFile& f : archive_.files()) {
@@ -240,6 +397,7 @@ private:
                 names_file(f.name);
             }
         }
+        script_file();
         words_there();
         settle_names();
         settle_numbers();
@@ -842,6 +1000,7 @@ private:
     std::shared_ptr<Mod> mod_ = std::make_shared<Mod>();
     ReadMod out_{};
     Sha256 content_{};
+    std::vector<std::pair<std::string, std::string>> carried_{};  // name and content, with a script only
 };
 
 }  // namespace

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// One mod as its author made it (docs/design/mods.md section 5): the package with mod.json, its words and the numbers
-// of the rules it changes. The file comes from a stranger; what is wrong with it is a sentence with file and line, and
-// a mod with a mistake changes nothing at all.
+// One mod as its author made it (docs/design/mods.md section 5): the package with mod.json, its words, the numbers of
+// the rules it changes and its script. The file comes from a stranger; what is wrong with it is a sentence with file
+// and line, and a mod with a mistake changes nothing at all.
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -19,6 +19,7 @@
 #include "openmoo2/package/head.hpp"
 #include "openmoo2/package/problem.hpp"
 #include "openmoo2/package/words.hpp"
+#include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 
 namespace openmoo2::mods {
@@ -30,6 +31,12 @@ namespace openmoo2::mods {
 // package::kMostEntryBytes.
 inline constexpr std::uint64_t kMostSoundBytes = std::uint64_t{4} << 20;
 inline constexpr std::size_t kMostNumbers = 20'000;  // more than the rule tables have
+// The script of a mod (#2801), the one place there is, and how many flags and counters it may name.
+inline constexpr std::string_view kScriptFile = "script/main.lua";
+inline constexpr std::size_t kMostVariables = 64;
+inline constexpr std::int64_t kMostCounter = 1'000'000'000;  // as in a campaign
+// What a save carries of a mod with a script: mod.json, the words and the script together.
+inline constexpr std::size_t kMostCarried = std::size_t{512} << 10;
 
 // "economy.building_cost.7": one number of a rule table.
 struct Number {
@@ -53,6 +60,15 @@ struct ModSound {
     package::PackedPlace where{};
 };
 
+// A flag or a counter in which the script remembers something. One that is written for each empire stands here once for
+// every empire there can be, "debt_1" and so on.
+struct ScriptVariable {
+    std::string id{};
+    bool counter = false;
+    sim::MissionVariable limits{};
+    std::int64_t start = 0;
+};
+
 // Own names for things of the game (#2490): "building:7" (formats::named_thing) with the name as its author wrote it.
 using NameList = std::map<std::string, std::string, std::less<>>;
 
@@ -66,9 +82,13 @@ struct Mod {
     std::vector<ModSound> sounds{};                        // each place once
     std::map<std::string, NameList, std::less<>> names{};  // by language
     std::size_t pictures = 0;                              // files with them; this version does not use them yet
-    std::string sha256{};                                  // of the file, empty = a folder
-    // SHA-256 of what a game takes from it: the main file, the words and the numbers. Names are only shown, so a save
-    // says the same with and without them.
+    std::string script{};                                  // its text, empty = none. Only its signs are looked at here
+    std::vector<ScriptVariable> variables{};
+    // mod.json, the words and the script as a mod of their own, for the save; empty without a script.
+    std::vector<std::uint8_t> carried{};
+    std::string sha256{};  // of the file, empty = a folder
+    // SHA-256 of what a game takes from it: the main file, the words, the numbers and the script. Names are only shown,
+    // so a save says the same with and without them.
     std::string content{};
     [[nodiscard]] std::string title(std::string_view language) const {
         return words.find(head.title, language, head.default_language);

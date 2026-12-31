@@ -89,6 +89,9 @@ namespace openmoo2::campaign {
 struct Package;
 struct Run;
 }  // namespace openmoo2::campaign
+namespace openmoo2::mods {
+struct GameScript;
+}
 
 namespace openmoo2::app {
 
@@ -448,6 +451,9 @@ struct Session {
     std::function<Expected<ui::Transition, std::string>(const std::shared_ptr<const campaign::Package>&,
                                                         const campaign::Run&)>
         enter_station{};
+    // The scripts of mods the running game was begun with (#2801, mods/script.hpp); null = none, as in Classic and in a
+    // campaign.
+    std::shared_ptr<const std::vector<mods::GameScript>> mod_scripts{};
     int script_misses =
         0;  // turns behind each other that did not count because this PC could not run the script (#159)
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
@@ -477,6 +483,7 @@ struct Session {
         far_people.clear();
         person_numbers.clear();
         campaign.reset();
+        mod_scripts.reset();
         script_misses = 0;
         pending_landing.reset();
         pending_reports.clear();

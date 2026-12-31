@@ -122,12 +122,18 @@ void ModsScreen::choose(std::size_t row) {
     buttons_.enable(static_cast<std::size_t>(ModsButton::details), true);
 }
 
-void ModsScreen::toggle(std::size_t row) {
+Transition ModsScreen::toggle(std::size_t row) {
     choose(row);
     // One that stopped working while it was on can still be switched off.
     if (actions_.toggle && (rows_[row].usable || rows_[row].on)) {
+        if (actions_.ask && !rows_[row].on) {
+            if (auto question = actions_.ask(row, [this, row] { take(actions_.toggle(row)); })) {
+                return std::move(*question);
+            }
+        }
         take(actions_.toggle(row));
     }
+    return Transition::stay();
 }
 
 void ModsScreen::move(bool down) {
@@ -188,7 +194,7 @@ Transition ModsScreen::key(const InputEvent& e) {
         case Key::enter:
         case Key::space:
             if (chosen_) {
-                toggle(*chosen_);
+                return toggle(*chosen_);
             }
             break;
         case Key::up:
@@ -243,7 +249,7 @@ Transition ModsScreen::handle(const InputEvent& e) {
     }
     if (const auto row = row_at(e.pos)) {
         if (mod_switch_rect(*row - scroller_.first()).contains(e.pos)) {
-            toggle(*row);
+            return toggle(*row);
         } else {
             choose(*row);
         }

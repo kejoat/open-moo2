@@ -33,6 +33,7 @@ constexpr std::size_t kMaxArgumentBytes = 256;  // longer texts are refused befo
 struct Script {
     ApiSession* session = nullptr;  // only while an event runs
     bool loading = true;            // the text itself runs; only then on() is allowed
+    Owner owner = Owner::campaign;
     std::array<int, kEventCount> handlers{LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF, LUA_NOREF};
 };
 
@@ -132,7 +133,7 @@ int call_on(lua_State* lua) {
         return luaL_error(lua, "on() cannot be used while an event runs");
     }
     for (std::size_t i = 0; i < kEventCount; ++i) {
-        if (name == to_string(static_cast<Event>(i))) {
+        if (name == to_string(static_cast<Event>(i)) && has_event(script.owner, static_cast<Event>(i))) {
             if (script.handlers.at(i) != LUA_NOREF) {
                 return luaL_error(lua, "on(): '%s' has a function already", lua_tostring(lua, 1));
             }
@@ -154,7 +155,7 @@ void push_functions(lua_State* lua, Script& script, bool commands) {
     lua_newtable(lua);  // the metatable
     lua_newtable(lua);  // the functions
     for (const FunctionInfo& row : functions()) {
-        if (row.command == commands) {
+        if (row.command == commands && row.is_for(script.owner)) {
             lua_pushlightuserdata(lua, &script);
             lua_pushinteger(lua, static_cast<lua_Integer>(row.function));
             lua_pushcclosure(lua, guarded<call_function>, 2);
@@ -231,7 +232,7 @@ public:
 
 private:
     static EngineResult load_here(std::string_view text, const Limits& limits) {
-        Script script;
+        Script script{.owner = limits.owner};
         Room room(limits);
         EngineResult result = prepare(room, script, text);
         for (std::size_t i = 0; i < kEventCount; ++i) {
@@ -242,7 +243,7 @@ private:
 
     static EngineResult run_here(std::string_view text, const EventInfo& event, ApiSession& session,
                                  const Limits& limits) {
-        Script script;
+        Script script{.owner = limits.owner};
         Room room(limits);
         EngineResult result = prepare(room, script, text);
         const int handler = script.handlers.at(static_cast<std::size_t>(event.event));

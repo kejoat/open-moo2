@@ -53,6 +53,9 @@ public:
     // Both change the choice and give the list as it is then; rows never leave it.
     struct Actions {
         std::function<std::vector<ModRow>(std::size_t row)> toggle{};
+        // Asked before a mod is switched on: a question that comes first (its script, #2801), whose yes calls `then`.
+        // Nothing = there is none.
+        std::function<std::optional<Transition>(std::size_t row, std::function<void()> then)> ask{};
         std::function<std::vector<ModRow>(std::size_t row, bool down)> move{};
         // Asked at every tick: the same rows when more is known about one of them, a check number.
         std::function<std::optional<std::vector<ModRow>>()> later{};
@@ -89,7 +92,7 @@ private:
     Transition key(const InputEvent& event);
     Transition press(ModsButton button);
     void choose(std::size_t row);
-    void toggle(std::size_t row);
+    Transition toggle(std::size_t row);
     void move(bool down);
     void take(std::vector<ModRow> rows);
     [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number

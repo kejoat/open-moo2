@@ -47,6 +47,7 @@
 #include "job_memory.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "mod_scripts.hpp"
 #include "net_start.hpp"
 #include "net_windows.hpp"
 #include "openmoo2/app/build_lists.hpp"
@@ -1051,6 +1052,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         written = session.save.get();
     }
     write_campaign(session, written, sc);
+    write_mod_scripts(session, sc);
     if (written != nullptr) {
         sc.before_orders = save::before_orders_lines(*written);
         if (recording) {
@@ -1366,6 +1368,20 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         save_read->sidecar->campaign_pick.clear();
         save_read->sidecar->campaign_files.clear();
     }
+    // The scripts of its mods (#2801). Classic has none, as it has no numbers of mods.
+    if (session.program_is_classic() && save_read->sidecar && !save_read->sidecar->mod_scripts.empty()) {
+        OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with the scripts of mods", options.load);
+        return Unexpected<std::string>{
+            session.language == Language::german
+                ? "Dieses Spiel wurde mit Skripten von Mods begonnen. Classic kennt keine Mods: Es lässt sich nur im "
+                  "Remake laden."
+                : "This game was begun with scripts of mods. Classic has no mods: it can only be loaded in the "
+                  "Remake."};
+    }
+    LoadedModScripts mod_scripts;
+    if (save_read->sidecar) {
+        mod_scripts = take_mod_scripts(session, *save_read->sidecar);
+    }
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
@@ -1513,6 +1529,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
             session.rules_notice[i] += (session.rules_notice[i].empty() ? "" : "\n\n") + left_out[i];
         }
     }
+    session.mod_scripts = std::move(mod_scripts.scripts);
+    for (std::size_t i = 0; i < session.rules_notice.size() && !mod_scripts.told[i].empty(); ++i) {
+        session.rules_notice[i] += (session.rules_notice[i].empty() ? "" : "\n\n") + mod_scripts.told[i];
+    }
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
@@ -1652,9 +1672,9 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     auto first = open_saved_game(options, session);
-    return first
-               ? Expected<std::unique_ptr<ui::Screen>, std::string>{behind_script_question(session, std::move(*first))}
-               : std::move(first);
+    return first ? Expected<std::unique_ptr<ui::Screen>, std::string>{behind_mod_question(
+                       session, behind_script_question(session, std::move(*first)))}
+                 : std::move(first);
 }
 
 // The viewer's view of the loaded save; nullopt without one.
@@ -4107,6 +4127,13 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (campaign && (campaign->step.game_changed || !before->campaign_marks.empty())) {
         decided = true;  // the replay takes this turn as it was: it knows neither the campaign nor what it holds
     }
+    // Then the scripts of mods (#2801), when the game goes on.
+    std::optional<ModScriptsTurn> mod_scripts =
+        end.over ? std::optional<ModScriptsTurn>{} : mod_scripts_turn(session, *state, rules);
+    if (mod_scripts && !mod_scripts->refusal.empty()) {
+        return mod_scripts->refusal;  // as above
+    }
+    decided = decided || (mod_scripts && mod_scripts->step.game_changed);  // as above
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
@@ -4172,6 +4199,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     note_arrivals(session, *before);
     if (campaign) {
         store_campaign_turn(session, std::move(*campaign));
+    }
+    if (mod_scripts) {
+        store_mod_scripts_turn(session, std::move(*mod_scripts));
     }
     session.invader_prices = state->invaders.prices;
     ++session.revision;

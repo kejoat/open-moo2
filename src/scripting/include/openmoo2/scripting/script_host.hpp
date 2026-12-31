@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Runs the script of a campaign at the moments it asked for (#159, docs/design/scripting.md). The host decides what is
-// started and when it is over: Classic starts no script, an event that ends with a fault changes nothing and stops the
-// script for the rest of the map, and the game goes on. What executes the text (Lua) is behind ScriptEngine.
+// Runs the script of a campaign or a mod at the moments it asked for (#159, docs/design/scripting.md). The host decides
+// what is started and when it is over: Classic starts no script, an event that ends with a fault changes nothing and
+// stops the script for the rest of the map, and the game goes on. What executes the text (Lua) is behind ScriptEngine.
 //
 //   ScriptHost host;                                  // no script: notify() is one bit test
 //   std::string why = host.start(mode, text, engine);  // "" = running
@@ -11,6 +11,7 @@
 //   if (host.state().stop) { ... tell the player once ... }
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -31,7 +32,15 @@ struct Limits {
     std::uint32_t commands_per_turn = 256;
     std::uint32_t print_lines = 32;  // into the log, per event
     std::uint32_t print_lines_per_turn = 128;
+    Owner owner = Owner::campaign;  // which functions and moments there are
 };
+// Those of one mod. At most eight of them are in a game (mods/script.hpp), so all together do no more work in a turn
+// than one campaign may, and the share of a mod does not hang on how many others there are.
+inline constexpr Limits kModLimits{.instructions = 500'000,
+                                   .instructions_per_turn = 1'250'000,
+                                   .messages_per_turn = 2,
+                                   .commands_per_turn = 128,
+                                   .owner = Owner::mod};
 inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
 inline constexpr std::uint64_t kEventCost = 20'000;
@@ -82,6 +91,9 @@ struct ScriptStop {
     std::int64_t turn = 0;
     bool operator==(const ScriptStop&) const = default;
 };
+// "<fault> <event> <turn>" for a line of a save, and back; nothing = this program cannot have written it.
+[[nodiscard]] std::string stop_words(const ScriptStop& stop);
+[[nodiscard]] std::optional<ScriptStop> read_stop(std::span<const std::string_view> words);
 // The stop as one sentence with fixed words, for the log and as the model of the box.
 [[nodiscard]] std::string describe(const ScriptStop& stop);
 
@@ -94,6 +106,15 @@ struct ScriptState {
     std::uint32_t commands = 0;
     bool operator==(const ScriptState&) const = default;
 };
+// "<turn> <instructions> <messages> <commands>", without the stop, for a line of a save, and back.
+[[nodiscard]] std::string state_words(const ScriptState& state);
+[[nodiscard]] std::optional<ScriptState> read_state(std::span<const std::string_view> words);
+// "main.lua:3: words" of Lua or "line 3: words" of check_script_text() as the line and the words; 0 = no line in it.
+struct ScriptPlace {
+    std::uint32_t line = 0;
+    std::string_view words{};
+};
+[[nodiscard]] ScriptPlace place_of(std::string_view message) noexcept;
 
 // Why a text cannot be a script at all: too long, compiled code, broken UTF-8, or a person who reads it would see
 // another one than Lua: characters that turn the writing, control characters but tab and the line ends 0x0A and
@@ -129,9 +150,9 @@ public:
         return ((events_ >> static_cast<unsigned>(event)) & 1U) != 0;
     }
     // Tells the script about a moment. Without a script (or when it does not listen) this is one bit test.
-    void notify(const EventInfo& event, CampaignAccess& campaign) {
+    void notify(const EventInfo& event, GameAccess& game) {
         if (wants(event.event)) {
-            dispatch(event, campaign);
+            dispatch(event, game);
         }
     }
 
@@ -148,7 +169,7 @@ public:
     [[nodiscard]] const std::string& detail() const noexcept { return detail_; }
 
 private:
-    void dispatch(const EventInfo& event, CampaignAccess& campaign);
+    void dispatch(const EventInfo& event, GameAccess& game);
     void stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback);
 
     std::uint32_t events_ = 0;      // one bit per event the script listens to; 0 = no script, or stopped

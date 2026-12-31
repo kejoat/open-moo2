@@ -23,8 +23,8 @@ namespace {
 constexpr std::size_t kMostRemembered = 40;
 constexpr std::size_t kMarkLetters = 32;  // of the 64 of a SHA-256: nobody finds a second text for them
 
-std::string short_mark(const campaign::Package& package) {
-    return campaign::script_mark(package).substr(0, kMarkLetters);
+std::string_view short_mark(std::string_view mark) {
+    return mark.substr(0, kMarkLetters);
 }
 
 std::vector<std::string_view> marks_in(std::string_view text) {
@@ -47,23 +47,27 @@ campaign::ScriptedMap map_of(const Session& session, const CampaignGame& game) {
             .mode = session.program_is_classic() ? GameMode::classic : GameMode::remake};
 }
 
-// Black, with the question over it; a yes puts the waiting screen in its place.
+// Black, with the question over it; a yes puts the waiting screen in its place. `ask` opens the question and tells
+// what comes after its answer.
 class ScriptQuestionScreen final : public ui::Screen {
 public:
-    ScriptQuestionScreen(Session& session, std::unique_ptr<ui::Screen> first)
-        : session_(session), first_(std::move(first)) {}
+    // Goes on with the waiting screen.
+    using GoOn = std::function<ui::Transition()>;
+    using Ask = std::function<Expected<ui::Transition, std::string>(GoOn go_on)>;
+    ScriptQuestionScreen(Session& session, std::unique_ptr<ui::Screen> first, Ask ask)
+        : session_(session), first_(std::move(first)), ask_(std::move(ask)) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-script"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     ui::Transition tick() override {
         if (yes_) {
             return ui::Transition::replace(std::move(first_));
         }
-        if (std::exchange(asked_, true) || !session_.campaign) {
+        if (std::exchange(asked_, true)) {
             return ui::Transition::stay();
         }
-        auto question = ask_for_script(session_, *session_.campaign->package, [this](bool yes) {
-            yes_ = yes;
-            return yes ? ui::Transition::stay() : leave_campaign(session_);
+        auto question = ask_([this] {
+            yes_ = true;
+            return ui::Transition::stay();
         });
         return question ? std::move(*question) : stop_campaign_with(session_, question.error());
     }
@@ -85,6 +89,7 @@ public:
 private:
     Session& session_;
     std::unique_ptr<ui::Screen> first_;
+    Ask ask_;
     std::optional<formats::PalettePart> colours_{};
     bool asked_ = false;
     bool yes_ = false;
@@ -94,10 +99,14 @@ private:
 
 // ---- the player's yes ----
 
+bool script_mark_allowed(const Session& session, std::string_view mark) {
+    const std::string_view known = short_mark(mark);
+    return known.empty() || session.scripts_allowed.contains(std::string{known}) ||
+           std::ranges::count(marks_in(session.options.allowed_scripts), known) != 0;
+}
+
 bool script_allowed(const Session& session, const campaign::Package& package) {
-    const std::string mark = short_mark(package);
-    return mark.empty() || session.scripts_allowed.contains(mark) ||
-           std::ranges::count(marks_in(session.options.allowed_scripts), mark) != 0;
+    return script_mark_allowed(session, campaign::script_mark(package));
 }
 
 std::string with_allowed_script(std::string_view remembered, std::string_view mark) {
@@ -112,23 +121,28 @@ std::string with_allowed_script(std::string_view remembered, std::string_view ma
     return out;
 }
 
-void allow_script(Session& session, const campaign::Package& package, bool remember) {
-    const std::string mark = short_mark(package);
-    if (mark.empty()) {
+void allow_script_mark(Session& session, std::string_view mark, bool remember) {
+    const std::string known{short_mark(mark)};
+    if (known.empty()) {
         return;
     }
-    session.scripts_allowed.insert(mark);
-    OPENMOO2_LOG_INFO("app", "campaign {}: its script {} may run", package.campaign.id, mark);
+    session.scripts_allowed.insert(known);
+    OPENMOO2_LOG_INFO("app", "the script {} may run", known);
     if (remember) {
-        session.options.allowed_scripts = with_allowed_script(session.options.allowed_scripts, mark);
+        session.options.allowed_scripts = with_allowed_script(session.options.allowed_scripts, known);
         if (session.remember_options) {
             session.remember_options(session.options);
         }
     }
 }
 
-Expected<ui::Transition, std::string> ask_for_script(Session& session, const campaign::Package& package,
-                                                     std::function<ui::Transition(bool yes)> then) {
+void allow_script(Session& session, const campaign::Package& package, bool remember) {
+    allow_script_mark(session, campaign::script_mark(package), remember);
+}
+
+Expected<ui::Transition, std::string> ask_for_marks(Session& session, const std::string& text,
+                                                    std::vector<std::string> marks,
+                                                    std::function<ui::Transition(bool yes)> then) {
     auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
                               : Unexpected<std::string>{std::string{"no data is open"}};
     if (!art) {
@@ -138,6 +152,23 @@ Expected<ui::Transition, std::string> ask_for_script(Session& session, const cam
     if (!fonts) {
         return Unexpected<std::string>{fonts.error()};
     }
+    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
+                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
+    question->set_beside_game();
+    question->set_follow_up([&session, marks = std::move(marks), then = std::move(then)](bool yes) {
+        OPENMOO2_LOG_INFO("app", "{} scripts: the player says {}", marks.size(), yes ? "yes" : "no");
+        for (const std::string& mark : marks) {
+            if (yes) {
+                allow_script_mark(session, mark, true);
+            }
+        }
+        return then(yes);
+    });
+    return ui::Transition::push(std::move(question));
+}
+
+Expected<ui::Transition, std::string> ask_for_script(Session& session, const campaign::Package& package,
+                                                     std::function<ui::Transition(bool yes)> then) {
     const std::string text =
         campaign_words(session,
                        "This campaign contains a script, a small program its author has written. It can change this "
@@ -146,26 +177,34 @@ Expected<ui::Transition, std::string> ask_for_script(Session& session, const cam
                        "Diese Kampagne enthält ein Skript, ein kleines Programm ihres Autors. Es kann dieses Spiel "
                        "verändern und sonst nichts: Es kommt an keine Dateien, kein Netzwerk und kein anderes "
                        "Programm. Möchtest du damit spielen?");
-    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
-                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
-    question->set_beside_game();
-    // The files of the campaign are read already; the package lives as long as the question.
-    question->set_follow_up([&session, own = std::make_shared<const campaign::Package>(package),
-                             then = std::move(then)](bool yes) {
-        OPENMOO2_LOG_INFO("app", "campaign {}: the player says {} to its script", own->campaign.id, yes ? "yes" : "no");
-        if (yes) {
-            allow_script(session, *own, true);
-        }
-        return then(yes);
-    });
-    return ui::Transition::push(std::move(question));
+    return ask_for_marks(session, text, {campaign::script_mark(package)}, std::move(then));
+}
+
+std::unique_ptr<ui::Screen> script_question_screen(Session& session, std::unique_ptr<ui::Screen> first,
+                                                   std::string text, std::vector<std::string> marks,
+                                                   std::function<void()> without) {
+    return std::make_unique<ScriptQuestionScreen>(
+        session, std::move(first),
+        [&session, text = std::move(text), marks = std::move(marks),
+         without = std::move(without)](const ScriptQuestionScreen::GoOn& go_on) {
+            return ask_for_marks(session, text, marks, [go_on, without](bool yes) {
+                if (!yes) {
+                    without();
+                }
+                return go_on();
+            });
+        });
 }
 
 std::unique_ptr<ui::Screen> behind_script_question(Session& session, std::unique_ptr<ui::Screen> first) {
     if (!session.campaign || !session.campaign->script.runs() || script_allowed(session, *session.campaign->package)) {
         return first;
     }
-    return std::make_unique<ScriptQuestionScreen>(session, std::move(first));
+    return std::make_unique<ScriptQuestionScreen>(
+        session, std::move(first), [&session](const ScriptQuestionScreen::GoOn& go_on) {
+            return ask_for_script(session, *session.campaign->package,
+                                  [&session, go_on](bool yes) { return yes ? go_on() : leave_campaign(session); });
+        });
 }
 
 // ---- one turn ----
@@ -235,9 +274,8 @@ std::string ScriptedTurn::refusal(Session& session) const {
 
 // ---- what is told ----
 
-std::string script_stopped_text(const Session& session, const campaign::ScriptRun& script) {
-    const bool de = session.language == Language::german;
-    const scripting::ScriptStop stop = script.state.stop.value_or(scripting::ScriptStop{});
+StopWords stop_words_of(const scripting::ScriptStop& stop, Language language) {
+    const bool de = language == Language::german;
     std::string when;
     switch (stop.event) {
         case scripting::Event::turn_start:
@@ -270,6 +308,12 @@ std::string script_stopped_text(const Session& session, const campaign::ScriptRu
             why = de ? "Es enthält einen Fehler" : "there is a mistake in it";
             break;
     }
+    return {.when = std::move(when), .why = std::string{why}};
+}
+
+std::string script_stopped_text(const Session& session, const campaign::ScriptRun& script) {
+    const bool de = session.language == Language::german;
+    const auto [when, why] = stop_words_of(script.state.stop.value_or(scripting::ScriptStop{}), session.language);
     return de ? std::format(
                     "Das Skript dieser Kampagne wurde {} angehalten: {}. Das Spiel geht ohne es weiter. Teile der "
                     "Geschichte können fehlen; die Karte lässt sich jetzt auch wie ein normales Spiel gewinnen. "

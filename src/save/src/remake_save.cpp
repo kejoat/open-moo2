@@ -651,6 +651,24 @@ private:
             out_.campaign_files.assign(s.payload.begin(), s.payload.end());
             return std::nullopt;
         }
+        if (tag == "MDEF") {
+            if (auto e = once(s, seen_mdef_)) {
+                return e;
+            }
+            if (s.payload.size() > kRemakeMaxCampaign) {
+                return err(
+                    RemakeErrorCode::too_large, s.at,
+                    std::format("scripts of mods of {} bytes, at most {}", s.payload.size(), kRemakeMaxCampaign));
+            }
+            out_.mod_files.assign(s.payload.begin(), s.payload.end());
+            return std::nullopt;
+        }
+        if (tag == "MSCR") {
+            if (auto e = once(s, seen_mscr_)) {
+                return e;
+            }
+            return campaign_lines(s, "the scripts of mods", out_.mod_scripts);
+        }
         if (tag == "TURN") {
             if (auto e = once(s, seen_turn_)) {
                 return e;
@@ -1328,7 +1346,8 @@ private:
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
          seen_nums_ = false, seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false,
          seen_room_ = false, seen_size_ = false, seen_wide_ = false, seen_camp_ = false, seen_misn_ = false,
-         seen_cdef_ = false, seen_stat_ = false, seen_brif_ = false, seen_camx_ = false, seen_pick_ = false;
+         seen_cdef_ = false, seen_stat_ = false, seen_brif_ = false, seen_camx_ = false, seen_pick_ = false,
+         seen_mdef_ = false, seen_mscr_ = false;
 };
 
 // ---- writing ----
@@ -1612,7 +1631,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         e = e ? e : make_error(RemakeErrorCode::bad_value, name, 0, fault);
     }
     for (const auto* lines :
-         {&save.campaign_run, &save.campaign_map, &save.campaign_briefing, &save.campaign_more, &save.campaign_pick}) {
+         {&save.campaign_run, &save.campaign_map, &save.campaign_briefing, &save.campaign_more, &save.campaign_pick,
+          &save.mod_scripts}) {
         for (const std::string& line : *lines) {
             e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
         }
@@ -1818,6 +1838,14 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!save.campaign_files.empty()) {
         w.section(out, "CDEF", save.campaign_files);
     }
+    if (save.mod_files.size() > kRemakeMaxCampaign) {
+        return Unexpected{make_error(
+            RemakeErrorCode::too_large, name, 0,
+            std::format("scripts of mods of {} bytes, at most {}", save.mod_files.size(), kRemakeMaxCampaign))};
+    }
+    if (!save.mod_files.empty()) {
+        w.section(out, "MDEF", save.mod_files);
+    }
     const std::vector<std::string> message_log = readable_lines(save.message_log, "the message log", name);
     const std::vector<std::string> map_notes = readable_lines(save.map_notes, "the map notes", name);
     // The sections of lines. One that is larger could be written, but not be read again.
@@ -1828,8 +1856,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         std::size_t most = kRemakeMaxTextSection;
     };
     for (const Lines& s :
-         {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
-          Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection},
+         {Lines{"MSCR", "the scripts of mods", save.mod_scripts}, Lines{"TURN", "a waiting turn", save.turn},
+          Lines{"jrnl", "a journal", save.journal}, Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection},
           Lines{"note", "map notes", map_notes, kRemakeMaxLogSection},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
           Lines{"stat", "records of the empires", save.statistics, kRemakeMaxStatistics},
@@ -1986,6 +2014,8 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.campaign_more = settings->campaign_more;
         out.campaign_pick = settings->campaign_pick;
         out.campaign_files = settings->campaign_files;
+        out.mod_files = settings->mod_files;
+        out.mod_scripts = settings->mod_scripts;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
         out.turn_calculation = settings->turn_calculation;
@@ -2278,6 +2308,8 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.campaign_more = save.campaign_more;
     sc.campaign_pick = save.campaign_pick;
     sc.campaign_files = save.campaign_files;
+    sc.mod_files = save.mod_files;
+    sc.mod_scripts = save.mod_scripts;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     sc.turn_calculation = save.turn_calculation;
