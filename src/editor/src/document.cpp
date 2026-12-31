@@ -315,6 +315,11 @@ PackageFiles Document::files() const {
     return out;
 }
 
+std::vector<Problem> Document::problems() const {
+    const campaign::EveryProblem every;
+    return judge(files());
+}
+
 Document Document::without_steps() const {
     Document out;
     out.root_ = root_;
@@ -704,6 +709,11 @@ bool Document::step(std::vector<Done>& from, std::vector<Done>& to) {
 
 bool Document::undo() {
     return step(done_, undone_);
+}
+void Document::drop_last() {
+    if (undo()) {
+        undone_.pop_back();
+    }
 }
 bool Document::redo() {
     return step(undone_, done_);

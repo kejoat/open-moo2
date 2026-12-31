@@ -19,24 +19,28 @@ using namespace parts;
 
 namespace {
 
-std::size_t count_text(const JsonValue& v, std::string_view text) {
-    std::size_t out = v.is_string() && v.string == text ? std::size_t{1} : std::size_t{0};
+// `first`: the text whose second one is meant, when there may be one; only a guide shows it.
+std::size_t count_text(const JsonValue& v, std::string_view text, std::string_view first, bool guide) {
+    std::size_t out = 0;
     for (const JsonValue& item : v.items) {
-        out += count_text(item, text);
+        out += count_text(item, text, first, guide);
     }
     for (const JsonMember& m : v.members) {
-        out += !names_id(m.key) ? count_text(m.value, text) : std::size_t{0};
+        if (m.value.is_string()) {
+            const bool shows = m.value.string == text || (guide && !first.empty() && m.value.string == first);
+            out += names_text(m.key) && shows ? std::size_t{1} : std::size_t{0};
+        } else {
+            out += count_text(m.value, text, first, guide || m.key == "guide");
+        }
     }
     return out;
 }
 
 }  // namespace
 
-bool names_id(std::string_view member) noexcept {
-    constexpr std::array<std::string_view, 18> kIds{"id",       "to",     "on",      "start",   "from",  "place",
-                                                    "who",      "whom",   "goal",    "look_at", "group", "design",
-                                                    "variable", "map_of", "outcome", "event",   "scene", "reserve"};
-    return std::ranges::find(kIds, member) != kIds.end();
+bool names_text(std::string_view member) noexcept {
+    constexpr std::array<std::string_view, 6> kTexts{"title", "summary", "ruler", "text", "name", "needs_text"};
+    return std::ranges::find(kTexts, member) != kTexts.end();
 }
 
 std::string words_file_of(const Document& document) {
@@ -46,7 +50,10 @@ std::string words_file_of(const Document& document) {
 
 std::size_t uses_of_text(const Document& document, std::string_view name) {
     const JsonValue* file = document.find({std::string{kMain}});
-    return file != nullptr ? count_text(*file, name) : std::size_t{0};
+    const bool second = name.ends_with(campaign::kLightText) && has_text(document, name);
+    const std::string_view first =
+        second ? name.substr(0, name.size() - campaign::kLightText.size()) : std::string_view{};
+    return file != nullptr ? count_text(*file, name, first, false) : std::size_t{0};
 }
 
 bool has_text(const Document& document, std::string_view name) {
@@ -65,7 +72,9 @@ void erase_text(const Document& document, std::string_view name, std::vector<Com
         return;
     }
     for (const std::string& file : document.file_names()) {
-        if (Path at{file, std::string{name}}; file.starts_with("text/") && document.find(at) != nullptr) {
+        Path at{file, std::string{name}};
+        if (const JsonValue* words = file.starts_with("text/") ? document.find(at) : nullptr;
+            words != nullptr && words->is_string()) {
             out.push_back(erase_value(std::move(at)));
         }
     }
@@ -125,10 +134,10 @@ OwnText title_text(const Document& document, Ids* taken) {
     if (name.empty() || words.empty() || document.find({words}) == nullptr) {
         return {};
     }
-    std::vector<Path> along;  // the titles of the stations that share it
+    std::vector<Path> along;  // the maps that have no name of their own; an ending was called so by its author (#2757)
     const JsonValue* stations = document.find({std::string{kMain}, std::string{kStations}});
     for (std::size_t i = 0; stations != nullptr && i < stations->items.size(); ++i) {
-        if (text_in(stations->items[i], "title") == name) {
+        if (text_in(stations->items[i], "title") == name && text_in(stations->items[i], "kind") == "map") {
             along.push_back({std::string{kMain}, std::string{kStations}, i, std::string{"title"}});
         }
     }

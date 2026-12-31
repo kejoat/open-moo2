@@ -5,9 +5,11 @@
 // what is typed, shown with spaces, and renamed everywhere at once.
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/editor/document.hpp"
 
@@ -38,10 +40,13 @@ using Ids = std::set<std::string, std::less<>>;
 
 // Gives an id another name wherever it is used, the texts among them ({place:gate}), as one step to undo; `step` = its
 // name, "" = made from both. Refused, with
-// the reason: an id that is not there, a new one that is taken or none, and when the game would find a mistake in the
-// campaign that it had not before (a text that another map shows, too).
+// the reason: an id that is not there, a new one that is taken or none, when the game would find a mistake in the
+// campaign that it had not before (a text that another map shows, too), and when a text would say something else but
+// for the id. `known`: what the game says about the document as it is; filled here when it is empty, for whoever tries
+// one name after the other.
+using KnownProblems = std::optional<std::vector<campaign::Problem>>;
 [[nodiscard]] Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::string_view station,
                                                         std::string_view from, std::string_view to,
-                                                        std::string step = {});
+                                                        std::string step = {}, KnownProblems* known = nullptr);
 
 }  // namespace openmoo2::editor

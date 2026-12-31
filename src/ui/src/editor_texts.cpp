@@ -948,6 +948,9 @@ Transition TextsScreen::tick() {
         take_anyway_ = false;
     }
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
+    if (const editor::Words note = desk_->work->take_note(); !note.empty()) {
+        tell(said(note));
+    }
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
         desk_->work->look_outside();
     }

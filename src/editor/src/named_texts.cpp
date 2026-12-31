@@ -3,7 +3,6 @@
 #include "openmoo2/editor/named_texts.hpp"
 
 #include <algorithm>
-#include <array>
 #include <map>
 #include <utility>
 
@@ -16,12 +15,6 @@ namespace openmoo2::editor {
 using namespace parts;
 
 namespace {
-
-// The members whose word is the name of a text (used_texts() of the game's check knows the same ones).
-bool names_text(std::string_view member) noexcept {
-    constexpr std::array<std::string_view, 6> kTexts{"title", "summary", "ruler", "text", "name", "needs_text"};
-    return std::ranges::find(kTexts, member) != kTexts.end();
-}
 
 class Collector {
 public:

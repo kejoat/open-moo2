@@ -655,6 +655,26 @@ TEST_CASE("editor, all texts: time with thousands of texts", "[.editor-speed]") 
         timed("the check", 5, [&] { (void)t.work().document().check(); });
         timed("the table written", 3, [&] { REQUIRE(t.work().write_table("de", false).has_value()); });
         timed("the table taken", 3, [&] { REQUIRE(t.work().take_table("t").has_value()); });
+        // The name of something the story remembers, letter by letter: everything that names it follows (#2765).
+        REQUIRE(
+            t.work()
+                .change_rules("flag", "map",
+                              [](const editor::RuleEdit& e) { return e.add_event(*editor::effect_form("set_flag")); })
+                .fault.empty());
+        const editor::Ids known = editor::ids_of(t.work().document(), editor::IdKind::variable, "map");
+        REQUIRE_FALSE(known.empty());
+        std::string name = *known.begin(), typed = "Blue";
+        const std::size_t looks = editor::times_judged();
+        constexpr int kLetters = 10;  // the first one also asks for the name of before
+        timed("a letter of a name", kLetters, [&] {
+            typed += "x";
+            const auto now = t.work().type_id("a name", editor::IdKind::variable, "map", name, typed);
+            REQUIRE(now.has_value());
+            name = *now;
+        });
+        std::printf("the reader looks %.1f times for it\n",
+                    static_cast<double>(editor::times_judged() - looks) / kLetters);
+        t.work().finish_typing();
         // A hint with a line lets the reader look twice, as it did after every letter before.
         REQUIRE(t.work()
                     .change_chart("hint", [](const editor::ChartEdit& e) { return e.set_bring("map", true); })

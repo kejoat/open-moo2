@@ -545,6 +545,20 @@ void open_ways(const Chart& chart, std::vector<Point>& out) {
 
 }  // namespace
 
+bool only_in_file(const Document& document, const Plan& plan, const Advice& advice) {
+    Path named;
+    if (advice.about == Advice::About::title) {
+        named = {std::string{kMain}, std::string{"package"}, std::string{"title"}};
+    } else if (const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);
+               advice.about == Advice::About::star_name && task != plan.tasks.end()) {
+        named = name_named(document, task->place, plan.map);
+    }
+    const JsonValue* name = named.empty() ? nullptr : document.find(named);
+    const JsonValue* words =
+        name != nullptr && name->is_string() ? document.find({words_file_of(document), name->string}) : nullptr;
+    return words != nullptr && !words->is_string();
+}
+
 std::vector<Point> points_of(const Document& document, const Chart& chart, const std::vector<Finding>& found,
                              const std::vector<Plan>& plans, const KnownGalaxy& known, std::string_view naming) {
     std::vector<Point> out;
@@ -590,6 +604,10 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         for (Advice& advice : galaxy != nullptr ? all_advice(plan, *galaxy) : std::vector<Advice>{}) {
             if (advice.about == Advice::About::title) {
                 continue;  // the reader says it of every text
+            }
+            if (only_in_file(document, plan, advice)) {
+                advice.repaired.reset();
+                advice.button = {};
             }
             // The place of a goal; when the name of its star is what is wrong, the place with that name.
             const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);

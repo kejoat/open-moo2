@@ -40,32 +40,32 @@ ChartResult not_there() {
     return refuse("There is no such station.", "Diese Station gibt es nicht.");
 }
 
-// Every text below a value, without the names of other parts.
+// The name of every text below a value; `use` also gets whether a guide shows it.
 template <class F>
-void each_text(const JsonValue& v, F&& use) {
-    if (v.is_string()) {
-        use(v.string);
-    }
+void each_text(const JsonValue& v, F&& use, bool guide = false) {
     for (const JsonValue& item : v.items) {
-        each_text(item, use);
+        each_text(item, use, guide);
     }
     for (const JsonMember& m : v.members) {
-        if (!names_id(m.key)) {
-            each_text(m.value, use);
+        if (!m.value.is_string()) {
+            each_text(m.value, use, guide || m.key == "guide");
+        } else if (names_text(m.key)) {
+            use(m.value.string, guide);
         }
     }
 }
 // Gives texts of a part other names.
 void rename_texts(JsonValue& v, const std::vector<std::pair<std::string, std::string>>& names) {
-    if (v.is_string()) {
-        const auto at = std::ranges::find(names, v.string, &std::pair<std::string, std::string>::first);
-        v.string = at != names.end() ? at->second : v.string;
-    }
     for (JsonValue& item : v.items) {
         rename_texts(item, names);
     }
     for (JsonMember& m : v.members) {
-        rename_texts(m.value, names);
+        if (!m.value.is_string()) {
+            rename_texts(m.value, names);
+        } else if (names_text(m.key)) {
+            const auto at = std::ranges::find(names, m.value.string, &std::pair<std::string, std::string>::first);
+            m.value.string = at != names.end() ? at->second : m.value.string;
+        }
     }
 }
 
@@ -146,31 +146,36 @@ void ChartEdit::erase_texts(std::vector<Command>& out, const JsonValue& gone, co
         return;
     }
     std::set<std::string, std::less<>> names;
-    each_text(gone, [&](const std::string& s) { names.insert(s); });
-    // What the rest of the file says: everything without this part.
-    const auto look = [&](const auto& self, const JsonValue& v, Path& here) -> void {
-        if (here == at) {
-            return;
+    each_text(gone, [&](const std::string& s, bool /*guide*/) { names.insert(s); });
+    // What the rest of the file shows: everything without this part.
+    const auto keep = [&](const std::string& s, bool guide) {
+        names.erase(s);
+        if (guide) {  // and the second text of the page
+            names.erase(s + std::string{campaign::kLightText});
         }
-        if (v.is_string()) {
-            names.erase(v.string);
-        }
+    };
+    const auto look = [&](const auto& self, const JsonValue& v, Path& here, bool guide) -> void {
         for (std::size_t i = 0; i < v.items.size(); ++i) {
             here.emplace_back(i);
-            self(self, v.items[i], here);
+            if (here != at) {
+                self(self, v.items[i], here, guide);
+            }
             here.pop_back();
         }
         for (const JsonMember& m : v.members) {
-            if (names_id(m.key)) {
-                continue;
-            }
             here.emplace_back(m.key);
-            self(self, m.value, here);
+            if (here != at) {
+                if (!m.value.is_string()) {
+                    self(self, m.value, here, guide || m.key == "guide");
+                } else if (names_text(m.key)) {
+                    keep(m.value.string, guide);
+                }
+            }
             here.pop_back();
         }
     };
     Path here{std::string{kMain}};
-    look(look, *file, here);
+    look(look, *file, here, false);
     for (const std::string& name : names) {
         erase_text(document_, name, out);
     }
@@ -501,7 +506,7 @@ ChartResult ChartEdit::add_at(StationKind kind, const std::vector<WayRef>& ways,
         }
         node = *made;
         std::set<std::string, std::less<>> shown;
-        each_text(node, [&](const std::string& s) { shown.insert(s); });
+        each_text(node, [&](const std::string& s, bool /*guide*/) { shown.insert(s); });
         std::vector<std::pair<std::string, std::string>> names{{text_in(node, "title"), title}};
         for (const JsonMember& m : words->members) {
             if (m.key != names.front().first && shown.contains(m.key)) {
