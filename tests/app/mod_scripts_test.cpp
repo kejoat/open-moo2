@@ -329,6 +329,33 @@ TEST_CASE("mod scripts in the program: the recording takes their turns as they w
     CHECK(app::replay_image(*(*player)->session().save) == image);
 }
 
+// What an order leaves the next real turn has to stand: technologies for everybody at every end of a turn, money at
+// both ends of its range, relations up and down. Every technology is given once, also those an empire has.
+TEST_CASE("mod scripts in the program: the turns behind every order run", "[app][mods][script]") {
+    Game g("mod-script-orders");
+    g.add(R"(on('turn_end', function(e)
+  for who = 1, game.empires() do
+    for n = 0, 17 do
+      local number = (e.turn - 1) * 18 + n
+      if number <= 211 then act.give_technology(who, number) end
+    end
+    act.give_money(who, e.turn % 2 == 0 and -1000000 or 1000000)
+    if who > 1 then act.change_relation(1, who, e.turn % 2 == 0 and -100 or 100) end
+  end
+  act.add('count', 1)
+end))");
+    g.begin();
+    for (int n = 1; n <= 14; ++n) {
+        INFO("turn " << n);
+        g.turn();
+        CHECK(g.session.mod_scripts->front().runs());
+        g.session.pending_reports.clear();
+    }
+    CHECK(g.count() == 14);
+    const auto state = save::to_turn_state(*g.session.save, "s");  // a game that can be read
+    CHECK(state.has_value());
+}
+
 TEST_CASE("mod scripts in the program: with several people they do not count, and that is said",
           "[app][mods][script]") {
     Game g("mod-script-several");
