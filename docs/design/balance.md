@@ -81,7 +81,7 @@ A ± on the page is always the range of 19 of 20 cases, about two standard error
 | `opt.combat.computer_destroys_planets` | a choice, off at first; measured in `rule-options.md` ("Three rules of 2026-12-27") |
 | `fix.ai.strong_ships`, also for the colonies at a star (#2586) | 400 games of 300 turns with all recommended rules, without and with this part (2026-12-30): every game the same to the last number. No colony is worth that much there |
 | `fix.ai.plan_owner` (#2668) | marked `same`, on in new games since S203. 1000 pairs of games with a person who provokes everybody (2026-12-31): 973 the same to the end, colonies he lost -0.1 ±0.3 percent, beaten as often; 600 pairs for the strength: nothing beyond 0.5 percent. A planet rarely changes hands while a plan is under way |
-| `opt.research.keep_surplus`, the choice of the computer empires (#2585) | the option is a choice, off at first; a computer empire does not count what it has kept when it chooses. A trial in which it did was not taken: it made them weaker in games with the option, 400 pairs of games, at turn 300 people -5.0 ±3.2 percent, production -12.9 ±7.6, research -13.7 ±7.3. They took dear technologies more often, see "Why the research choice" below. As it is, the option gives them +31.8 ±9.5 percent production against a game without it |
+| `opt.research.keep_surplus`, the choice of the computer empires (#2585) | the option is a choice, off at first. A computer empire prefers, among the fields within its reach, one that is nearly paid. Against the choice without the kept points, 3600 pairs of games, at turn 300: people +0.7 ±1.2 percent, production +1.5 ±3.2, research +4.4 ±2.8. The other ways, and why not: "Kept research points" below. The option itself gave them +31.8 ±9.5 percent production against a game without it (400 pairs, before this change) |
 | the limit from which a large empire frightens the others (0x25C7C, #2584) | no switch. It counts colonies by the size of the galaxy, not by the stars. With three times the stars and a limit that grows with them (a trial, 240 pairs): wars and pacts of the computer empires as before, people +1.0 ±1.9 percent and production +7.8 ±4.6 at turn 300. Left as it is |
 | `opt.diplomacy.small_technologies_less` (#2433) | off at first. 600 pairs of games for each kind of giver: elected in 24 to 31 percent of the councils with it, 24 to 27 without (each ±7 to 8), so no difference beyond chance; without gifts all 1200 games are the same |
 | `opt.newgame.room_for_ships` | on at first, for games with many stars or empires; what it does to the difficulty was not measured |
@@ -102,3 +102,26 @@ fault keeps the big technologies from them, and they take several small ones tha
 
 **Open:** why a person's empire still had 13 ±10 percent more people on the two easiest levels without the three; a rule that brings the
 difficulty back to the original's before 1.0 (#2404).
+
+## Kept research points and the choice of the computer empires
+
+With `opt.research.keep_surplus` a computer empire has points in hand when it chooses its next field: about 39 percent of the new price after a breakthrough, and about 72 percent when a technology from elsewhere makes it choose
+again in the middle of a field (more than a third of all choices; worked out from the points in the games). Until 2026-12-31 it did not look at them (#2585). Its choice has two parts: a **limit** (only fields it can finish within
+15 turns) and a **weight** (value of the technology divided by the turns). Every way to count the points was measured: computer empires at turn 300 against the choice without them, in percent, all recommended rules, option on.
+
+| Way | Games | People | Production | Research | Taken |
+|---|---|---|---|---|---|
+| the same choice with other luck: what chance alone does | 1200 | +0.9 ±2.1 | +1.1 ±5.0 | +2.6 ±4.5 | |
+| points off the price in both parts, the first idea | 1200 | -3.8 ±2.0 | -8.7 ±5.2 | -7.6 ±4.5 | no |
+| A: points in the limit only | 1200 | -6.8 ±1.9 | -15.8 ±4.8 | -15.4 ±3.7 | no |
+| B: in both parts the turns a person's window shows, so with the waiting for the chance | 1200 | +2.8 ±2.1 | +5.6 ±5.2 | +7.4 ±4.8 | no |
+| C: points in the weight only | 3600 | +0.7 ±1.2 | +1.5 ±3.2 | +4.4 ±2.8 | **yes** |
+
+- **Why the first idea and A fail: the limit.** With the kept points in it, dearer fields come within reach, and the dearest within reach wins nearly always. In the same position the mean price of the choice was 1396 instead of
+  1025 with A. It is the effect of the section above: a few big technologies are worth less over a long game than several small ones. **So never put the kept points into the limit.**
+- **B** makes the computer empires stronger by more than 1 to 2 percent. It is no repair of this fault but another difficulty.
+- **C** does what was missing: what is nearly paid is preferred. A dear field that takes more than 15 turns at the whole price is still passed over, on purpose.
+- **What C shifts:** research is higher, by 1.6 to 7.2 percent; people and production show no clear difference. By level (720 games each) only the second hardest stands out: research +8.7 ±5.2, production +7.7 ±4.3; the hardest
+  has +3.2 ±4.6 and -1.4 ±5.3. One of five levels can stand out by chance.
+- **The first trial** (batch 165) said -13.7 ±7.3 for research with the first idea. That was the first 400 of these games; the ones after them show less.
+- **Not measured:** the option without the other recommended rules, and together with the two rules for every technology of a field.
