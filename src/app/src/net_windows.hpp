@@ -25,7 +25,9 @@ namespace openmoo2::app {
 // What the console says to whoever waits, at both ends: the turn, what happens now, and what everybody does. `turn`:
 // where the game stands, null = nobody has said it yet. `instead`: a sentence (UTF-8) that takes the place of what
 // happens now, "" = none. The names come from the session's game; without one there are no rows.
-[[nodiscard]] ui::OthersView others_view(const Session& session, const TurnWord* turn, const std::string& instead);
+// `names`: the copy in the session is of that game, else nobody is named.
+[[nodiscard]] ui::OthersView others_view(const Session& session, const TurnWord* turn, const std::string& instead,
+                                         bool names = true);
 
 // The box of a guest without a connection: why, as far as that is known, and the ways on: another try, unless it would
 // end alike, or the main menu. It calls Session::net_game. The error names what is missing for it.

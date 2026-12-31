@@ -776,12 +776,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         return turn_screen(session, name);
     }
     leave_seat(session);
-    if (std::ranges::all_of(seats, [&](const save::Seat& seat) { return seat.done || elsewhere(seat); })) {
-        return others_play_screen(session, name);  // nobody at this computer has a line to click
+    if (session.net_game) {
+        session.net_game->begins_waiting();  // nobody sits here any more: who is next goes by that
+    }
+    const auto may_choose = [&](const save::Seat& seat) {
+        return !seat.done && !elsewhere(seat) && may_sit(session, seat.empire);
+    };
+    if (std::ranges::none_of(seats, may_choose)) {
+        return others_play_screen(session, name);  // nobody at this computer has a line to click now
     }
     auto rows = seat_rows(session, seats);
     for (std::size_t n = 0; rows && n < rows->size(); ++n) {
-        (*rows)[n].done = (*rows)[n].done || elsewhere(seats[n]);  // nobody here chooses for them
+        (*rows)[n].done = !may_choose(seats[n]);  // nobody here chooses for the others, and nobody before his turn
     }
     Expected<std::shared_ptr<const ui::NextPlayerArt>, std::string> art = Unexpected<std::string>{"no rows"};
     if (rows) {
@@ -790,8 +796,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     if (!art) {
         // Nobody can choose himself without the pictures: the first who is not done is called. Never a map.
         const std::string why = rows ? art.error() : rows.error();
-        const auto open =
-            std::ranges::find_if(seats, [&](const save::Seat& seat) { return !seat.done && !elsewhere(seat); });
+        const auto open = std::ranges::find_if(seats, may_choose);
         const std::uint16_t next = open->empire;  // there is one, see above
         OPENMOO2_LOG_WARN("app", "{}; player {} is called instead", why, next);
         session.data_missing = data_file_of(why);  // looked for again when he sits down

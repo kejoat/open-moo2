@@ -229,6 +229,9 @@ public:
     // He is back at this computer, or goes on alone.
     void take_back(sim::PlayerId empire);
     [[nodiscard]] bool far(int empire) const noexcept;
+    // Whether a person plays this empire in the game that is open, or has played it until it fell. After a load the
+    // computer can play the empire of a guest: he has no seat then, until a game with him is open again.
+    [[nodiscard]] bool has_person(int empire) const;
 
     // The answer to a request that came from the program of `empire`; who it is, the connection says, never the
     // request.

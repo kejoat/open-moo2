@@ -26,7 +26,7 @@ namespace openmoo2::app {
 
 // Changes with every change of a form below. Two programs of the same build have the same one; it is asked first so
 // that programs of all versions can tell each other which they are.
-inline constexpr std::uint16_t kNetForm = 7;
+inline constexpr std::uint16_t kNetForm = 8;
 
 // The numbers go over the line.
 enum class NetKind : std::uint8_t {
@@ -71,6 +71,9 @@ struct SeatWord {
     SeatSecret secret{};
     // Only from the host: the turns (stardate x 10) in which somebody there played for this person (S186).
     std::vector<std::uint32_t> played{};
+    // Only from the host: the last question of a turn that went on without his answer, 0 = none. An answer he gave
+    // without a line can be the one to it.
+    std::uint32_t missed = 0;
     friend bool operator==(const SeatWord&, const SeatWord&) = default;
 };
 [[nodiscard]] NetBytes write_seat(const SeatWord& seat);

@@ -254,12 +254,28 @@ void HostTable::look_for_other_game() {
         game_ = session_.own_files;
     }
     for (auto& [empire, chair] : chairs_) {
-        if (!session_.far_people.contains(empire)) {
+        const bool person = has_person(empire);
+        if (person && session_.far_people.contains(empire)) {
+            continue;
+        }
+        chair = Chair{.ask = std::move(chair.ask)};
+        if (person) {
             send_elsewhere(session_, empire);
             OPENMOO2_LOG_INFO("app", "another game: empire {} at another computer sits down anew", empire);
-            chair = Chair{.ask = std::move(chair.ask)};
+        } else {
+            bring_back(session_, empire);  // the computer plays it in this game
         }
     }
+}
+
+bool HostTable::has_person(int empire) const {
+    if (!session_.save) {
+        return true;  // the main menu: nobody knows yet
+    }
+    return std::ranges::any_of(save::living_seats(*session_.save),
+                               [empire](const save::Seat& seat) { return int{seat.empire} == empire; }) ||
+           std::ranges::any_of(save::fallen_people(*session_.save),
+                               [empire](std::uint16_t person) { return int{person} == empire; });
 }
 
 void HostTable::give_away(sim::PlayerId empire, AskPerson ask) {
@@ -281,7 +297,8 @@ void HostTable::take_back(sim::PlayerId empire) {
 }
 
 bool HostTable::far(int empire) const noexcept {
-    return empire >= 0 && chairs_.contains(static_cast<sim::PlayerId>(empire));
+    return empire >= 0 && chairs_.contains(static_cast<sim::PlayerId>(empire)) &&
+           session_.far_people.contains(static_cast<std::uint16_t>(empire));
 }
 
 Answer HostTable::answer(sim::PlayerId empire, const Request& request) {

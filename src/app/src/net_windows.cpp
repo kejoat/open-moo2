@@ -196,7 +196,7 @@ std::unique_ptr<ui::Screen> guest_windows_screen(Session& session, std::string n
     return std::make_unique<GuestWindowsScreen>(session, std::move(name));
 }
 
-ui::OthersView others_view(const Session& session, const TurnWord* turn, const std::string& instead) {
+ui::OthersView others_view(const Session& session, const TurnWord* turn, const std::string& instead, bool names) {
     const bool german = session.language == Language::german;
     const auto words = [german](std::string_view english, std::string_view in_german) {
         return render::utf8_to_font_text(german ? in_german : english);
@@ -209,14 +209,14 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
     const auto in = [](const std::vector<std::uint8_t>& empires, std::uint16_t empire) {
         return std::ranges::find(empires, empire) != empires.end();
     };
-    // The turn waits for him, or he plays. A guest who has not sat down yet knows no names.
+    // The turn waits for him, or he plays. A guest who has not sat down in this game yet knows no names.
     std::string who;
     std::optional<std::uint8_t> active;
     if (turn != nullptr) {
         active = turn->running ? turn->asked : turn->playing;
         who = active ? words("Somebody else", "Jemand anderes") : std::string{};
     }
-    if (turn != nullptr && session.save) {
+    if (turn != nullptr && session.save && names) {
         for (const save::Seat& seat : save::living_seats(*session.save)) {
             if (in(turn->fallen, seat.empire)) {
                 continue;  // his copy is older than that

@@ -554,6 +554,13 @@ bool plays_on(const sim::TurnState& state, int empire) {
            state.players.u8(empire, kEliminated) == 0;
 }
 
+// Whether he may read his box at another computer, in the language there. In a network game that is not known yet:
+// whoever is played for here can be back before the next turn. Read here, the box gets its words from
+// lost_planet_words().
+bool may_read_elsewhere(const Session& session, int empire) {
+    return session.guests || session.far_people.contains(static_cast<std::uint16_t>(empire));
+}
+
 // Shows a box, or with several people keeps it until the one it is for sits down.
 void give_box(Session& session, int empire, const std::string& text) {
     if (!played_by_seats(session)) {
@@ -582,8 +589,7 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         const std::string name = loss == Loss::leader ? leader_name(state.leaders, other)
                                                       : session.save->players[static_cast<std::size_t>(other)].race;
         std::string text;
-        if (session.far_people.contains(static_cast<std::uint16_t>(before)) && planet >= 0 &&
-            planet < state.planets.count()) {
+        if (may_read_elsewhere(session, before) && planet >= 0 && planet < state.planets.count()) {
             const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
             // Numbers and names, for a person at another computer: "<mark><Loss>|<place>|<star>_<name>".
             // A bar in a name is a letter of the data's fonts; the underscore no field takes (#2217).
@@ -634,7 +640,7 @@ void tell_left_spies(Session& session, const sim::TurnState& state) {
         }
         const int empire = static_cast<int>(e.v[0]);
         const std::string number = std::to_string(e.v[1]);
-        const bool far = session.far_people.contains(static_cast<std::uint16_t>(empire));
+        const bool far = may_read_elsewhere(session, empire);
         OPENMOO2_LOG_DEBUG("app", "empire {} is told that {} of its spies left for want of money", empire, number);
         give_box(session, empire,
                  far ? std::format("{}{}|{}", kLostPlanetMark, kLeftSpies, number) : left_spies_text(session, number));
