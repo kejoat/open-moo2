@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q165",
+			"when": "now",
+			"issue": 2620,
+			"title": "Mouse pointers in battle: larger again?",
+			"asked": "2026-12-31",
+			"about": "You wished for the drawn pointers of the races at half their size, and on the map that fits. In a battle the pointer changes over a ship: attack, scan, boarding, not possible. An independent tester found these signs hard to see now, because they lie on a colourful ship. The picture shows the game's own dots; on your screen the pointers are drawn a little finer.",
+			"pictures": [
+				{ "title": "The signs over a ship in battle", "note": "From the left: before (batch 163), now at 100 percent, now at 50 percent. Rows: not possible, attack, scan, boarding.", "images": [
+					{ "file": "q165-1.webp", "label": "Before, now at 100 percent, now at 50 percent", "alt": "Four mouse pointers over ships in a battle at three sizes", "width": 972, "height": 980 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "In battle in between, one and a half times as large as now", "means": "The signs over a ship are easy to see and still smaller than before. On the map and in all windows everything stays as it is now. The size you choose in the settings counts for both." },
+				{ "key": "B", "name": "In battle as large as before", "means": "Twice as large as now, as in the left column. Everywhere else as now." },
+				{ "key": "C", "name": "Leave it as it is", "means": "Half the size everywhere, as you wished. Who wants larger signs takes 150 or 200 percent in the settings; then the pointer on the map gets larger, too." }
+			],
+			"recommend": "A",
+			"why": "In a battle the pointer says what a click will do, so it has to be seen at once. One and a half times is enough for that and still lets you see the ship."
+		},
+		{
 			"id": "Q160",
 			"when": "now",
 			"issue": 2641,
