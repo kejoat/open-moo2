@@ -232,6 +232,24 @@ void put_right(Surface& surface, const render::FontSet& fonts, const render::Tex
     put(surface, fonts, ts, {right - render::text_width(fonts, ts, text), top}, text);
 }
 
+// The style and place of a text in the design choice: in the Remake one wider than its room is squeezed, the original
+// lets it run over what stands beside it (#2679).
+struct FittedText {
+    render::TextStyle style;
+    std::int32_t down = 0;
+};
+FittedText fitted(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
+                  std::int32_t room, bool as_original) {
+    if (as_original) {
+        return {style};
+    }
+    const render::TextStyle small = render::squeezed_style(fonts, style, text, room);
+    return {small, (fonts.faces[style.font].height - fonts.faces[small.font].height) / 2};
+}
+constexpr std::int32_t kTitleRoom = 308;  // inside the frame, around the colon's column
+constexpr std::int32_t kNameRoom = 131;   // from a design's name to the colon
+constexpr std::int32_t kHullRoom = 130;   // from the colon to the end of the class name
+
 // The bar beside the ship grid; none for less than a page.
 void draw_scroll_bar(Surface& surface, std::size_t count, std::size_t first) {
     if (count < static_cast<std::size_t>(kRefitCells)) {
@@ -341,12 +359,10 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
 // See the header.
 std::string refit_price_line(const sim::BuildScreenView& view, std::size_t ship, std::size_t design) {
     const std::string& words = view.refit_price_words.at(access_language() == Language::german ? 1 : 0);
-    const std::size_t at = words.find("{}");
-    if (at == std::string::npos || ship >= view.refit_ships.size() || view.refit_ships[ship].price[design] < 0) {
+    if (words.empty() || ship >= view.refit_ships.size() || view.refit_ships[ship].price[design] < 0) {
         return {};
     }
-    std::string line = words;
-    return line.replace(at, 2, std::to_string(view.refit_ships[ship].price[design]));
+    return render::font_text_with(words, {std::to_string(view.refit_ships[ship].price[design])});
 }
 
 void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
@@ -370,7 +386,8 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
     if (ship != nullptr) {
         const std::string title =
             format_game_text(art.texts.e_string(kEPickDesign), std::array<FormatArg, 1>{std::string_view{ship->name}});
-        put_centred(surface, fonts, style_of(4, kSetNormal), kRefitDesignColonX, 20, title);
+        const FittedText fit = fitted(fonts, style_of(4, kSetNormal), title, kTitleRoom, view.as_original);
+        put_centred(surface, fonts, fit.style, kRefitDesignColonX, 20 + fit.down, title);
     }
     // The five design slots.
     for (int row = 0; row < 5; ++row) {
@@ -380,10 +397,12 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
         }
         const render::TextStyle ts = style_of(4, set_of(row));
         const std::int32_t y = ((row + 1) * 179) / 8 + 49;
-        put(surface, fonts, ts, {kRefitDesignNameX, y}, d.name);
+        const FittedText name = fitted(fonts, ts, d.name, kNameRoom, view.as_original);
+        put(surface, fonts, name.style, {kRefitDesignNameX, y + name.down}, d.name);
         put_centred(surface, fonts, ts, kRefitDesignColonX, y, ":");
         const std::string hull = d.hull < art.hull_names.size() ? art.hull_names[d.hull] : std::string{};
-        put_right(surface, fonts, ts, kRefitDesignHullX, y, hull);
+        const FittedText kind = fitted(fonts, ts, hull, kHullRoom, view.as_original);
+        put_right(surface, fonts, kind.style, kRefitDesignHullX, y + kind.down, hull);
     }
     // The line that leads to the design screen.
     {

@@ -387,3 +387,53 @@ TEST_CASE("text: every letter of a language's own goes there and back (#1839)", 
     CHECK(render::utf8_to_font_text("\xC3\xA9t\xC3\xA9 \xC3\x87\xC3\xA0 \xC3\xB1") == "ete Ca n");
     CHECK(render::utf8_to_font_text("\xE2\x82\xAC") == "?");
 }
+
+TEST_CASE("text: a value gets its place in a text of ours with the signs of any data (#2674)", "[render][text]") {
+    for (const bool own : {false, true}) {  // true: French, Spanish and Italian data, where { and } are letters
+        CAPTURE(own);
+        render::use_own_signs(own);
+        const std::string price = render::font_text_with("Umr\xC3\xBCsten kostet {} Produktion", {"62"});
+        const std::string two = render::font_text_with("{} = {}", {"a{}|", "#b"});
+        const std::string spare = render::font_text_with("no place", {"5"});
+        const std::string open = render::font_text_with("one {} two {}", {"1"});
+        const std::string rest = render::utf8_to_font_text(" two {}");
+        const std::string equal = render::utf8_to_font_text(" = ");
+        render::use_own_signs(false);
+        CHECK(price == "Umr\xFCsten kostet 62 Produktion");
+        CHECK(two == "a{}|" + equal + "#b");  // a value stays as it is, also when it looks like a place
+        CHECK(spare == "no place");
+        CHECK(open == "one 1" + rest);
+    }
+}
+
+// The smallest font of the game has a meaningless picture on every code from 0x80 on.
+TEST_CASE("text: in the Remake the letters come also where a font has a meaningless picture (#2675)",
+          "[render][text]") {
+    constexpr std::string_view kUmlauts = "\xC4\xD6\xDC\xE4\xF6\xFC\xDF";
+    render::FontSet original;
+    auto& small = original.faces[0];
+    for (const char c : std::string_view{"AOUaousen"}) {
+        small.glyphs[static_cast<std::uint8_t>(c)] = {{0, 2, 1}};
+        small.advance[static_cast<std::uint8_t>(c)] = 3;
+    }
+    for (unsigned code = 0x80; code < 0xFF; ++code) {
+        small.glyphs[code] = {{7, 7, 5}};
+        small.advance[code] = 8;
+    }
+    const auto junk = [](const render::FontSet& fonts, char c) {
+        const auto code = static_cast<std::uint8_t>(c);
+        return fonts.faces[0].advance[code] == 8 || fonts.faces[0].glyphs[code].empty() ||
+               fonts.faces[0].glyphs[code].front().x == 7;
+    };
+    const render::FontSet classic = render::with_composed_umlauts(original);
+    const render::FontSet remake =
+        render::with_plain_letters(render::with_composed_umlauts(render::with_free_letter_codes(original)));
+    for (const char c : kUmlauts) {
+        CAPTURE(static_cast<unsigned>(static_cast<std::uint8_t>(c)));
+        CHECK(junk(classic, c));  // every picture of the original stays
+        CHECK_FALSE(junk(remake, c));
+    }
+    CHECK_FALSE(junk(remake, '\xE9'));          // a letter in a name from other data: the plain one
+    CHECK(remake.faces[0].advance[0x80] == 8);  // no letter stands there
+    CHECK(remake.faces[0].advance[0xFC] == remake.faces[0].advance['u']);
+}

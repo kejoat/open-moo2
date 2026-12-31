@@ -3137,12 +3137,7 @@ std::string bases_scrapped_text(const Session& session, std::uint8_t star, std::
                                                    bases == 1 ? "The other finished settlement base is"
                                                               : count + " finished settlement bases are",
                                                    bc, unit);
-    // The star's name is in the font's own letters already.
-    std::string text = render::utf8_to_font_text(words);
-    if (const std::size_t at = text.find("{}"); at != std::string::npos) {
-        text.replace(at, 2, name);
-    }
-    return text;
+    return render::font_text_with(words, {name});  // the star's name is in the font's own letters already
 }
 
 // A star asks for a planet: the choice box, and for a finished colony base that is closed without a planet the question
@@ -5216,8 +5211,7 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
     view->real_build_time = rule_option_on(session, "fix.ui.build_time");
     view->blackout = view->blackout && view->real_build_time;
     if (rule_option_on(session, "opt.ui.refit_price_shown")) {
-        view->refit_price_words = {render::utf8_to_font_text("The refit costs {} production"),
-                                   render::utf8_to_font_text("Umrüsten kostet {} Produktion")};
+        view->refit_price_words = {"The refit costs {} production", "Umrüsten kostet {} Produktion"};
     }
     return std::move(*view);
 }

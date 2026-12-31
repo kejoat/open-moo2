@@ -719,6 +719,82 @@ TEST_CASE("refit popup 2: the price of the refit is named only with the option (
     CHECK(ui::refit_price_line(v, 3, 0).empty());
 }
 
+// With French, Spanish and Italian data { and } have other codes in a finished text, and no price came (#2674).
+TEST_CASE("refit popup 2: the price is named with the signs of any data", "[ui][build][refit]") {
+    sim::BuildScreenView v;
+    v.refit_ships.resize(1);
+    v.refit_ships[0].price = {748, -1, -1, -1, -1};
+    v.refit_price_words = {"costs {} production", "Umr\xC3\xBCsten kostet {}"};
+    render::use_own_signs(true);
+    const std::string english = ui::refit_price_line(v, 0, 0);
+    ui::set_access_look({}, Language::german);
+    const std::string german = ui::refit_price_line(v, 0, 0);
+    ui::set_access_look({});
+    render::use_own_signs(false);
+    CHECK(english == "costs 748 production");
+    CHECK(german == "Umr\xFCsten kostet 748");
+}
+
+TEST_CASE("refit popup 2: long names stay in their places in the Remake (#2679)", "[ui][build][refit][classic]") {
+    constexpr std::size_t kPickDesign = 0x321;
+    auto fonts = std::make_shared<render::FontSet>();
+    for (std::size_t f = 0; f < fonts->faces.size(); ++f) {
+        fonts->faces[f].height = static_cast<std::int32_t>(6 + 2 * f);
+        for (const char c : std::string_view{"NCT"}) {  // the colon has no picture: only the names are seen
+            fonts->faces[f].advance[static_cast<std::uint8_t>(c)] = static_cast<std::uint8_t>(3 + 2 * f);
+            for (std::int16_t x = 0; x < static_cast<std::int16_t>(3 + 2 * f); ++x) {
+                fonts->faces[f].glyphs[static_cast<std::uint8_t>(c)].push_back({x, 1, 1});
+            }
+        }
+    }
+    auto strings = std::make_shared<formats::StringTable>();
+    strings->strings.resize(kPickDesign + 1);
+    strings->strings[kPickDesign] = "TTTTTTTTTT%s";
+    ui::RefitPopupArt art;
+    art.fonts = fonts;
+    art.texts.e = strings;
+    art.hull_names = {"CCCCCCCCCCCCCCC", "C"};
+    // The first and last column with a letter's colour in these rows.
+    const auto ink = [&](const sim::BuildScreenView& view, std::int32_t from, std::int32_t to) {
+        ui::Surface surface;
+        ui::draw_refit_design_popup(surface, art, view, {});
+        std::pair<std::int32_t, std::int32_t> out{640, -1};
+        for (std::int32_t y = from; y < to; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (surface.pixels().at({x, y}) == 0xFD) {
+                    out = {std::min(out.first, x), std::max(out.second, x)};
+                }
+            }
+        }
+        return out;
+    };
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        sim::BuildScreenView view;
+        view.as_original = classic;
+        view.refit_ships.resize(1);
+        view.refit_ships[0].name = std::string(26, 'N');
+        view.refit_designs[0].named = true;
+        view.refit_designs[0].name = std::string(15, 'N');
+        view.refit_designs[0].hull = 1;
+        view.refit_ships[0].hull = 1;
+        const std::int32_t row = 2 * 179 / 8 + 49 - 22;  // of the first design
+        const auto title = ink(view, 15, 45);
+        CHECK((title.first >= 160 && title.second <= 480) == !classic);
+        view.refit_designs[0].hull = 5;  // no class name
+        view.refit_ships[0].hull = 5;
+        const auto name = ink(view, row, row + 20);
+        CHECK(name.first == ui::kRefitDesignNameX);
+        CHECK((name.second < ui::kRefitDesignColonX - 2) == !classic);
+        view.refit_designs[0].name.clear();
+        view.refit_designs[0].hull = 0;
+        view.refit_ships[0].hull = 0;
+        const auto hull = ink(view, row, row + 20);
+        CHECK(hull.second <= ui::kRefitDesignHullX);
+        CHECK((hull.first > ui::kRefitDesignColonX + 2) == !classic);
+    }
+}
+
 TEST_CASE("refit popup 1: no outline of the pointed cell while a box lies over the popup", "[ui][build][refit]") {
     auto shared_view = std::make_shared<sim::BuildScreenView>();
     shared_view->refit_ships.push_back({.ship = 1, .name = "One"});

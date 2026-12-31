@@ -123,7 +123,7 @@ struct BuildScreenView {
     bool numbered_ships = false;                  // Tactical Combat off: a new ship's name carries a number ...
     std::array<std::uint16_t, 6> ship_numbers{};  // ... the next one by hull class
     // `opt.ui.refit_price_shown`: the words above a pointed design in the second REFIT popup, with {} for the price in
-    // production, in English and German; empty = not shown, as in the original (filled by the program).
+    // production, in English and German, as UTF-8; empty = not shown, as in the original (filled by the program).
     std::array<std::string, 2> refit_price_words{};
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};

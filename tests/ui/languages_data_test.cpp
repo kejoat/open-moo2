@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -38,6 +39,22 @@ TEST_CASE("languages: every one of the data has its texts, letters, credits and 
         ui::Assets assets(files);
         REQUIRE(assets.language() == static_cast<unsigned>(language));
         REQUIRE(assets.fonts());
+        // The German letters and the sharp s of our own texts have a picture in every size, also in the smallest font,
+        // whose own picture there is a wide box (#2675); Classic keeps that one.
+        ui::Assets original(files, true);
+        REQUIRE(original.fonts());
+        for (std::size_t f = 0; f < formats::kFontCount; ++f) {
+            const render::FontFace& face = (*assets.fonts())->faces[f];
+            for (const auto& [letter, base] :
+                 {std::pair{0xC4, 'A'}, {0xD6, 'O'}, {0xDC, 'U'}, {0xE4, 'a'}, {0xF6, 'o'}, {0xFC, 'u'}}) {
+                CAPTURE(f, letter);
+                CHECK_FALSE(face.glyphs[static_cast<std::size_t>(letter)].empty());
+                CHECK(std::abs(face.advance[static_cast<std::size_t>(letter)] -
+                               face.advance[static_cast<std::size_t>(base)]) <= 1);
+            }
+            CHECK(face.advance[0xDF] > 0);
+        }
+        CHECK((*original.fonts())->faces[0].advance[0xFC] == 8);
         const auto h = assets.h_strings();
         const auto e = assets.e_strings();
         const auto tech = assets.tech_names();
