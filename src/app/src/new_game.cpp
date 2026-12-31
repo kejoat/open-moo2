@@ -836,6 +836,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.campaign = std::move(campaign);
     session.mod_scripts = std::move(scripts.scripts);
     session.rules_notice = std::move(scripts.told);
+    session.pending_reports = std::move(scripts.reports);  // from here on a save holds them
     for (const std::string& order : scripts.journal) {
         std::ranges::move(save::journal_lines(save::full_stardate(*session.save), order),
                           std::back_inserter(session.journal));
@@ -910,7 +911,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     // The home star name prompt opens over the map at once (docs/re/new-game.md).
     if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(built_map->get())) {
-        ask_home_star_name(session, *map, own_star, home_name);
+        ask_behind_reports(session, *map, [&session, own_star, home_name](ui::GalaxyMapScreen& self) {
+            ask_home_star_name(session, self, own_star, home_name);
+        });
     }
     // A new game starts without a research target: the question comes right after the first turn (the TURN button of
     // build_galaxy_map arms it).

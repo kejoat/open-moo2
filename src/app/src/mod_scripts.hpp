@@ -26,7 +26,9 @@ using BothTexts = std::array<std::string, 2>;
 struct NewModScripts {
     std::shared_ptr<const mods::GameScripts> scripts{};  // null = the game has none
     std::vector<std::string> journal{};
-    BothTexts told{};
+    // What they told at the start, each a box of its own (Session::pending_reports), so that a save holds it.
+    std::vector<std::string> reports{};
+    BothTexts told{};  // that they do not count
 };
 [[nodiscard]] Expected<NewModScripts, std::string> begin_mod_scripts(const Session& session, save::SaveFile& game,
                                                                      bool alone);
@@ -53,6 +55,11 @@ struct LoadedModScripts {
     BothTexts told{};
 };
 [[nodiscard]] LoadedModScripts take_mod_scripts(const Session& session, save::Sidecar& sidecar);
+// Whether the game has a running script that the player has neither allowed nor declined: the question is not answered
+// yet. No turn ends before it is (app::end_turn), whatever way led there, or the script would have missed a turn.
+[[nodiscard]] bool mod_question_waits(const Session& session);
+// Why the turn does not end then, in the player's language (UTF-8).
+[[nodiscard]] std::string mod_question_waits_text(const Session& session);
 // The first screen of a loaded game. When it was begun with scripts that the player does not know yet, the question
 // comes first; after a no the game goes on without them.
 [[nodiscard]] std::unique_ptr<ui::Screen> behind_mod_question(Session& session, std::unique_ptr<ui::Screen> first);
@@ -61,6 +68,8 @@ struct LoadedModScripts {
 
 // The question before a mod with a script is switched on; the title is a stranger's.
 [[nodiscard]] std::string mod_script_question(const Session& session, const std::string& title);
+// The question before a loaded game; `titles` as in quotation marks, at most two and a number.
+[[nodiscard]] std::string mod_load_question(const Session& session, const std::string& titles);
 // One piece of news as a text for the player.
 [[nodiscard]] std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news,
                                             Language language);

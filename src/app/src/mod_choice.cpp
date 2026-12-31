@@ -1150,6 +1150,15 @@ void make_mods_folder(const ModShelf& shelf, const Session& session) {
     std::filesystem::create_directories(shelf.folder, ec);
 }
 
+std::string no_mods_text(Language language) {
+    return language == Language::german ? "Das Programm wurde mit --no-mods gestartet: Die Mods im Ordner sind aus. "
+                                          "Ein geladenes Spiel behält die "
+                                          "Regeln und Skripte, mit denen es begonnen wurde."
+                                        : "The program was started with --no-mods: the mods in the folder are off. A "
+                                          "loaded game keeps the rules "
+                                          "and scripts it was begun with.";
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session) {
     if (is_classic(session)) {
         return Unexpected<std::string>{"mods are a part of the Remake; Classic is the original game"};
@@ -1164,9 +1173,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
     const auto shelf = std::make_shared<ModShelf>(look_at_mods(options, session, ModLook::heads));
     make_mods_folder(*shelf, session);  // the player is sent there to put a file in
     std::string nothing =
-        options.no_mods
-            ? (is_german(session) ? std::string{"Das Programm wurde mit --no-mods gestartet: Alle Mods sind aus."}
-                                  : std::string{"The program was started with --no-mods: all mods are off."})
+        options.no_mods ? no_mods_text(session.language)
         : shelf->not_all.en == too_long_words().en
             ? std::format("{}. {}",
                           is_german(session) ? "Der Pfad des Ordners der Mods ist zu lang"

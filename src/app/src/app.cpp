@@ -3862,7 +3862,8 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
             return;
         }
         if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map)) {
-            ask_loaded_home_star_name(session, *galaxy);
+            ask_behind_reports(session, *galaxy,
+                               [&session](ui::GalaxyMapScreen& self) { ask_loaded_home_star_name(session, self); });
         }
         return;
     }
@@ -4031,6 +4032,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     if (session.campaign && sim::question_waits(session.campaign->mission, session.campaign->state)) {
         return "end turn: a question of the campaign waits for its answer";
+    }
+    if (mod_question_waits(session)) {
+        return mod_question_waits_text(session);
     }
     auto prepared = prepare_turn(session);
     const auto turn_started = std::chrono::steady_clock::now();
@@ -6368,6 +6372,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 arm_loaded_reports(session, *base);
             }
             arm_campaign_end(session, *base);
+            // The new map must not take away the question about a script that is not answered yet.
+            base = behind_mod_question(session, behind_script_question(session, std::move(base)));
         }
         // --colony, --research, ... open a screen over the map.
         if (const std::string why = start_not_shown(options, session); !why.empty()) {

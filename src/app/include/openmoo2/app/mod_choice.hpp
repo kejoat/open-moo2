@@ -106,6 +106,8 @@ std::string take_mods(const Options& options, Session& session);
 [[nodiscard]] ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModShelf>& shelf);
 // Makes the folder the window sends the player to, but not in the place of one that is away while mods are remembered.
 void make_mods_folder(const ModShelf& shelf, const Session& session);
+// What the window says when the program was started with --no-mods, UTF-8.
+[[nodiscard]] std::string no_mods_text(Language language);
 // The window Mods, from the main menu or the menu of a running game.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session);
 

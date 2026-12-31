@@ -112,6 +112,7 @@ struct Game {
         REQUIRE(begun.has_value());
         session.save = std::make_shared<const save::SaveFile>(std::move(game));
         session.mod_scripts = begun->scripts;
+        session.pending_reports = begun->reports;
         return std::move(*begun);
     }
     void turn() {
@@ -233,20 +234,55 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     CHECK((g.bytes() == whole));  // no list of both when they differ
     CHECK(mods::script_lines(*g.session.mod_scripts) == lines);
 
-    // On another PC the question comes first. A door that forgets it: the game goes on without the script.
+    // On another PC the question comes first, and whatever way leads past it: no turn ends before the answer, or the
+    // script would have missed one (the command line did that).
     g.session.scripts_allowed.clear();
     map = app::load_into_session(g.options, g.session, path);
     REQUIRE(map.has_value());
     CHECK((*map)->name() == "campaign-script");
-    const std::int64_t before = g.count();
+    CHECK(app::mod_question_waits(g.session));
+    const auto before = g.session.save;
+    const std::int64_t count = g.count();
+    CHECK(app::end_turn(g.session) == app::mod_question_waits_text(g.session));
+    CHECK(g.session.save == before);
+    CHECK(g.session.mod_scripts->front().runs());
+    CHECK(app::behind_mod_question(g.session, std::move(*map))->name() == "campaign-script");  // it does not get lost
+    app::allow_script_mark(g.session, mods::script_mark(*g.session.mod_scripts->front().mod), false);
+    CHECK_FALSE(app::mod_question_waits(g.session));
     g.turn();
-    CHECK(g.count() == before);
+    CHECK(g.count() == count + 101);
 
     // Classic refuses it.
     g.session.program_mode = save::SidecarMode::classic;
     const auto classic = app::load_into_session(g.options, g.session, path);
     REQUIRE_FALSE(classic.has_value());
     CHECK(classic.error().find("scripts of mods") != std::string::npos);
+}
+
+// The start of a game tells each message in a box of its own, and a save made before they were read has them all.
+TEST_CASE("mod scripts in the program: what they tell at the start is kept until it is read",
+          "[app][mods][script][saves]") {
+    Game g("mod-script-start");
+    for (const char* id : {"test.a", "test.b", "test.c"}) {
+        g.add("on('turn_start', function() act.tell(1, 'hello') end)", id);
+    }
+    const std::vector<std::string> all{"Mod \"Title of test.a\": Hello", "Mod \"Title of test.b\": Hello",
+                                       "Mod \"Title of test.c\": Hello"};
+    CHECK(g.begin().reports == all);
+    REQUIRE(app::save_to_slot(g.session, 3, "start").empty());
+    g.session.pending_reports.clear();
+    REQUIRE(app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"))
+                .has_value());
+    CHECK(g.session.pending_reports == all);
+}
+
+// --no-mods leaves the folder alone; a loaded game keeps its own script.
+TEST_CASE("mod scripts in the program: the window says what --no-mods does", "[app][mods][script]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string text = app::no_mods_text(language);
+        INFO(text);
+        CHECK(text.find(language == Language::german ? "Ein geladenes Spiel" : "A loaded game") != std::string::npos);
+    }
 }
 
 TEST_CASE("mod scripts in the program: a damaged state never keeps a game from being loaded",
