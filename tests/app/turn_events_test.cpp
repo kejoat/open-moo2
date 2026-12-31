@@ -8,10 +8,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/scouts.hpp"
@@ -28,6 +31,19 @@ using namespace openmoo2;
 namespace {
 
 constexpr std::size_t kHome = 7, kFar = 8, kShip = 2, kStarColonies = 0x38;
+
+// A network game is open, and whoever plays elsewhere is not there at the moment.
+struct NobodyThere final : app::TurnGuests {
+    int turn_begins() override { return 1; }
+    void turn_over(int /*turn*/) override {}
+    void look_after() noexcept override {}
+    bool takes(const app::BattleQuestion& /*q*/) override { return false; }
+    [[nodiscard]] const std::string& fault() const override { return none; }
+    void waits_here(std::optional<sim::PlayerId> /*person*/) override {}
+    std::optional<std::pair<int, int>> said() override { return std::nullopt; }
+    [[nodiscard]] bool waits() const override { return false; }
+    std::string none{};
+};
 
 // A game of one human, empire 0, who sees every fleet; the only ship on the map belongs to empire 1.
 app::Session game() {
@@ -476,10 +492,14 @@ TEST_CASE("spies: whoever loses them for want of money is told how many, and he 
     auto seats = std::make_shared<save::SaveFile>(*s.save);
     save::set_game_mode(*seats, save::GameMode::hotseat);
     s.save = std::move(seats);
-    for (const bool far : {false, true}) {
-        INFO("at another computer: " << far);
+    // In a network game also for one who is played for here: he can be back before he reads it (#2724).
+    enum class Sits : std::uint8_t { here, elsewhere, gone };
+    for (const Sits sits : {Sits::here, Sits::elsewhere, Sits::gone}) {
+        const bool far = sits != Sits::here;
+        CAPTURE(static_cast<int>(sits));
         s.far_people.clear();
-        if (far) {
+        s.guests = sits == Sits::gone ? std::make_shared<NobodyThere>() : nullptr;
+        if (sits == Sits::elsewhere) {
             s.far_people.insert(std::uint16_t{0});
         }
         s.loaded_windows.clear();
@@ -590,9 +610,13 @@ TEST_CASE("lost leaders: the Remake tells the employer alone that his leader die
     auto seats = std::make_shared<save::SaveFile>(*s.save);
     save::set_game_mode(*seats, save::GameMode::hotseat);
     s.save = std::move(seats);
-    for (const bool far : {false, true}) {
-        INFO("at another computer " << far);
-        if (far) {
+    enum class Sits : std::uint8_t { here, elsewhere, gone };  // #2724, as for the spies above
+    for (const Sits sits : {Sits::here, Sits::elsewhere, Sits::gone}) {
+        const bool far = sits != Sits::here;
+        CAPTURE(static_cast<int>(sits));
+        s.far_people.clear();
+        s.guests = sits == Sits::gone ? std::make_shared<NobodyThere>() : nullptr;
+        if (sits == Sits::elsewhere) {
             s.far_people.insert(std::uint16_t{0});
         }
         app::tell_lost_leaders(s, *state);

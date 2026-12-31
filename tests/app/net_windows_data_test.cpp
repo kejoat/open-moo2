@@ -502,6 +502,60 @@ TEST_CASE("network windows: one that nobody waits for any more closes and says s
     fs::remove_all(folder);
 }
 
+TEST_CASE("network windows: an answer that got lost with the line is told (#2720, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const fs::path save = content::from_utf8(battle_save());
+    const fs::path folder = test::unique_root("openmoo2-net-guest-lost-answer");
+    fs::create_directories(folder);
+    Two p(save, folder, {.least = 1, .most = 10});
+    p.both_end_their_turn();
+    p.until_there("battle-target");
+    p.line->stop_listening();
+    p.line->weather().cut = 10'000;
+    p.until("the cut", [&] { return !p.joined->guest().here(); });
+    p.click_there(first_enemy_fleet(*p.guest_screens));
+    p.until("the window closes", [&] { return p.there() != "battle-target"; }, 200);
+    CHECK(p.guest->data_notice.empty());  // nobody knows yet
+    p.until_next_turn();                  // without him
+    p.line->weather().cut = 0;
+    REQUIRE(p.line->listen().has_value());
+    p.joined->try_again();  // the box after a minute asks for it
+    std::string told;
+    p.until(
+        "the word",
+        [&] {
+            const auto* const box = dynamic_cast<const ui::NoticeBoxScreen*>(p.guest_screens->top());
+            told = box != nullptr ? box->text() : p.guest->data_notice;
+            return !told.empty();
+        },
+        3000);
+    CHECK(told == "The game went on without your answer.");
+    fs::remove_all(folder);
+}
+
+TEST_CASE("network windows: a notice closes when another game is open at the host (#2722, needs MOO2_LBX_DIR)",
+          "[app][net][hotseat][data]") {
+    const fs::path save = content::from_utf8(battle_save());
+    const fs::path folder = test::unique_root("openmoo2-net-guest-old-notice");
+    fs::create_directories(folder);
+    Two p(save, folder, {.least = 1, .most = 10});
+    p.both_end_their_turn();
+    p.until_there("battle-target");
+    p.click_there(first_enemy_fleet(*p.guest_screens));
+    p.until_there("battle-attacked");  // it only tells something, and he does not click it away
+    p.until_next_turn();
+    CHECK(p.there() == "battle-attacked");
+    app::Options options;
+    options.data_dir = data_folder();
+    auto game = app::load_game(options, p.host->session, save);
+    INFO((game ? std::string{} : game.error()));
+    REQUIRE(game.has_value());
+    p.host->stack.request(std::move(*game).transition());
+    p.until("it closes", [&] { return p.there() != "battle-attacked"; }, 500);
+    CHECK(p.there() == "hand-over");
+    fs::remove_all(folder);
+}
+
 TEST_CASE(
     "network windows: a program that starts in the middle of a turn opens the question (#2493, needs MOO2_LBX_DIR)",
     "[app][net][hotseat][data]") {

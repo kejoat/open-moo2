@@ -154,14 +154,24 @@ void HostedGame::game_changed() {
 
 void HostedGame::begins_waiting() {
     game_changed();
+    if (host_) {
+        host_->look_anew();
+    }
     shown_ = session_.far_people;
+    shown_next_ = next_here();
+}
+
+// Who may sit down at this computer now.
+std::optional<sim::PlayerId> HostedGame::next_here() const {
+    const auto next = host_ ? next_in_row(host_->told()) : std::nullopt;
+    return next && !table_.far(*next) ? std::optional<sim::PlayerId>{*next} : std::nullopt;
 }
 
 ui::Transition HostedGame::goes_on(const std::string& name) {
     if (!session_.save || (host_ && human_at_computer(session_))) {
         return ui::Transition::stay();
     }
-    if (session_.far_people == shown_ && !session_.turn &&
+    if (session_.far_people == shown_ && next_here() == shown_next_ && !session_.turn &&
         !std::ranges::all_of(save::living_seats(*session_.save), &save::Seat::done)) {
         return ui::Transition::stay();
     }
@@ -184,7 +194,7 @@ bool HostedGame::may_sit(sim::PlayerId empire) const {
     if (!host_) {
         return true;
     }
-    return !table_.far(empire) && !human_at_computer(session_) && next_in_row(host_->told()) == empire;
+    return !human_at_computer(session_) && next_here() == empire;
 }
 
 ui::OthersView HostedGame::others() const {
@@ -233,10 +243,15 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
         }
     }
     gone_.reset();
-    if (std::holds_alternative<Request::Sit>(request.what)) {
+    const bool sits = std::holds_alternative<Request::Sit>(request.what);
+    if (sits) {
         plays_ = lost_ = false;  // until the other computer names him anew
     }
-    return guest_->line()(request);
+    auto answer = guest_->line()(request);
+    if (sits && answer && answer->code == Answer::Code::ok && guest_->turn()) {
+        game_there_ = guest_->turn()->game;  // what opens now belongs to this game, also when nobody has looked yet
+    }
+    return answer;
 }
 
 JoinedGame::~JoinedGame() {
@@ -271,7 +286,9 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
-    if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now >= again_at_) {
+    // After a minute he is asked first: a try that nobody answers lasts longer than the pause between two of them.
+    if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now - *gone_ < kTriesFor &&
+        now >= again_at_) {
         again_at_ = now + kAgainEvery;
         guest_->start();
     }
@@ -288,10 +305,11 @@ void JoinedGame::look_who_plays() {
     }
     const bool his = turn->playing == *person && (!plays_ || turn->game == sat_in_) &&
                      std::ranges::find(turn->stand_in, *person) == turn->stand_in.end();
-    lost_ = plays_ && !his;
+    // Also when an order of his got no answer: the door takes nothing more before he has sat down anew.
+    lost_ = plays_ && (!his || (session_.door && session_.door->lost()));
     if (his) {
         plays_ = true;
-        sat_in_ = turn->game;
+        sat_in_ = copy_of_ = turn->game;
     }
 }
 
@@ -354,7 +372,8 @@ std::string JoinedGame::sign() const {
 }
 
 ui::OthersView JoinedGame::others() const {
-    return others_view(session_, guest_->turn() ? &*guest_->turn() : nullptr, sign());
+    const auto& turn = guest_->turn();
+    return others_view(session_, turn ? &*turn : nullptr, sign(), !turn || turn->game == copy_of_);
 }
 
 std::optional<ui::Transition> JoinedGame::calls() {
@@ -373,8 +392,23 @@ std::optional<ui::Transition> JoinedGame::calls() {
             try_again();
         }
     }
+    if (guest_->here() && guest_->turn() && game_there_ != guest_->turn()->game) {
+        const bool another = std::exchange(game_there_, guest_->turn()->game).has_value();
+        if (another) {
+            OPENMOO2_LOG_INFO("app",
+                              "another game is open at the other computer: what is open here belongs to the old");
+            window_.reset();
+            plays_ = lost_ = false;
+            return waits_for_next_game();
+        }
+    }
+    if (guest_->here() && guest_->take_missed()) {
+        tell_missed();
+    }
+    // The boxes about an end stay until he has answered: a question that is still open goes silently.
     const bool ended = guest_->here() && guest_->turn() && guest_->turn()->over;
     if (ended && !std::exchange(heard_end_, true)) {
+        window_.reset();
         if (auto box = game_over_box(session_)) {
             return ui::Transition::push(std::move(*box));
         }
@@ -386,6 +420,7 @@ std::optional<ui::Transition> JoinedGame::calls() {
                       std::ranges::find(turn->fallen, *guest_->empire()) != turn->fallen.end();
     if (fell && !std::exchange(heard_fall_, true)) {
         OPENMOO2_LOG_INFO("app", "empire {}, played here, has fallen; the others play on", *guest_->empire());
+        window_.reset();
         if (auto box = fallen_box(session_)) {
             return ui::Transition::push(std::move(*box));
         }
@@ -404,10 +439,14 @@ std::optional<ui::Transition> JoinedGame::calls() {
     }
     OPENMOO2_LOG_INFO("app", "question {} of the turn closes, nobody waits for its answer any more", *window_);
     window_.reset();
+    tell_missed();
+    return ui::Transition::restart(guest_windows_screen(session_, name_));
+}
+
+void JoinedGame::tell_missed() {
     session_.data_notice =
         render::utf8_to_font_text(session_.language == Language::german ? "Das Spiel ging ohne deine Antwort weiter."
                                                                         : "The game went on without your answer.");
-    return ui::Transition::restart(guest_windows_screen(session_, name_));
 }
 
 void JoinedGame::try_again() {
@@ -439,6 +478,7 @@ void JoinedGame::shows(std::uint32_t number, const std::shared_ptr<const save::S
     window_ = number;
     if (!session_.save || borrowed_) {
         borrowed_ = true;
+        copy_of_ = guest_->turn() ? std::optional{guest_->turn()->game} : std::nullopt;
         session_.save = copy;
         session_.viewer = guest_->empire().value_or(sim::PlayerId{0});
         session_.game_mode = save::SidecarMode::modern;

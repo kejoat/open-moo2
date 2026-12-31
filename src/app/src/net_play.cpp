@@ -93,9 +93,10 @@ struct NetHost::Line {
     Hello hello{};
     std::vector<ListDifference> differences{};
     CopyMemory copies{};
-    std::uint32_t last_sent = 0;    // the number of the window or question sent last
-    std::optional<Request> held{};  // it waits for its answer; his program asks one after the other
-    Millis second = 0;              // the second that is counted, and the requests answered in it
+    std::uint32_t last_sent = 0;     // the number of the window or question sent last
+    std::optional<TurnWord> told{};  // where the game stands, as he has heard it last over this line
+    std::optional<Request> held{};   // it waits for its answer; his program asks one after the other
+    Millis second = 0;               // the second that is counted, and the requests answered in it
     int in_second = 0;
 
     // What may come now: nothing large before the lists are compared, no request without a seat.
@@ -179,7 +180,7 @@ void NetHost::take_back(sim::PlayerId empire) {
 
 bool NetHost::play_here(sim::PlayerId empire) {
     const auto it = seats_.find(empire);
-    if (it == seats_.end() || !it->second.taken || line_of(empire) != nullptr) {
+    if (it == seats_.end() || !it->second.taken || line_of(empire) != nullptr || !table_.has_person(empire)) {
         return false;
     }
     if (it->second.stand_in) {
@@ -268,6 +269,9 @@ void NetHost::pump(Millis now) {
     while (auto line = next_ ? next_() : nullptr) {
         arrived(std::move(line), now_);
     }
+    if (games_ != table_.games()) {
+        look_anew();  // another game is named before anybody sits down in it
+    }
     for (std::size_t n = 0; n < lines_.size(); ++n) {
         look_after(*lines_[n], now_);
     }
@@ -275,16 +279,23 @@ void NetHost::pump(Millis now) {
     tell_stand(now_);
     for (const auto& line : lines_) {
         send_waiting(*line, now_);
+        tell(*line, now_);
+    }
+}
+
+void NetHost::look_anew() {
+    if (!running_) {
+        tell_stand(now_);
     }
 }
 
 // Lines that have ended go; what is known of their end stays with the seat or the list of those who got none.
 void NetHost::forget_ended() {
     constexpr std::size_t kMostKept = 16;
-    std::erase_if(lines_, [this](const std::unique_ptr<Line>& line) {
+    for (const auto& line : lines_) {  // all of them stay in place meanwhile: line_of() looks through them
         const Ended why = line->channel->ended();
         if (why == Ended::no) {
-            return false;
+            continue;
         }
         OPENMOO2_LOG_INFO("app", "the line of {} has ended: {}{}{}",
                           line->empire ? std::format("empire {}", *line->empire) : std::string{"somebody at the door"},
@@ -300,8 +311,8 @@ void NetHost::forget_ended() {
                 refused_.erase(refused_.begin());
             }
         }
-        return true;
-    });
+    }
+    std::erase_if(lines_, [](const std::unique_ptr<Line>& line) { return line->channel->ended() != Ended::no; });
 }
 
 void NetHost::look_after(Line& line, Millis now) {
@@ -311,6 +322,9 @@ void NetHost::look_after(Line& line, Millis now) {
             break;
         }
         take(line, *message, now);
+    }
+    if (line.stage == Line::Stage::playing && line.channel->ended() == Ended::no && line.channel->all_arrived()) {
+        seats_[*line.empire].taken = true;  // his secret is there, also when he has not asked for anything yet
     }
     if (line.stage == Line::Stage::hello && now - line.since >= patience_.hello) {
         line.channel->end(Ended::silent, "no first word within the time");
@@ -390,8 +404,9 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     const bool is_new = same_secret(word.secret, SeatSecret{});
     const auto it = std::ranges::find_if(seats_, [&](const auto& entry) {
         const auto& [empire, seat] = entry;
-        return is_new ? !seat.taken && line_of(empire) == nullptr
-                      : !same_secret(seat.secret, SeatSecret{}) && same_secret(seat.secret, word.secret);
+        return table_.has_person(empire) &&
+               (is_new ? !seat.taken && line_of(empire) == nullptr
+                       : !same_secret(seat.secret, SeatSecret{}) && same_secret(seat.secret, word.secret));
     });
     if (it == seats_.end()) {
         line.channel->finish(Ended::no_seat, now);
@@ -409,8 +424,9 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     line.stage = Line::Stage::playing;
     in_turn_[empire].silent = false;  // he is back
     OPENMOO2_LOG_INFO("app", "a guest sits down as empire {}{}", empire, is_new ? "" : " again");
-    send(line, NetKind::seat, write_seat({.empire = empire, .secret = seat.secret, .played = seat.played}), now);
-    send(line, NetKind::turn, write_turn(word_), now);
+    send(line, NetKind::seat,
+         write_seat({.empire = empire, .secret = seat.secret, .played = seat.played, .missed = seat.missed}), now);
+    tell(line, now);
 }
 
 // The answer to what he has asked, unless a turn waits for somebody's answer or he asks too often.
@@ -453,6 +469,11 @@ void NetHost::tell_stand(Millis now) {
             in_turn_.clear();
             for (auto& [empire, seat] : seats_) {
                 seat.played.clear();
+                seat.missed = 0;
+                // The computer plays his empire in this game. The seat stays, for a game with a person on it.
+                if (Line* line = table_.has_person(empire) ? nullptr : line_of(empire)) {
+                    line->channel->finish(Ended::no_seat, now);
+                }
             }
         }
         word.stardate = stand.stardate;
@@ -487,14 +508,33 @@ void NetHost::tell_stand(Millis now) {
             word.gone.push_back(static_cast<std::uint8_t>(empire));
         }
     }
-    if (word == word_) {
-        return;
-    }
     word_ = std::move(word);
     for (const auto& line : lines_) {
-        if (line->stage == Line::Stage::playing && line->channel->ended() == Ended::no) {
-            send(*line, NetKind::turn, write_turn(word_), now);
-        }
+        tell(*line, now);
+    }
+}
+
+// The same for one person. Whoever still has windows of the last turn on their way hears behind them that it is over:
+// else his next map would open before them.
+void NetHost::tell(Line& line, Millis now) {
+    if (line.stage != Line::Stage::playing || line.channel->ended() != Ended::no || line.channel->finishing()) {
+        return;
+    }
+    const bool behind = !word_.running && windows_.contains(*line.empire);
+    if (behind && line.told) {
+        return;  // for him the turn still runs
+    }
+    TurnWord word = word_;
+    if (behind) {
+        word.running = true;
+        word.over = false;
+        word.playing.reset();
+        word.asked.reset();
+        word.fallen.clear();
+    }
+    if (line.told != word) {
+        send(line, NetKind::turn, write_turn(word), now);
+        line.told = std::move(word);
     }
 }
 
@@ -725,6 +765,9 @@ std::optional<std::pair<int, int>> NetHost::look() {
             OPENMOO2_LOG_INFO("app", "empire {} has not answered question {}: nothing", open.empire,
                               open.question.number);
             his.silent = true;
+            if (const auto seat = seats_.find(open.empire); seat != seats_.end()) {
+                seat->second.missed = open.question.number;
+            }
         }
     } else {
         his.unread = 0;
@@ -929,6 +972,8 @@ void NetGuest::take(const net::Message& message, Millis now) {
             empire_ = word->empire;
             secret_ = word->secret;
             std::ranges::for_each(word->played, [this](std::uint32_t date) { note_played(date); });
+            // He has answered without a line, and the turn did not wait so long.
+            missed_ = missed_ || (word->missed != 0 && replied_ && replied_->number == word->missed);
             stage_ = Stage::playing;
             return;
         }
@@ -971,6 +1016,7 @@ void NetGuest::take_turn(TurnWord turn) {
         known_.clear();
         mark_ = {};
         replied_.reset();
+        missed_ = false;
     }
     turn_ = std::move(turn);
     if (!turn_->running || turn_->asked != empire_) {

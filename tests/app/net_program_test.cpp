@@ -100,17 +100,17 @@ class Programs {
 public:
     // `boxes`: the data have the pictures of the program's boxes.
     Programs(const std::string& folder, const std::set<std::uint16_t>& elsewhere, bad_line::Weather weather,
-             bool boxes = false)
+             bool boxes = false, std::size_t people = 2)
         : Programs(boxes ? data_with_boxes(folder) : data_with_stories(folder), elsewhere,
-                   std::make_shared<bad_line::Connector>(now, weather, 11), nullptr) {}
+                   std::make_shared<bad_line::Connector>(now, weather, 11), nullptr, people) {}
     // Over the line of the library, with the clock of the computer. `calls`: what the guests call with.
     Programs(const fs::path& data, const std::set<std::uint16_t>& elsewhere, std::shared_ptr<net::Connector> listens,
-             std::shared_ptr<net::Connector> calls)
+             std::shared_ptr<net::Connector> calls, std::size_t people = 2)
         : real(calls != nullptr),
           line(std::move(listens)),
           guest_line(calls ? std::move(calls) : line),
           connector(std::dynamic_pointer_cast<bad_line::Connector>(line)),
-          t(data, 2, elsewhere, {},
+          t(data, people, elsewhere, {},
             [this](TwoTables& tables, std::uint16_t e, app::Session& session, const app::AskPerson&) {
                 begin(tables, e, session);
             }) {
@@ -1905,24 +1905,64 @@ public:
 
 }  // namespace
 
-TEST_CASE("network clicks: whoever still has to play at the host gets a box over the list, and stops nobody (#2489)",
+TEST_CASE("network clicks: whoever is next at the host gets a box over the list, and stops nobody (#2489, #2725)",
           "[app][net][hotseat]") {
     // The guest is the first in the row, person 1 sits at the host and comes after him.
     Programs p("openmoo2-net-clicks-list", {0}, {.least = 1, .most = 10}, true);
     Program& guest = p.of(0);
-    until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
-    has_to_say(p.host, "The first word.");
-    until(p, "the box", [&] { return p.host.shown() == "notice-box"; });
-    CHECK(has(box_says(p.host), "The first word."));
-    // Nobody has read it, and the guest plays and is through.
+    // While the guest plays the console takes the words.
     until(p, "the guest's map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    has_to_say(p.host, "The first word.");
+    for (int n = 0; n < 60; ++n) {
+        p.round();
+        CHECK(p.host.shown() == "hand-over");
+    }
+    CHECK(has(app::console_notice(*p.t.host), "The first word."));
     ends_turn(guest);
-    until(p, "his turn is over",
-          [&] { return save::living_seats(*p.t.host->save)[0].done && guest.shown() == "hand-over"; });
+    until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    has_to_say(p.host, "The second word.");
+    until(p, "the box", [&] { return p.host.shown() == "notice-box"; });
+    CHECK(has(box_says(p.host), "The second word."));
+    for (int n = 0; n < 60; ++n) {
+        p.round();
+    }
     CHECK(p.host.screens->names() == std::vector<std::string_view>{"next-player", "notice-box"});
-    CHECK((!p.t.host->seats || p.t.host->seats->notices.empty()));
     click_at(*p.host.screens, kSomewhere);
     REQUIRE(p.host.shown() == "next-player");
+}
+
+TEST_CASE("network clicks: with two people at the host the list has a line only for whoever is next (#2725)",
+          "[app][net][hotseat]") {
+    // Person 0 sits elsewhere and is the first in the row.
+    Programs p("openmoo2-net-clicks-two-here", {0}, {.least = 1, .most = 10}, true, 3);
+    Program& guest = p.of(0);
+    const auto leader = [&](std::size_t e) { return p.t.host->save->players[e].leader; };
+    bool list = false;
+    until(p, "the guest's map", [&] {
+        list = list || p.host.shown() == "next-player";
+        return guest.shown() == "galaxy-map" && !guest.screens->fading();
+    });
+    for (int n = 0; n < 60; ++n) {
+        p.round();
+        list = list || p.host.shown() == "next-player";
+    }
+    CHECK_FALSE(list);  // neither of them may sit down now
+    CHECK(says(p.host).line == leader(0) + " is playing");
+    ends_turn(guest);
+    for (const std::uint16_t person : {std::uint16_t{1}, std::uint16_t{2}}) {
+        CAPTURE(person);
+        until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+        const auto* const screen = dynamic_cast<const ui::NextPlayerScreen*>(p.host.screens->top());
+        REQUIRE(screen != nullptr);
+        CHECK(screen->held_buttons().size() == 2);  // one line and its banner
+        click_line(p.host);
+        until(p, "his map", [&] { return p.host.shown() == "galaxy-map" && !p.host.screens->fading(); });
+        CHECK(p.t.host->viewer == person);
+        if (person == 1) {
+            ends_turn(p.host);
+            CHECK(save::living_seats(*p.t.host->save)[person].done);
+        }
+    }
 }
 
 TEST_CASE("network clicks: a box over the list stops nobody when whoever was played for is back (#2489, S186)",
@@ -2213,4 +2253,121 @@ TEST_CASE("network last person: a guest hears that another state of the game is 
                               then % 10));
     CHECK(LastPerson::date(*guest.session) == then);
     CHECK(LastPerson::date(g.host()) == then);
+}
+
+// ---- a reading of the whole of step 5, as the players live it (#2715 to #2725) ----
+
+TEST_CASE("network last person: after an order without an answer he sits down anew by himself (#2718)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-order-lost", 0);
+    Program& guest = g.p.of(1);
+    g.guest_sits_down();
+    g.reads(guest);
+    const auto order = [&](std::uint8_t percent) {
+        return app::issue_command(*guest.session, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok();
+    };
+    REQUIRE(order(10));
+    g.p.connector->stop_listening();
+    g.p.connector->weather().cut = 10'000;
+    g.p.round();
+    until(g.p, "the cut", [&] { return !g.p.joined(1).guest().here(); });
+    CHECK_FALSE(order(20));
+    for (int n = 0; n < 200; ++n) {
+        g.p.round();
+    }
+    CHECK(guest.shown() == "galaxy-map");  // he can look at it without a line
+    g.p.connector->weather().cut = 0;
+    REQUIRE(g.p.connector->listen().has_value());
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    const std::string words = sits_down_anew(g);
+    CHECK(has(words, "The connection was broken."));
+    CHECK_FALSE(has(words, "Another state"));
+    CHECK(order(30));
+    g.guest_plays();
+    g.next_turn("the turn");
+}
+
+TEST_CASE("network last person: after a minute he is asked, also when every try gets no answer (#2719)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-no-answer", 0);
+    Program& guest = g.p.of(1);
+    g.guest_sits_down();
+    g.reads(guest);
+    g.p.connector->weather().lost = 10'000;  // whoever calls is not refused, nothing comes back
+    until(g.p, "the cut", [&] { return !g.p.joined(1).guest().here(); });
+    const Millis begin = g.p.now;
+    until(g.p, "the question", [&] { return guest.shown() == "choice-box" || g.p.now - begin > 200'000; });
+    REQUIRE(guest.shown() == "choice-box");
+    CHECK(g.p.now - begin >= app::JoinedGame::kTriesFor);
+    CHECK(g.p.now - begin < app::JoinedGame::kTriesFor + app::NetPatience{}.join + 1000);
+    // Another try, and the line is good again.
+    g.p.connector->weather().lost = 0;
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(guest.screens->top());
+    REQUIRE(box != nullptr);
+    REQUIRE(box->options().size() == 2);
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();
+    }
+    const auto again = box->option_rect(0);
+    REQUIRE(again.has_value());
+    click_at(*guest.screens, {again->x + again->w / 2, again->y + again->h / 2});
+    until(g.p, "the line", [&] { return g.p.joined(1).guest().here(); });
+    CHECK(guest.shown() == "galaxy-map");
+}
+
+TEST_CASE("network last person: the console names nobody of a game that is not open any more (#2722)",
+          "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-old-names", kNobodyFalls);
+    Program& guest = g.p.of(1);
+    g.host_plays();
+    g.guest_plays();
+    g.next_turn("a turn");  // the guest waits: person 0 comes first
+    until(g.p, "the console", [&] { return guest.shown() == "hand-over" && !guest.screens->fading(); });
+    g.p.round();
+    REQUIRE(says(guest).rows.size() == 2);
+    const auto now = g.host().save;
+    auto other = std::make_shared<save::SaveFile>(*now);
+    other->players[0].leader = "Newcomer";
+    g.host().save = std::move(other);
+    const fs::path file = g.saved("OTHER");
+    g.host().save = now;
+    g.host_loads(file);
+    const auto here = g.p.joined(1).guest().turn()->game;
+    until(g.p, "the word", [&] { return g.p.joined(1).guest().turn()->game != here; });
+    for (int n = 0; n < 60; ++n) {
+        g.p.round();
+    }
+    CHECK(says(guest).rows.empty());
+    CHECK(has(says(guest).line, "next one"));
+    // Once he has sat down in the new one he knows its people.
+    g.host_plays();
+    (void)sits_down_anew(g);
+    g.guest_plays();
+    g.next_turn("a turn of the new game");
+    until(g.p, "the console again", [&] { return guest.shown() == "hand-over" && !guest.screens->fading(); });
+    REQUIRE(says(guest).rows.size() == 2);
+    CHECK(says(guest).rows[0].name == "Newcomer");
+}
+
+TEST_CASE("network last person: the question about an end stays until he has answered (#2723)", "[app][net][hotseat]") {
+    LastPerson g("openmoo2-net-end-stays", 0);
+    Program& guest = g.p.of(1);
+    g.guest_plays();
+    g.next_turn("a turn");
+    until(g.p, "his map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    // A window of a question is open there until the word of the end arrives.
+    const auto over = [&] { return g.p.joined(1).guest().turn()->over; };
+    g.host().in_game = false;  // the main menu at the host
+    until(g.p, "the word", [&] {
+        guest.session->data_notice.clear();  // of the windows before
+        if (!over()) {
+            g.p.joined(1).shows(77, guest.session->save);
+        }
+        return over();
+    });
+    until(g.p, "the box", [&] { return guest.shown() == "choice-box"; });
+    for (int n = 0; n < 300; ++n) {
+        g.p.round();
+        CHECK(guest.shown() == "choice-box");
+    }
 }
