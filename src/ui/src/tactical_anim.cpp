@@ -69,7 +69,14 @@ std::shared_ptr<const sim::RecordTable> TacticalPlayer::attackers(const sim::Tac
     return nullptr;
 }
 
-// Drops every queued frame and everything remembered about the running animation.
+std::vector<audio::EffectOrder> TacticalPlayer::take_fades() {
+    const auto next = std::ranges::find_if(
+        pending_, [](const audio::EffectOrder& order) { return order.kind != audio::EffectOrder::Kind::fade; });
+    std::vector<audio::EffectOrder> fades(pending_.begin(), next);
+    pending_.erase(pending_.begin(), next);
+    return fades;
+}
+
 int TacticalPlayer::open_boxes() const noexcept {
     return static_cast<int>(std::ranges::count_if(frames_, [](const TacticalFrame& f) { return f.modal; }));
 }
@@ -81,6 +88,7 @@ void TacticalPlayer::keep_boxes(int count) {
     }
 }
 
+// Drops every queued frame and everything remembered about the running animation.
 void TacticalPlayer::clear() {
     if (!frames_.empty()) {
         frames_.clear();

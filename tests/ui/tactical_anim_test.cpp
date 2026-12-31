@@ -1641,7 +1641,7 @@ TEST_CASE("tactical screen: the lists lose a weapon before the fighters' next sh
     }
 }
 
-// The sounds that wait in the player's frames; `flush`: pictures that take those without one of their own.
+// The sounds in the player's frames, up to and including the last picture.
 static std::vector<audio::EffectOrder> sounds_in(ui::TacticalPlayer& player) {
     std::vector<audio::EffectOrder> out;
     while (!player.empty()) {
@@ -1649,6 +1649,60 @@ static std::vector<audio::EffectOrder> sounds_in(ui::TacticalPlayer& player) {
         player.pop();
     }
     return out;
+}
+
+TEST_CASE("tactical screen: a device leaves one closing fade after its last picture (#2670)", "[ui][tactical]") {
+    using Kind = sim::TacticalEvent::Kind;
+    using audio::Effect;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
+    const auto check = [&](Kind kind, Effect effect, int weapon = 0) {
+        INFO(audio::effect_name(effect) << " weapon " << weapon);
+        player.record({.kind = kind,
+                       .ship = 1,
+                       .target = 2,
+                       .x = 100,
+                       .y = 120,
+                       .x2 = 500,
+                       .y2 = 240,
+                       .centre = 20,
+                       .centre2 = 30,
+                       .weapon = weapon,
+                       .damage = 5,
+                       .roll = 5},
+                      file->state);
+        const auto heard = sounds_in(player);
+        REQUIRE(std::ranges::any_of(heard, [effect](const audio::EffectOrder& order) {
+            return order.effect == effect && order.kind == audio::EffectOrder::Kind::play;
+        }));
+        const auto fades = player.take_fades();
+        REQUIRE(fades.size() == 1);
+        CHECK(fades.front().kind == audio::EffectOrder::Kind::fade);
+        CHECK(fades.front().effect == effect);
+        CHECK(player.take_fades().empty());
+    };
+    check(Kind::teleport, Effect::teleport);
+    check(Kind::cloak, Effect::device_10);
+    check(Kind::stack_field, Effect::field_4);
+    check(Kind::bombs, Effect::explosion_small);
+    constexpr int kSpinner = 0x22, kWeb = 0x23, kConverter = 0x26, kSecondWeb = 0x2D;
+    check(Kind::device, Effect::device_10, sim::kWeaponFreeze);
+    check(Kind::device, Effect::device_3, kSpinner);
+    check(Kind::device, Effect::device_68, kWeb);
+    check(Kind::device, Effect::device_68, kSecondWeb);
+    check(Kind::device, Effect::device_10, sim::kWeaponVortex);
+    check(Kind::device, Effect::blast_20, kConverter);
+
+    // The slowing beam has no sound. A launch still waits for the picture that shows it.
+    player.record({.kind = Kind::device, .ship = 1, .target = 2, .weapon = sim::kWeaponSlowing}, file->state);
+    CHECK(sounds_in(player).empty());
+    player.record({.kind = Kind::launch, .ship = 1, .weapon = 15}, file->state);
+    CHECK(player.take_fades().empty());
+    player.record({.kind = Kind::drawn, .ship = 1}, file->state);
+    const auto launch = sounds_in(player);
+    REQUIRE(launch.size() == 1);
+    CHECK(launch.front().effect == Effect::missile_launch);
 }
 
 TEST_CASE("tactical screen: a sound comes from the ship that acts or from what it reaches (#1979)", "[ui][tactical]") {

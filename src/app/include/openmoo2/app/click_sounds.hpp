@@ -23,7 +23,7 @@ public:
             if (!counts) {
                 return ui::ClickSound::none;
             }
-            const ui::ClickSound sound = stack.click_sound(event.pos);
+            const ui::ClickSound sound = stack.press_sound(event);
             pressed_ = Press{.window = stack.window_number(), .sound = sound};
             return classic ? ui::ClickSound::none : sound;
         }
