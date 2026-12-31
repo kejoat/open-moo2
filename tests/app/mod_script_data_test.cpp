@@ -49,7 +49,7 @@ test::ModFiles scripted(const std::string& script, const std::string& title) {
     return files;
 }
 
-void picture(const ui::ScreenStack& stack, const std::string& name) {
+void picture(ui::ScreenStack& stack, const std::string& name) {
     const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP");
     if (folder.empty()) {
         return;
