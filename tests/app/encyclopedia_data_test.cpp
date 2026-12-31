@@ -729,6 +729,34 @@ TEST_CASE("encyclopedia: every quoted name is the title of its page with any dat
     }
 }
 
+// A sentence that rests on the rule tables is not said with tables of the player's own (#2676).
+TEST_CASE("encyclopedia: with other rule tables the sentences about their values are left out (needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto said = [&](bool own) {
+        auto tables = std::make_shared<content::GameRules>(*rules);
+        tables->own = own;
+        session.rules = tables;
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        const auto page = std::ranges::find_if((*book)->pages, [](const ui::BookPage& p) {
+            return p.area == ui::BookArea::technologies && p.record == 47;
+        });
+        REQUIRE(page != (*book)->pages.end());
+        return page->text.find("is already built in") != std::string::npos;
+    };
+    CHECK(said(false));
+    CHECK_FALSE(said(true));
+}
+
 // The sign before a link is ours: with French, Spanish and Italian data the fonts have a letter on the code of ">".
 TEST_CASE("encyclopedia: the sign before a link is no letter with any data (#2539, needs MOO2_LBX_DIR)",
           "[app][book][data]") {

@@ -604,7 +604,7 @@ TEST_CASE("ship window: in the Remake the shield's name ends before its points",
         const auto wide = static_cast<std::uint8_t>(3 + 2 * f);
         fonts->faces[f].advance.fill(wide);
         for (std::int16_t x = 0; x < wide; ++x) {
-            fonts->faces[f].glyphs['S'].push_back({x, 1, 1});  // the points have no picture
+            fonts->faces[f].glyphs['S'].push_back({x, 1, 1});  // the points have no picture ...
         }
     }
     auto names = std::make_shared<std::vector<std::string>>(600);
@@ -633,4 +633,33 @@ TEST_CASE("ship window: in the Remake the shield's name ends before its points",
     CHECK(last(true) > 159 + 165);
     CHECK(last(true) < points);
     CHECK(last(false) >= points);
+    // A mod can give a name that is too wide for the smallest letters: it is cut.
+    (*names)[ui::kDesignNameShield + 5] = std::string(60, 'S');
+    CHECK(last(true) > 159 + 165);
+    CHECK(last(true) < points);
+    // ... and with one they lie over the name in Classic, as the original draws them last.
+    (*names)[ui::kDesignNameShield + 5] = std::string(21, 'S');
+    constexpr std::size_t kPointsFont = 1, kNameFont = 2;
+    for (std::int16_t x = 0; x < 7; ++x) {
+        for (std::int16_t y = 3; y < 7; ++y) {  // the name reaches down to the rows of the points
+            fonts->faces[kNameFont].glyphs['S'].push_back({x, y, 1});
+        }
+    }
+    for (std::int16_t x = 0; x < 5; ++x) {
+        for (std::int16_t y = 0; y < 3; ++y) {
+            fonts->faces[kPointsFont].glyphs['('].push_back({x, y, 2});
+        }
+    }
+    ui::Surface together;
+    ui::draw_ship_window(together, *art, view, std::nullopt, false, {}, false);
+    CHECK(together.pixels().at({points - 1, 46 + 164}) != 0);
+    ui::Surface alone;
+    (*names)[ui::kDesignNameShield + 5].clear();
+    ui::draw_ship_window(alone, *art, view, std::nullopt, false, {}, false);
+    for (std::int32_t y = 46 + 163; y < 46 + 166; ++y) {
+        for (std::int32_t x = points; x < points + 5; ++x) {
+            CAPTURE(x, y);
+            CHECK(together.pixels().at({x, y}) == alone.pixels().at({x, y}));
+        }
+    }
 }
