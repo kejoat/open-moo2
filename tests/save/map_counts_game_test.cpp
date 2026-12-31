@@ -192,6 +192,11 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
                 INFO("way " << static_cast<int>(way) << " hold " << hold << " game " << n);
                 Fight f{50U + n * 104729U, way != Way::computed, hold};
                 sim::TurnState& s = *f.game;
+                int told = 0;  // the hook for the message log: only after a battle on a screen, once (#2633)
+                f.hooks.tactical_report = [&told, &f](sim::EconomyState&, const sim::CombatState&, int star, int) {
+                    ++told;
+                    CHECK(star == f.star);
+                };
                 if (way == Way::by_hand) {  // a screen that plays the rounds itself
                     f.hooks.tactical_play = [](sim::TurnState& ts, sim::TacticalSetup& setup) -> std::optional<int> {
                         sim::TacticalBattle battle(setup.state, all_rules().combat, all_rules().tactical,
@@ -208,6 +213,7 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
                 REQUIRE(group_of(s, 0).size() == 3);
                 const sim::MapCounts t = f.turn();
                 const auto left = static_cast<std::int64_t>(group_of(s, 0).size());
+                CHECK(told == (way == Way::by_hand ? 1 : 0));
                 CHECK(fought(t, 0) == 1);
                 CHECK(fought(t, 0, f.star) == 1);
                 CHECK(fought(t, 1) == 1);

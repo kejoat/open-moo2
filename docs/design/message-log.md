@@ -57,10 +57,13 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
 | Window | Line | A click leads to |
 |---|---|---|
 | the player is attacked | who attacks him and where | the star (the colony may be lost a moment later) |
-| the battle report | the sides, the winner, the ships lost | his colony there, else the star |
+| the report after an automatic battle | the sides, the winner, the ships lost | his colony there, else the star |
+| a battle fought by hand (#2633) | the same report for each participant, without another window | his colony there, else the star |
 | his colony is bombed, or he bombs one | the colony and the attacker | his colony, else the star |
 | an invasion | the attacker, taken / lost / held / failed as seen by the reader | the colony when it is his now, else the star |
 
+- A battle fought by hand leaves its line when the turn settles the losses. A captured ship is a loss of the side that brought it; bases and ships that escaped do not count.
+  A save showing the battle's end still needs the line. A later save already holds it, so replay skips it; without a checksum (saved at the council, or by an old program) the log is asked.
 - A bombing by the player himself has no window of its own to hang the line on: it is written when the popup in which he
   drops the bombs is closed, and only when a bomb has hit (#2189). One colony bombed again in the same turn end is one line; two
   colonies whose stars have the same name are two, told apart by their star (#2190). A colony the bombs destroyed is not a place to
@@ -223,7 +226,7 @@ file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`setti
 | kinds, the log, its lines | `core/message_log.*` |
 | switches, limits | `core/comfort_features.hpp` (`kComfortFlags`, `log_keep`, `run_limit`) |
 | events of a turn, stop reasons | `app/turn_events.*`, `app/run_state.hpp` |
-| lines of the battle step | `app/src/battle_log.*` |
+| lines of the battle step | `app/src/battle_log.*`, `log_tactical_battle` in `app/src/battle_questions.cpp`, `app/src/turn_run.cpp` |
 | run, window of the log | `app/src/run_turns.*` |
 | the windows | `ui/message_log_screen.*`, `ui/run_status_screen.*` |
 | names in a line | `app/src/shown_names.*`, `core/own_words.*` |
@@ -233,4 +236,5 @@ file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`setti
 
 `tests/core/message_log_test.cpp`, `tests/ui/message_log_screen_test.cpp`, `tests/ui/comfort_keys_log_test.cpp`,
 `tests/save/remake_save_log_test.cpp`, `tests/app/run_turns_test.cpp`, `tests/app/battle_log_test.cpp`, `tests/app/own_names_turn_test.cpp`, and with the player's data
-`tests/app/turn_events_data_test.cpp` (the events of real turns equal the windows, a run equals single turns byte for byte).
+`tests/app/turn_events_data_test.cpp` (the events of real turns equal the windows, a run equals single turns byte for byte)
+and `tests/app/battle_save_data_test.cpp` (the same battle reports with and without reloading).

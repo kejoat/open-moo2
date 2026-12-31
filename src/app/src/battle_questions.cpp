@@ -23,6 +23,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/colony_popup.hpp"
+#include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -937,6 +938,46 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 }
 
 }  // namespace
+
+void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
+                         int result, bool once) {
+    if (!session.program_is_remake() || !session.comforts.message_log || !session.save) {
+        return;
+    }
+    BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables};
+    auto& summary = q.summary;
+    summary.attacker = combat.attacker_player;
+    summary.defender = combat.defender_player;
+    summary.star = star;
+    summary.colony = combat.colony_slot;
+    summary.result = result;
+    if (summary.colony >= 0) {
+        summary.planet = combat.colony_tab.i16(summary.colony, kColonyPlanet);
+    }
+    // Slot 0 is the planet. The owner before the battle stands in the ship table it began with: a captured ship is a
+    // loss of that side, whatever became of it. A ship that escaped has the mark of a lost one, too.
+    constexpr int kRemoved = 5, kEscaped = 2, kCampaignShip = 0x1E, kShipOwner = 0x63;
+    const auto& ships = combat.ships;
+    for (int i = 1; i < combat.count; ++i) {
+        const int ship = ships.i16(i, kCampaignShip);
+        if (ship < 0 && ships.u8(i, sim::sf::drive) == 0) {
+            continue;  // an orbital base; a monster has no drive either, but its place in the ship table
+        }
+        const int now = ships.u8(i, sim::sf::owner);
+        const int before = ship >= 0 && ship < combat.ship_tab.count() ? combat.ship_tab.u8(ship, kShipOwner) : now;
+        const bool gone = ships.u8(i, sim::sf::removed) == kRemoved && ships.u8(i, sim::sf::retreating) != kEscaped;
+        if (!gone && now == before) {
+            continue;
+        }
+        const bool attacking = before == summary.attacker;
+        auto& lost = attacking ? summary.attacker_killed : summary.defender_killed;
+        const auto hull = static_cast<std::size_t>(ships.u8(i, sim::sf::hull_class));
+        if (hull < lost.size()) {
+            ++lost[hull];
+        }
+    }
+    log_battle(session, q, *session.save, battle_place(session, q, *session.save, summary.colony, star), once);
+}
 
 // The screen of one question of the turn; `reply` gets the answer and lets the turn go on.
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(

@@ -17,6 +17,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 
@@ -180,6 +181,69 @@ TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]"
     b.log(q);
     CHECK(Battle::only(b.session.log).text ==
           "Battle at Place: Blues against Reds; the defender won. Ships lost: 3 and 1.");
+}
+
+TEST_CASE("battle log: a tactical battle leaves the same report for both players (#2633)", "[app][log][hotseat]") {
+    Battle b(true);
+    b.save->stars.at(kStar).name = "Place";
+    // Empire 1 lost ship 1 and the captured ship 2; empire 0 the ships 3 and 7 (without a drive) and its base, which is
+    // no ship. Ship 5 is there still, ship 6 escaped.
+    constexpr int kCampaignShip = 0x1E, kShipOwner = 0x63, kBase = 4;
+    sim::CombatState combat(8, 0, 8, 0);
+    combat.attacker_player = 1;
+    combat.defender_player = 0;
+    auto& ships = combat.ships;
+    for (int i = 0; i < combat.count; ++i) {
+        ships.w16(i, kCampaignShip, i == kBase ? -1 : i);
+        combat.ship_tab.w8(i, kShipOwner, i < 3 ? 1 : 0);
+        ships.w8(i, sim::sf::owner, i < 2 ? 1 : 0);
+        ships.w8(i, sim::sf::hull_class, i % 6);
+        ships.w8(i, sim::sf::drive, i == kBase || i == 7 ? 0 : 1);
+        ships.w8(i, sim::sf::removed, i == 2 || i == 5 ? 0 : 5);
+    }
+    ships.w8(6, sim::sf::retreating, 2);
+    const auto report = [&](int result) { app::log_tactical_battle(b.session, b.tables, combat, kStar, result); };
+    auto& views = b.session.seats->views;
+    SECTION("Classic") {
+        b.session.program_mode = save::SidecarMode::classic;
+        report(-1);
+        CHECK(b.session.log.empty());
+        CHECK(views[1].log.empty());
+    }
+    SECTION("log switched off") {
+        b.session.comforts.message_log = false;
+        report(-1);
+        CHECK(b.session.log.empty());
+        CHECK(views[1].log.empty());
+    }
+    SECTION("Remake") {
+        report(-1);
+        const TurnEvent e = Battle::only(b.session.log);
+        CHECK(e.text == "Battle at Place: Blues against Reds; the defender won. Ships lost: 2 and 2.");
+        CHECK(e.turn == 13);
+        CHECK(e.place == EventPlace::star);
+        CHECK(e.number == kStar);
+        CHECK(Battle::only(views[1].log).text == e.text);
+        CHECK(views[2].log.empty());
+        // A loaded turn that does not know whether the line was written writes none twice.
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, true);
+        CHECK(b.session.log.size() == 1);
+        CHECK(views[1].log.size() == 1);
+        b.session.log.clear();
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, true);
+        CHECK(b.session.log.size() == 1);
+    }
+    SECTION("a draw at a colony") {
+        combat.colony_slot = kColony;
+        combat.colony_tab = b.tables.colonies;
+        b.session.language = Language::german;
+        report(0);
+        const TurnEvent e = Battle::only(b.session.log);
+        CHECK(e.text.ends_with("Blues gegen Reds; keiner siegte. Verlorene Schiffe: 2 und 2."));
+        CHECK(e.place == EventPlace::colony);
+        CHECK(e.anchor == kPlanet);
+        CHECK(Battle::only(views[1].log).place == EventPlace::star);
+    }
 }
 
 // One ship, or none: the sentence has no plural that could be wrong (#1936).
