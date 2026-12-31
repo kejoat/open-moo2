@@ -92,6 +92,21 @@ Routine 0x1171AB (*static*, the pictures *verified*):
   took them. When the turn brought a window they ended no further turn: letters pressed meanwhile did
   nothing in the choice of the next research and in the statement of an empire.
 
+### Keys while a window closes
+
+*Verified* 2026-12-31 (English 1.31, headless, one save, each trial once; the sign is the window that stands afterwards). No key is lost while a window moves; it counts for the window that is open afterwards:
+
+| Pressed while | Key | Afterwards |
+|---|---|---|
+| RETURN of the GAME menu is held | P, C, L, T | planets list, colonies list, leaders, the next turn |
+| the same | P, Escape, C in a row | planets list, back to the map, colonies list |
+| the menu slides out: 0.1 to 0.7 s after RETURN, or after Escape | P | planets list |
+| the menu slides in: 0.1 to 0.35 s after the click on GAME | L, Escape | its page LOAD; the menu closes |
+| a line of the research box is held | P, C, T | planets list, colonies list, the next turn |
+| the picked line blinks: 0.1 to 0.7 s after the click | P | planets list |
+| a line of the choice of the next research is held that comes by itself after a turn | P | planets list |
+| the button is held beside the open list of a branch | P; Escape | the list closes and P does nothing; the list closes, then the box |
+
 ### Places without a field
 
 *Verified* 2026-12-30 (English 1.31, headless, one save, the field table of each open window): most windows end with a field over the whole screen, so a key waits there wherever the button is held: colonies list,
@@ -371,7 +386,7 @@ button is let go and draws the picture on top. Both modes use it, on wide canvas
 button is dropped, and a right press during a held left one, too. **The Remake** acts at the press there; in it rows and lines without a picture are held too (colonies list, leader panels, star box, information
 screen, summary box, and the lists of the remake's own screens, as are the council, the score page and the hall of fame), so they count on release. A press beside every button that is let
 go on one clicks it, a button that was there when the press came: what the press itself brings (the window behind a warning) is not clicked by its release (#1902). In Classic that holds for a message the same click has opened (the red box of the ship design) and for the window after a film, where only a button held on counts, with a second click as well (`ScreenStack::take_scene_press`, `scene_just_ended`, #2437). A key that has to wait is kept by the stack, up to ten; they come one a tick, each for
-a window that has stood for a tick, so what a turn brings gets them and not the map below (`give_kept_key`, `Screen::only_works`). **Open question (#2603):** what the original does with a key that is pressed while the GAME menu slides, or while a picked line of the research box blinks or a list closes. By the rule above it would keep it for the window behind (*hypothesis*, nobody has looked at these two), and T would then end the turn. Until somebody has looked, such a key does nothing in both modes. A window without a field over everything names its fields with `Screen::has_field_at` (#2473). In the Remake a held button that a key has taken away or given another question clicks nothing (#1978). **The Remake differs from the original** in these points, Classic does not: a drag of a screen's own (a scroll bar,
+a window that has stood for a tick, so what a turn brings gets them and not the map below (`give_kept_key`, `Screen::only_works`). Keys pressed while the GAME menu slides, a picked line of the research box blinks or its list closes wait in the same way (#2603, "Keys while a window closes"); in the Remake they do nothing. A window without a field over everything names its fields with `Screen::has_field_at` (#2473). In the Remake a held button that a key has taken away or given another question clicks nothing (#1978). **The Remake differs from the original** in these points, Classic does not: a drag of a screen's own (a scroll bar,
 colonists in hand, the panned map also beside the fleet panel, the map of a battle, the boarding slider, the freighter slider, a held spy mode) does not click the button it ends on, a click within half a second after a screen closed
 does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The further
 clicks of a double click answer no question they have opened (`Screen::binding_question`, [`turn-moments.md`](../design/turn-moments.md)), and a right
