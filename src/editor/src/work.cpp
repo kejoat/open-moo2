@@ -736,8 +736,10 @@ Work::Did Work::done(ChartResult change, std::string step) {
     if (change->commands.empty()) {
         return {.station = change->chosen};
     }
-    // New parts bring their own texts, and those of a part that goes may go with it: no other text gets other words.
-    if (Words fault = carry_out(std::move(step), std::move(change->commands), {}); !fault.empty()) {
+    // New parts bring their own texts, and those of a part that goes may go with it: no other text gets other words but
+    // those the step itself names.
+    if (Words fault = carry_out(std::move(step), std::move(change->commands), {.words = std::move(change->words)});
+        !fault.empty()) {
         return {.fault = std::move(fault)};
     }
     renew();

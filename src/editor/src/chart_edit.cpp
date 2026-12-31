@@ -752,7 +752,13 @@ ChartResult ChartEdit::set_victory(std::string_view station, bool victory) const
         const ChartText page = page_of(document_, *s);
         const Words was = own_page(s->kind, s->victory), now = own_page(s->kind, victory);
         if (!page.at.empty() && page.words == (german() ? was.de : was.en)) {
-            out.commands.push_back(set_value(page.at, text_value(german() ? now.de : now.en)));
+            // Another part that shares the text keeps it: this page gets one of its own then.
+            OwnText own = own_text(document_, page.named);
+            if (own.before.empty()) {
+                out.words.emplace(std::get<std::string>(own.at.front()), std::get<std::string>(own.at.back()));
+            }
+            std::ranges::move(own.before, std::back_inserter(out.commands));
+            out.commands.push_back(set_value(std::move(own.at), text_value(german() ? now.de : now.en)));
         }
     }
     return out;
