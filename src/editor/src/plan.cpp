@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "json_parts.hpp"
+#include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "own_text.hpp"
 
@@ -406,7 +407,7 @@ private:
     [[nodiscard]] std::string free_name(const std::string& place) const {
         std::string name = std::format("place.{}", place);
         const std::string base = std::format("{}.{}", to_.map, name);
-        for (int n = 1; parts_.words->find(name) != nullptr; ++n) {
+        for (int n = 1; has_text(document_, name); ++n) {
             name = n == 1 ? base : std::format("{}.{}", base, n);
         }
         return name;
@@ -733,6 +734,10 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
         return v != nullptr ? v->is_array() : !needed;
     };
     if (!list("goals", true) || !list("places", false) || !list("at_start", false) || !list("links", false)) {
+        return refuse();
+    }
+    // The game takes no more of them, and each may get a repair with a whole plan in it.
+    if (list_in(*p.map, "goals").size() > campaign::kMaxGoals) {
         return refuse();
     }
     const auto seed = whole_in(*galaxy, "seed"), size = whole_in(*galaxy, "size");

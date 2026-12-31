@@ -202,7 +202,7 @@ std::vector<TextsScreen::Spot> TextsScreen::spots() const {
     }
     if (work().lamp() == Lamp::outside) {
         out.push_back({.id = kTakeIt, .rect = at.write, .label = say({"Take it", "Nehmen"})});
-        out.push_back({.id = kRepair, .rect = at.take, .label = say({"Keep mine", "Meine"})});
+        out.push_back({.id = kKeepMine, .rect = at.take, .label = say({"Keep mine", "Meine"})});
     } else if (!all.other.empty()) {
         out.push_back({.id = kWrite, .rect = at.write, .label = say({"Write table", "Schreiben"})});
         out.push_back({.id = kTake, .rect = at.take, .label = say({"Read table", "Einlesen"})});
@@ -256,15 +256,15 @@ std::optional<TextsScreen::Typed> TextsScreen::typed() const {
         return std::nullopt;
     }
     const bool main = place_->focus == kMainText;
-    return Typed{.main = main, .text = main ? r->words : r->other, .limit = editor::limit_of(*r)};
+    return Typed{.main = main, .text = main ? r->words : r->other, .limit = editor::limit_of(*r, main)};
 }
 
 TypedField TextsScreen::field_of(bool main, const Places& at) const {
     TypedField out{.rect = at.fields[main ? 0 : 1], .width = at.font->measure(), .pitch = at.font->pitch()};
     const editor::TextRow* r = row();
     // A text written by hand may have lines where the editor makes none.
-    out.lines =
-        r != nullptr && (editor::limit_of(*r).lines || (main ? r->words : r->other).find('\n') != std::string::npos);
+    out.lines = r != nullptr &&
+                (editor::limit_of(*r, main).lines || (main ? r->words : r->other).find('\n') != std::string::npos);
     if (out.lines) {
         out.rows = at.field_rows;
     } else {
@@ -278,7 +278,7 @@ void TextsScreen::store(const Typed& t) {
     if (r == nullptr) {
         return;
     }
-    play_anyway_ = false;
+    play_anyway_ = take_anyway_ = false;
     tell({});
     editor::Work& desk = *desk_->work;
     const editor::TextRow now = *r;  // the table is read anew by the change
@@ -399,7 +399,7 @@ void TextsScreen::next_missing(bool from_first) {
     const std::size_t count = all.rows.size();
     for (std::size_t n = from_first ? 0 : 1; n <= count && count > 0; ++n) {
         const std::size_t at = from_first ? n % count : (chosen() + n) % count;
-        if (!all.rows[at].there) {
+        if (!all.rows[at].there && !all.rows[at].optional) {
             choose(at);
             put_focus(kOtherText);
             keys_ = true;
@@ -572,7 +572,7 @@ Transition TextsScreen::write_table() {
 }
 
 Transition TextsScreen::take_table() {
-    const auto taken = desk_->work->take_table(say({"a table", "eine Tabelle"}));
+    const auto taken = desk_->work->take_table(say({"a table", "eine Tabelle"}), std::exchange(take_anyway_, false));
     if (!taken) {
         tell(openmoo2::shortened(said(taken.error()), 160), 3);
         return Transition::stay();
@@ -589,17 +589,30 @@ Transition TextsScreen::take_table() {
                       say({"of them in the place of another translation", "davon anstelle einer anderen Übersetzung"}));
     }
     words += ".";
+    if (taken->asked > 0) {  // it may be a table of another campaign, or one of before the original was changed
+        take_anyway_ = true;
+        words += std::format(" {} {}. {}", say({"Unchanged:", "Unverändert:"}), taken->asked,
+                             say({"Reading the table once more replaces that.", "Noch einmal einlesen ersetzt das."}));
+    }
     if (taken->left > 0) {
         words += std::format(" {} {}", taken->left, say({"not taken.", "nicht übernommen."}));
     }
     tell(words, 3);
     keep_in_sight();
     show_row();
-    if (taken->left == 0 && taken->replaced == 0 && taken->older == 0) {
+    if (taken->left == 0 && taken->replaced == 0 && taken->older == 0 && taken->asked == 0) {
         return Transition::stay();
     }
     // Which lines, and why: more than the line at the bottom can say.
     std::string why = words + "\n";
+    if (taken->asked > 0) {
+        why +=
+            say({"Those have another translation already, and the table was not written for this campaign or for "
+                 "other words.",
+                 "Diese haben schon eine andere Übersetzung, und die Tabelle wurde nicht für diese Kampagne oder für "
+                 "andere Worte geschrieben."}) +
+            "\n";
+    }
     if (taken->replaced > 0) {
         why +=
             say({"Undo brings back the translations of before.", "Rückgängig holt die vorigen Übersetzungen zurück."}) +
@@ -628,6 +641,7 @@ Transition TextsScreen::take_table() {
 Transition TextsScreen::press(int id) {
     editor::Work& desk = *desk_->work;
     play_anyway_ = play_anyway_ && id == kPlay;
+    take_anyway_ = take_anyway_ && id == kTake;
     tell({});
     const auto step_back = [&](bool done, std::string_view what, const std::string& step) {
         if (done) {
@@ -683,7 +697,7 @@ Transition TextsScreen::press(int id) {
             keep_in_sight();
             show_row();
             return Transition::stay();
-        case kRepair:
+        case kKeepMine:
             tell(said(desk.keep_mine()));
             keep_in_sight();
             return Transition::stay();
@@ -920,6 +934,7 @@ Transition TextsScreen::tick() {
     ++ticks_;
     if (note_ticks_ > 0 && --note_ticks_ == 0) {
         note_.clear();
+        take_anyway_ = false;  // the sentence that asks is gone
     }
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {

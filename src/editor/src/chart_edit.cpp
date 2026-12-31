@@ -128,7 +128,7 @@ bool ChartEdit::german() const {
 // A name no text of the campaign has.
 std::string ChartEdit::free_text(const std::string& name) const {
     std::string out = name;
-    for (int n = 2; document_.find({words_file(), out}) != nullptr; ++n) {
+    for (int n = 2; has_text(document_, out); ++n) {  // a leftover of another language would be shown there
         out = std::format("{}.{}", name, n);
     }
     return out;

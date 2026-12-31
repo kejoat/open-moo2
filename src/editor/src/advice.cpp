@@ -608,7 +608,7 @@ std::vector<Advice> all_advice(const Plan& plan, const GalaxyFacts& galaxy) {
     for (std::size_t number = 0; number < plan.tasks.size(); ++number) {
         const Task& t = plan.tasks[number];
         if (t.card == Card::settle) {
-            if (const std::string fault = campaign::star_name_fault(trimmed(t.name)); !fault.empty()) {
+            if (const std::string fault = campaign::star_name_fault(trimmed(t.name), false); !fault.empty()) {
                 Task named = t;
                 named.name = pick(plan.language == "de", kPlaceNames[0].en, kPlaceNames[0].de);
                 out.push_back(

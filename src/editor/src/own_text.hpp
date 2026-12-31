@@ -19,6 +19,8 @@ namespace openmoo2::editor {
 [[nodiscard]] bool names_id(std::string_view member) noexcept;
 // How often campaign.json names this text.
 [[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
+// Whether a text of this name stands in the file of any language: a new one would take it, or write over it.
+[[nodiscard]] bool has_text(const Document& document, std::string_view name);
 // Takes a text away in every language. A script may name any text, so with one all of them stay.
 void erase_text(const Document& document, std::string_view name, std::vector<Command>& out);
 

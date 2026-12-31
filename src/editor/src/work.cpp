@@ -8,7 +8,9 @@
 #include <span>
 #include <system_error>
 
+#include "file_words.hpp"
 #include "json_parts.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -493,6 +495,22 @@ void Work::finish_typing() {
         }
         renew();
     }
+    finish_texts();
+    document_.finish_typing();
+    // Only what was typed here is filled: whoever looks at a campaign must not change it. A text that is missing or
+    // stands under another name in a file by hand is told instead (chart_check.hpp).
+    if (!std::exchange(words_typed_, false) || !has_map_ ||
+        (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
+        return;
+    }
+    const bool german = plan_.language == "de";
+    Plan filled = plan_;
+    filled.begin = plan_.begin.empty() ? own_begin(plan_) : plan_.begin;
+    filled.end = plan_.ends && plan_.end.empty() ? own_end(plan_) : plan_.end;
+    (void)change(german ? "Text des Programms" : "text of the program", std::move(filled));
+}
+
+void Work::finish_texts() {
     // A text of the chart that was left empty gets the program's words, in the same step.
     if (const auto [at, own] = std::exchange(own_words_, {}); !at.empty()) {
         const JsonValue* now = document_.find(at);
@@ -519,18 +537,6 @@ void Work::finish_typing() {
             changed();
         }
     }
-    document_.finish_typing();
-    // Only what was typed here is filled: whoever looks at a campaign must not change it. A text that is missing or
-    // stands under another name in a file by hand is told instead (chart_check.hpp).
-    if (!std::exchange(words_typed_, false) || !has_map_ ||
-        (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
-        return;
-    }
-    const bool german = plan_.language == "de";
-    Plan filled = plan_;
-    filled.begin = plan_.begin.empty() ? own_begin(plan_) : plan_.begin;
-    filled.end = plan_.ends && plan_.end.empty() ? own_end(plan_) : plan_.end;
-    (void)change(german ? "Text des Programms" : "text of the program", std::move(filled));
 }
 
 Words Work::another_galaxy(std::string step, std::uint32_t seed) {
@@ -688,6 +694,7 @@ void Work::leave_rules(bool finish) {
     same_rule_.clear();
     renaming_.reset();
     const auto [station, place] = std::exchange(place_, {});
+    const std::string back = std::exchange(place_words_, {});
     if (place.empty() || !finish) {
         return;
     }
@@ -702,7 +709,7 @@ void Work::leave_rules(bool finish) {
     }
     // Both belong to the typing: one step takes all of it back.
     std::vector<Command> commands;
-    if (const std::string kept = trimmed(said); !kept.empty()) {
+    if (const std::string kept = trimmed(said).empty() ? back : trimmed(said); !kept.empty()) {
         commands.push_back(set_value(at, text_value(kept)));
     } else {
         const std::string text = name->string;
@@ -817,6 +824,7 @@ Words Work::type_place(std::string step, std::string_view station, std::string_v
     renew();
     changed();
     place_ = here;
+    place_words_.clear();
     return {};
 }
 
@@ -949,16 +957,31 @@ Words Work::type_row(std::string step, const TextRow& row, const std::string& wo
                                : nullptr;
         return name != nullptr ? std::string_view{*name} : std::string_view{};
     };
+    // Left empty it gets back what it said, whatever it is. In the middle of the typing `row` has the words of the last
+    // letter only, so those it began with are kept. Only a title that was blank before gets the program's words.
     if (member(0) == "title") {
-        return type_title(std::move(step), row.station, words);
+        const auto kept = own_words_;
+        Words fault = type_title(std::move(step), row.station, words);
+        if (!fault.empty() || (!kept.first.empty() && kept.first == own_words_.first)) {
+            own_words_ = kept;
+        } else if (!trimmed(row.words).empty()) {
+            own_words_.second = {row.words, row.words};
+        }
+        return fault;
     }
     if (member(0) == "name" && member(2) == "places") {
         const JsonValue* place = document_.find({row.named.begin(), row.named.end() - 1});
-        return place != nullptr ? type_place(std::move(step), row.station, parts::text_in(*place, "id"), words)
-                                : Words{"There is no such text.", "Diesen Text gibt es nicht."};
+        if (place == nullptr) {
+            return {"There is no such text.", "Diesen Text gibt es nicht."};
+        }
+        const std::pair here{row.station, parts::text_in(*place, "id")};
+        const std::string kept = place_ == here && !place_words_.empty() ? place_words_ : trimmed(row.words);
+        Words fault = type_place(std::move(step), here.first, here.second, words);
+        if (fault.empty()) {
+            place_words_ = kept;
+        }
+        return fault;
     }
-    // Left empty it gets back what it said. In the middle of the typing `row` has the words of the last letter only, so
-    // those it began with are kept.
     const auto began = [&](const Path& at) {
         return !at.empty() && own_words_.first == at ? own_words_.second : Words{row.words, row.words};
     };
@@ -1025,23 +1048,30 @@ Expected<std::filesystem::path, Words> Work::write_table(std::string_view other,
     }
     // German spreadsheet programs expect a semicolon; reading knows both.
     const std::string text = table_file(text_table(other), german ? ';' : ',', german);
+    if (text.size() > kMostTableBytes) {  // it could not be read again
+        return Unexpected{
+            Words{std::format("The table would have {} bytes, at most {} are possible.", text.size(), kMostTableBytes),
+                  std::format("Die Tabelle hätte {} Bytes, möglich sind höchstens {}.", text.size(), kMostTableBytes)}};
+    }
+    // The same campaign may be open twice: only one looks at the file, keeps it and writes.
+    const FolderLock alone{file.parent_path()};
+    if (alone.busy()) {
+        return Unexpected{Words{"Another program is writing there just now. Try it once more.",
+                                "Dort schreibt gerade ein anderes Programm. Versuche es noch einmal."}};
+    }
     const std::span<const std::uint8_t> view = bytes_of(text);
     std::vector<std::uint8_t> bytes{view.begin(), view.end()};
     const auto problem = replace_known_file(
         file, table_.empty() ? std::nullopt : std::optional<std::span<const std::uint8_t>>{table_}, bytes, kPatience);
     if (problem) {
-        return Unexpected{
-            Words{std::format("The table cannot be written: {}. Is it open in another program?", path_to_text(file)),
-                  std::format("Die Tabelle lässt sich nicht schreiben: {}. Ist sie in einem anderen "
-                              "Programm offen?",
-                              path_to_text(file))}};
+        return Unexpected{file_words(path_to_text(file), *problem, bytes.size())};
     }
     OPENMOO2_LOG_INFO("editor", "the table of the texts is written: {}, {} bytes", log::path_str(file), bytes.size());
     table_ = std::move(bytes);
     return file;
 }
 
-Expected<TableTaken, Words> Work::take_table(std::string step) {
+Expected<TableTaken, Words> Work::take_table(std::string step, bool over) {
     finish_typing();
     const std::filesystem::path file = table_path();
     if (file.empty() || campaign::is_link(file)) {
@@ -1058,7 +1088,7 @@ Expected<TableTaken, Words> Work::take_table(std::string step) {
         return Unexpected{Words{std::format("The table: {}", read.error().text()),
                                 std::format("Die Tabelle: {}", read.error().text_de())}};
     }
-    auto taken = read_table_file(document_, *read);
+    auto taken = read_table_file(document_, *read, over);
     if (!taken) {
         OPENMOO2_LOG_WARN("editor", "the table is not taken: {}", log::untrusted(taken.error().en));
         return Unexpected{std::move(taken.error())};
@@ -1078,12 +1108,13 @@ Expected<TableTaken, Words> Work::take_table(std::string step) {
     return std::move(*taken);
 }
 
+// What is still being typed is finished first, in its own step: else Redo would bring back a text that was left empty,
+// and nobody would fill it or take it away any more.
 bool Work::undo() {
-    leave_rules(false);
+    leave_rules();
+    finish_texts();
     same_field_ = {};
-    own_words_ = {};
     words_typed_ = false;
-    translated_ = {};
     if (!document_.undo()) {
         return false;
     }
@@ -1093,11 +1124,10 @@ bool Work::undo() {
 }
 
 bool Work::redo() {
-    leave_rules(false);
+    leave_rules();
+    finish_texts();
     same_field_ = {};
-    own_words_ = {};
     words_typed_ = false;
-    translated_ = {};
     if (!document_.redo()) {
         return false;
     }
@@ -1245,6 +1275,7 @@ Words Work::take_outside() {
         return taken.error();
     }
     own_words_ = {};
+    translated_ = {};
     lamp_ = Lamp::saved;
     renew();
     return {};

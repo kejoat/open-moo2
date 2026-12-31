@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <functional>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "openmoo2/editor/text_table.hpp"
 #include "own_text.hpp"
 
 namespace openmoo2::editor {
@@ -74,7 +76,7 @@ std::string station_of(const Document& document, const Finding& f) {
 // Whether nothing is wrong with a star's name but blanks at its ends.
 bool only_blank(const campaign::Problem& p) {
     return p.fault == Fault::star_name && !p.values.empty() &&
-           campaign::star_name_fault(trimmed(p.values.front())).empty();
+           campaign::star_name_fault(trimmed(p.values.front()), false).empty();
 }
 
 // Whether the file says that the map belongs to another galaxy than the one the game makes: it would be refused. Only
@@ -269,6 +271,10 @@ Words not_translated_words(std::size_t count, const std::string& language) {
 void other_languages(const Document& document, const std::vector<NamedText>& texts, const std::vector<Finding>& found,
                      std::vector<Point>& out) {
     const std::vector<std::string> languages = languages_of(document);
+    std::set<std::string_view> named;  // there can be thousands, and as many findings
+    for (const NamedText& text : texts) {
+        named.insert(text.key);
+    }
     for (std::size_t i = 1; i < languages.size(); ++i) {  // the first is the main one
         const std::string& language = languages[i];
         std::vector<NamedText> missing = not_translated(document, texts, language);
@@ -281,8 +287,7 @@ void other_languages(const Document& document, const std::vector<NamedText>& tex
             }
             if (p.fault == Fault::text_misspelt) {
                 std::erase_if(missing, [&](const NamedText& t) { return t.key == p.values.front(); });
-            } else if (p.fault == Fault::translation_missing &&
-                       std::ranges::find(texts, p.values.front(), &NamedText::key) == texts.end()) {
+            } else if (p.fault == Fault::translation_missing && !named.contains(p.values.front())) {
                 missing.push_back({.key = p.values.front()});
             }
         }
@@ -436,12 +441,16 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .where = std::move(where)});
         }
     }
+    std::optional<std::set<std::string>> listed;  // the texts that the table has; read only when it is asked for
     for (const Finding& f : found) {
+        if (f.problem.fault == Fault::translation_missing) {
+            continue;  // one line for all of them, below
+        }
         const std::string station = station_of(document, f);
         // The repair of the guide is one for the words of the main language.
         const bool blank = only_blank(f.problem) && f.problem.file == words_file;
-        if (f.problem.fault == Fault::never_reached || f.problem.fault == Fault::translation_missing ||
-            (blank && station == naming) || (!f.problem.warning && told_before(told, chart, f, station, words_file))) {
+        if (f.problem.fault == Fault::never_reached || (blank && station == naming) ||
+            (!f.problem.warning && told_before(told, chart, f, station, words_file))) {
             continue;
         }
         Path where = place_of(document, chart, texts, f);
@@ -500,10 +509,15 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                    !language.empty() && f.problem.file != words_file) {
             // The words of another language are wrong: the table of all texts has them beside the right ones.
             const JsonValue* star = f.problem.fault == Fault::star_name ? document.find(out.back().where) : nullptr;
-            const std::string name = star != nullptr ? text_in(*star, "name")
-                                     : names_a_text(f.problem.fault) && !f.problem.values.empty()
-                                         ? f.problem.values.front()
-                                         : std::string{};
+            std::string name = star != nullptr                                              ? text_in(*star, "name")
+                               : names_a_text(f.problem.fault) && !f.problem.values.empty() ? f.problem.values.front()
+                                                                                            : std::string{};
+            if (!name.empty() && !listed) {
+                listed = keys_of_table(document);
+            }
+            if (!name.empty() && !listed->contains(name)) {
+                name.clear();  // not in the table: the file and its line are told
+            }
             out.back().language = name.empty() ? std::string{} : language;
             out.back().text_key = name;
         }
