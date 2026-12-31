@@ -57,13 +57,14 @@ void set_knowledge(sim::TurnState& game, const sim::TurnRules& rules, const sim:
                    sim::MissionState& state, const Map& map, sim::MissionStep& step) {
     for (const Empire& e : map.empires) {
         const int who = empire_number(map, e.id);
-        for (const int technology : e.lacks) {
-            carry_out(game, rules, mission, state, step,
-                      {.kind = CampaignOrderKind::take_technology, .who = who, .number = technology});
-        }
         for (const int technology : e.knows) {
             carry_out(game, rules, mission, state, step,
                       {.kind = CampaignOrderKind::give_technology, .who = who, .number = technology});
+        }
+        // A gift can teach another technology too.
+        for (const int technology : e.lacks) {
+            carry_out(game, rules, mission, state, step,
+                      {.kind = CampaignOrderKind::take_technology, .who = who, .number = technology});
         }
     }
 }

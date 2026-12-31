@@ -494,9 +494,9 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     const int shield = r.u8(0, sf::shield_type);
     constexpr int kLastShipShield = 6;
     const auto name = (shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield);
-    system_name(160, t.name(name), shield != 0 && shield <= kLastShipShield
-                                       ? hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max))
-                                       : std::string{});
+    system_name(160, t.name(name),
+                shield != 0 && shield <= kLastShipShield ? hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max))
+                                                         : std::string{});
     c.window(5, 172, 160, 185);
     c.window(165, 172, 320, 185);
     c.print(body, 8, 175,

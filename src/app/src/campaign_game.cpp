@@ -41,6 +41,7 @@
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
@@ -98,15 +99,15 @@ ui::Transition after_start(Session& session, ui::GalaxyMapScreen& map) {
 }
 
 // Briefing over the new map, then the name of the home star, as every new game asks it.
-void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNews> news) {
+void arm_briefing(Session& session, ui::Screen& map) {
     auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
     if (galaxy == nullptr || !session.campaign) {
         return;
     }
-    galaxy->set_start_prompt([&session, news = std::move(news)](ui::GalaxyMapScreen& self) {
+    galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) {
         self.set_turn_picture(false);
-        return show_scenes_before_briefing(session, [&session, &self, news] {
-            return show_campaign_boxes(session, briefing_boxes(session, *session.campaign, news), [&session, &self] {
+        return show_scenes_before_briefing(session, [&session, &self] {
+            return show_campaign_boxes(session, briefing_boxes(session, *session.campaign), [&session, &self] {
                 return show_waiting_scenes(session, [&session, &self] { return after_start(session, self); });
             });
         });
@@ -509,7 +510,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     note_station(session, *package, run, seat,
                  {.begins = true, .behind = behind});  // before the save: that one is the newer state
     save_start_of_map(session);
-    arm_briefing(session, **map, std::move(first.news));
+    arm_briefing(session, **map);
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
@@ -1684,9 +1685,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                             script.machine_fault())};
         }
     }
+    for (const auto& news : first.news) {
+        if (news.kind == sim::MissionNews::Kind::message || news.kind == sim::MissionNews::Kind::script_stopped) {
+            out->opening.push_back(news);
+        }
+    }
     first.journal.insert(first.journal.begin(), brought.journal.begin(), brought.journal.end());
     first.game_changed = first.game_changed || brought.game_changed;
-    if (first.game_changed || named) {
+    if (first.game_changed || named || state->players.marks() != game.campaign_marks.players) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
         }
@@ -1753,26 +1759,8 @@ bool arm_loaded_briefing(Session& session, ui::Screen& map) {
     if (!session.campaign || campaign_map_ended(session) || !session.save) {
         return false;
     }
-    // The messages of the start are not in a save: what happens at a map's start is worked out again, on a copy of the
-    // game and of the map's state that are thrown away.
-    std::vector<sim::MissionNews> news;
-    if (auto state = save::to_turn_state(*session.save, "briefing")) {
-        const CampaignGame& game = *session.campaign;
-        state->movement_shell.nebulae_asked = true;  // only the messages count, not the trips of this copy
-        sim::MissionState start = campaign::start_map(game.run, game.mission);
-        news = sim::begin_mission(*state, game.mission, start, new_game_rules(session).get()).news;
-        // The script is not run once more: what it said stands in the save.
-        for (const std::string& text : game.script.first_texts) {
-            news.push_back({.kind = sim::MissionNews::Kind::message, .text = text, .script = true});
-        }
-        if (game.script.end == campaign::ScriptEnd::fault) {
-            news.push_back({.kind = sim::MissionNews::Kind::script_stopped});
-        }
-    } else {
-        OPENMOO2_LOG_WARN("app", "campaign: no messages after the load: {}", state.error().message);
-    }
     OPENMOO2_LOG_DEBUG("app", "campaign: loaded at the start of a map, the briefing comes again");
-    arm_briefing(session, map, std::move(news));
+    arm_briefing(session, map);
     return true;
 }
 
@@ -1851,28 +1839,75 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     for (std::string& line : campaign::bag_lines(campaign::kAlongWord, session.campaign->along)) {
         sidecar.campaign_map.push_back(std::move(line));
     }
-    sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state);
+    const bool start = game && save::full_stardate(*game) == kStartStardate;
+    sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state,
+                                                         start ? &session.campaign->opening : nullptr);
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
 namespace {
 
-// A save from before the repair of #2264 can hold the order for a ship that its campaign has taken away: it goes before
-// anybody plays on.
-void drop_ghost_orders(save::SaveFile& game) {
+// Older saves have the events that fired, but no list of messages. Never run the orders again.
+void old_opening(CampaignGame& game) {
+    std::size_t done = 0;
+    std::vector<bool> seen(game.state.goals.size());
+    const auto messages = [&](const auto& self, const std::vector<sim::CampaignOrder>& orders) -> void {
+        for (const auto& order : orders) {
+            if (done == sim::kMissionOrdersPerTurn) {
+                break;
+            }
+            ++done;
+            if (order.kind == sim::CampaignOrderKind::message) {
+                game.opening.push_back({.kind = sim::MissionNews::Kind::message, .who = order.who, .text = order.text});
+            } else if (order.kind == sim::CampaignOrderKind::end_goal && order.state == sim::GoalState::reached) {
+                const auto goal = static_cast<std::size_t>(order.index);
+                if (goal < seen.size() && !seen[goal] && game.state.goals[goal].state == sim::GoalState::reached) {
+                    seen[goal] = true;
+                    self(self, game.mission.goals[goal].then);
+                }
+            }
+        }
+    };
+    messages(messages, game.mission.at_start);
+    for (std::size_t i = 0; i < game.state.triggers.size(); ++i) {
+        if (game.state.triggers[i].times > 0) {
+            messages(messages, game.mission.triggers[i].then);
+        }
+    }
+    for (const auto& text : game.script.first_texts) {
+        game.opening.push_back({.kind = sim::MissionNews::Kind::message, .text = text, .script = true});
+    }
+    if (game.script.end == campaign::ScriptEnd::fault) {
+        game.opening.push_back({.kind = sim::MissionNews::Kind::script_stopped});
+    }
+}
+
+// Older saves can lack the watch on waiting leaders or offer several random projects in one field.
+void tidy_campaign_save(save::SaveFile& game, const CampaignGame& map, const PlayRules* rules) {
     auto state = save::to_turn_state(game);
     if (!state) {
         return;  // the load refuses such a file anyway
     }
+    campaign::watch_leaders(*state, map.mission.human, map.run.bag, map.along);
+    bool changed = state->players.marks() != game.campaign_marks.players;
+    if (rules) {
+        for (int player = 0; player < state->num_players; ++player) {
+            if (sim::tidy_campaign_offers(state->players, player, rules->research)) {
+                changed = true;
+            }
+        }
+    }
     const int dropped = sim::tidy_ship_orders(*state);
-    if (dropped == 0) {
+    if (!changed && dropped == 0) {
         return;
     }
     if (const auto error = save::apply_turn_state(game, *state)) {
-        OPENMOO2_LOG_WARN("app", "campaign of the save: {} orders without a ship stay: {}", dropped, error->message);
+        OPENMOO2_LOG_WARN("app", "campaign of the save: could not apply repairs: {}", error->message);
         return;
     }
-    OPENMOO2_LOG_INFO("app", "campaign of the save: {} orders without a ship are gone", dropped);
+    if (dropped != 0) {
+        OPENMOO2_LOG_INFO("app", "campaign of the save: {} orders without a ship are gone", dropped);
+    }
 }
 
 }  // namespace
@@ -1937,7 +1972,6 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(marks.error());
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
-    drop_ghost_orders(game);
     out->state = std::move(*state);
     // Without them, or when they do not fit, the pages of the briefing hang on the variables as they are now.
     out->state.briefed = campaign::parse_briefing(sidecar.campaign_briefing, *run);
@@ -1959,6 +1993,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     out->script = campaign::parse_script(sidecar.campaign_map, **package);
     out->package = std::move(*package);
     out->run = std::move(*run);
+    if (save::full_stardate(game) == kStartStardate) {
+        if (auto messages = campaign::parse_opening(sidecar.campaign_briefing, out->run)) {
+            out->opening = std::move(*messages);
+        } else {
+            old_opening(*out);
+        }
+    }
+    tidy_campaign_save(game, *out, rules_of_file(session, sidecar.options, sidecar.rule_changes, true).get());
     return std::shared_ptr<const CampaignGame>{std::move(out)};
 }
 

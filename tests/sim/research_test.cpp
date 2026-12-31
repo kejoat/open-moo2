@@ -11,6 +11,31 @@ using namespace openmoo2;
 using namespace openmoo2::sim;
 using namespace openmoo2::sim::test;
 
+TEST_CASE("research: Classic draws once per hidden candidate in reverse slot order", "[research][classic]") {
+    constexpr int kApps = 0x117, kField = 4;
+    const auto rules = classic_research_rules();
+    for (const int tactical_off : {0, 1}) {
+        ResearchState s;
+        s.num_players = 1;
+        s.options.tactical_combat_off = tactical_off;
+        s.rng.set_seed(12345);
+        Rng expected = s.rng;
+        int pick = 0;
+        std::uint32_t count = 0;
+        for (const int app : {66, 56, 13}) {
+            if ((app != 56 || tactical_off == 0) && expected.rnd(++count) == 1) {
+                pick = app;
+            }
+        }
+        Research(s, rules).reveal_app(0, kField);
+        CHECK(s.rng.seed() == expected.seed());
+        CHECK(s.rng.calls() == count);
+        for (const int app : {13, 56, 66}) {
+            CHECK(s.players.u8(0, kApps + app) == (app == pick ? 1 : 0));
+        }
+    }
+}
+
 TEST_CASE("research: a race whose ships repair themselves is never shown the same as a hidden technology (#1238)",
           "[research][fixes]") {
     constexpr int kApps = 0x117, kSelfRepair = 0x8B0, kRandomResearch = 0x8B4, kRepairApp = 4;

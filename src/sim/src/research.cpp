@@ -174,6 +174,7 @@ constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, k
               kOffGovernment = 0x89F, kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0,
               kOffNoFood = 0x8B1, kOffPollutionProof = 0x8B6;
 constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
+constexpr int kGovernmentField = 6;
 
 }  // namespace
 
@@ -272,11 +273,20 @@ bool Research::advance_chain(int player, int field, int keep) {
     }
 }
 
+bool can_reveal(const RecordTable& players, const ResearchOptions& options, const ResearchRules& rules, int player,
+                int field, int app) {
+    constexpr int kInvaderApp = 0x34;
+    return app > 0 && app < kResearchApps && field != kGovernmentField && !technology_locked(players, player, app) &&
+           !(rules.fix_repair_tech_offer && app == kRepairApp && players.u8(player, kOffSelfRepair) != 0) &&
+           !(rules.repeat_each_tech && race_has_no_use(players, rules, player, app)) &&
+           (options.invader_attacks != 0 || app != kInvaderApp) &&
+           (options.tactical_combat_off == 0 || rules.app_flag[static_cast<std::size_t>(app)] != 0);
+}
+
 void Research::reveal_app(int player, int f) {
     if (f < 0 || f >= kResearchFields) {
         return;
     }
-    const bool no_repair = r_.fix_repair_tech_offer && u8(player, kOffSelfRepair) != 0;
     int pick = -1;
     int avail = 0;
     int cand = 0;
@@ -286,18 +296,9 @@ void Research::reveal_app(int player, int f) {
             continue;
         }
         const int state = app_state(player, a);
-        if (state == 0 && technology_locked(s_.players, player, a)) {
-            continue;  // a campaign (#2502)
-        }
-        // Hidden and of no use to the race. 1.31 reveals it all the same; whoever gets every technology of a field one
-        // by one would have to pay for it.
-        if (state == 0 && ((no_repair && a == kRepairApp) || (r_.repeat_each_tech && race_excludes(player, a)))) {
-            continue;
-        }
         if (state == 1) {
             ++avail;
-        } else if (state == 0 && (s_.options.invader_attacks != 0 || a != 0x34) && f != 6 &&
-                   (s_.options.tactical_combat_off == 0 || r_.app_flag[static_cast<std::size_t>(a)] != 0)) {
+        } else if (state == 0 && can_reveal(s_.players, s_.options, r_, player, f, a)) {
             ++cand;
             if (s_.rng.rnd(static_cast<std::uint32_t>(cand)) == 1) {
                 pick = a;
@@ -520,6 +521,45 @@ bool Research::bring_field(int player, int f, int levels, bool behind) {
 
 // ---- what a campaign locks (#2502) ----
 
+namespace {
+// An existing draw stands until the empire gets it or loses the offer.
+bool single_offer(const RecordTable& players, int player, int field) {
+    return field > 0 && field < kUnreachableField && field != kGovernmentField && !field_gives_all(field) &&
+           players.u8(player, kOffRandomResearch) != 0 && players.u8(player, kOffFreeResearch) == 0;
+}
+}  // namespace
+
+bool tidy_campaign_offers(RecordTable& players, int player, const ResearchRules& rules) {
+    if (!research_noted(players, player)) {
+        return false;
+    }
+    bool changed = false;
+    for (int f = 1; f < kUnreachableField; ++f) {
+        if (!single_offer(players, player, f) || players.u8(player, kOffFieldState + f) == 3) {
+            continue;
+        }
+        const int project = players.u8(player, kOffTarget) == f ? players.u8(player, kOffTargetApp) : 0;
+        int kept = 0;
+        for (const int a : rules.field_apps[static_cast<std::size_t>(f)]) {
+            if (a <= 0 || players.u8(player, kOffAppState + a) != 1) {
+                continue;
+            }
+            if (kept == 0) {
+                kept = a;
+                continue;
+            }
+            if (a == project) {
+                players.w8(player, kOffAppState + kept, 0);
+                kept = a;
+            } else {
+                players.w8(player, kOffAppState + a, 0);
+            }
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 bool Research::settle_branch(int player, int field) {
     const auto next = [&](int f) { return r_.field_next[static_cast<std::size_t>(f)]; };
     const auto apps = [&](int f) -> const auto& { return r_.field_apps[static_cast<std::size_t>(f)]; };
@@ -592,7 +632,12 @@ bool Research::lock_app(int player, int a, bool locked) {
         const bool offered = (s_.players.mark(offer) & bit) != 0;
         put(lock, false);
         put(offer, false);
-        // For a race that cannot choose it was hidden, perhaps: what an author frees is on offer for it, too.
+        // Leave the freed technology hidden while the previous draw is still on offer.
+        if (single_offer(s_.players, player, f) && field_state(player, f) != 3 &&
+            std::ranges::any_of(r_.field_apps[static_cast<std::size_t>(f)],
+                                [&](int other) { return other > 0 && app_state(player, other) == 1; })) {
+            return settle_branch(player, f);
+        }
         const bool hidden = u8(player, kOffRandomResearch) != 0 && may_get(player, a);
         // What the empire passed over in a field that opened once more was off the list when it was locked, though
         // neither the race nor the game leaves it out (#2518). Asked here and not when it is locked, so that it holds

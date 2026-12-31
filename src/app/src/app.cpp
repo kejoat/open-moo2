@@ -3758,8 +3758,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
         // The original asks for the home star's name at turn 0, after a load as well as after a new game. A landing at
         // turn 0 was beside the home world, so it has no name to ask for and does not come again.
         session.pending_landing.reset();
-        // A campaign's briefing hangs on the map as this question does and is no part of a save: it comes again, and
-        // the question after it.
+        // Show the campaign briefing again before asking for the name.
         if (arm_loaded_briefing(session, map)) {
             return;
         }

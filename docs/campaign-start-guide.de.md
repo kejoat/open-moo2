@@ -404,14 +404,15 @@ Nichts, solange du nichts sagst: Jede Karte beginnt wie ein neues Spiel. `bring`
 
 Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts davon.
 
-- **Die Tasche:** Jede Karte, die endet, legt das Geld, die bekannten Technologien und die Anführer im Dienst hinein. Die nächste Karte nimmt heraus, was ihr `bring` sagt, der Rest wartet auf eine spätere. So ist die Hälfte des Geldes, die im Beispiel am Pass zurückbleibt, an der Küste wieder da.
+- **Die Tasche** enthält am Ende einer Karte das Geld, die bekannten Technologien und die Anführer im Dienst. Was zurückbleibt, wartet auf eine spätere Karte. Das gilt auch für Geld, das nicht mehr in die Staatskasse passt. In der Karawane kommen auf Schwer von 500 BC nur 200 über den Pass. Die übrigen 300 BC sind an der Küste wieder da.
 - **Ein zweiter Versuch** auf einer Karte beginnt mit derselben Tasche.
-- **Anführer:** Die mit der meisten Erfahrung kommen zuerst. Vier Schiffsoffiziere und vier Kolonieführer finden Platz, wer keinen findet, wartet in der Tasche. Ein Offizier kommt ohne sein Schiff. Niemand ist zweimal da: Wer mitkommt, verschwindet aus den Angeboten und den Funden der neuen Karte. Wer gestorben ist oder entlassen wurde, kommt nicht mehr mit. Wer in der Tasche wartet und auf dieser Karte noch einmal angeheuert wird, behält die höhere Erfahrung von beiden.
+- **Anführer** kommen nach Erfahrung geordnet mit, bis zu vier Schiffsoffiziere und vier Kolonieführer. Die übrigen warten. Offiziere kommen ohne Schiff. Wer mitkommt, verschwindet aus den Angeboten und Funden der neuen Karte. Kam der Offizier des Wächters mit, erhält der Sieger das Schiff ohne ihn. Wer wartet und erneut bei dir anheuert, behält die höhere Erfahrung. Stirbt er in deinem Dienst oder entlässt du ihn, scheidet er aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
 - **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`. Was die Einstellungen der neuen Karte aus dem Spiel lassen, wartet in der Tasche auf eine spätere: der Weg zu den Invasoren auf einer Karte ohne sie, und was nur eigenhändige Schlachten brauchen, auf einer Karte ohne diese.
 - **Die Forschung geht weiter, wo sie stand:** Ein Feld, das auf der Karte davor fertig war, ist es auch auf dieser, soweit `max_cost` es erlaubt, und ebenso die endlosen Stufen hinter dem letzten Feld eines Zweigs, jede mit ihrem eigenen Preis. Punkte für ein Feld, das nicht fertig ist, kommen nicht mit.
+  Bei beiden Preisen für *Alle Technologien eines Gebiets* bleibt das Feld für Technologien offen, die auf der neuen Karte dazukommen. Das gilt auch für noch verborgene Technologien, über die das Los entscheidet.
   Mit `"progress": "reset"` kommen nur die Technologien, und die Felder beginnen wie in jedem neuen Spiel: Ein Volk, das sich in einem Feld für eine Technologie entscheidet, kann dann die anderen noch erforschen. Ein Feld, dessen Technologien alle mitgekommen sind, ist trotzdem fertig.
 - **Es ist vor `at_start` da,** deine Wirkungen, Ereignisse und Anteile vom Anfang (`of_start`) finden es also vor.
-- **Der Spieler liest es** auf einer Seite vor der Einleitung.
+- **Die Seite vor der Einleitung** zeigt, was der Spieler erhält, auch den Mindestbetrag auf der ersten Karte und neue Technologien von Anführern. Beim Laden im ersten Spielzug erscheinen die ursprünglichen Nachrichten erneut. Die Wirkungen vom Anfang laufen nur einmal.
 - **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.
 
 Die Prüfung warnt, wenn vor der Karte mit `bring` keine andere kommt. `ships`, `designs`, `race_picks` und `relations` gehören zum Format, aber diese Version des Spiels kann sie noch nicht spielen und sagt das.
@@ -437,7 +438,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 ```
 
 - **`knows`:** Es hat diese vom Anfang der Karte an, auch wenn sie gesperrt sind: So kann ein Reich haben, was sonst niemand je bekommt.
-- **`lacks`:** Es hat diese nicht, was auch immer die Technologiestufe oder die Karte davor gegeben hat, und kann sie erforschen, wenn sie nicht gesperrt sind. Nicht möglich bei dem, was die Regierung ändert, und bei den drei Technologien, die jedes Volk von Anfang an hat.
+- **`lacks`** gilt nach `knows`, auch für indirekt gelernte Technologien. Das Reich beginnt unabhängig von der Technologiestufe und früheren Karten ohne sie. Es kann sie erforschen, wenn sie nicht gesperrt sind. Was die Regierung ändert und die drei Technologien, die jedes Volk von Anfang an hat, lassen sich nicht entfernen.
 - Für den Anfang der Kampagne schreib es in ihre erste Karte.
 
 **Die Geschichte kann sperren und freigeben,** in `then` eines Ereignisses, eines Ziels oder einer Antwort und in `at_start`:
@@ -449,6 +450,7 @@ Du bestimmst, wie weit die Forschung in deiner Geschichte geht. `research` oben 
 
 - `number` ist eine Technologie oder eine Liste von höchstens 16; ohne `who` gilt es für alle.
 - **`allow` gibt frei, was gesperrt war,** auch wenn das Feld der Technologie längst fertig ist: Es öffnet sich für diese noch einmal. Was der Spieler dort übergangen hat, bleibt übergangen. Bei einer Technologie, die nie gesperrt war, tut `allow` nichts; für eine übergangene schreib erst `forbid`, dann `allow`.
+  Bei einem Volk, für das das Los entscheidet, bleibt das bisherige Angebot bestehen. Die freigegebenen Technologien können später gezogen werden.
 - **`forbid` nimmt niemandem etwas weg.** Ein laufendes Projekt für eine Technologie, die jetzt gesperrt ist, endet, seine Punkte warten auf das nächste.
 - Sag es dem Spieler mit einer `message` daneben, das Spiel sagt von selbst nichts. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges, der wegen einer Sperre dort endet.
 - **Ein Feld, in dem alles gesperrt ist,** wird übergangen, und der Zweig geht dahinter weiter. Was dahinter fertig wurde, ist auch auf der nächsten Karte fertig, selbst wenn die nichts sperrt: Das übergangene Feld ist dort offen. Ist gar nichts mehr übrig, fragt niemand, was erforscht werden soll, und die Computergegner geben ihren Leuten andere Arbeit.

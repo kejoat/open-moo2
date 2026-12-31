@@ -404,14 +404,15 @@ Nothing, as long as you say nothing: every map begins like a new game. `bring` i
 
 An empty `{}` behind a name means: all of it. A name that is not there: nothing of it.
 
-- **The bag:** every map that ends puts the money, the known technologies and the leaders in service into it. The next map takes out what its `bring` says, the rest waits for a later map. So the half of the money that stays behind at the pass of the sample is there again on the coast.
+- **The bag** holds money, known technologies and serving leaders when a map ends. What the next map leaves behind waits for a later one, including money above the treasury limit. In the Caravan on Hard, 200 of 500 BC cross the pass. The other 300 BC return at the coast.
 - **A second try** at a map begins with the same bag.
-- **Leaders:** those with the most experience come first. Four ship officers and four colony leaders find a place, whoever finds none waits in the bag. An officer comes without his ship. Nobody is there twice: who comes along is taken out of the offers and the finds of the new map. Who has died or was let go does not come any more. Who waits in the bag and is hired once more on this map keeps the higher experience of the two.
+- **Leaders** come in order of experience, up to four ship officers and four colony leaders. The rest wait. Officers come without ships. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
 - **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. What the settings of the new map leave out of the game waits in the bag for a later one: the way to the invaders on a map without them, what only battles by hand need on a map without those.
 - **Research goes on where it stood:** a field that was finished on the map before is finished on this one, too, as far as `max_cost` allows, and so are the endless levels behind the last field of a branch, each with its own price. Points for a field that is not finished do not come along.
+  With either price for *Every technology of a field*, a field stays open for technologies that become available on the new map, including those still hidden until a random draw.
   With `"progress": "reset"` only the technologies come, and the fields begin as in every new game: a race that chooses one technology of a field can then still research the others. A field of which every technology has come is finished all the same.
 - **It is there before `at_start`,** so your effects, events and shares of the start (`of_start`) find it.
-- **The player reads it** on a page before the briefing.
+- **The page before the briefing** lists what the player receives, including a first-map minimum and new technologies from leaders. Loading a first-turn save repeats the opening messages without running the starting effects again.
 - **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.
 
 The check warns when no map comes before the one with `bring`. `ships`, `designs`, `race_picks` and `relations` belong to the format, but this version of the game cannot play them yet and says so.
@@ -437,7 +438,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 ```
 
 - **`knows`:** it has these from the start of the map on, also when they are locked: so one empire can have what nobody else ever gets.
-- **`lacks`:** it does not have these, whatever the level of technology or the map before has given, and can research them, unless they are locked. Not possible for what changes the government and for the three technologies every race has from the beginning.
+- **`lacks`** applies after `knows`, including technologies learned indirectly. The empire starts without these technologies regardless of its starting level or earlier maps. It can research them unless locked. Government technologies and the three technologies every race starts with cannot be removed.
 - For the start of the campaign write it into its first map.
 
 **The story can lock and free,** in `then` of an event, a goal or an answer, and in `at_start`:
@@ -449,6 +450,7 @@ You decide how far research goes in your story. `research` at the top of the fil
 
 - `number` is one technology or a list of up to 16; without `who` it holds for everybody.
 - **`allow` frees what was locked,** also when the field of the technology was finished long ago: it opens again for this one. What the player passed over there stays passed over. For a technology that was never locked `allow` does nothing; to bring back one that was passed over, write `forbid` and then `allow`.
+  A race that draws by lot keeps its current offer. Newly freed technologies can come up in later draws.
 - **`forbid` takes nothing away.** A running project for a technology that is locked now ends, its points wait for the next one.
 - Tell the player with a `message` beside it, the game says nothing by itself. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch that ends there because of a lock.
 - **A field in which everything is locked** is passed over, and the branch goes on behind it. What was finished behind it is finished on the next map as well, also when that one locks nothing: the passed-over field is open there. When nothing at all is left, nobody asks what to research, and the computer players put their people to other work.

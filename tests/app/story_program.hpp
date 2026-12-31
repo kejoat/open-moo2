@@ -95,8 +95,9 @@ struct StoryProgram {
         REQUIRE(menu.has_value());
         stack.push(std::move(*menu));
     }
-    void start(const std::shared_ptr<const campaign::Package>& package) {
-        auto started = app::start_campaign(options, session, package, campaign::Level::normal);
+    void start(const std::shared_ptr<const campaign::Package>& package,
+               campaign::Level level = campaign::Level::normal) {
+        auto started = app::start_campaign(options, session, package, level);
         INFO((started ? std::string{} : started.error()));
         REQUIRE(started.has_value());
         stack.request(std::move(*started));

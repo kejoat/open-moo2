@@ -375,12 +375,10 @@ TEST_CASE("ship window: wide names stay in their columns only in the Remake", "[
         int y, start, end;  // end is the first column to leave untouched
     };
     constexpr int mark = ui::kBattleMarkSize + 2;
-    const std::vector<Row> rows{{ui::kDesignNameArmour + 1, 23, 118, 165, 321},
-                                {ui::kDesignNameShield + 1, 25, 160, 165, 321 - points},
-                                {ui::kDesignNameWeapon + 1, 28, 209, 8, 155},
-                                {ui::kDesignNameMod, 16, 209, 208, 320},
-                                {ui::kDesignNameSpecial + 1, 34, 320, 8 + mark, 168},
-                                {ui::kDesignNameSpecial + 2, 34, 320, 168 + mark, 321}};
+    const std::vector<Row> rows{
+        {ui::kDesignNameArmour + 1, 23, 118, 165, 321},       {ui::kDesignNameShield + 1, 25, 160, 165, 321 - points},
+        {ui::kDesignNameWeapon + 1, 28, 209, 8, 155},         {ui::kDesignNameMod, 16, 209, 208, 320},
+        {ui::kDesignNameSpecial + 1, 34, 320, 8 + mark, 168}, {ui::kDesignNameSpecial + 2, 34, 320, 168 + mark, 321}};
     for (const bool remake : {false, true}) {
         for (const bool battle : {false, true}) {
             view.battle = battle;

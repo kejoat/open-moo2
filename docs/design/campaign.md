@@ -609,6 +609,8 @@ key). What is left out is drawn from the seed, around what is given. Two empires
 player's own race, banner and ruler stand in `player`.
 
 **What they have.** `at_start` takes the same effects as every event; it runs once, before the first turn and before the briefing.
+The first-turn save keeps the opening messages in order, even when there are none. Loading never repeats the starting orders or tests the events again.
+For older saves the game reads messages from the starting orders, events marked as fired and their reached goals, then the saved script texts. Older saves can lack the original position of a script warning.
 
 | Effect | Fields | What happens |
 |---|---|---|
@@ -946,6 +948,7 @@ ends the talk. Quick clicks answer nothing: the box rests, as at every choice.
 them, so the key O shows the pages that were read, whatever the map changes later (#2365); a `{counter:...}` in them shows its number of now.
 A save has them in a section of its own, `brif`: `map <station> <attempt> <maps behind>`, then `value <n>` for each variable. A program from before this keeps that section and passes over it, so it reads the save; lines of another map, which such a
 program has kept, count for nothing.
+Before the first turn `opening` follows the values, with the speakers and text keys of the messages and any script stop in order. The line stands alone for an empty list. See [the save format](remake-save.md).
 
 **In a save** (`MISN`): `talk <scene> <turn> <answers used, a bit each> <answer whose reply is told, or -1> <before the briefing 0/1>` in the place of `scene`, which stays for a scene that only waits; `reached <goal> <turn>` and `shown <scene> <turn>` when a condition `after` asks for them, `asked <a bit for each empire>`
 when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `date <stardate x 10>` for the list of the saved games. A map that uses none of it is written as before. A program from before this step takes a save with such a line for damaged.
@@ -971,22 +974,28 @@ human as orders of the campaign, each through `carry_out_order()`: `give_money`,
 a defeat that means "try again" keeps the old one. The limit of orders for one evaluation does not count here.
 
 - **Money** comes on top of what a new game gives. Percentage first, then `max`, then `at_least`. Debts count as nothing.
+  Only the increase that fits under the treasury limit counts as received. Any excess from the bag stays there.
 - **Technologies:** the cost is that of the research field. What no branch leads to has none and is above every limit. They are given from the cheapest to the dearest, as they would be researched, so that a field of which nothing is left
   opens the next one. What the settings of the new map leave out of the game (`left_out_of_game()`: the way to the invaders, what only battles by hand need) is not brought and stays in the bag.
 - **The progress of the research** (S192) comes with the technologies unless the author writes `"progress": "reset"`: the order `bring_field` finishes a field that is open, branch by branch from its beginning, up to the first one that is too dear;
   there research goes on. A field that did not come stays open, and those behind it that did come are finished all the same (`hold` of the order): on the map before, a lock may have held it shut while research went on behind it. The endless levels at the end of a branch have their number, each with its own price. They are given before the technologies. The six fields that give all their technologies are finished whenever they come, for nothing of them is left. Collected points stay behind.
-  An empire that gets every technology of a field has it finished only when all that is on offer there comes; else it could never research what the map before did not have.
+  An empire that gets every technology of a field finishes it only when all technologies available on the new map come along.
+  Both prices for individual research count here. For an empire that draws by lot this includes the hidden candidates of the next draw (`can_reveal`).
 - **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
   offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
   The two whose skills every new game draws (`kLeadersWithDrawnSkills`) keep theirs: they are in the bag, and the value of their hire is reckoned anew. The guardian's officer, once brought along, is not given a second time (`guardian_reward()`).
 - **At the end** a leader who serves counts as he is now; one who had stayed behind and was hired anew keeps the higher experience of the two. Who is gone (dead, let go) leaves the bag, also one who had stayed behind and was hired anew. His record does not tell a dismissal, so the campaign notes it
   (`note_let_go()`, marks of the player table), only while somebody waits in the bag. Who has not served here keeps his state.
+  A refused offer or death in a rival's service leaves a waiting leader in the bag. The watch starts even without starting orders.
+  Loading restores a missing watch and notes waiting leaders currently in the player's service. An older save can lack the history of a dismissal or death.
+  The list of arrivals also tells the battle reward whether the guardian's officer came along, even after dismissal or death. The prize ship then has no officer, whoever wins.
 
-**In a save:** lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` (for the two with drawn skills `<general> <special>` behind it) in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map. `service 0 <word> <number>` in `MISN`: who was let go (words 0 to 2, a bit for each leader) and whose leaders are watched (word 3, the empire + 1). Ascending, each once, inside the limits
+**In a save** the lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` (for the two with drawn skills `<general> <special>` behind it) stand in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map.
+`service 0 <word> <number>` in `MISN` records dismissals (words 0 to 2), the watched empire plus one (word 3) and hires (words 4 to 6), one bit per leader. Ascending, each once, inside the limits
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 
-**The page** "What comes along" stands before the briefing, also when a save of the first turn is loaded. A technology that came along and that the map takes away again at once (`lacks`, section 27) is not named, nor is it in the
+**The page** "What comes along" lists what the player receives at the start, including a minimum on the first map and technologies that leaders bring. Each new technology appears once. The page stands before the briefing, also when a save of the first turn is loaded. A technology that came along and that the map takes away again at once (`lacks`, section 27) is not named, nor is it in the
 lines `along` of the save (`drop_lost()`, #2611); the bag keeps it for a later map.
 
 **Not built:** ships, designs, race picks, relations, the player's choice, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
@@ -997,7 +1006,7 @@ lines `along` of the save (`drop_lost()`, #2611); the bag keeps it for a later m
 kept (section 26). For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 14. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json).
 
 **One kind of lock.** No endless levels and a highest cost are nothing but many locks: `limit_research` locks what costs too much (an endless field by the price of its first level, so later levels stay open) and, without endless levels, the technologies of the eight endless fields, `lock_technology` a single one or frees it, `take_technology` makes an empire
-forget one. All three are orders of the campaign (`sim/campaign_orders`), and events give them as `allow` and `forbid`. `campaign/research` gives those of the start: first of all the locks, then what comes along, then `lacks` and `knows` of each empire, then `at_start`.
+forget one. All three are orders of the campaign (`sim/campaign_orders`), and events give them as `allow` and `forbid`. At the start `campaign/research` applies the locks, then what comes along, then `knows` and `lacks` of each empire, then `at_start`. Exclusions apply even to a technology learned as a side effect of another.
 
 **Where a lock lives.** In the marks of the player table (`sim/campaign_marks.hpp`), behind those of the treaties: 16 for each empire, a bit for each technology that is locked, a bit for each of them that was on offer before, and one mark that says that
 something was noted at all. So the locks go with the table through every part of a turn. An empire without that mark is asked nothing further: an ordinary game, and a map that says nothing, play byte for byte as before (a test holds both).
@@ -1018,6 +1027,9 @@ something was noted at all. So the locks go with the table through every part of
 
 **The branches.** The original knows a branch as a chain: a field is finished, the next one opens. With locks `settle_branch()` works out the state of the whole branch each time something in it changes: finished fields stay finished; the first one with something on offer is
 open; one in which only locks hold the rest is shut and is passed over. **A shut field does not count as finished,** or parts of ships would get cheaper by a lock. A technology that is freed late opens its field again, for itself alone; a later field that is open already stays open. What the empire once passed over there stays passed over, and the tree says so (`never_offered()` tells it from what its race never gets). When the story locks such a one and frees it again, it is on offer (#2518).
+
+An empire that draws by lot keeps its current offer when the story frees one or more alternatives. They can come up in later draws.
+If an older save offers several in an ordinary field, the running project stays, or the first offer in field order if there is no project. The points stay.
 
 **In the tree** (`sim/tech_tree`, `app/encyclopedia`): the sign `*`, which is itself in the fonts of every language, and the word "locked" in the legend, only where something is locked. A player who hides future technology sees no name of it:
 there the "..." of a branch has the sign when locks alone hold it (`held_by_locks`).

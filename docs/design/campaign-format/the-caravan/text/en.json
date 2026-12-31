@@ -4,7 +4,7 @@
   "well.title": "The well",
   "well.briefing": "Fill the chests of the caravan, {ruler}.\n\nWhat you learn on the way is worth as much as money. The next road is long.",
   "pass.title": "The pass",
-  "pass.briefing": "The pass is narrow: half of the money stays behind, and only two companions can come.\n\nHold three star systems, so that the caravan can rest.",
+  "pass.briefing": "The pass is narrow. You take half the money, with a minimum of 50 BC and a limit that depends on the difficulty. Only two companions can come.\n\nHold three star systems, so that the caravan can rest.",
   "coast.title": "The coast",
   "coast.briefing": "The others have caught up with you, and nothing was lost.\n\nBehind five more star systems lies the sea.",
   "coast.drawing": "In a chest that nobody has opened for years lies an old drawing: {technology:170}.\nFrom now on your people can research it.",

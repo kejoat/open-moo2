@@ -2142,7 +2142,8 @@ TEST_CASE("campaign game: the goals window shows the pages that were read at the
     CHECK(app::goal_boxes(g.session, *g.session.campaign).size() == 2);
     // The map's own part has no line for it: an older program would refuse the whole save.
     save::Sidecar parts = app::make_sidecar(g.session);
-    CHECK(parts.campaign_briefing.size() == 3);
+    REQUIRE(parts.campaign_briefing.size() == 4);
+    CHECK(parts.campaign_briefing.back() == "opening");
     CHECK(std::ranges::none_of(parts.campaign_map, [](const std::string& l) { return contains(l, "brief"); }));
     // Values that do not fit, or are of another map, are left out, and the save is loaded.
     for (const std::vector<std::string>& other :

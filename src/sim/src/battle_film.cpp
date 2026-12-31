@@ -6,6 +6,7 @@
 #include <cstddef>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -107,8 +108,10 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
     constexpr int kLastServing = 3;
     const bool serves =
         s.leaders.u8(kGuardianOfficer, kLeStatus) <= kLastServing && s.leaders.i8(kGuardianOfficer, kLeEmployer) >= 0;
-    out.officer = !serves && ship >= 0 && calls.officers(empire) < max_officers;
+    const bool already = serves || s.players.mark(kGuardianAlong) != 0;
+    out.officer = !already && ship >= 0 && calls.officers(empire) < max_officers;
     if (out.officer) {
+        note_hired(s.players, empire, kGuardianOfficer);
         s.leaders.w8(kGuardianOfficer, kLeStatus, kAssigned);
         s.leaders.w16(kGuardianOfficer, kLePlace, ship);
         s.leaders.w8(kGuardianOfficer, kLeEmployer, empire);
@@ -116,7 +119,7 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         if (calls.name_gifts) {  // the original gives them without a word
             out.techs = brought;
         }
-    } else if (serves) {
+    } else if (already) {
         if (ship >= 0) {
             s.ships.w16(ship, kShOfficer, 0xFFFF);
         }

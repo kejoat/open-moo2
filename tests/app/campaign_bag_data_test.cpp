@@ -80,6 +80,13 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
     const auto package = test::sample_campaign("the-caravan");
     CHECK(package->warnings.empty());
     const auto won = [](sim::MissionState& state) { state.result = "won"; };
+    auto level = campaign::Level::normal;
+    SECTION("Normal") {}
+    SECTION("Hard") {
+        level = campaign::Level::hard;
+    }
+    const int pass = level == campaign::Level::hard ? 200 : 250;
+    const int coast = 500 - pass + 60;
     for (const Language language : {Language::english, Language::german}) {
         const bool german = language == Language::german;
         CAPTURE(german);
@@ -90,7 +97,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         std::int64_t usual = 0;
         {
             test::StoryProgram p{dir, saves, language};
-            p.start(package);
+            p.start(package, level);
             p.read();
             INFO(p.read_all);
             CHECK(p.read_all.find(page) == std::string::npos);  // nothing yet
@@ -111,9 +118,10 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         const std::string briefing =
             package->texts.find("pass.briefing", german ? "de" : "en").substr(0, 20);  // its first words
         CHECK(told < p.read_all.find(briefing));
-        CHECK(p.read_all.find("- 250 ") != std::string::npos);
+        CHECK(p.read_all.find(german ? "Schwierigkeitsgrad" : "difficulty") != std::string::npos);
+        CHECK(p.read_all.find("- " + std::to_string(pass) + " ") != std::string::npos);
         CHECK(p.read_all.find("- 2 " + leaders) != std::string::npos);
-        CHECK(money(p.session) == usual + 250);
+        CHECK(money(p.session) == usual + pass);
         CHECK(employers(p.session, 20) == std::vector<int>{0, 0, 400});
         CHECK(employers(p.session, 7) == std::vector<int>{0, 0, 80});
         const std::vector<int> behind = employers(p.session, 33);
@@ -130,11 +138,11 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         p.read();
         REQUIRE(p.session.campaign->run.station == "coast");
         INFO(p.read_all);
-        CHECK(p.read_all.find("- 310 ") != std::string::npos);  // the other half was only left behind
+        CHECK(p.read_all.find("- " + std::to_string(coast) + " ") != std::string::npos);
         CHECK(p.read_all.find("- 3 " + leaders) != std::string::npos);
         CHECK(p.read_all.find(german ? " Technologien\n" : " technologies\n") != std::string::npos);
         CHECK(p.session.campaign->along.technologies.size() > 100);
-        CHECK(money(p.session) == usual + 310);
+        CHECK(money(p.session) == usual + coast);
         CHECK(employers(p.session, 33) == std::vector<int>{0, 0, 20});
         REQUIRE(app::end_turn(p.session).empty());
     }
