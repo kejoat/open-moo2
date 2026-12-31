@@ -72,27 +72,34 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "die es für dich so nicht gibt. Behoben: Er wählt unter den Waffen, die diese Lafette haben dürfen."},
     {"fix.ai.plan_owner", F, false, true, "No war over a planet you lost", "Kein Krieg um einen verlorenen Planeten",
      "1.31: a computer player can declare war on you when its fleet reaches a planet you no longer own. Fix: it looks "
-     "who owns the planet before the fleet leaves and before it declares war. If you have lost it, it drops the plan.",
+     "who owns the planet before the fleet leaves and before it declares war. If you have lost it, it drops the plan. "
+     "For that every plan notes whom it is against, so later ones can send a fleet, too.",
      "1.31: Ein Computergegner kann dir den Krieg erklären, wenn seine Flotte einen Planeten erreicht, der dir nicht "
      "mehr gehört. Behoben: Vor dem Aufbruch und vor der Kriegserklärung prüft er, wem der Planet gehört. Hast du ihn "
-     "verloren, gibt er den Plan auf."},
+     "verloren, gibt er den Plan auf. Dafür merkt sich jeder Plan, wem er gilt; darum können auch spätere eine Flotte "
+     "schicken."},
     {"fix.ai.revenge_plan", F, false, true, "A plan of revenge is not forgotten", "Ein Racheplan wird nicht vergessen",
      "1.31: a computer player whom you anger again and again plans an attack on one of your planets, but forgets it "
      "in the next turn, before a fleet can leave. Fix: a fleet has 20 turns to leave, unless there is war before. "
-     "Whoever provokes computer players has to expect more secret attacks.",
+     "Whoever provokes computer players has to expect more secret attacks. Every plan notes whom it is against, so "
+     "later ones can send a fleet, too.",
      "1.31: Ein Computergegner, den du immer wieder verärgerst, plant einen Angriff auf einen deiner Planeten, "
      "vergisst ihn aber im nächsten Spielzug, bevor eine Flotte aufbrechen kann. Behoben: Eine Flotte hat 20 "
      "Spielzüge Zeit zum Aufbruch, wenn nicht vorher Krieg ist. Wer Computergegner reizt, muss "
-     "mit mehr geheimen Angriffen rechnen."},
+     "mit mehr geheimen Angriffen rechnen. Jeder Plan merkt sich, wem er gilt; darum können auch spätere eine Flotte "
+     "schicken."},
     {"fix.ai.secret_attacks", F, false, true, "Secret attacks also after the first",
      "Geheime Angriffe auch nach dem ersten",
      "1.31: when a computer player plans an attack in secret, only its first plan of the game can send a fleet, and "
      "only against the first player. Later plans come to nothing. Fix: later plans can send a fleet, too, against "
-     "the player they were made for. With several people at one computer each of them can be attacked this way.",
+     "the player they were made for. With several people at one computer each of them can be attacked this way. To "
+     "have it as in 1.31, also switch off \"No war over a planet you lost\" and \"A plan of revenge is not "
+     "forgotten\".",
      "1.31: Plant ein Computergegner heimlich einen Angriff, kann nur sein erster Plan im Spiel eine Flotte schicken, "
      "und nur gegen den ersten Spieler. Spätere Pläne führen zu nichts. Behoben: Auch spätere Pläne können "
      "eine Flotte schicken, gegen den Spieler, dem sie gelten. Bei mehreren Spielern an einem Computer kann es dadurch "
-     "jeden treffen."},
+     "jeden treffen. Wie in 1.31 ist es erst, wenn auch \"Kein Krieg um einen verlorenen Planeten\" und "
+     "\"Ein Racheplan wird nicht vergessen\" aus sind."},
     {"fix.ai.settlers_when_behind", F, false, true, "Small computer empires go on settling",
      "Kleine Computerreiche siedeln weiter",
      "1.31: the more colonies a computer player is behind the largest empire, the less often it orders a colony "

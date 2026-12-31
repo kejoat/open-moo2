@@ -7,17 +7,17 @@
 // Arms of a game: "off" without any of the switches, each switch alone under its own name, "all" with all of them when
 // there are several, and "dice": "off" with one more random number from turn 2 on until its colonies or ships differ
 // from those of "off", which tells how much chance alone changes. One drawn in turn 1 changes nothing: the generator
-// falls into step again (#1782). All other rules are the recommended ones; without a SWITCH it is
-// fix.ai.secret_attacks. Every arm appends its lines to FILE; with `log` the program's own log of all battles and plans
-// goes to FILE.log. SPIES (0 to 63): that many of the people's spies sabotage every computer empire they know, turn
-// after turn. Without them the people give nobody a reason for anger, so no plan of revenge is ever made (none in 82
-// games, #2583). The people are played by the planners of the computer players before each turn, with a computer
-// player's bonus; they accept offers, refuse demands and attack only whom they are at war with. Nobody plays
-// differently in the arms, and that is checked: up to the first step in which a switch may act, a game must be the same
-// as "off" to the last byte. "lost A to B secret|open|otherwise by C": a colony of A; B has it now (-1: it is gone); C
-// is whose battle it was. It is lost to a secret attack when C had planned it against A and its fleet had come to that
-// star in this turn or one of the five before; "otherwise" is what no battle did (a rising, a star that explodes, a
-// system that is handed over).
+// falls into step again (#1782). All other rules are the recommended ones; without a SWITCH they are
+// fix.ai.secret_attacks, fix.ai.plan_owner and fix.ai.revenge_plan: each of the three makes a plan note its victim.
+// Every arm appends its lines to FILE; with `log` the program's own log of all battles and plans goes to FILE.log.
+// SPIES (0 to 63): that many of the people's spies sabotage every computer empire they know, turn after turn. Without
+// them the people give nobody a reason for anger, so no plan of revenge is ever made (none in 82 games, #2583). The
+// people are played by the planners of the computer players before each turn, with a computer player's bonus; they
+// accept offers, refuse demands and attack only whom they are at war with. Nobody plays differently in the arms, and
+// that is checked: up to the first step in which a switch may act, a game must be the same as "off" to the last byte.
+// "lost A to B secret|open|otherwise by C": a colony of A; B has it now (-1: it is gone); C is whose battle it was. It
+// is lost to a secret attack when C had planned it against A and its fleet had come to that star in this turn or one of
+// the five before; "otherwise" is what no battle did (a rising, a star that explodes, a system that is handed over).
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -31,6 +31,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../test_tmp.hpp"
@@ -382,7 +383,19 @@ StepMark mark_of(const TurnState& ts, int turn, int step) {
     return {turn, step, std::hash<std::string>{}(all)};
 }
 
-// The steps in which a switch may make the first difference between two games; none: nothing is known about it.
+// Whether a plan notes whom it is against: with any of the three repairs (DiplomacyRules::plans_note_victim, #2778).
+constexpr std::array<std::string_view, 3> kNoteVictim{"fix.ai.secret_attacks", "fix.ai.plan_owner",
+                                                      "fix.ai.revenge_plan"};
+bool notes_victim(const std::vector<std::string>& options) {
+    return std::ranges::any_of(kNoteVictim,
+                               [&](std::string_view id) { return std::ranges::find(options, id) != options.end(); });
+}
+// The steps that write it down, and the one that asks for it.
+const std::set<int> kNotingSteps{sim::kStepScreenCallbackAssign, sim::kStepDiplomacyAiPlannerPass,
+                                 sim::kStepDiplomacyAiMessages, sim::kStepAiFleetPass};
+
+// The steps in which a switch may make the first difference between two games, beside kNotingSteps; none: nothing is
+// known about it.
 std::set<int> first_steps_of(const std::string& id) {
     if (id == "fix.ai.revenge_plan") {
         return {sim::kStepDiplomacyAiMessages};
@@ -391,8 +404,7 @@ std::set<int> first_steps_of(const std::string& id) {
         return {sim::kStepAiFleetPass, sim::kStepTurnBattleSearch};
     }
     if (id == "fix.ai.secret_attacks") {
-        return {sim::kStepScreenCallbackAssign, sim::kStepDiplomacyAiPlannerPass, sim::kStepDiplomacyAiMessages,
-                sim::kStepAiFleetPass};
+        return {sim::kStepAiFleetPass};
     }
     return {};
 }
@@ -428,7 +440,8 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
         }
     }
     if (measured.empty()) {
-        measured.emplace_back("fix.ai.secret_attacks");
+        // All three: with one of the others on, "off" would note the victim, too.
+        measured.assign(kNoteVictim.begin(), kNoteVictim.end());
     }
     if (with_log) {
         log::Config config;
@@ -461,6 +474,14 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
     }
     const auto recommended = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
                                                  sim::default_preset(sim::RuleMode::remake));
+    // The rules of an arm: the recommended ones, of the measured switches only `with`.
+    const auto options_with = [&](const std::vector<std::string>& with) {
+        std::vector<std::string> ids = recommended;
+        std::erase_if(ids, [&](const std::string& id) { return std::ranges::find(measured, id) != measured.end(); });
+        std::ranges::copy(with, std::back_inserter(ids));
+        std::ranges::sort(ids);
+        return ids;
+    };
     std::vector<std::size_t> off_boards;                 // of "off", turn by turn
     std::map<std::string, std::vector<StepMark>> marks;  // of each arm but "dice", step by step
     std::vector<std::pair<std::string, std::vector<std::string>>> arms{{"off", {}}};  // name, switches
@@ -482,11 +503,7 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
         g.session.save_dir = folder;
         g.session.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
         app::open_assets(g.session);
-        g.session.new_game_rule_options = recommended;
-        std::erase_if(g.session.new_game_rule_options,
-                      [&](const std::string& id) { return std::ranges::find(measured, id) != measured.end(); });
-        std::ranges::copy(switches, std::back_inserter(g.session.new_game_rule_options));
-        std::ranges::sort(g.session.new_game_rule_options);
+        g.session.new_game_rule_options = options_with(switches);
         const auto map = people == 1 ? app::start_new_game(g.options, g.session, s, chosen[0])
                                      : app::start_new_game(g.options, g.session, s, chosen);
         INFO((map ? std::string{} : map.error()));
@@ -523,6 +540,9 @@ TEST_CASE("secret attacks: whole games of several people with and without the re
                 continue;
             }
             Other& other = others_of.emplace(name, Other{&marks.at(name), {}}).first->second;
+            if (notes_victim(options_with(with)) != notes_victim(options_with(switches))) {
+                other.may_differ = kNotingSteps;
+            }
             for (const std::string& id : measured) {
                 if ((std::ranges::find(with, id) == with.end()) !=
                     (std::ranges::find(switches, id) == switches.end())) {
