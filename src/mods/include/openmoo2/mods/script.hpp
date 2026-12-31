@@ -26,6 +26,8 @@ namespace openmoo2::mods {
 // same script could do something else: a saved game goes on without it when the number is another one, and says so.
 inline constexpr int kScriptRules = 1;
 inline constexpr std::size_t kMostScripts = 8;  // in a game; more do not count, and the player is told
+// Messages to one person at the end of a turn, of all scripts together: each is a box to click away.
+inline constexpr std::ptrdiff_t kMostMessages = 8;
 // The files of all scripts in a save: each with the names and heads of its small archive.
 inline constexpr std::size_t kMostScriptFiles = kMostScripts * (kMostCarried + (std::size_t{64} << 10));
 
