@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q167",
+			"when": "later",
+			"issue": 159,
+			"title": "Mods with scripts: may they open windows of their own in 1.0?",
+			"asked": "2026-12-31",
+			"about": "A mod may soon bring a small script, for example \"whoever is in debt for five turns gets a loan once\". In December you decided that scripts may also show things: reports, panels, dialogs of their own. Each of these has to fit narrow and wide windows, both languages and every screen of the game.",
+			"options": [
+				{ "key": "A", "name": "One report page for each mod", "means": "You open it in the window Mods. It shows text and tables, for example your income of the last 50 turns. It shows only what you may see yourself, and it cannot press anything." },
+				{ "key": "B", "name": "Everything as planned in December", "means": "Also panels on the screens of the game, own dialogs with buttons, and scripts that give orders for you. Much more work and much more to check for safety; 1.0 comes later." },
+				{ "key": "C", "name": "No windows from scripts in 1.0", "means": "Scripts can only show short messages." }
+			],
+			"recommend": "A",
+			"why": "A page of its own can cover nothing and break no screen, and it is what most such mods are for. Panels and dialogs can still come after 1.0."
+		},
+		{
 			"id": "Q166",
 			"when": "now",
 			"issue": 2766,
