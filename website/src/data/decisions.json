@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q164",
+			"when": "now",
+			"issue": 2766,
+			"title": "Network game: may the host go on alone with a saved game?",
+			"asked": "2026-12-31",
+			"about": "A saved network game lies on the host's computer. The host could load it as a game for several people at one computer and play on without the others. The host would then see the other empires: their planets, research and plans.",
+			"options": [
+				{ "key": "A", "name": "Yes, after a question", "means": "Before it opens, a box says that the host will see the other empires, and asks. A game does not get lost when the others have no time any more." },
+				{ "key": "B", "name": "No", "means": "A saved network game can only be opened as a network game again. The secrets stay secret, but a game that somebody has left can never be finished." }
+			],
+			"recommend": "A",
+			"why": "The host has the file anyway, so a ban would only be for show. The question makes clear what it means."
+		},
+		{
 			"id": "Q163",
 			"when": "now",
 			"issue": 2766,
