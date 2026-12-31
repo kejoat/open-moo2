@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
 #include "../../src/app/src/campaign_leaders.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -109,14 +110,14 @@ TEST_CASE("campaign fleet: choose between two survivors before the briefing (#25
         REQUIRE(app::end_turn(p.session).empty());
         auto game = std::make_shared<save::SaveFile>(*p.session.save);
         auto state = state_of(p.session);
-        state.num_ships = std::max(state.num_ships, 2);
+        state.num_ships = 2;  // no other survivor
         for (int i = 0; i < 2; ++i) {
             for (int k = 0; k < sim::kShipRecord; ++k) {
                 state.ships.w8(i, k, 0);
             }
             state.ships.w8(i, 0, 'A' + i);
             state.ships.w8(i, 0x13, 1);
-            state.ships.w16(i, 0x72, 70 + i);
+            state.ships.w16(i, 0x72, 72 - i);  // A is marked at the start
             state.ships.w16(i, 0x74, -1);
         }
         REQUIRE_FALSE(save::apply_turn_state(*game, state, "s").has_value());
@@ -135,6 +136,77 @@ TEST_CASE("campaign fleet: choose between two survivors before the briefing (#25
         CHECK(along.ships.front().design.name == "B");
         CHECK(along.ships.front().experience == 71);
         CHECK(along.ship_results.front() == sim::ShipPass::left);
+    }
+}
+
+TEST_CASE("campaign bag: closing the program at the choice keeps the answer before it (#2524, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package =
+        test::sample_campaign("the-caravan", {{"campaign.json", R"("links": [{ "on": "won", "to": "pass" }])",
+                                               R"("links": [{ "on": "won", "to": "fork" }])"},
+                                              {"campaign.json", R"("nodes": [)", R"("nodes": [
+                            { "id": "fork", "kind": "choice", "title": "pass.title", "text": "pass.title", "options": [
+                              { "id": "short", "text": "coast.title", "to": "coast" },
+                              { "id": "long", "text": "pass.title", "to": "pass" }] },)"}});
+    const auto saves = test::unique_root("campaign-closed") / "saves";
+    const std::vector<campaign::BagLeader> bag{{7, 80}, {20, 400}, {33, 20}};
+    {
+        test::StoryProgram p{dir, saves, Language::english};
+        p.start(package);
+        p.read();
+        REQUIRE(app::end_turn(p.session).empty());
+        at_the_end(p.session, 500, bag);
+        p.end_map_as([](sim::MissionState& state) { state.result = "won"; });
+        p.read();
+        p.choose(1);
+        read_to_leaders(p);
+    }  // the window is closed on the page of the choice
+    test::StoryProgram p{dir, saves, Language::english};
+    p.go_on();
+    read_to_leaders(p);  // not the fork again
+    p.press(ui::Key::enter);
+    p.read(1);
+    REQUIRE(p.session.campaign);
+    CHECK(p.session.campaign->run.station == "pass");
+    CHECK(p.session.campaign->run.decisions.size() == 1);
+    CHECK(p.session.campaign->run.bag.leaders == bag);
+    CHECK(p.session.campaign->along.leaders == std::vector<campaign::BagLeader>{{7, 80}, {20, 400}});
+}
+
+TEST_CASE("campaign fleet: D opens the list of the ships on every page of the report (#2525, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    test::StoryProgram p{dir, test::unique_root("campaign-report") / "saves", Language::english};
+    std::string lines;
+    for (int i = 0; i < 50; ++i) {
+        lines += "\n- line " + std::to_string(i);
+    }
+    for (const int page : {0, 1, 2}) {
+        CAPTURE(page);
+        bool left = false;
+        p.stack.request(app::show_campaign_boxes(
+            p.session, {{.title = "Report", .text = lines, .details = "\n1. Courier"}},
+            [&left] {
+                left = true;
+                return ui::Transition::stay();
+            },
+            ui::BoxPlace::screen));
+        for (int i = 0; i < page; ++i) {
+            p.press(ui::Key::enter);
+        }
+        REQUIRE(p.box().find("- line") != std::string::npos);
+        p.press(ui::Key::character, 'd');
+        CHECK(p.box().find("Courier") != std::string::npos);
+        CHECK_FALSE(left);
+        p.press(ui::Key::escape);
+        CHECK(left);
     }
 }
 

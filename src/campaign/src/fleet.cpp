@@ -64,7 +64,7 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
                 s.refitting = false;  // an older save has only the live design
             }
             const int officer = game.ships.i16(i, kOfficer);
-            if (s.kind <= 0 && serves(game, who, officer) && game.leaders.i16(officer, 0x35) == i &&
+            if (s.kind == 0 && serves(game, who, officer) && game.leaders.i16(officer, 0x35) == i &&
                 game.leaders.u8(officer, 0x23) == 0) {
                 s.officer = officer;
             }

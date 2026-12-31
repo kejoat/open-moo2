@@ -423,6 +423,7 @@ private:
     std::string remove(const std::vector<int>& ships) {
         std::vector<int> owners;
         for (const int slot : ships) {
+            std::ranges::replace(s_.arrivals, slot, -1);
             owners.push_back(g_.ships.i8(slot, kShipOwner));
             for (int c = 0; c < g_.num_colonies; ++c) {
                 const int first = g_.colonies.i16(c, kColonyQueue);
