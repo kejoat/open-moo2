@@ -13,7 +13,7 @@
 // The host looks after its lines at every moment (docs/design/network-step-5.md section 2): between two turns out of
 // pump(), during one as the turn's TurnGuests. Only one thread calls it, that of the window.
 //
-// Nobody in the program makes one yet (piece 4 of step 5); the tests do.
+// HostedGame and JoinedGame in net_game.hpp use these ends.
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -27,6 +27,7 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/game_list.hpp"
 #include "openmoo2/app/net_messages.hpp"
+#include "openmoo2/app/net_room.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/net/channel.hpp"
 #include "openmoo2/net/connection.hpp"
@@ -123,6 +124,8 @@ public:
         std::vector<ListDifference> differences{};
     };
     [[nodiscard]] const std::vector<Refused>& refused() const noexcept { return refused_; }
+    // The host's room now. During a turn only the lines change, the players come from before the turn.
+    [[nodiscard]] NetRoom waiting_room() const;
 
 private:
     struct Line;
@@ -132,6 +135,8 @@ private:
         SeatSecret secret{};
         // His secret has reached him. Before that his seat is free again once his line is gone.
         bool taken = false;
+        std::optional<net::Millis> gone_since{};
+        bool other_data = false;
         net::Ended ended = net::Ended::no;    // why his last line ended
         bool stand_in = false;                // play_here()
         std::vector<std::uint32_t> played{};  // the turns in which somebody played for him, until he has heard of them
@@ -188,6 +193,7 @@ private:
     std::map<sim::PlayerId, Room> rooms_{};
     bool closed_ = false;                        // close()
     bool running_ = false;                       // a turn with windows
+    HostTable::Roster before_turn_{};            // for the room while the turn owns the game
     int turns_ = 0;                              // their number
     std::optional<sim::PlayerId> waits_here_{};  // the turn waits for this person at this computer
     std::string fault_{};

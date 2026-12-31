@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What the waiting room at the deciding computer may show (#2766). NetHost::waiting_room() gives a fresh copy.
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/door.hpp"
+#include "openmoo2/app/game_list.hpp"
+#include "openmoo2/net/channel.hpp"
+
+namespace openmoo2::app {
+
+struct NetRoom {
+    // Joining lasts until the first seat is confirmed. Back means the guest waits for the stand-in to finish.
+    enum class Who : std::uint8_t { free, mine, joining, here, gone, stand_in, back };
+    // None means the button is available. PLAY FOR still needs the question of S186.
+    enum class Block : std::uint8_t { none, no_game, turn_running, free, mine, joining, here, gone, stand_in };
+    struct Buttons {
+        Block remove = Block::mine, new_code = Block::mine, mine = Block::mine, play_for = Block::mine;
+        friend bool operator==(const Buttons&, const Buttons&) = default;
+    };
+    struct Seat {
+        HostTable::Person person{};
+        Who who = Who::mine;
+        std::optional<net::Millis> gone_since{};  // on the host's clock, also while somebody plays for them
+        net::Ended ended = net::Ended::no;
+        bool other_data = false;            // warning from the comparison of the two lists
+        std::optional<std::string> code{};  // an invitation for a free seat, from piece 6
+        Buttons buttons{};
+        friend bool operator==(const Seat&, const Seat&) = default;
+    };
+    // Only the kinds of differences. Names and version strings from a stranger stay out of the room.
+    struct Refusal {
+        net::Ended why = net::Ended::no;
+        std::vector<ListDifference::What> differences{};
+        friend bool operator==(const Refusal&, const Refusal&) = default;
+    };
+    static constexpr std::size_t kMostRefusals = 4;
+
+    std::vector<Seat> seats{};
+    int computers = 0;
+    Block begin = Block::no_game;
+    std::vector<Refusal> refused{};  // newest first
+    friend bool operator==(const NetRoom&, const NetRoom&) = default;
+};
+
+}  // namespace openmoo2::app

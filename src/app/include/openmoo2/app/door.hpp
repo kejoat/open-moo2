@@ -239,6 +239,19 @@ public:
     // computer can play the empire of a guest: he has no seat then, until a game with him is open again.
     [[nodiscard]] bool has_person(int empire) const;
 
+    // The public part of the list of players, in seat order. Empty outside a running game of the Remake.
+    struct Person {
+        sim::PlayerId empire = 0;
+        std::string name{}, race{};
+        std::uint8_t race_picture = 0, banner = 0;
+        friend bool operator==(const Person&, const Person&) = default;
+    };
+    struct Roster {
+        std::vector<Person> people{};
+        int computers = 0;
+    };
+    [[nodiscard]] Roster roster() const;
+
     // The answer to a request that came from the program of `empire`; who it is, the connection says, never the
     // request.
     [[nodiscard]] Answer answer(sim::PlayerId empire, const Request& request);
