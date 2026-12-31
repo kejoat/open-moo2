@@ -138,7 +138,11 @@ TEST_CASE("window order: from Average on Classic's offer of a leader is over wit
             if (!over) {
                 g->run(60);  // time to read it
                 CHECK(g->shown() == "leader-offer");
-                g->click({320, 240});
+                g->key(ui::Key::escape);  // closes it in the Remake only (#2834)
+                CHECK((g->shown() == "leader-offer") == classic);
+                if (classic) {
+                    g->click({320, 240});
+                }
                 CHECK(g->shown() != "leader-offer");
                 CHECK(offer() == kNoOffer);
             }

@@ -328,7 +328,7 @@ What a mouse can do in each window of the Remake, and the key for it. "Mark" = a
 | technology tree | lines, buttons, scroll | mark with areas |
 | help box | More, close | H is More, any other key closes |
 | research, its box and the advisor | choose, explain | mark |
-| talks, requests, demand of a monster, offer of a leader | choose | mark |
+| talks, requests, demand of a monster, offer of a leader | choose | mark; Escape closes the answer of a leader (#2834) |
 | council | choose | mark, beginning on the row that gives no vote or refuses; 1 to 3 |
 | news, reports, landing, science, invaders, films, score, hall of fame | go on | Enter (most of them: any key) |
 | question, notice, warning | YES, NO, CLOSE | Enter, Escape, Y, N |
