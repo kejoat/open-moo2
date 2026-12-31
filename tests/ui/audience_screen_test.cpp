@@ -233,6 +233,32 @@ TEST_CASE("audience scene: the entries send commands through the handlers", "[ui
     CHECK(screen.state().message == "no");
 }
 
+TEST_CASE("audience scene: an ally accepts two treaties in the same words (#2660)", "[ui][audience][diplomacy]") {
+    auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    texts->replies[0x88] = {"yes, ally"};
+    for (const bool remake : {false, true}) {
+        CAPTURE(remake);
+        ui::AudienceScreen screen(talking_view(), texts);
+        screen.set_remake_input(remake);
+        ui::AudienceHandlers h;
+        std::vector<int> proposed;
+        h.send = [&](const sim::Command& c, bool preview) {
+            if (!preview) {
+                proposed.push_back(std::get<sim::ProposeTreaty>(c.order).kind);
+            }
+            return sim::CommandResult{.answer = 1, .reply = 0x88};
+        };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        for (const int line : {0, 1}) {
+            screen.handle(click_at(60, entry_y(0)));
+            screen.handle(click_at(60, entry_y(line)));
+            CHECK(screen.state().message == (line == 0 || remake ? "yes, ally" : "no"));
+        }
+        CHECK(proposed == std::vector<int>{7, 8});
+    }
+}
+
 TEST_CASE("audience scene: hostile words play another music than friendly ones (#1004)", "[ui][audience][diplomacy]") {
     auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
     texts->friendly = {{0x80, true}, {0x81, false}, {0x85, true}, {0x82, false}};
@@ -357,6 +383,34 @@ TEST_CASE("audience scene: a refusal names the system it is about, an agreement 
         screen.handle(click_at(60, entry_y(0)));
         screen.handle(click_at(60, entry_y(0)));
         CHECK(screen.state().message == said);
+    }
+}
+
+TEST_CASE("audience scene: a demand with no reply after an agreement (#2659)", "[ui][audience][diplomacy]") {
+    sim::AudienceView v = talking_view();
+    v.offers.demand = {false, false, false, false, false, true, false, false, false};
+    auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    texts->demand_menu = {"actions", {"a", "b", "c", "d", "e", "stop spying", "g", "h", "i", "cancel"}};
+    texts->replies[0xA9] = {"agreed"};
+    texts->replies[0xA8] = {"no"};
+    for (const bool remake : {false, true}) {
+        CAPTURE(remake);
+        ui::AudienceScreen screen(v, texts);
+        screen.set_remake_input(remake);
+        int demands = 0;
+        ui::AudienceHandlers h;
+        h.send = [&](const sim::Command& c, bool) {
+            REQUIRE(std::holds_alternative<sim::Demand>(c.order));
+            return ++demands == 1 ? sim::CommandResult{.answer = 1, .reply = 0xA9} : sim::CommandResult{};
+        };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        for (int n = 1; n <= 2; ++n) {
+            screen.handle(click_at(60, entry_y(2)));
+            screen.handle(click_at(60, entry_y(5)));
+            REQUIRE(demands == n);
+            CHECK(screen.state().message == (n == 2 && remake ? "no" : "agreed"));
+        }
     }
 }
 

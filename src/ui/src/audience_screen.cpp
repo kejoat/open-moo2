@@ -48,8 +48,9 @@ constexpr std::size_t kPickPage = 11;
 constexpr std::size_t kRequestPage = 8;  // the list of an empire that offers an exchange (#2041)
 constexpr std::size_t kMsgWarAsk = 60, kMsgWarYes = 59, kMsgSurrenderAsk = 7, kMsgSurrenderYes = 6;
 constexpr int kReplyEnds = 0x82;  // "the empire has to leave": the relations are at the bottom
-constexpr int kShipsNearUs = 0x92, kColonyAttacked = 0x97;  // the refusals that name a star
-constexpr int kReplyRefusal = 0x8A;  // the plain refusal, also when the same message would be shown twice
+constexpr int kShipsNearUs = 0x92, kColonyAttacked = 0x97;          // the refusals that name a star
+constexpr int kReplyRefusal = 0x8A;                                 // plain refusal of a proposal
+constexpr int kReplyDislike = 0xA8;                                 // refusal of a demand
 constexpr std::array<std::uint8_t, 5> kTreatyKinds{7, 8, 3, 1, 2};  // the treaty submenu's order
 constexpr std::array<std::uint8_t, 5> kBreakKinds{7, 8, 9, 1, 2};   // the break submenu's order
 
@@ -551,7 +552,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         art->message = said(entry->slots[slot], view);
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
-    // greetings before them come back after a demand that leaves the message as it is.
+    // greetings before them can come back after a demand in Classic.
     for (std::size_t n = 0x42; n <= 0xAF; ++n) {
         if (n > 0x42 && n < kGreeting) {
             continue;
@@ -1023,11 +1024,12 @@ void AudienceScreen::show_reply(const sim::CommandResult& result) {
         std::holds_alternative<sim::Demand>(last_order_) || std::holds_alternative<sim::OfferGift>(last_order_);
     if (direct) {
         if (number == 0) {
-            number = shown_message_;  // the demand wrote no answer: the last message again, in a new wording
-            star = shown_star_;
+            // Classic repeats the last message, even a yes to an earlier demand.
+            number = remake_input() ? kReplyDislike : shown_message_;
+            star = remake_input() ? -1 : shown_star_;
         }
-    } else if (number == 0 || number == shown_message_) {
-        number = kReplyRefusal;  // no new message, or the one on screen again
+    } else if (number == 0 || (number == shown_message_ && (!remake_input() || result.answer != 1))) {
+        number = kReplyRefusal;
     }
     show_message(number, result.reply_wording, nullptr, star);
 }

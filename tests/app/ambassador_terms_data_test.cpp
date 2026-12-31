@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <utility>
@@ -141,7 +142,7 @@ TEST_CASE("ambassador terms: the sum named is the sum that changes hands (#2040,
 }
 
 TEST_CASE(
-    "ambassador terms: the answers of an audience name the year and leave room for a system (#2401, needs "
+    "ambassador terms: the year, the system and other marks in audience replies (#2401, #2662, needs "
     "MOO2_LBX_DIR)",
     "[app][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -187,6 +188,37 @@ TEST_CASE(
                 CAPTURE(message);
                 const bool about_star = message == kShipsNearUs || message == 0x97;
                 CHECK((count(message, "\x93") > 0) == about_star);
+            }
+            // Look before the decoder drops unknown marks. Report only numbers, never the game's words (#2662).
+            constexpr int kGiftThanks =
+                0x89;  // nobody says it: only an empire a person has given nothing to would (#831)
+            for (int message = 0x82; message <= 0xAF; ++message) {
+                if (message == kGiftThanks) {
+                    continue;
+                }
+                CAPTURE(message);
+                const auto entry = ui::load_diplomacy_message(*session.assets, message);
+                REQUIRE(entry.has_value());
+                REQUIRE(entry->used_slots <= entry->slots.size());
+                std::set<int> codes;
+                for (std::size_t slot = 0; slot < entry->used_slots; ++slot) {
+                    for (const char c : entry->slots[slot]) {
+                        const auto code = static_cast<unsigned char>(c);
+                        if (code >= 0x80 && code <= 0x95) {
+                            codes.insert(code);
+                        }
+                    }
+                }
+                CAPTURE(codes);
+                for (const int code : codes) {
+                    CAPTURE(code);
+                    const bool name = code <= 0x83;
+                    const bool star = (code == 0x86 || code == 0x93) && (message == kShipsNearUs || message == 0x97);
+                    const bool item = (code == 0x90 || code == 0x95) && message == 0xAA;
+                    // The original expands 0x8F to nothing.
+                    CHECK((name || star || item || code == 0x8F ||
+                           audience->view().facts.contains(static_cast<std::uint8_t>(code))));
+                }
             }
         }
     }

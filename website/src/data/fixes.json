@@ -15337,8 +15337,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Each person gets the demand worked out for them. Money is cut to what is left, and a demand for what is gone is dropped.",
-				"de": "Jeder bekommt die Forderung, die für ihn berechnet wurde. Geld wird auf den Rest gekürzt, und eine Forderung nach etwas, das weg ist, entfällt."
+				"en": "Each person gets the demand worked out for them. Money is cut to what is left, and a demand for what is gone is dropped. A demand for a tribute is dropped when you pay as much already or when the empire pays you.",
+				"de": "Jeder bekommt die Forderung, die für ihn berechnet wurde. Geld wird auf den Rest gekürzt, und eine Forderung nach etwas, das weg ist, entfällt. Eine Tributforderung entfällt, wenn du schon so viel zahlst oder das Reich dir selbst zahlt."
 			},
 			"play": "only_then",
 			"default": {
@@ -15386,6 +15386,15 @@
 					"note": {
 						"en": "Also: the ambassador names what will change hands, nobody is given a technology they have or cannot have, and nobody hands over a system they no longer hold.",
 						"de": "Auch: Der Botschafter nennt, was wirklich den Besitzer wechselt, niemand bekommt eine Technologie, die er hat oder nicht haben kann, und niemand übergibt ein System, das er nicht mehr hält."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "changed",
+					"issue": 2661,
+					"note": {
+						"en": "Also: no demand for a tribute that you pay already, which a yes would have lowered, and none by an empire that pays you. A demand for more than you pay stays.",
+						"de": "Auch: keine Forderung nach einem Tribut, den du schon zahlst und den ein Ja gesenkt hätte, und keine von einem Reich, das dir zahlt. Die Forderung nach mehr bleibt."
 					}
 				}
 			]
@@ -15537,6 +15546,113 @@
 					"date": "2026-12-29",
 					"event": "built",
 					"issue": 2398,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.diplomacy.repeated_reply",
+			"state": "kept",
+			"group": "events",
+			"title": {
+				"en": "An answer left over from the last question",
+				"de": "Eine Antwort auf die vorige Frage"
+			},
+			"sees": {
+				"en": "A refused demand can sound like an agreement. An ally can seem to refuse a treaty it just signed.",
+				"de": "Eine abgelehnte Forderung klingt wie eine Zusage. Ein Verbündeter scheint einen Vertrag abzulehnen, den er gerade geschlossen hat."
+			},
+			"when": {
+				"en": "You make another demand after a yes and the empire has no new answer. Or it accepts two treaties in a row with the same reply.",
+				"de": "Nach einem Ja stellst du eine weitere Forderung und das Reich hat keine neue Antwort. Oder es stimmt zwei Verträgen hintereinander mit derselben Antwort zu."
+			},
+			"right": {
+				"en": "The ambassador should tell you what was agreed.",
+				"de": "Der Botschafter soll dir sagen, was vereinbart wurde."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Classic keeps the original replies. The Remake shows a refusal for an unanswered demand and allows two identical acceptances. Only the words change.",
+				"de": "Classic behält die Antworten des Originals bei. Im Remake siehst du bei einer unbeantworteten Forderung eine Absage und bei zwei gleichen Zusagen beide Male ein Ja. Nur die Worte ändern sich."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-31",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R255"
+			},
+			"issue": 2659,
+			"history": [
+				{
+					"date": "2026-12-31",
+					"event": "found",
+					"issue": 2659
+				},
+				{
+					"date": "2026-12-31",
+					"event": "built",
+					"issue": 2659,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.promised_war",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "A promise of war stands",
+				"de": "Ein Kriegsversprechen gilt"
+			},
+			"sees": {
+				"en": "An empire promises to declare war on its ally. When the turn ends, it only ends the alliance.",
+				"de": "Ein Reich verspricht, seinem Verbündeten den Krieg zu erklären. Am Ende des Spielzugs löst es nur das Bündnis."
+			},
+			"when": {
+				"en": "Later in the same turn the empire also agrees to end that alliance.",
+				"de": "Im selben Spielzug sagt das Reich danach auch noch zu, dieses Bündnis zu lösen."
+			},
+			"right": {
+				"en": "Declaring war fulfils both promises because it also ends the alliance.",
+				"de": "Die Kriegserklärung erfüllt beide Versprechen, denn sie beendet auch das Bündnis."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The empire keeps its promise to declare war even if asked to end the alliance too.",
+				"de": "Das Reich erklärt wie versprochen Krieg, auch wenn es noch das Bündnis lösen soll."
+			},
+			"play": "only_then",
+			"difficulty": "same",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-31",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R253"
+			},
+			"issue": 2663,
+			"commit": null,
+			"built": "2026-12-31",
+			"history": [
+				{
+					"date": "2026-12-31",
+					"event": "found",
+					"issue": 2663
+				},
+				{
+					"date": "2026-12-31",
+					"event": "built",
+					"issue": 2663,
 					"commit": null
 				}
 			]

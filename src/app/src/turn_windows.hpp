@@ -61,6 +61,8 @@ void tell_no_answer(Session& session);
 
 // Gives the scene of an empire the date its words may name: an audience, too, when it agrees to peace.
 void add_message_date(const Session& session, std::int64_t stardate, sim::AudienceView& view);
+// ... and the English "a" or "an" before the names of the two races (#2662).
+void add_articles(const Session& session, sim::AudienceView& view);
 // Check 13: the colony screen of a colony with nothing to build.
 [[nodiscard]] std::optional<ui::Transition> idle_colony_window(Session& session);
 
