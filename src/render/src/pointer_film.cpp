@@ -31,11 +31,11 @@ std::int32_t pointer_side(std::int32_t dots, std::int32_t rows, std::int32_t row
     const double whole = std::max(std::ceil(exact - 0.5 - kLittle), 1.0);
     const double usual = std::abs(whole - exact) <= exact * kNear + kLittle ? whole : exact;
     const double side = usual * percent / 100 * std::max(dots, 1);
-    // Too large: the most whole dots that fit.
-    if (side > kMostPointerSide) {
-        return std::max(kMostPointerSide / std::max(dots, 1), 1) * std::max(dots, 1);
-    }
-    return std::max(static_cast<std::int32_t>(std::lround(side)), kFewestPointerSide);
+    // Too large: the most whole dots that fit. That is the end for every size, or one just below the limit would be
+    // larger than the next one above it (#2728).
+    const std::int32_t most = std::max(kMostPointerSide / std::max(dots, 1), 1) * std::max(dots, 1);
+    return std::clamp(static_cast<std::int32_t>(std::lround(std::min(side, static_cast<double>(most)))),
+                      std::min(kFewestPointerSide, most), most);
 }
 
 Rgba32Image pointer_in_size(const Rgba32Image& picture, std::int32_t side) {

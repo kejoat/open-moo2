@@ -76,14 +76,18 @@ TEST_CASE("pointer film: whole pixels for each dot where that is near enough (#2
     CHECK(side(480, 480, 100, kOurs) == 16);
     CHECK(side(480, 480, 50, kOurs) == render::kFewestPointerSide);  // smaller nobody knows what it is
     CHECK(side(480, 100, 50) == render::kFewestPointerSide);
-    // Larger settings never give a smaller pointer.
-    for (const std::int32_t shown : {480, 540, 720, 900, 1080, 1440, 2160, 4320}) {
-        std::int32_t last = 0;
-        for (const int percent : {50, 75, 100, 125, 150, 200}) {
-            const std::int32_t now = side(480, shown, percent);
-            CHECK(now >= last);
-            CHECK(now <= render::kMostPointerSide);
-            last = now;
+    CHECK(side(480, 3360, 150, 24) == 240);  // 252 before, more than at 200 (#2728)
+    // Larger settings never give a smaller pointer, whatever the pictures and the window are.
+    for (const std::int32_t dots : {kOurs, 24, 32}) {
+        for (std::int32_t shown = 240; shown <= 4320; shown += 60) {
+            CAPTURE(dots, shown);
+            std::int32_t last = 0;
+            for (const int percent : {50, 75, 100, 125, 150, 200}) {
+                const std::int32_t now = side(480, shown, percent, dots);
+                CHECK(now >= last);
+                CHECK(now <= render::kMostPointerSide);
+                last = now;
+            }
         }
     }
 }
