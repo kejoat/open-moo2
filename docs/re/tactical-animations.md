@@ -364,6 +364,8 @@ screen turns that into a queue of frames (`ui/tactical_anim.hpp`) and shows it b
 a list of things to draw (`tactical_beams.cpp`, `tactical_bolts.cpp`) and drawn over the map (`tactical_beam_draw.cpp`); stacks, break-ups
 and blasts are in `tactical_hits.cpp`, their pictures in `tactical_effects.cpp`, the places of a stack's units in `tactical_formations.cpp`. The key for
 AUTO without pauses (z) leaves the rest of the queue out. Sounds go out as `audio::EffectOrder` with the frame.
+In the Remake, when no frame follows, the closing fades of a device, jump, cloak, missile field or bomb hit go out as the last frame ends (#2670).
+Classic leaves them for the next frame. The timing of these fades in the original has not been verified.
 
 ## Verification
 

@@ -50,7 +50,8 @@ Where a pause of the turn shows nothing the picture with the line stays, and the
   nothing. Enter and Space have their own rest at every window ([`play-without-mouse.md`](play-without-mouse.md)); it lasts as long.
 - **A double click answers no question it has opened** (#1862): where a click answers for good (a yes-no question, the lines of a talk, a monster's
   demand, a leader's offer, the target of an attack, the council's vote, the planet to settle; `Screen::binding_question`), the second and third click of
-  one series count only when the question was already there at the first. News and reports are clicked through as fast as before.
+  one series count only when the question was already there at the first. Clicks dropped here or during the first window's rest are silent.
+  News and reports are clicked through as fast as before.
   The same holds (#2272) for CHANGE of the warning before the rules of a running game change, for the buttons of a beaten colony once they have closed
   up, for a line of an audience's list where turning the page has put another entry (the same page line may be clicked on and on), for the second DELETE of the build lists and for "once more" of the campaign editor when nothing
   can be saved. In a battle by hand only RETREAT is kept from it ([`play-without-mouse.md`](play-without-mouse.md) "The battle").

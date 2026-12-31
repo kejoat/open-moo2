@@ -20,6 +20,13 @@ the page Sound: [`menus.md`](menus.md). Classic sounds as before in everything b
 What is heard = the volume of the kind (music, effects, clicks, films) within the volume of everything (`Volumes::within`). Clicks are the entries 40 and 41
 (`group_of_entry`). Clicks and films stand on `auto` until the player sets them: as loud as the effects, which held all three before. So an old file sounds as it did.
 
+## When effects sound (#2670 to #2673)
+
+- A press during the short wait for a new window is silent. So is a second click that would answer a question opened by the first.
+  At the [tutorial question](tutorial.md#the-question-of-the-first-start-306-1068) only the box sounds, with the field click (41).
+- A [run of turns](message-log.md#run-turns-294) skips the new turn sound (51) while it continues, so this call lowers the music only on the last turn if that option is on.
+- In a battle, a closing fade starts when the last picture ends, even if the ship waits for another order. A sound that has yet to start still waits for its picture.
+
 ## Places
 
 Steps 1 to 4 of `spatial-sound.md`. An order of a sound (`EffectOrder`) says where in its scene it happens (`spot`): the muzzle, the ship, the target,

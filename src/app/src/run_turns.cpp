@@ -260,6 +260,10 @@ bool run_after_turn(Session& session, bool turn_ok) {
                      count));
         return false;
     }
+    // The next turn follows at once. Keep the call only for the turn that stops the run.
+    std::erase_if(session.pending_effects, [](const audio::EffectOrder& order) {
+        return order.effect == audio::Effect::new_turn && order.kind == audio::EffectOrder::Kind::play;
+    });
     read_windows(session);
     return true;
 }

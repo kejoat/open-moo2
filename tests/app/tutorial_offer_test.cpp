@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -112,6 +113,52 @@ TEST_CASE("tutorial offer: its text fits the box in both languages (needs MOO2_L
                 CHECK(whole != shown(other, german, picture).first);
             }
         }
+    }
+}
+
+TEST_CASE("tutorial offer: NO clicks and NEW GAME beside the box is silent (#2672, needs MOO2_LBX_DIR)",
+          "[app][tutorial][audio][input-script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    namespace fs = std::filesystem;
+    for (const std::string command : {"click", "window_click"}) {
+        INFO(command);
+        const auto root = test::unique_root("openmoo2-offer-" + command);
+        fs::create_directories(root);
+        // The Remake menu at 640 x 480, with the question in the lower left corner.
+        std::ofstream(root / "script.txt") << "at 30 " << command << " 480 194\nat 70 " << command << " 288 394\n";
+        app::Options o;
+        o.headless = o.mute = o.skip_intro = o.tutorial_offer = true;
+        o.window_size = {640, 480};
+        o.data_dir = dir;
+        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        o.campaign_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
+        o.settings_file = content::to_utf8(root / "settings.ini");
+        o.input_script = content::to_utf8(root / "script.txt");
+        log::Config config;
+        config.read_env = false;
+        config.recent_capacity = 4096;
+        REQUIRE(log::init(config));
+        REQUIRE(app::run(o) == 0);
+
+        int presses = 0, clicks = 0;
+        bool refused = false;
+        for (const auto& line : log::recent_lines()) {
+            if (line.find("screen 'main-menu': left mouse button pressed") != std::string::npos) {
+                ++presses;
+            }
+            if (presses > 0 && line.find("effect: ") != std::string::npos) {
+                CHECK(presses == 2);
+                CHECK(line.find("effect: click (entry 41)") != std::string::npos);
+                ++clicks;
+            }
+            refused = refused || line.find("tutorial: offer refused") != std::string::npos;
+        }
+        CHECK(presses == 2);
+        CHECK(clicks == 1);
+        CHECK(refused);
     }
 }
 

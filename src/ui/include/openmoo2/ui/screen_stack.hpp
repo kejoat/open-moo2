@@ -151,6 +151,8 @@ public:
     [[nodiscard]] std::uint32_t moves() const noexcept { return moves_; }
     // Do the keys work as in the original (Classic)?
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
+    // A left press dropped before the player can read the window is silent.
+    [[nodiscard]] ClickSound press_sound(const InputEvent& press) const;
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
     // The number of the window on top: another one for every window that comes there.
@@ -318,8 +320,9 @@ private:
     bool anywhere_now_ = false;
     std::optional<Key> steps_{};  // the key that may be pressed again at once (Screen::stepped_line)
     std::function<void(render::Point)> mark_press_{};
-    void click_at_pointer(InputEvent event);               // press and release for the screen on top
-    void note_closed();                                    // a screen went away: see Screen::ends_turn_at
+    void click_at_pointer(InputEvent event);  // press and release for the screen on top
+    void note_closed();                       // a screen went away: see Screen::ends_turn_at
+    [[nodiscard]] bool window_rests() const { return ticks_ < rests_until_ && !original(); }
     [[nodiscard]] bool too_soon(const InputEvent& event);  // rest_window()
     // A click there comes so soon after one that closed a screen that it is ignored: it would end the turn (Remake).
     [[nodiscard]] bool ignores_click(render::Point at) const;

@@ -220,7 +220,7 @@ void ScreenStack::forget_press() {
 bool ScreenStack::too_soon(const InputEvent& event) {
     const bool press = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down ||
                        event.type == InputEvent::Type::mouse_wheel;
-    if (!press || ticks_ >= rests_until_ || original()) {
+    if (!press || !window_rests()) {
         return false;
     }
     if (screens_.back()->known_before()) {
@@ -1658,6 +1658,13 @@ int ScreenStack::pointer_cursor(render::Point at) const noexcept {
     }
     const Screen& top = *screens_.back();
     return top.pointer_cursor(top.in_frame(unzoomed(at)));
+}
+
+ClickSound ScreenStack::press_sound(const InputEvent& press) const {
+    if (screens_.empty() || (window_rests() && !screens_.back()->known_before()) || answers_unread(press)) {
+        return ClickSound::none;
+    }
+    return click_sound(press.pos);
 }
 
 ClickSound ScreenStack::click_sound(render::Point at) const {

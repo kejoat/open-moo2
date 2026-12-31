@@ -85,7 +85,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 40 | buttons with a picture: ACCEPT and CANCEL of the options, TURN, the buttons over a beaten colony, the headers of the research box and of the advisor dialog | *verified* 2026-12-24, the headers 2026-12-26 |
 | none | Escape where no button and no box has it as its key; the news, the science room, the whole turn summary (rows, arrows, CLOSE), the box of a leader's new level, the report of an arrival; the fields of research (box and advisor dialog) and a click beside the open list there; the empty space of the map; the volume bars while they move | *verified* 2026-12-24, all but the first two and the bars 2026-12-26 |
 | 33 | the sample when the sound bar of the GAME menu is let go | *verified* 2026-12-24 |
-| 51 | **only in network games:** a new turn has come (0xFC65F), a battle of the player begins or its result opens (0xE859D, 0xEA3A0, 0xEA4B1); besides that a cheat of the colony screen (0xC013E). Not played in a game at one computer: not at the end of a turn, with one, two or three humans, nor when a battle report or a colony screen opens (*verified* 2026-12-24: every call recorded). The Remake plays it at the end of a turn, Classic does not | the network places *static* (all five calls of the program) |
+| 51 | **only in network games:** a new turn has come (0xFC65F), a battle of the player begins or its result opens (0xE859D, 0xEA3A0, 0xEA4B1); besides that a cheat of the colony screen (0xC013E). Not played in a game at one computer: not at the end of a turn, with one, two or three humans, nor when a battle report or a colony screen opens (*verified* 2026-12-24: every call recorded). Only the Remake plays it after a single turn or the turn that stops a run | the network places *static* (all five calls of the program) |
 | 53, 54 | the opening of the main menu: 53 while the monitor moves in, 54 when it stops or is skipped ([`new-game.md`](new-game.md)) | *verified* 2026-12-24 |
 | 24, 29, 30 + 43 | a ship breaks up: hull class + rnd(3) - 1 picks one ([tactical-animations](tactical-animations.md)); 24 also the bomb drop and its hits | *verified* (the original's own code, #252) |
 | 62, 63, 64, 65, 66 | a monster of the sides 14, 10, 13, 12 and 11 breaks up | *verified* for 10, 12 and 14, the others *static* (#252) |
@@ -198,7 +198,9 @@ source exists.
 - Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music. A screen that is in front only until its next clock tick counts too
   (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
-  field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike but for the moment of a click (above). Not done yet: the sounds of single fields on the screens without an own `click_sound`, the combat effects of
+  field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields). In the Remake the tutorial question blocks
+  the menu's clicks. Presses ignored to give the player time to read a window or question are silent.
+- The Remake plays entry 51 after a single turn or the turn that stops a run. See [sound in the Remake](../design/sound.md) for the differences from Classic.
+- Not done yet: the sounds of single fields on the screens without an own `click_sound`, the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).

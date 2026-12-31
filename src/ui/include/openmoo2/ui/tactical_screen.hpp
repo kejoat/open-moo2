@@ -262,6 +262,7 @@ struct TacticalRun {
     bool animations = true;                                  // off: the ships jump to their new cells
     bool right_button = true;                                // off: it turns no ship (Session::right_button)
     std::function<void(const audio::EffectOrder&)> sound{};  // plays the battle's sounds; null = silent
+    bool fade_after_animation = false;                       // Remake: the last fade need not wait for another picture
     // Classic: the key Z starts the original's super-fast mode, whose rules differ (docs/re/tactical-ai.md 10). In the
     // Remake Z only leaves the pictures out.
     bool super_fast_rules = false;

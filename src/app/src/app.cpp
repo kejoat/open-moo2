@@ -4640,6 +4640,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->rules = &rules->tactical;
     run->design = &rules->design;
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
+    run->fade_after_animation = session.program_is_remake();
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
     run->shorten_names = session.program_is_remake();
@@ -6485,14 +6486,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 break;
         }
     };
-    // On a box of the guide the click is a plain one, whatever lies below it.
-    ClickSounds click_sounds;
-    const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
-        const ui::ClickSound sound = click_sounds.heard(ev, stack, session.program_is_classic());
-        play_click(on_guide && ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left
-                       ? ui::ClickSound::field
-                       : sound);
-    };
     // The pages of the settings (F10, Modern): what a change does at once.
     const auto act_on_settings = [&] {
         session.video_fit = video_fit(cli_options, comfort);
@@ -6689,6 +6682,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                    stack.request(open_tutorial(options, session));
                                }
                            });
+    // The first question blocks the whole menu. Only the box itself clicks.
+    ClickSounds click_sounds;
+    const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
+        const bool press = ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left;
+        if (tutorial.layer().shown()) {
+            if (press && tutorial.layer().covers(ev.pos)) {
+                play_click(ui::ClickSound::field);
+            }
+            return;
+        }
+        const ui::ClickSound sound = click_sounds.heard(ev, stack, session.program_is_classic());
+        play_click(on_guide && press ? ui::ClickSound::field : sound);
+    };
     // The guide of a campaign (#532): what it clicks goes the way of the player's clicks, past its own lock.
     CampaignGuide guide(
         session, stack, comfort,
