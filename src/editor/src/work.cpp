@@ -21,6 +21,7 @@
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
 #include "own_text.hpp"
+#include "text_rule.hpp"
 
 namespace openmoo2::editor {
 namespace {
@@ -68,6 +69,68 @@ Path rule_place_name(const Document& document, std::string_view station, std::st
                ? Path{}
                : Path{std::string{parts::kMain}, std::string{parts::kStations}, node, std::string{"places"}, at,
                       std::string{"name"}};
+}
+
+// The title of the campaign, where campaign.json names it.
+Path campaign_title() {
+    return {std::string{parts::kMain}, std::string{"package"}, std::string{"title"}};
+}
+
+// The text at a path as the rule knows it: its file and its name.
+TextName name_of(const Path& at) {
+    return {std::get<std::string>(at.front()), std::get<std::string>(at.back())};
+}
+
+// The words of the main language that a part shows, as they stand there.
+std::string words_shown(const Document& document, const Path& named) {
+    const JsonValue* name = document.find(named);
+    const JsonValue* words =
+        name != nullptr && name->is_string() ? document.find({words_file_of(document), name->string}) : nullptr;
+    return words != nullptr && words->is_string() ? words->string : std::string{};
+}
+
+// Which texts get other words when a map becomes `to`.
+std::set<TextName> meant_by(const Document& document, const Plan& from, const Plan& to) {
+    std::set<TextName> out;
+    const auto add = [&](const Path& named) {
+        if (const JsonValue* name = named.empty() ? nullptr : document.find(named);
+            name != nullptr && name->is_string()) {
+            out.emplace(words_file_of(document), name->string);
+        }
+    };
+    if (from.title != to.title) {
+        add(campaign_title());
+    }
+    if (from.begin != to.begin) {
+        add(begin_named(document, to.map));
+    }
+    if (from.end != to.end) {
+        add(end_named(document, to.map));
+    }
+    for (const Task& t : to.tasks) {
+        const auto was = std::ranges::find(from.tasks, t.id, &Task::id);
+        if (t.card == Card::settle && (was == from.tasks.end() || was->name != t.name || was->place != t.place)) {
+            add(name_named(document, t.place, to.map));
+        }
+    }
+    return out;
+}
+
+// A plan that was made while a text was being typed (`was`), with the words that stand there now that it is finished.
+void follow(Plan& to, const Plan& was, const Plan& now) {
+    const auto words = [](std::string& wanted, const std::string& before, const std::string& after) {
+        wanted = wanted == before ? after : wanted;
+    };
+    words(to.title, was.title, now.title);
+    words(to.begin, was.begin, now.begin);
+    words(to.end, was.end, now.end);
+    for (Task& t : to.tasks) {
+        const auto before = std::ranges::find(was.tasks, t.id, &Task::id);
+        const auto after = std::ranges::find(now.tasks, t.id, &Task::id);
+        if (before != was.tasks.end() && after != now.tasks.end()) {
+            words(t.name, before->name, after->name);
+        }
+    }
 }
 
 }  // namespace
@@ -290,7 +353,7 @@ void Work::judge() {
     });
     points_ = points_of(
         document_, chart_, found, plans_, [this](const Plan& p) { return known_galaxy(p); },
-        naming_ ? std::string_view{map_} : std::string_view{});
+        typed_ && typed_->asks ? std::string_view{map_} : std::string_view{});
     advice_ = has_map_ && !facts_.stars.empty() ? advice_for(plan_, facts_) : Advice{};
     if (advice_.kind == Advice::Kind::stop) {
         return;
@@ -319,10 +382,159 @@ void Work::changed() {
     }
 }
 
+// ---- the one way to the files (docs/design/campaign-editor-steps.md section 3.17) ----
+// Whatever writes into the campaign goes through type_into(), carry_out() or, for a ready-made story, tell_story(), and
+// each asks kept() first. Only undo, redo and TAKE IT do not: they lead to a state that was there as a whole.
+
+Words Work::kept(const Document& after, const Meant& meant) const {
+    const auto lost = lost_text(document_, after, meant);
+    if (!lost) {
+        return {};
+    }
+    constexpr std::size_t kLetters = 60;  // in a file by hand the name may be anything
+    const std::string name =
+        lost->second.empty() ? lost->first : std::format("\"{}\" ({})", shortened(lost->second, kLetters), lost->first);
+    OPENMOO2_LOG_ERROR("editor", "a step is not done, it would take a text: {}", log::untrusted(name));
+    return {std::format("Nothing was changed: this text would have been lost: {}", name),
+            std::format("Es wurde nichts geändert: Dieser Text wäre verloren gegangen: {}", name)};
+}
+
+Words Work::carry_out(std::string step, std::vector<Command> commands, const Meant& meant, Into into) {
+    const auto refused = [](Words why) {
+        OPENMOO2_LOG_WARN("editor", "refused: {}", log::untrusted(why.en));
+        return why;
+    };
+    Document trial = document_.without_steps();
+    if (const auto tried = trial.change({}, commands); !tried) {
+        return refused(tried.error());
+    }
+    if (Words fault = kept(trial, meant); !fault.empty()) {
+        return fault;
+    }
+    if (into == Into::last_step && document_.join(commands)) {
+        return {};
+    }
+    const auto done = document_.change(std::move(step), std::move(commands));
+    return done ? Words{} : refused(done.error());
+}
+
+// Another field than the one before: that one is finished first, so its text is right before anything looks at it.
+void Work::begin_typing(const Path& who) {
+    if (!typed_ || typed_->who != who) {
+        finish_typing();
+    }
+}
+
+Words Work::type_into(std::string step, Typed how, OwnText own, const std::string& words) {
+    if (own.at.empty()) {
+        return {"There is no such text.", "Diesen Text gibt es nicht."};
+    }
+    const bool goes_on = typed_ && typed_->at == own.at;
+    if (!goes_on) {  // the first letter: from here on only this one text gets other words
+        // What the part shows now, before it gets a text of its own: something else than a text, a list by a slip, is
+        // not written over either way.
+        const JsonValue* named = how.who.front() == Step{std::string{parts::kMain}} ? document_.find(how.who) : nullptr;
+        const Path old = named != nullptr && named->is_string() ? Path{own.at.front(), named->string} : own.at;
+        const JsonValue* there = document_.find(old);
+        Document trial = document_.without_steps();
+        if (const auto tried =
+                trial.type({}, there != nullptr && !there->is_string() ? old : own.at, text_value(words), own.before);
+            !tried) {
+            return tried.error();
+        }
+        if (Words fault = kept(trial, {.words = {name_of(own.at)}}); !fault.empty()) {
+            return fault;
+        }
+        how.at = own.at;
+    }
+    if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
+        !done) {
+        return done.error();
+    }
+    if (!goes_on) {
+        typed_ = std::move(how);
+    }
+    renew();
+    changed();
+    return {};
+}
+
+// What was typed so far, without the blanks at its ends.
+std::string Work::said_so_far() const {
+    const JsonValue* now = typed_ ? document_.find(typed_->at) : nullptr;
+    return now != nullptr && now->is_string() ? trimmed(now->string) : std::string{};
+}
+
+// All that belongs to the typing is one step: also the words that an empty field gets, or that its text goes.
+void Work::finish_typing() {
+    same_field_ = {};
+    same_rule_.clear();
+    renaming_.reset();
+    const std::string kept_words = said_so_far();
+    const std::optional<Typed> typed = std::exchange(typed_, std::nullopt);
+    if (!typed) {
+        document_.finish_typing();
+        return;
+    }
+    const bool german = plan_.language == "de";
+    const auto say = [&](const Words& words) { return german ? words.de : words.en; };
+    std::vector<Command> commands;
+    if (!kept_words.empty()) {
+        // Blanks at the ends of a star's name are no part of it.
+        const JsonValue* now = document_.find(typed->at);
+        if (now->string != kept_words && names_a_star(document_, name_of(typed->at).second)) {
+            commands.push_back(set_value(typed->at, text_value(kept_words)));
+        }
+    } else {
+        switch (typed->empty) {
+            case Typed::Empty::back:
+                commands.push_back(set_value(typed->at, text_value(say(typed->back))));
+                break;
+            case Typed::Empty::begin:
+                commands.push_back(set_value(typed->at, text_value(own_begin(plan_))));
+                break;
+            case Typed::Empty::end:
+                commands.push_back(set_value(typed->at, text_value(own_end(plan_))));
+                break;
+            case Typed::Empty::title: {
+                const ChartStation* s = chart_.find(typed->station);
+                const Words own =
+                    s != nullptr ? own_station_title(chart_, s->kind) : Words{own_title("en"), own_title("de")};
+                commands.push_back(set_value(typed->at, text_value(say(own))));
+                break;
+            }
+            case Typed::Empty::none:
+                commands.push_back(erase_value(typed->at));
+                break;
+            case Typed::Empty::nameless: {
+                const std::string text = name_of(typed->at).second;
+                commands.push_back(erase_value(typed->who));
+                if (uses_of_text(document_, text) == 1) {
+                    erase_text(document_, text, commands);
+                }
+                break;
+            }
+            case Typed::Empty::stays:
+                break;
+        }
+    }
+    const bool other =
+        !commands.empty() &&
+        carry_out("typing", std::move(commands), {.words = {name_of(typed->at)}}, Into::last_step).empty();
+    document_.finish_typing();
+    if (other || typed->asks) {
+        renew();
+    }
+    if (other) {
+        changed();
+    }
+}
+
 Words Work::set_field(std::string step, const Task& value, FieldKind field) {
-    leave_rules();
     // The step before is taken back when it was about the same field, so this one leads from where it began.
-    if (same_field_ == std::pair{value.id, field} && document_.undo()) {
+    if (same_field_ != std::pair{value.id, field}) {
+        finish_typing();
+    } else if (document_.undo()) {
         renew();
         changed();  // the files hold the value before, also when nothing is different in the end
     }
@@ -365,9 +577,13 @@ Words Work::set_field(std::string step, const Task& value, FieldKind field) {
 }
 
 // Another people of the player changes the galaxies of all maps, and an opponent cannot have it, too.
-Expected<std::vector<Command>, Words> Work::commands_for(const Plan& to) {
-    auto out = plan_changes(document_, to);
-    if (!out || to.race == plan_.race) {
+Expected<Work::Change, Words> Work::commands_for(const Plan& to) {
+    auto first = plan_changes(document_, to);
+    if (!first) {
+        return Unexpected<Words>{first.error()};
+    }
+    Change out{.commands = std::move(*first), .words = meant_by(document_, plan_, to)};
+    if (to.race == plan_.race) {
         return out;
     }
     // One made by hand would keep the galaxy of the old people, and the game would refuse it.
@@ -400,20 +616,21 @@ Expected<std::vector<Command>, Words> Work::commands_for(const Plan& to) {
             return Unexpected<Words>{!was ? was.error() : now.error()};
         }
         other.fingerprint = now->fingerprint;
-        const auto more = plan_changes(document_, fitted(before, std::move(other), *was, *now));
+        const Plan after = fitted(before, std::move(other), *was, *now);
+        const auto more = plan_changes(document_, after);
         if (!more) {
-            return more;
+            return Unexpected<Words>{more.error()};
         }
-        out->insert(out->end(), more->begin(), more->end());
+        out.commands.insert(out.commands.end(), more->begin(), more->end());
+        out.words.merge(meant_by(document_, before, after));
     }
     return out;
 }
 
 Words Work::change(std::string step, Plan to) {
-    leave_rules();
-    same_field_ = {};
-    document_.finish_typing();
-    own_words_ = {};
+    const Plan was = plan_;
+    finish_typing();
+    follow(to, was, plan_);
     if (!has_map_) {
         return {"There is no map.", "Es gibt keine Karte."};
     }
@@ -433,22 +650,24 @@ Words Work::change(std::string step, Plan to) {
     if (to.ends && to.end == plan_.end && plan_.end == own_end(plan_)) {
         to.end = own_end(to);
     }
-    const std::size_t steps = document_.steps();
-    auto commands = commands_for(to);
-    if (commands && to.rivals.size() < plan_.rivals.size()) {
-        if (const auto named = still_named(*commands)) {
+    auto what = commands_for(to);
+    if (!what) {
+        OPENMOO2_LOG_WARN("editor", "refused: {}", what.error().en);
+        return what.error();
+    }
+    if (to.rivals.size() < plan_.rivals.size()) {
+        if (const auto named = still_named(what->commands)) {
             return *named;
         }
     }
-    const auto done = !commands           ? ChangeResult{Unexpected<Words>{commands.error()}}
-                      : commands->empty() ? ChangeResult{std::monostate{}}
-                                          : document_.change(std::move(step), std::move(*commands));
-    if (!done) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error().en);
-        return done.error();
-    }
-    if (document_.steps() == steps && plan_ == to) {
+    if (what->commands.empty() && plan_ == to) {
         return {};  // nothing was different
+    }
+    if (!what->commands.empty()) {
+        if (Words fault = carry_out(std::move(step), std::move(what->commands), {.words = std::move(what->words)});
+            !fault.empty()) {
+            return fault;
+        }
     }
     facts_ = std::move(facts);
     facts_of_ = mark_of(to);
@@ -458,91 +677,24 @@ Words Work::change(std::string step, Plan to) {
 }
 
 Words Work::type(Text text, std::string step, const std::string& words, std::string_view place) {
-    leave_rules();
-    same_field_ = {};
-    OwnText own;
-    if (text == Text::title) {
-        own.at = title_path(document_);  // a map without a name of its own shares it
-        // A star that shares it, too, has far less room: the title gets a text of its own then.
-        if (!own.at.empty() && names_a_star(document_, std::get<std::string>(own.at.back()))) {
-            own = own_text(document_, {std::string{parts::kMain}, std::string{"package"}, std::string{"title"}});
-        }
-    } else {
-        own = own_text(document_, text == Text::begin ? begin_named(document_, plan_.map)
-                                  : text == Text::end ? end_named(document_, plan_.map)
-                                                      : name_named(document_, place, plan_.map));
+    Typed how;
+    switch (text) {
+        case Text::title:  // left empty it stays so, and the guide asks for it
+            how = {.who = campaign_title(), .empty = Typed::Empty::stays};
+            break;
+        case Text::begin:
+            how = {.who = begin_named(document_, plan_.map), .empty = Typed::Empty::begin};
+            break;
+        case Text::end:
+            how = {.who = end_named(document_, plan_.map), .empty = Typed::Empty::end};
+            break;
+        case Text::place:
+            how = {.who = name_named(document_, place, plan_.map), .empty = Typed::Empty::stays, .asks = true};
+            break;
     }
-    if (own.at.empty()) {
-        return {"There is no such text.", "Diesen Text gibt es nicht."};
-    }
-    if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
-        !done) {
-        return done.error();
-    }
-    naming_ = text == Text::place;
-    words_typed_ = words_typed_ || text == Text::begin || text == Text::end;
-    own_words_ = {};
-    renew();
-    changed();
-    return {};
-}
-
-void Work::finish_typing() {
-    same_field_ = {};
-    leave_rules();
-    // Blanks at the ends of a star's name are no part of it; taking them off belongs to the typing.
-    if (std::exchange(naming_, false)) {
-        for (const Task& t : std::vector<Task>{plan_.tasks}) {
-            if (const std::string name = trimmed(t.name); t.card == Card::settle && !name.empty() && name != t.name) {
-                OwnText own = own_text(document_, name_named(document_, t.place, plan_.map));
-                (void)document_.type("the name of a star", own.at, text_value(name), std::move(own.before));
-                changed();
-            }
-        }
-        renew();
-    }
-    finish_texts();
-    document_.finish_typing();
-    // Only what was typed here is filled: whoever looks at a campaign must not change it. A text that is missing or
-    // stands under another name in a file by hand is told instead (chart_check.hpp).
-    if (!std::exchange(words_typed_, false) || !has_map_ ||
-        (!plan_.begin.empty() && (!plan_.ends || !plan_.end.empty()))) {
-        return;
-    }
-    const bool german = plan_.language == "de";
-    Plan filled = plan_;
-    filled.begin = plan_.begin.empty() ? own_begin(plan_) : plan_.begin;
-    filled.end = plan_.ends && plan_.end.empty() ? own_end(plan_) : plan_.end;
-    (void)change(german ? "Text des Programms" : "text of the program", std::move(filled));
-}
-
-void Work::finish_texts() {
-    // A text of the chart that was left empty gets the program's words, in the same step.
-    if (const auto [at, own] = std::exchange(own_words_, {}); !at.empty()) {
-        const JsonValue* now = document_.find(at);
-        if (now != nullptr && now->is_string() && trimmed(now->string).empty()) {
-            (void)document_.type("words of the program", at, text_value(plan_.language == "de" ? own.de : own.en));
-            renew();
-            changed();
-        }
-    }
-    // A translation that was left empty is none: the player reads the main language.
-    if (const Path at = std::exchange(translated_, {}); !at.empty()) {
-        const JsonValue* now = document_.find(at);
-        const bool there = now != nullptr && now->is_string();
-        const std::string words = there ? trimmed(now->string) : std::string{};
-        bool other = false;
-        if (there && words.empty()) {
-            other = document_.join({erase_value(at)});
-        } else if (there && words != now->string && names_a_star(document_, std::get<std::string>(at.back()))) {
-            // Blanks at the ends of a star's name are no part of it, as in the main language.
-            other = document_.type("the name of a star", at, text_value(words)).has_value();
-        }
-        if (other) {
-            renew();
-            changed();
-        }
-    }
+    begin_typing(how.who);
+    OwnText own = text == Text::title ? title_text(document_) : own_text(document_, how.who);
+    return type_into(std::move(step), std::move(how), std::move(own), words);
 }
 
 Words Work::another_galaxy(std::string step, std::uint32_t seed) {
@@ -578,16 +730,15 @@ Words Work::galaxy_before(std::string step) {
 // ---- the chart ----
 
 Work::Did Work::done(ChartResult change, std::string step) {
-    leave_rules();
     if (!change) {
         return {.fault = change.error()};
     }
     if (change->commands.empty()) {
         return {.station = change->chosen};
     }
-    if (const auto changed_now = document_.change(std::move(step), std::move(change->commands)); !changed_now) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", changed_now.error().en);
-        return {.fault = changed_now.error()};
+    // New parts bring their own texts, and those of a part that goes may go with it: no other text gets other words.
+    if (Words fault = carry_out(std::move(step), std::move(change->commands), {}); !fault.empty()) {
+        return {.fault = std::move(fault)};
     }
     renew();
     changed();
@@ -684,6 +835,10 @@ Work::Did Work::tell_story(std::string step, Story story) {
         renew();
         return {.fault = made.error()};
     }
+    if (Words fault = kept(*made, {.story = true}); !fault.empty()) {
+        renew();
+        return {.fault = std::move(fault)};
+    }
     if (const auto taken = document_.take(std::move(step), made->files()); !taken) {
         renew();
         return {.fault = taken.error()};
@@ -694,40 +849,6 @@ Work::Did Work::tell_story(std::string step, Story story) {
 }
 
 // ---- goals and events ----
-
-// Whatever else is done: the next step on a goal or an event is one of its own, and a name that was typed is finished.
-void Work::leave_rules() {
-    same_rule_.clear();
-    renaming_.reset();
-    const auto [station, place] = std::exchange(place_, {});
-    const std::string back = std::exchange(place_words_, {});
-    if (place.empty()) {
-        return;
-    }
-    // Blanks at the ends are no part of a star's name, and an empty one is none.
-    const Path named = rule_place_name(document_, station, place);
-    const JsonValue* name = named.empty() ? nullptr : document_.find(named);
-    const Path at = name != nullptr && name->is_string() ? Path{words_file_of(document_), name->string} : Path{};
-    const JsonValue* words = at.empty() ? nullptr : document_.find(at);
-    const std::string said = words != nullptr && words->is_string() ? words->string : std::string{};
-    if (words == nullptr || (!said.empty() && trimmed(said) == said)) {
-        return;
-    }
-    // Both belong to the typing: one step takes all of it back.
-    std::vector<Command> commands;
-    if (const std::string kept = trimmed(said).empty() ? back : trimmed(said); !kept.empty()) {
-        commands.push_back(set_value(at, text_value(kept)));
-    } else {
-        const std::string text = name->string;
-        commands.push_back(erase_value(named));
-        if (uses_of_text(document_, text) == 1) {
-            erase_text(document_, text, commands);
-        }
-    }
-    (void)document_.join(std::move(commands));
-    renew();
-    changed();
-}
 
 void Work::words_follow(const Plan& before) {
     if (!has_map_ || before.map != plan_.map || before.begin != own_begin(before)) {
@@ -742,7 +863,8 @@ void Work::words_follow(const Plan& before) {
         return;
     }
     auto more = plan_changes(document_, after);
-    if (more && !more->empty() && document_.join(std::move(*more))) {
+    if (more && !more->empty() &&
+        carry_out("words", std::move(*more), {.words = meant_by(document_, plan_, after)}, Into::last_step).empty()) {
         renew();
     }
 }
@@ -768,9 +890,8 @@ Work::RuleDid Work::change_rules(std::string step, std::string_view station,
     if (made->commands.empty()) {
         return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
     }
-    if (const auto done = document_.change(std::move(step), std::move(made->commands)); !done) {
-        OPENMOO2_LOG_WARN("editor", "refused: {}", done.error().en);
-        return {.fault = done.error()};
+    if (Words fault = carry_out(std::move(step), std::move(made->commands), {}); !fault.empty()) {
+        return {.fault = std::move(fault)};
     }
     renew();
     words_follow(before);
@@ -798,10 +919,18 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
     }
     const std::string to = trimmed(words).empty() ? typing.first : id_from(words, taken);
     if (to != typing.first) {
-        if (const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step)); !done) {
+        // The texts name it in braces: that is all that may be another in them.
+        Document trial = document_.without_steps();
+        const auto tried = rename_id(trial, kind, map, typing.first, to, {});
+        Words fault = tried ? kept(trial, {}) : tried.error();
+        if (fault.empty()) {
+            const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step));
+            fault = done ? Words{} : done.error();
+        }
+        if (!fault.empty()) {
             renew();
             changed();
-            return Unexpected<Words>{done.error()};
+            return Unexpected<Words>{std::move(fault)};
         }
         renaming_ = Naming{kind, map, typing.first, to, true};
     }
@@ -813,25 +942,21 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
 }
 
 Words Work::type_place(std::string step, std::string_view station, std::string_view place, const std::string& words) {
-    const std::pair here{std::string{station}, std::string{place}};
-    if (place_ != here) {
-        finish_typing();
-    }
-    same_rule_.clear();
-    renaming_.reset();
-    OwnText own = own_text(document_, rule_place_name(document_, station, place), std::format("place.{}", place));
-    if (own.at.empty()) {
+    return type_name(std::move(step), station, place, words, {});
+}
+
+// `back`: what the name is again when the field is left empty; "" = the place has none any more.
+Words Work::type_name(std::string step, std::string_view station, std::string_view place, const std::string& words,
+                      const std::string& back) {
+    Typed how{.who = rule_place_name(document_, station, place),
+              .empty = back.empty() ? Typed::Empty::nameless : Typed::Empty::back,
+              .back = {back, back}};
+    if (how.who.empty()) {
         return {"There is no such place.", "Diesen Ort gibt es nicht."};
     }
-    if (const auto done = document_.type(std::move(step), std::move(own.at), text_value(words), std::move(own.before));
-        !done) {
-        return done.error();
-    }
-    renew();
-    changed();
-    place_ = here;
-    place_words_.clear();
-    return {};
+    begin_typing(how.who);
+    OwnText own = own_text(document_, how.who, std::format("place.{}", place));
+    return type_into(std::move(step), std::move(how), std::move(own), words);
 }
 
 Target Work::target_of(const Point& point) const {
@@ -856,8 +981,8 @@ std::optional<Words> Work::still_named(const std::vector<Command>& commands) con
         }
         return out;
     };
-    Document trial = document_;
-    if (!trial.change("trial", commands) || missing(trial) <= missing(document_)) {
+    Document trial = document_.without_steps();
+    if (!trial.change({}, commands) || missing(trial) <= missing(document_)) {
         return std::nullopt;
     }
     return Words{
@@ -867,6 +992,18 @@ std::optional<Words> Work::still_named(const std::vector<Command>& commands) con
 }
 
 Work::Did Work::repair(std::string step, Point point) {
+    if (typed_) {
+        // The points are made anew when the typing is finished: the one that was pressed may have been about those very
+        // words, and be gone by now.
+        finish_typing();
+        const auto still = std::ranges::find_if(points_, [&](const Point& p) {
+            return p.repair == point.repair && p.station == point.station && p.text.en == point.text.en;
+        });
+        if (still == points_.end()) {
+            return {.station = point.station};
+        }
+        point = *still;
+    }
     switch (point.repair) {
         case Point::Repair::none:
             break;
@@ -886,6 +1023,22 @@ Work::Did Work::repair(std::string step, Point point) {
                                              [&](const RuleEdit& edit) { return edit.remove(point.at); });
             return {.fault = did.fault, .station = point.station};
         }
+        case Point::Repair::blank: {
+            const Path at{point.file, point.text_key};
+            const JsonValue* now = document_.find(at);
+            const std::string bare = now != nullptr && now->is_string() ? trimmed(now->string) : std::string{};
+            if (bare.empty() || bare == now->string) {
+                break;
+            }
+            std::vector<Command> one;
+            one.push_back(set_value(at, text_value(bare)));
+            if (Words fault = carry_out(std::move(step), std::move(one), {.words = {name_of(at)}}); !fault.empty()) {
+                return {.fault = std::move(fault), .station = point.station};
+            }
+            renew();
+            changed();
+            break;
+        }
         case Point::Repair::plan:
             if (point.plan && show_map(point.plan->map)) {
                 const Words fault = change(std::move(step), *point.plan);
@@ -897,47 +1050,37 @@ Work::Did Work::repair(std::string step, Point point) {
 }
 
 Words Work::type_title(std::string step, std::string_view station, const std::string& words) {
-    if (station.empty()) {
-        Words fault = type(Text::title, std::move(step), words);
-        own_words_ = {title_path(document_), {own_title("en"), own_title("de")}};
-        return fault;
-    }
+    return type_title_of(std::move(step), station, words, {});
+}
+
+// `back`: what the title is again when the field is left empty; "" = it gets the words of the program.
+Words Work::type_title_of(std::string step, std::string_view station, const std::string& words,
+                          const std::string& back) {
     const ChartStation* s = chart_.find(station);
-    if (s == nullptr) {
+    if (s == nullptr && !station.empty()) {
         return {"There is no such station.", "Diese Station gibt es nicht."};
     }
-    leave_rules();
-    same_field_ = {};
-    ChartEdit::OwnTitle own = ChartEdit{document_, chart_}.own_title(station);
-    const Words title = own_station_title(chart_, s->kind);
-    if (const auto done = document_.type(std::move(step), own.at, text_value(words), std::move(own.commands)); !done) {
-        return done.error();
+    Typed how{.who = s == nullptr ? campaign_title()
+                                  : Path{std::string{parts::kMain}, std::string{parts::kStations}, s->node,
+                                         std::string{"title"}},
+              .empty = back.empty() ? Typed::Empty::title : Typed::Empty::back,
+              .back = {back, back},
+              .station = std::string{station}};
+    begin_typing(how.who);
+    OwnText own;
+    if (station.empty()) {
+        own = title_text(document_);
+    } else {
+        ChartEdit::OwnTitle of_station = ChartEdit{document_, chart_}.own_title(station);
+        own = {.before = std::move(of_station.commands), .at = std::move(of_station.at)};
     }
-    own_words_ = {own.at, title};
-    renew();
-    changed();
-    return {};
+    return type_into(std::move(step), std::move(how), std::move(own), words);
 }
 
 Words Work::type_text(std::string step, const Path& named, const std::string& words, const Words& own) {
-    leave_rules();
-    same_field_ = {};
-    OwnText text = own_text(document_, named);
-    return type_at(std::move(step), text.at, std::move(text.before), words, own);
-}
-
-Words Work::type_at(std::string step, const Path& place, std::vector<Command> before, const std::string& words,
-                    const Words& own) {
-    if (place.empty()) {
-        return {"There is no such text.", "Diesen Text gibt es nicht."};
-    }
-    if (const auto done = document_.type(std::move(step), place, text_value(words), std::move(before)); !done) {
-        return done.error();
-    }
-    own_words_ = {place, own};
-    renew();
-    changed();
-    return {};
+    begin_typing(named);
+    return type_into(std::move(step), {.who = named, .empty = Typed::Empty::back, .back = own},
+                     own_text(document_, named), words);
 }
 
 // ---- two languages ----
@@ -948,8 +1091,8 @@ Work::Did Work::begin_language(std::string step, std::string_view language) {
     if (commands.empty()) {
         return {.fault = {"The campaign has this language already.", "Diese Sprache hat die Kampagne schon."}};
     }
-    if (const auto done = document_.change(std::move(step), std::move(commands)); !done) {
-        return {.fault = done.error()};
+    if (Words fault = carry_out(std::move(step), std::move(commands), {}); !fault.empty()) {
+        return {.fault = std::move(fault)};
     }
     renew();
     changed();
@@ -963,68 +1106,51 @@ Words Work::type_row(std::string step, const TextRow& row, const std::string& wo
                                : nullptr;
         return name != nullptr ? std::string_view{*name} : std::string_view{};
     };
-    // Left empty it gets back what it said, whatever it is. In the middle of the typing `row` has the words of the last
-    // letter only, so those it began with are kept. Only a title that was blank before gets the program's words.
+    // Left empty it gets back what it said before the first letter. Only a title that was blank before gets the
+    // program's words.
+    const Path script{words_file_of(document_), row.key};  // no part of the campaign names it, the file alone has it
+    begin_typing(row.named.empty() ? script : row.named);
+    const JsonValue* alone = row.named.empty() ? document_.find(script) : nullptr;
+    const std::string said = !row.named.empty() ? words_shown(document_, row.named)
+                             : alone != nullptr ? alone->string
+                                                : std::string{};
     if (member(0) == "title") {
-        const auto kept = own_words_;
-        Words fault = type_title(std::move(step), row.station, words);
-        if (!fault.empty() || (!kept.first.empty() && kept.first == own_words_.first)) {
-            own_words_ = kept;
-        } else if (!trimmed(row.words).empty()) {
-            own_words_.second = {row.words, row.words};
-        }
-        return fault;
+        return type_title_of(std::move(step), row.station, words, trimmed(said).empty() ? std::string{} : said);
     }
     if (member(0) == "name" && member(2) == "places") {
         const JsonValue* place = document_.find({row.named.begin(), row.named.end() - 1});
-        if (place == nullptr) {
-            return {"There is no such text.", "Diesen Text gibt es nicht."};
-        }
-        const std::pair here{row.station, parts::text_in(*place, "id")};
-        const std::string kept = place_ == here && !place_words_.empty() ? place_words_ : trimmed(row.words);
-        Words fault = type_place(std::move(step), here.first, here.second, words);
-        if (fault.empty()) {
-            place_words_ = kept;
-        }
-        return fault;
+        return place == nullptr
+                   ? Words{"There is no such text.", "Diesen Text gibt es nicht."}
+                   : type_name(std::move(step), row.station, parts::text_in(*place, "id"), words, trimmed(said));
     }
-    const auto began = [&](const Path& at) {
-        return !at.empty() && own_words_.first == at ? own_words_.second : Words{row.words, row.words};
-    };
-    if (row.named.empty()) {  // a text of the script: no part of the campaign names it, it stands in the file alone
-        const Path at{words_file_of(document_), row.key};
-        leave_rules();
-        same_field_ = {};
-        return type_at(std::move(step), document_.find(at) != nullptr ? at : Path{}, {}, words, began(at));
+    if (row.named.empty()) {
+        return type_into(std::move(step), {.who = script, .empty = Typed::Empty::back, .back = {said, said}},
+                         {.at = alone != nullptr ? script : Path{}}, words);
     }
-    return type_text(std::move(step), row.named, words, began(own_text(document_, row.named).at));
+    return type_text(std::move(step), row.named, words, {said, said});
 }
 
 Words Work::type_translation(std::string step, const std::string& key, std::string_view language,
                              const std::string& words) {
-    leave_rules();
-    same_field_ = {};
-    own_words_ = {};
     const std::vector<std::string> languages = languages_of(document_);
     if (languages.empty() || language == languages.front() ||
         std::ranges::find(languages, language) == languages.end()) {
         return {"There is no such language.", "Diese Sprache gibt es hier nicht."};
     }
-    const Path at{campaign::text_file_name(language), key};
-    std::vector<Command> before;
-    if (document_.find(at) == nullptr) {
-        before = translate(document_, key, language, words);
-        if (before.empty()) {
+    OwnText own{.at = {campaign::text_file_name(language), key}};
+    begin_typing(own.at);
+    if (!typed_ && !keys_of_table(document_).contains(key)) {  // it has gone, perhaps just now with the field before
+        return {"There is no such text.", "Diesen Text gibt es nicht."};
+    }
+    if (document_.find(own.at) == nullptr) {
+        own.before = translate(document_, key, language, words);
+        if (own.before.empty()) {
             return {};  // no version, and none is wanted
         }
     }
-    if (const auto done = document_.type(std::move(step), at, text_value(words), std::move(before)); !done) {
-        return done.error();
-    }
-    translated_ = at;
-    renew();
-    changed();
-    return {};
+    // Left empty it is no version: the player reads the main language.
+    Typed how{.who = own.at, .empty = Typed::Empty::none};
+    return type_into(std::move(step), std::move(how), std::move(own), words);
 }
 
 std::filesystem::path Work::table_path() const {
@@ -1047,10 +1173,22 @@ Expected<std::filesystem::path, Words> Work::write_table(std::string_view other,
     if (!file.empty()) {
         std::filesystem::create_directories(file.parent_path(), ec);
     }
-    if (file.empty() || ec || campaign::is_link(file.parent_path()) || campaign::is_link(file)) {
-        return Unexpected{Words{
-            std::format("The folder of the tables cannot be used: {}", ec ? ec.message() : "a link"),
-            std::format("Der Ordner der Tabellen lässt sich nicht benutzen: {}", ec ? ec.message() : "ein Link")}};
+    if (file.empty() || ec) {
+        OPENMOO2_LOG_WARN("editor", "no folder for the table '{}': {}", log::path_str(file), ec.message());
+        const std::string folder = path_to_text(file.parent_path());
+        return Unexpected{Words{std::format("The folder of the tables cannot be made: {}. Is there a file with this "
+                                            "name, or is the folder above it write-protected?",
+                                            folder),
+                                std::format("Der Ordner der Tabellen lässt sich nicht anlegen: {}. Gibt es dort eine "
+                                            "Datei mit diesem Namen, oder ist der Ordner darüber schreibgeschützt?",
+                                            folder)}};
+    }
+    if (campaign::is_link(file.parent_path()) || campaign::is_link(file)) {
+        return Unexpected{
+            Words{"The folder of the tables, or the table, is a link to somewhere else; nothing is "
+                  "written there.",
+                  "Der Ordner der Tabellen oder die Tabelle ist eine Verknüpfung zu einer anderen "
+                  "Stelle; dort wird nichts geschrieben."}};
     }
     // German spreadsheet programs expect a semicolon; reading knows both.
     const std::string text = table_file(text_table(other), german ? ';' : ',', german);
@@ -1109,8 +1247,9 @@ Expected<TableTaken, Words> Work::take_table(std::string step, bool over) {
         return Unexpected{std::move(taken.error())};
     }
     if (!taken->commands.empty()) {
-        if (const auto done = document_.change(std::move(step), std::move(taken->commands)); !done) {
-            return Unexpected{done.error()};
+        if (Words fault = carry_out(std::move(step), std::move(taken->commands), {.words = std::move(taken->written)});
+            !fault.empty()) {
+            return Unexpected{std::move(fault)};
         }
         taken->commands.clear();
         renew();
@@ -1126,10 +1265,7 @@ Expected<TableTaken, Words> Work::take_table(std::string step, bool over) {
 // What is still being typed is finished first, in its own step: else Redo would bring back a text that was left empty,
 // and nobody would fill it or take it away any more.
 bool Work::undo() {
-    leave_rules();
-    finish_texts();
-    same_field_ = {};
-    words_typed_ = false;
+    finish_typing();
     if (!document_.undo()) {
         return false;
     }
@@ -1139,10 +1275,7 @@ bool Work::undo() {
 }
 
 bool Work::redo() {
-    leave_rules();
-    finish_texts();
-    same_field_ = {};
-    words_typed_ = false;
+    finish_typing();
     if (!document_.redo()) {
         return false;
     }
@@ -1155,18 +1288,24 @@ bool Work::redo() {
 
 // The folder of a new campaign, called as its title; then it is one that was opened.
 std::optional<Words> Work::make_folder() {
-    const auto fault = [](const std::string& why) {
-        return Words{std::format("The folder of the campaign cannot be made: {}", why),
-                     std::format("Der Ordner der Kampagne lässt sich nicht anlegen: {}", why)};
+    const std::filesystem::path root = campaigns_.empty() ? std::filesystem::path{} : work_folder(campaigns_);
+    const auto no_folder = [&](const std::error_code& why) {
+        OPENMOO2_LOG_WARN("editor", "no folder for the campaign in '{}': {}", log::path_str(root), why.message());
+        const std::string where = path_to_text(root);
+        return Words{std::format("The folder of the campaign cannot be made in {}. Is the disk full, or is that folder "
+                                 "write-protected?",
+                                 where),
+                     std::format("Der Ordner der Kampagne lässt sich in {} nicht anlegen. Ist der Datenträger voll, "
+                                 "oder ist dieser Ordner schreibgeschützt?",
+                                 where)};
     };
-    if (campaigns_.empty()) {
-        return fault("-");
-    }
-    const std::filesystem::path root = work_folder(campaigns_);
     std::error_code ec;
+    if (campaigns_.empty()) {
+        return no_folder(ec);
+    }
     std::filesystem::create_directories(root, ec);
     if (ec) {
-        return fault(ec.message());
+        return no_folder(ec);
     }
     std::filesystem::path folder;
     // Windows makes no folder with the name of a device. The same on every system: a campaign may move.
@@ -1183,7 +1322,7 @@ std::optional<Words> Work::make_folder() {
         }
         constexpr int kMostTries = 1000;
         if (ec || n == kMostTries) {
-            return fault(ec ? ec.message() : name);
+            return no_folder(ec);
         }
         taken.push_back(name);
     }
@@ -1204,15 +1343,16 @@ std::optional<Words> Work::make_folder() {
         const std::filesystem::path path = folder / std::filesystem::path{file->first};
         std::filesystem::create_directories(path.parent_path(), ec);
         if (ec) {
-            return take_away(fault(ec.message()));
+            return take_away(no_folder(ec));
         }
-        if (replace_file(path, bytes_of(file->second))) {
-            return take_away(fault(file->first));
+        if (const auto problem = replace_file(path, bytes_of(file->second))) {
+            return take_away(file_words(file->first, *problem, file->second.size()));
         }
     }
     auto opened = Storage::open(folder, copies_folder(campaigns_) / folder.filename());
     if (!opened) {
-        return take_away(fault(opened.error().front().text));
+        const campaign::Problem& first = opened.error().front();
+        return take_away({plain_words(first, false), plain_words(first, true)});
     }
     storage_.emplace(std::move(opened->storage));
     OPENMOO2_LOG_INFO("editor", "the campaign lies in {}", log::path_str(folder));
@@ -1220,6 +1360,11 @@ std::optional<Words> Work::make_folder() {
 }
 
 bool Work::save_now() {
+    finish_typing();
+    return store();
+}
+
+bool Work::store() {
     if (lamp_ == Lamp::untouched || lamp_ == Lamp::saved) {
         return true;
     }
@@ -1247,15 +1392,14 @@ bool Work::save_now() {
 }
 
 bool Work::rescue() {
-    finish_typing();
     if (save_now() || rescued_) {
         return true;
     }
     if (lamp_ == Lamp::outside && storage_ && storage_->copies() != nullptr) {
-        const auto kept = storage_->copies()->keep(document_.files(), CopyKind::outside, now());
-        rescued_ = kept.has_value();
+        const auto copy = storage_->copies()->keep(document_.files(), CopyKind::outside, now());
+        rescued_ = copy.has_value();
         if (!rescued_) {
-            why_ = kept.error();
+            why_ = copy.error();
         }
     }
     return rescued_;
@@ -1267,8 +1411,11 @@ void Work::tick(int milliseconds) {
     }
     waited_ += milliseconds;
     const int wait = lamp_ == Lamp::not_saved ? kTryAgain : storage_ ? kSaveAfter : kFirstSaveAfter;
-    if (waited_ >= wait) {
-        (void)save_now();
+    // Somebody has just emptied the field to write something else there: if the program ended now, the words of before
+    // would be gone (#2741). It is written when the field has words again, or when it is left.
+    const bool emptied = typed_ && said_so_far().empty();
+    if (waited_ >= wait && !emptied) {
+        (void)store();
     }
 }
 
@@ -1297,8 +1444,9 @@ Words Work::keep_mine() {
     if (!storage_) {
         return {};
     }
-    if (const auto kept = storage_->keep_mine(now()); !kept) {
-        return kept.error();
+    finish_typing();
+    if (const auto theirs = storage_->keep_mine(now()); !theirs) {
+        return theirs.error();
     }
     lamp_ = Lamp::saving;
     return save_now() ? Words{} : why_;

@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -75,11 +76,12 @@ inline constexpr std::size_t kMostTableBytes = std::size_t{8} * 1024 * 1024;
 
 // What a file has for a campaign, and what of it was passed over.
 struct TableTaken {
-    std::vector<Command> commands{};  // one step
-    std::size_t texts = 0;            // so many get other words
-    std::size_t same = 0;             // so many have them already
-    std::size_t older = 0;            // of the first: their words in the main language are others by now
-    std::size_t replaced = 0;         // of the first: they had another translation, which may be a newer one
+    std::vector<Command> commands{};                          // one step ...
+    std::set<std::pair<std::string, std::string>> written{};  // ... and the texts it writes: file and name
+    std::size_t texts = 0;                                    // so many get other words
+    std::size_t same = 0;                                     // so many have them already
+    std::size_t older = 0;     // of the first: their words in the main language are others by now
+    std::size_t replaced = 0;  // of the first: they had another translation, which may be a newer one
     // So many have another translation and keep it: the table was not written for this campaign, or for other words.
     std::size_t asked = 0;
     struct LeftOut {

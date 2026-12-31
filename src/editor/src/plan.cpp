@@ -377,7 +377,7 @@ public:
 
     std::vector<Command> all() {
         if (from_.title != to_.title) {
-            put_word(text_in(*parts_.package, "title"), to_.title);
+            put(title_text(document_, &names_), to_.title);
         }
         if (from_.begin != to_.begin) {
             put_own(begin_named(document_, to_.map), to_.begin);
@@ -416,8 +416,8 @@ private:
         out_.push_back(set_value({parts_.words_file, name}, text_value(text)));
     }
     // A text that another part may share.
-    void put_own(const Path& named, const std::string& text) {
-        OwnText own = own_text(document_, named, {}, &names_);
+    void put_own(const Path& named, const std::string& text) { put(own_text(document_, named, {}, &names_), text); }
+    void put(OwnText own, const std::string& text) {
         std::ranges::move(own.before, std::back_inserter(out_));
         if (!own.at.empty()) {
             out_.push_back(set_value(std::move(own.at), text_value(text)));
@@ -719,6 +719,11 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
     const std::vector<JsonValue>& empires = list_in(*p.map, "empires");
     if (galaxy == nullptr || player == nullptr || !whole_in(*player, "race") || empires.empty() ||
         empires.size() > kMostRivals + 1 || text_in(empires.front(), "control") != "human") {
+        return refuse();
+    }
+    // Technologies given or taken by hand are meant for that people: another one from the guide would get them (#2742).
+    if (std::ranges::any_of(
+            empires, [](const JsonValue& e) { return e.find("knows") != nullptr || e.find("lacks") != nullptr; })) {
         return refuse();
     }
     if (!only(*p.map, {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing",

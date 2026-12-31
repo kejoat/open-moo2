@@ -817,6 +817,12 @@ TEST_CASE("chart review: the chart and the game agree on every story, however it
                                 taken(document.change("repair", made->commands));
                             }
                             break;
+                        case Point::Repair::blank:
+                            taken(document.change(
+                                "repair", {set_value({offer->file, offer->text_key},
+                                                     text_value(trimmed(
+                                                         document.find({offer->file, offer->text_key})->string)))}));
+                            break;
                         case Point::Repair::none:
                             break;
                     }

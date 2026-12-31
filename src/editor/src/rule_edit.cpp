@@ -224,7 +224,7 @@ public:
         words_file_ = words_file_of(document_);
         const JsonValue* package = document_.find({std::string{kMain}, std::string{"package"}});
         german = package != nullptr && text_in(*package, "default_language") == "de";
-        script_ = document_.find({std::string{kMain}, std::string{"script"}}) != nullptr;
+        script_ = has_script(document_);
     }
     [[nodiscard]] bool there() const noexcept { return there_; }
     [[nodiscard]] bool has_words() const { return !words_file_.empty() && document_.find({words_file_}) != nullptr; }
