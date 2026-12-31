@@ -188,12 +188,12 @@
 				"de": "Ein Computergegner, den du immer wieder verärgert hast, behält seinen geplanten Angriff, statt ihn einen Spielzug später zu vergessen."
 			},
 			"effect": {
-				"en": "For somebody who sabotages all computer players: 320 instead of 309 colonies lost to secret attacks in 1000 games (+11 ±9), of all lost colonies less than 1 % more, and beaten as often as without it. The computer empires do not get stronger (people at turn 300 0.0 ±0.2 %).",
-				"de": "Für jemanden, der alle Computergegner sabotiert: 320 statt 309 durch geheime Angriffe verlorene Kolonien in 1000 Partien (+11 ±9), von allen verlorenen Kolonien weniger als 1 % mehr, und besiegt so oft wie ohne sie. Die Computerreiche werden nicht stärker (Einwohner im Spielzug 300 0,0 ±0,2 %)."
+				"en": "Hardly anything. Somebody who sabotages all computer players lost 0.9 % more colonies (±0.8) in 1000 games and was beaten as often as without it. The computer empires do not get stronger (people at turn 300 -0.2 % ±0.4).",
+				"de": "Kaum etwas. Jemand, der alle Computergegner sabotiert, verlor in 1000 Partien 0,9 % mehr Kolonien (±0,8) und wurde so oft besiegt wie ohne sie. Die Computerreiche werden nicht stärker (Einwohner im Spielzug 300 -0,2 % ±0,4)."
 			},
 			"from": {
-				"en": "the first quarrel that lasts; half of these plans came after turn 130",
-				"de": "dem ersten Streit, der andauert; die Hälfte dieser Pläne entstand nach Spielzug 130"
+				"en": "the first quarrel that lasts",
+				"de": "dem ersten Streit, der andauert"
 			},
 			"levels": {
 				"en": "The third to fifth, measured there. On the two easiest nobody plans such attacks.",
