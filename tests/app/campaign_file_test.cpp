@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../../src/app/src/campaign_drop.hpp"
@@ -15,6 +16,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/formats/zip.hpp"
@@ -203,6 +205,30 @@ TEST_CASE("campaign drop: REPLACE takes away only the file that was shown (#2526
     CHECK(fs::file_size(taken) == 7);
 }
 
+TEST_CASE("campaign drop: while another program works in the folder nothing is copied (#2526)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-lock");
+    const auto folder = root / "campaigns";
+    const auto file = root / "new.omcampaign";
+    (void)pack(file, test::small_files());
+    fs::create_directories(folder);
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    REQUIRE(drop.install);
+    std::string said;
+    {
+        const FolderLock other(folder);
+        REQUIRE(other.held());
+        std::thread([&] { said = drop.install(false); }).join();  // the lock is one of the thread on Windows
+    }
+    CHECK(said.find("have changed") != std::string::npos);
+    CHECK(app::campaigns_in(folder).empty());
+    CHECK(drop.install(false).empty());
+    CHECK(app::campaigns_in(folder).size() == 1);
+}
+
 TEST_CASE("campaign drop: a full list can replace, but takes no more (#2526)", "[app][campaign]") {
     const auto root = test::unique_root("campaign-drop-full");
     const auto folder = root / "campaigns";
@@ -225,6 +251,16 @@ TEST_CASE("campaign drop: a full list can replace, but takes no more (#2526)", "
     INFO(drop.text);
     REQUIRE(drop.conflict);
     CHECK(drop.install(false).find("200") != std::string::npos);  // KEEP BOTH would hide another one
+    // The same with a campaign in a folder that is called like a zip: it takes a place, too.
+    const auto last = folder / (std::to_string(1000 + app::kMostListed - 1) + ".omcampaign");
+    fs::rename(last, root / "aside");
+    fs::create_directories(folder / "story.zip");
+    std::ofstream(folder / "story.zip" / "campaign.json") << "{}";
+    const auto beside_folder = app::review_campaign_drop(options, session, file);
+    REQUIRE(beside_folder.install);
+    CHECK(beside_folder.install(false).find("200") != std::string::npos);
+    fs::remove_all(folder / "story.zip");
+    fs::rename(root / "aside", last);
     CHECK(fs::exists(first));
     REQUIRE(drop.install(true).empty());
     CHECK_FALSE(fs::exists(first));

@@ -15,6 +15,7 @@
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -131,29 +132,25 @@ fs::path free_name(const fs::path& folder, const campaign::Campaign& c, std::str
 // then its bytes are looked at. What another program has put into its place meanwhile comes back. That name is one the
 // list shows, so an end of the program in between loses nothing.
 bool retire(const fs::path& folder, const Installed& old) {
+    if (!still_there(old.file, old.number)) {
+        return false;
+    }
     const auto stem = content::to_utf8(old.file.stem());
     fs::path aside;
-    for (std::size_t n = 1; aside.empty() && n <= kMostListed + 1; ++n) {
+    std::error_code ec;
+    for (std::size_t n = 1; aside.empty() && !ec && n <= kMostListed + 1; ++n) {
         auto path = folder / content::from_utf8(std::format("{}-old-{}.omcampaign", stem, n));
-        std::error_code ec;
-        if (fs::symlink_status(path, ec).type() == fs::file_type::not_found) {
+        if (move_to_free_name(old.file, path, ec)) {
             aside = std::move(path);
         }
     }
-    if (aside.empty() || !still_there(old.file, old.number)) {
-        return false;
-    }
-    std::error_code ec;
-    fs::rename(old.file, aside, ec);
-    if (ec) {
+    if (aside.empty()) {
         return false;
     }
     if (still_there(aside, old.number) && fs::remove(aside, ec)) {
         return true;
     }
-    if (fs::symlink_status(old.file, ec).type() == fs::file_type::not_found) {
-        fs::rename(aside, old.file, ec);
-    }
+    (void)move_to_free_name(aside, old.file, ec);  // when somebody has the place, it stays under its new name
     OPENMOO2_LOG_WARN("app", "campaign {} changed while it was replaced: it stays", old.number);
     return false;
 }
@@ -162,20 +159,21 @@ bool retire(const fs::path& folder, const Installed& old) {
 std::string install(Session& session, const fs::path& folder, const campaign::Package& incoming,
                     const std::vector<std::uint8_t>& bytes, const Installed& old, bool replace) {
     const auto& number = incoming.files.file_sha256;
-    if (session.program_is_classic() || installed(folder, incoming.campaign, number) != old) {
+    std::error_code ec;
+    fs::create_directory(folder, ec);
+    const FolderLock lock(folder);  // no other OpenMOO2 adds or replaces one between the look and the copy
+    if (lock.busy() || session.program_is_classic() || installed(folder, incoming.campaign, number) != old) {
         return campaign_words(session, "The campaigns have changed. Drop the file again.",
                               "Die Kampagnen haben sich geändert. Zieh die Datei noch einmal ins Fenster.");
     }
     // One more than the list shows would hide another one.
     const auto listed = campaigns_in(folder);
     const auto campaigns =
-        std::ranges::count_if(listed, [](const fs::path& p) { return campaign_ending(p) != ".zip"; });
+        std::ranges::count_if(listed, [](const fs::path& p) { return campaign_ending(p) != ".zip" || !plain_file(p); });
     if (!replace && campaigns >= static_cast<std::ptrdiff_t>(kMostListed)) {
         return campaign_words(session, "The list has room for 200 campaigns. Remove one first, or replace one.",
                               "Die Liste fasst 200 Kampagnen. Entferne erst eine oder ersetze eine.");
     }
-    std::error_code ec;
-    fs::create_directory(folder, ec);
     const auto file = ec || !safe_folder(folder) ? fs::path{} : free_name(folder, incoming.campaign, number);
     if (file.empty() || create_file(file, bytes) || !still_there(file, number) || !flush_folder(folder)) {
         OPENMOO2_LOG_ERROR("app", "campaign {} could not be stored in {}", number, log::path_str(folder));

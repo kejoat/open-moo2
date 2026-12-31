@@ -117,7 +117,9 @@ bool LastSave::put_back() {
         session_.save = std::move(open);
         session_.open_window->before = session_.open_window->after = session_.save;
     }
-    forget_battle_lines(session_);
+    if (turn_record_lines(session_).empty()) {
+        forget_battle_lines(session_);
+    }  // else the save has the turn, and with it the lines it has written
     return other;
 }
 

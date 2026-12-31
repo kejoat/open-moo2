@@ -227,7 +227,14 @@ Manifest read_manifest(const fs::path& data_dir) {
             if (line.find("\"name\"") == std::string::npos) {
                 const std::size_t sign = line.find_first_not_of(" \t\r");
                 list_end = list_end || (files_end && sign != std::string::npos && line[sign] == '}');
-                files_end = files_end || (sign != std::string::npos && line[sign] == ']');
+                const bool end = sign != std::string::npos && line[sign] == ']';
+                if (sign != std::string::npos && !end && !(files_end && line[sign] == '}')) {
+                    // A row that cannot be read is no row less: the file it names would count as one too many (#2714).
+                    throw ImportError("bad-manifest",
+                                      std::format("'{}': unreadable file entry: {}", to_utf8(path), line),
+                                      "bad-manifest-entry", {to_utf8(path), line});
+                }
+                files_end = files_end || end;
                 continue;
             }
             ManifestFile f;

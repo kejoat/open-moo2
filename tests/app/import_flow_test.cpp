@@ -461,6 +461,12 @@ TEST_CASE("import flow: one held German archive keeps the exchange unfinished", 
             config.recent_capacity = 1024;
             REQUIRE(openmoo2::log::init(config));
             CHECK(app::run(o) == 1);
+            // A battle from a file is no way round it.
+            o.load.clear();
+            o.turns = 0;
+            o.tactical = c::to_utf8(root / "nothing.txt");
+            REQUIRE(openmoo2::log::init(config));
+            CHECK(app::run(o) == 1);
             const std::string_view words =
                 language == openmoo2::Language::german ? "gerade nicht vollständig" : "not complete at the moment";
             CHECK(std::ranges::any_of(openmoo2::log::recent_lines(),
