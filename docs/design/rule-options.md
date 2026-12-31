@@ -463,7 +463,7 @@ started in that mode. The next Rules window of that mode starts with it instead 
 - a preset is its word, `recommended`, `none` or (Classic) `all`, so it takes in every switch that comes later;
 - an own choice is its ids, and with a minus before them the recommended ones it leaves out. It stays as it was. What is
   recommended by now and stands in neither form is new (what the Remake always did is not: it is on, see below): the window marks it "new" and says in one line how many there are and
-  how to get them. After the next Accept they are known, and the line is gone.
+  how to get them. In the Remake the line also says that they are **off** and stands above the names of the mods (#2838): new repairs stay off for whoever has rules of their own (S203), and they have to notice it. After the next Accept they are known, and the line is gone.
 - **A short list written by hand** (#1491) says what differs from "Recommended": `-fix.ai.secret_attacks` is all recommended rules without this one,
   `opt.combat.officers_help_fighters` all recommended and this one. The program names every recommended rule, on or with a minus, so a list that says nothing about
   more than half of the old quiet repairs (`kOldSteps`) is not one of its own. A list without a minus is measured only against the repairs up to its newest one,

@@ -147,7 +147,7 @@ TEST_CASE("rules screen: before a new game a first player reads that he may go o
     CHECK(notes(RuleMode::classic, ui::RulesUse::new_game, false, false).empty());
     const auto news = notes(RuleMode::remake, ui::RulesUse::new_game, true, true);
     REQUIRE(news.size() == 1);
-    CHECK(news.front().find("new since") != std::string::npos);
+    CHECK(news.front().find("1 new entry is off") != std::string::npos);  // not only that it is new (#2838)
 }
 
 TEST_CASE("rules screen: the answer to a click goes when something else is pointed at (#1094)",

@@ -523,9 +523,9 @@ TEST_CASE("rules screen: a line tells what is new since the player's own choice 
     CHECK(f.screen->newer_note().empty());
     f.screen->set_newer({"fix.area.a", "opt.area.c"});
     CHECK(f.screen->newer_note() ==
-          "2 entries are new since your last choice. \"Recommended\" switches all of them on.");
+          "2 new entries are off (\"new\" in the list). \"Recommended\" switches them all on.");
     f.screen->toggle(kA);
-    CHECK(f.screen->newer_note() == "1 entry is new since your last choice. \"Recommended\" switches it on.");
+    CHECK(f.screen->newer_note() == "1 new entry is off (\"new\" in the list). \"Recommended\" switches it on.");
     f.screen->toggle(kA);
     f.screen->set_preset(RulePreset::recommended);
     CHECK(f.screen->newer_note().empty());
@@ -540,9 +540,27 @@ TEST_CASE("rules screen: a line tells what is new since the player's own choice 
         },
         now);
     german.set_newer({"fix.area.a"});
-    CHECK(german.newer_note() == "1 Eintrag ist neu seit deiner letzten Auswahl. \"Empfohlen\" schaltet ihn ein.");
+    CHECK(german.newer_note() == "1 neuer Eintrag ist aus (\"neu\" in der Liste). \"Empfohlen\" schaltet ihn ein.");
     german.handle(key(ui::Key::enter));
     CHECK(accepted == std::vector<std::string>{"fix.area.b"});
+}
+
+TEST_CASE("rules screen: the note above the mods says that new rules are off, Classic keeps its words (#2838)",
+          "[ui][rules][classic]") {
+    Fixture remake(RuleMode::remake, {"fix.area.b"});
+    remake.screen->set_mods("Busy Yards 1.0.0");
+    remake.screen->set_newer({"fix.area.a", "opt.area.c"});
+    const std::vector<std::string> notes = remake.screen->side_notes();
+    REQUIRE(notes.size() == 2);
+    CHECK(notes.front() == remake.screen->newer_note());
+    CHECK(notes.front().find("are off") != std::string::npos);
+    ui::RulesScreen german(nullptr, std::span<const RuleOptionDef>{kReg}, RuleMode::remake, {"fix.area.b"}, nullptr,
+                           Language::german);
+    german.set_newer({"fix.area.a", "opt.area.c"});
+    CHECK(german.newer_note() == "2 neue Einträge sind aus (\"neu\" in der Liste). \"Empfohlen\" schaltet alle ein.");
+    Fixture classic(RuleMode::classic, {});
+    classic.screen->set_newer({"fix.area.a"});
+    CHECK(classic.screen->newer_note() == "1 entry is new since your last choice. \"Recommended\" switches it on.");
 }
 
 TEST_CASE("rules screen: a rule with three ways is one line, a click takes the next way (#756)", "[ui][rules]") {
