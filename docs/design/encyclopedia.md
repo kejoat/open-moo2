@@ -35,6 +35,15 @@ on those of their buildings and ship parts). Facts only: each rests on the code 
 - `{n}` in a sentence becomes the title of technology n's page in the player's own data (the list of names often writes it otherwise, #2678), and `{mN}` the name of weapon modification N (#2677), so no name of the game's tables is in the repository. A sentence that names a technology hidden by `encyclopedia_hides` is left out;
   the book is made anew when that choice changes, also while the window is open. Where a sentence says "the text above" it corrects the data's text.
 
+**Links in the text (#2816):** another page is named in the running text, and its name is a green word that opens it. Who writes a sentence of ours has two ways:
+- **Plain name:** the title of a technology, a building, a ship part or a race becomes a link by itself wherever it stands as whole words with the same letters. That holds for the texts of the data, for `{n}` in
+  `book_texts.inc` and for names of mods. Each page is linked once in a text, at its first place, and never to itself.
+- **Mark, for everything else** (planets, abilities, how-to, our rules, or a name in another form): `<r339>` = the title of the page with help record 339, `<r339|words>` = these words lead there, `<rule:ID>` and `<rule:ID|words>` = our
+  rule page with this `BookPage::id` (a short English word, the same in every language). Records are those of the page: technology n = n, planets 339 to 342, picks 443 to 477, races 630 to 642.
+
+`Builder::link()` resolves the marks when all pages exist, so the order of the pages does not matter. A mark without a page, or to a page that is hidden, leaves its words as plain text.
+Values (`BookFact`) take no marks. Nobody fills `BookPage::links` for a sentence: the pass does it.
+
 **Only what you have (#2415):** the first line of these lists switches off what the empire lacks. This is the list the original's technology review has. It is there
 where a list holds such things, and works with every choice of what is hidden; a search always finds everything.
 

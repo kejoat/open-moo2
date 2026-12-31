@@ -58,6 +58,7 @@ struct BookPage {
     std::optional<formats::PalettePart> palette{};  // the picture's own colours
     int turns = 0;                                  // the technology whose turning picture it has, 0 = none (#2471)
     std::uint16_t record = 0;                       // the help record it shows, 0 = none
+    std::string id{};                               // of a page of our own, for links to it (#2816); empty = none
     std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
     BookState state = BookState::general;
     int group = -1;  // index into Book::groups, -1 = in none (#2469)
