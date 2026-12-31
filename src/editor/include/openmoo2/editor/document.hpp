@@ -147,7 +147,8 @@ private:
     Document() = default;
     // Carries one command out; the command that takes it back, or why it cannot be.
     [[nodiscard]] Expected<Command, Words> apply(Command command);
-    [[nodiscard]] ChangeResult apply_all(std::vector<Command> commands, std::vector<Command>& back);
+    // `whole`: the files of somebody else come in the place of all, with their mistakes.
+    [[nodiscard]] ChangeResult apply_all(std::vector<Command> commands, std::vector<Command>& back, bool whole = false);
     void take_back(std::vector<Command>& back);
     bool step(std::vector<Done>& from, std::vector<Done>& to);
     [[nodiscard]] JsonValue* place(const Path& path, std::size_t steps) noexcept;

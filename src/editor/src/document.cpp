@@ -14,6 +14,7 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/script.hpp"
+#include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
@@ -360,7 +361,8 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
                                  : problems[i].fault == Fault::never_reached     ? 3
                                  : problems[i].warning                           ? 1
                                                                                  : 0;
-        if (++told[kind] > campaign::kMaxProblems) {
+        // Texts without a translation are only counted, so each of them has to be there.
+        if (++told[kind] > campaign::kMaxProblems && kind != 2) {
             left_out += kind < 2 ? std::size_t{1} : std::size_t{0};
             continue;
         }
@@ -529,8 +531,17 @@ void Document::take_back(std::vector<Command>& back) {
     std::ranges::reverse(back);
 }
 
-ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Command>& back) {
+ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Command>& back, bool whole) {
     Words fault;
+    // The game reads no file with more texts than this. One that has too many already may get fewer.
+    const auto texts_in = [this](const std::string& file) {
+        const JsonValue* texts = file.starts_with("text/") ? root_.find(file) : nullptr;
+        return texts != nullptr ? texts->members.size() : std::size_t{0};
+    };
+    std::map<std::string, std::size_t> before;
+    for (const JsonMember& m : root_.members) {
+        before.emplace(m.key, texts_in(m.key));
+    }
     for (Command& c : commands) {
         auto done = apply(std::move(c));
         if (!done) {
@@ -538,6 +549,12 @@ ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Comm
             break;
         }
         back.push_back(std::move(*done));
+    }
+    for (const std::string& file : whole ? std::set<std::string>{} : touched(back)) {
+        if (const std::size_t now = texts_in(file); fault.empty() && now > campaign::kMaxTexts && now > before[file]) {
+            fault = {std::format("{} would have {} texts, at most {} are possible.", file, now, campaign::kMaxTexts),
+                     std::format("{} hätte {} Texte, möglich sind höchstens {}.", file, now, campaign::kMaxTexts)};
+        }
     }
     if (fault.empty()) {
         fault = renew(touched(back));
@@ -633,7 +650,7 @@ ChangeResult Document::take(std::string name, const PackageFiles& files) {
     const bool same_bytes = this->files().files == other->files().files;
     std::swap(hand_, other->hand_);
     std::vector<Command> back;
-    if (auto done = apply_all(std::move(commands), back); !done) {
+    if (auto done = apply_all(std::move(commands), back, true); !done) {
         std::swap(hand_, other->hand_);
         return done;
     }

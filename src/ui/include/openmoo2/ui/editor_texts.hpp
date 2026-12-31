@@ -59,9 +59,12 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] std::int64_t shown_page() const override;
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override;
-    // "Once more" starts though nothing is saved: a double click is not that (#2272).
+    // "Once more" starts though nothing is saved, or lets a table write over translations: a double click is not that
+    // (#2272).
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
-        return play_anyway_ ? std::optional<std::int64_t>{2} : std::nullopt;
+        return play_anyway_   ? std::optional<std::int64_t>{2}
+               : take_anyway_ ? std::optional<std::int64_t>{3}
+                              : std::nullopt;
     }
     void draw(Surface& surface) override;
 
@@ -142,6 +145,7 @@ private:
     std::optional<int> held_{};
     bool inside_ = false;
     bool play_anyway_ = false;
+    bool take_anyway_ = false;  // READ TABLE was pressed, and some translations would give way to the table's
     std::string note_{};
     int note_ticks_ = 0;
     std::uint32_t ticks_ = 0;

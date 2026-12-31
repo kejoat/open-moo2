@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "json_parts.hpp"
+#include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 
 namespace openmoo2::editor {
@@ -46,6 +47,12 @@ std::size_t uses_of_text(const Document& document, std::string_view name) {
     return file != nullptr ? count_text(*file, name) : std::size_t{0};
 }
 
+bool has_text(const Document& document, std::string_view name) {
+    return std::ranges::any_of(document.file_names(), [&](const std::string& file) {
+        return file.starts_with("text/") && document.find({file, std::string{name}}) != nullptr;
+    });
+}
+
 void erase_text(const Document& document, std::string_view name, std::vector<Command>& out) {
     if (document.find({std::string{kMain}, std::string{"script"}}) != nullptr) {
         return;
@@ -69,10 +76,12 @@ OwnText own_text(const Document& document, const Path& named, std::string wanted
     }
     const std::string base = !wanted.empty() ? std::move(wanted) : old.empty() ? std::string{"text"} : old;
     std::string name = base;
-    for (int n = 2; document.find({words, name}) != nullptr || uses_of_text(document, name) != 0 ||
-                    (taken != nullptr && taken->contains(name));
+    // Another language may have one that the main language lacks: it belongs to somebody else.
+    for (int n = 2;
+         has_text(document, name) || uses_of_text(document, name) != 0 || (taken != nullptr && taken->contains(name));
          ++n) {
-        name = std::format("{}.{}", base, n);
+        const std::string end = std::format(".{}", n);
+        name = base.substr(0, campaign::kMaxKeyLength - end.size()) + end;
     }
     if (taken != nullptr) {
         taken->insert(name);

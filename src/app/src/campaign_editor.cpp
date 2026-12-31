@@ -282,7 +282,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
 
 std::string save_open_editor(Session& session) {
     const std::shared_ptr<ui::EditorDesk> desk = session.editor_desk.lock();
-    if (!desk || !desk->work || desk->work->save_now()) {
+    if (!desk || !desk->work) {
+        return {};
+    }
+    desk->work->finish_typing();  // a text that was just emptied is none, or gets its words back
+    if (desk->work->save_now()) {
         return {};
     }
     // Written beside the changes of another program it is not lost, but the player must know where it is.

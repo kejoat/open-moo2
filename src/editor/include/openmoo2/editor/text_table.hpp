@@ -6,6 +6,7 @@
 // changed, it can only give words to texts the campaign has, and a line that is not taken is told with its number.
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,8 +29,11 @@ struct TextRow {
     std::string words{};    // in the main language
     std::string other{};    // in the other one
     bool there = false;     // it has a version in the other language
+    bool star = false;      // it is the name of a star somewhere, perhaps beside something else
+    bool optional = false;  // the player misses nothing without it: the second text of a guide's page
 };
 struct TextTable {
+    std::string campaign{};       // its id
     std::string main{}, other{};  // languages; `other` "" = there is only one
     // The campaign's own first, then the stations in the order of the way, and at the end what only a script may show.
     std::vector<TextRow> rows{};
@@ -37,6 +41,8 @@ struct TextTable {
 };
 // `other`: a language of the campaign, "" or one it does not have = its second one.
 [[nodiscard]] TextTable read_text_table(const Document& document, const Chart& chart, std::string_view other = {});
+// The names of all texts that table has.
+[[nodiscard]] std::set<std::string> keys_of_table(const Document& document);
 
 // The languages of a campaign in words: "German", "Deutsch"; one without a name keeps its letters ("pl").
 [[nodiscard]] Words language_name(std::string_view language);
@@ -51,7 +57,8 @@ struct TextLimit {
     bool lines = false;
     bool star = false;  // the name of a star: only the letters of the game's fonts
 };
-[[nodiscard]] TextLimit limit_of(const TextRow& row) noexcept;
+// `main`: in the main language a text that two parts share is changed for the one it stands for in the table only.
+[[nodiscard]] TextLimit limit_of(const TextRow& row, bool main = false) noexcept;
 [[nodiscard]] bool names_a_star(const Document& document, std::string_view key);
 
 // What gives the text these words in a language other than the main one; without words it has no version there. A new
@@ -73,6 +80,8 @@ struct TableTaken {
     std::size_t same = 0;             // so many have them already
     std::size_t older = 0;            // of the first: their words in the main language are others by now
     std::size_t replaced = 0;         // of the first: they had another translation, which may be a newer one
+    // So many have another translation and keep it: the table was not written for this campaign, or for other words.
+    std::size_t asked = 0;
     struct LeftOut {
         std::uint32_t line = 0;  // in the file
         Words why{};
@@ -81,8 +90,9 @@ struct TableTaken {
     std::size_t left = 0;             // ... of so many
 };
 inline constexpr std::size_t kMostLeftOut = 20;
-// The main language is never changed by it, and an empty cell leaves the text as it is. The error: why the whole file
-// cannot be taken.
-[[nodiscard]] Expected<TableTaken, Words> read_table_file(const Document& document, std::string_view bytes);
+// The main language is never changed by it, and an empty cell leaves the text as it is. `over`: what would be asked is
+// written over. The error: why the whole file cannot be taken.
+[[nodiscard]] Expected<TableTaken, Words> read_table_file(const Document& document, std::string_view bytes,
+                                                          bool over = false);
 
 }  // namespace openmoo2::editor
