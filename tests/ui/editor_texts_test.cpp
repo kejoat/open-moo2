@@ -47,7 +47,7 @@ struct Table {
     FieldStack fields{false};
     std::shared_ptr<EditorDesk> desk = std::make_shared<EditorDesk>();
     int played = 0, left = 0;
-    fs::path root = unique_root("editor-texts");
+    fs::path root = own_root("editor-texts");
 
     explicit Table(render::Size canvas = {1280, 720}, Language language = Language::english, int scenes = 2,
                    EditorPage page = EditorPage::texts) {

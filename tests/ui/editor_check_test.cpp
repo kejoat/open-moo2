@@ -63,7 +63,7 @@ struct Hands {
     FieldStack fields{false};
     std::shared_ptr<EditorDesk> desk = std::make_shared<EditorDesk>();
     int played = 0, left = 0;
-    fs::path root = unique_root("editor-check");
+    fs::path root = own_root("editor-check");
 
     // `damage` = what somebody has written into the files by hand.
     using Damage = std::function<std::vector<editor::Command>(editor::Work&)>;

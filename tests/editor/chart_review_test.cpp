@@ -59,7 +59,7 @@ std::unique_ptr<Work> by_hand(const Work& work, std::vector<Command> commands,
     const auto done = document.change("by hand", std::move(commands));
     INFO((done ? std::string{} : done.error().en));
     REQUIRE(done.has_value());
-    const fs::path root = test::unique_root("chart-by-hand"), folder = work_folder(root) / "hand";
+    const fs::path root = test::own_root("chart-by-hand"), folder = work_folder(root) / "hand";
     for (const auto& [name, text] : document.files().files) {
         fs::create_directories((folder / name).parent_path());
         std::ofstream(folder / name, std::ios::binary) << text;
