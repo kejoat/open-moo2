@@ -630,7 +630,8 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
     CHECK(set(false).fault.en.empty());
     CHECK(work->document().file_text("campaign.json") == before);
 
-    // What was written about the ships by hand comes back with the switch, also behind other steps (#2525).
+    // What was written about the ships by hand comes back with the switch, but not behind another step: it could name a
+    // design or a group that is gone since (#2525).
     {
         const std::string ours = R"({"choose":4,"max_hull":2,"at_least":0,"group":"veterans"})";
         const auto by_hand = parse_json(ours).value;
@@ -643,15 +644,29 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
             return (*now)->campaign.station(second)->map.bring.ships;
         };
         REQUIRE(written());
+        const auto ours_again = [&] {
+            const auto now = written();
+            return now && now->max_hull == 2 && now->group == "veterans" &&
+                   now->choose.at(campaign::Level::normal) == 4;
+        };
         REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
         CHECK_FALSE(written());
+        CHECK(work->chart().find(second)->ships_off);  // the page keeps the switch for as long
+        REQUIRE(work->toggle_fleet("on", second, false).fault.en.empty());
+        CHECK(ours_again());
+        REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
         REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
-        REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
+        CHECK_FALSE(work->chart().find(second)->ships_off);
         REQUIRE(work->toggle_fleet("on", second, false).fault.en.empty());
         REQUIRE(written());
-        CHECK(written()->max_hull == 2);
-        CHECK(written()->group == "veterans");
-        CHECK(written()->choose.at(campaign::Level::normal) == 4);
+        CHECK(written()->group.empty());  // empty: all that fit
+        // Undo brings every state back that was there.
+        REQUIRE(work->undo());
+        REQUIRE(work->undo());
+        CHECK_FALSE(written());
+        CHECK_FALSE(work->chart().find(second)->ships_off);
+        REQUIRE(work->undo());
+        CHECK(ours_again());
         REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
         CHECK(work->document().file_text("campaign.json") == before);
     }

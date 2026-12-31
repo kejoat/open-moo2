@@ -276,6 +276,37 @@ static FleetShip read_parts(const RecordTable& records, int row, int slot) {
     return ship;
 }
 
+// The other way round: every part read_parts() knows of a warship into a record that BUILD has made. BUILD corrects
+// what it would not offer (no shield beside a device that replaces it, the usual arc of a missile), but the ship flies
+// so.
+void write_parts(DesignRecordBytes& bytes, const FleetShip& ship) {
+    const auto& d = ship.design;
+    bytes[kDHull] = d.hull;
+    bytes[kDShield] = d.shield;
+    bytes[kDDrive] = byte(ship.drive);
+    bytes[kDComputer] = d.computer;
+    bytes[kDArmour] = byte(ship.armour);
+    bytes[kDPicture] = d.picture;
+    auto devices = ship.extra;
+    for (const int id : d.specials) {
+        devices |= id != 0 ? std::uint64_t{1} << id : std::uint64_t{0};
+    }
+    for (std::size_t i = 0; i < 5; ++i) {
+        bytes[kDSpecials + i] = static_cast<std::uint8_t>(devices >> (8 * i));
+    }
+    for (std::size_t i = 0; i < d.weapons.size(); ++i) {
+        const auto& w = d.weapons[i];
+        const auto at = kDWeapons + 8 * i;
+        bytes[at] = w.weapon;
+        bytes[at + 1] = 0;
+        bytes[at + 2] = bytes[at + 3] = w.count;
+        bytes[at + 4] = w.arc;
+        bytes[at + 5] = static_cast<std::uint8_t>(w.mods);
+        bytes[at + 6] = static_cast<std::uint8_t>(w.mods >> 8);
+        bytes[at + 7] = w.ammo;
+    }
+}
+
 // These ships have pictures and weapon arcs that BUILD never offers.
 std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules* rules) {
     const auto& d = ship.design;

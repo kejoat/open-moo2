@@ -493,6 +493,10 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
         CHECK(large.front().text.find(de ? "vor dem unfertigen Umbau" : "before the unfinished refit") !=
               std::string::npos);
         CHECK(large.front().details.find("5001. Last") != std::string::npos);
+        map.run.bag.given_up = 12;
+        CHECK(app::briefing_boxes(s, map).front().text.find(de ? "12 deiner Schiffe mussten aufgegeben werden"
+                                                               : "12 of your ships had to be given up") !=
+              std::string::npos);
     }
     auto classic = test::saves::running_game("campaign-fleet-classic", save::SidecarMode::classic);
     const auto old = classic.session.save;

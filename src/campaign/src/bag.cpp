@@ -268,7 +268,7 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
     out.limit = !bring.leaders          ? 0
                 : bring.leaders->choose ? static_cast<int>(bring.leaders->choose->at(level))
                                         : sim::kLeaderSlotCount;
-    const int room = sim::fleet_room(game);
+    const int room = arrival_room(game, mission);
     out.ship_limit = bring.ships ? std::min(room, static_cast<int>(bring.ships->choose.at(level))) : 0;
     out.ships = bag.ships;
     // Offers can give way, leaders in service cannot (campaign_orders.cpp).
@@ -502,6 +502,7 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
     if (empire < 0 || empire >= game.num_players) {
         return out;
     }
+    out.given_up = 0;  // told on the map that has just ended
     const std::int64_t treasury = static_cast<std::int32_t>(game.players.u32(empire, kTreasury));
     out.money = std::clamp<std::int64_t>(
         std::max<std::int64_t>(bag.money - along.money, 0) + std::max<std::int64_t>(treasury, 0), 0,
@@ -557,7 +558,7 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
 }
 
 namespace {
-constexpr std::size_t kMaxFleet = kMaxStations * kShipLimit;
+constexpr std::size_t kMaxFleet = kMostWaiting;
 constexpr std::size_t kMaxBlueprints = kMaxStations * sim::kDesignScratchSlot;
 
 bool read_ship_line(std::string_view line, Bag& bag, bool blueprint, bool arrival) {
@@ -687,6 +688,9 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
     report("fleet", bag.ship_results);
     report("plans", bag.design_results);
     list("gone", bag.gone);
+    if (bag.given_up > 0) {
+        out.push_back(std::format("{} given_up {}", word, bag.given_up));
+    }
     if (bag.missing || bag.command_cost) {
         out.push_back(std::format("{} command {} {}", word, bag.missing, bag.command_cost));
     }
@@ -748,6 +752,12 @@ bool read_bag_line(std::string_view line, Bag& bag) {
         bag.missing = static_cast<int>(missing);
         bag.command_cost = static_cast<int>(cost);
         return true;
+    }
+    if (!arrival && what == "given_up") {  // of all that a fleet table can hold
+        std::int64_t n = 0;
+        const bool ok = bag.given_up == 0 && read_number(line, 1, sim::kMostShipSlots, n);
+        bag.given_up = static_cast<int>(n);
+        return ok;
     }
     if (what == "money") {
         return bag.money == 0 && read_number(line, 1, sim::kMissionMoneyMax, bag.money);

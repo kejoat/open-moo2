@@ -45,6 +45,8 @@ struct Bag {
     std::vector<sim::ShipPass> ship_results{}, design_results{};
     // Places in `ships` + 1, ascending: those that the starting orders of the map took away again at once.
     std::vector<int> gone{};
+    // Ships that were given up at the end of the last map, because more than kMostWaiting cannot wait.
+    int given_up = 0;
     int missing = 0, command_cost = 0;
     [[nodiscard]] bool empty() const noexcept { return *this == Bag{}; }
     friend bool operator==(const Bag&, const Bag&) = default;

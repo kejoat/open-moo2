@@ -150,7 +150,7 @@ bool write_way(const Session& session, const fs::path& file, const std::optional
     }
     fs::create_directories(file.parent_path(), ec);
     const bool fresh = !fs::exists(file, ec);
-    const std::vector<std::uint8_t> bytes = campaign::write_run_file(way);
+    const std::vector<std::uint8_t> bytes = campaign::write_fitting_run_file(way);
     if (bytes.size() > campaign::kMaxRunFile) {  // nobody could read it: the state of before is worth more
         OPENMOO2_LOG_WARN("app", "campaign: the run is not kept: {} bytes, at most {} can be read", bytes.size(),
                           campaign::kMaxRunFile);

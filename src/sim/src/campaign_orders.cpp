@@ -317,16 +317,7 @@ private:
         const auto fixed = ship ? fixed_design(*ship, &r_.design) : std::nullopt;
         auto design = fixed ? *fixed : design_bytes(o.who, parts, error);
         if (ship && !fixed && !ship->kind) {
-            for (std::size_t i = 0; i < ship->design.weapons.size(); ++i) {
-                const auto& w = ship->design.weapons[i];
-                const auto at = dsg::kDWeapons + 8 * i;
-                design[at + 5] = static_cast<std::uint8_t>(w.mods);
-                design[at + 6] = static_cast<std::uint8_t>(w.mods >> 8);
-                design[at + 7] = w.ammo;
-            }
-            for (std::size_t i = 0; i < 5; ++i) {
-                design[dsg::kDSpecials + i] |= static_cast<std::uint8_t>(ship->extra >> (8 * i));
-            }
+            write_parts(design, *ship);
         }
         if (ship && ship->kind != 0) {
             const auto& drive = r_.design.drive[static_cast<std::size_t>(ship->drive)];

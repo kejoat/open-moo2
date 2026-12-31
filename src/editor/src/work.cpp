@@ -753,13 +753,19 @@ Work::Did Work::change_chart(std::string step, const std::function<ChartResult(c
 }
 
 Work::Did Work::toggle_fleet(std::string step, const std::string& station, bool designs) {
-    return change_chart(std::move(step), [&](const ChartEdit& edit) {
+    std::optional<JsonValue> off;
+    const Did did = change_chart(std::move(step), [&](const ChartEdit& edit) {
         if (const JsonValue* now = edit.ships_of(station); !designs && now != nullptr) {
-            ships_off_[station] = *now;
+            off = *now;
         }
-        const auto kept = ships_off_.find(station);
-        return edit.toggle_fleet(station, designs, kept != ships_off_.end() ? &kept->second : nullptr);
+        const ChartStation* s = chart_.find(station);
+        return edit.toggle_fleet(station, designs, s != nullptr && s->ships_off ? &*s->ships_off : nullptr);
     });
+    if (const auto s = std::ranges::find(chart_.stations, station, &ChartStation::id);
+        off && did.fault.empty() && s != chart_.stations.end()) {
+        s->ships_off = std::move(off);
+    }
+    return did;
 }
 
 // A campaign with a new map: the people of the player, and an opponent the maps before did not have.

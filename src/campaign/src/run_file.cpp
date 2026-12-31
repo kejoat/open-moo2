@@ -22,9 +22,8 @@ constexpr Tag kMeta{'M', 'E', 'T', 'A'}, kCamp{'C', 'A', 'M', 'P'}, kFiles{'C', 
     kSums{'S', 'U', 'M', 'S'};
 constexpr std::size_t kHead = kRunMagic.size() + 4, kSectionHead = 8;
 constexpr std::size_t kMostEntrances = 1000;  // a campaign has 200 stations at most; the rest is for other ways
-// Bound the extra memory a short file can request. Further ships are written in full, and then the file is soon too
-// large to be written: 200 maps with 100 more survivors on each of them need 2 million.
-constexpr std::size_t kMostCopied = 4'000'000;
+// Bound the extra memory a short file can request: every station with as many ships as can wait.
+constexpr std::size_t kMostCopied = kMostEntrances * kMostWaiting;
 constexpr std::size_t kMostName = 100;  // characters of one name
 constexpr int kHighestBanner = 255;
 
@@ -179,7 +178,7 @@ Wrong read_stations(std::string_view text, std::vector<Entrance>& out) {
             return RunFileError{.text = std::format("CAMP: station {}: {}", out.size(), parsed.error())};
         }
         auto& bag = parsed->bag;
-        if (bag.ships.size() + kept.size() > kMaxStations * kShipLimit) {
+        if (bag.ships.size() + kept.size() > kMostWaiting) {
             return RunFileError{.text = "CAMP: fleet history too large"};
         }
         if (!kept.empty()) {
@@ -327,6 +326,23 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     sum.update(std::span<const std::uint8_t>{out});
     append_section(out, kSums, sum.finish());
     return out;
+}
+
+std::vector<std::uint8_t> write_fitting_run_file(RunFile file) {
+    auto bytes = write_run_file(file);
+    while (bytes.size() > kMaxRunFile && file.entrances.size() > 1) {
+        // Some at once: each try writes the whole file.
+        constexpr std::size_t kPart = 8;
+        for (std::size_t n = file.entrances.size() / kPart + 1; n > 0 && file.entrances.size() > 1; --n) {
+            const std::size_t oldest = file.current == 0 ? 1 : 0;
+            file.entrances.erase(file.entrances.begin() + static_cast<std::ptrdiff_t>(oldest));
+            file.current -= file.current > 0 ? std::size_t{1} : std::size_t{0};
+        }
+        OPENMOO2_LOG_WARN("campaign", "a run of {} bytes is too large: it goes on with its last {} stations",
+                          bytes.size(), file.entrances.size());
+        bytes = write_run_file(file);
+    }
+    return bytes;
 }
 
 Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> bytes, bool check_sum) {
