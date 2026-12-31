@@ -613,6 +613,114 @@ TEST_CASE("editor, chart: a scene with many ways by hand has room, and the keys 
     }
 }
 
+TEST_CASE("editor, chart: a click into a long text stays at its line (#2571)", "[ui][editor][chart]") {
+    Table t;
+    t.tab_to(kChart);
+    t.fields.type("s");
+    const std::string scene = t.of_kind(StationKind::scene);
+    const auto words = [&] { return editor::page_of(t.work().document(), *t.work().chart().find(scene)).words; };
+    std::string text = "line 0";
+    for (int n = 1; n < 60; ++n) {
+        text += std::format("\nline {}", n);
+    }
+    REQUIRE(t.work()
+                .type_text("t", editor::page_of(t.work().document(), *t.work().chart().find(scene)).named, text, {})
+                .empty());
+    t.work().finish_typing();
+    t.click(kStationTitle);
+    t.desk->place.chart.first_line = 0;
+    const render::Rect area = t.spot(kPage).rect;
+    t.fields.click({area.x + 4, area.y + 6});
+    t.fields.type("X");
+    CHECK(words().starts_with("Xline 0\n"));
+    t.click(kStationTitle);
+    t.tab_to(kPage);
+    t.fields.type("Y");
+    CHECK(words().ends_with("line 59Y"));
+}
+
+TEST_CASE("editor, chart: the list has no empty lines while stations are hidden above (#2575)", "[ui][editor][chart]") {
+    Table t({640, 480});
+    std::string last = "map";
+    for (int n = 0; n < 30; ++n) {
+        const auto did = t.work().add_station("a", StationKind::scene, last);
+        REQUIRE(did.fault.empty());
+        last = did.station;
+    }
+    REQUIRE(t.has(kChart));
+    t.tab_to(kChart);
+    for (int n = 0; n < 40; ++n) {
+        t.fields.key(Key::down);
+    }
+    REQUIRE(t.desk->place.chart.scroll.y > 0);
+    t.fields.stack.set_canvas({640, 1200}, {.now = true});
+    t.fields.stack.tick();
+    CHECK(t.desk->place.chart.scroll.y == 0);  // all of them have room
+}
+
+TEST_CASE("editor, chart: with several beginnings every button of the campaign's page has its place (#2579)",
+          "[ui][editor][chart]") {
+    for (const std::size_t starts : {std::size_t{2}, std::size_t{4}, std::size_t{6}}) {
+        Table t({640, 480});
+        campaign::PackageFiles files = t.work().document().files();
+        const std::string one = "\"start\": \"map\"";
+        std::string many = "\"start\": [";
+        for (std::size_t n = 0; n + 1 < starts; ++n) {
+            many += R"({ "when": { "is": "difficulty", "level": "hard" }, "to": "map" }, )";
+        }
+        many += "{ \"to\": \"map\" }]";
+        for (auto& [name, text] : files.files) {
+            if (const std::size_t at = text.find(one); at != std::string::npos) {
+                text.replace(at, one.size(), many);
+            }
+        }
+        const std::filesystem::path folder = editor::work_folder(t.root) / "starts";
+        for (const auto& [name, text] : files.files) {
+            std::filesystem::create_directories((folder / name).parent_path());
+            std::ofstream(folder / name, std::ios::binary) << text;
+        }
+        auto work = editor::Work::open(folder, t.root, made_up_look());
+        REQUIRE(work.has_value());
+        t.desk->work = std::move(*work);
+        REQUIRE(t.work().chart().start.size() == starts);
+        for (const bool large : {false, true}) {
+            const LargeBoxes boxes(large);
+            for (const render::Size canvas : kCanvases) {
+                INFO(starts << " beginnings, " << canvas.w << " x " << canvas.h << ", large " << large);
+                t.fields.stack.set_canvas(canvas, {.now = true});
+                t.desk->place.chart = {.tab = ChartPlace::Tab::campaign};
+                const auto all = t.spots();
+                REQUIRE(t.has(kPlayOn));
+                // The metal around the button below the lamp stays off its words, too.
+                constexpr std::int32_t kMetal = 6;
+                CHECK(t.spot(kPlayOn).rect.y + t.spot(kPlayOn).rect.h + kMetal <= t.spot(kGuide).rect.y);
+                CHECK(t.has(kStart));
+                for (std::size_t i = 0; i < all.size(); ++i) {
+                    for (std::size_t k = i + 1; k < all.size(); ++k) {
+                        INFO(all[i].id << " and " << all[k].id);
+                        CHECK(apart(all[i].rect, all[k].rect));
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("editor, chart: a station carried from its button is drawn where the pointer is (#2582)",
+          "[ui][editor][chart]") {
+    Table t;
+    t.click_card("map");
+    const render::Rect button = t.spot(kAdd).rect;
+    t.fields.mouse(Type::mouse_down, {button.x + button.w / 2, button.y + button.h / 2});  // it did not move there
+    CHECK_FALSE(t.chart().carried().has_value());
+    const render::Point over = t.middle_of("map");
+    t.fields.mouse(Type::mouse_move, over);
+    REQUIRE(t.chart().carried().has_value());
+    CHECK(*t.chart().carried() == over);
+    t.fields.mouse(Type::mouse_move, {button.x + 4, button.y + 4});
+    CHECK_FALSE(t.chart().carried().has_value());
+}
+
 // ---- the lines ------------------------------------------------------------------------------------------------------
 
 TEST_CASE("chart: lines run round the cards, never through one", "[ui][editor][chart][ways]") {
