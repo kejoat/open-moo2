@@ -157,8 +157,9 @@ std::string too_large_together(std::uint64_t total, bool german) {
 }
 // Why the files are none of a campaign, or too large; one that is missing is no fault here.
 std::string fault_of_parts(const PackageFiles& files, bool german) {
-    std::size_t total = 0;
+    std::size_t total = 0, texts = 0;
     for (const auto& [name, text] : files.files) {
+        texts += text_language(name) ? std::size_t{1} : std::size_t{0};
         if (name != kMain && name != kScriptFile && !text_language(name)) {
             return german ? std::format("{} ist keine Datei einer Kampagne", log::untrusted(name, 60))
                           : std::format("{} is no file of a campaign", log::untrusted(name, 60));
@@ -170,7 +171,7 @@ std::string fault_of_parts(const PackageFiles& files, bool german) {
         }
         total += text.size();
     }
-    if (files.files.size() > kMostFiles) {
+    if (texts > kMostTextFiles) {  // as read_parts() counts: what is written can be opened again (#2787)
         return too_many_texts(german);
     }
     return total <= kMaxPackedSize ? std::string{} : too_large_together(total, german);
@@ -219,6 +220,7 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
         return Unexpected{not_read(kMain, main.error(), german)};
     }
     const std::filesystem::path texts = folder / "text";
+    std::size_t languages = 0;
     for (auto it = std::filesystem::directory_iterator(texts, ec); !ec && it != std::filesystem::directory_iterator();
          it.increment(ec)) {
         std::error_code kind;
@@ -229,7 +231,7 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
             }
             continue;
         }
-        if (out.files.size() > kMostTextFiles) {
+        if (++languages > kMostTextFiles) {
             return Unexpected{too_many_texts(german)};
         }
         auto text = read_file(it->path(), name, german);

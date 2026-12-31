@@ -125,6 +125,36 @@ TEST_CASE("campaign file: a file that is none of ours is refused with a sentence
     CHECK_FALSE(why(test::build_zip(small_items(), 1)).empty());  // wrong sums
 }
 
+TEST_CASE("campaign file: 30 languages can be written and opened, 31 neither (#2787)", "[campaign][package]") {
+    for (const bool script : {false, true}) {
+        for (const std::size_t languages : {std::size_t{30}, std::size_t{31}}) {
+            CAPTURE(script, languages);
+            PackageFiles files{{{"campaign.json", test::small_campaign()}}};
+            if (script) {
+                files.files.emplace_back(kScriptFile, "local none = 1\n");
+            }
+            for (std::size_t i = 0; i < languages; ++i) {
+                const std::string code{static_cast<char>('a' + i / 26), static_cast<char>('a' + i % 26)};
+                files.files.emplace_back(text_file_name(code), "{}");
+            }
+            const auto folder = test::unique_root("campaign-languages") / "many";
+            std::filesystem::remove_all(folder);  // the round before had more of them
+            for (const auto& [name, text] : files.files) {
+                std::filesystem::create_directories((folder / name).parent_path());
+                std::ofstream(folder / name, std::ios::binary) << text;
+            }
+            const bool fits = languages == 30;
+            CHECK(fault_of_files(files).empty() == fits);
+            CHECK(fault_of_files(files, true).empty() == fits);
+            const auto read = read_folder(folder);
+            CHECK(read.has_value() == fits);
+            if (!read) {
+                CHECK(fault_of_files(files) == read.error());
+            }
+        }
+    }
+}
+
 TEST_CASE("campaign file: its limits hold before anything is unpacked (#465)", "[campaign][package]") {
     const auto text = [](std::size_t size) { return std::vector<std::uint8_t>(size, ' '); };
     // One file, the script, all together, and their number.
