@@ -15641,7 +15641,7 @@
 				"ref": "R253"
 			},
 			"issue": 2663,
-			"commit": null,
+			"commit": "d2ecc889e7",
 			"built": "2026-12-31",
 			"history": [
 				{
@@ -16739,7 +16739,7 @@
 				"ref": "Q43"
 			},
 			"issue": 2668,
-			"commit": null,
+			"commit": "1fc86a9f54",
 			"built": "2026-12-31",
 			"history": [
 				{
@@ -16823,7 +16823,7 @@
 				"ref": "Q42"
 			},
 			"issue": 2583,
-			"commit": null,
+			"commit": "de8013933a",
 			"built": "2026-12-30",
 			"history": [
 				{
