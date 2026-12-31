@@ -37,7 +37,4 @@ galaxy-window; from batch 147 (2026-12-27): ship-design and space-battle; from b
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q155-1.webp | Three technologies: Row 1: the still picture fits. Rows 2 and 3: with A the thing jumps to another side, for question Q155 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-30 |
-| decisions/q160-1.webp | 1. Shield of a planet: Shield, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
-| decisions/q160-2.webp | 2. Burning web: Web, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
-| decisions/q160-3.webp | 3. Game menu: Menu, versions 1 to 10, for question Q160 | own drawing of this project (a study in a web page), no capture of a game, 2026-12-31 |
 | decisions/q165-1.webp | The signs over a ship in battle: Before, now at 100 percent, now at 50 percent, for question Q165 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-31 |

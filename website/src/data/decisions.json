@@ -22,33 +22,6 @@
 			"why": "In a battle the pointer says what a click will do, so it has to be seen at once. One and a half times is enough for that and still lets you see the ship."
 		},
 		{
-			"id": "Q160",
-			"when": "now",
-			"issue": 2641,
-			"title": "Fewer flashes: which version for the shield, the burning web and the game menu?",
-			"asked": "2026-12-31",
-			"about": "You wished for nine versions by three designers who work apart. They are ready. They run side by side, at real speed, on a page on your computer: local/ops/tasks/2641/choice.html (double click). There you choose one number each for shield, web and menu, and a button copies your choice, to paste it here as a note. The numbers may come from different designers. All nine were measured on the drawings, counted as we count the game: no place flashes more than twice a second; the guideline for web pages allows 3 on a large part of the picture. Number 10 is the switch as it is now. The version you choose belongs to the switch \"Epilepsy friendly\", so only the Remake has it, and only when the switch is on. What gets built is measured again in the game. No version promises medical safety. Two things to know: all nine replace the ball of fire of the web by a net with small flames. And they draw a padlock on the ship, but a web in our game only burns a ship and does not hold it, so we suggest to leave the padlock out.",
-			"pictures": [
-				{ "title": "1. Shield of a planet", "note": "Our own drawings, not the game. Top row from the left: 1 to 5; bottom row: 6 to 10. Number 10 is the switch as it is now.", "images": [
-					{ "file": "q160-1.webp", "label": "Shield, versions 1 to 10", "alt": "Ten drawings of a planet's shield under fire", "width": 1950, "height": 880 }
-				] },
-				{ "title": "2. Burning web", "note": "Our own drawings, not the game. Top row from the left: 1 to 5; bottom row: 6 to 10. Number 10 is the switch as it is now.", "images": [
-					{ "file": "q160-2.webp", "label": "Web, versions 1 to 10", "alt": "Ten drawings of ships in a burning web", "width": 1950, "height": 880 }
-				] },
-				{ "title": "3. Game menu", "note": "Our own drawings, not the game. Top row from the left: 1 to 5; bottom row: 6 to 10. Number 10 is the switch as it is now.", "images": [
-					{ "file": "q160-3.webp", "label": "Menu, versions 1 to 10", "alt": "Ten drawings of the game menu", "width": 1950, "height": 880 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "Shield 7, web 4, menu 7", "means": "The shield is a ball of blue glass with two lights that run round it while shots land. The web is a net with soft sparks and three flames. The menu opens from the middle, and no letter moves. Shield and web are medium work, the menu is small." },
-				{ "key": "B", "name": "All three from number 7", "means": "As A, but the web has a straight net with two smaller sparks. Everything comes from one hand." },
-				{ "key": "C", "name": "My own mix", "means": "Write three numbers as a note, for example \"Shield 4, web 10, menu 3\". The page copies them for you." },
-				{ "key": "D", "name": "Keep the switch as it is (10)", "means": "The pictures of the game stay, but only 4 or 5 a second, so shield and web jerk. The menu is there at once. Nothing more to build." }
-			],
-			"recommend": "A",
-			"why": "Shield 7 stays closest to the glass shield of the game and moves as long as shots land. Web 4 looks most like fire among the nine. Menu 7 keeps a movement and is little work. If the ball of fire matters most to you, take C with web 10."
-		},
-		{
 			"id": "Q155",
 			"when": "later",
 			"issue": 2499,
@@ -69,6 +42,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S210", "issue": 2641, "date": "2026-12-31", "title": "Fewer flashes: the original pictures stay, only their animation gets gentler", "decision": "None of the nine versions. The original artwork and what it shows stay; only the animation of the shield and the burning web becomes gentler, so that it looks nearly the same with much less flicker. The game menu keeps rolling in and out.", "effect": "The nine drawings are dropped. A new version with the switch \"Epilepsy friendly\" is made from the original pictures and shown beside today's before it is built in. The menu no longer appears and goes at once with the switch (#2641)." },
 		{ "id": "S209", "issue": 159, "date": "2026-12-31", "title": "Mods with scripts: not in the middle of a calculation in 1.0", "decision": "A: not in 1.0.", "effect": "Scripts act between two turns. Numbers inside the calculation of a turn are changed by mods with the fixed list, as today (#159)." },
 		{ "id": "S208", "issue": 159, "date": "2026-12-31", "title": "Mods with scripts: windows of their own in 1.0", "decision": "B: everything as planned in December.", "effect": "Besides messages and report pages, scripts of mods may in 1.0 also show panels on the screens of the game and dialogs of their own, and give orders for the player. It takes more work and more safety checks, so 1.0 comes later (#159)." },
 		{ "id": "S207", "issue": 2766, "date": "2026-12-31", "title": "Network game: the look of the room where the host waits", "decision": "B: the metal box of the hot-seat set-up, made larger.", "effect": "The room of a network game is drawn as that box; the look of the green console is taken out again (#2766)." },
