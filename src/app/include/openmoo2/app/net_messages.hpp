@@ -124,6 +124,10 @@ struct NetQuestion {
         return (std::uint64_t{game} << 32U) | number;
     }
 };
+// The news of somebody's turn as the save keeps them (saved_seats.hpp): the form they have in an answer. A sentence of
+// this computer among the boxes stays out, as it does there.
+[[nodiscard]] NetBytes write_news(const SeatNews& news);
+[[nodiscard]] NetRead<SeatNews> read_news(std::span<const std::uint8_t> bytes);
 [[nodiscard]] NetBytes write_question(const NetQuestion& question, CopyMemory& memory);
 [[nodiscard]] NetRead<NetQuestion> read_question(std::span<const std::uint8_t> bytes, CopyMemory& memory);
 struct NetReply {

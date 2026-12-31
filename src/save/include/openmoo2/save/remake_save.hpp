@@ -159,6 +159,7 @@ struct RemakeSave {
     std::vector<std::string> scouts{};          // `xplr`: the exploring ships (#301), a line per ship
     std::vector<std::string> statistics{};      // `stat`: the record of each person's empire (#2416)
     std::vector<std::string> person_numbers{};  // `nums`: the numbers of people at other computers (#1722)
+    std::vector<std::string> net_seats{};       // `seat`: who sits at another computer, and unread news (#2766)
     std::vector<std::string> windows{};         // `wind`: the windows after the turn that still wait (#554)
     std::vector<std::string> before_orders{};   // `gone`: what the orders of this turn changed at once (#1617)
     std::vector<std::string> turn{};  // `TURN`: the turn that waits in the middle (#439), a line per step of it

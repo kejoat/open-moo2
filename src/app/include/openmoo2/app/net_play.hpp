@@ -73,8 +73,15 @@ public:
     NetHost& operator=(const NetHost&) = delete;
 
     // This seat waits for a guest from now on; and it is no longer one for a guest.
-    void give_away(sim::PlayerId empire);
+    // `kept`: the secret of whoever had it before this program was started (SeatStore): he is gone and may come back;
+    // zeros = the seat is free.
+    void give_away(sim::PlayerId empire, const SeatSecret& kept = {});
     void take_back(sim::PlayerId empire);
+    // NEW CODE: whoever had the seat has it no more, and it is free for somebody new. False: he is here, or somebody
+    // plays for him, or it is no seat of a guest.
+    bool offer_anew(sim::PlayerId empire);
+    // The secrets of the seats that somebody has, for the next start. Never into a log or a save.
+    [[nodiscard]] std::map<sim::PlayerId, SeatSecret> secrets() const;
     // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
     // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. False:
     // they are not gone, or it is no seat of a guest. Never while the turn's thread works: it reads who sits where.
@@ -242,6 +249,8 @@ public:
     bool reply(std::uint32_t number, std::pair<int, int> answer);
     // He goes; he can come back with his secret.
     void leave();
+    // Without it: the seat of an earlier run is none of this game.
+    void begin_anew();
 
     [[nodiscard]] bool here() const noexcept;
     [[nodiscard]] std::optional<sim::PlayerId> empire() const noexcept { return empire_; }

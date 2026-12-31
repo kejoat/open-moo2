@@ -48,6 +48,9 @@ struct Host {
         net.guests[far] = net.make_guest(far, own, std::move(thinks));
         REQUIRE(net.guests[far]->join());
         guest->door = std::make_shared<app::Door>(net.guests[far]->line(), far);
+        if (game->shown() == "hand-over") {  // a saved network game asks first (S204); now the others can come
+            app::show_net_game(game->session, game->stack, "network game");
+        }
     }
     // One moment of the program: its windows, then the lines.
     std::string frame() {
@@ -172,7 +175,7 @@ TEST_CASE(
         // out.
         const auto game = test::open(file, data_folder(), save::SidecarMode::modern, raw_tables(), folder);
         app::Session& host = game->session;
-        REQUIRE(game->shown() == "turn-battles");
+        REQUIRE(game->shown() == "hand-over");  // the turn waits behind the question (S204)
         Millis now = 0;
         const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
         const auto hosted = std::make_shared<app::HostedGame>(host, line, [&now] { return now; });

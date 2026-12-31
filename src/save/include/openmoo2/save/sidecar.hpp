@@ -132,6 +132,9 @@ struct Sidecar {
     // The numbers by which people at other computers know the records of the game (#1722, person_numbers.hpp); section
     // `nums`, as above. None in a game at one computer.
     std::vector<std::string> person_numbers{};
+    // A network game (#2766, app/saved_seats.hpp): who sits at another computer, and the news they have not read;
+    // section `seat`, as above. Never the secret of a seat.
+    std::vector<std::string> net_seats{};
     // The turn that waits in the middle, in a battle or at a question (#439, app/turn_record.hpp); section `TURN`, as
     // above. Not empty: the game itself is the one before the turn.
     std::vector<std::string> turn{};

@@ -1,6 +1,6 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-31: **pieces 1 to 3 of section 6 are built. Piece 4 has the data for the host's room (#2766).** No player meets it yet. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2026-12-31: **pieces 1 to 3 of section 6 are built. Of piece 4 (#2766) there are the room as data, its screen in two looks for the owner's choice, the people in the save and the secrets for the next start.** Nothing opens the room yet, so no player meets it. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
@@ -214,8 +214,18 @@ A line carries the messages in their order and none twice, but it can break behi
 | comes back while the old line still stands | the old line ends |
 | never comes back | the person at the deciding computer may play the seat (S186) or save and stop |
 
-**When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats. The secrets of the seats are not in it: both ends need them for the proof, so each program keeps its own in a file beside its settings. A save that is passed on gives nobody a seat; when it goes on at another computer, the seats get new codes. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a
-question by itself.
+**When the deciding computer stops or crashes,** its save has the game, the numbers of each person and the seats (`app/saved_seats.hpp`, section `seat` in [`remake-save.md`](remake-save.md)):
+
+- **Whose seats are at other computers,** also while somebody here plays for one of them. Opened again, the game has the same people on the same seats, and nobody at this computer is called for them. Opened without a network game, nothing of it is shown, not even its waiting turn, before a question is answered (S204, `app/src/alone_question.*`): GO ON ALONE makes all seats those of this computer, and the player sees the other empires; MAIN MENU leaves the save as it was. The same question comes when the game was closed for the others and goes on here. Classic has no such question: it plays every game as one at one computer.
+- **The news of the turn** that somebody elsewhere has got and not read. The game itself only says that they were told. They come again to whoever sits on that seat next, at either computer, once. News of another turn, or in the form of another version of the messages, do not count.
+- **A random number of the game.** Under it this computer finds the secrets of the seats. By the number alone nobody gets a seat.
+
+The secrets are not in it: both ends need them for the proof, so each program keeps its own in `network-seats.txt` beside its settings (`app/seat_store.hpp`), made so that only the person's own account can open it (`core/private_file.hpp`); on a disk that knows no such rights nothing is kept.
+A line that is damaged, all zeros or the same for two seats does not count, and that seat needs a new code. The 16 games used last stay, at each end; those of a game that is over go at once. A file of a newer program, or one that another program holds, is not written over. A save that is passed on gives nobody a seat: at another computer the seats are free.
+While a network game is open, the memory picture of a crash on Windows holds the stacks of the threads and nothing they point to. The guests' programs try again; the first answer says that the computer was started anew, and nobody's program answers a question by itself.
+
+**A game that is loaded while others are here** brings the people this computer knows for it: whoever is here and has another seat in it, or none, hears "no seat". Where it knows nobody, those who are here keep their seats.
+**Left as it is:** the secrets of a game do not go when its save is deleted, only when the game is over or 16 others were played since. The program itself deletes no save by order of the player, that happens in the system's file manager; to know that a game is in no other save it would have to read all saves in all folders the player has. What stays is a line of about a hundred bytes that opens nothing without the save.
 
 **The person at the deciding computer** is a person like the others, and must not hold them up either.
 
@@ -259,9 +269,9 @@ The waiting room is to say "Battles are calculated without the battle screen." B
 | the film of a ground battle | the question brings who hits whom, blow by blow; never the state of the luck | 3 |
 | the land behind it draws buildings of a colony that is not theirs | the kinds that window can draw, as yes or no, for this one colony | 3 |
 | the last person of a game sits elsewhere | built: for the rules a game of one, for everything else a person who has to sit down (section 2, "Who plays here") | 2 |
-| the deciding computer crashes while somebody sits at their turn | the news of the turn go into the save and come again | 4 |
-| the secrets for the next start | at both ends in a file of its own beside the settings, readable for the own account only; never in the save, the log, a crash report or a recording; deleted with the game. An entry that is damaged is not used: the seat then needs a new code. The rules stand on the page of the library (#2457) | 4 |
-| two values that live only in memory (row 8 of `network-steps.md`) | the switch for the first is on in every network game; the second goes into the save | 4 |
+| the deciding computer crashes while somebody sits at their turn | built: the news of the turn go into the save and come again (section 2) | 4 |
+| the secrets for the next start | at both ends in a file of its own beside the settings, readable for the own account only; never in the save, the log, a crash report or a recording; deleted with the game. An entry that is damaged is not used: the seat then needs a new code. The rules stand on the page of the library (#2457). Built (section 2) | 4 |
+| two values that live only in memory (row 8 of `network-steps.md`) | the switch for the first is on in every network game; the second needs no place: an accepted election ends the game in its own turn, whoever has won, so no later save can miss it (tested) | done |
 | pages, a sentence for each reason, the secret kept for the next start | section 1; the last 16 games in a file beside the settings | 4, 5 |
 | the code proves both ends before lists and secrets go out | tried out with step 4 (#2457): each line proves its seat, by the code the first time, by the secret later. `NetHost` puts the guest on that seat, not on the first free one; the 16 bytes it gives out today go. Only one line for each seat waits there, the newer takes the place of the older | 6 |
 | the library needs its moments | who has come is asked for in every frame, also in a turn and after the game was closed (`NetHost::pump` does); a guest's program looks after it, too, for a while after its line has ended | 2, 6 |

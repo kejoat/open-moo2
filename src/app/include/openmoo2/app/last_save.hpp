@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -58,6 +59,7 @@ private:
         std::shared_ptr<const sim::EmpireRecords> records{};
         std::optional<sim::InvaderPrices> invader_prices{};
         int council_winner = -1;
+        std::map<std::uint16_t, std::shared_ptr<const SeatNews>> far_news{};
         std::uint16_t viewer = 0;
         bool turn_of_save = false;  // a turn a save had brought in its middle was under way
         // Several humans at one computer: whose view the session held, with the logs of all.

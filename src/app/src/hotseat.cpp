@@ -14,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include "alone_question.hpp"
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
@@ -22,6 +23,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/saved_seats.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -499,6 +501,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     if (!session.save || empire >= session.save->players.size()) {
         return Unexpected<std::string>{std::format("player {} is not in the game", empire)};
     }
+    if (session.seats_elsewhere.contains(empire) && others_missing(session)) {
+        // Whoever comes here has forgotten the question (S204): never the map of somebody at another computer.
+        return Unexpected<std::string>{std::format("player {} plays at another computer", empire)};
+    }
     const MereLook look(session);
     if (session.net_game) {
         look_again_without_click(session);
@@ -531,12 +537,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     SeatView& drawer = seats.views[empire % seats.views.size()];
     show_view(session, drawer);
     // His first look at the reports of this turn: what they tell goes into his log, once.
-    const bool first_look = first_look_open(*next, empire);
+    const auto kept = session.far_news.find(empire);  // somebody at another computer had got them and not read them
+    const bool first_look =
+        first_look_open(*next, empire) || (kept != session.far_news.end() && kept->second->first_look);
     if (auto err = begin_seat(session, *next)) {
         leave_seat(session);  // nobody sits there who did not get his turn, as at another computer
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
     restore_waiting_windows(session);
+    tell_kept_news(session, empire);
     for (std::string& notice : seats.notices) {
         OPENMOO2_LOG_DEBUG("app", "a report box with a notice of the hot seat is queued");
         session.pending_reports.push_back(std::move(notice));
@@ -728,6 +737,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     }
     if (session.net_game) {
         session.net_game->begins_waiting();  // a game that was just loaded: who sits elsewhere is known again
+    }
+    if (others_missing(session)) {
+        // The network game was closed, or a loaded one goes on without it: nothing of the others is shown unasked.
+        leave_seat(session);
+        return alone_console(session, [&session, name] {
+            auto next = open_next_player(session, name);
+            return next ? ui::Transition::restart(std::move(*next)) : cannot_open(session, next.error());
+        });
     }
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
     const bool remake = session.program_is_remake();

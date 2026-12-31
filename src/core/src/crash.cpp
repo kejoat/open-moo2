@@ -305,6 +305,7 @@ State& state() {
     return instance;
 }
 
+std::atomic<int> g_stacks_only{0};             // how many StacksOnly live
 std::atomic<std::uint64_t> g_report_owner{0};  // OS thread id of the thread writing a report, 0 = none
 
 // Claims the report writer. Returns false if this thread already crashed while reporting (nested fault: give up).
@@ -525,8 +526,8 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
         } else {
             MINIDUMP_EXCEPTION_INFORMATION info{GetCurrentThreadId(), static_cast<EXCEPTION_POINTERS*>(exception),
                                                 FALSE};
-            const auto type = static_cast<MINIDUMP_TYPE>(MiniDumpWithIndirectlyReferencedMemory |
-                                                         MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
+            const auto memory = StacksOnly::now() ? MiniDumpNormal : MiniDumpWithIndirectlyReferencedMemory;
+            const auto type = static_cast<MINIDUMP_TYPE>(memory | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
             const BOOL ok = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, type,
                                               exception != nullptr ? &info : nullptr, nullptr, nullptr);
             const DWORD error = GetLastError();
@@ -904,6 +905,16 @@ void test_crash_here(std::string_view place) noexcept {
         static_cast<void>(fill_stack(0));
     }
     fail_uncaught(planned.place);  // this function is noexcept: nobody can catch it
+}
+
+StacksOnly::StacksOnly() noexcept {
+    ++g_stacks_only;
+}
+StacksOnly::~StacksOnly() {
+    --g_stacks_only;
+}
+bool StacksOnly::now() noexcept {
+    return g_stacks_only.load() > 0;
 }
 
 void let_report_end(std::chrono::milliseconds most) noexcept {

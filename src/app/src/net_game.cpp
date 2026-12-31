@@ -116,10 +116,13 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
     host_ = std::make_shared<NetHost>(table_, make_game_list(session_, std::move(mods), true), wait, clock_, secret_,
                                       patience_);
     host_->listen([connector = connector_] { return connector->accept(); });
+    const SeatStore::Seats stored = stored_seats();
     for (const sim::PlayerId empire : elsewhere) {
-        host_->give_away(empire);
+        const auto his = stored.find(empire);
+        host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
     }
     session_.guests = host_;
+    keep_seats();
     OPENMOO2_LOG_INFO("app", "the game is open for {} people at other computers", elsewhere.size());
     return place;
 }
@@ -130,10 +133,15 @@ void HostedGame::close() {
     }
     OPENMOO2_LOG_INFO("app", "the network game is closed");
     host_->close();
+    keep_seats();  // whoever has a seat finds it again when the game is opened the next time
     connector_->stop_listening();
+    // Nobody sits elsewhere from now on. But a save made after this still says whose seats they were: the game can be
+    // opened again.
+    const auto elsewhere = session_.seats_elsewhere;
     for (const auto& [empire, guest] : host_->guests()) {
         host_->take_back(empire);
     }
+    session_.seats_elsewhere = elsewhere;
     if (session_.guests == host_) {
         session_.guests.reset();
     }
@@ -143,12 +151,68 @@ void HostedGame::close() {
 void HostedGame::frame() {
     if (host_) {
         host_->pump(clock_());
+        keep_seats();
+    }
+}
+
+SeatStore::Seats HostedGame::stored_seats() const {
+    return store_ && !session_.net_game_id.empty() ? store_->seats_of(session_.net_game_id) : SeatStore::Seats{};
+}
+
+// Writes only when a seat has got another person or the game another number. The number is made here, once for a game,
+// and goes into its saves; by it alone nobody gets a seat.
+void HostedGame::keep_seats() {
+    if (!store_ || !session_.save || !session_.in_game) {
+        return;
+    }
+    if (session_.net_game_id.empty()) {
+        if (session_.turn) {
+            return;  // its thread may be saving the game
+        }
+        session_.net_game_id = game_id_from(secret_());
+    }
+    // Of a game that is over nothing stays.
+    std::pair now{session_.net_game_id, session_.game_end ? SeatStore::Seats{} : host_->secrets()};
+    if (now != kept_) {
+        (void)store_->keep_seats(now.first, now.second);  // when that fails the log says so, and the next change tries
+        kept_ = std::move(now);
     }
 }
 
 void HostedGame::game_changed() {
-    if (host_) {
-        (void)table_.stand();  // notices it, and puts the people elsewhere back into the session
+    if (!host_) {
+        return;
+    }
+    const std::set<std::uint16_t> of_save = session_.seats_elsewhere;  // of the game that was loaded, if one was
+    const int before = table_.games();
+    (void)table_.stand();  // notices it, and puts the people elsewhere back into the session
+    if (table_.games() == before) {
+        return;
+    }
+    // The people of that game have their seats in it, as far as this computer knows them. Where it knows nobody, those
+    // who are here keep the seats they have. Whoever sat elsewhere and is not here is called by nobody at this
+    // computer.
+    const SeatStore::Seats stored = stored_seats();
+    const SeatStore::Seats now = host_->secrets();
+    if (!stored.empty()) {
+        for (const auto& [empire, guest] : host_->guests()) {
+            const auto his = stored.find(empire), here = now.find(empire);
+            if (his == stored.end() || here == now.end() || his->second != here->second) {
+                OPENMOO2_LOG_INFO("app", "empire {} is played by somebody else in the game that was loaded", empire);
+                host_->take_back(empire);
+            }
+        }
+    }
+    const auto known = host_->guests();
+    for (const std::uint16_t whose : of_save) {
+        const auto empire = static_cast<sim::PlayerId>(whose);
+        if (known.contains(empire)) {
+            continue;
+        }
+        const auto his = stored.find(empire);
+        OPENMOO2_LOG_INFO("app", "empire {} sat at another computer in this game: {}", empire,
+                          his != stored.end() ? "they can come back" : "their seat is free");
+        host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
     }
 }
 
@@ -212,13 +276,13 @@ ui::OthersView HostedGame::others() const {
 JoinedGame::JoinedGame(Session& session, std::shared_ptr<net::Connector> connector, std::string place,
                        std::function<void()> meanwhile, NetClock clock, SeatSecret secret, std::vector<ListedPart> mods,
                        NetPatience patience)
-    : session_(session), connector_(std::move(connector)), clock_(std::move(clock)) {
+    : session_(session), connector_(std::move(connector)), clock_(std::move(clock)), place_(std::move(place)) {
     const bool may = session.program_is_remake() && !session.in_game;
     if (may) {
         session.forget_game();
         session.save.reset();
     }
-    guest_ = std::make_unique<NetGuest>([line = connector_, place = std::move(place)] { return line->connect(place); },
+    guest_ = std::make_unique<NetGuest>([line = connector_, place = place_] { return line->connect(place); },
                                         make_game_list(session, std::move(mods), false),
                                         [this, meanwhile = std::move(meanwhile)] {
                                             meanwhile();
@@ -260,6 +324,12 @@ std::optional<Answer> JoinedGame::ask(const Request& request) {
     return answer;
 }
 
+void JoinedGame::keep_seat_in(std::shared_ptr<SeatStore> store, bool known) {
+    store_ = std::move(store);
+    secret_of_before_ = known;
+    kept_ = known ? guest_->secret() : SeatSecret{};
+}
+
 JoinedGame::~JoinedGame() {
     session_.door.reset();  // it speaks through this line
 }
@@ -283,7 +353,11 @@ void JoinedGame::frame() {
     guest_->pump(now);
     if (guest_->here()) {
         gone_.reset();
-        asked_ = false;
+        asked_ = secret_of_before_ = false;
+        if (store_ && guest_->empire() && guest_->secret() != kept_) {
+            (void)store_->keep_seat_at(place_, guest_->secret());
+            kept_ = guest_->secret();
+        }
         if (!session_.door && guest_->empire()) {
             session_.door =
                 std::make_shared<Door>([this](const Request& request) { return ask(request); }, *guest_->empire());
@@ -292,6 +366,11 @@ void JoinedGame::frame() {
         return;
     }
     gone_ = gone_.value_or(now);
+    if (guest_->ended() == net::Ended::no_seat && std::exchange(secret_of_before_, false)) {
+        OPENMOO2_LOG_INFO("app", "the seat of an earlier run is none of the game that is open there now");
+        guest_->begin_anew();
+        again_at_ = now;
+    }
     // After a minute he is asked first: a try that nobody answers lasts longer than the pause between two of them.
     if (!guest_->joining() && !guest_->final() && !guest_->closed() && !asked_ && now - *gone_ < kTriesFor &&
         now >= again_at_) {

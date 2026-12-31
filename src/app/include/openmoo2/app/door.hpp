@@ -238,6 +238,9 @@ public:
     // Whether a person plays this empire in the game that is open, or has played it until it fell. After a load the
     // computer can play the empire of a guest: he has no seat then, until a game with him is open again.
     [[nodiscard]] bool has_person(int empire) const;
+    // The seat is none for another computer any more, and no save says so. take_back() alone keeps it: somebody here
+    // plays for a person who may come back.
+    void no_seat(sim::PlayerId empire) { session_.seats_elsewhere.erase(empire); }
 
     // The public part of the list of players, in seat order. Empty outside a running game of the Remake.
     struct Person {
@@ -309,7 +312,6 @@ private:
         save::SaveFile copy{};  // as he has it now
         bool seen = false;      // he has sat here since this computer was started
         ToldHim told{};
-        std::optional<SeatNews> news{};
         std::map<std::uint32_t, UndoHistory::Point> points{};  // the game after his requests, as far as he can go back
     };
     [[nodiscard]] Answer sit(Chair& chair, sim::PlayerId empire);
