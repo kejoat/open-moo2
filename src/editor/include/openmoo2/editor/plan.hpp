@@ -84,8 +84,8 @@ struct Plan {
     friend bool operator==(const Plan&, const Plan&) = default;
 };
 
-// A document with this plan and nothing else, without a step to undo. `id` = "own.something", which nobody sees and
-// which never changes. The error: why the plan makes no campaign.
+// A document with this plan and nothing else, without a step to undo; its map is called "map". `id` = "own.something",
+// which nobody sees and which never changes. The error: why the plan makes no campaign.
 [[nodiscard]] Expected<Document, Words> new_document(const Plan& plan, std::string_view id = "own.campaign");
 
 // The plan of the map with this id, "" = of the only one. The error says, for its author, why the guide cannot show it:

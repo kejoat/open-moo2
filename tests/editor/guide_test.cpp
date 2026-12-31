@@ -511,3 +511,73 @@ TEST_CASE("guide: arrows walk over the stars, and every star can be reached", "[
     CHECK(star_beside(galaxy, 0, 0, 1) == 5);
     CHECK(star_beside(galaxy, 0, -1, 0) == 0);
 }
+
+TEST_CASE("guide: a plan of any map makes a document of its own (#2820)", "[editor][guide]") {
+    // As the program looks at the galaxy of a map: a campaign with this one map, that the game can begin.
+    int refused = 0;
+    const Work::Look look = [&](const Plan& plan, const std::string&) -> Expected<GalaxyFacts, Words> {
+        Plan whole = plan;  // its map keeps its own id, "map_2" for example
+        whole.title = whole.begin = whole.end = "-";
+        whole.tasks = {{.id = "goal", .card = Card::survive, .count = 1}};
+        const auto document = new_document(whole);
+        if (!document || !campaign::open_package(document->files())) {
+            ++refused;
+            return Unexpected<Words>{document ? Words{"not playable", "nicht spielbar"} : document.error()};
+        }
+        return test::made_up_galaxy(plan);
+    };
+    for (std::size_t story = 0; story < kStories; ++story) {
+        INFO("story " << story);
+        auto begun = Work::begin("en", {}, 100, look);
+        REQUIRE(begun.has_value());
+        Work& work = **begun;
+        REQUIRE(work.tell_story("s", static_cast<Story>(story)).fault.empty());
+        REQUIRE(work.add_station("m", StationKind::map, work.plan().map).fault.empty());
+        std::size_t maps = 0;
+        for (const ChartStation& s : std::vector(work.chart().stations)) {
+            if (s.kind != StationKind::map) {
+                continue;
+            }
+            ++maps;
+            INFO("map " << s.id);
+            REQUIRE(work.show_map(s.id));
+            CHECK_FALSE(work.galaxy().stars.empty());
+            const Words fault = work.another_galaxy("g", work.plan().seed + 1);
+            INFO(fault.en);
+            CHECK(fault.empty());
+        }
+        CHECK(maps >= 2);
+        CHECK(refused == 0);
+    }
+}
+
+TEST_CASE("guide: more systems than any galaxy has are told, however large the number (#2821)", "[editor][guide]") {
+    const auto work = new_work();
+    const auto file = [&](std::int64_t count) {
+        campaign::PackageFiles files = work->document().files();
+        auto document = Document::open(files);
+        REQUIRE(document.has_value());
+        const Path goal{std::string{"campaign.json"}, std::string{"nodes"}, std::size_t{0},
+                        std::string{"goals"},         std::size_t{0},       std::string{"when"},
+                        std::string{"count"}};
+        REQUIRE(document->change("c", {set_value(goal, number_value(count))}).has_value());
+        return *document;
+    };
+    for (const std::int64_t count : {60, 72, 73, 99, 100, 9999}) {
+        INFO(count);
+        const Document document = file(count);
+        const auto plan = read_plan(document);
+        REQUIRE(plan.has_value());
+        REQUIRE(plan->tasks.front().card == Card::hold);
+        CHECK(plan->tasks.front().count == count);
+        const std::vector<Advice> all = all_advice(*plan, work->galaxy());
+        REQUIRE(all.size() == 1);
+        CHECK(all.front().about == Advice::About::goal);
+        CHECK(all.front().field == FieldKind::count);
+        // The guide's own steps stay within what a galaxy can have.
+        CHECK(stepped(plan->tasks.front(), FieldKind::count, 1, false, *plan).count <= kMostSystems);
+        const auto same = plan_changes(document, *plan);
+        REQUIRE(same.has_value());
+        CHECK(same->empty());
+    }
+}
