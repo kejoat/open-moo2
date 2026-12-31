@@ -204,6 +204,18 @@ TEST_CASE("show me: the pages of a map", "[editor][showme]") {
     INFO(all_of(*race));
     CHECK(who.where == Where::who);
     CHECK(who.station == "map");
+    CHECK(who.number == 1);
+    // The second opponent is the one with the fixed people, not the first.
+    Plan two = base->plan();
+    two.rivals.push_back({.id = "rival_2", .race = 3});
+    const auto more = new_work();
+    REQUIRE(more->change("two", two).empty());
+    const auto second =
+        by_hand(*more, {set_value(node_at(*more, "map", {std::string{"empires"}, std::size_t{2}, std::string{"race"}}),
+                                  number_value(more->plan().race))});
+    REQUIRE(stops(*second));
+    CHECK(second->target_of(second->points().front()).where == Where::who);
+    CHECK(second->target_of(second->points().front()).number == 2);
 
     const auto no_goal = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}}), json("[]"))});
     const Target goals = target(*no_goal, "Nobody can win this map");
@@ -366,6 +378,77 @@ TEST_CASE("check list: missing translations and other mistakes hide nothing", "[
         *new_work(), {set_value(main_at({std::string{"nodes"}, std::size_t{0}, std::string{"links"}}), json("[]"))});
     INFO(all_of(*none));
     CHECK(std::ranges::count(none->points(), Advice::Kind::stop, &Point::kind) == 1);
+}
+
+TEST_CASE("check list review: every text without a translation is found, however many there are",
+          "[editor][showme][review]") {
+    const auto base = new_work();
+    std::string last = "map";
+    for (int n = 0; n < 40; ++n) {
+        last = added(*base, StationKind::scene, last);
+    }
+    REQUIRE(base->begin_language("l", "de").fault.empty());
+    const std::size_t count = named_texts(base->document()).size();
+    REQUIRE(count > campaign::kMaxProblems);
+    std::size_t untold = 1;
+    CHECK(std::ranges::count_if(base->document().check(&untold), [](const Finding& f) {
+              return f.problem.fault == campaign::Fault::translation_missing;
+          }) == static_cast<std::ptrdiff_t>(count));
+    CHECK(untold == 0);
+}
+
+TEST_CASE("check list review: a text the table does not have is named with its file and line",
+          "[editor][showme][review]") {
+    const auto base = new_work();
+    const auto of_map = [&](std::vector<Step> more) { return node_at(*base, "map", std::move(more)); };
+    REQUIRE(base->begin_language("l", "de").fault.empty());
+    const auto text = [](const char* file, const char* key, std::string_view words) {
+        return set_value({std::string{file}, std::string{key}}, text_value(words));
+    };
+    // The second text of a guide's page, only in German: the English file has no line for it.
+    const auto work = by_hand(
+        *base,
+        {set_value(
+             of_map({std::string{"guide"}}),
+             json(R"({ "steps": [{ "id": "one", "pages": [{ "text": "lead" }], "way": [{ "on": "galaxy-map" }] }] })")),
+         text("text/en.json", "lead", "Look."), text("text/de.json", "lead", "Schau."),
+         text("text/de.json", "lead.light", kNobody)});
+    const Target there = target(*work, "empire:nobody");
+    CHECK(there.where == Where::file);
+    CHECK(there.file == "text/de.json");
+    CHECK(there.line > 0);
+    // With an English one it stands in the table, and that very text is meant.
+    const auto both = by_hand(*work, {text("text/en.json", "lead.light", "Look at the light.")});
+    CHECK(target(*both, "empire:nobody").where == Where::texts);
+    CHECK(target(*both, "empire:nobody").text_key == "lead.light");
+}
+
+TEST_CASE("check list review: a map with far too many goals is opened without a plan for each of them",
+          "[editor][showme][review]") {
+    const auto base = new_work();
+    JsonValue goals = json("[]");
+    constexpr int kMany = 1000;
+    for (int n = 0; n < kMany; ++n) {
+        goals.items.push_back(json(std::format(
+            R"({{ "id": "g{}", "need": "optional", "when": {{ "is": "owns_systems", "who": "player", "count": 60 }} }})",
+            n)));
+    }
+    const auto work = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"goals"}}), std::move(goals))});
+    REQUIRE_FALSE(work->points().empty());
+    CHECK(std::ranges::none_of(work->points(), [](const Point& p) { return p.plan.has_value(); }));
+    CHECK(work->points().size() <= 2 * campaign::kMaxProblems + 10);
+}
+
+TEST_CASE("check list review: a name the game takes with a hint does not stop the campaign",
+          "[editor][showme][review]") {
+    const auto work = new_work();
+    Plan plan = work->plan();
+    plan.tasks.push_back(*new_task(Card::settle, plan, work->galaxy(), false));
+    plan.tasks.back().name = "A & B";
+    REQUIRE(work->change("s", plan).empty());
+    INFO(all_of(*work));
+    CHECK_FALSE(stops(*work));
+    CHECK(campaign::open_package(work->document().files()).has_value());
 }
 
 TEST_CASE("check list: more than fifty mistakes say how many are left", "[editor][showme]") {

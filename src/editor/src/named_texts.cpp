@@ -4,7 +4,7 @@
 
 #include <algorithm>
 #include <array>
-#include <set>
+#include <map>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -51,20 +51,32 @@ public:
 
 private:
     void add(const std::string& key, const Path& at) {
-        // "ask" for the ruler lets the player type it.
         const auto* member = std::get_if<std::string>(&at.back());
-        if (key.empty() || (member != nullptr && *member == "ruler" && key == "ask") || !seen_.insert(key).second) {
+        const auto* of = at.size() > 1 ? std::get_if<std::string>(&at[1]) : nullptr;
+        // "ask" for the player's ruler lets the player type it.
+        constexpr std::size_t kOfPlayer = 3;
+        if (key.empty() || (key == "ask" && at.size() == kOfPlayer && of != nullptr && *of == "player" &&
+                            member != nullptr && *member == "ruler")) {
             return;
         }
-        const auto* list = at.size() > 2 ? std::get_if<std::string>(&at[1]) : nullptr;
+        // campaign.json, nodes, its number, places, the number of the place, name
+        constexpr std::size_t kList = 3, kOfPlace = 6;
+        const auto* places = at.size() == kOfPlace ? std::get_if<std::string>(&at[kList]) : nullptr;
+        const bool star = places != nullptr && *places == "places" && member != nullptr && *member == "name";
+        if (const auto [known, fresh] = seen_.emplace(key, out.size()); !fresh) {
+            out[known->second].star = out[known->second].star || star;
+            return;
+        }
+        const auto* list = at.size() > 2 ? of : nullptr;
         const auto* node = list != nullptr && *list == kStations ? std::get_if<std::size_t>(&at[2]) : nullptr;
         out.push_back(
             {.key = key,
              .named = at,
-             .station = node != nullptr && *node < stations_.size() ? text_in(stations_[*node], "id") : std::string{}});
+             .station = node != nullptr && *node < stations_.size() ? text_in(stations_[*node], "id") : std::string{},
+             .star = star});
     }
     const std::vector<JsonValue>& stations_;
-    std::set<std::string, std::less<>> seen_{};
+    std::map<std::string, std::size_t, std::less<>> seen_{};  // the number of each in `out`
 };
 
 }  // namespace
