@@ -107,17 +107,17 @@ The table gives the reason each button is dark. A dash means it is available (`B
 | Offered, nobody on it | `free` | free | free | free | – | free |
 | First seat sent, confirmation on the way | `joining` | joining | joining | joining | joining | joining |
 | Guest on the line with a confirmed seat | `here` | – | – | here | here | here |
-| Guest gone, seat still theirs | `gone` | – | gone | – | gone | – |
+| Guest gone, seat still theirs | `gone` | – | – | – | gone | – |
 | Somebody here plays for the absent guest | `stand_in` | – | stand_in | stand_in | stand_in | stand_in |
 | Guest back while somebody still plays for them | `back` | – | stand_in | stand_in | stand_in | stand_in |
 | Turn being calculated | Same rows, lines kept up to date | turn_running | turn_running | turn_running | turn_running | turn_running |
 | Closed, game over or no living person | No rows | no_game | | | | |
 
-- BEGIN waits for all free seats, then for any first confirmations still missing. A broken line before confirmation leaves a free seat. Afterwards the host records the reason and the moment it noticed the loss on its own clock, also while somebody plays for the guest. Both clear on return.
-- PLAY FOR needs the question of S186. A returning guest gets `here` as soon as the host hands the seat back under section 2. These values describe choices only. What REMOVE will do in a running game is still open.
+- BEGIN waits for all free living seats, then for any first confirmations still missing. A broken line before confirmation leaves a free seat. Returning with its secret confirms it at once. Afterwards the host records the reason and the moment it noticed the loss on its own clock, also while somebody plays for the guest. Both clear on return.
+- PLAY FOR needs the question of S186. A returning guest gets `here` as soon as the host hands the seat back under section 2. These values describe choices only. REMOVE in a running game asks each time what becomes of the empire (S206), also for a guest who is gone.
 - Before the turn's thread starts, the host keeps the public list and count from `HostTable::roster()`. During calculation the room uses that copy and the current lines. It reads no game or table.
 - A difference in the game data gives a warning on the connected guest's row. Every code place stays empty until piece 6, which also brings warnings about wrong codes.
-- The last four lines that ended without a seat appear newest first. Each has the reason and the kinds of differences that prevented play, each kind once. No hello, version string, mod name or other words from the line enter the room. No new message goes over the line.
+- The last four lines that ended without a seat appear newest first. Each has the reason and what prevented play, the first difference of each kind. Room and console show them as the sentences of `difference_text()` and nothing else from the line. No new message goes over the line.
 
 `tests/app/net_program_test.cpp` uses the programs, their own clock and a made-up line for these states, including a return before a click, a return while somebody plays for the guest, and a return while the save is out of reach during a turn.
 
@@ -188,12 +188,14 @@ A line carries the messages in their order and none twice, but it can break behi
 
 | Message | Before it | After it | The line breaks before it is there | It is there, but the sender does not hear of that |
 |---|---|---|---|---|
-| **seat**, to the guest: the empire, the secret, the turns somebody played for them, and the whole of "turn" | the open screen stays, nothing is asked | the seat is theirs; they sit down when "turn" says so | a new one: the seat is free as before. Whoever had it: nothing has changed | the guest comes back with the secret and gets the seat. Only if somebody new has come first is it gone: until the first word is confirmed nobody can tell the two cases apart |
+| **hello** and the lists | eight lines can wait for a seat | if all eight have said hello, the next refusal goes into the room's last sixteen | no seat changes hands | the refusal stays in the room |
+| **seat**, to the guest with the secret, turns played for them and "turn" | a newcomer gets the first free living empire. A returning owner may also see a fallen empire | the seat is theirs when receipt is confirmed | a new seat stays free. A return with the right secret already proves receipt, even if this line breaks too | the secret gets the seat back unless another guest took it before the first proof arrived |
 | **turn**, to the guest: where the game stands, and the last question for which their answer counted | what they see is the state before; an order that does not fit any more is refused | the map opens, closes, or the console says who plays | "seat" over the next line says the same, as it is then | nothing: it is said again only when it changes |
-| **a report**, to the guest, one after the other | "turn" says that the turn still runs, so no map opens | they read it; nobody waits for that | it comes over the next line, behind "seat" and before the end of the turn | it comes again, and the guest knows it by its number |
-| **a question**, to the guest, behind the reports | the turn waits, at most its time | they may answer, also without a line | it comes over the next line with the same number, as long as the turn waits | the same; the open window stays |
+| **a report**, to each participant | the host keeps a line for each guest, including a mixed battle without a local window | the guest uses their own words, the planet from this copy and only this battle's attack notice. Nobody waits | it follows "seat" on the next line. After a load or if the row filled up, the host's line covers a missing window | a repeat has the same number. The guest skips it |
+| **a question**, to the guest, behind the reports | the turn waits, at most its time. A save keeps earlier battle choices even if the seats later change | they may answer, also without a line | it comes over the next line with the same number, as long as the turn waits | the same, with the window still open |
 | **reply**, to the host | the turn waits | it counts, once | it goes again when the question comes again. If the turn does not wait for it any more, and "turn" does not name it as one that counted, the guest reads once that the game went on without the answer | the question does not come again, "turn" names it, and nothing is said |
-| **sit** and its answer | no map. While a turn runs, or its reports are still on their way, the answer is "not now" at once, and they ask again when "turn" says so. The same when the turn they name is over: the request can be so long on its way that they have not read the windows of the next one | the map, the news of the turn | the request goes again with the same number | the answer comes again. After a load or a new start it does not fit, and they sit down as for the first time |
+| **sit** and its answer | "not now" while a turn runs, reports are on the way or the request names an old turn. The guest tries again when "turn" says so | the map, news and own log. After a stand-in the guest imports the history but keeps their own wording for each report just opened, matched by game, seat and window | the request goes again with the same number | the answer comes again. A new game or load starts with its own saved log |
+| **keep** or the log in **done** | the host still has the guest's battle lines | only a matching line in the upload replaces a pending report | the host's copy stays in the log | repeating the request leaves one line |
 | **an order** and its answer | it is not carried out | carried out once | it goes again for two seconds, then the map closes when the line is back: they sit down anew and read that it may not count | the same number again brings the same answer |
 | **done** and its answer | it is their turn | it is not; the turn can run at once, and its reports come | the console stands there, "seat" says that they still play, and the map opens again | the same number again brings the same answer, also while the turn runs; "seat" says where the game stands |
 
@@ -222,7 +224,7 @@ question by itself.
 | windows there that only tell something | they come after the turn, as for a guest: the same row, the same windows made from a copy. A window then has one way to open, wherever the person sits | 3 |
 | a question of a battle there | the same 2 and 5 minutes as for a guest; then "nothing", and the window closes | 4 |
 | a menu or box that is open over it | the time goes on behind it, because the lines and the clock are looked after in every frame | 4 |
-| a battle on the screen there | there is none: in a network game all battles are calculated | 4 |
+| a battle on the screen there | a new network game calculates all battles. In a loaded game only local battles can use the battle screen | 4 |
 | their own orders between two turns | no limit before the time of the group (step 7), as for everybody | |
 
 Built already: "turn" names whoever the turn waits for, also when it is the person at the deciding computer. So the console of the others can say "Anna reads about a battle".
@@ -230,11 +232,12 @@ Built already: "turn" names whoever the turn waits for, also when it is the pers
 **Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. The last person of a game gets it when the turn begins to run that somebody plays for them (section 2, "Who plays here"). "turn" names the empires that are
 played for others, so everybody sees it, and the one who comes back hears the turns.
 
-**Battles are calculated** as with "Tactical Combat" off in the rules, by the short calculation of the original, not by AUTO on the battle screen. Both can end differently. A new network game has that rule off for everybody. A saved game in which it is on keeps its rule, but every battle with a person at another computer is
-calculated the short way. The waiting room says so in one line: "Battles are calculated without the battle screen." The battle screen follows with step 9.
+**Battles are calculated** by the short calculation of the original. AUTO on the battle screen can end differently. A new network game has "Tactical Combat" off for everybody. A saved game keeps its rule. Before setting up each battle the turn checks both sides. If either sits at another computer, even with a broken line, the turn takes the short calculation and sends the ordinary report.
+The waiting room is to say "Battles are calculated without the battle screen." Battles by hand over the line follow with step 9.
 
-**What a person has not read yet when the game is saved** is not in the save as a window: each needs a copy of its moment, about 200 KB. The lines of the battle go into the log of that person at the deciding computer when the window is sent, and the log is in the save. So after a crash, or "save and stop" while somebody is gone,
-they read in their log what happened, without the picture. Piece 4.
+**A save during the turn** remembers which battles used the short calculation even with tactical combat on. Up to the saved question the record decides, then the current seats do. An older record follows its original tactical path. The previous version warns and starts the calculation again if it finds the new line and everyone had finished their orders (see [battle saves](battle-save.md)).
+
+**An unread battle** stays in the guest's log. Each window would need a copy of its moment, about 200 KB, so a save leaves the windows out. A local report writes both sides' lines. Without a local window the host writes them itself. A guest's copy is kept even with the host's own log off. At 64 windows or 32 MiB the oldest windows can go. The guest takes the host's wording for a missing report. Two identical battles have different window numbers.
 
 ## 3. Open points of the other pages
 

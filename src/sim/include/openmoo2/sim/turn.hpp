@@ -440,7 +440,7 @@ struct TurnHooks {
     std::function<int(TurnState&, EconomyState& tables, int attacker, int defender, int message)> battle_speech{};
     // Step 25, after such a battle: the ships the human `defender` had there were no warships and are lost.
     std::function<void(TurnState&, EconomyState& tables, int defender)> noncombat_lost{};
-    // Step 25, after an auto-resolve battle with a human side (Tactical Combat off): the box with the counts of both
+    // Step 25, after an auto-resolve battle with a human side: the box with the counts of both
     // sides. Called after the battle's effects (the tables are the result's), no effect on the simulation.
     std::function<void(TurnState&, EconomyState& tables, const CombatSummary&)> battle_summary{};
     // Step 25, a moment at which the original plays a film for a human (#260), called when the change it shows is made.
@@ -457,6 +457,8 @@ struct TurnHooks {
     // forecast.
     std::function<void(const TurnState&, const BattleFight&)> battle_begins{};
     std::function<void(const TurnState&, const BattleFight&, int rounds)> battle_fought{};
+    // Use the short calculation for this fight, before any tactical set-up. The game's rule stays as it is.
+    std::function<bool(const BattleFight&)> force_strategic{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.

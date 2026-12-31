@@ -584,7 +584,8 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         env_.attacked(attacker, defender, colony, star);
     }
     int res = 0;
-    if (tactical_off_ != 0 || (!human(attacker) && !human(defender))) {
+    if (tactical_off_ != 0 || (!human(attacker) && !human(defender)) ||
+        (env_.force_strategic && env_.force_strategic(f))) {
         res = s16v(env_.strategic(f));
         env_.fought(f);
         if (human(attacker) || human(defender)) {

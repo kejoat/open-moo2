@@ -259,6 +259,7 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
         });
         OPENMOO2_LOG_WARN("app", "{} connections wait already: one goes", at_the_door);
         if (oldest == lines_.end()) {
+            remember_refusal({.why = Ended::full});
             line->channel->end(Ended::full);
             return;
         }
@@ -293,9 +294,16 @@ void NetHost::look_anew() {
     }
 }
 
+void NetHost::remember_refusal(Refused refusal) {
+    constexpr std::size_t kMostKept = 16;
+    refused_.push_back(std::move(refusal));
+    if (refused_.size() > kMostKept) {
+        refused_.erase(refused_.begin());
+    }
+}
+
 // Lines that have ended go; what is known of their end stays with the seat or the list of those who got none.
 void NetHost::forget_ended() {
-    constexpr std::size_t kMostKept = 16;
     for (const auto& line : lines_) {  // all of them stay in place meanwhile: line_of() looks through them
         const Ended why = line->channel->ended();
         if (why == Ended::no) {
@@ -314,10 +322,7 @@ void NetHost::forget_ended() {
                 }
             }
         } else {
-            refused_.push_back({.why = why, .hello = line->hello, .differences = std::move(line->differences)});
-            if (refused_.size() > kMostKept) {
-                refused_.erase(refused_.begin());
-            }
+            remember_refusal({.why = why, .hello = line->hello, .differences = std::move(line->differences)});
         }
     }
     std::erase_if(lines_, [](const std::unique_ptr<Line>& line) { return line->channel->ended() != Ended::no; });
@@ -420,7 +425,8 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     const auto it = std::ranges::find_if(seats_, [&](const auto& entry) {
         const auto& [empire, seat] = entry;
         return seat.person &&
-               (is_new ? !seat.taken && line_of(empire) == nullptr
+               (is_new ? !seat.taken && line_of(empire) == nullptr &&
+                             std::ranges::find(word_.fallen, empire) == word_.fallen.end()
                        : !same_secret(seat.secret, SeatSecret{}) && same_secret(seat.secret, word.secret));
     });
     if (it == seats_.end()) {
@@ -433,6 +439,8 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     }
     if (is_new) {
         seat.secret = secret_();
+    } else {
+        seat.taken = true;  // Coming back with the secret proves the first seat arrived.
     }
     seat.ended = Ended::no;
     seat.gone_since.reset();
@@ -694,6 +702,7 @@ void NetHost::look_after() noexcept {
 }
 
 bool NetHost::takes(const BattleQuestion& q) {
+    report_numbers_.clear();
     const HostTable::Goes goes = table_.goes_to(q);
     fault_.clear();
     waits_here_ = goes.here ? goes.person : std::nullopt;
@@ -714,6 +723,7 @@ bool NetHost::takes(const BattleQuestion& q) {
             }
         }
         if (!goes.here) {
+            table_.keep_report(q);  // numbered, but nothing has gone out over the line yet
             told_ = *then;
         }
         return !goes.here;
@@ -760,6 +770,16 @@ void NetHost::do_not_wait() {
     }
 }
 
+std::uint64_t NetHost::take_report_number(sim::PlayerId empire) {
+    const auto it = report_numbers_.find(empire);
+    if (it == report_numbers_.end()) {
+        return 0;
+    }
+    const auto number = it->second;
+    report_numbers_.erase(it);
+    return number;
+}
+
 // A window that only tells something: it is sent and nobody waits for it.
 void NetHost::show(sim::PlayerId empire, TurnQuestion question) {
     if (!seats_.contains(empire)) {
@@ -767,6 +787,9 @@ void NetHost::show(sim::PlayerId empire, TurnQuestion question) {
     }
     std::deque<NetQuestion>& row = windows_[empire];
     row.push_back({.number = ++questions_, .asked = std::move(question)});
+    if (row.back().asked.question->kind == BattleQuestion::Kind::report && !row.back().asked.question->told) {
+        report_numbers_[empire] = row.back().report_number(number_of_game());
+    }
     ++in_turn_[empire].unread;
     std::size_t bytes = 0;
     for (const NetQuestion& window : row) {

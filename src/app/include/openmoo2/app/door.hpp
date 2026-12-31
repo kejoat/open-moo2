@@ -271,6 +271,8 @@ public:
         std::optional<sim::PlayerId> person{};  // who of it sits here
     };
     [[nodiscard]] Goes goes_to(const BattleQuestion& q) const;
+    // Keep a battle report for the save when no window here will write it.
+    void keep_report(const BattleQuestion& q);
     // The question as he gets it: his numbers, his copy of this moment. Nothing = it cannot be made; nobody is asked.
     [[nodiscard]] std::optional<TurnQuestion> question_for(sim::PlayerId empire, const BattleQuestion& q);
     // What his answer means in the game: "nothing" when his window does not offer it.
@@ -358,6 +360,8 @@ public:
     virtual void look_after() noexcept = 0;
     // Sends a question to whoever it is for. False: its window opens here (as well).
     [[nodiscard]] virtual bool takes(const BattleQuestion& q) = 0;
+    // The guest's copy of this report has the same number as its line in the host's log.
+    [[nodiscard]] virtual std::uint64_t take_report_number(sim::PlayerId) { return 0; }
     // Why the question taken last cannot be put as it should: a file of the data is missing. "" = it was put.
     [[nodiscard]] virtual const std::string& fault() const = 0;
     // The turn waits for a person at this computer; the others are told for whom. Until it goes on.

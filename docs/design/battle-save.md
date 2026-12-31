@@ -104,6 +104,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `council-winner N` | the empire whose election was accepted, -1 = none |
 | `invader-prices ...` | the invaders' tables, when the program has them |
 | `jobs ...` | the remembered job values the turn began with (#1028), only without `fix.economy.job_memory` and when they are not those of a load; an older program does not know the line and begins the turn anew |
+| `calculated N` | count from 1 only the fights that would enter tactical setup. Each line marks one that went straight to the short calculation. Up to the saved question all other fights follow the original path, including any recorded tactical fallback. Current seats decide only after that question |
 | `answer Q A B` | question of kind Q (`BattleQuestion::Kind`) and its answer |
 | `drop` | the player let the next bomb fall in a bombing that is still open |
 | `battle` | a battle; its moves follow |
@@ -116,6 +117,8 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
 | `check <sha256>` | the checksum of what waits: the open battle, the end of a battle that is over (#1118), or the question. None at the council. A battle's counts the lists of all sides, and hangars that are not full (#1636); that of an older save, without them, is taken as well |
+
+With no such exception the program writes no `calculated` line. The previous version cannot read a turn with this line. It warns the player and goes back to the state before the calculation. If all seats had finished their orders the turn runs again after the notice. Otherwise the player ends the turn again. Completed turns in a recording already have a way to keep the result (`taken`). A forced calculation uses it. Older recordings play as written, without consulting the seats.
 
 **A turn saved before a question was added** (#870, the leader's speech, kind 10) goes on without it, as it was played: the next answer of
 the record is another one, or the record says `told`, which the older program wrote at the popup after it. The scene of the technologies captured

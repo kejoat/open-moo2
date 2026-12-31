@@ -51,6 +51,7 @@ struct TurnEvent {
     // Names in the text that somebody gave (UTF-8: a ship, an officer, a star) and that a thing of the game has, too: a
     // mod's own name for the thing must not get into them, also when the ship is long gone (#2503).
     std::vector<std::string> typed{};
+    std::uint64_t report = 0;  // game and window number between computers, never saved
     friend bool operator==(const TurnEvent&, const TurnEvent&) = default;
 };
 
@@ -93,10 +94,10 @@ public:
     [[nodiscard]] std::size_t limit() const noexcept { return limit_; }
     [[nodiscard]] std::span<const TurnEvent> events() const noexcept { return events_; }  // oldest first
 
-    // The lines of the save, oldest first; and the log read from them (bad lines are skipped, `skipped` counts them).
-    [[nodiscard]] std::vector<std::string> to_lines() const;
+    // Oldest first. Only the copies between computers carry report numbers.
+    [[nodiscard]] std::vector<std::string> to_lines(bool network = false) const;
     [[nodiscard]] static MessageLog from_lines(std::span<const std::string> lines, std::size_t limit,
-                                               std::size_t* skipped = nullptr);
+                                               std::size_t* skipped = nullptr, bool network = false);
 
     // What the window shows: the newest first, only the kinds in `mask` (bit k = EventKind k).
     [[nodiscard]] std::vector<TurnEvent> newest_first(std::uint8_t mask = kAllEventKinds) const;

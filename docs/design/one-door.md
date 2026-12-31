@@ -43,6 +43,8 @@ In a turn the side that decides asks: kind and numbers of the question, and what
 exploring ships then come from its save, because the game may be an older one, in which his numbers mean something else.
 The same happens when the deciding computer loads or begins another game in the running program: the `HostTable` notices that the session has forgotten who sits elsewhere, keeps the people and empties their chairs (#2380).
 
+On an ordinary return the guest keeps their log and adds any pending battle lines whose windows never came. After a stand-in the guest takes the host's history but keeps their own wording for reports already opened in this game. The two programs match each occurrence by seat, game and window number. The host keeps a pending line until the guest returns it in their log. After a load only the saved line remains (see [network step 5](network-step-5.md)).
+
 **Whoever comes back in the middle of his turn** does not begin it again: his program orders the waiting items and sends out the exploring ships once a turn (`keep` says that it has done so), and the reports come again only until he has read them all.
 
 ## What is checked at the side that decides

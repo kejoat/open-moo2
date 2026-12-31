@@ -325,6 +325,13 @@ private:
         crash::test_crash_here("turn");
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
+        if (guests_) {
+            hooks.battle_begins = [this](const sim::TurnState&, const sim::BattleFight&) {
+                attacked_seen_ = false;
+                report_played_.reset();
+                report_again_ = false;
+            };
+        }
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
         hooks.tactical_report = [this](sim::EconomyState& st, const sim::CombatState& combat, int star, int result,
                                        int unseen) {
@@ -334,7 +341,7 @@ private:
         };
         hooks.fallback_report = [this](sim::EconomyState& st, const sim::CombatSummary& summary) {
             if (report_due()) {
-                log_fallback_battle(session_, st, summary, report_again_);
+                log_computed_battle(session_, st, summary, report_again_);
             }
         };
         hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
@@ -1089,7 +1096,8 @@ private:
         }
         return true;
     }
-    // Battles with somebody at another computer are calculated (the battle screen follows with step 9).
+    // A battle of somebody at another computer never comes to a screen here: it is calculated from the start
+    // (TurnHooks::force_strategic). Only one that was open in a save made at one computer still gets this far.
     [[nodiscard]] bool fought_elsewhere(const sim::TacticalSetup& setup) const {
         const auto elsewhere = [this](int side) {
             return side >= 0 && session_.far_people.contains(static_cast<std::uint16_t>(side));

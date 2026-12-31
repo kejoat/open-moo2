@@ -76,6 +76,7 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
 - **Hot seat**: the line goes only to the humans who took part, each with the words for his side, into the log in his own
   drawer (or the session's, when he sits at the computer). An attack is told to the attacked human only.
 - The questions themselves (attack or not, bomb or invade) leave no line.
+- In a network game the host keeps a line for each guest in a calculated battle, even if its own log is off. The guest's translated line replaces it when their log comes back. Only the [lines between computers](network-messages.md) carry the game and window number.
 
 ## Places (what the player may know)
 

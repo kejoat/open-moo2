@@ -69,6 +69,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
 - **Too many lines of his own:** the oldest messages of his log go until the rest fits.
+- Between computers a battle line can have `report N` immediately after it. The upper 32 bits of N are the game number and the lower 32 the window number. The log belongs to one seat. The numbers distinguish even two identical results in different languages. The host keeps any pending line missing from the upload. A save omits these numbers.
 - **An order or a name that is none** (too long, a control character) goes as an empty one, which the deciding computer refuses, as it would the long one.
 - **A change of any form** raises `kNetForm`. Two programs of the same build always have the same one.
 
@@ -116,7 +117,7 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 
 1. Both say hello. Another form, version or build: goodbye with the reason, after the own hello has arrived.
 2. Both send their lists and compare.
-3. The guest asks for a seat. A new one gets the first free seat and a secret; the seat is his as soon as that word has arrived (`Channel::arrived`), before he has asked for anything. It says where the game stands, too, so he never goes by what he remembers of the line before. Whoever brings the secret gets his seat back, and an older line of his ends.
+3. The guest asks for a seat. A newcomer gets the first free living empire and a secret. The host knows the seat arrived from the receipt, a request or a return with the secret. The last of these also works for a fallen empire and ends any older line. The answer says where the game stands.
 4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s, for his first word 3 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.
@@ -131,14 +132,14 @@ A record of the turn holds the same steps wherever a person sits, so a game that
 **Somebody plays for a person who is gone** (`NetHost::play_here`, S186): the seat keeps its secret. He gets it back when he is there, nobody sits at the game for him and no turn runs; the last person of a game at once as long as nobody has sat down for him yet, else when the turn begins to run that somebody has played for him. `take_back` is something else: it ends the seat. After `close()` the host goes on looking who has come, and sends everybody away with a goodbye.
 
 **A question at the guest:** `NetGuest` keeps it (`question()`) until the program answers it (`reply()`), and looks after the line meanwhile. A newer one takes its place, and it goes when "turn" says that the turn does not wait for him any more. An answer to a question that nobody knows is no fault.
-**Windows that only tell something** hold up nobody. The host sends them one after the other, each when the one before has arrived, and again after a cut; the guest keeps them in their order before the question until he has read them. Whoever still has some of them on their way hears behind them that the turn is over, so his next map never opens before them. At most 64 wait, then the oldest goes. Which ones: `only_tells()`.
+**Windows that only tell something** hold up nobody. The host sends each when the one before has arrived and sends again after a cut. The guest reads them in order before the question or the next map. The host keeps up to 64 windows or 32 MiB per guest, always keeping the newest. A calculated battle also has its line in the log if the window goes. See `only_tells()`.
 
 **A request and a question** never wait for each other: a guest ends the wait for his request as soon as he is asked, and while a turn runs the time of a request stands still.
 
 **Each wait has an end:** a request 10 s, then it is sent again, five times; a question 2 minutes, then it counts as "nothing" (step 7 brings the time the group has set), and 15 s more for each window before it, at most 2 minutes. All questions of one person in a turn have 5 minutes together. Whoever let one run out is not asked
 again in this turn, unless he comes back over a new line. The council has 15 minutes for itself, because its statements and votes are read before (#2388); without a line 2. `NetHost::do_not_wait()` ends a wait by hand.
 
-**Limits of a guest:** 50 requests in a second, the others wait; sitting down counts as ten and lines of his own as 25, by what they cost. At most eight lines without a seat: when one more comes, the oldest without a right hello goes. And those of a turn, 2000 orders and 10,000 requests, as in step 2.
+**Limits of a guest:** 50 requests in a second, the others wait. Sitting down counts as ten and lines of his own as 25. At most eight lines can wait for a seat. The oldest without a proper hello goes first. If all have said hello the newcomer is refused. Both refusals count towards the last sixteen. The limits of step 2 still apply, 2000 orders and 10,000 requests per turn.
 **Limits of a host:** 128 questions and windows at once, then two in a second. An honest host stays below that by itself: 100, then one each 0.6 s.
 
 **Why a line can end** (`net::Ended`): goodbye, cut, silent, broken packet, broken message, too large, at the wrong time, too much, another version, other rules, mods or campaign, no seat, came back over another line, too many lines. After "another version", "other rules", "no seat" and "came back" his program does not

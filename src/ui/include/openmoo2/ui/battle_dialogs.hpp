@@ -98,6 +98,7 @@ public:
     CombatReportScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                        CombatReport report);
     [[nodiscard]] std::string_view name() const noexcept override { return "combat-report"; }
+    [[nodiscard]] const CombatReport& report() const noexcept { return report_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     // The original's box is one field over the whole screen with the key Escape; F1 to F10 close it, too (#1672).

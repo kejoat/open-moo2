@@ -119,6 +119,10 @@ struct CopyMemory {
 struct NetQuestion {
     std::uint32_t number = 0;
     TurnQuestion asked{};
+
+    [[nodiscard]] std::uint64_t report_number(std::uint32_t game) const noexcept {
+        return (std::uint64_t{game} << 32U) | number;
+    }
 };
 [[nodiscard]] NetBytes write_question(const NetQuestion& question, CopyMemory& memory);
 [[nodiscard]] NetRead<NetQuestion> read_question(std::span<const std::uint8_t> bytes, CopyMemory& memory);

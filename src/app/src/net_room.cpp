@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The waiting room at the host (net_room.hpp). Looking at it never changes a seat or pumps a line.
-#include "openmoo2/app/net_play.hpp"
-
 #include <algorithm>
 #include <utility>
+
+#include "openmoo2/app/net_play.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -23,7 +23,7 @@ NetRoom::Buttons buttons(Who who, bool running) {
         case Who::here:
             return {.remove = Block::none, .new_code = Block::here, .mine = Block::here, .play_for = Block::here};
         case Who::gone:
-            return {.remove = Block::gone, .new_code = Block::none, .mine = Block::gone, .play_for = Block::none};
+            return {.remove = Block::none, .new_code = Block::none, .mine = Block::gone, .play_for = Block::none};
         case Who::mine:
             return blocked(Block::mine);
         case Who::joining:
@@ -82,8 +82,9 @@ NetRoom NetHost::waiting_room() const {
         NetRoom::Refusal refusal{.why = it->why};
         for (const ListDifference& difference : it->differences) {
             auto& kinds = refusal.differences;
-            if (difference.refuses() && std::ranges::find(kinds, difference.what) == kinds.end()) {
-                kinds.push_back(difference.what);
+            if (difference.refuses() &&
+                std::ranges::find(kinds, difference.what, &ListDifference::what) == kinds.end()) {
+                kinds.push_back(difference);
             }
         }
         out.refused.push_back(std::move(refusal));

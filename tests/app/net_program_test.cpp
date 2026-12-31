@@ -11,6 +11,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <fstream>
@@ -19,6 +20,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -30,17 +32,21 @@
 #include "../net/bad_line.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/file_notices.hpp"
+#include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/net_room.hpp"
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/reimport.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/round_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/net/library_line.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/mission.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -277,8 +283,8 @@ void play(Programs& p, int turns, bool few) {
                 p.t.same("after the end of a seat");
             }
         }
-        sim::TurnHooks hooks;  // a guest says "nothing" to a question until his windows are built (piece 3)
-        hooks.tactical_play = [](sim::TurnState&, sim::TacticalSetup&) { return std::optional<int>{}; };
+        sim::TurnHooks hooks;
+        p.t.calculate_guest_battles(hooks);
         const std::string error = app::end_turn(*p.t.one, hooks);
         INFO(error);
         REQUIRE(error.empty());
@@ -490,6 +496,30 @@ TEST_CASE("network room: only the public list of people, including a free seat (
     CHECK(host.waiting_room() == Room{});
 }
 
+TEST_CASE("network room: a newcomer gets the living seat after a load", "[app][net]") {
+    Programs p("openmoo2-room-living", {1}, {.least = 1, .most = 1}, true, 3);
+    auto& host = *p.game().host();
+    host.give_away(0);
+    host.give_away(2);
+    auto other = std::make_shared<save::SaveFile>(*p.t.host->save);
+    other->players[0].raw[save::kSeatEliminatedOffset] = 1;
+    p.t.host->save = other;
+    p.t.host->far_people.clear();
+    p.t.host->own_files = std::make_shared<app::OwnFiles>();
+    p.game().game_changed();
+    host.look_anew();
+    REQUIRE(host.told().fallen == std::vector<std::uint8_t>{0});
+    auto guest = visitor(p, app::make_game_list(*p.of(1).session, {}, false));
+    REQUIRE(guest.start());
+    for (int n = 0; n < 100 && !guest.here(); ++n) {
+        p.round();
+        guest.pump(p.now);
+    }
+    REQUIRE(guest.empire() == 2);
+    p.round();
+    CHECK(host.waiting_room().begin == Block::none);
+}
+
 TEST_CASE("network room: the first seat on its way, lost or confirmed, and a data warning (#2766)", "[app][net]") {
     Programs p("openmoo2-room-joining", {1}, {.least = 1, .most = 10}, true, 3);
     p.round();
@@ -514,6 +544,26 @@ TEST_CASE("network room: the first seat on its way, lost or confirmed, and a dat
         guest.leave();
         p.round();
         CHECK(host.waiting_room() == free);
+    }
+    SECTION("the secret proves receipt even when both receipts are lost") {
+        p.round();
+        guest.pump(p.now);
+        REQUIRE(guest.here());
+        p.connector->weather().cut = 10'000;
+        guest.leave();
+        p.connector->weather().cut = 0;
+        p.round();
+        REQUIRE(host.waiting_room().seats.at(2).who == Who::free);
+        REQUIRE(guest.start());
+        for (int n = 0; n < 100 && !host.guests().at(2).here; ++n) {
+            p.round();
+            guest.pump(p.now);
+        }
+        REQUIRE(host.guests().at(2).here);
+        CHECK(host.waiting_room().seats.at(2).who == Who::here);
+        guest.leave();
+        p.round();
+        CHECK(host.waiting_room().seats.at(2).who == Who::gone);
     }
     SECTION("confirmed") {
         p.round();
@@ -573,7 +623,7 @@ TEST_CASE("network room: during the turn the lines change without a look into th
     CHECK(host.waiting_room() == before);
 }
 
-TEST_CASE("network room: only the last refusals, newest first, without a stranger's words (#2766)", "[app][net]") {
+TEST_CASE("network room: only the last refusals, newest first, one of each kind (#2766)", "[app][net]") {
     Programs p("openmoo2-room-refused", {1}, {.least = 1, .most = 10});
     p.round();
     const auto& host = *p.game().host();
@@ -602,12 +652,19 @@ TEST_CASE("network room: only the last refusals, newest first, without a strange
     refused(parts, net::Ended::other_parts);
     refused(good, net::Ended::no_seat);
     using What = app::ListDifference::What;
-    const std::vector<Room::Refusal> expected{{net::Ended::no_seat, {}},
-                                              {net::Ended::other_parts, {What::rules, What::mod_extra}},
-                                              {net::Ended::other_version, {What::program}},
-                                              {net::Ended::no_seat, {}}};
     const Room room = host.waiting_room();
-    CHECK(room.refused == expected);
+    REQUIRE(room.refused.size() == 4);
+    CHECK(room.refused[0] == Room::Refusal{net::Ended::no_seat, {}});
+    CHECK(room.refused[1].why == net::Ended::other_parts);
+    REQUIRE(room.refused[1].differences.size() == 2);  // the second mod is of the same kind
+    CHECK(room.refused[1].differences[0].what == What::rules);
+    CHECK(room.refused[1].differences[1].what == What::mod_extra);
+    CHECK(room.refused[1].differences[1].id == "foreign-mod");
+    CHECK(room.refused[2] ==
+          Room::Refusal{net::Ended::other_version,
+                        {app::program_difference(app::program_words(good.version, good.build),
+                                                 app::program_words(good.version, "foreign-words"))}});
+    CHECK(room.refused[3] == Room::Refusal{net::Ended::no_seat, {}});
     CHECK(room.seats.at(1).who == Who::here);
     CHECK(room.begin == Block::none);
     CHECK(host.waiting_room() == room);
@@ -1554,7 +1611,7 @@ TEST_CASE("network last person: he gets his seat back when the turn runs that so
     CHECK(gone.seats[0].person.empire == 1);
     CHECK(gone.seats[0].who == Who::gone);
     REQUIRE(gone.seats[0].gone_since.has_value());
-    CHECK(gone.seats[0].buttons == Room::Buttons{Block::gone, Block::none, Block::gone, Block::none});
+    CHECK(gone.seats[0].buttons == Room::Buttons{Block::none, Block::none, Block::gone, Block::none});
     CHECK(gone.begin == Block::none);
     REQUIRE(host.play_here(1));
     const Room played_for = host.waiting_room();
@@ -1721,6 +1778,410 @@ TEST_CASE("network program: a guest's map and message log are the same in his ne
         CHECK(lines(p.t.host->seats->at_computer == std::uint16_t{0} ? p.t.host->log : p.t.host->seats->views[0].log) ==
               1);
     }
+}
+
+namespace {
+
+// Each program reads the report from its own language slots, six per message.
+void battle_words(app::Session& session, bool german) {
+    const auto dir = data_with_boxes(german ? "openmoo2-net-report-de" : "openmoo2-net-report-en");
+    if (german) {
+        for (const auto& [from, to] : {std::pair{"ESTRINGS.LBX", "ESTRGERM.LBX"},
+                                       {"FONTS.LBX", "FONTSG.LBX"},
+                                       {"HESTRNGS.LBX", "HGSTRNGS.LBX"},
+                                       {"RSTRING0.LBX", "RSTRING1.LBX"},
+                                       {"EVENTMSE.LBX", "EVENTMSG.LBX"}}) {
+            fs::copy_file(dir / from, dir / to, fs::copy_options::overwrite_existing);
+        }
+    }
+    formats::Bytes names(600, 0);
+    names.push_back('x');
+    names.push_back(0);
+    test::write_galaxy_file(dir / "TECHNAME.LBX", test::make_lbx({names, names}));
+    const auto ships = test::make_table(672, 16, "");
+    test::write_galaxy_file(dir / "SHIPNAME.LBX", test::make_lbx({ships, ships}));
+    std::vector<formats::Bytes> words(144, test::make_table(1, 200, ""));
+    words[6 * 18] = test::make_table(1, 200, "Combat at ");
+    words[6 * 18 + 1] = test::make_table(1, 200, "Gefecht bei ");
+    words[6 * 21] = test::make_table(1, 200, "Attacker wins");
+    words[6 * 21 + 1] = test::make_table(1, 200, "Angreifer gewinnt");
+    words[6 * 22] = test::make_table(1, 200, "Defender wins");
+    words[6 * 22 + 1] = test::make_table(1, 200, "Verteidiger gewinnt");
+    words[6 * 23] = test::make_table(1, 200, "Draw");
+    words[6 * 23 + 1] = test::make_table(1, 200, "Unentschieden");
+    test::write_galaxy_file(dir / "KENTEXT1.LBX", test::make_lbx(words));
+    session.data_language = german ? DataLanguage::german : DataLanguage::english;
+    session.language = german ? Language::german : Language::english;
+    session.language_chosen = true;
+    session.files = app::open_data_files(session, dir);
+    app::open_assets(session);
+    REQUIRE(session.files->language() == session.data_language);
+}
+
+// The computer's fleet stays at an otherwise empty star. The larger fleet attacks.
+int meeting(app::Session& session, bool defends) {
+    auto game = std::make_shared<save::SaveFile>(*session.save);
+    auto state = state_of(*game);
+    int star = -1;
+    for (int s = 0; s < state.num_stars && star < 0; ++s) {
+        const auto& place = game->stars[static_cast<std::size_t>(s)];
+        bool empty = state.stars.mask(s, 0x38) == 0 && !place.name.empty() && place.color < 6;
+        for (int i = 0; i < state.num_ships && empty; ++i) {
+            empty = state.ships.u8(i, kShipMode) != 0 || state.ships.i16(i, kShipStar) != s;
+        }
+        if (empty) {
+            star = s;
+        }
+    }
+    REQUIRE(star >= 0);
+    sim::Mission mission;
+    mission.groups = 2;
+    mission.designs.resize(1);
+    auto& ship = mission.designs.front();
+    ship.name = "Scout";
+    ship.hull = 2;
+    ship.armour = 4;
+    ship.shield = 3;
+    ship.drive = 3;
+    ship.weapons[0] = {.weapon = 9, .count = 6, .arc = 16};
+    auto groups = sim::start_mission(mission, {});
+    for (const int who : {0, 3}) {
+        const sim::CampaignOrder order{.kind = sim::CampaignOrderKind::create_ships,
+                                       .who = who,
+                                       .star = star,
+                                       .index = who == 0 ? 0 : 1,
+                                       .number = 0,
+                                       .amount = (who == 0) == defends ? 1 : 8,
+                                       .hold = who == 3};
+        const auto error =
+            sim::apply_campaign_order(state, mission, groups, order, nullptr, app::play_rules(session).get());
+        INFO(error);
+        REQUIRE(error.empty());
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*game, state, "meeting").has_value());
+    session.save = std::move(game);
+    return star;
+}
+
+std::ptrdiff_t reports_at(const MessageLog& log, int star, std::string_view start) {
+    return std::ranges::count_if(log.events(), [&](const TurnEvent& e) {
+        return e.place == EventPlace::star && e.number == star && e.text.starts_with(start);
+    });
+}
+
+}  // namespace
+
+TEST_CASE("network program: a planet in a report belongs to the battle's map", "[app][net]") {
+    Programs p("openmoo2-net-new-star", {0}, {.least = 1, .most = 1}, true);
+    auto& guest = p.of(0);
+    auto& s = *guest.session;
+    battle_words(s, false);
+    until(p, "the guest's map", [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); });
+    auto copy = std::make_shared<save::SaveFile>(*s.save);
+    auto turn = state_of(*copy);
+    auto tables = save::to_economy_state(*copy, "report");
+    REQUIRE(tables.has_value());
+    int planet = -1;
+    for (int c = 0; c < turn.num_colonies && planet < 0; ++c) {
+        if (tables->colonies.i8(c, 0) == 0) {
+            planet = tables->colonies.i16(c, 2);
+        }
+    }
+    REQUIRE(planet >= 0);
+    const int star = tables->planets.u8(planet, 2);
+    auto& place = copy->stars.at(static_cast<std::size_t>(star));
+    place.name = "New";
+    place.orbit = {static_cast<std::uint16_t>(planet + 1), 0xFFFF, static_cast<std::uint16_t>(planet), 0xFFFF, 0xFFFF};
+    app::BattleQuestion q{.kind = app::BattleQuestion::Kind::report, .turn = &turn, .tables = &*tables};
+    q.summary.star = star;
+    q.summary.planet = planet;
+    q.summary.attacker = 0;
+    q.summary.defender = 3;
+    auto screen = app::battle_question_screen(s, q, copy, {}, [](app::BattleAnswer) {});
+    REQUIRE(screen.has_value());
+    const auto* report = dynamic_cast<const ui::CombatReportScreen*>(screen->get());
+    REQUIRE(report);
+    CHECK(report->report().title == "Combat at New II");
+    CHECK(report->report().result == "Draw");
+    REQUIRE_FALSE(s.log.empty());
+    CHECK(s.log.events().back().text.starts_with("Battle at New II"));
+}
+
+TEST_CASE("network program: only battles involving a remote seat skip tactical combat (#2781)", "[app][net]") {
+    enum class Game { alone, hotseat, classic, elsewhere, fighting, loaded_here, older_away };
+    const auto game = GENERATE(Game::alone, Game::hotseat, Game::classic, Game::elsewhere, Game::fighting,
+                               Game::loaded_here, Game::older_away);
+    CAPTURE(game);
+    auto session = program(data_with_stories("openmoo2-net-local-battle"), game_of(game == Game::alone ? 1 : 2));
+    if (game == Game::classic) {
+        session->program_mode = save::SidecarMode::classic;
+        session->game_mode = save::SidecarMode::classic;
+        session->sidecar.reset();
+        app::apply_settings(*session, effective_comfort_settings({}, true));
+    }
+    const int star = meeting(*session, false);
+    const auto before = session->save;
+    if (game == Game::elsewhere || game == Game::fighting || game == Game::older_away) {
+        app::send_elsewhere(*session, game == Game::elsewhere ? 1 : 0);
+    }
+    if (game == Game::fighting || game == Game::loaded_here || game == Game::older_away) {
+        session->turn = std::make_shared<app::TurnRecord>();
+        session->turn->options = app::turn_switches(*session);
+        if (game != Game::fighting) {
+            session->turn->again = session->turn->replaying = true;
+            if (game == Game::loaded_here) {
+                session->turn->calculated = {1};
+            }
+        }
+    }
+    int tactical = 0, computed = 0, fallback = 0;
+    sim::TurnHooks hooks;
+    hooks.battle_target = [&](sim::TurnState&, sim::EconomyState&, int at, int human) {
+        const auto answer = at == star && human == 0 ? app::BattleAnswer{3, -1} : app::kNoBattleAnswer;
+        if (game == Game::fighting && computed == 0) {
+            session->turn->steps.push_back(
+                {.question = static_cast<int>(app::BattleQuestion::Kind::target), .answer = answer});
+        }
+        return answer;
+    };
+    hooks.tactical_battle = [&](sim::TurnState&, sim::EconomyState&, const sim::BattleFight& f) {
+        if (session->turn) {
+            session->turn->replaying = false;
+        }
+        tactical += f.star == star ? 1 : 0;
+        return 1;
+    };
+    hooks.battle_summary = [&](sim::TurnState&, sim::EconomyState&, const sim::CombatSummary& s) {
+        if (session->turn) {
+            session->turn->replaying = false;
+        }
+        computed += s.star == star ? 1 : 0;
+    };
+    hooks.fallback_report = [&](sim::EconomyState&, const sim::CombatSummary&) { ++fallback; };
+    const auto error = app::end_turn(*session, hooks);
+    INFO(error);
+    REQUIRE(error.empty());
+    const bool calculated = game == Game::fighting || game == Game::loaded_here;
+    CHECK(tactical == (calculated ? 0 : 1));
+    CHECK(computed == (calculated ? 1 : 0));
+    if (calculated) {
+        REQUIRE(session->turn);
+        CHECK(session->turn->calculated == std::vector<int>{1});
+        REQUIRE(session->replay.record());
+        CHECK(std::ranges::count(session->replay.record()->entries, app::ReplayEntry::Kind::taken,
+                                 &app::ReplayEntry::kind) == 1);
+    }
+    if (game == Game::fighting) {
+        // The record ends just before the report. Open it again with both people at one computer.
+        auto saved = app::parse_turn_record(app::format_turn_record(*session->turn));
+        REQUIRE(saved.has_value());
+        auto local = program(data_with_boxes("openmoo2-net-local-resume"), *before);
+        battle_words(*local, false);
+        local->turn = std::make_shared<app::TurnRecord>(std::move(*saved));
+        Program screen;
+        screen.session = local.get();
+        screen.screens->push(app::turn_screen(*local, "battle"));
+        for (int n = 0; n < 2000 && screen.shown() == "turn-battles"; ++n) {
+            screen.round();
+        }
+        CHECK(screen.shown() == "combat-report");
+    }
+    CHECK(fallback == 0);
+    CHECK(session->save->header.raw[save::kTacticalOffOffset] == 0);
+}
+
+TEST_CASE("network program: a guest's computed battle survives a cut and the next sit (#2781, #2782)", "[app][net]") {
+    enum class Cut { none, before, on_way, after, reload, stand_in, overflow };
+    const Cut cut =
+        GENERATE(Cut::none, Cut::before, Cut::on_way, Cut::after, Cut::reload, Cut::stand_in, Cut::overflow);
+    const bool defends = GENERATE(false, true);
+    const bool tactical = GENERATE(false, true);
+    CAPTURE(cut, defends, tactical);
+    Programs p("openmoo2-net-battle", {0}, {.least = 1, .most = 1}, true);
+    auto& host = *p.t.host;
+    auto& guest = p.of(0);
+    auto& line = p.joined(0).guest();
+    if (!tactical) {
+        auto game = std::make_shared<save::SaveFile>(*host.save);
+        game->header.raw[save::kTacticalOffOffset] = 1;
+        host.save = std::move(game);
+    }
+    battle_words(host, defends);
+    battle_words(*guest.session, !defends);
+    const auto host_words = defends ? "Kampf bei " : "Battle at ";
+    const auto guest_words = defends ? "Battle at " : "Kampf bei ";
+    const auto save_and_load = [&] {
+        const auto file = test::unique_root("openmoo2-net-meeting") / "MEETING.omsave";
+        const auto error = app::write_quick_save(host, file);
+        INFO(error);
+        REQUIRE(error.empty());
+        app::Options options;
+        options.data_dir = content::to_utf8(host.files->dir());
+        auto loaded = app::load_game(options, host, file);
+        INFO((loaded ? std::string{} : loaded.error()));
+        REQUIRE(loaded.has_value());
+        p.host.screens->request(std::move(*loaded).transition());
+    };
+    if (cut == Cut::none) {
+        save_and_load();
+    }
+    // The test holds the computer's ships in place. Only a campaign saves such a mark.
+    const int star = meeting(host, defends);
+    const auto at_map = [&] { return guest.shown() == "galaxy-map" && !guest.screens->fading(); };
+    until(p, "the guest's first turn", at_map);
+    guest.session->log.add({.turn = 0, .text = "Earlier"});
+    ends_turn(guest);
+    until(p, "the other seat", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    click_line(p.host);
+    until(p, "the host's map", [&] { return p.host.shown() == "galaxy-map" && !p.host.screens->fading(); });
+    const auto date = save::full_stardate(*host.save);
+    // The guest's goodbye cuts the wire, including any receipt still on the way back.
+    const auto drop = [&] {
+        p.connector->stop_listening();
+        p.connector->weather().cut = 10'000;
+        line.leave();
+        p.connector->weather().cut = 0;
+    };
+    if (cut == Cut::stand_in) {
+        p.connector->stop_listening();
+        line.leave();
+        until(p, "the empty chair", [&] { return !p.game().host()->guests().at(0).here; });
+        REQUIRE(p.game().host()->play_here(0));
+        host.seats->views[0].log.add({.text = "Stand-in"});
+        REQUIRE(p.connector->listen().has_value());
+        until(p, "the guest is back", [&] { return line.here(); });
+    }
+    const bool connected = cut == Cut::none || cut == Cut::stand_in;
+    const bool absent = defends && cut == Cut::reload;
+    if (absent) {
+        drop();
+    }
+    ends_turn(p.host);
+
+    // Take the target from the line before its dialog opens. The defender may be asked first.
+    using Kind = app::BattleQuestion::Kind;
+    if (!absent) {
+        until(p, "the first battle window", [&] { return line.question() != nullptr; });
+        if (line.question()->asked.question->kind == Kind::target) {
+            REQUIRE(line.question()->asked.question->star == star);
+            REQUIRE(line.reply(line.question()->number, defends ? app::kNoBattleAnswer : app::BattleAnswer{3, -1}));
+            until(p, "the answer at the host", [&] { return !p.game().host()->asked(); });
+        } else {
+            REQUIRE(defends);
+            REQUIRE(line.question()->asked.question->kind == Kind::attacked);
+        }
+    }
+    if (!absent && (cut == Cut::before || cut == Cut::reload || cut == Cut::overflow)) {
+        drop();
+    } else if (cut == Cut::on_way) {
+        p.connector->stop_listening();
+        p.connector->listener() = [&](int from, std::span<const std::uint8_t>) {
+            if (from == 0 && host.seats && reports_at(host.seats->views[0].log, star, host_words) == 1) {
+                p.connector->weather().cut = 10'000;
+            }
+        };
+    } else if (cut == Cut::after || connected) {
+        until(p, "the report before the host hears of it", [&] {
+            if (guest.shown() == "battle-attacked") {
+                guest.click();
+            }
+            return line.question() && line.question()->asked.question->kind == Kind::report;
+        });
+        const auto& report = line.question()->asked.question->summary;
+        CHECK(report.star == star);
+        CHECK(report.attacker == (defends ? 3 : 0));
+        CHECK(report.defender == (defends ? 0 : 3));
+        if (cut == Cut::after) {
+            drop();
+        }
+    }
+    bool shown_here = false;
+    until(p, "the end of the battle turn", [&] {
+        if (absent && p.game().host()->asked()) {
+            p.game().host()->do_not_wait();
+        }
+        shown_here = shown_here || p.host.shown() == "combat-report" || p.host.shown() == "tactical";
+        return (connected || !line.here()) && !host.turn && save::full_stardate(*host.save) != date;
+    });
+    p.connector->listener() = {};
+    p.connector->weather().cut = 0;
+    CHECK_FALSE(shown_here);
+    REQUIRE(p.connector->counts().cut == (connected ? 0 : 1));
+    CHECK(host.save->header.raw[save::kTacticalOffOffset] == (tactical ? 0 : 1));
+    REQUIRE(host.seats);
+    CHECK(reports_at(host.seats->views[0].log, star, host_words) == 1);
+    CHECK(reports_at(host.seats->views[1].log, star, host_words) == 0);
+    CHECK(reports_at(host.log, star, host_words) == 0);
+
+    if (cut == Cut::reload) {
+        save_and_load();
+        REQUIRE(host.seats);
+        CHECK(reports_at(host.seats->views[0].log, star, host_words) == 1);
+        CHECK(reports_at(host.seats->views[1].log, star, host_words) == 0);
+    }
+    if (cut == Cut::overflow) {
+        // Make the report fall out of the row while the line is broken.
+        auto& net = *p.game().host();
+        const int run = net.turn_begins();
+        auto state = state_of(*host.save);
+        auto tables = save::to_economy_state(*host.save, "notices");
+        REQUIRE(tables.has_value());
+        for (std::size_t n = 0; n < app::NetHost::kMostWindows; ++n) {
+            REQUIRE(net.takes({.kind = Kind::noncombat, .turn = &state, .tables = &*tables, .human = 0}));
+            REQUIRE(net.said().has_value());
+        }
+        net.turn_over(run);
+    }
+    if (!connected) {
+        REQUIRE(p.connector->listen().has_value());
+    }
+    int reports = 0;
+    std::string last;
+    until(p, "the next map after all reports", [&] {
+        const auto shown = guest.shown();
+        if (shown != last && shown == "combat-report") {
+            ++reports;
+            const auto* report = dynamic_cast<const ui::CombatReportScreen*>(guest.screens->top());
+            REQUIRE(report);
+            CHECK(report->report().black_outline == !defends);
+            CHECK(report->report().title.starts_with(defends ? "Combat at " : "Gefecht bei "));
+            const auto events = guest.session->log.events();
+            const auto battle = std::ranges::find_if(
+                events, [&](const TurnEvent& e) { return e.number == star && e.text.starts_with(guest_words); });
+            REQUIRE(battle != events.end());
+            const auto says = [&](const char* en, const char* de) {
+                return battle->text.find(defends ? en : de) != std::string::npos;
+            };
+            const bool attacker = says("the attacker won", "der Angreifer siegte");
+            const bool defender = says("the defender won", "der Verteidiger siegte");
+            REQUIRE((attacker || defender || says("nobody won", "keiner siegte")));
+            const auto expected = attacker   ? (defends ? "Attacker wins" : "Angreifer gewinnt")
+                                  : defender ? (defends ? "Defender wins" : "Verteidiger gewinnt")
+                                             : (defends ? "Draw" : "Unentschieden");
+            const auto texts = ui::combat_report_texts(report->report());
+            CHECK(std::ranges::count(texts, expected, &ui::CombatReportText::text) == 1);
+        }
+        last = shown;
+        if (!guest.screens->fading() && (shown == "combat-report" || shown == "battle-attacked" || box_open(guest))) {
+            guest.click();
+        }
+        return at_map() && line.here();
+    });
+    const bool log_only = cut == Cut::reload || cut == Cut::overflow;
+    CHECK(reports == (log_only ? 0 : 1));
+    const auto& log = guest.session->log;
+    CHECK(std::ranges::count(log.events(), "Earlier", &TurnEvent::text) == 1);
+    if (cut == Cut::stand_in) {
+        CHECK(std::ranges::count(log.events(), "Stand-in", &TurnEvent::text) == 1);
+    }
+    const auto check_words = [&](const MessageLog& saved) {
+        CHECK(reports_at(saved, star, guest_words) == (log_only ? 0 : 1));
+        CHECK(reports_at(saved, star, host_words) == (log_only ? 1 : 0));
+    };
+    check_words(log);
+    ends_turn(guest);
+    until(p, "the guest's log back at the host", [&] { return save::living_seats(*host.save).front().done; });
+    check_words(host.seats->views[0].log);
 }
 
 // Nobody is at the computer that decides. What it has to say must not stop the game of the others (#2489).

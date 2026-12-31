@@ -679,7 +679,7 @@ Sidecar with_other_numbers(Sidecar beside, const PersonNumbers& numbers, const S
         if (part.empty()) {
             return;
         }
-        MessageLog messages = MessageLog::from_lines(part, kLogLimitMax);
+        MessageLog messages = MessageLog::from_lines(part, kLogLimitMax, nullptr, true);
         MessageLog changed(kLogLimitMax);
         for (TurnEvent event : messages.events()) {
             const bool colony = event.place == EventPlace::colony, fleet = event.place == EventPlace::fleet;
@@ -712,7 +712,7 @@ Sidecar with_other_numbers(Sidecar beside, const PersonNumbers& numbers, const S
             }
             changed.add(std::move(event));
         }
-        std::ranges::move(changed.to_lines(), std::back_inserter(log));
+        std::ranges::move(changed.to_lines(true), std::back_inserter(log));
         part.clear();
     };
     for (std::string& line : beside.message_log) {

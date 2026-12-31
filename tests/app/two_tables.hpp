@@ -547,16 +547,23 @@ public:
         same("after the end of a seat");
     }
 
+    // At one computer, calculate the same fights as the host.
+    void calculate_guest_battles(sim::TurnHooks& reference) const {
+        reference.force_strategic = [this](const sim::BattleFight& f) {
+            return guests.contains(static_cast<std::uint16_t>(f.attacker)) ||
+                   guests.contains(static_cast<std::uint16_t>(f.defender));
+        };
+    }
+
     void end_turn() {
         sim::TurnHooks hooks;
         hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
             ++targets;
             return first_enemy(st, ts.num_players, star, human);
         };
-        if (host_turn) {  // battles with people elsewhere are calculated there
-            hooks.tactical_play = [](sim::TurnState&, sim::TacticalSetup&) { return std::optional<int>{}; };
-        }
-        const std::string error = app::end_turn(*one, hooks);
+        sim::TurnHooks reference = hooks;
+        calculate_guest_battles(reference);
+        const std::string error = app::end_turn(*one, reference);
         INFO(error);
         REQUIRE(error.empty());
         if (host_turn) {

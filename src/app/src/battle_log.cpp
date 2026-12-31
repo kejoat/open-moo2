@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
@@ -225,10 +226,16 @@ BattlePlace battle_place_of(const BattleQuestion& q) {
 // Writes the line into the log of every human concerned.
 void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place,
                 bool once) {
-    if (!session.comforts.message_log || !leaves_log_line(q)) {
+    if (!leaves_log_line(q)) {
         return;
     }
     const auto add = [&](MessageLog& log, int reader) {
+        const auto report = q.kind == Kind::report && session.guests
+                                ? session.guests->take_report_number(static_cast<sim::PlayerId>(reader))
+                                : q.report;
+        if (!session.comforts.message_log && !(session.guests && report)) {
+            return;  // the host's switch does not turn off a guest's copy
+        }
         TurnEvent event{.kind = EventKind::fleet,
                         // The battle step runs before the date goes on: the line gets the date of the map the
                         // player reads it on, as every other line of this turn end.
@@ -238,6 +245,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                         .text = sentence(session, q, game, data_name(session, place), reader)};
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
         set_place(q, reader, event);
+        event.report = report;
         // A colony bombed again in the same turn is told once. Two stars may have one name, so the words alone do not
         // say that it is the same colony (#2190); at one star they do.
         const auto told = [&q, &event, star = star_of_line(q, event),
