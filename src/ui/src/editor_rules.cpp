@@ -1903,8 +1903,10 @@ Transition MapRulesScreen::handle(const InputEvent& e) {
             inside_ = true;
             break;
         case Spot::Kind::text:
-        case Spot::Kind::area:
+        case Spot::Kind::area: {
+            const std::size_t first = place_->rules.first_line;
             put_focus(spot.id);
+            place_->rules.first_line = first;  // the line under the pointer stays there (#2571)
             if (const auto t = typed()) {
                 const TypedField field = typed_field(at);
                 (void)place_->edit.mouse(e, field.rect, t->text, [&](render::Point p) {
@@ -1912,6 +1914,7 @@ Transition MapRulesScreen::handle(const InputEvent& e) {
                 });
             }
             break;
+        }
         case Spot::Kind::map:
             if (spot.id == kMap) {
                 const auto star = star_map_under(*galaxy(), at.map, e.pos);

@@ -267,6 +267,11 @@ const Point* ChartScreen::point() const {
     return all.empty() ? nullptr : &all[std::min(point_, all.size() - 1)];
 }
 
+std::optional<render::Point> ChartScreen::carried() const {
+    const bool one = held_ && *held_ >= kAdd && *held_ < kOverview && places().chart.contains(pointer_);
+    return one ? std::optional{pointer_} : std::nullopt;
+}
+
 std::string ChartScreen::status() const {
     if (!note_.empty()) {
         return note_;
@@ -547,7 +552,9 @@ void ChartScreen::show_station() {
         const auto line = std::ranges::find_if(v.order, [&](std::size_t i) { return chart().stations[i].id == seen; });
         const std::int32_t top = static_cast<std::int32_t>(line - v.order.begin()) * pitch;
         const std::int32_t rows = at.chart.h / pitch * pitch;
-        place.scroll.y = std::clamp(place.scroll.y, std::max(top + pitch - rows, 0), top);
+        const std::int32_t whole = static_cast<std::int32_t>(v.order.size()) * pitch;
+        place.scroll.y = std::min(std::clamp(place.scroll.y, std::max(top + pitch - rows, 0), top),
+                                  std::max(whole - rows, 0));  // no empty lines below hidden ones (#2575)
         return;
     }
     const auto station = std::ranges::find(chart().stations, seen, &ChartStation::id);
@@ -1576,10 +1583,13 @@ Transition ChartScreen::handle(const InputEvent& e) {
         case Spot::Kind::key:
             held_ = under->id;
             inside_ = true;
+            pointer_ = e.pos;  // else a carried card would begin where the chart was clicked last (#2582)
             break;
         case Spot::Kind::text:
-        case Spot::Kind::area:
+        case Spot::Kind::area: {
+            const std::size_t first = place_->chart.first_line;
             put_focus(under->id);
+            place_->chart.first_line = first;  // the line under the pointer stays there (#2571)
             if (const auto t = typed()) {
                 const TypedField field = field_of(place_->focus, places());
                 (void)place_->edit.mouse(e, field.rect, t->text, [&](render::Point at) {
@@ -1587,6 +1597,7 @@ Transition ChartScreen::handle(const InputEvent& e) {
                 });
             }
             break;
+        }
         case Spot::Kind::map: {
             put_focus(kChart);
             constexpr int kDouble = 2;
