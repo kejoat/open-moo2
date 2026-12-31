@@ -16,8 +16,12 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                 bool once = false);
 
 // The same report without a window, once the turn has settled the losses of a battle played on screen.
+// `unseen`: ships of the attacker that were lost before the defender saw the battle; the defender is not told of them.
 void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
-                         int result, bool once = false);
+                         int result, int unseen = 0, bool once = false);
+// The same for a battle by hand that the program had to fight to its end.
+void log_fallback_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary,
+                         bool once = false);
 
 // A human's own bombing, when its popup (kind `bombing`) is answered: the hits have fallen by then, and the record says
 // whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human; none

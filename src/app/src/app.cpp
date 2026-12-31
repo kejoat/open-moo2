@@ -32,6 +32,7 @@
 #include <utility>
 #include <vector>
 
+#include "battle_log.hpp"
 #include "battle_questions.hpp"
 #include "build_screen_parts.hpp"
 #include "campaign_boxes.hpp"
@@ -1575,7 +1576,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
     if (const auto width = save::fleet_panel_width(*save)) {
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
     }
-    restore_seat_logs(session);      // a hot seat: the log of every human
+    restore_seat_logs(session);  // a hot seat: the log of every human
+    if (!session.sidecar || session.sidecar->turn.empty()) {
+        forget_battle_lines(session);  // saved in a turn that is not in the save: its battles have not happened
+    }
     tell_replay_too_large(session);  // going on with a recording can add a whole game to it
     restore_person_numbers(session);
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
@@ -6678,14 +6682,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                }
                            });
     // The first question blocks the whole menu. Only the box itself clicks.
+    tutorial.on_press([&] { play_click(ui::ClickSound::field); });
     ClickSounds click_sounds;
     const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
         const bool press = ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left;
         if (tutorial.layer().shown()) {
-            if (press && tutorial.layer().covers(ev.pos)) {
-                play_click(ui::ClickSound::field);
-            }
-            return;
+            return;  // it clicks by itself, for the presses it takes
         }
         const ui::ClickSound sound = click_sounds.heard(ev, stack, session.program_is_classic());
         play_click(on_guide && press ? ui::ClickSound::field : sound);

@@ -30,6 +30,8 @@ public:
     TutorialOffer(Session& session, ui::ScreenStack& stack, bool due, std::function<void(bool yes)> answer)
         : session_(session), stack_(stack), due_(due), answer_(std::move(answer)) {}
 
+    // Called for a left press on the box that counts, for its sound (#2672).
+    void on_press(std::function<void()> press) { press_ = std::move(press); }
     void tick() {
         layer_.tick();
         stands_ += layer_.shown() ? 1 : 0;
@@ -55,6 +57,7 @@ private:
     std::uint32_t moves_ = 0;  // ScreenStack::moves() at the last mouse event
     bool due_;
     std::function<void(bool yes)> answer_;
+    std::function<void()> press_{};
     ui::TutorialLayer layer_{};
     std::int32_t stands_ = 0;  // ticks the question has been there
     const ui::Assets* art_of_ = nullptr;

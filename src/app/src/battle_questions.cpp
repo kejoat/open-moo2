@@ -939,12 +939,21 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 
 }  // namespace
 
+void log_fallback_battle(Session& session, sim::EconomyState& tables, const sim::CombatSummary& summary, bool once) {
+    if (!session.program_is_remake() || !session.comforts.message_log || !session.save) {
+        return;
+    }
+    const BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables, .summary = summary};
+    log_battle(session, q, *session.save, battle_place(session, q, *session.save, summary.colony, summary.star), once);
+}
+
 void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
-                         int result, bool once) {
+                         int result, int unseen, bool once) {
     if (!session.program_is_remake() || !session.comforts.message_log || !session.save) {
         return;
     }
     BattleQuestion q{.kind = BattleQuestion::Kind::report, .tables = &tables};
+    q.unseen_attackers = unseen;
     auto& summary = q.summary;
     summary.attacker = combat.attacker_player;
     summary.defender = combat.defender_player;
@@ -964,7 +973,8 @@ void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim:
             continue;  // an orbital base; a monster has no drive either, but its place in the ship table
         }
         const int now = ships.u8(i, sim::sf::owner);
-        const int before = ship >= 0 && ship < combat.ship_tab.count() ? combat.ship_tab.u8(ship, kShipOwner) : now;
+        const int before = ship >= 0 && ship < combat.ship_tab.count() ? combat.ship_tab.u8(ship, kShipOwner)
+                                                                       : ships.u8(i, sim::sf::original_owner);
         const bool gone = ships.u8(i, sim::sf::removed) == kRemoved && ships.u8(i, sim::sf::retreating) != kEscaped;
         if (!gone && now == before) {
             continue;

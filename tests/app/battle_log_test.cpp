@@ -11,6 +11,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -20,6 +21,7 @@
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "running_game.hpp"
 
 using namespace openmoo2;
 using Kind = app::BattleQuestion::Kind;
@@ -226,12 +228,53 @@ TEST_CASE("battle log: a tactical battle leaves the same report for both players
         CHECK(Battle::only(views[1].log).text == e.text);
         CHECK(views[2].log.empty());
         // A loaded turn that does not know whether the line was written writes none twice.
-        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, true);
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 0, true);
         CHECK(b.session.log.size() == 1);
         CHECK(views[1].log.size() == 1);
         b.session.log.clear();
-        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, true);
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 0, true);
         CHECK(b.session.log.size() == 1);
+    }
+    SECTION("the defender's mines took a ship before anybody saw it: only its owner reads of it") {
+        app::log_tactical_battle(b.session, b.tables, combat, kStar, -1, 1);
+        CHECK(Battle::only(b.session.log).text.ends_with("Ships lost: 1 and 2."));
+        CHECK(Battle::only(views[1].log).text.ends_with("Ships lost: 2 and 2."));
+    }
+    SECTION("the program had to fight the battle to its end") {
+        sim::CombatSummary summary;
+        summary.attacker = 1;
+        summary.defender = 0;
+        summary.star = kStar;
+        summary.result = 1;
+        summary.defender_killed = {0, 2, 0, 0, 0, 0};
+        app::log_fallback_battle(b.session, b.tables, summary);
+        CHECK(Battle::only(b.session.log).text ==
+              "Battle at Place: Blues against Reds; the attacker won. Ships lost: 0 and 2.");
+        CHECK(Battle::only(views[1].log).text == Battle::only(b.session.log).text);
+    }
+    SECTION("at the home of the invaders: a captured ship without a record of the campaign is their loss") {
+        const int invaders = sim::layout_for_slots(b.save->players.size()).code(sim::SpecialOwner::invaders);
+        combat.defender_player = invaders;
+        for (int i = 3; i < combat.count; ++i) {
+            ships.w16(i, kCampaignShip, -1);
+            ships.w8(i, sim::sf::drive, i == kBase ? 0 : 5);
+            ships.w8(i, sim::sf::owner, i == 3 ? 1 : invaders);  // number 3 is the attacker's now
+            ships.w8(i, sim::sf::original_owner, invaders);
+            ships.w8(i, sim::sf::removed, i == 5 ? 5 : 0);
+        }
+        report(1);
+        CHECK(Battle::only(views[1].log).text ==
+              "Battle at Place: Blues against invaders; the attacker won. Ships lost: 2 and 2.");
+        CHECK(b.session.log.empty());
+    }
+    SECTION("the guardian has its name") {
+        combat.defender_player = sim::layout_for_slots(b.save->players.size()).code(sim::SpecialOwner::guardian);
+        report(-1);
+        CHECK(Battle::only(views[1].log).text.starts_with("Battle at Place: Blues against the guardian; "));
+        views[1].log.clear();
+        b.session.language = Language::german;
+        report(-1);
+        CHECK(Battle::only(views[1].log).text.starts_with("Kampf bei Place: Blues gegen den Wächter; "));
     }
     SECTION("a draw at a colony") {
         combat.colony_slot = kColony;
@@ -244,6 +287,24 @@ TEST_CASE("battle log: a tactical battle leaves the same report for both players
         CHECK(e.anchor == kPlanet);
         CHECK(Battle::only(views[1].log).place == EventPlace::star);
     }
+}
+
+TEST_CASE("message log: a save without the turn it was made in has no lines of that turn (#2633)",
+          "[app][log][saves]") {
+    auto g = test::saves::running_game("log-of-no-turn", save::SidecarMode::modern);
+    auto& s = g.session;
+    s.program_mode = save::SidecarMode::modern;
+    constexpr int kFirstStardate = 35000;
+    const int today = static_cast<int>(save::full_stardate(*s.save)) - kFirstStardate;
+    s.log.clear();
+    s.log.add({.kind = EventKind::fleet, .turn = today, .text = "a battle of the last turn"});
+    s.log.add({.kind = EventKind::fleet, .turn = today + 1, .text = "a battle that has not happened"});
+    REQUIRE(app::save_to_slot(s, 3, "log").empty());
+    const auto map = app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(s.log.size() == 1);
+    CHECK(s.log.events().front().text == "a battle of the last turn");
 }
 
 // One ship, or none: the sentence has no plural that could be wrong (#1936).
