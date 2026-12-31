@@ -326,6 +326,11 @@ private:
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
+        hooks.tactical_report = [this](sim::EconomyState& st, const sim::CombatState& combat, int star, int result) {
+            if (report_played_) {
+                log_tactical_battle(session_, st, combat, star, result, report_again_);
+            }
+        };
         hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
             return ask({.kind = Kind::target, .turn = &ts, .tables = &st, .star = star, .human = human});
         };
@@ -624,6 +629,10 @@ private:
             const std::optional<int> result = battle_again(ts, setup, *step);
             if (!run_) {
                 battle_over(battle_check(setup.state), battle_check(setup.state, true));
+                // Only a save made while this battle's end was shown still needs its line. Without a checksum (saved at
+                // the council, or by an old program) the log says whether it is there.
+                report_played_ = !again_;
+                report_again_ = report_played_ && record_->saved_check.empty();
                 return result;
             }
             go_on(battle_check(run_->state), battle_check(run_->state, true));
@@ -636,6 +645,8 @@ private:
         result_.reset();
         OPENMOO2_LOG_DEBUG("app", "turn thread: waits for a tactical battle");
         pause(lock, State::battle);
+        report_played_ = true;
+        report_again_ = false;
         setup_ = nullptr;
         turn_ = nullptr;
         return result_;
@@ -716,6 +727,8 @@ private:
     bool answered_ = false;
     bool cancel_ = false;
     std::optional<int> result_;
+    bool report_played_ = false;          // the battle that ends now leaves its line in the message log (#2633)
+    bool report_again_ = false;           // ... unless it stands there already
     std::shared_ptr<TurnRecord> record_;  // Session::turn while the turn runs
     bool again_ = false;                  // the steps of a loaded turn are played again; the next one is `next_`
     std::size_t next_ = 0;
