@@ -32,7 +32,7 @@ only the archives named in the table below.
 Text inside records is plain bytes up to the first NUL. **The bytes after the NUL are not cleaned**: they are leftovers
 of the tool that built the archive (parts of longer earlier strings), so a faithful reader must stop at the first NUL and
 a faithful writer has to keep the record size. Characters: ASCII; the language sets use some ASCII slots (`{ | }`) for
-accented letters, the font supplies the glyphs (*hypothesis*, from word shapes).
+accented letters, the font supplies the glyphs (*verified*, table of codes below).
 
 ## Layout kinds (verified by tool over the 1.31 installs, en/de/es/fr/it)
 
@@ -199,6 +199,11 @@ The help box ([`../help-areas.md`](../help-areas.md)) loads every page of the ch
 one after another with a title line per page (unless the title starts with 0x14). A plain text lookup of a help
 record reads only offset 103 on. Tool: `lbxtext.py help`, `lbxtext.help_pages`.
 
+**Records by subject** (*read* in the files, 2026-12-31, five languages of 1.31): the category lists 1 to 14 hold 211 technologies, 15 the 16 topics, 16 the 13 modifications of weapons (one of
+them, 228, is a placeholder no player should see). 630 to 642 are the pages of the 13 races, in the order of the E strings 645 to 657; 643 is the custom race. **A heading is not always the name used elsewhere:** of the 13 races the
+heading differs from the E string in 9 cases in English, 10 in Spanish, 1 in French, none in German and Italian; of 57 technologies looked at it differs from `TECHNAME` in 2 (English), 3 (German), 11 (French), 6 (Spanish) and 1
+(Italian). So look a page up by its number, never by its heading.
+
 ## Paragraph printer (static; one line break observed in the running game)
 
 Used by help boxes, text boxes, diplomacy speech, event messages and descriptions. It is a separate module from the
@@ -327,7 +332,7 @@ popup of a leader uses printf formats of the E strings, not these codes.
 
 - The binding table that connects the string numbers to game variables (a remake needs the number to use mapping per
   string; it can be derived from the binding routine).
-- Language font slots for accented letters; glyph widths per font for an exact wrap check against the screen.
+- Glyph widths per font for an exact wrap check against the screen.
 - Leader record bytes 52 and 56, status values other than 4, 0 and 0xFF; the unknown `u16`/`u8` fields of the skill table;
   the live check of the codes 0x82 and 0x84-0x95 (the diplomacy screen can be
   reached headless: force the contact bytes in memory, click AUDIENCE, then the race portrait).

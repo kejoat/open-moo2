@@ -11,6 +11,8 @@ live memory reads; **verified** = reproduced pixel for pixel against raw DOSBox 
 
 - The map window is the screen rectangle **(22, 22) to (527, 421)**, inclusive (506 x 400 pixels). Everything of the
   map is drawn with this clip rectangle; the frame picture around it is drawn with the whole screen as clip.
+- The two words ZOOM are part of the frame picture only (rows 445 to 452, columns 249 to 292); the pictures of the two pressed halves cover the rows 428 to 443 and 455 to 473. The pressed pictures of the six
+  screen buttons hold all the words of their half (*read* in the pictures, 2026-12-31, #2626).
 - Galaxy coordinates (the star table's x/y, 30 units per parsec) become screen pixels per axis as
   `screen = (g - view) * 10 / scale + 21`: the difference is a 16-bit value, the division truncates toward zero
   (signed), and 21 is the screen position of the view's top-left corner. `scale` is 10, 15, 20 or 30 (tenths of a

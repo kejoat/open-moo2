@@ -128,6 +128,8 @@ game of 41 colonies, a new game, and both saving and a turn once more on a PC sl
   player. One step for each such turn.
 - **A save read or written** makes one step, too. The pointer is drawn anew only when the mouse moves, so a hand that rests stays a hand; whoever moves the mouse meanwhile sees the
   clock (0.02 s while reading, 0.05 s while writing on the slowed PC). Writing puts the pointer of before back. The automatic save of every fourth turn counts as well.
+- **Which pictures** (*read* in the font file, 2026-12-30, #2506): of the 13 palette entries only number 2 has empty pictures under the numbers 7 to 10, so a clock over a screen with that palette would be invisible.
+  The entries 0, 1 and 4 to 12 have the clock of entry 0; entry 3 (battles) has it at 15 to 18.
 
 The remake (`app::PointerClock`, one for the program's run):
 

@@ -97,7 +97,7 @@ first, which is one frame of its own.
 - **At the target** an explosion of 17 x 17 pixels runs while the beam is there (`BEAMS.LBX` 0x41, 0x42), with sound 29 (a stack: 28).
 - **Shield:** a beam the shield stops ends a third of the shield's diameter before the target. At the planet the diameter for this is that of slot 0's
   hull class (63), not of the shield that is drawn (0xa6eae, 0xa96d2; *verified*). The shield lights up there: ten pictures,
-  the middle ones again while beams arrive, then it fades. The pictures are five views (0, 22.5 .. 90 degrees), mirrored for the rest of
+  the middle ones (4, 5 and 6) again while beams arrive, one picture a tick, so about six pulses a second (seen in the remake's battle pictures, whose frames equal the original's, 2026-12-29, #2438), then it fades. The pictures are five views (0, 22.5 .. 90 degrees), mirrored for the rest of
   the circle, in a set for each hull size; another set is taken when a shot got through, one picture covers the whole ship for the
   modification 0x100. Diameters: 25, 46, 63, 76 for the hull sizes, 117, 155, 193, 215 for planets. Sound 38, or 42 while a beam is thrown back ([`game-audio.md`](game-audio.md)).
   The shield is glass of four colours (20 + 3 i percent); the ship, or the planet (0xa9e69), is drawn once more below it, lightened by 30 + 4 k percent.

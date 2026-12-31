@@ -1930,7 +1930,7 @@ For a player:
   hull class leaves both as they were. The line of that class is dim without a yard (*verified*).
 - **News studio** (#2407, *verified*): it goes round without an end. Its header and that of the council chamber name the last picture as the one to go on with; with flag 0x20 that means from the beginning (*read* for the chamber).
 - **Star names in the words of an empire** (#2292, *read* in the five languages): only the messages 0x17, 0x20, 0x2B, 0x34, 0x3D, 0x50, 0x92 and 0x97 name the star of relation slot +0x67F.
-- **The smallest font** (#2149, *read* in every installed edition): font 0 has pictures of its own on the codes 0xCA to 0xD5 and on others above 0x7E such as 0xA3, fonts 1 to 5 have none there.
+- **The smallest font** (#2149, *read* in the font files, corrected 2026-12-31): font 0 has pictures without a meaning on most codes from 0x7F to 0xFE, 21 to 24 of them are empty; fonts 1 to 5 have none there ([`docs/re/formats/lbx-fonts.md`](../docs/re/formats/lbx-fonts.md)).
 
 For a player:
 
@@ -1978,7 +1978,8 @@ For a player:
   save is read or written, there only when the mouse moves meanwhile. A turn ended with TURN keeps the hand, however long it takes ([`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md) "The clock").
 - **More about clicks and keys** (#2437, #2473, *verified*; the rule itself stands under batch 161): the right button counts at its release, too, and closes notices, the help and the command summary; only the help of a button opens at the press.
   The middle button does nothing. A key waits only while the held button is over a field at that moment; on the frame of the map and in the gaps of some windows it counts at once.
-- **A second click over a film** (*verified*, one save, one to two tries each): the window behind a film ended with the left button stands about 0.3 s after the press, one ended with the right button about 0.2 s. What is over before is lost, a click after that counts.
+- **A second click over a film** (*verified*, 80 trials of 2026-12-30, #2486): the window behind a film ended with the left button stands 0.27 s after the press (median; 0.22 to 0.56 s). A second press of either button counts when it goes down at most about 0.07 s before that, an earlier one is
+  lost. One click held for up to 0.35 s never counts, one held for 0.8 s did. After the right button the window stood after about 0.2 s (few tries) ([`docs/re/input-fields.md`](../docs/re/input-fields.md)).
 - **Help boxes of the new game screen** (#2456, *verified*): the box of each of the three switches shows the switch's picture, and two of the three titles need two lines because of it. In the English help archive 119 records name a picture (*read*).
 - **Spanish help, older file** (#2447, *read*): one record has the code 0xA4 inside two words, for which the font has no picture; the newer file does not.
 
@@ -1986,7 +1987,30 @@ For a player:
 
 - The pointer does not change while a turn you ended yourself is worked out; that is no fault (*verified*).
 - With "wait after every turn" off a key or a click stops the row of quiet turns (*verified*).
-- A quick double click over a film is safe; from about a third of a second on the second click counts in the window behind it and can hire a leader (*verified*).
+- Click once to end a film: a second click counts in the window behind it from about 0.2 s after the first on and can hire a leader before the offer can be read (*verified*, 80 trials).
+
+### What batches 163 to 166 added (2026-12-30 and 31, English 1.31 unless named)
+
+*verified* = seen in the running original, *oracle* = made by its own routines, *read* = read in the program or its data only.
+
+- **A plan of revenge is mostly forgotten** (#2583, *oracle*): the answer of a provoked computer empire writes its plan (0x4F59B, step 44) but starts no wait (+0x816), and step 9 of the next turn (0x53EDB) drops every plan without one, before a fleet could leave
+  ([`docs/re/original-bugs.md`](../docs/re/original-bugs.md) Q42).
+- **A computer fleet without bombs never attacks a colony** (#2583, *read*, 0xE79E9): it wants more bombs than the ground defence, so 0 against 0 is no attack either ([`docs/re/combat.md`](../docs/re/combat.md)).
+- **An event stays with the empire it began with** (#2125, *oracle*, 400 conquests): plague, comet and population boom name the loser of a conquered colony, and he, not the new owner, counts as having a bad event (Q41, [`docs/re/events.md`](../docs/re/events.md)).
+- **Two people at one computer, demand of a system** (#2068, *verified*): the one who is asked sees the map of the stars with the star's name, its colonists and planets. Yes writes only the star's +0x68, no writes nothing there ([`docs/re/hotseat.md`](../docs/re/hotseat.md)).
+- **Custom race with several people** (#2634, *verified*): Escape at the choice of the picture changes the screen in one step, without a fade ([`docs/re/new-game.md`](../docs/re/new-game.md)).
+- **Design data in the REFIT boxes and on the build screen** (#1871, *verified*, English, German, Spanish): a paragraph that is too high for its box gets the smallest font; the gaps between letters are not narrowed there, because the printer of formatted texts reads them from the font
+  ([`docs/re/build-screen.md`](../docs/re/build-screen.md)). The ship window has no limit of width ([`docs/re/ship-window.md`](../docs/re/ship-window.md)).
+- **Help box higher than the screen** (#2481, *verified*, French): nothing shortens it, the heading and CLOSE are cut ([`docs/re/help-areas.md`](../docs/re/help-areas.md)).
+- **Answers in an audience** (#2659, *read* in five languages): of the messages 0x82 to 0xAF only 0x92 and 0x97 name a star; no refusal names a treaty, a third empire or a building ([`docs/re/diplomacy-audience.md`](../docs/re/diplomacy-audience.md)).
+- **Text tables** differ in length from edition to edition (#2504, *read*); help pages 630 to 642 are the 13 races, and headings are not always the names used elsewhere (#2674, #2767, *read*; [`docs/re/formats/lbx-text.md`](../docs/re/formats/lbx-text.md)).
+- **Pointer pictures** (#2506, *read*): of the 13 palette entries only number 2 has empty pictures for the clock ([`docs/re/mouse-pointer.md`](../docs/re/mouse-pointer.md)).
+- **Battle panel** (#2616, *verified*): the black line above it and the black corners are painted into its picture ([`docs/re/tactical-combat-screen.md`](../docs/re/tactical-combat-screen.md)).
+
+For a player:
+
+- Provoking a computer empire is safer than it looks: it plans a secret attack at once but mostly forgets it a turn later (*oracle*).
+- Whoever loses a colony with a plague or a comet is spared by other disasters until that event is over (*oracle*).
 
 ### What batch 156 added (2026-12-28, English 1.31)
 

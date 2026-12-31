@@ -35,7 +35,7 @@ third) at +12/+20/+28, current height/line feed/vertical/horizontal spacing at +
 +44, current offsets at +300.
 
 `FONTS.LBX` (1.31 English, tool): heights 6, 9, 12, 13, 15, 23; horizontal spacing 1, 1, 2, 2, 2, 3; vertical spacing
-1, 2, 1, 2, 2, 3. Font 0 has 255 glyphs (codes 0..254), fonts 1..5 have 126 glyphs with width > 0. A selection copies
+1, 2, 1, 2, 2, 3. Font 0 has 255 glyphs (codes 0..254; see "Font 0 above 0x7E"), fonts 1..5 have 126 glyphs with width > 0. A selection copies
 only codes 0..254 (static), so code 255 is never drawn.
 
 ## Glyph coding (verified)
@@ -64,6 +64,14 @@ Codes 1-4 switch between the three stored colour sets (1 = first, 2 and 4 = seco
 start, y + line feed); 21 and 0 end the string; 25 and 29 take the next byte as a column (x = start + value); others
 below 32 are printed as glyphs. Justified printing spreads the remaining width over
 the spaces and the gaps between characters (rule and order: [`../info-screen.md`](../info-screen.md) "Drawing").
+
+### Font 0 above 0x7E
+
+*Read* in the font files (2026-12-31, `FONTS` of 1.31 and 1.40b23, `FONTSG`, `FONTSF`, `FONTSS`, `FONTSI`): in font 0 every code from 0x7F to 0xFE is 8 pixels wide. 21 to 24 of these 128 codes
+are empty (0x95 to 0x9C in every file), the others hold pictures without a meaning, other ones in each language's file. In the fonts 1 to 5 these codes have the width 0. The game's own texts use none of these codes but for
+two bytes of an older Spanish help. A program that adds signs of its own must not take one of these codes for free.
+
+Of the letters each language uses ([`lbx-text.md`](lbx-text.md), table of codes) font 0 lacks one: the Spanish o with an accent (`}`) is 1 pixel wide and empty. The original leaves a gap there (*verified* 2026-12-30, #1871).
 
 ## Outline styles (verified for the styles 1 and 4: race sentences, names on the map; the others static)
 

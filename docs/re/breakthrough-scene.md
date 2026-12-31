@@ -20,6 +20,9 @@ monitor and opens the choice of the next field. A field without a known applicat
 | monitor | `SCIENCE.LBX` | 15: opens, then loops over 5 .. 14; played backwards at the end |
 | application | one archive per application, with its own palette part | endless |
 
+The 211 application pictures are at most 208 wide and 270 high. Five of them (1, 3, 44, 110, 122) also use the colours 252 and 253, which come from the room's palette (`SCIENCE.LBX` 0, colours 192 to 255); a window with another
+palette has to take the two from there (*read* in the files, 2026-12-30, #2415).
+
 The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
 
 ## Technologies captured with a colony (#1196)
