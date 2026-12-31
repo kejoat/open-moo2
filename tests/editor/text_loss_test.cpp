@@ -330,9 +330,10 @@ TEST_CASE("text loss: the first saving of a new campaign sees what somebody else
     Bench b;
     fs::path file;
     {
-        const AfterEachWrite other{[&](const fs::path& written) {
-            if (written.filename() == "campaign.json" && file.empty()) {
-                file = written.parent_path() / "text" / "de.json";
+        const BeforeEachStep other{[&] {
+            const fs::path folder = fs::directory_iterator(work_folder(b.root))->path();
+            if (file.empty() && fs::exists(folder / "campaign.json")) {  // everything is there, just now
+                file = folder / "text" / "de.json";
                 std::ofstream(file, std::ios::binary) << R"({ "noted": "By somebody else" })";
             }
         }};
@@ -390,7 +391,8 @@ TEST_CASE("text loss review: a repair pressed while typing mends the line that w
     b.by_hand(
         {set_value(b.in_map({std::string{"places"}}),
                    json(R"([{ "id": "one", "star": 3, "name": "one" }, { "id": "two", "star": 4, "name": "two" }])")),
-         words(kEn, "one", "Sol "), words(kEn, "two", "Farol "), set_value(b.in_map({std::string{"at_start"}}), json(R"([
+         words(kEn, "one", "Sol "), words(kEn, "two", "Farol "),
+         set_value(b.in_map({std::string{"at_start"}}), json(R"([
                    { "do": "change_planet", "place": "one", "orbit": 1, "climate": 8, "minerals": 2 },
                    { "do": "change_planet", "place": "two", "orbit": 1, "climate": 8, "minerals": 2 }])"))});
     const auto second = std::ranges::find(b.work->points(), "two", &Point::text_key);

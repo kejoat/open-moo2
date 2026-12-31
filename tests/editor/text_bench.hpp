@@ -15,6 +15,7 @@
 
 #include "../test_tmp.hpp"
 #include "made_up_galaxy.hpp"
+#include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/editor/advice.hpp"
@@ -62,6 +63,27 @@ struct Bench {
         auto opened = editor::Work::open(folder(), root, made_up_look());
         REQUIRE(opened.has_value());
         work = std::move(*opened);
+    }
+    // The same, and drafts in this file until it has only so much room left (roughly: not less, and not much more).
+    void fill(const std::string& file, std::size_t left, std::vector<editor::Command> commands) {
+        editor::Document document = work->document();
+        REQUIRE(document.change("by hand", commands).has_value());
+        for (int n = 0;; ++n) {
+            constexpr std::size_t kRound = 32;  // the name of a draft and what stands round it
+            const std::size_t now = document.file_text(file).size();
+            if (now + left + kRound >= campaign::kMaxTextFile) {
+                break;
+            }
+            const std::size_t room = std::min<std::size_t>(campaign::kMaxTextFile - now - left - kRound, 4000);
+            const auto done =
+                document.change("fill", {words(file, "draft." + std::to_string(n), std::string(room, 'd'))});
+            REQUIRE(done.has_value());
+        }
+        std::vector<editor::Command> all;
+        for (const std::string& name : document.file_names()) {
+            all.push_back(editor::set_value({name}, *document.find({name})));
+        }
+        by_hand(std::move(all));
     }
     // The name of the text a part shows; "" = it names none.
     [[nodiscard]] std::string key(const editor::Path& named) const {

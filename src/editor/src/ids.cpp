@@ -190,6 +190,16 @@ public:
         the_texts();
         return std::move(out_);
     }
+    // What stands for the id in the texts, and what then.
+    [[nodiscard]] std::vector<std::pair<std::string, std::string>> in_texts() const {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const std::optional<Swap>& swap : {direct(), afar()}) {
+            if (swap) {
+                out.emplace_back(swap->from, swap->to);
+            }
+        }
+        return out;
+    }
 
 private:
     void set(Path at, std::string_view text) { out_.push_back(set_value(std::move(at), text_value(text))); }
@@ -298,18 +308,25 @@ private:
         return out;
     }
 
+    // "{place:gate}", as the texts of its own map name it.
+    [[nodiscard]] std::optional<Swap> direct() const {
+        return use_.placeholder.empty() ? std::nullopt
+                                        : std::optional{Swap{std::format("{{{}:{}}}", use_.placeholder, from_),
+                                                             std::format("{{{}:{}}}", use_.placeholder, to_)}};
+    }
+    // "{place:map/gate}", as those of another one do.
+    [[nodiscard]] std::optional<Swap> afar() const {
+        if (kind_ == IdKind::place) {
+            return Swap{std::format("{{place:{}/{}}}", station_, from_), std::format("{{place:{}/{}}}", station_, to_)};
+        }
+        return kind_ == IdKind::station
+                   ? std::optional{Swap{std::format("{{place:{}/", from_), std::format("{{place:{}/", to_)}}
+                   : std::nullopt;
+    }
+
     // The placeholders: of a part of a map in the texts that its map and the stations behind it show, else in all.
     void the_texts() {
-        std::optional<Swap> direct, afar;
-        if (!use_.placeholder.empty()) {
-            direct = Swap{std::format("{{{}:{}}}", use_.placeholder, from_),
-                          std::format("{{{}:{}}}", use_.placeholder, to_)};
-        }
-        if (kind_ == IdKind::place) {
-            afar = Swap{std::format("{{place:{}/{}}}", station_, from_), std::format("{{place:{}/{}}}", station_, to_)};
-        } else if (kind_ == IdKind::station) {
-            afar = Swap{std::format("{{place:{}/", from_), std::format("{{place:{}/", to_)};
-        }
+        const std::optional<Swap> on_map = direct(), elsewhere = afar();
         std::set<std::string_view> shown;  // the texts of these stations
         const std::set<std::string_view> speaking = speaks_of_it();
         for (const JsonValue& s : stations_of(d_)) {
@@ -331,9 +348,9 @@ private:
                 continue;
             }
             for (const JsonMember& m : texts->members) {
-                std::string text = swapped(m.value.string, afar);
+                std::string text = swapped(m.value.string, elsewhere);
                 if (kind_ == IdKind::variable || shown.contains(m.key)) {
-                    text = swapped(std::move(text), direct);
+                    text = swapped(std::move(text), on_map);
                 }
                 if (m.value.is_string() && text != m.value.string) {
                     set(Path{name, m.key}, text);
@@ -455,13 +472,14 @@ Expected<std::monostate, Words> rename_id(Document& document, IdKind kind, std::
         }
     }
     // Tried on a copy: nothing is left of a renaming that the game does not like.
-    const std::vector<Command> commands = Renaming{document, kind, station, from, to}.commands();
+    Renaming renaming{document, kind, station, from, to};
+    const std::vector<Command> commands = renaming.commands();
     Document trial = document.without_steps();
     if (auto done = trial.change({}, commands); !done) {
         return Unexpected<Words>{done.error()};
     }
     // The texts name it in braces: that is all that may be another in them.
-    if (const auto lost = lost_text(document, trial, {})) {
+    if (const auto lost = lost_text(document, trial, {.renamed = renaming.in_texts()})) {
         return Unexpected<Words>{words_of_loss(*lost)};
     }
     // Everything the game says about both, not only what it shows, sorted into kinds: none may have become larger.

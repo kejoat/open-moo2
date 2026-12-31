@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/campaign/package.hpp"
@@ -58,6 +59,9 @@ public:
     // The document goes to the copies as it is: the program ends, and the folder has a version of somebody else.
     [[nodiscard]] Expected<std::filesystem::path, Words> keep_version(const Document& document, const Moment& when);
 
+    // What the author has to know of an interrupted saving, once; empty = nothing.
+    [[nodiscard]] Words take_note() { return std::exchange(told_, {}); }
+
     [[nodiscard]] Copies* copies() noexcept { return copies_ ? &*copies_ : nullptr; }
     [[nodiscard]] const std::filesystem::path& folder() const noexcept { return folder_; }
 
@@ -83,7 +87,8 @@ private:
     campaign::PackageFiles known_{};  // what the folder holds, always as it is after the last thing done there
     std::string main_{};              // the campaign.json that keep_mine() did not find any more
     std::string copied_day_{};        // the day of work that has its copy
-    bool own_note_ = false;           // the note of an unfinished writing is one of this program
+    std::string own_note_{};          // the mark of the last note this program has made
+    Words told_{};
 };
 
 struct Storage::Opened {

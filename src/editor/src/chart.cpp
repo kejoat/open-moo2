@@ -14,6 +14,7 @@
 
 #include "json_parts.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plan.hpp"
 
@@ -230,15 +231,19 @@ struct Reader {
     }
 
     void answers(const JsonValue& v, ChartStation& s) const {
+        // Only what can be shown: a file may have thousands of answers with one text as long as a book. It stays as it
+        // is, and the game's reader says what is too much (#2789).
+        constexpr std::size_t kMostShown = 100, kLetters = 300;
         const std::vector<JsonValue>& list = list_in(v, "options");
-        for (std::size_t i = 0; i < list.size(); ++i) {
+        s.by_hand = s.by_hand || list.size() > kMostShown;
+        for (std::size_t i = 0; i < std::min(list.size(), kMostShown); ++i) {
             if (!list[i].is_object()) {
                 s.by_hand = true;
                 continue;
             }
             s.by_hand = s.by_hand || !only(list[i], {"id", "text", "to"});
             s.ways.push_back({.kind = WayKind::answer,
-                              .name = word(text_in(list[i], "text")),
+                              .name = shortened(word(text_in(list[i], "text")), kLetters),
                               .only_if = condition_in(list[i], "needs"),
                               .to = text_in(list[i], "to"),
                               .at = longer(station_path(s.node), {std::string{"options"}, i})});

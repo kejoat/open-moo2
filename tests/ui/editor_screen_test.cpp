@@ -14,6 +14,7 @@
 
 #include "../../src/ui/src/editor_places.hpp"
 #include "../editor/made_up_galaxy.hpp"
+#include "../editor/text_bench.hpp"
 #include "../test_tmp.hpp"
 #include "editor_desk.hpp"
 #include "field_stack.hpp"
@@ -365,6 +366,24 @@ TEST_CASE("editor: leaving waits for the saving, and a second time leaves all th
     CHECK(d.screen->status().starts_with("Not saved"));
     d.fields.key(Key::escape);
     CHECK(d.left == 1);
+}
+
+TEST_CASE("editor: DONE waits until it was said why a text was taken back (#2794)", "[ui][editor][limits]") {
+    test::Bench b;
+    b.fill(test::kEn, 40, {test::words(test::kEn, b.key(b.begin()), "X")});
+    Desk d;
+    d.desk->work = std::move(b.work);
+    for (int n = 0; n < 4; ++n) {
+        d.press(kNext);
+    }
+    REQUIRE(d.screen->page() == EditorPage::words);
+    REQUIRE(d.desk->work->type(editor::Work::Text::begin, "t", "").empty());
+    d.click(kNext);  // at once: with Tab the field is left before, and the page has said it
+    CHECK(d.left == 0);
+    CHECK(d.screen->status().starts_with("The text says again what it said before"));
+    d.click(kNext);
+    CHECK(d.left == 1);
+    CHECK(d.desk->work->plan().begin == "X");
 }
 
 TEST_CASE("editor: light shows where the keys are, after Tab as well as after an arrow (#1420)", "[ui][editor][mark]") {

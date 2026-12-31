@@ -12,6 +12,7 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json_write.hpp"
+#include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/ids.hpp"
 #include "own_text.hpp"
 
@@ -753,17 +754,23 @@ ChartResult ChartEdit::set_victory(std::string_view station, bool victory) const
     if (s->victory != victory) {
         out.commands.push_back(
             set_value(node_path(s->node, {std::string{"result"}}), text_value(victory ? "victory" : "defeat")));
-        // The program's own words follow, as long as nobody has written others.
-        const ChartText page = page_of(document_, *s);
-        const Words was = own_page(s->kind, s->victory), now = own_page(s->kind, victory);
-        if (!page.at.empty() && page.words == (german() ? was.de : was.en)) {
-            // Another part that shares the text keeps it: this page gets one of its own then.
-            OwnText own = own_text(document_, page.named);
-            if (own.before.empty()) {
-                out.words.emplace(std::get<std::string>(own.at.front()), std::get<std::string>(own.at.back()));
+        // The program's own words follow on every page, as long as nobody has written others: the general ones, and
+        // those the guide has made of the goals of a map (#2791).
+        const auto say = [this](const Words& words) { return german() ? words.de : words.en; };
+        const std::string general = say(own_page(s->kind, s->victory));
+        Ids fresh;
+        for (std::size_t n = 0; n < s->pages; ++n) {
+            const ChartText page = page_of(document_, *s, n);
+            if (page.at.empty() || (page.words != general && !is_own_end(page.words, german()))) {
+                continue;
             }
-            std::ranges::move(own.before, std::back_inserter(out.commands));
-            out.commands.push_back(set_value(std::move(own.at), text_value(german() ? now.de : now.en)));
+            // Another part that shares the text keeps it: this page gets one of its own then.
+            OwnText text = own_text(document_, page.named, {}, &fresh);
+            if (text.before.empty()) {
+                out.words.emplace(std::get<std::string>(text.at.front()), std::get<std::string>(text.at.back()));
+            }
+            std::ranges::move(text.before, std::back_inserter(out.commands));
+            out.commands.push_back(set_value(std::move(text.at), text_value(say(own_page(s->kind, victory)))));
         }
     }
     return out;

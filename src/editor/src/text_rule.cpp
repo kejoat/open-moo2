@@ -60,18 +60,24 @@ Names names_in(const Document& document) {
     return out;
 }
 
-// The words without what stands in braces: "At {place:gate}" is "At {}".
-std::string without_names(std::string_view words) {
-    std::string out;
-    bool inside = false;
-    for (const char c : words) {
-        inside = inside && c != '}';
-        if (!inside) {
-            out += c;
+// Whether the words are the old ones with nothing else but the new names of what was renamed; which of them count
+// depends on where the text is shown, so any part of the list will do.
+bool only_renamed(const std::string& old, const std::string& now,
+                  const std::vector<std::pair<std::string, std::string>>& renamed) {
+    for (std::size_t which = 1; which < (std::size_t{1} << renamed.size()); ++which) {
+        std::string said = old;
+        for (std::size_t i = 0; i < renamed.size(); ++i) {
+            const auto& [from, to] = renamed[i];
+            for (std::size_t at = (which >> i) % 2 != 0 ? said.find(from) : std::string::npos; at != std::string::npos;
+                 at = said.find(from, at + to.size())) {
+                said.replace(at, from.size(), to);
+            }
         }
-        inside = inside || c == '{';
+        if (said == now) {
+            return true;
+        }
     }
-    return out;
+    return false;
 }
 
 }  // namespace
@@ -123,7 +129,7 @@ std::optional<TextName> lost_text(const Document& before, const Document& after,
                 return TextName{file, m.key};  // no step is meant for it, also not one that takes its part out
             }
             const bool only_names =
-                words != nullptr && words->is_string() && without_names(words->string) == without_names(m.value.string);
+                words != nullptr && words->is_string() && only_renamed(m.value.string, words->string, meant.renamed);
             const bool of_author = meant.words.contains({file, m.key});
             const bool with_part = words == nullptr && parts_take && was.any.contains(m.key) && !is.any.contains(m.key);
             const bool of_story = meant.story && was.any.contains(m.key) && !was.whole.contains(m.key);

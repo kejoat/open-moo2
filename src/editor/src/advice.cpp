@@ -446,6 +446,22 @@ std::string own_end(const Plan& plan) {
     return out;
 }
 
+bool is_own_end(std::string_view words, bool german) {
+    constexpr std::string_view kBetween = "\n\n";
+    const auto own = [&](std::string_view part) {
+        const auto says = [&](const CardWords& card) { return pick(german, card.end.en, card.end.de) == part; };
+        return says(kNoCard) || std::ranges::any_of(kCardWords, says);
+    };
+    for (std::size_t next = 0; next != std::string_view::npos;) {
+        next = words.find(kBetween);
+        if (!own(words.substr(0, next))) {
+            return false;
+        }
+        words.remove_prefix(next == std::string_view::npos ? words.size() : next + kBetween.size());
+    }
+    return true;
+}
+
 std::vector<Piece> sentence_of(const Task& t, const Plan& plan, const std::vector<std::string>& rivals, bool german) {
     using enum FieldKind;
     std::vector<Piece> out;

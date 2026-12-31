@@ -928,6 +928,10 @@ Transition ChartScreen::back() {
         return change_screen(place_->chart.from);
     }
     desk_->work->finish_typing();
+    if (const editor::Words note = desk_->work->take_note(); !note.empty()) {  // nobody would read it any more
+        tell(said(note));
+        return Transition::stay();
+    }
     if (!desk_->work->save_now() && !std::exchange(leave_anyway_, true)) {
         tell(say({"Not saved yet. Once more leaves all the same, and the last changes are lost.",
                   "Noch nicht gespeichert. Noch einmal verlässt den Editor trotzdem, die letzten Änderungen gehen "

@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/editor/document.hpp"
 
@@ -21,12 +22,14 @@ using TextName = std::pair<std::string, std::string>;
 struct Meant {
     std::set<TextName> words{};  // these get other words or go: the author types in them or has said so
     bool story = false;          // the stations of a ready-made story take the place of all others
+    // An id has got another name: what stands for it in the texts, and what then ("{place:gate}", "{place:door}").
+    std::vector<std::pair<std::string, std::string>> renamed{};
 };
 
 // The first text the way from one state to the other would take; none = the rule is kept. A text may
 // - get other words or go when it is `meant`, but only when it is a text: what somebody has put there by a slip stays,
 // - go together with the last part of the campaign that showed it,
-// - name something else in its braces ("{place:gate}") that has got another id.
+// - name the same thing by its new id.
 // And a part that is new, or shows another text than before, must not find words in any language that were there for
 // something else.
 [[nodiscard]] std::optional<TextName> lost_text(const Document& before, const Document& after, const Meant& meant);

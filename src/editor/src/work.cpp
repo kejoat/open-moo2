@@ -219,6 +219,7 @@ Expected<std::unique_ptr<Work>, Words> Work::open(const std::filesystem::path& f
     }
     std::unique_ptr<Work> out{new Work(std::move(opened->document), std::move(campaigns), std::move(look))};
     out->storage_.emplace(std::move(opened->storage));
+    out->taken_back_ = out->storage_->take_note();
     out->lamp_ = Lamp::saved;
     out->renew();
     OPENMOO2_LOG_INFO("editor", "opened {}", log::path_str(folder));
@@ -462,7 +463,7 @@ std::string Work::said_so_far() const {
 }
 
 // All that belongs to the typing is one step: also the words that an empty field gets, or that its text goes.
-void Work::finish_typing() {
+bool Work::finish_typing() {
     same_field_ = {};
     same_rule_.clear();
     renaming_.reset();
@@ -470,7 +471,7 @@ void Work::finish_typing() {
     const std::optional<Typed> typed = std::exchange(typed_, std::nullopt);
     if (!typed) {
         document_.finish_typing();
-        return;
+        return false;
     }
     const bool german = plan_.language == "de";
     const auto say = [&](const Words& words) { return german ? words.de : words.en; };
@@ -515,9 +516,9 @@ void Work::finish_typing() {
         }
     }
     const bool other = !commands.empty();
-    if (Words fault = other ? carry_out("typing", std::move(commands), {.words = {name_of(typed->at)}}, Into::last_step)
-                            : Words{};
-        !fault.empty()) {
+    const Words fault =
+        other ? carry_out("typing", std::move(commands), {.words = {name_of(typed->at)}}, Into::last_step) : Words{};
+    if (!fault.empty()) {
         // The longer words have no room in the file, perhaps: the text says again what it said before the typing, and
         // nothing blank is left for Redo or for the next saving (#2758).
         document_.drop_last();
@@ -531,6 +532,7 @@ void Work::finish_typing() {
     if (other) {
         changed();
     }
+    return !fault.empty();
 }
 
 Words Work::set_field(std::string step, const Task& value, FieldKind field) {
@@ -865,25 +867,35 @@ Work::Did Work::tell_story(std::string step, Story story) {
 
 // ---- goals and events ----
 
-void Work::words_follow(const Plan& before) {
-    if (!has_map_ || before.map != plan_.map) {
-        return;
+// What nobody has touched in the words of the map speaks of the goals as they are after the step. Both are one step,
+// tried together: an ending that praises what nobody asks for any more is worse than a goal that has no room (#2793).
+Expected<Work::Change, Words> Work::with_words(std::vector<Command> commands) const {
+    Change out{.commands = std::move(commands)};
+    Document trial = document_.without_steps();
+    if (!has_map_ || !trial.change({}, out.commands)) {
+        return out;  // whoever carries it out says why it cannot be
     }
-    Plan after = plan_;
-    if (before.begin == own_begin(before)) {
-        after.begin = own_begin(plan_);
+    const auto now = read_plan(trial, map_);
+    if (!now) {
+        return out;  // it has become a map made by hand
     }
-    if (after.ends && before.ends && before.end == own_end(before)) {
-        after.end = own_end(plan_);
+    Plan after = *now;
+    if (plan_.begin == own_begin(plan_)) {
+        after.begin = own_begin(*now);
     }
-    if (after == plan_) {
-        return;
+    if (after.ends && plan_.ends && plan_.end == own_end(plan_)) {
+        after.end = own_end(*now);
     }
-    auto more = plan_changes(document_, after);
-    if (more && !more->empty() &&
-        carry_out("words", std::move(*more), {.words = meant_by(document_, plan_, after)}, Into::last_step).empty()) {
-        renew();
+    if (after == *now) {
+        return out;
     }
+    auto more = plan_changes(trial, after);
+    if (!more) {
+        return Unexpected<Words>{more.error()};
+    }
+    out.words = meant_by(trial, *now, after);
+    std::ranges::move(*more, std::back_inserter(out.commands));
+    return out;
 }
 
 Work::RuleDid Work::change_rules(std::string step, std::string_view station,
@@ -899,7 +911,6 @@ Work::RuleDid Work::change_rules(std::string step, std::string_view station,
         finish_typing();
     }
     same_rule_.clear();
-    const Plan before = plan_;
     auto made = make(RuleEdit{document_, map, galaxy_of_map(map)});
     if (!made) {
         return {.fault = made.error()};
@@ -907,11 +918,13 @@ Work::RuleDid Work::change_rules(std::string step, std::string_view station,
     if (made->commands.empty()) {
         return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
     }
-    if (Words fault = carry_out(std::move(step), std::move(made->commands), {}); !fault.empty()) {
+    auto whole = with_words(std::move(made->commands));
+    if (Words fault = whole ? carry_out(std::move(step), std::move(whole->commands), {.words = std::move(whole->words)})
+                            : whole.error();
+        !fault.empty()) {
         return {.fault = std::move(fault)};
     }
     renew();
-    words_follow(before);
     changed();
     same_rule_ = same;
     return {.chosen = std::move(made->chosen), .member = std::move(made->member)};
@@ -937,12 +950,20 @@ Expected<std::string, Words> Work::type_id(std::string step, IdKind kind, std::s
     }
     const std::string to = trimmed(words).empty() ? typing.first : id_from(words, taken);
     const auto done = rename_id(document_, kind, map, typing.first, to, std::move(step), &typing.known);
-    typing.now = done ? to : typing.first;
+    if (!done) {
+        // The name as far as it was typed: the field shows it, too.
+        if (typing.changed) {
+            (void)document_.redo();
+        }
+        renaming_ = std::move(typing);
+        return Unexpected<Words>{done.error()};
+    }
+    typing.now = to;
     typing.changed = typing.now != typing.first;
     renaming_ = std::move(typing);
     renew();
     changed();
-    return done ? Expected<std::string, Words>{renaming_->now} : Unexpected<Words>{done.error()};
+    return renaming_->now;
 }
 
 Words Work::type_place(std::string step, std::string_view station, std::string_view place, const std::string& words) {
@@ -1002,7 +1023,8 @@ Work::Did Work::repair(std::string step, Point point) {
         finish_typing();
         const auto still = std::ranges::find_if(points_, [&](const Point& p) {
             return p.repair == point.repair && p.station == point.station && p.text.en == point.text.en &&
-                   p.file == point.file && p.text_key == point.text_key && p.where == point.where && p.at == point.at;
+                   p.file == point.file && p.text_key == point.text_key && p.where == point.where && p.at == point.at &&
+                   p.way == point.way && p.task == point.task;
         });
         if (still == points_.end()) {
             return {.station = point.station};
@@ -1270,7 +1292,9 @@ Expected<TableTaken, Words> Work::take_table(std::string step, bool over) {
 // What is still being typed is finished first, in its own step: else Redo would bring back a text that was left empty,
 // and nobody would fill it or take it away any more.
 bool Work::undo() {
-    finish_typing();
+    if (finish_typing()) {
+        return true;  // the step of the typing is gone already, and the one before it is another matter (#2786)
+    }
     if (!document_.undo()) {
         return false;
     }
@@ -1280,7 +1304,9 @@ bool Work::undo() {
 }
 
 bool Work::redo() {
-    finish_typing();
+    if (finish_typing()) {
+        return true;
+    }
     if (!document_.redo()) {
         return false;
     }
@@ -1332,9 +1358,14 @@ std::optional<Words> Work::make_folder() {
         taken.push_back(name);
     }
     auto made = Storage::create(folder, copies_folder(campaigns_) / folder.filename(), document_.files());
-    if (!made) {  // it is tried once more in a few seconds; whatever somebody else has put there meanwhile stays
-        std::filesystem::remove(folder / "text", ec);
-        std::filesystem::remove(folder, ec);
+    if (!made) {
+        // It is tried once more in a few seconds, in another folder when this one stays: whatever somebody else has put
+        // there meanwhile is his. An empty folder goes, nothing else.
+        for (const std::filesystem::path& empty : {folder / "text", folder}) {
+            if (std::filesystem::is_directory(std::filesystem::symlink_status(empty, ec))) {
+                std::filesystem::remove(empty, ec);
+            }
+        }
         return made.error();
     }
     storage_.emplace(std::move(*made));
@@ -1345,6 +1376,13 @@ std::optional<Words> Work::make_folder() {
 bool Work::save_now() {
     finish_typing();
     return store();
+}
+
+// What the storage has to tell goes to the page with everything else.
+void Work::listen() {
+    if (Words said = storage_->take_note(); !said.empty()) {
+        taken_back_ = std::move(said);
+    }
 }
 
 bool Work::store() {
@@ -1364,6 +1402,7 @@ bool Work::store() {
         }
     }
     SaveResult result = storage_->save(document_, now());
+    listen();
     why_ = std::move(result.why);
     lamp_ = result.state == SaveResult::State::saved     ? Lamp::saved
             : result.state == SaveResult::State::changed ? Lamp::outside
@@ -1415,7 +1454,9 @@ Words Work::take_outside() {
     // What is done next begins with the files of the other one: it takes no step of before back. And Undo leads back to
     // the own version as it was meant: a text that was just emptied is none, or has its words again.
     finish_typing();
-    if (const auto taken = storage_->take_outside(document_, now()); !taken) {
+    const auto taken = storage_->take_outside(document_, now());
+    listen();
+    if (!taken) {
         return taken.error();
     }
     lamp_ = Lamp::saved;
@@ -1428,7 +1469,9 @@ Words Work::keep_mine() {
         return {};
     }
     finish_typing();
-    if (const auto theirs = storage_->keep_mine(now()); !theirs) {
+    const auto theirs = storage_->keep_mine(now());
+    listen();
+    if (!theirs) {
         return theirs.error();
     }
     lamp_ = Lamp::saving;

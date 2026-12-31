@@ -18,6 +18,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/editor/document.hpp"
@@ -242,8 +243,15 @@ Words Copies::begin(const Unfinished& writing, const Moment& when) {
     for (const auto& [name, hash] : writing.before) {
         before.push_back({name, text_value(hash)});
     }
+    std::vector<JsonMember> after;
+    for (const auto& [name, text] : writing.after.files) {
+        after.push_back({name, text_value(sha256_hex(text))});
+    }
     return write_copy(folder_ / kUnfinished, writing.after,
-                      object({{"time", text_value(when.text())}, {"before", object(std::move(before))}}));
+                      object({{"time", text_value(when.text())},
+                              {"mark", text_value(writing.mark)},
+                              {"before", object(std::move(before))},
+                              {"after", object(std::move(after))}}));
 }
 
 void Copies::finished() {
@@ -267,9 +275,19 @@ std::optional<Copies::Unfinished> Copies::unfinished() const {
     if (!after) {
         return std::nullopt;
     }
-    Unfinished out{.after = std::move(*after)};
+    Unfinished out{.after = std::move(*after), .mark = string_in(*what, "mark")};
     for (const JsonMember& m : before->members) {
         out.before[m.key] = m.value.string;
+    }
+    if (const JsonValue* files = what->find("after"); files != nullptr) {
+        out.whole = files->members.size() == out.after.files.size() &&
+                    std::ranges::all_of(files->members, [&](const JsonMember& m) {
+                        const std::string* text = out.after.find(m.key);
+                        return text != nullptr && sha256_hex(*text) == m.value.string;
+                    });
+    } else {  // of an older program, which did not say: a file less may be meant or missing
+        out.whole =
+            std::ranges::all_of(out.before, [&](const auto& file) { return out.after.find(file.first) != nullptr; });
     }
     return out;
 }
