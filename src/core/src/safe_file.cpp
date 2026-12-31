@@ -266,6 +266,10 @@ bool take_free_name(const std::filesystem::path& temp, const std::filesystem::pa
 
 }  // namespace
 
+bool move_to_free_name(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& ec) {
+    return take_free_name(from, to, ec);
+}
+
 std::optional<FileProblem> create_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
                                        [[maybe_unused]] std::chrono::milliseconds patience) {
     std::error_code ec;

@@ -338,6 +338,58 @@ TEST_CASE("an error ends the program: with several people everybody keeps his ow
     CHECK(g.session.log.events().front().text == "of the first");
 }
 
+TEST_CASE("an error ends the program: a turn that is kept keeps the lines of its battles (#2633)",
+          "[app][saves][log]") {
+    for (const bool kept : {true, false}) {
+        CAPTURE(kept);
+        Game g = running_game("openmoo2-error-kept-turn", save::SidecarMode::modern);
+        g.session.log.clear();
+        g.session.log.add({.turn = 1, .text = "today"});
+        g.session.log.add({.turn = 2, .text = "a battle of the turn"});
+        if (kept) {  // it came with a save and waits for a file
+            g.session.turn = std::make_shared<app::TurnRecord>();
+            g.session.turn->again = g.session.turn->kept = g.session.turn->told = true;
+        }
+        CHECK(fails(g, Part::picture) == After::saved);
+        CHECK((g.session.turn != nullptr) == kept);
+        CHECK(g.session.log.size() == (kept ? 2U : 1U));
+    }
+}
+
+TEST_CASE("--turns over a save from the middle of a turn: the lines of its battles go with the turn (#2633)",
+          "[app][saves][log]") {
+    Game g = running_game("openmoo2-turns-over-turn", save::SidecarMode::modern);
+    g.session.log.clear();
+    g.session.log.add({.turn = 2, .text = "a battle that comes again"});
+    g.session.turn = std::make_shared<app::TurnRecord>();
+    g.session.turn->again = g.session.turn->kept = g.session.turn->told = true;
+    REQUIRE(app::save_to_slot(g.session, 3, "turn").empty());
+    const fs::path file = app::game_save_path(g.session, g.session.save_dir, "SAVE3");
+    const auto lines_in = [](const fs::path& at) {
+        const auto read = save::load_save_with_sidecar(at);
+        REQUIRE(read.has_value());
+        REQUIRE(read->sidecar.has_value());
+        return std::ranges::count_if(read->sidecar->message_log, [](const std::string& line) {
+            return line.find("a battle that comes again") != std::string::npos;
+        });
+    };
+    REQUIRE(lines_in(file) == 1);
+    app::Options o;
+    o.headless = o.mute = o.skip_intro = true;
+    o.window_size = {640, 480};
+    o.frames = 5;
+    o.data_dir = g.options.data_dir;
+    o.load = file.string();
+    o.turns = 1;
+    o.save_dir = (g.root / "unused").string();
+    o.save_to = (g.root / "OTHER.omsave").string();
+    o.settings_file = (g.root / "settings.ini").string();
+    o.rules_dir = (fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules").string();
+    CHECK(app::run(o) == 0);
+    REQUIRE(fs::exists(g.root / "OTHER.omsave"));
+    CHECK(lines_in(g.root / "OTHER.omsave") == 0);
+}
+
 // The whole program: the turn of the made-up game ends at the first tick, the error comes after the first picture.
 TEST_CASE("an error ends the program: the main loop saves the game, and the error goes on (#1179)", "[app][saves]") {
     const bool classic = GENERATE(false, true);

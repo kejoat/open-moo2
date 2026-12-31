@@ -6103,7 +6103,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
     std::uint8_t bar_index = 0;
-    if (!options.tactical.empty()) {
+    const bool mixed = mixed_data(options);
+    if (!mixed && !options.tactical.empty()) {
         // --tactical FILE: the tactical combat screen of a battle set-up (docs/re/tactical-combat-screen.md)
         auto tactical = open_tactical_screen(options, session);
         if (!tactical) {
@@ -6111,13 +6112,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return 1;
         }
         base = std::move(*tactical);
-    } else if (const bool mixed = mixed_data(options); mixed || outdated_data(options)) {
+    } else if (mixed || outdated_data(options)) {
         // Version 1.1 or 1.2, or two games in one folder: said at once, whatever the start asked for; a run that was to
         // play ends with the error.
         const Language words =
             language_without_data(session.language_chosen ? std::optional{session.language} : std::nullopt);
         const std::string text = mixed ? mixed_data_text(options, words) : old_data_text(options, words);
-        if (options.turns > 0 || !options.orders.empty()) {
+        if (options.turns > 0 || !options.orders.empty() || !options.tactical.empty()) {
             report_option_error(text);
             return 1;
         }
@@ -6209,6 +6210,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (session.turn && (options.turns > 0 || !options.orders.empty())) {
             OPENMOO2_LOG_WARN("app", "--turns and --order start from before the turn {} was saved in", options.load);
             session.turn.reset();
+            forget_battle_lines(session);  // its battles come again, perhaps with another end
         }
         session.undo.observe(session);
         for (const std::string& order : options.orders) {
