@@ -9,6 +9,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <utility>
 
 #include "json_parts.hpp"
@@ -101,29 +102,35 @@ Said words_of(const Document& document, const std::string& file) {
 std::vector<TextRow> rows_of(const Document& document) {
     std::vector<TextRow> out;
     std::vector<NamedText> texts = named_texts(document);
+    out.reserve(texts.size());
+    const bool script = document.find({std::string{campaign::kScriptFile}}) != nullptr;
+    // Which texts are named and which are there: only a guide or a script asks for that, and it is a list of all.
+    const bool asked = script || std::ranges::any_of(texts, &NamedText::guide);
     std::set<std::string, std::less<>> named;
-    for (const NamedText& text : texts) {
+    for (const NamedText& text : asked ? std::span{texts} : std::span<NamedText>{}) {
         named.insert(text.key);
     }
-    const Said main = words_of(document, words_file_of(document));
+    const Said main = asked ? words_of(document, words_file_of(document)) : Said{};
     for (NamedText& text : texts) {
         TextRow row{.key = std::move(text.key), .named = std::move(text.named), .station = std::move(text.station)};
         row.where = where_words(row.named);
         row.star = text.star;
+        const bool guide = text.guide;
         out.push_back(std::move(row));
+        if (!guide) {
+            continue;
+        }
         // For a player who has the places marked with light (#2501). No part names it, and each may be missing.
-        const TextRow& first = out.back();
-        std::string light = first.key + std::string{campaign::kLightText};
-        if (member_at(first.named, kNode) == "guide" && main.contains(light) && named.insert(light).second) {
-            TextRow second{.key = std::move(light), .station = first.station};
-            second.where = {first.where.en + ", with light", first.where.de + ", mit Licht"};
+        std::string light = out.back().key + std::string{campaign::kLightText};
+        if (main.contains(light) && named.insert(light).second) {
+            TextRow second{.key = std::move(light), .station = out.back().station};
+            second.where = {"guide, with light", "Anleitung, mit Licht"};
             second.optional = true;
             out.push_back(std::move(second));
         }
     }
     // A script shows texts that no part of the campaign names, and only it knows which: so all the others.
-    if (const JsonValue* file = document.find({words_file_of(document)});
-        file != nullptr && document.find({std::string{campaign::kScriptFile}}) != nullptr) {
+    if (const JsonValue* file = document.find({words_file_of(document)}); file != nullptr && script) {
         for (const JsonMember& m : file->members) {
             if (m.value.is_string() && named.insert(m.key).second) {
                 out.push_back({.key = m.key, .where = {"script", "Skript"}});
@@ -191,6 +198,22 @@ struct Line {
     std::uint32_t number = 1;
     std::vector<std::string> cells{};
 };
+
+// The sign between the cells of the first line, '\0' = there is none. Inside of quotation marks it is a part of a name,
+// as the comma in the head that says where the table comes from.
+char separator_in(std::string_view text) noexcept {
+    bool quoted = false;
+    for (const char c : text) {
+        if (c == '"') {
+            quoted = !quoted;
+        } else if (!quoted && (c == ';' || c == ',' || c == '\t')) {
+            return c;
+        } else if (!quoted && (c == '\r' || c == '\n')) {
+            break;
+        }
+    }
+    return '\0';
+}
 
 // Reads line after line; a cell between quotation marks may have line breaks, which become "\n".
 class Cells {
@@ -578,13 +601,12 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
                       "Die Tabelle ist keine CSV-Datei in UTF-8. Speichere sie in deinem Programm als \"CSV UTF-8\".");
     }
     // The first line says which sign stands between the cells: programs of different countries write different ones.
-    const std::string_view head = bytes.substr(0, bytes.find_first_of("\r\n"));
-    const std::size_t sign = head.find_first_of(";,\t");
-    if (sign == std::string_view::npos) {
+    const char sign = separator_in(bytes);
+    if (sign == '\0') {
         return refuse("The first line of the table must name its columns: key, where, and the languages.",
                       "Die erste Zeile der Tabelle muss ihre Spalten nennen: key, where und die Sprachen.");
     }
-    Cells cells{bytes, head[sign]};
+    Cells cells{bytes, sign};
     const std::optional<Line> names = cells.next();
     if (!names) {
         return Unexpected{cells.fault().value_or(Words{"The table is empty.", "Die Tabelle ist leer."})};
@@ -644,6 +666,17 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
                               std::format("{} ist keine Liste von Texten. Bringe zuerst diese Datei in Ordnung; es "
                                           "wurde nichts geändert.",
                                           file));
+            } else if (now != nullptr) {
+                const auto other =
+                    std::ranges::find_if(now->members, [](const JsonMember& m) { return !m.value.is_string(); });
+                if (other != now->members.end()) {
+                    const std::string key = shortened(other->key, 40);
+                    return refuse(
+                        std::format("{}: \"{}\" is no text. Repair that file first; nothing was changed.", file, key),
+                        std::format("{}: \"{}\" ist kein Text. Bringe zuerst diese Datei in Ordnung; es wurde nichts "
+                                    "geändert.",
+                                    file, key));
+                }
             }
             columns.push_back({.at = i, .language = name, .now = words_of(document, campaign::text_file_name(name))});
         } else if (!campaign::text_file_name(name).empty()) {
@@ -692,7 +725,8 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
             continue;
         }
         bool older = false;
-        if (main_column && *main_column < line->cells.size()) {
+        const bool compared = main_column && *main_column < line->cells.size();
+        if (compared) {
             const auto now = main.find(key);
             older = one_break(bare(line->cells[*main_column])) != (now != main.end() ? one_break(*now->second) : "");
         }
@@ -717,7 +751,7 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
             // original; to any other one only when the author says so.
             const auto now = column.now.find(key);
             const bool other = now != column.now.end() && !trimmed(*now->second).empty();
-            if (other && !over && (!ours || older)) {
+            if (other && !over && (!ours || older || !compared)) {
                 ++out.asked;
                 continue;
             }

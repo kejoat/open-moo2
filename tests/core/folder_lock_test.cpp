@@ -49,6 +49,21 @@ TEST_CASE("folder lock: one at a time in a folder, whatever way its path is writ
     CHECK(fs::is_empty(other));
 }
 
+TEST_CASE("folder lock: one for everybody at this computer keeps others away, too (#2515)", "[core]") {
+    const fs::path dir = test::unique_root("openmoo2-folder-lock-computer");
+    fs::create_directories(dir);
+    constexpr auto kAll = FolderLock::Reach::computer;
+    bool busy = false, held = false;
+    {
+        const FolderLock first(dir, FolderLock::kWait, kAll);
+        REQUIRE(first.held());
+        std::thread([&] { busy = FolderLock(dir, milliseconds{0}, kAll).busy(); }).join();
+        CHECK(busy);
+    }
+    std::thread([&] { held = FolderLock(dir, milliseconds{0}, kAll).held(); }).join();
+    CHECK(held);
+}
+
 TEST_CASE("folder lock: a folder that is not there stops nothing (#1122)", "[core]") {
     const fs::path dir = test::unique_root("openmoo2-folder-lock-none");
     const FolderLock lock(dir / "not" / "there", milliseconds{0});

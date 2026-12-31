@@ -75,7 +75,7 @@ std::string station_of(const Document& document, const Finding& f) {
 
 // Whether nothing is wrong with a star's name but blanks at its ends.
 bool only_blank(const campaign::Problem& p) {
-    return p.fault == Fault::star_name && !p.values.empty() &&
+    return p.fault == Fault::star_name && !p.values.empty() && trimmed(p.values.front()) != p.values.front() &&
            campaign::star_name_fault(trimmed(p.values.front()), false).empty();
 }
 

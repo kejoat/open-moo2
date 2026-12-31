@@ -75,6 +75,10 @@ void TextsScreen::draw_rows(NativePainter& painter, const Places& at) {
         }
         if (row.there) {
             ink.line({at.columns[2], y}, cut_line(font, first_line(row.other), at.widths[2]));
+        } else if (row.optional) {  // the player reads the other text of the guide then: no gap
+            const std::string none = say({"(can be left out)", "(kann fehlen)"});
+            quiet.line({at.columns[2], y}, none);
+            heard(none, font.width(none), at.widths[2]);
         } else {  // colour never stands alone
             const std::string none = say({"(missing)", "(fehlt)"});
             gap.line({at.columns[2], y}, none);

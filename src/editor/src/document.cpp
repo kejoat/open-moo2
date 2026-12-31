@@ -323,7 +323,7 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
     const PackageFiles now = files();
     // Everything is asked for: a language that has just been begun must not push the other warnings out of the list.
     const campaign::EveryProblem every;
-    const std::vector<Problem> problems = judge(now);
+    std::vector<Problem> problems = judge(now);
     std::vector<Finding> out;
     // Mistakes, warnings; and two that the editor counts itself: texts without a translation, stations nobody comes to.
     std::array<std::size_t, 4> told{};
@@ -366,7 +366,7 @@ std::vector<Finding> Document::check(std::size_t* untold) const {
             left_out += kind < 2 ? std::size_t{1} : std::size_t{0};
             continue;
         }
-        Finding found{.problem = problems[i]};
+        Finding found{.problem = std::move(problems[i])};  // there can be thousands after every letter
         const std::string& name = found.problem.file;
         if (found.problem.line != 0 && shown.contains(name)) {
             found.at = match ? value_in_line(lined[name], name, again[i].line)
@@ -619,6 +619,14 @@ ChangeResult Document::type(std::string name, Path at, JsonValue value, std::vec
         std::vector<Command> back, one;
         one.push_back(set_value(std::move(at), std::move(value)));
         return apply_all(std::move(one), back);
+    }
+    // A slip by hand, a list in the place of a text perhaps: the first letter would take all of it away.
+    if (const JsonValue* now = find(at); now != nullptr && value.is_string() && !now->is_string()) {
+        const std::string place = path_text(at);
+        return Unexpected<Words>{
+            {std::format("{}: something else than a text stands here. Repair it in the file first.", place),
+             std::format("{}: Hier steht etwas anderes als ein Text. Bringe das zuerst in der Datei in Ordnung.",
+                         place)}};
     }
     before.push_back(set_value(at, std::move(value)));
     if (auto done = change(std::move(name), std::move(before)); !done) {

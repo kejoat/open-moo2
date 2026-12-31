@@ -63,8 +63,12 @@ private:
         constexpr std::size_t kList = 3, kOfPlace = 6;
         const auto* places = at.size() == kOfPlace ? std::get_if<std::string>(&at[kList]) : nullptr;
         const bool star = places != nullptr && *places == "places" && member != nullptr && *member == "name";
+        const auto* part = at.size() > kList ? std::get_if<std::string>(&at[kList]) : nullptr;
+        const bool guide = part != nullptr && *part == "guide";
         if (const auto [known, fresh] = seen_.emplace(key, out.size()); !fresh) {
-            out[known->second].star = out[known->second].star || star;
+            NamedText& first = out[known->second];
+            first.star = first.star || star;
+            first.guide = first.guide || guide;
             return;
         }
         const auto* list = at.size() > 2 ? of : nullptr;
@@ -73,7 +77,8 @@ private:
             {.key = key,
              .named = at,
              .station = node != nullptr && *node < stations_.size() ? text_in(stations_[*node], "id") : std::string{},
-             .star = star});
+             .star = star,
+             .guide = guide});
     }
     const std::vector<JsonValue>& stations_;
     std::map<std::string, std::size_t, std::less<>> seen_{};  // the number of each in `out`

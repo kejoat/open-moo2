@@ -563,7 +563,7 @@ TEST_CASE("editor ids: what a new name breaks is seen behind any number of other
     files.files.emplace_back("text/de.json", "{ \"title\": \"Klein\" }");
     std::ranges::sort(files.files);
     Document d = opened(files);
-    REQUIRE(d.check().size() == campaign::kMaxProblems);
+    REQUIRE(d.check().size() > campaign::kMaxProblems);  // each of them is there, to be counted (#2515)
     const JsonValue map = *d.find(in_main({s("nodes"), k0}));
     REQUIRE(
         d.change("second map", {insert_value(in_main({s("nodes"), k1}), map),

@@ -81,7 +81,11 @@ OwnText own_text(const Document& document, const Path& named, std::string wanted
          has_text(document, name) || uses_of_text(document, name) != 0 || (taken != nullptr && taken->contains(name));
          ++n) {
         const std::string end = std::format(".{}", n);
-        name = base.substr(0, campaign::kMaxKeyLength - end.size()) + end;
+        name = base.substr(0, campaign::kMaxKeyLength - end.size());
+        if (name.ends_with('.')) {  // two dots in a row are no name
+            name.pop_back();
+        }
+        name += end;
     }
     if (taken != nullptr) {
         taken->insert(name);
