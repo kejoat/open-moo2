@@ -34,7 +34,7 @@ using PointerFilmPtr = std::shared_ptr<const PointerFilm>;
 // The largest side in pixels of the window: more is not safe on every system.
 inline constexpr std::int32_t kMostPointerSide = 256;
 // The smallest: below it nobody can tell what a drawing shows (#2620). Only small windows come so far down.
-inline constexpr std::int32_t kFewestPointerSide = 12;
+inline constexpr std::int32_t kFewestPointerSide = 12;  // not an empire
 
 // The picture `since` the beginning: `once` from its first to its last, then `then` over and over. `once` may be null.
 struct PointerPicture {
