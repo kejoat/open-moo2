@@ -377,7 +377,7 @@ TEST_CASE("rules screen: rules that came later are new in an own choice too, and
         CHECK(desk.rules().newer_note().empty());
         desk.click(place ? ui::rules_place_rect(0) : line_of(RulePreset::custom));
         CHECK(desk.rules().state().enabled == read.enabled);
-        CHECK(desk.rules().newer_note().starts_with("1 entry is new"));
+        CHECK(desk.rules().newer_note().starts_with("1 new entry is off"));
         desk.press(Key::enter);
         CHECK(desk.kept.empty());  // nothing was changed: a newer program finds its rule again
     }

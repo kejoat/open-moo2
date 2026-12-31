@@ -1434,12 +1434,12 @@ std::vector<std::string> RulesScreen::side_notes() const {
     if (use_ == RulesUse::reading) {
         out.push_back(reading_note());
     }
+    if (std::string newer = newer_note(); !newer.empty()) {  // before the mods, right below the numbers of the pages
+        out.push_back(std::move(newer));
+    }
     if (!mods_.empty()) {
         constexpr std::size_t kMostLetters = 60;  // so that the other notes have room below it
         out.push_back(openmoo2::shortened("Mods: " + mods_, kMostLetters));
-    }
-    if (std::string newer = newer_note(); !newer.empty()) {
-        out.push_back(std::move(newer));
     }
     if (room_ && room_->lowered()) {
         out.push_back(empire_note(*room_, language_));
@@ -1630,6 +1630,21 @@ std::string RulesScreen::newer_note() const {
         }
         return missing == 1 ? "1 entry came after this game was begun and is still off."
                             : std::format("{} entries came after this game was begun and are still off.", missing);
+    }
+    // Whoever only reads "new" takes them for switched on (#2838).
+    if (state_.mode == sim::RuleMode::remake) {
+        if (language_ == Language::german) {
+            return missing == 1 ? "1 neuer Eintrag ist aus (\"neu\" in der Liste). \"Empfohlen\" schaltet ihn ein."
+                                : std::format(
+                                      "{} neue Einträge sind aus (\"neu\" in der Liste). \"Empfohlen\" schaltet "
+                                      "alle ein.",
+                                      missing);
+        }
+        return missing == 1 ? "1 new entry is off (\"new\" in the list). \"Recommended\" switches it on."
+                            : std::format(
+                                  "{} new entries are off (\"new\" in the list). \"Recommended\" switches them "
+                                  "all on.",
+                                  missing);
     }
     if (language_ == Language::german) {
         return missing == 1
