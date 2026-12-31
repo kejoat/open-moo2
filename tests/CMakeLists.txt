@@ -135,10 +135,7 @@ if(Python3_FOUND)
         # A stranger sends nonsense to the port of the host while a guest talks to him (a hidden test, #2483).
         add_test(NAME network_stranger COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/net/nonsense.py"
                  --test "$<TARGET_FILE:openmoo2_tests>")
-        # The race detector's list of foreign libraries: the tests of the test program get it above, programs that a
-        # script starts get it here.
-        set_tests_properties(network_stranger PROPERTIES TIMEOUT 120
-                             ENVIRONMENT "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan.supp")
+        set_tests_properties(network_stranger PROPERTIES TIMEOUT 120)
     endif()
     if(WIN32)  # scripts for Windows PowerShell: the Python job of CI runs on Linux and skips these (#1549)
         add_test(NAME build_script COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
@@ -211,8 +208,7 @@ if(NOT APPLE)
     add_test(NAME smoke_openmoo2_two_programs
              COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DTESTS=$<TARGET_FILE:openmoo2_tests>" "-DRULES=${OPENMOO2_OWN_RULES}"
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/two-programs" -P "${CMAKE_CURRENT_SOURCE_DIR}/two_programs.cmake")
-    set_tests_properties(smoke_openmoo2_two_programs PROPERTIES TIMEOUT 900 SKIP_REGULAR_EXPRESSION "two programs: skipped"
-                         ENVIRONMENT "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan.supp")
+    set_tests_properties(smoke_openmoo2_two_programs PROPERTIES TIMEOUT 900 SKIP_REGULAR_EXPRESSION "two programs: skipped")
 endif()
 # Test runs never touch the player's folders (#556): the program with a made-up user folder.
 add_test(NAME smoke_openmoo2_player_folders
@@ -240,6 +236,10 @@ set_tests_properties(smoke_openmoo2_tool PROPERTIES TIMEOUT 600)
 include("${CMAKE_CURRENT_SOURCE_DIR}/test_costs.cmake")
 get_property(OPENMOO2_NAMED_TESTS DIRECTORY PROPERTY TESTS)
 foreach(name IN LISTS OPENMOO2_NAMED_TESTS)
+    # The race detector's list of foreign libraries, for every program that a test starts (#2736); the tests of the
+    # test program get it above.
+    set_property(TEST "${name}" APPEND PROPERTY ENVIRONMENT
+                 "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan.supp")
     string(MD5 key "${name}")
     if(DEFINED openmoo2_cost_${key})
         set_tests_properties("${name}" PROPERTIES COST "${openmoo2_cost_${key}}")
