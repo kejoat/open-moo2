@@ -15,6 +15,9 @@ namespace openmoo2::app {
 void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place,
                 bool once = false);
 
+// The words a battle's report begins with in the language of the program; the name of the place follows.
+[[nodiscard]] std::string battle_report_start(const Session& session);
+
 // The same report without a window, once the turn has settled the losses of a battle played on screen.
 // `unseen`: ships of the attacker that were lost before the defender saw the battle; the defender is not told of them.
 void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,

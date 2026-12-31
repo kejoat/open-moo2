@@ -152,10 +152,10 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
     const int unseen = reader == q.summary.defender ? q.unseen_attackers : 0;
     const int lost_a = std::max(sum(q.summary.attacker_killed) - unseen, 0);
     const int lost_d = sum(q.summary.defender_killed);
-    return german ? std::format("Kampf bei {}: {} gegen {}; {}. Verlorene Schiffe: {} und {}.", place, attacker,
-                                defender, result, lost_a, lost_d)
-                  : std::format("Battle at {}: {} against {}; {}. Ships lost: {} and {}.", place, attacker, defender,
-                                result, lost_a, lost_d);
+    return battle_report_start(session) + (german ? std::format("{}: {} gegen {}; {}. Verlorene Schiffe: {} und {}.",
+                                                                place, attacker, defender, result, lost_a, lost_d)
+                                                  : std::format("{}: {} against {}; {}. Ships lost: {} and {}.", place,
+                                                                attacker, defender, result, lost_a, lost_d));
 }
 
 // The place a click goes to for the reader: his colony, as long as it is his, else the star. Whether he knows the star
@@ -195,6 +195,11 @@ MessageLog& log_of(Session& session, int empire) {
 }
 
 }  // namespace
+
+// How the report of a battle begins; tests that count the reports ask here, too (#2797).
+std::string battle_report_start(const Session& session) {
+    return session.language == Language::german ? "Kampf bei " : "Battle at ";
+}
 
 // Which battle questions leave a line in the message log.
 bool leaves_log_line(const BattleQuestion& q) noexcept {

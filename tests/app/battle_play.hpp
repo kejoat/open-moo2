@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/battle_log.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_record.hpp"
@@ -327,8 +328,9 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
             fights->steps, [](const app::TurnStep& step) { return step.kind == app::TurnStep::Kind::battle; });
         constexpr int kFirstStardate = 35000;
         const int turn = static_cast<int>(save::full_stardate(*before)) + 1 - kFirstStardate;
-        const auto reports = std::ranges::count_if(g->session.log.events(), [turn](const TurnEvent& e) {
-            return e.turn == turn && e.kind == EventKind::fleet && e.text.starts_with("Battle at ");
+        const std::string start = app::battle_report_start(g->session);  // in the language of the data (#2797)
+        const auto reports = std::ranges::count_if(g->session.log.events(), [turn, &start](const TurnEvent& e) {
+            return e.turn == turn && e.kind == EventKind::fleet && e.text.starts_with(start);
         });
         CHECK(reports == played);
     }
