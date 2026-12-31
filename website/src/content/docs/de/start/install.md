@@ -64,6 +64,10 @@ gegen die Liste, die beim Import geschrieben wurde. Die vollständige Beschreibu
 und Meldungen steht in [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md)
 im Repository (Englisch).
 
+Wenn du einen Import ersetzt, prüft OpenMOO2 alle installierten Archive erneut, bevor es die neue Kopie übernimmt.
+Schlägt die Prüfung fehl, stellt es die früheren Dateien wieder her. Schon eine zusätzliche Sprachdatei, die ein anderes Programm offen hält, kann das verzögern.
+Schließe dieses Programm und starte OpenMOO2 erneut, damit es die Wiederherstellung abschließen kann.
+
 ## Auf eine neuere Version umsteigen
 
 Leg die neuere Version in **denselben Ordner** wie die alte, dann bleibt alles, was dir gehört: OpenMOO2 bringt keine

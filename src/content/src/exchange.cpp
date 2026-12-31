@@ -248,7 +248,8 @@ void put_on_disk(const Places& at, const std::set<std::string>& names) {
 // The earlier files go only when the disk has the new ones: until then a power failure costs neither game. `staged` are
 // the names the import has just put into the waiting folder; one that is gone since ends the exchange.
 std::size_t go_forward(const Places& at, const std::set<std::string>& staged = {}) {
-    const std::set<std::string> now = listed_files(read_manifest(at.stage));
+    const Manifest incoming = read_manifest(at.stage);
+    const std::set<std::string> now = listed_files(incoming);
     const std::optional<Manifest> list = list_of(at);  // held: nothing has moved in this call
     const std::set<std::string> before = list ? listed_files(*list) : std::set<std::string>{};
     std::size_t gone = 0;
@@ -272,6 +273,14 @@ std::size_t go_forward(const Places& at, const std::set<std::string>& staged = {
             }
         }
         put_on_disk(at, now);
+        // A copy may have changed while the others were being written.
+        for (const ManifestFile& f : incoming.files) {
+            if (now.contains(f.name) && !file_is(at.data / f.name, f.size, f.sha256)) {
+                const auto path = to_utf8(at.data / f.name);
+                throw ImportError("verify-failed", std::format("The imported file '{}' is damaged.", path),
+                                  "imported-file-damaged", {path});
+            }
+        }
         move_file(at.new_list, at.list);
     } catch (const std::exception& e) {
         OPENMOO2_LOG_WARN("content", "the new data could not take its place, the old one goes back: {}",
@@ -551,13 +560,23 @@ bool finish_staged_import(const fs::path& data_dir) {
 bool earlier_files_wait(const fs::path& data_dir) {
     const Places at(data_dir);
     const std::vector<std::string> names = files_in(at.old);
-    if (names.empty() || !is_file(at.list)) {
+    if (!is_file(at.list)) {
         return false;
     }
-    if (is_file(at.way_back) || is_file(at.new_list)) {
-        return true;
-    }
     try {
+        const bool back = is_file(at.way_back);
+        if (back || is_file(at.new_list)) {
+            if (!names.empty()) {
+                return true;
+            }
+            // Even one extra archive can change which language the game uses.
+            return std::ranges::any_of(read_journal(back ? at.way_back : at.journal), [&](const std::string& name) {
+                return is_file(at.data / name) && !is_file(at.stage / name);
+            });
+        }
+        if (names.empty()) {
+            return false;
+        }
         const std::optional<Manifest> list = list_of(at);
         return list && std::ranges::any_of(names, [&](const std::string& name) { return wanted(at, *list, name); });
     } catch (const ImportError& e) {

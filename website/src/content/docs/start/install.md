@@ -60,6 +60,10 @@ a second time skips every file that is already there and correct, and `openmoo2-
 against the list written during the import. The full reference of the import command, with all options and messages,
 is [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md) in the repository.
 
+When you replace an import, OpenMOO2 checks every installed archive again before accepting the new copy.
+If a check fails, it restores the earlier files. Even one extra language file held open by another program can delay this.
+Close that program and restart OpenMOO2 to finish restoring the earlier copy.
+
 ## Moving to a newer version
 
 Put the newer version into the **same folder** as the old one, and everything of yours stays: OpenMOO2 brings no

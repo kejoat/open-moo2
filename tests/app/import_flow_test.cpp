@@ -18,6 +18,7 @@
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
+#include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 
@@ -390,6 +391,76 @@ TEST_CASE("import flow: an earlier import that is a mixture is not called unchan
                   mixed);
         }
     }
+}
+
+TEST_CASE("import flow: one held German archive keeps the exchange unfinished", "[app][first-start]") {
+    using openmoo2::DataLanguage;
+    const auto root = fx::scratch("flow-held-language");
+    const auto data = root / "data";
+    c::EditionTable table;
+    table.profiles = {{"fake-en", "English", "en"}, {"fake-both", "Both", "de"}};
+    const auto add = [&](const std::string& name, unsigned mask) {
+        const auto bytes = fx::dummy(name);
+        table.files.push_back({name, bytes.size(), openmoo2::sha256_hex(bytes), mask});
+        if (mask == 3U) {
+            fx::write_file(root / "en" / name, bytes);
+        }
+        fx::write_file(root / "both" / name, bytes);
+    };
+    for (const auto name : c::needed_files()) {
+        add(std::string(name), 3U);
+    }
+    for (const auto name : {"ESTRGERM.LBX", "HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX", "EVENTMSG.LBX"}) {
+        add(name, 2U);
+    }
+    auto cfg = config_for(root, table);
+    cfg.data_language = DataLanguage::german;
+    const auto import_from = [&](const char* source) {
+        app::ImportFlow flow(cfg);
+        flow.add_source(root / source);
+        flow.wait_idle();
+        flow.start_import();
+        flow.wait_idle();
+        return flow.snapshot();
+    };
+    REQUIRE(import_from("en").phase == app::FlowPhase::done);
+    const std::vector english{DataLanguage::english};
+    REQUIRE(c::DataFiles(data).languages() == english);
+    REQUIRE(c::data_state(data, true, cfg.data_language) == c::DataState::usable);
+    {
+        const c::ExchangeSteps held([&](const fs::path& from, const fs::path& to) {
+            return to != data / c::kManifestName && from != data / "ESTRGERM.LBX";
+        });
+        const auto failed = import_from("both");
+        REQUIRE(failed.phase == app::FlowPhase::failed);
+        REQUIRE(fs::exists(data / "ESTRGERM.LBX"));
+        CHECK(failed.earlier_mixed);
+        CHECK_FALSE(failed.earlier_whole);
+        CHECK(app::describe_failure(failed, openmoo2::Language::english).find("not complete at the moment") !=
+              std::string::npos);
+        CHECK(app::describe_failure(failed, openmoo2::Language::german).find("gerade nicht vollständig") !=
+              std::string::npos);
+        CHECK_FALSE(c::finish_staged_import(data));
+        CHECK(c::earlier_files_wait(data));
+        CHECK(c::data_state(data, true, cfg.data_language) == c::DataState::unfinished);
+        CHECK(c::DataFiles(data).languages() == english);
+    }
+    CHECK_FALSE(c::finish_staged_import(data));
+    CHECK_FALSE(c::earlier_files_wait(data));
+    CHECK_FALSE(fs::exists(data / "ESTRGERM.LBX"));
+    CHECK(c::data_state(data, true, cfg.data_language) == c::DataState::usable);
+    CHECK(c::DataFiles(data).languages() == english);
+    CHECK(c::verify_data(data).passed());
+    // The same failure with all archives free now leaves the earlier game usable.
+    const c::ExchangeSteps refused([&](const fs::path&, const fs::path& to) { return to != data / c::kManifestName; });
+    const auto restored = import_from("both");
+    REQUIRE(restored.phase == app::FlowPhase::failed);
+    CHECK_FALSE(restored.earlier_mixed);
+    CHECK(restored.earlier_whole);
+    CHECK(app::describe_failure(restored, openmoo2::Language::english).find("is unchanged and still works") !=
+          std::string::npos);
+    CHECK(app::describe_failure(restored, openmoo2::Language::german).find("ist unverändert und läuft weiter") !=
+          std::string::npos);
 }
 
 // Whether a copy is in the list already is asked of its drive, too: the screen reads the state meanwhile (#2536).
