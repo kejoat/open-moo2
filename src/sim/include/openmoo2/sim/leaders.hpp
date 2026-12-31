@@ -100,10 +100,13 @@ public:
 
     // ---- hiring and assignment ----
     void gift_techs(int player, int lid);
-    void commit(int lid, int player, bool hire);
+    // False when no place could be made.
+    bool commit(int lid, int player, bool hire);
     // Only a game with its own numbers can have no place for an offered leader (#2117); else `has_place` is true.
     [[nodiscard]] bool has_place(int lid, int player, bool hire) const;
     void withdraw_offer(int lid, int player);
+    // A rescue or a gift can take the last place before an offer is answered.
+    void withdraw_if_full(int player, bool discovery = false);
     void assign_colony(int player, int lid, int star, int travel);
     void assign_ship(int lid, int ship, int travel);
 

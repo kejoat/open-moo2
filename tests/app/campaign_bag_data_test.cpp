@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../../src/app/src/campaign_leaders.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/campaign/bag.hpp"
@@ -18,6 +19,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "story_program.hpp"
 
 using namespace openmoo2;
@@ -69,7 +71,116 @@ void know_everything(app::Session& s) {
     s.save = game;
 }
 
+// Stop before Enter would accept the default leaders.
+void read_to_leaders(test::StoryProgram& p) {
+    for (int i = 0; i < 20 && p.top() != "campaign-leaders"; ++i) {
+        p.read(1);
+    }
+    REQUIRE(p.top() == "campaign-leaders");
+}
+
+void click(test::StoryProgram& p, render::Point point) {
+    for (int i = 0; i < ui::kMarkRestTicks; ++i) {
+        p.stack.tick();
+    }
+    const auto* screen = p.stack.top();
+    const auto at = screen->in_picture(point);
+    for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+        if (p.stack.top() == screen) {
+            p.stack.handle({.type = type, .pos = at});
+        }
+    }
+}
+
 }  // namespace
+
+TEST_CASE("campaign: a reserved leader leaves the choice to the others (#2543, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package = test::sample_campaign(
+        "the-caravan", {{"campaign.json", R"("id": "pass",)", R"("id": "pass", "reserved_leaders": [20],)"}});
+    test::StoryProgram p{dir, test::unique_root("reserved-leader") / "saves", Language::english};
+    p.start(package);
+    p.read();
+    REQUIRE(app::end_turn(p.session).empty());
+    at_the_end(p.session, 500, {{7, 80}, {20, 400}, {33, 20}, {34, 10}});
+    p.end_map_as([](sim::MissionState& state) { state.result = "won"; });
+    read_to_leaders(p);
+    p.press(ui::Key::enter);
+    REQUIRE(p.session.campaign->run.station == "pass");
+    CHECK(p.session.campaign->along.leaders == std::vector<campaign::BagLeader>{{7, 80}, {33, 20}});
+    CHECK(employers(p.session, 20).front() == -1);
+}
+
+TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat (#2524, needs MOO2_LBX_DIR)",
+          "[app][campaign][runs][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto package = test::sample_campaign("the-caravan");
+    for (const auto language : {Language::english, Language::german}) {
+        const auto saves = test::unique_root("campaign-leaders") / "saves";
+        const std::vector<campaign::BagLeader> bag{{7, 80}, {20, 400}, {33, 20}};
+        {
+            test::StoryProgram p{dir, saves, language};
+            p.start(package);
+            p.read();
+            REQUIRE(app::end_turn(p.session).empty());
+            at_the_end(p.session, 500, bag);
+            p.end_map_as([](sim::MissionState& state) { state.result = "won"; });
+            read_to_leaders(p);
+            CHECK(p.session.campaign->run.station == "well");
+            p.press(ui::Key::escape);
+            REQUIRE(p.top() == "confirm-box");
+            p.press(ui::Key::escape);
+            REQUIRE(p.top() == "campaign-leaders");
+            ui::Surface surface;
+            p.stack.draw(surface);
+            p.press(ui::Key::space);  // leave 20 behind
+            p.press(ui::Key::down);
+            p.press(ui::Key::down);
+            p.press(ui::Key::space);  // take 33 instead
+            p.press(ui::Key::enter);
+            REQUIRE(p.session.campaign->run.station == "pass");
+            CHECK(p.session.campaign->along.leaders == std::vector<campaign::BagLeader>{{7, 80}, {33, 20}});
+        }
+        test::StoryProgram p{dir, saves, language};
+        p.go_on();
+        REQUIRE(p.session.campaign);
+        CHECK(p.session.campaign->chose_leaders);
+        CHECK(p.session.campaign->along.leaders == std::vector<campaign::BagLeader>{{7, 80}, {33, 20}});
+        p.read();
+        CHECK(employers(p.session, 33) == std::vector<int>{0, 0, 20});
+        p.end_map_as([](sim::MissionState& state) { state.result = "lost"; });
+        p.read();
+        REQUIRE(p.top() == "confirm-box");
+        p.press(ui::Key::enter);
+        REQUIRE(p.top() == "campaign-leaders");
+        p.stack.set_canvas({1280, 720}, {.now = true});
+        ui::Surface surface;
+        p.stack.draw(surface);
+        const auto fonts = p.session.assets->fonts();
+        REQUIRE(fonts);
+        render::ParagraphStyle style;
+        style.font = ui::kNoticeFont;
+        style.outline_style = 0;
+        const int pitch = render::layout_paragraph(**fonts, style, "A", ui::kNoticeTextWidth).pitch;
+        const auto* screen = dynamic_cast<const app::LeaderBox*>(p.stack.top());
+        REQUIRE(screen);
+        const auto box = screen->layout();
+        CHECK(box.at.y >= 0);
+        CHECK(box.at.y + box.body_height + ui::kNoticeExtra <= 480);
+        click(p, {box.at.x + 35, box.at.y + 42 + 5 * pitch + 2});  // unmark the first default again
+        click(p, {box.at.x + ui::kNoticeBoxWidth / 2, box.at.y + 42 + box.body_height - pitch + 2});
+        REQUIRE(p.session.campaign->run.attempts == 2);
+        CHECK(p.session.campaign->run.bag.leaders == bag);
+        CHECK(p.session.campaign->along.leaders == std::vector<campaign::BagLeader>{{7, 80}});
+    }
+}
 
 TEST_CASE("campaign bag: the sample with three maps in a row, with the player's data (#2488, needs MOO2_LBX_DIR)",
           "[app][campaign][runs][data]") {
@@ -109,6 +220,8 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         }
         test::StoryProgram p{dir, saves, language};
         p.go_on();
+        read_to_leaders(p);
+        p.press(ui::Key::enter);  // keep the two most experienced
         p.read();
         REQUIRE(p.session.campaign);
         REQUIRE(p.session.campaign->run.station == "pass");
@@ -137,6 +250,7 @@ TEST_CASE("campaign bag: the sample with three maps in a row, with the player's 
         p.end_map_as(won);
         p.read();
         REQUIRE(p.session.campaign->run.station == "coast");
+        CHECK_FALSE(p.session.campaign->chose_leaders);  // no limit on this map
         INFO(p.read_all);
         CHECK(p.read_all.find("- " + std::to_string(coast) + " ") != std::string::npos);
         CHECK(p.read_all.find("- 3 " + leaders) != std::string::npos);

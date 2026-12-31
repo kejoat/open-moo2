@@ -65,8 +65,23 @@ static_assert(kTechnologyWords * 32 >= kResearchApps && kResearchNoted < kResear
 // Behind those of the research: a bit for each leader who served the empire that is watched and was let go. His record
 // does not tell it, for he is as free as one who never came. Watched is the human, while somebody waits in his bag.
 inline constexpr int kServiceMarks = kResearchMarks + kLockRow * kResearchMarkRow, kLeaderWords = 3;
-// After the watched empire, one bit per hire. The last mark comes from the list of arrivals on load.
+// The Guardian's officer came from the bag (1, rebuilt on load) or from the story (2, saved).
 inline constexpr int kHiredMarks = kServiceMarks + kLeaderWords + 1, kGuardianAlong = kHiredMarks + kLeaderWords;
+inline constexpr std::uint32_t kGuardianGift = 2;
+// Reserved for the story on this map, for every empire (#2543).
+inline constexpr int kReservedMarks = kGuardianAlong + 1;
+[[nodiscard]] inline bool leader_reserved(const RecordTable& players, int leader) noexcept {
+    return leader >= 0 && leader < kLeaderWords * 32 &&
+           (players.mark(kReservedMarks + leader / 32) >> (leader % 32) & 1U) != 0;
+}
+inline void reserve_leader(RecordTable& players, int leader, bool hold) {
+    if (leader >= 0 && leader < kLeaderWords * 32) {
+        const int word = kReservedMarks + leader / 32;
+        const auto bit = std::uint32_t{1} << (leader % 32);
+        players.set_mark(word, hold ? players.mark(word) | bit : players.mark(word) & ~bit);
+    }
+}
+
 inline void watch_service(RecordTable& players, int empire) {
     players.set_mark(kServiceMarks + kLeaderWords, static_cast<std::uint32_t>(empire + 1));
 }

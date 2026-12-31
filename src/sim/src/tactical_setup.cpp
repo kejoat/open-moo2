@@ -9,7 +9,9 @@
 #include <cstring>
 #include <string>
 
+#include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/minefield.hpp"
@@ -766,7 +768,9 @@ void Setup::load_home_ship(int row) {
     S.w8(i, sf::computer, 5);
     S.w8(i, sf::armour_type, 6);
     S.w8(i, sf::crew_level, 3);
-    S.w16(i, sf::leader, fortress ? kHomeLeader : -1);
+    const bool held = leader_reserved(t_.players, kHomeLeader) ||
+                      (c_.story_map && leader_serves(t_.leaders, kHomeLeader));
+    S.w16(i, sf::leader, fortress && !held ? kHomeLeader : -1);
     S.w8(i, sf::marines, values[0]);
     S.w16(i, sf::armour, values[1]);
     S.w16(i, sf::structure_max, values[2]);

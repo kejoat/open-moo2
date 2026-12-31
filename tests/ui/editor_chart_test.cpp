@@ -822,6 +822,45 @@ TEST_CASE("editor, chart: the lamps for staying after the victory, by mouse and 
     CHECK(may() == std::pair{true, true});
 }
 
+TEST_CASE("editor, chart: reserve two leaders and release each separately (#2543)", "[ui][editor][chart]") {
+    for (const auto language : {Language::english, Language::german}) {
+        for (const auto size : {render::Size{640, 480}, render::Size{1600, 900}}) {
+            Table t(size, language);
+            const auto map = t.of_kind(StationKind::map);
+            t.desk->place.chart.station = map;
+            if (t.has(kPart + 1)) {
+                t.press(kPart + 1);
+            }
+            REQUIRE(t.chart().help_of(kMapReserve));
+            CHECK_FALSE(t.spot(kMapReserve).on);
+            t.click(kMapReserve);
+            CHECK(t.spot(kMapReserve).on);
+            t.press(kLeaderBefore);
+            CHECK_FALSE(t.spot(kMapReserve).on);
+            t.press(kMapReserve);
+            CHECK(t.work().chart().find(map)->reserved_leaders == std::vector<int>{0, 66});
+            t.click(kLeaderAfter);
+            t.click(kMapReserve);
+            CHECK(t.work().chart().find(map)->reserved_leaders == std::vector<int>{66});
+            t.press(kLeaderBefore);
+            t.press(kMapReserve);
+            CHECK(t.work().chart().find(map)->reserved_leaders.empty());
+            CHECK_FALSE(t.work().chart().find(map)->by_hand);
+        }
+    }
+}
+
+TEST_CASE("editor, chart: the help for bringing leaders explains the player's limit (#2524)",
+          "[ui][editor][chart]") {
+    for (const Language language : {Language::english, Language::german}) {
+        Table t({640, 480}, language);
+        const auto help = t.chart().help_of(kMapBring);
+        REQUIRE(help);
+        CHECK(help->second.find(R"("leaders": { "choose": 2 })") != std::string::npos);
+        CHECK(help->second.find(language == Language::english ? "up to two" : "bis zu zwei") != std::string::npos);
+    }
+}
+
 TEST_CASE("editor, chart: the lamp for what comes along stands on a map behind another one (#2488)",
           "[ui][editor][chart]") {
     for (const render::Size size : {render::Size{640, 480}, render::Size{1280, 720}, render::Size{1600, 900}}) {

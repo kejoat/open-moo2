@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-30: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 but for ships and the player's choice are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2502, #465; sections 18 to 28 say what works and
+Status 2026-12-31: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 except for ships are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2524, #2502, #465; sections 18 to 28 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -167,11 +167,12 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | `set_treaty`, `declare_war`, `change_relation` | relations between two empires | built (#621) |
 | `lock_treaty` | a treaty or war that nobody can end for N turns | built (#621) |
 | `give_money`, `give_technology`, `give_building` | presents (money also negative) | built |
-| `give_leader`, `hand_over_star` | a leader, a system | later |
+| `give_leader` | a leader joins an empire | built (#2543, section 26) |
+| `hand_over_star` | a system | later |
 | `create_ships`, `create_colony`, `remove_group`, `remove_ships` | reinforcements, a colony that is there from the start, ships that leave | built (#621, #532) |
 | `reveal_star` | marks a place as explored | built (#620) |
 | `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
-| `allow`, `forbid` | a technology is (not) available on this map; buildings and hull classes later | technologies built (#2502, section 27) |
+| `allow`, `forbid` | availability on this map | leaders (#2543, section 26) and technologies (#2502, section 27) built, buildings and hull classes later |
 
 **Rules for evaluating** (one place, one order, so that two programs always agree):
 
@@ -211,7 +212,7 @@ a map is balanced in one place, whatever the way to it was.
 | Flags and counters | always |
 
 Nothing is said = nothing comes along (a fresh start). The lower bounds prevent the known trap that one bad map ruins
-the run. **Money, technologies and leaders are built (#2488, section 26);** ships, designs, race picks, relations and the player's choice are not. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
+the run. **Money, technologies and the choice of leaders are built (#2488, #2524, section 26).** Ships, designs, race picks and relations are still planned. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
 the map forbids is not brought, a ship is.
 
 ## 7. Sequences
@@ -621,6 +622,7 @@ For older saves the game reads messages from the starting orders, events marked 
 | `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
 | `change_planet` | `place`, `orbit`, `climate` (0 to 9, from hostile to a paradise), `minerals` (0 to 4), `size` (0 to 4, may be missing) | a planet without a colony or an outpost is another one from then on: food, room for people and production follow. Its gravity and special stay, and its size without `size`. The fingerprint of the galaxy is that of the galaxy before it (#1809) |
 | `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there. Number 45 slows foreign ships near the star: fleets on their way there show the new number of turns at once (#2262) |
+| `give_leader` | `who`, `number` | a free leader (0 to 66) starts serving the empire |
 | `give_technology` | `who`, `number` | with everything that hangs on it: designs, range, marks |
 | `set_treaty` | `who`, `whom`, `treaty`: `none`, `non_aggression`, `alliance`, `trade`, `research` | the two know each other from then on; a war between them ends |
 | `declare_war` | `who`, `whom` | `who` is the one who declares it |
@@ -696,7 +698,7 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
   map without hand-fought battles give the player more than one ship.
 
 **Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`),
-`give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hull classes.
+`hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hull classes.
 
 ## 20. A guide on a map (#532, #529)
 
@@ -982,7 +984,7 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
   An empire that gets every technology of a field finishes it only when all technologies available on the new map come along.
   Both prices for individual research count here. For an empire that draws by lot this includes the hidden candidates of the next draw (`can_reveal`).
 - **Leaders:** `bring_leader` takes him from wherever the new map has put him, out of the list of offers of any empire or from the star where he waits (whose find is gone then), sets his experience and lets him begin as after a hire, without a price. An
-  offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. With the most experience first; the page on which the player chooses comes with the second half.
+  offer to the same empire makes room for him. Whoever serves another empire on this map, or finds no place, stays in the bag. The most experienced take the first places by default.
   The two whose skills every new game draws (`kLeadersWithDrawnSkills`) keep theirs: they are in the bag, and the value of their hire is reckoned anew. The guardian's officer, once brought along, is not given a second time (`guardian_reward()`).
 - **At the end** a leader who serves counts as he is now; one who had stayed behind and was hired anew keeps the higher experience of the two. Who is gone (dead, let go) leaves the bag, also one who had stayed behind and was hired anew. His record does not tell a dismissal, so the campaign notes it
   (`note_let_go()`, marks of the player table), only while somebody waits in the bag. Who has not served here keeps his state.
@@ -995,10 +997,26 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 
+**Leaders reserved for the story (#2543).** The map's `reserved_leaders` lists unique leader numbers from 0 to 66. After generation and before choosing or bringing leaders, `reserve_map_leaders` removes any starting offer or find for each one. The reservation blocks future offers to every empire and the Guardian's officer reward. The ship and the rest of the reward stay the same.
+A waiting leader stays in the bag. The checks follow the ways to each map and warn about earlier hires and conflicts with `bring`.
+
+Events and answers can `allow` or `forbid` a leader for everyone (`kind` is `leader`, `number` is one number or a list). Neither moves a serving leader. `give_leader` uses the same hire and gifts as the script order, clearing the reservation on success. A full roster, a dead leader or one already employed prevents the gift.
+If the gift fills the last place, an outstanding offer that no longer fits is withdrawn before the human or computer player can pay for it.
+When the story gives officer 65, `MISN` records `guardian 2`. Like an arrival from the bag, this prevents a second appearance on the Guardian's prize ship even after dismissal or death. The Antaran fortress fights without officer 66 while the story reserves that officer or an empire employs them.
+The current locks live in player marks and in `MISN` as `reserved 0 <word> <bits>`, words 0 to 2. A load takes only these marks. A retry applies the map's list afresh.
+
+**Choosing leaders (#2524).** With a positive `bring.leaders.choose` and more eligible leaders than places, `app/campaign_leaders` shows the bag before any starting orders. Reserved leaders, other unavailable leaders and kinds with no free place do not count towards opening the page. It reads the new map's leader records, including the kind, and previews saved skills and experience with the same rules as the leaders screen.
+The initial marks follow experience, breaking ties by record number. The total limit depends on difficulty. Each kind has four places under the usual rules. The player can take fewer, even none.
+Only the marked leaders get orders. A retry asks again with the same bag. Without a limit, with zero places or when all fit, there is no question.
+
+A first-turn save records confirmation in the optional `pick` section. It names this attempt and the leaders who came, even if the list is empty. Loading checks it against `along` and ignores a mismatch. Older saves still have the actual arrivals in `MISN`. Loading never repeats the choice or the orders.
+
+**Compatibility.** The version before #2524 and #2543 already understands `choose`. It selects by experience on a fresh attempt and skips the ancillary `pick` section on load, keeping the actual arrivals. It rejects campaigns using `reserved_leaders`, `give_leader` or `allow` or `forbid` with `kind: "leader"`. This also applies to the campaign embedded in a save (`CDEF`). That reader also rejects unknown lines such as `reserved` and `guardian 2` in the critical `MISN` section. The current reader accepts saves without these additions.
+
 **The page** "What comes along" lists what the player receives at the start, including a minimum on the first map and technologies that leaders bring. Each new technology appears once. The page stands before the briefing, also when a save of the first turn is loaded. A technology that came along and that the map takes away again at once (`lacks`, section 27) is not named, nor is it in the
 lines `along` of the save (`drop_lost()`, #2611); the bag keeps it for a later map.
 
-**Not built:** ships, designs, race picks, relations, the player's choice, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
+**Not built:** ships, designs, race picks, relations, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
 
 ## 27. What research may do (#2502)
 

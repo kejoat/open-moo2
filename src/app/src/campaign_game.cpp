@@ -16,6 +16,7 @@
 
 #include "campaign_boxes.hpp"
 #include "campaign_drop.hpp"
+#include "campaign_leaders.hpp"
 #include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "campaign_start.hpp"
@@ -489,15 +490,44 @@ private:
     bool shown_ = false, ended_ = false;
 };
 
-// Generates the map of the run's station and puts the briefing on it.
+ui::Transition stop_after_map(const Options& options, Session& session, const std::string& text);
+ui::Transition ask_to_leave(const Options& options, Session& session, const campaign::Package& package,
+                            const campaign::Run& run);
+
+// Generate the map from its seed. A choice pauses before any orders, scripts or saves.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
-                                                const campaign::Run& run, const CampaignSeat& seat) {
+                                                const campaign::Run& run, const CampaignSeat& seat,
+                                                const std::vector<int>* marked = nullptr) {
     sim::MissionStep first;
+    std::unique_ptr<ui::Screen> question;
     const campaign::NamesBehind behind = names_of_map(session, run);  // before the new map takes its place
-    auto map = generate_map(options, session, *package, run, seat, [&](save::SaveFile& game) {
-        return prepare_campaign_map(session, package, run, game, first);
-    });
+    const auto prepare = [&](save::SaveFile& game) -> PrepareCampaign::result_type {
+        const auto& here = package->campaign.station(run.station)->map;
+        if (!marked && session.program_is_remake() && !run.bag.leaders.empty() && here.bring.leaders &&
+            here.bring.leaders->choose && here.bring.leaders->choose->at(run.level) > 0) {
+            auto box = choose_leaders(
+                session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
+                story_place(session, run),
+                [&options, &session, package, run, seat](const std::vector<int>& ids) {
+                    auto started = start_map(options, session, package, run, seat, &ids);
+                    return started ? std::move(*started) : stop_after_map(options, session, started.error());
+                },
+                [&options, &session, package, run] { return ask_to_leave(options, session, *package, run); });
+            if (!box) {
+                return Unexpected<std::string>{box.error()};
+            }
+            if (*box) {
+                question = std::move(*box);
+                return Unexpected<std::string>{"waiting for the choice of leaders"};
+            }
+        }
+        return prepare_campaign_map(session, package, run, game, first, marked);
+    };
+    auto map = generate_map(options, session, *package, run, seat, prepare);
+    if (question) {
+        return ui::Transition::push(std::move(question));
+    }
     if (!map) {
         return Unexpected<std::string>{map.error()};
     }
@@ -1627,7 +1657,7 @@ void install_campaigns(const Options& options, Session& session) {
 
 Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
-    sim::MissionStep& first) {
+    sim::MissionStep& first, const std::vector<int>* marked) {
     auto state = save::to_turn_state(game, "new game");
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -1656,11 +1686,13 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     // Before anything the author has the map do: his events and his script find it there.
     sim::MissionStep brought;
     const campaign::Map& map = out->station().map;
+    sim::reserve_map_leaders(*state, map.reserved_leaders);
     campaign::limit_research(*state, *new_game_rules(session), out->mission, out->state,
                              campaign::research_on(out->package->campaign, map), out->run.level, brought);
     if (const campaign::Bring& bring = map.bring; !bring.nothing()) {
         out->along = campaign::bring_along(*state, *new_game_rules(session), out->mission, out->state, out->run.bag,
-                                           bring, out->run.level, brought);
+                                           bring, out->run.level, brought, marked);
+        out->chose_leaders = marked != nullptr;
     }
     campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
     campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
@@ -1865,6 +1897,10 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
     }
     const bool start = game && save::full_stardate(*game) == kStartStardate;
     sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state);
+    sidecar.campaign_pick.clear();
+    if (start && session.campaign->chose_leaders) {
+        sidecar.campaign_pick = campaign::pick_lines(session.campaign->run, session.campaign->along);
+    }
     sidecar.campaign_more = campaign::more_lines(
         session.campaign->run, game != nullptr ? game->campaign_marks.players : std::vector<std::uint32_t>{},
         start ? &session.campaign->opening : nullptr);
@@ -2028,6 +2064,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     out->package = std::move(*package);
     out->run = std::move(*run);
     if (save::full_stardate(game) == kStartStardate) {
+        // The arrivals in MISN remain authoritative, including in an older save.
+        out->chose_leaders = sidecar.campaign_pick == campaign::pick_lines(out->run, out->along);
         if (more.opening) {
             out->opening = std::move(*more.opening);
         } else {

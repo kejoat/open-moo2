@@ -163,6 +163,28 @@ TEST_CASE("battle film: the guardian's officer who serves already stays where he
     }
 }
 
+TEST_CASE("battle film: reserving the Guardian's officer keeps only him out of the prize (#2543)",
+          "[sim][battles][campaign][classic]") {
+    for (const int winner : {0, 1}) {
+        for (const bool reserved : {false, true}) {
+            auto s = with_guardian();
+            reserve_leader(s.players, kGuardianOfficer, reserved);
+            const auto before = s.leaders;
+            Log log;
+            const auto film = guardian_reward(s, winner, "prize", 4, rules().research, rules().design, log.calls());
+            CHECK(film.officer == !reserved);
+            CHECK(s.ships.u8(2, 0x63) == winner);
+            CHECK(s.ships.u16(2, kShipOfficer) == (reserved ? 0xFFFF : kGuardianOfficer));
+            if (reserved) {
+                CHECK(s.leaders.bytes() == before.bytes());
+                CHECK(log.gifts.empty());
+            } else {
+                CHECK(s.players.marks().empty());
+            }
+        }
+    }
+}
+
 TEST_CASE("battle film: the Guardian's officer can join while waiting in the bag", "[sim][battles][campaign]") {
     for (const int winner : {0, 1}) {
         auto s = with_guardian();
@@ -177,11 +199,12 @@ TEST_CASE("battle film: a campaign officer cannot return with the prize ship", "
     for (const int winner : {0, 1}) {
         for (const int status : {0xFF, 0xFE}) {
             for (const int officers : {0, 4}) {
-                for (const bool brought : {false, true}) {
-                    CAPTURE(winner, status, officers, brought);
+                for (const unsigned mark : {0U, 1U, 2U}) {
+                    CAPTURE(winner, status, officers, mark);
                     auto s = with_guardian();
+                    const bool brought = mark != 0;
                     if (brought) {
-                        s.players.set_mark(kGuardianAlong, 1);
+                        s.players.set_mark(kGuardianAlong, mark);
                     }
                     s.leaders.w8(kGuardianOfficer, 0x39, status);
                     const RecordTable before = s.leaders;

@@ -140,8 +140,8 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
         return out;
     };
     // Of the start of the campaign, or not played yet: these stay as somebody has written them.
-    const std::set<std::string> later{"chosen",         "race_pick",     "fleet_strength", "chance", "give_leader",
-                                      "hand_over_star", "spawn_monster", "game_event",     "allow",  "forbid"};
+    const std::set<std::string> later{"chosen", "race_pick", "fleet_strength", "chance",
+                                      "hand_over_star", "spawn_monster", "game_event"};
     std::set<std::string> conditions, effects;
     for (const Form& f : condition_forms()) {
         CHECK(conditions.insert(std::string{f.name}).second);
@@ -156,6 +156,35 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
     for (const std::string& name : names("effect", "do")) {
         INFO(name);
         CHECK(effects.contains(name) != later.contains(name));
+    }
+}
+
+TEST_CASE("rules: the schema limits leader choices and the fields of leader effects", "[editor][rules][campaign]") {
+    std::ifstream file(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/campaign.schema.json");
+    const JsonValue schema = json(std::string{std::istreambuf_iterator<char>{file}, {}});
+    const auto member = [](const JsonValue& value, std::string_view name) -> const JsonValue& {
+        const auto* part = value.find(name);
+        INFO(name);
+        REQUIRE(part != nullptr);
+        return *part;
+    };
+    const auto& defs = member(schema, "$defs");
+    const auto& effects = member(member(defs, "effect"), "allOf").items;
+    REQUIRE(effects.size() >= 2);
+    const auto fields = [&](std::size_t i) {
+        return member(member(member(effects.at(i), "then"), "propertyNames"), "enum");
+    };
+    CHECK(same_json(fields(0), json(R"(["do","who","number"])")));
+    CHECK(same_json(fields(1), json(R"(["do","kind","number"])")));
+    CHECK(same_json(member(defs, "leaderLimit"), json(R"({"type":"integer","minimum":0,"maximum":67})")));
+    const auto& bring = member(member(defs, "bring"), "properties");
+    const auto& leaders = member(member(bring, "leaders"), "properties");
+    const auto& limits = member(member(leaders, "choose"), "oneOf").items;
+    REQUIRE(limits.size() == 2);
+    const auto limit = json(R"({"$ref":"#/$defs/leaderLimit"})");
+    CHECK(same_json(limits[0], limit));
+    for (const auto* level : {"easy", "normal", "hard"}) {
+        CHECK(same_json(member(member(limits[1], "properties"), level), limit));
     }
 }
 
@@ -823,7 +852,7 @@ std::unique_ptr<Work> with_answer(const Work& work, const JsonValue& effect) {
     step(*out, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); });  // the map shows it
     return out;
 }
-std::size_t parts(const Work& work, const std::string& list) {
+std::size_t count_in(const Work& work, const std::string& list) {
     const JsonValue* v = work.document().find(in_file(work, {list}));
     return v != nullptr ? v->items.size() : std::size_t{0};
 }
@@ -836,7 +865,7 @@ TEST_CASE("rules: a place that only an answer of a scene still names stays", "[e
     const Path sees{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{0}};
     const Slot& seen = *effect_form("reveal_star")->slot("place");
     const auto work = with_answer(*base, part_at(*base, sees));
-    const std::size_t places = parts(*work, "places");
+    const std::size_t places = count_in(*work, "places");
     const std::string id = part_at(*work, sees).find("place")->string;
     // Another star for the event: the answer keeps the old one, also when it has a name of its own.
     REQUIRE(work->type_place("n", kMap, id, "Lantern").empty());
@@ -846,7 +875,7 @@ TEST_CASE("rules: a place that only an answer of a scene still names stays", "[e
     CHECK(part_at(*work, sees).find("place")->string != id);
     CHECK(work->plan().places.front().star == old);
     step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
-    CHECK(parts(*work, "places") == places);
+    CHECK(count_in(*work, "places") == places);
     playable(work->document());
 }
 
@@ -855,10 +884,10 @@ TEST_CASE("rules: a kind of ships that only an answer of a scene still names sta
     step(*base, [](const RuleEdit& e) { return e.add_event(EventCard::attack); });
     const Path ships{std::string{"triggers"}, std::size_t{0}, std::string{"then"}, std::size_t{1}};
     const auto work = with_answer(*base, part_at(*base, ships));
-    const std::size_t designs = parts(*work, "designs");
+    const std::size_t designs = count_in(*work, "designs");
     REQUIRE(designs > 0);
     step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
-    CHECK(parts(*work, "designs") == designs);
+    CHECK(count_in(*work, "designs") == designs);
     playable(work->document());
 }
 
@@ -870,9 +899,9 @@ TEST_CASE("rules: the way of an ending that only an answer of a scene still give
     const auto results = choices_for(base->document(), kMap, ends, outcome, {}, false);
     step(*base, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
     const auto work = with_answer(*base, part_at(*base, ends));
-    const std::size_t links = parts(*work, "links");
+    const std::size_t links = count_in(*work, "links");
     step(*work, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
-    CHECK(parts(*work, "links") == links);
+    CHECK(count_in(*work, "links") == links);
     playable(work->document());
 }
 
@@ -889,10 +918,10 @@ TEST_CASE("rules: a way goes when the map no longer shows the scene that would g
     const auto asked =
         by_hand(*work, {set_value(in_file(*work, {std::string{"triggers"}, std::size_t{2}, std::string{"when"}}),
                                   json(R"({"is": "after", "scene": "talk", "turns": 1})"))});
-    const std::size_t links = parts(*asked, "links");
+    const std::size_t links = count_in(*asked, "links");
     step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{1}}); });  // the showing
     step(*asked, [](const RuleEdit& e) { return e.remove({std::string{"triggers"}, std::size_t{0}}); });
-    CHECK(parts(*asked, "links") == links - 1);
+    CHECK(count_in(*asked, "links") == links - 1);
 }
 
 TEST_CASE("rules: the guide keeps the place and the settlers that an answer of a scene names", "[editor][rules]") {
@@ -938,22 +967,22 @@ TEST_CASE("rules: a way goes with the last one that can give its result, in eith
     for (const std::size_t first : {std::size_t{0}, std::size_t{1}}) {
         INFO("first " << first);
         const auto work = two_givers();
-        const std::size_t links = parts(*work, "links");
+        const std::size_t links = count_in(*work, "links");
         take_out(*work, first);
-        CHECK(parts(*work, "links") == links);  // the other one still gives it
+        CHECK(count_in(*work, "links") == links);  // the other one still gives it
         take_out(*work, 0);
-        CHECK(parts(*work, "links") == links - 1);
+        CHECK(count_in(*work, "links") == links - 1);
     }
 }
 
 TEST_CASE("rules: a scene that is shown again gets the way of its result back", "[editor][rules]") {
     const auto work = two_givers();
-    const std::size_t links = parts(*work, "links");
+    const std::size_t links = count_in(*work, "links");
     take_out(*work, 1);  // the showing
     take_out(*work, 0);  // the ending
-    REQUIRE(parts(*work, "links") == links - 1);
+    REQUIRE(count_in(*work, "links") == links - 1);
     step(*work, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); });
-    CHECK(parts(*work, "links") == links);
+    CHECK(count_in(*work, "links") == links);
     playable(work->document());
 }
 
@@ -994,9 +1023,9 @@ TEST_CASE("rules: a scene counts as shown in each of five ways", "[editor][rules
         const Slot& outcome = *effect_form("end_map")->slot("outcome");
         const auto results = choices_for(work->document(), kMap, ends, outcome, {}, false);
         step(*work, [&](const RuleEdit& e) { return e.choose(ends, outcome, results.back()); });
-        const std::size_t links = parts(*work, "links");
+        const std::size_t links = count_in(*work, "links");
         take_out(*work, 0);
-        CHECK(parts(*work, "links") == links);
+        CHECK(count_in(*work, "links") == links);
     }
 }
 
@@ -1018,11 +1047,11 @@ TEST_CASE("rules: a scene of another map does not hold the places of this one", 
     take_out(*talking, 0);
     REQUIRE(talking->change_rules("s", second, [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); })
                 .fault.en.empty());
-    const std::size_t places = parts(*talking, "places");
+    const std::size_t places = count_in(*talking, "places");
     const int old = static_cast<int>(part_at(*talking, {std::string{"places"}}).items.front().find("star")->integer);
     step(*talking, [&](const RuleEdit& e) { return e.set_star(when, *holds.slot("place"), old == 11 ? 12 : 11); });
     CHECK(part_at(*talking, when).find("place")->string == id);  // the same place moved, with its name
-    CHECK(parts(*talking, "places") == places);
+    CHECK(count_in(*talking, "places") == places);
 }
 
 // The same for the page of the simple view, which has a way of its own: a goal that goes takes its place along.
@@ -1044,12 +1073,12 @@ TEST_CASE("rules: in the plan of a map only a scene it shows holds the place of 
                                        [](const RuleEdit& e) { return e.add_event(*effect_form("scene")); })
                         .fault.en.empty());
         }
-        const std::size_t places = parts(*work, "places");
+        const std::size_t places = count_in(*work, "places");
         REQUIRE(work->show_map(kMap));
         plan = work->plan();
         plan.tasks.pop_back();
         REQUIRE(work->change("goal", plan).empty());
-        CHECK(parts(*work, "places") == places - (shown_here ? 0U : 1U));
+        CHECK(count_in(*work, "places") == places - (shown_here ? 0U : 1U));
     }
 }
 
@@ -1140,6 +1169,26 @@ TEST_CASE("rules: files taken over from outside are not taken back by the next n
         REQUIRE(work->plan().title == title);
         set(1);
         CHECK(work->plan().title == title);
+    }
+}
+
+TEST_CASE("rules: leader effects leave technology locks and lists as written (#2543)", "[editor][rules]") {
+    const auto base = new_work();
+    const auto hand = json(R"([
+      { "id": "a", "when": { "is": "turn_reached", "turn": 4 },
+        "then": [{ "do": "allow", "kind": "technology", "number": 40 }] },
+      { "id": "b", "when": { "is": "turn_reached", "turn": 5 },
+        "then": [{ "do": "forbid", "kind": "leader", "number": [0, 66] }] },
+      { "id": "c", "when": { "is": "turn_reached", "turn": 6 },
+        "then": [{ "do": "give_leader", "who": "player", "number": 66 }] } ])");
+    const auto work = by_hand(*base, {set_value(in_file(*base, {std::string{"triggers"}}), hand)});
+    for (const bool german : {false, true}) {
+        const auto now = rules(*work, german);
+        REQUIRE(now.size() == 4);
+        CHECK(now[1].by_hand);
+        CHECK(now[2].by_hand);
+        CHECK_FALSE(now[3].by_hand);
+        CHECK(said(now[3]).find(german ? "kostenlos" : "for free") != std::string::npos);
     }
 }
 

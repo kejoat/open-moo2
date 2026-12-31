@@ -396,6 +396,82 @@ TEST_CASE("campaign bag: what nobody can research has no cost and comes only wit
     CHECK(NewMap{}.bring(levels, technologies(std::nullopt)).technologies.empty());
 }
 
+TEST_CASE("campaign bag: mark leaders within both limits, without changing the bag (#2524)", "[save][campaign]") {
+    NewMap map;
+    const Bag bag{.leaders = {{1, 90}, {2, 90}, {3, 80}, {4, 70}, {5, 60}, {6, 50}, {7, 40}}};
+    for (int i = 1; i <= 7; ++i) {
+        map.game->leaders.w8(i, kKind, i > 5 ? 1 : 0);
+    }
+    Bring what = leaders(5);
+    what.leaders->choose = campaign::Number{{7, 5, 0}};
+    const auto pick = [&](const Bring& bring, Level level = Level::normal) {
+        return campaign::leader_choice(*map.game, all_rules(), map.mission, bag, bring, level);
+    };
+    CHECK_FALSE(pick({}));
+    CHECK_FALSE(pick(leaders(std::nullopt)));  // no question even when a kind is full
+    CHECK_FALSE(pick(what, Level::hard));
+    const auto easy = pick(what, Level::easy);
+    REQUIRE(easy);
+    CHECK(easy->marked() == std::vector<int>{1, 2, 3, 4, 6, 7});
+    auto choice = pick(what);
+    REQUIRE(choice);
+    CHECK_FALSE(choice->toggle(choice->rows.size()));
+    CHECK(choice->places == std::array<int, 2>{4, 4});
+    CHECK(choice->marked() == std::vector<int>{1, 2, 3, 4, 6});
+    CHECK_FALSE(choice->toggle(6));  // total
+    CHECK(choice->toggle(5));
+    CHECK_FALSE(choice->toggle(4));  // officers
+    CHECK(choice->toggle(0));
+    CHECK(choice->toggle(4));
+    CHECK(choice->toggle(6));
+    CHECK(choice->counts() == std::array<int, 2>{4, 1});
+    CHECK(map.serving().empty());
+    const auto ids = choice->marked();
+    const auto along = campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, what,
+                                              Level::normal, map.step, &ids);
+    CHECK(map.serving() == std::vector<int>{2, 3, 4, 5, 7});
+    CHECK(numbers(along) == map.serving());
+    CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders == bag.leaders);
+}
+
+TEST_CASE("campaign bag: only a real choice opens a page, offers give way (#2524)", "[save][campaign]") {
+    NewMap map;
+    const Bag bag{.leaders = {{1, 90}, {2, 90}, {3, 80}}};
+    map.put(1, kOffered, 1);
+    const auto pick = [&](int limit) {
+        return campaign::leader_choice(*map.game, all_rules(), map.mission, bag, leaders(limit), Level::normal);
+    };
+    CHECK_FALSE(pick(3));
+    REQUIRE(pick(1));
+    CHECK(pick(1)->marked() == std::vector<int>{1});
+    map.put(1, 0, 1);
+    auto choice = pick(1);
+    REQUIRE(choice);
+    CHECK(choice->marked() == std::vector<int>{2});
+    REQUIRE(choice->toggle(1));
+    CHECK_FALSE(choice->toggle(0));
+    CHECK(choice->marked().empty());
+}
+
+TEST_CASE("campaign bag: no question if everyone who can come fits (#2524)", "[save][campaign]") {
+    NewMap map;
+    auto& game = *map.game;
+    const Bag bag{.leaders = {{1, 90}, {2, 80}}};
+    game.leaders.w8(1, kKind, 0);
+    game.leaders.w8(2, kKind, 1);
+    SECTION("one is reserved") {
+        sim::reserve_map_leaders(game, {1});
+    }
+    SECTION("no room for officers") {
+        for (int id = 3; id <= 6; ++id) {
+            game.leaders.w8(id, kKind, 0);
+            map.put(id, 0, 0);
+        }
+    }
+    CHECK_FALSE(campaign::leader_choice(game, all_rules(), map.mission, bag, leaders(2), Level::normal));
+    CHECK(numbers(map.bring(bag, leaders(2))) == std::vector<int>{2});
+}
+
 TEST_CASE("campaign bag: leaders come along with their experience, the most experienced first (#2488)",
           "[save][campaign][bag]") {
     const Bag bag{.leaders = {{3, 10}, {7, 400}, {9, 400}, {12, 90}}};
@@ -429,6 +505,96 @@ TEST_CASE("campaign bag: leaders come along with their experience, the most expe
     NewMap map;
     CHECK(numbers(map.bring({.leaders = {{5, 30'000}}}, leaders(1))) == std::vector<int>{5});
     CHECK(map.game->leaders.u16(5, kExperience) == all_rules().leaders.max_experience);
+}
+
+TEST_CASE("campaign: a reservation removes offers and finds before choosing leaders (#2543)", "[save][campaign]") {
+    NewMap map;
+    auto& game = *map.game;
+    map.put(1, kOffered, 1);
+    map.put(2, kFree, 2);
+    game.players.w8(2, kPendingOffer, 2);
+    map.put(3, kWaitsAtStar, -1);
+    game.leaders.w16(3, kAssigned, 5);
+    game.stars.w8(5, kStarSpecial, 8);
+    sim::reserve_map_leaders(game, {1, 2, 3});
+    for (const int id : {1, 2, 3}) {
+        CHECK(sim::leader_reserved(game.players, id));
+        CHECK(game.leaders.u8(id, kStatus) == kFree);
+        CHECK(game.leaders.i8(id, kEmployer) == -1);
+        CHECK(game.leaders.i16(id, kAssigned) == -1);
+    }
+    CHECK(game.players.i8(2, kPendingOffer) == -1);
+    CHECK(game.stars.u8(5, kStarSpecial) == 0);
+    const Bag bag{.leaders = {{1, 900}, {4, 90}, {5, 80}}};
+    auto pick = campaign::leader_choice(game, all_rules(), map.mission, bag, leaders(1), Level::normal);
+    REQUIRE(pick);
+    CHECK_FALSE(pick->rows[0].available);
+    CHECK(pick->marked() == std::vector<int>{4});
+    REQUIRE(pick->toggle(1));
+    CHECK_FALSE(pick->toggle(0));
+    const Bag along = map.bring(bag, leaders(1));
+    CHECK(numbers(along) == std::vector<int>{4});
+    CHECK(numbers(campaign::bag_after(bag, along, game, 0)) == std::vector<int>{1, 4, 5});
+}
+
+TEST_CASE("campaign: a gift needs room, never takes an employed leader and costs nothing (#2543)",
+          "[save][campaign]") {
+    NewMap map;
+    auto& game = *map.game;
+    const auto order = [&](sim::CampaignOrderKind kind, int who) {
+        return sim::carry_out_order(game, map.mission, map.state, {.kind = kind, .who = who, .number = 5, .hold = true},
+                                    map.step, &all_rules());
+    };
+    for (int id = 1; id <= 5; ++id) {
+        game.leaders.w8(id, kKind, 0);
+        if (id < 5) {
+            map.put(id, 0, 0);
+        }
+    }
+    REQUIRE(order(sim::CampaignOrderKind::lock_leader, -1).empty());
+    const auto money = map.money();
+    CHECK_FALSE(order(sim::CampaignOrderKind::give_leader, 0).empty());
+    CHECK(sim::leader_reserved(game.players, 5));
+    map.put(4, kFree, -1);
+    REQUIRE(order(sim::CampaignOrderKind::give_leader, 0).empty());
+    CHECK_FALSE(sim::leader_reserved(game.players, 5));
+    CHECK(map.money() == money);
+    CHECK_FALSE(order(sim::CampaignOrderKind::give_leader, 1).empty());
+    CHECK_FALSE(order(sim::CampaignOrderKind::lock_leader, -1).empty());
+    CHECK(map.serving() == std::vector<int>{1, 2, 3, 5});
+}
+
+TEST_CASE("campaign: a gift withdraws only an offer that no longer fits (#2543)", "[save][campaign]") {
+    for (const int empire : {0, 1}) {
+        for (const int kind : {0, 1}) {
+            CAPTURE(empire, kind);
+            NewMap map;
+            auto& game = *map.game;
+            for (int id = 1; id <= 4; ++id) {
+                game.leaders.w8(id, kKind, 0);
+                if (id < 4) {
+                    map.put(id, 0, empire);
+                }
+            }
+            map.put(5, kFree, empire);
+            game.leaders.w8(5, kKind, kind);
+            game.leaders.w16(5, kExperience, 90);
+            game.players.w8(empire, kPendingOffer, 5);
+            game.players.w32(empire, kTreasury, 10000);
+            REQUIRE(sim::carry_out_order(game, map.mission, map.state,
+                                         {.kind = sim::CampaignOrderKind::give_leader, .who = empire, .number = 4},
+                                         map.step, &all_rules()).empty());
+            CHECK(map.serving(empire) == std::vector<int>{1, 2, 3, 4});
+            CHECK(game.players.i8(empire, kPendingOffer) == (kind == 0 ? -1 : 5));
+            CHECK(game.leaders.i8(5, kEmployer) == (kind == 0 ? -1 : empire));
+            CHECK(game.leaders.u16(5, kExperience) == 90);
+            if (kind == 0) {
+                const auto player = static_cast<sim::PlayerId>(empire);
+                CHECK_FALSE(sim::answer_leader_offer(game, all_rules(), player, true).ok());
+                CHECK(game.players.u32(empire, kTreasury) == 10000);
+            }
+        }
+    }
 }
 
 TEST_CASE("campaign bag: no leader is there twice, wherever the new map would have offered him (#2488)",

@@ -38,7 +38,7 @@ struct Places {
     // The chosen station.
     render::Rect title{}, by_hand{}, picture{}, facts{};
     std::array<render::Rect, kMapPages> map_pages{};
-    render::Rect map_play_on{}, map_bring{};
+    render::Rect map_play_on{}, map_bring{}, map_leader{};
     std::array<render::Rect, 2> results{};
     render::Rect page_row{};
     std::array<render::Rect, kPageButtons> page_buttons{};

@@ -21,9 +21,12 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/campaign_leaders.hpp"
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
@@ -36,6 +39,7 @@
 #include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 #include "openmoo2/ui/picks_again_screen.hpp"
@@ -545,6 +549,34 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
     return out;
 }
 
+// The Start button on the choice before a campaign map.
+Made leader_choice(const Log& log, bool /*classic*/) {
+    static const auto session = [] {
+        auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        auto s = std::make_unique<app::Session>();
+        s->rules = std::make_shared<content::GameRules>(std::move(*rules));
+        return s;
+    }();
+    auto fonts = std::make_shared<render::FontSet>();
+    auto& face = fonts->faces[ui::kNoticeFont];
+    face.height = 13;
+    face.vspace = 2;
+    face.advance.fill(6);
+    campaign::LeaderChoice choice{.limit = 1, .places = {4, 4}};
+    choice.rows = {{{0, 60}, 0, true, true}, {{1, 50}, 0, true, false}};
+    auto screen = std::make_unique<app::LeaderBox>(
+        *session, nullptr, fonts, ui::LeadersTexts{}, choice, sim::EconomyState{}, 0, ui::BoxPlace::screen,
+        [log](std::vector<int>) {
+            log->push_back("start");
+            return ui::Transition::pop();
+        },
+        [] { return ui::Transition::pop(); });
+    const auto& box = screen->layout();
+    const render::Point start{box.at.x + ui::kNoticeBoxWidth / 2, box.at.y + 42 + box.body_height - 3};
+    return {.screen = std::move(screen), .points = {start}};
+}
+
 // Every window with a binding question, at each moment at which it asks something of its own.
 #define WINDOW(Class, moment, live, ...)                                         \
     Window {                                                                     \
@@ -560,6 +592,7 @@ Made unsaved_editor(const Log& log, bool /*classic*/, int warned) {
 
 const std::vector<Window>& windows() {
     static const std::vector<Window> list{
+        {"LeaderBox", "start with the marked leaders", leader_choice, 1},
         WINDOW(AudienceScreen, "the first menu", 6, audience(log, classic, Talk::menu)),
         WINDOW(AudienceScreen, "the demands", 10, audience(log, classic, Talk::demand)),
         WINDOW(AudienceScreen, "a list", 12, audience(log, classic, Talk::first_page)),

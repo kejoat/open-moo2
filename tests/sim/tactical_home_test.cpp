@@ -16,6 +16,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "tactical_cases.inc"
@@ -138,6 +139,54 @@ TEST_CASE("extra star: the counted ships, one of the largest class and the fortr
     REQUIRE(largest > 0);
     CHECK(c.ships.i16(fortress, sf::structure_max) > c.ships.i16(largest, sf::structure_max));
     CHECK(c.ships.u16(0, sf::weapon(0, sf::w_id)) == 0);  // the planet slot is unarmed
+}
+
+TEST_CASE("extra star: the fortress cannot use a reserved or serving officer (#2543)", "[sim][tactical][campaign]") {
+    EconomyState s = world();
+    const auto officer = [&](bool story) {
+        TurnState ts;
+        ts.story_map = story;
+        ts.num_stars = kStars;
+        ts.num_players = s.num_players;
+        ts.num_ships = s.num_ships;
+        ts.players = s.players;
+        ts.leaders = s.leaders;
+        ts.ships = s.ships;
+        ts.colonies = s.colonies;
+        int defender = -2;
+        TurnHooks hooks;
+        hooks.tactical_probe = [&](const TurnState&, const TacticalSetup& t, int) {
+            const int fortress = find(t, 4, true);
+            REQUIRE(fortress > 0);
+            const auto& c = t.state.combat;
+            defender = c.ships.i16(fortress, sf::leader);
+            if (s.ships.i16(0, 0x74) == 66) {
+                int attackers = 0;
+                for (int i = 1; i < c.count; ++i) {
+                    if (c.ships.u8(i, sf::owner) == 0 && c.ships.i16(i, sf::leader) == 66) {
+                        ++attackers;
+                    }
+                }
+                CHECK(attackers == 1);
+            }
+            return false;
+        };
+        CHECK_FALSE(run_tactical_battle(ts, rules(), hooks, fight_there()).has_value());
+        return defender;
+    };
+    s.leaders.w8(66, 0x39, 0xFF);
+    s.leaders.w8(66, 0x3A, 0xFF);
+    CHECK(officer(true) == 66);
+    reserve_leader(s.players, 66, true);
+    CHECK(officer(true) == -1);
+    reserve_leader(s.players, 66, false);
+    s.leaders.w8(66, 0x39, 0);
+    s.leaders.w8(66, 0x3A, 0);
+    CHECK(officer(true) == -1);  // in service, still idle
+    s.leaders.w8(66, 0x39, 1);
+    s.ships.w16(0, 0x74, 66);
+    CHECK(officer(true) == -1);
+    CHECK(officer(false) == 66);  // ordinary battles still use the original rule
 }
 
 TEST_CASE("extra star: the film plays before the battle is set up (#229)", "[sim][tactical]") {

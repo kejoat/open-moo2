@@ -38,6 +38,7 @@ struct CampaignGame {
     sim::MissionState state{};                // where the goals and events of the map stand
     campaign::ScriptRun script{};             // where the script of the map stands (#159); empty without one
     campaign::Bag along{};                    // what came along out of the bag of the run when the map began (#2488)
+    bool chose_leaders = false;               // even a choice of none counts
     std::vector<sim::MissionNews> opening{};  // messages in the order the briefing shows them
     int guide_step = 0;         // where the guide of the map stands (campaign_guide.hpp); saved with the map
     bool guide_to_end = false;  // its last step ended together with the map
@@ -86,7 +87,7 @@ void install_campaigns(const Options& options, Session& session);
 // happens at the start and gives the campaign of the session. `first` = what was done and is to be told.
 [[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
-    sim::MissionStep& first);
+    sim::MissionStep& first, const std::vector<int>* marked = nullptr);
 
 // Makes the first map of a campaign as its start would, shows it to `look`, and forgets it: the running program stays
 // as it is. The result says what is wrong, `look`'s own sentence among it; empty = all went well.

@@ -75,6 +75,7 @@ struct TacticalCampaign {
     TacticalSettings settings{};
     EffectPictures pictures{};
     TacticalOptions options{};
+    bool story_map = false;
 };
 
 // The battle state at the head of the round loop and what the end needs.

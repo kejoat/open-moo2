@@ -68,6 +68,7 @@ struct ChartStation {
     // A map: something comes along into it out of an earlier one (#2488), and that not without limits. `behind_map`:
     // another map lies on a way to it, else nothing can come.
     bool brings = false, brings_part = false, behind_map = false;
+    std::vector<int> reserved_leaders{};
     bool by_hand = false;  // it has parts that this page keeps as they are
 };
 

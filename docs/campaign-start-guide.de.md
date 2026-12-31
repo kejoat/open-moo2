@@ -401,13 +401,15 @@ Nichts, solange du nichts sagst: Jede Karte beginnt wie ein neues Spiel. `bring`
 |---|---|---|
 | `money` | `percent` (0 bis 100, sonst 100), `max`, `at_least` | so viel vom Geld, aber nicht mehr als `max` und nicht weniger als `at_least`, auch wenn nichts übrig ist. Es kommt zu dem dazu, was jedes neue Spiel gibt |
 | `technologies` | `max_cost`, `progress` | alle, deren Forschung höchstens so viele Punkte kostet; ohne `max_cost` alle. Mit ihnen der Fortschritt der Forschung, außer du schreibst `"progress": "reset"` |
-| `leaders` | `choose` (0 bis 67) | so viele, mit ihrer Erfahrung und damit ihrer Stufe; ohne das alle, die einen Platz finden |
+| `leaders` | `choose` (0 bis 67) | höchstens so viele darf der Spieler mit ihrer Erfahrung und Stufe mitnehmen. Ohne `choose` kommen automatisch alle mit, die Platz finden |
 
 Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts davon.
 
 - **Die Tasche** enthält am Ende einer Karte das Geld, die bekannten Technologien und die Anführer im Dienst. Was zurückbleibt, wartet auf eine spätere Karte. Das gilt auch für Geld, das nicht mehr in die Staatskasse passt. In der Karawane kommen auf Schwer von 500 BC nur 200 über den Pass. Die übrigen 300 BC sind an der Küste wieder da.
 - **Ein zweiter Versuch** auf einer Karte beginnt mit derselben Tasche.
-- **Anführer** kommen nach Erfahrung geordnet mit, bis zu vier Schiffsoffiziere und vier Kolonieführer. Die übrigen warten. Offiziere kommen ohne Schiff. Wer mitkommt, verschwindet aus den Angeboten und Funden der neuen Karte. Kam der Offizier des Wächters mit, erhält der Sieger das Schiff ohne ihn. Wer wartet und erneut bei dir anheuert, behält die höhere Erfahrung. Stirbt er in deinem Dienst oder entlässt du ihn, scheidet er aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
+- **Anführer wählen.** Schalte im Editor *Was er hat, kommt mit* ein. Für eine Grenze bearbeitest du in der Datei wie oben `bring` auf der Zielkarte. Wie bei `max` kannst du für `choose` je Schwierigkeitsgrad eine Zahl angeben. Bei null bleiben alle zurück.
+  Wenn die Grenze eine Auswahl erfordert, zeigt eine Seite vor der Einleitung Art, Stufe, Fähigkeiten und Unterhalt. Die Erfahrensten sind markiert, bis zu vier Schiffsoffiziere und vier Kolonieführer. Der Spieler kann beliebig viele abwählen, auch alle. Die übrigen warten in der Tasche. Bei einem neuen Versuch wählt er aus derselben Tasche neu. Ein Spielstand aus dem ersten Spielzug behält die Auswahl.
+- **Anführer** behalten ihre Erfahrung. Offiziere kommen ohne Schiff. Wer mitkommt, verschwindet aus den Angeboten und Funden der neuen Karte. Kam der Offizier des Wächters mit, erhält der Sieger das Schiff ohne ihn. Wer wartet und erneut bei dir anheuert, behält die höhere Erfahrung. Stirbt er in deinem Dienst oder entlässt du ihn, scheidet er aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
 - **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`. Was die Einstellungen der neuen Karte aus dem Spiel lassen, wartet in der Tasche auf eine spätere: der Weg zu den Invasoren auf einer Karte ohne sie, und was nur eigenhändige Schlachten brauchen, auf einer Karte ohne diese.
 - **Die Forschung geht weiter, wo sie stand:** Ein Feld, das auf der Karte davor fertig war, ist es auch auf dieser, soweit `max_cost` es erlaubt, und ebenso die endlosen Stufen hinter dem letzten Feld eines Zweigs, jede mit ihrem eigenen Preis. Punkte für ein Feld, das nicht fertig ist, kommen nicht mit.
   Bei beiden Preisen für *Alle Technologien eines Gebiets* bleibt das Feld für Technologien offen, die auf der neuen Karte dazukommen. Das gilt auch für noch verborgene Technologien, über die das Los entscheidet.
@@ -417,6 +419,23 @@ Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts d
 - **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.
 
 Die Prüfung warnt, wenn vor der Karte mit `bring` keine andere kommt. `ships`, `designs`, `race_picks` und `relations` gehören zum Format, aber diese Version des Spiels kann sie noch nicht spielen und sagt das.
+
+### Einen Anführer für die Geschichte aufheben
+
+Soll Anführer 12 erst auf der zweiten Karte auftreten, schreibe auf **beide** Karten `"reserved_leaders": [12]`. Nimm Zahlen von 0 bis 66, jede nur einmal. Im Editor wählst du die Karte, suchst mit den Pfeilen den Anführer und schaltest **Sperren** ein.
+Kein Reich bekommt ihn durch ein Angebot, einen Fund oder die Belohnung des Wächters. In der Tasche wartet er, auch wenn sonst alle mitkommen.
+Der Spieler wählt nur, wenn mehrere verfügbare Anführer um die Plätze konkurrieren. Ist für eine Art kein Platz frei, warten auch diese Anführer.
+
+Setze auf der zweiten Karte diese Wirkung in ein Ereignis oder in die Liste `then` einer Antwort im Gespräch.
+
+```json
+{ "do": "give_leader", "who": "player", "number": 12 }
+```
+
+Für `who` nimmst du die Kennung des Reichs. Der Anführer tritt kostenlos in Dienst und bringt seine üblichen Geschenke mit. Das Reich braucht einen Platz der passenden Art. Scheitert das Geschenk, bleibt die Sperre bestehen.
+Bleibt durch das Geschenk kein Platz für ein offenes Angebot, verfällt es. Kam Offizier 65 durch die Geschichte, kehrt er auch nach Entlassung oder Tod nicht mit dem Schiff des Wächters zurück. Die Festung der Invasoren kämpft ohne Offizier 66, solange du ihn sperrst oder er einem Reich dient.
+Soll der Zufall entscheiden, schreibe `{ "do": "allow", "kind": "leader", "number": 12 }`. Mit `forbid` sperrst du einen freien Anführer wieder. Beides gilt für alle Reiche, nimmt eine Zahl oder eine Liste mit bis zu 16 Zahlen und lässt Anführer im Dienst auf ihrem Platz.
+Im Editor findest du alle drei Wirkungen bei den Zielen und Ereignissen. Hinweise auf eine frühere Anstellung oder einen Konflikt mit `bring` helfen dir, den Weg zu prüfen. Du kannst trotzdem spielen.
 
 ## 14. Was die Forschung darf
 
