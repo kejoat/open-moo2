@@ -293,8 +293,7 @@ private:
         screen->set_settings(settings);
         if (guided_ && players.drawn) {
             const int low = players.values.front();
-            const int most = sim::most_empires(settings.galaxy_size, galaxy_options());
-            screen->show_lot({low, std::max(low, std::min(players.values.back(), most))});
+            screen->show_lot({low, std::max(low, std::min(players.values.back(), room_with(settings)))});
         }
         if (!guided_) {
             ui::OptionLimits limits{.language = session_.language, .galaxy = galaxy_options()};
@@ -311,6 +310,7 @@ private:
             if (players.drawn) {  // two numbers without a choice between them
                 limits.drawn = {players.values.front(), players.values.back()};
             }
+            limits.room = [self = shared_from_this()](const sim::NewGameSettings& now) { return self->room_with(now); };
             screen->limit(std::move(limits));
             // The rules behind this page change how many empires a galaxy holds.
             screen->follow(
@@ -319,20 +319,34 @@ private:
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }
     void take_options(const sim::NewGameSettings& s) {
+        put_options(s, choices_);
+        look_at_start();
+    }
+    // For how many empires every first map that can come has room, with what the page shows: the number is drawn so.
+    [[nodiscard]] int room_with(const sim::NewGameSettings& s) {
+        campaign::Choices now = choices_;
+        put_options(s, now);
+        if (!room_ || room_->first != now) {  // asked with every step of the clock
+            const int most = campaign::room_at_start(c(), now, campaign::level_of(now, level_));
+            room_ = {std::move(now), most};
+        }
+        return room_->second;
+    }
+    // What the page asked for, into the answers.
+    void put_options(const sim::NewGameSettings& s, campaign::Choices& out) const {
         const std::array<int, 5> values{s.difficulty, s.galaxy_size, s.galaxy_age,
                                         s.random_players ? campaign::kByLot : int{s.players}, s.tech_level};
         const std::array<bool, 3> switches{s.tactical_combat, s.random_events, s.antarans};
         for (std::size_t k = 0; k < values.size(); ++k) {
             if (c().open.at(kPageOptions[k]).asked()) {
-                choices_.set(kPageOptions[k], values[k]);
+                out.set(kPageOptions[k], values[k]);
             }
         }
         for (std::size_t k = 0; k < switches.size(); ++k) {
             if (c().open.at(kPageSwitches[k]).asked()) {
-                choices_.set(kPageSwitches[k], switches[k] ? 1 : 0);
+                out.set(kPageSwitches[k], switches[k] ? 1 : 0);
             }
         }
-        look_at_start();
     }
     [[nodiscard]] sim::GalaxyOptions galaxy_options() const {
         return sim::galaxy_options_from(first_ != nullptr ? campaign::options_for(settled_->campaign, *first_)
@@ -631,8 +645,9 @@ private:
     // The guide of the first map leads through windows in which nothing is open (the tutorial): it lets only the marked
     // place react and says why, so they look as always.
     bool guided_ = false;
-    bool own_fits_ = true;                           // some own race keeps to the limits
-    std::vector<campaign::RacePicks> race_picks_{};  // of the game's races, when a condition asks for them
+    std::optional<std::pair<campaign::Choices, int>> room_{};  // room_with() with these answers
+    bool own_fits_ = true;                                     // some own race keeps to the limits
+    std::vector<campaign::RacePicks> race_picks_{};            // of the game's races, when a condition asks for them
     std::optional<std::string> ruler_{};
     std::optional<std::string> race_name_{};  // of an own race, as its sheet shows it ...
     std::string stored_name_{};               // ... and as the game keeps it

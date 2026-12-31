@@ -5,6 +5,7 @@
 // only), and which values the page of the options offers there. Own words in English and German, UTF-8.
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -47,6 +48,8 @@ struct OptionLimits {
     std::optional<std::pair<int, int>> drawn{};  // the number of empires is drawn between these two
     Language language = Language::english;
     sim::GalaxyOptions galaxy{};  // how many empires a size holds
+    // The room with what the page shows now, when several first maps can come; empty = that of its size.
+    std::function<int(const sim::NewGameSettings&)> room{};
 };
 
 }  // namespace openmoo2::ui
