@@ -417,6 +417,41 @@ TEST_CASE("exchange: what older versions and a late end have left", "[content][i
             }
         }
     }
+    SECTION("the waiting list was cut off, or names nothing: the earlier game stays (#2714)") {
+        const std::string whole = [&w] {
+            w.import("b");
+            return read(w.data() / c::kManifestName);
+        }();
+        const auto files = whole.find("\"files\": [\n");
+        REQUIRE(files != std::string::npos);
+        const auto first = files + std::string_view{"\"files\": [\n"}.size();
+        const auto last = whole.rfind("  ]");
+        REQUIRE(last != std::string::npos);
+        for (const std::string& list : {whole.substr(0, first), whole.substr(0, last), whole.substr(0, last + 4),
+                                        whole.substr(0, first) + whole.substr(last)}) {
+            INFO(list);
+            w.begin();
+            // Killed right after the new list has its name: nothing has moved yet.
+            const auto published = [&] {
+                const c::ExchangeSteps steps([&](const fs::path&, const fs::path&) -> bool {
+                    if (fs::exists(w.stage() / c::kManifestName)) {
+                        throw Killed{};
+                    }
+                    return true;
+                });
+                try {
+                    w.import("b");
+                } catch (const Killed&) {
+                    return true;
+                }
+                return false;
+            };
+            REQUIRE(published());
+            write(w.stage() / c::kManifestName, list);
+            CHECK_FALSE(c::finish_staged_import(w.data()));
+            CHECK(w.settled(kA));
+        }
+    }
     SECTION("the ended exchange could not remove an old file") {
         write(w.old() / "FIRST.LBX", "older");
         write(w.old() / "NAMELESS.LBX", "older");

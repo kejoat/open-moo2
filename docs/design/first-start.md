@@ -128,7 +128,8 @@ and `import-new` together. Before the first file moves, `import-new/exchange.txt
   (NTFS, ext4, APFS and others with a journal). Each replacement checks the size and sum of every installed archive just before the new list takes its place. A mismatch turns the exchange.
   An ordinary start reads no sums.
 - **A mixture is never played:** `earlier_files_wait` stays true while earlier files are out of place or a new file from the journal still lies beside them. Even a single extra archive can
-  change the language. Until the next successful rollback, `data_state` is `unfinished`, the import page explains this and the game cannot be used for a patch.
+  change the language. A list counts only with its end, and a waiting one only when it names files of the game (#2714).
+  Until the next successful rollback, `data_state` is `unfinished`, a start with `--data`, `--load` or `--campaign` says why nothing is played (#2694), the import page explains this and the game cannot be used for a patch.
 - **One program at a time:** an import holds the folder (`core/folder_lock.hpp`) from before its first look to its end, a start only when there is something to do. A second import is refused with
   `data-folder-busy`; a start waits up to ten seconds and then looks at the state as it is. On Linux and macOS a folder that is not there cannot be held: the import makes it, holds it and only then
   asks whether it has a list, for another first import may have ended meanwhile.

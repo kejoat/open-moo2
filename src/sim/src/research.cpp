@@ -671,7 +671,12 @@ bool Research::take_app(int player, int a) {
     const bool locked = technology_locked(s_.players, player, a);
     const int f = r_.app_field[static_cast<std::size_t>(a)];
     const bool field = f > 0 && f < kUnreachableField;
-    set_u8(player, kOffAppState + a, field && !locked ? 1 : 0);
+    // A race that draws keeps the offer it has; this one can be drawn again later (#2696).
+    const bool other_draw = single_offer(s_.players, player, f) &&
+                            std::ranges::any_of(r_.field_apps[static_cast<std::size_t>(f)], [&](int other) {
+                                return other > 0 && other != a && app_state(player, other) == 1;
+                            });
+    set_u8(player, kOffAppState + a, field && !locked && !other_draw ? 1 : 0);
     if (field && locked) {
         const int offer = research_mark(player, kTechnologyWords + a / 32);
         s_.players.set_mark(offer, s_.players.mark(offer) | (std::uint32_t{1} << (a % 32)));

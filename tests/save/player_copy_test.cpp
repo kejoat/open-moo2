@@ -1478,6 +1478,7 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     all.windows = {"secret"};
     all.replay = {1, 2, 3};
     all.campaign_briefing = {"map first 1 0", "value 3"};
+    all.campaign_more = {"map first 1 0", "hired 0 4"};
     all.campaign_files = {1};
     all.invader_prices = "1";
     all.unknown = {{"later", "secret"}};

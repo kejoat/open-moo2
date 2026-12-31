@@ -181,6 +181,64 @@ TEST_CASE("campaign drop: no silent overwrite, also when the folder changes duri
     CHECK(app::campaigns_in(folder).size() == 3);
 }
 
+TEST_CASE("campaign drop: REPLACE takes away only the file that was shown (#2526)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-retire");
+    const auto folder = root / "campaigns";
+    const auto old = folder / "old.omcampaign";
+    const auto file = root / "new.omcampaign";
+    (void)pack(old, test::small_files());
+    // Somebody's file has the name that the old one would get while it is looked at once more.
+    const auto taken = folder / "old-old-1.omcampaign";
+    std::ofstream(taken) << "keep me";
+    const auto number = pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.1")));
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    REQUIRE(drop.conflict);
+    REQUIRE(drop.install(true).empty());
+    CHECK(app::campaigns_in(folder) ==
+          std::vector<fs::path>{taken, folder / ("test.small-1.0.1-" + number.substr(0, 8) + ".omcampaign")});
+    CHECK(fs::file_size(taken) == 7);
+}
+
+TEST_CASE("campaign drop: a full list can replace, but takes no more (#2526)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-full");
+    const auto folder = root / "campaigns";
+    const auto file = root / "new.omcampaign";
+    const auto first = folder / "000.omcampaign";
+    (void)pack(first, test::small_files());
+    const auto others = folder / "001.omcampaign";
+    (void)pack(others, test::small_files(test::with(test::small_campaign(), "test.small", "test.other")));
+    for (std::size_t n = 2; n < app::kMostListed; ++n) {
+        fs::copy_file(others, folder / (std::to_string(1000 + n) + ".omcampaign"));
+    }
+    std::ofstream(folder / "a.zip") << "a hint takes no place";
+    REQUIRE(app::campaigns_in(folder).size() == app::kMostListed);
+    (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.1")));
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    INFO(drop.text);
+    REQUIRE(drop.conflict);
+    CHECK(drop.install(false).find("200") != std::string::npos);  // KEEP BOTH would hide another one
+    CHECK(fs::exists(first));
+    REQUIRE(drop.install(true).empty());
+    CHECK_FALSE(fs::exists(first));
+    bool more = true;
+    CHECK(app::campaigns_in(folder, nullptr, &more).size() == app::kMostListed);
+    CHECK_FALSE(more);
+    // One too many: the list cannot show it, and it could be this very file.
+    fs::copy_file(others, folder / "one-more.omcampaign");
+    CHECK(app::campaigns_in(folder, nullptr, &more).size() == app::kMostListed);
+    CHECK(more);
+    (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.2")));
+    CHECK_FALSE(app::review_campaign_drop(options, session, file).install);
+}
+
 TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a link (#2526)", "[app][campaign]") {
     const auto root = test::unique_root("campaign-drop-bad");
     const auto folder = root / "campaigns";

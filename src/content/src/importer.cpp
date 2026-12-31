@@ -219,11 +219,15 @@ Manifest read_manifest(const fs::path& data_dir) {
     std::string line;
     bool in_files = false;
     bool saw_format = false;
+    bool files_end = false, list_end = false;  // a list that was cut off lacks them (#2714)
     while (std::getline(in, line)) {
         if (line.find("\"files\": [") != std::string::npos) {
             in_files = true;
         } else if (in_files) {
             if (line.find("\"name\"") == std::string::npos) {
+                const std::size_t sign = line.find_first_not_of(" \t\r");
+                list_end = list_end || (files_end && sign != std::string::npos && line[sign] == '}');
+                files_end = files_end || (sign != std::string::npos && line[sign] == ']');
                 continue;
             }
             ManifestFile f;
@@ -273,7 +277,7 @@ Manifest read_manifest(const fs::path& data_dir) {
             }
         }
     }
-    if (!saw_format) {
+    if (!saw_format || !files_end || !list_end) {
         throw ImportError("bad-manifest",
                           std::format("'{}' is not an OpenMOO2 import manifest (format 1)", to_utf8(path)),
                           "bad-manifest", {to_utf8(path)});

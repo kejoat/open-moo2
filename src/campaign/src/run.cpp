@@ -479,9 +479,10 @@ std::vector<std::string> mark_lines(const MapMarks& marks) {
     }
     for (std::size_t k = 0; k < marks.players.size(); ++k) {
         if (constexpr std::size_t kService = sim::kServiceMarks; marks.players[k] != 0 && k >= kService) {
-            if (k == sim::kGuardianAlong) {
-                continue;  // already in along.leaders
+            if (k >= static_cast<std::size_t>(sim::kHiredMarks)) {
+                continue;  // who was hired: more_lines; the guardian's officer: along.leaders
             }
+            // Whose leaders are watched, or the bits of those who were let go (#2488).
             out.push_back(std::format("service {} {} {}", 0, k - kService, marks.players[k]));
         } else if (constexpr std::size_t kResearch = sim::kResearchMarks, kRow = sim::kResearchMarkRow;
                    marks.players[k] != 0 && k >= kResearch) {  // what is locked for an empire (#2502)
@@ -518,7 +519,7 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
                    to_number(w[3], until) && until > 0 && until <= (b == sim::kResearchNoted ? 1 : kLast)) {
             players.set_mark(sim::research_mark(static_cast<int>(a), static_cast<int>(b)),
                              static_cast<std::uint32_t>(until));
-        } else if (key == "service" && numbers && a == 0 && b >= 0 && b <= 2 * sim::kLeaderWords &&
+        } else if (key == "service" && numbers && a == 0 && b >= 0 && b <= sim::kLeaderWords &&
                    to_number(w[3], until) && until > 0 && until <= (b == sim::kLeaderWords ? sim::kLockRow : kLast)) {
             players.set_mark(sim::kServiceMarks + static_cast<int>(b), static_cast<std::uint32_t>(until));
         } else {
@@ -555,57 +556,19 @@ std::string briefing_place(const Run& run) {
 }
 }  // namespace
 
-std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state,
-                                        const std::vector<sim::MissionNews>* opening) {
+std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state) {
     std::vector<std::string> out;
-    if (!state.briefed.empty() || opening) {
+    if (!state.briefed.empty()) {
         out.push_back(briefing_place(run));
     }
     for (const std::int64_t value : state.briefed) {
         out.push_back(std::format("value {}", value));
-    }
-    if (opening) {
-        out.emplace_back("opening");
-        for (const sim::MissionNews& n : *opening) {
-            if (n.kind == sim::MissionNews::Kind::script_stopped) {
-                out.emplace_back("stopped");
-            } else if (n.kind == sim::MissionNews::Kind::message) {
-                out.push_back(std::format("{} {} {}", n.script ? "script" : "message", n.who, n.text));
-            }
-        }
-    }
-    return out;
-}
-
-std::optional<std::vector<sim::MissionNews>> parse_opening(std::span<const std::string> lines, const Run& run) {
-    const auto start = std::ranges::find(lines, "opening");
-    if (start == lines.end() || lines.front() != briefing_place(run) ||
-        lines.end() - start > static_cast<std::ptrdiff_t>(2 * sim::kMissionOrdersPerTurn + 1)) {
-        return std::nullopt;
-    }
-    std::vector<sim::MissionNews> out;
-    for (auto it = start + 1; it != lines.end(); ++it) {
-        if (*it == "stopped") {
-            out.push_back({.kind = sim::MissionNews::Kind::script_stopped});
-            continue;
-        }
-        const auto w = words_of(*it, 3);
-        std::int64_t who = 0;
-        if (w.empty() || (w[0] != "message" && w[0] != "script") || !to_number(w[1], who) || who < -1 ||
-            who >= sim::kLockRow || !is_text_key(w[2])) {
-            return std::nullopt;
-        }
-        out.push_back({.kind = sim::MissionNews::Kind::message,
-                       .who = static_cast<int>(who),
-                       .text = std::string{w[2]},
-                       .script = w[0] == "script"});
     }
     return out;
 }
 
 std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, const Run& run) {
     std::vector<std::int64_t> out;
-    lines = lines.first(static_cast<std::size_t>(std::ranges::find(lines, "opening") - lines.begin()));
     if (lines.empty() || lines.size() > kMaxVariables + 1 || lines.front() != briefing_place(run)) {
         return out;
     }
@@ -616,6 +579,62 @@ std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, con
             return {};
         }
         out.push_back(value);
+    }
+    return out;
+}
+
+std::vector<std::string> more_lines(const Run& run, const std::vector<std::uint32_t>& players,
+                                    const std::vector<sim::MissionNews>* opening) {
+    std::vector<std::string> out;
+    for (int word = 0; word < sim::kLeaderWords; ++word) {
+        const auto at = static_cast<std::size_t>(sim::kHiredMarks + word);
+        if (at < players.size() && players[at] != 0) {
+            out.push_back(std::format("hired {} {}", word, players[at]));
+        }
+    }
+    if (opening != nullptr) {
+        out.emplace_back("opening");
+        for (const sim::MissionNews& n : *opening) {
+            if (n.kind == sim::MissionNews::Kind::script_stopped) {
+                out.emplace_back("stopped");
+            } else if (n.kind == sim::MissionNews::Kind::message) {
+                out.push_back(std::format("{} {} {}", n.script ? "script" : "message", n.who, n.text));
+            }
+        }
+    }
+    if (!out.empty()) {
+        out.insert(out.begin(), briefing_place(run));
+    }
+    return out;
+}
+
+MapMore parse_more(std::span<const std::string> lines, const Run& run) {
+    constexpr std::size_t kMost = 2 + sim::kLeaderWords + 2 * sim::kMissionOrdersPerTurn;
+    if (lines.empty() || lines.size() > kMost || lines.front() != briefing_place(run)) {
+        return {};
+    }
+    MapMore out;
+    for (const std::string& line : lines.subspan(1)) {
+        const std::string_view key = key_of(line);
+        const bool message = key == "message" || key == "script";
+        const auto w = key == "hired" || message ? words_of(line, 3) : std::vector<std::string_view>{};
+        std::int64_t a = 0, b = 0;
+        if (line == "opening" && !out.opening) {
+            out.opening.emplace();
+        } else if (line == "stopped" && out.opening) {
+            out.opening->push_back({.kind = sim::MissionNews::Kind::script_stopped});
+        } else if (!w.empty() && message && out.opening && to_number(w[1], a) && a >= -1 && a < sim::kLockRow &&
+                   is_text_key(w[2])) {
+            out.opening->push_back({.kind = sim::MissionNews::Kind::message,
+                                    .who = static_cast<int>(a),
+                                    .text = std::string{w[2]},
+                                    .script = key == "script"});
+        } else if (!w.empty() && !message && !out.opening && to_number(w[1], a) && a >= 0 && a < sim::kLeaderWords &&
+                   to_number(w[2], b) && b > 0 && b <= 0xFFFF'FFFFLL && out.hired[static_cast<std::size_t>(a)] == 0) {
+            out.hired[static_cast<std::size_t>(a)] = static_cast<std::uint32_t>(b);
+        } else {
+            return {};  // nothing of it can be trusted
+        }
     }
     return out;
 }
