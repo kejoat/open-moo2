@@ -116,7 +116,7 @@ at 110 click 410 351     # the sixth race button of the left column
 
 (Pictures of game screens are game data: never commit them.)
 
-`--empires N` (9 to 13; Remake, only with `--headless`) gives the new game of the run that many empires, whatever the options
+`--empires N` (9 to 13; Remake, only with `--headless`) gives the new game of the run (not the map of a campaign, #2669) that many empires, whatever the options
 screen shows; the galaxy must hold them ([`../design/more-empires.md`](../design/more-empires.md), section 2.6). It is for tests: a player
 chooses the number in the windows (section 4.6), which never offer more than the galaxy holds.
 

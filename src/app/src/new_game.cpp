@@ -657,7 +657,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                                                                   const PrepareCampaign& prepare) {
     // --empires (tests only) goes past what the windows allow, also into a galaxy without room (#585, #647).
     sim::NewGameSettings settings = chosen;
-    if (options.empires > 0) {
+    // The map of a campaign has the empires the campaign names (#2669).
+    if (options.empires > 0 && !prepare) {
         settings.players = static_cast<std::uint8_t>(options.empires);
         settings.random_players = false;
     }
