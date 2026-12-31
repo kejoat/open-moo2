@@ -2,20 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q164",
-			"when": "now",
-			"issue": 2766,
-			"title": "Network game: may the host go on alone with a saved game?",
-			"asked": "2026-12-31",
-			"about": "A saved network game lies on the host's computer. The host could load it as a game for several people at one computer and play on without the others. The host would then see the other empires: their planets, research and plans.",
-			"options": [
-				{ "key": "A", "name": "Yes, after a question", "means": "Before it opens, a box says that the host will see the other empires, and asks. A game does not get lost when the others have no time any more." },
-				{ "key": "B", "name": "No", "means": "A saved network game can only be opened as a network game again. The secrets stay secret, but a game that somebody has left can never be finished." }
-			],
-			"recommend": "A",
-			"why": "The host has the file anyway, so a ban would only be for show. The question makes clear what it means."
-		},
-		{
 			"id": "Q163",
 			"when": "now",
 			"issue": 2766,
@@ -114,6 +100,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S204", "issue": 2766, "date": "2026-12-31", "title": "The host of a network game may go on alone with a saved game", "decision": "Yes, after a question.", "effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more." },
 		{ "id": "S203", "issue": 2583, "date": "2026-12-31", "title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost", "decision": "Both repairs are on in new games of the Remake.", "effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original." },
 		{ "id": "S202", "issue": 2633, "date": "2026-12-30", "title": "A battle fought by hand gets a line in the message log, too", "decision": "Yes, the same line as for a battle that is worked out at once.", "effect": "Remake only, one line for each person who took part (#2633)." },
 		{ "id": "S201", "issue": 2525, "date": "2026-12-30", "title": "A leader stays on the ship when both come along into the next map; the author decides what comes", "decision": "Yes: a leader who serves on a ship that comes along stays on it. The author of a campaign can set what may be taken into the next map. The author also has to see to it that what comes along and what is to be had on the maps before fit together, for example that a leader who is met for the first time on the second map does not turn up by chance on the first.", "effect": "Built with the ships that come along (#2525), after batch 164. So that an author can keep a leader out of a map until the story brings them, the campaign format gets a lock for leaders and an event that gives one." },
