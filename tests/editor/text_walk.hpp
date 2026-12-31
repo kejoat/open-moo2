@@ -33,6 +33,7 @@
 #include "openmoo2/editor/copies.hpp"
 #include "openmoo2/editor/plan.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/work.hpp"
 
 namespace openmoo2::test {
@@ -689,7 +690,7 @@ private:
         }
         const ChartStation s = stations[pick(stations.size())];
         const std::string here = "nodes/" + s.id + "/";
-        const std::size_t what = pick(6);
+        const std::size_t what = pick(8);
         way_.back() += std::format(" {} {}", what, s.id);
         Allowed allowed;
         if (what == 0 && stations.size() < 14) {
@@ -740,6 +741,16 @@ private:
             if (fault_.empty() && now_.names.size() + 2 < before) {
                 fault_ = "more than one answer is gone";
             }
+        } else if (what == 6 && s.kind == StationKind::map) {  // the lamps say nothing, so no text may move (#2525)
+            const bool designs = chance(2);
+            other("ships come along", allowed, [&] {
+                (void)work_->change_chart("fleet", [&](const ChartEdit& e) { return e.toggle_fleet(s.id, designs); });
+            });
+        } else if (what == 7 && s.kind == StationKind::map) {  // nor does a leader the story keeps (#2543)
+            const int leader = static_cast<int>(pick(4));
+            other("a leader is reserved", allowed, [&] {
+                (void)work_->change_chart("leader", [&](const ChartEdit& e) { return e.toggle_leader(s.id, leader); });
+            });
         }
     }
     // The open field is left, so that what follows is about itself only.
@@ -772,6 +783,14 @@ private:
         }
         allowed.adds = true;
         words_may_follow(allowed);
+        if (chance(4)) {
+            constexpr std::array<std::string_view, 3> kLeader{"give_leader", "allow", "forbid"};
+            const Form* form = effect_form(kLeader[pick(kLeader.size())]);
+            other("a leader of the story", allowed, [&] {
+                (void)work_->change_rules("event", map, [&](const RuleEdit& e) { return e.add_event(*form); });
+            });
+            return;
+        }
         other("an event more", allowed, [&] {
             (void)work_->change_rules("event", map,
                                       [&](const RuleEdit& e) { return e.add_event(static_cast<EventCard>(pick(5))); });

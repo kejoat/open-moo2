@@ -171,6 +171,10 @@ TEST_CASE("text rule: which texts a step may take", "[editor][texts][rule]") {
     CHECK(lost({words(kEn, begin, "Else"), erase_value({kDe, begin})}, story).empty());
     CHECK(lost({words(kEn, b.key(kTitle), "Else")}, story) == kEn + " " + b.key(kTitle));
     CHECK(lost({erase_value({kDe, std::string{"left.over"}})}, story) == kDe + " left.over");
+    // The reserve of the ships that come along is the id of a design, not the name of a text (#2525).
+    const Path bring = b.in_map({std::string{"bring"}});
+    b.by_hand({set_value(bring, json(R"({ "ships": { "reserve": "left.over" } })"))});
+    CHECK(lost({erase_value(bring), erase_value({kDe, std::string{"left.over"}})}) == kDe + " left.over");
 }
 
 TEST_CASE("text rule: nothing writes into the campaign without asking it", "[editor][texts][rule]") {
