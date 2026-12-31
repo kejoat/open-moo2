@@ -40,7 +40,11 @@ struct DesignRules {
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)
     bool fix_own_prices = false;            // fix.design.own_prices (likewise)
     bool refit_price_shown = false;         // opt.ui.refit_price_shown: the refit editor names the queue's price
-    bool one_by_one = false;                // opt.research.repeat_each_tech (#1692; set per game, likewise)
+    // The Remake's design screen (#2313): its numbers count the traits of the race, as those of the finished ship do;
+    // the parsecs a race with fast ships flies farther (0 = not told). Set for the screen alone, never in Classic.
+    bool race_traits_shown = false;
+    std::int32_t race_parsecs = 0;
+    bool one_by_one = false;  // opt.research.repeat_each_tech (#1692; set per game, likewise)
     // The game has numbers of its own (mods): a sum of a design stops at 32767 (#1984). Set per game, likewise.
     bool stop_sums = false;
     // columns: cost, space, hit points, combat scale, beam / missile / special / bomb counts, auto-resolve hit points
