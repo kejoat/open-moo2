@@ -2755,16 +2755,43 @@ private:
             }
             return false;
         };
+        // Else one from behind them: an ordinary body, then a find, Orion's planet last; -1 = only homes are left.
+        const auto last_way = [&] {
+            int best = -1, best_rank = 3;
+            for (int b = 0; b < old; ++b) {
+                const int rec = b * kPlanetRec;
+                if (cword(rec) == -2 || homes.count(copy.at(uz(rec + P_STAR))) != 0 ||
+                    copy.at(uz(rec + P_KIND)) == KIND_GAS_GIANT) {
+                    continue;
+                }
+                const int find = copy.at(uz(rec + P_SPECIAL));
+                const int rank = find == 0 ? 0 : (find == SPECIAL_ORION ? 2 : 1);
+                if (rank < best_rank) {
+                    best = b;
+                    best_rank = rank;
+                }
+            }
+            return best;
+        };
         TableLoop loop{"galaxy.planet_limit", 5 * kDraws, "galaxy.planet_limit"};
         while (bodies_used_ - gas >= maximum) {
             loop.step();
-            // Under a very small limit of the player's own tables the finds go like any other in the end.
-            keep_finds = keep_finds && some_left();
-            const int idx = rnd(bodies_used_) - 1;
-            const int rec = idx * kPlanetRec;
-            if (cword(rec) == -2 || !may_go(idx, keep_finds)) {
+            int idx = rnd(bodies_used_) - 1;
+            if (keep_finds && !some_left()) {  // only under a very small limit of the player's own tables
+                idx = last_way();
+                if (idx < 0) {
+                    keep_finds = false;
+                    continue;
+                }
+                const int star = copy.at(uz(idx * kPlanetRec + P_STAR));
+                const int find = copy.at(uz(idx * kPlanetRec + P_SPECIAL));
+                if (find != 0 && find != SPECIAL_ORION && sget(star, S_SPECIAL) == find) {
+                    sset(star, S_SPECIAL, 0);  // the star tells of it no more
+                }
+            } else if (cword(idx * kPlanetRec) == -2 || !may_go(idx, keep_finds)) {
                 continue;
             }
+            const int rec = idx * kPlanetRec;
             --bodies_used_;
             copy.at(uz(rec)) = 0xFE;
             copy.at(uz(rec + 1)) = 0xFF;
