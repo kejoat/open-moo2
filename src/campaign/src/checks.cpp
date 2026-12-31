@@ -1424,8 +1424,16 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
             if (ended.contains(g.id) || (script != nullptr && words.contains(g.id))) {
                 continue;
             }
-            bool late = false, high = false;
-            std::string levels, levels_de;  // the ones on which it cannot be reached
+            struct Levels {  // on which it cannot be reached, for one reason
+                std::string en{}, de{};
+                void add(std::size_t level) {
+                    constexpr std::array<std::string_view, kLevels> kNames{"Easy", "Normal", "Hard"};
+                    constexpr std::array<std::string_view, kLevels> kGerman{"Leicht", "Normal", "Schwer"};
+                    en += (en.empty() ? "" : ", ") + std::string{kNames[level]};
+                    de += (de.empty() ? "" : ", ") + std::string{kGerman[level]};
+                }
+            };
+            Levels late, high;
             for (std::size_t i = 0; i < kLevels; ++i) {
                 if (!campaign.open.levels[i]) {
                     continue;
@@ -1433,19 +1441,17 @@ void check_ends(const Campaign& campaign, const std::string* script, std::string
                 const std::int64_t first = first_turn(campaign, g.when, i);
                 const std::int64_t until = g.until_turn.values[i];
                 const std::int64_t hold = std::max<std::int64_t>(g.hold_turns.values[i], 1);
-                high = high || first == kNever;
-                const bool too_late = first != kNever && until > 0 && first + hold - 1 > until;
-                late = late || too_late;
-                if (first == kNever || too_late) {
-                    constexpr std::array<std::string_view, kLevels> kNames{"Easy", "Normal", "Hard"};
-                    constexpr std::array<std::string_view, kLevels> kGerman{"Leicht", "Normal", "Schwer"};
-                    levels += (levels.empty() ? "" : ", ") + std::string{kNames[i]};
-                    levels_de += (levels_de.empty() ? "" : ", ") + std::string{kGerman[i]};
+                if (first == kNever) {
+                    high.add(i);
+                } else if (until > 0 && first + hold - 1 > until) {
+                    late.add(i);
                 }
             }
-            if (late || high) {
-                warn(numbered(high ? Fault::goal_too_high : Fault::goal_too_late, {g.id, levels, levels_de},
-                              std::string{file}, g.line, s.id, true));
+            for (const auto& [fault, levels] :
+                 {std::pair{Fault::goal_too_high, &high}, std::pair{Fault::goal_too_late, &late}}) {
+                if (!levels->en.empty()) {
+                    warn(numbered(fault, {g.id, levels->en, levels->de}, std::string{file}, g.line, s.id, true));
+                }
             }
         }
         // Without a script check_campaign() tells these two as mistakes.
