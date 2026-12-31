@@ -142,14 +142,17 @@ LeaderVisit open_leader_visit(const TurnState& ts, PlayerId player) {
 }
 
 // Turns until the leader serves at the new post: none at home, the rest of a trip already begun, else five.
-int leader_travel_turns(const TurnState& ts, const LeaderVisit& visit, PlayerId player, int lid, int target) {
+int leader_travel_turns(const TurnState& ts, const LeaderRules& rules, const LeaderVisit& visit, PlayerId player,
+                        int lid, int target) {
     const LeaderVisit::Entry& e = visit.at[static_cast<std::size_t>(lid)];
     const int capital = capital_star(ts, player);
     const bool from_pool = e.status == kIdle || e.status == kOffered;
     if (ts.leaders.u8(lid, kKind) == 0) {
         if (from_pool) {
-            const bool home = ts.ships.i16(target, kShipStar) == capital ||
-                              star_at(ts, ts.ships.i16(target, kShipX), ts.ships.i16(target, kShipY)) == capital;
+            // The original takes "no home world" and "no star here" for the same place.
+            const bool home = (capital >= 0 || !rules.no_home_no_shortcut) &&
+                              (ts.ships.i16(target, kShipStar) == capital ||
+                               star_at(ts, ts.ships.i16(target, kShipX), ts.ships.i16(target, kShipY)) == capital);
             return home ? 0 : kTravelTurns;
         }
         return e.place >= 0 && same_spot(ts, e.place, target) ? e.timer : kTravelTurns;
@@ -284,7 +287,7 @@ LeaderOrderResult run_leader_steps(TurnState& ts, const TurnRules& rules, Player
                 if (r = check_target(ts, me, lid, step.target); !r.ok()) {
                     return r;
                 }
-                const int travel = leader_travel_turns(ts, visit, player, lid, step.target);
+                const int travel = leader_travel_turns(ts, rules.leaders, visit, player, lid, step.target);
                 r = run([&](Leaders& l) {
                     if (ts.leader_state.leaders.u8(lid, kKind) == 0) {
                         l.assign_ship(lid, step.target, travel);

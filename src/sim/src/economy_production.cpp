@@ -1045,6 +1045,9 @@ void Economy::apply_production(int c, bool spy_added) {
                         queue_delete_item(col, c, -7);
                         next_moved_up = r_.fix_spy_without_room;
                     }
+                    if (r_.fix_spy_without_room) {
+                        done.w(4, kQueueTradeGoods);  // the summary says that it was sold, not that a spy is ready
+                    }
                 }
                 if (room || !r_.fix_spy_without_room) {
                     completion_money(own, 1);

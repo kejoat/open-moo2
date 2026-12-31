@@ -274,4 +274,7 @@ unless marked.
 on offer then needs **0** turns to the capital's star (or a ship there), **5** anywhere else; a leader that had a post then needs the turns that
 were left to go back there, 5 to any other place. So moving a leader away and back within one visit costs nothing.
 
+Without a home world the capital's star is "none", which is also what a ship between two stars is at: by the code such a ship counts as the
+capital's and a new officer needs 0 turns (static; not watched in the running original). Classic keeps that, the Remake asks for 5 turns (#2665).
+
 **Port:** `sim::run_leader_steps`, `sim::answer_leader_offer` (`sim/leader_orders.*`), commands `LeaderOrders` and `AnswerLeaderOffer`.

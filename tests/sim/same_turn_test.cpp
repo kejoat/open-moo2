@@ -130,6 +130,26 @@ bool is_out(const TurnState& s, int empire) {
 
 }  // namespace
 
+TEST_CASE("same turn: without a home world a capitol can be built beside another empire's (#2666)", "[sim][commands]") {
+    constexpr int kCapitol = 9, kTech = 0x117, kBuildings = 0x136;
+    for (const bool remake : {false, true}) {
+        CAPTURE(remake);
+        const auto rules = rules_with({});
+        if (remake) {
+            use_whole_numbers(*rules);
+        }
+        const auto s = two_stars();  // nobody has a home world here
+        s->players.w8(kOther, kTech + rules->ai.building_tech[kCapitol], 3);
+        s->colonies.w8(0, kBuildings + kCapitol, 1);  // the colony whose record the original reads instead
+        const Command order{.player = kOther,
+                            .order = SetBuildQueue{.colony = 1, .items = {kCapitol, -1, -1, -1, -1, -1, -1}}};
+        const CommandResult r = apply_command(*s, *rules, order);
+        INFO(r.message);
+        CHECK(r.ok() == remake);
+        CHECK(s->colonies.i16(1, 0x115) == (remake ? kCapitol : -1));
+    }
+}
+
 TEST_CASE("same turn: who loses the last colony to an exploding star is out at once (#2004)", "[sim][turn][fixes]") {
     constexpr int kLeader = 5;
     for (const bool at_once : {false, true}) {

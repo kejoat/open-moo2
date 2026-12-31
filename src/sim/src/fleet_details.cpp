@@ -155,7 +155,8 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     for (const auto& [bit, percent] : kEvasionSpecials) {
         d.evasion += special(bit) ? percent : 0;
     }
-    if (d.officer >= 0) {
+    // A battle leaves out who is still on the way; the original's window counts him all the same.
+    if (d.officer >= 0 && !(rules.combat.fix_ship_numbers && d.officer_eta != 0)) {
         d.evasion += officer_bonus(ts, officer, 0, level) / 2;
         d.attack += officer_bonus(ts, officer, 1, level);
         d.defence += officer_bonus(ts, officer, 0, level);

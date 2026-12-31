@@ -453,6 +453,7 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
     struct Result {
         std::int64_t money;
         std::vector<int> queue;
+        std::vector<int> done;  // the item of each "production done" message
     };
     const auto finish = [](const EconomyRules& rules, int spies, bool trader = false) {
         EconomyState s = make_state(economy_cases::all().front());
@@ -470,8 +471,15 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
         }
         s.colonies.w16(0, 0x125, 100);  // the spy's price
         const std::int64_t before = s.players.u32(own, kTreasury);
+        s.messages.clear();
         econ.apply_colony_changes(0, true);
-        Result r{static_cast<std::int64_t>(s.players.u32(own, kTreasury)) - before, {}};
+        Result r{static_cast<std::int64_t>(s.players.u32(own, kTreasury)) - before, {}, {}};
+        for (const auto& [empire, message] : s.messages) {
+            if (message.kind == static_cast<int>(MessageKind::colony) &&
+                message.u8(3) == static_cast<int>(ColonyNote::produced)) {
+                r.done.push_back(message.i16(4));
+            }
+        }
         for (int k = 0; k < 7 && s.colonies.i16(0, 0x115 + 2 * k) != -1; ++k) {
             r.queue.push_back(s.colonies.i16(0, 0x115 + 2 * k));
         }
@@ -492,6 +500,10 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
     // With room nothing changes: the spy is there and his first upkeep comes back.
     CHECK(finish(none->economy, 10).queue == finish(fixed->economy, 10).queue);
     CHECK(finish(none->economy, 10).money == finish(fixed->economy, 10).money);
+    // The message of the turn: the sold production is not "a spy is ready" (#2667).
+    CHECK(classic.done == std::vector<int>{-7});
+    CHECK(repaired.done == std::vector<int>{kQueueTradeGoods});
+    CHECK(finish(fixed->economy, 10).done == std::vector<int>{-7});
 }
 
 TEST_CASE("faults: research without a chosen field, and the turns until a breakthrough (#778, #780)", "[sim][faults]") {

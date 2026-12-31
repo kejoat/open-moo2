@@ -579,7 +579,12 @@ int Ai::can_build(int c, int item_in) const {
                 if (gov == 3) {
                     return 0;
                 }
-                const int cap_colony = pln.i16(pl.i16(owner, 0x29), 0);
+                // Without a home world no capital stands: the original reads another colony's in its place (#2666).
+                const int home = pl.i16(owner, 0x29);
+                if (home == -1 && r_.no_home_builds_capital) {
+                    return 1;
+                }
+                const int cap_colony = pln.i16(home, 0);
                 return col.u8(cap_colony, 0x13F) != 0 ? 0 : 1;
             }
             case 0x2E:

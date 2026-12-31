@@ -59,8 +59,8 @@ struct LeaderVisit {
 
 // The turns leader `lid` needs to ship slot / star `target` (0x98E4B, 0x98F42): from the pool or on offer none at the
 // capital's star, otherwise 5; back to the place it had when the screen opened the turns that were left then.
-[[nodiscard]] int leader_travel_turns(const TurnState& state, const LeaderVisit& visit, PlayerId player, int lid,
-                                      int target);
+[[nodiscard]] int leader_travel_turns(const TurnState& state, const LeaderRules& rules, const LeaderVisit& visit,
+                                      PlayerId player, int lid, int target);
 
 // What leader `lid` brings along when `player` hires it now (#704), by the rule of the hire itself (0x99223). Reads
 // only.

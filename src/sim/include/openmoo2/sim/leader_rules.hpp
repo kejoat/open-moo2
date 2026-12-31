@@ -71,6 +71,7 @@ struct LeaderRules {
     bool fix_only_serving = false;         // fix.leaders.only_serving: a level gained elsewhere is no news (#1424)
     bool fix_no_offers_to_fallen = false;  // fix.leaders.no_offers_to_fallen: nobody offers to a fallen empire (#1425)
     bool fix_traveller_survives = false;   // fix.leaders.traveller_survives: not aboard, not lost (#1426)
+    bool no_home_no_shortcut = false;      // use_whole_numbers: without a home world no ship is "at home" (#2665)
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);
