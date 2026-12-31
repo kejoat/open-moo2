@@ -11,7 +11,13 @@ namespace openmoo2::app {
 // One line each for an attack on a human, a battle's report, a bombing and an invasion; other questions leave none.
 // Own sentences; `place` is the name the window prints. With several humans at one computer the line goes into the logs
 // of the humans who took part (an attack: the one who is attacked), never into another one's.
-void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
+// `once`: not when the same line of this turn stands there already.
+void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place,
+                bool once = false);
+
+// The same report without a window, once the turn has settled the losses of a battle played on screen.
+void log_tactical_battle(Session& session, sim::EconomyState& tables, const sim::CombatState& combat, int star,
+                         int result, bool once = false);
 
 // A human's own bombing, when its popup (kind `bombing`) is answered: the hits have fallen by then, and the record says
 // whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human; none

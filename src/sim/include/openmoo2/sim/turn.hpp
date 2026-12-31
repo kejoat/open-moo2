@@ -53,6 +53,7 @@
 
 namespace openmoo2::sim {
 
+struct CombatState;
 struct TacticalSetup;  // tactical_campaign.hpp
 
 inline constexpr int kTurnStepCount = 51;
@@ -492,6 +493,8 @@ struct TurnHooks {
     // and returns the winner check (> 0 the attacker won, < 0 the defender, 666 nobody left). Empty = the battle did
     // not end or reached a path that is not ported: the tables are left unchanged and the auto-resolve is fought.
     std::function<std::optional<int>(TurnState&, TacticalSetup& setup)> tactical_play{};
+    // After a battle played on screen, with final losses and the campaign result (0 for a draw).
+    std::function<void(EconomyState&, const CombatState&, int star, int result)> tactical_report{};
     // Called before and after every step that runs (the parity test compares draws and resyncs the generator there).
     std::function<void(TurnState&, int step)> before_step{};
     std::function<void(TurnState&, const StepRun&)> after_step{};

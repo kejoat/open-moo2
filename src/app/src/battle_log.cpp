@@ -213,7 +213,8 @@ BattlePlace battle_place_of(const BattleQuestion& q) {
 }
 
 // Writes the line into the log of every human concerned.
-void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place) {
+void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place,
+                bool once) {
     if (!session.comforts.message_log || !leaves_log_line(q)) {
         return;
     }
@@ -233,7 +234,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                            first = message_parts(event.text).front()](const TurnEvent& e) {
             return e.turn == event.turn && e.text == first && star_of_line(q, e) == star;
         };
-        if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
+        if ((once || q.kind == Kind::bombed) && std::ranges::any_of(log.events(), told)) {
             return;
         }
         keep_given_names(event, given_names(session));

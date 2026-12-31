@@ -2260,6 +2260,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     // The fight: on the screen of the program, or played here with AUTO for both sides.
     const int first_round = setup.state.round;
     int result = setup.result;
+    bool played_on_screen = false;
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         if (c.hooks.tactical_play) {
             const std::optional<int> played = c.hooks.tactical_play(ts, setup);
@@ -2270,6 +2271,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
                 return std::nullopt;
             }
             result = *played;
+            played_on_screen = true;
         } else {
             TacticalBattle battle(setup.state, *tc.combat, *tc.tactical, tc.pictures, tc.options);
             battle.on_colony_hits(setup.colony_hits);
@@ -2304,6 +2306,9 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         (void)home_fleet(ts);  // the set-up (0x4D141) writes the ship it adds into the counter
     }
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
+    if (played_on_screen && c.hooks.tactical_report) {
+        c.hooks.tactical_report(st, setup.state.combat, f.star, r);
+    }
     if (!setup.fault.empty()) {
         ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);
     }

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -188,6 +189,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
     Played out;
     auto g = open(c.save, data, save::SidecarMode::modern, rules, folder);
     const auto before = g->session.save;
+    std::shared_ptr<const app::TurnRecord> fights;
     g->until = before->header.stardate_x10 + 1;
     g->end_turn(c);
     std::mt19937 random(439);
@@ -234,6 +236,9 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
             break;
         }
         if (shown == "tactical") {
+            if (!leave && !app::hotseat_game(g->session)) {
+                fights = g->session.turn;
+            }
             auto& screen = dynamic_cast<ui::TacticalScreen&>(*g->stack.top());
             if (last != shown) {
                 ++out.battles;
@@ -315,6 +320,18 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
     INFO("shown: " << g->shown() << ", notice: " << g->session.data_notice);
     CHECK(g->session.save->header.stardate_x10 == before->header.stardate_x10 + 1);
     CHECK_FALSE(g->session.turn);
+    // The uninterrupted game must have one report per fight (one that is given up is worked out at once and has it from
+    // there). The reload test compares the whole log.
+    if (fights) {
+        const auto played = std::ranges::count_if(
+            fights->steps, [](const app::TurnStep& step) { return step.kind == app::TurnStep::Kind::battle; });
+        constexpr int kFirstStardate = 35000;
+        const int turn = static_cast<int>(save::full_stardate(*before)) + 1 - kFirstStardate;
+        const auto reports = std::ranges::count_if(g->session.log.events(), [turn](const TurnEvent& e) {
+            return e.turn == turn && e.kind == EventKind::fleet && e.text.starts_with("Battle at ");
+        });
+        CHECK(reports == played);
+    }
     out.game = app::replay_image(*g->session.save);
     // The name, the slot and the switches of the battle are the file's, not the game's.
     std::fill_n(out.game.begin() + 0x04, 0x25, std::uint8_t{0});
