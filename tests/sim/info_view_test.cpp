@@ -220,6 +220,10 @@ TEST_CASE("turn summary: a colony's production with the next item and the click"
     CHECK(ship.parts[1].r_string == 91);
     CHECK(summary_message(s, 0, record({0, 50, 6, 1, 0xFC, 0xFF, 0xFF, 0xFF})).parts[0].r_string == 86);
     CHECK(summary_message(s, 0, record({0, 50, 6, 1, 0xFA, 0xFF, 0xFF, 0xFF})).parts[0].r_string == 88);
+    // Code -2: a spy without room was sold (fix.colony.spy_without_room, #2667).
+    const SummaryMessage sold = summary_message(s, 0, record({0, 50, 6, 1, 0xFE, 0xFF, 0xFF, 0xFF}));
+    REQUIRE(sold.parts.size() == 1);
+    CHECK(sold.parts[0] == SummaryPart{kOwnSpyWithoutRoom, {place(2)}});
 }
 
 TEST_CASE("turn summary: a finished refit has its own sentence (#933)", "[sim][info]") {

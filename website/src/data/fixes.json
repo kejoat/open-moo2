@@ -1116,8 +1116,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Pays as much money as trade goods do, half the production or all of it for a race with the trading ability, and keeps the next item.",
-				"de": "Zahlt so viel Geld wie Handelswaren, die halbe Produktion oder bei einem Volk mit der Handelseigenschaft die ganze, und behält den nächsten Auftrag."
+				"en": "Pays as much money as trade goods do, half the production or all of it for a race with the trading ability, keeps the next item, and the turn summary says so.",
+				"de": "Zahlt so viel Geld wie Handelswaren, die halbe Produktion oder bei einem Volk mit der Handelseigenschaft die ganze, behält den nächsten Auftrag, und die Übersicht des Spielzugs sagt es."
 			},
 			"play": "only_then",
 			"default": {
@@ -1182,6 +1182,15 @@
 					"note": {
 						"en": "The text of the repair names the whole production for a race with the trading ability; the repair is as before.",
 						"de": "Der Text der Behebung nennt die ganze Produktion für ein Volk mit der Handelseigenschaft; die Behebung ist wie vorher."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "changed",
+					"issue": 2667,
+					"note": {
+						"en": "The turn summary now says that there was no room and the production was sold, no longer that a spy is ready.",
+						"de": "Die Übersicht des Spielzugs sagt jetzt, dass kein Platz war und die Produktion verkauft wurde, nicht mehr, dass ein Spion fertig ist."
 					}
 				}
 			]
@@ -1920,6 +1929,56 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 784,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.colony.no_home_world",
+			"state": "kept",
+			"group": "colonies",
+			"title": {
+				"en": "Without a home world no capitol can be built",
+				"de": "Ohne Heimatwelt lässt sich kein Kapitol bauen"
+			},
+			"sees": {
+				"en": "The capitol is missing in the building list, and the morale stays low because there is none.",
+				"de": "Das Kapitol fehlt in der Bauliste, und die Moral bleibt niedrig, weil es keines gibt."
+			},
+			"when": {
+				"en": "Rare: your last colony is lost while a colony ship can settle at once. The empire lives on, but has no home world until it builds a capitol. The capitol is missing while the first colony of the game has one, even when another empire owns it.",
+				"de": "Selten: Deine letzte Kolonie geht verloren, während ein Kolonieschiff sofort siedeln kann. Das Reich besteht weiter, hat aber bis zum Bau eines Kapitols keine Heimatwelt. Das Kapitol fehlt, solange die erste Kolonie der Partie eines hat, auch wenn sie einem anderen Reich gehört."
+			},
+			"right": {
+				"en": "An empire without a capitol can build one in any colony.",
+				"de": "Ein Reich ohne Kapitol kann es in jeder Kolonie bauen."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The Remake offers the capitol, without a switch. Classic keeps the original's answer.",
+				"de": "Das Remake bietet das Kapitol an, ohne Schalter. Classic behält die Antwort des Originals."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-31",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V213"
+			},
+			"issue": 2666,
+			"history": [
+				{
+					"date": "2026-12-31",
+					"event": "found",
+					"issue": 2666
+				},
+				{
+					"date": "2026-12-31",
+					"event": "built",
+					"issue": 2666,
 					"commit": null
 				}
 			]
@@ -8909,8 +8968,8 @@
 				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Bildschirmen sind nicht die des Kampfes."
 			},
 			"when": {
-				"en": "With a design that has one of the two devices, a race with a trait for ship defence, a race with fast ships, damaged ships without Tactical Combat, and planets with a shield but no defences.",
-				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, beschädigten Schiffen ohne taktische Kämpfe und Planeten mit Schild, aber ohne Verteidigung."
+				"en": "With a design that has one of the two devices, a race with a trait for ship defence, a race with fast ships, a ship whose officer is still on the way, damaged ships without Tactical Combat, and planets with a shield but no defences.",
+				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, einem Schiff, dessen Offizier noch unterwegs ist, beschädigten Schiffen ohne taktische Kämpfe und Planeten mit Schild, aber ohne Verteidigung."
 			},
 			"right": {
 				"en": "What the battle counts with.",
@@ -9000,6 +9059,15 @@
 					"note": {
 						"en": "The ship window in battle names these parsecs, too.",
 						"de": "Auch das Schiffsfenster im Kampf nennt diese Parsec."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "changed",
+					"issue": 2664,
+					"note": {
+						"en": "An officer who is still on the way to a ship no longer counts in its numbers, as in a battle.",
+						"de": "Ein Offizier, der noch zum Schiff unterwegs ist, zählt wie im Kampf nicht mehr zu dessen Zahlen."
 					}
 				}
 			]
@@ -10433,6 +10501,56 @@
 					"date": "2026-12-17",
 					"event": "found",
 					"issue": 190
+				}
+			]
+		},
+		{
+			"id": "none.leaders.no_home_world",
+			"state": "kept",
+			"group": "leaders",
+			"title": {
+				"en": "Without a home world an officer is on board at once",
+				"de": "Ohne Heimatwelt ist ein Offizier sofort an Bord"
+			},
+			"sees": {
+				"en": "A new officer reaches a ship between two stars in 0 turns instead of 5.",
+				"de": "Ein neuer Offizier erreicht ein Schiff zwischen zwei Sternen in 0 statt 5 Spielzügen."
+			},
+			"when": {
+				"en": "Rare: your last colony is lost while a colony ship can settle at once. The empire lives on, but has no home world until it builds a capitol.",
+				"de": "Selten: Deine letzte Kolonie geht verloren, während ein Kolonieschiff sofort siedeln kann. Das Reich besteht weiter, hat aber bis zum Bau eines Kapitols keine Heimatwelt."
+			},
+			"right": {
+				"en": "Only a ship at the home star gets its officer at once.",
+				"de": "Nur ein Schiff am Heimatstern bekommt seinen Offizier sofort."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The Remake asks for 5 turns, without a switch. Classic keeps the original's answer.",
+				"de": "Im Remake dauert es 5 Spielzüge, ohne Schalter. Classic behält die Antwort des Originals."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-31",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V212"
+			},
+			"issue": 2665,
+			"history": [
+				{
+					"date": "2026-12-31",
+					"event": "found",
+					"issue": 2665
+				},
+				{
+					"date": "2026-12-31",
+					"event": "built",
+					"issue": 2665,
+					"commit": null
 				}
 			]
 		},

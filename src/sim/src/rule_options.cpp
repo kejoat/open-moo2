@@ -1426,12 +1426,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "meldet, dass sie verloren sind, und warum."},
     {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
      "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window halves "
-     "a race's defence against missiles, leaves out the extra parsecs of a race with fast ships, shows negative "
-     "structure with Tactical Combat off, and adds a ship's shield to that of a planet. Fix: the real values.",
+     "a race's defence against missiles, leaves out the extra parsecs of a race with fast ships, counts an officer who "
+     "is still on the way, shows negative structure with Tactical Combat off, and adds a ship's shield to that of a "
+     "planet. Fix: the real values.",
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
      "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, lässt die zusätzlichen Parsec eines Volkes mit "
-     "schnellen Schiffen weg, zeigt ohne taktische Kämpfe negative Struktur und zählt den Schild eines Schiffs zu dem "
-     "eines Planeten. Behoben: die wirklichen Werte."},
+     "schnellen Schiffen weg, zählt einen Offizier mit, der noch unterwegs ist, zeigt ohne taktische Kämpfe negative "
+     "Struktur und zählt den Schild eines Schiffs zu dem eines Planeten. Behoben: die wirklichen Werte."},
     {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
      "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
      "sign and no percent.",

@@ -314,8 +314,8 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
             }
             row.travel.reserve(posts);
             for (std::size_t post = 0; post < posts; ++post) {
-                row.travel.push_back(static_cast<std::int8_t>(
-                    sim::leader_travel_turns(*state, visit, viewer, row.record, static_cast<int>(post))));
+                row.travel.push_back(static_cast<std::int8_t>(sim::leader_travel_turns(
+                    *state, rules.leaders, visit, viewer, row.record, static_cast<int>(post))));
             }
         }
     }

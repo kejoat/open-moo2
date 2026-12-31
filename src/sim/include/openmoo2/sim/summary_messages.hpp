@@ -40,6 +40,7 @@ struct SummaryValue {
 // Texts of the program instead of a format of the game, as `r_string` below 0: -1 is the plain value (#1301).
 inline constexpr int kOwnSettlersStarClosed = -2;  // number, planet
 inline constexpr int kOwnSettlersColonyGone = -3;  // number, planet
+inline constexpr int kOwnSpyWithoutRoom = -4;      // planet
 
 // One format with its values in the order of the format; the parts of a message follow each other without a blank (the
 // formats of the later parts start with blanks).

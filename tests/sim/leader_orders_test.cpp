@@ -15,6 +15,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/leaders.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -143,16 +144,33 @@ TEST_CASE("leader orders: hiring pays the price and the leader waits in the pool
 }
 
 TEST_CASE("leader orders: travel times follow the state at opening", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
     const TurnState s = state();
     const LeaderVisit v = open_leader_visit(s, 0);
-    CHECK(leader_travel_turns(s, v, 0, kOfficer, 0) == 0);   // from the pool to a ship at the capital
-    CHECK(leader_travel_turns(s, v, 0, kOfficer, 1) == 5);   // elsewhere
-    CHECK(leader_travel_turns(s, v, 0, kOfficer2, 2) == 3);  // another ship at the place it travels to
-    CHECK(leader_travel_turns(s, v, 0, kOfficer2, 0) == 5);  // at work: the capital is not near
-    CHECK(leader_travel_turns(s, v, 0, kGovernor, 0) == 0);
-    CHECK(leader_travel_turns(s, v, 0, kGovernor, 1) == 5);
-    CHECK(leader_travel_turns(s, v, 0, kGovernor2, 1) == 2);
-    CHECK(leader_travel_turns(s, v, 0, kGovernor2, 0) == 5);
+    const auto turns = [&](int lid, int target) { return leader_travel_turns(s, rules.leaders, v, 0, lid, target); };
+    CHECK(turns(kOfficer, 0) == 0);   // from the pool to a ship at the capital
+    CHECK(turns(kOfficer, 1) == 5);   // elsewhere
+    CHECK(turns(kOfficer2, 2) == 3);  // another ship at the place it travels to
+    CHECK(turns(kOfficer2, 0) == 5);  // at work: the capital is not near
+    CHECK(turns(kGovernor, 0) == 0);
+    CHECK(turns(kGovernor, 1) == 5);
+    CHECK(turns(kGovernor2, 1) == 2);
+    CHECK(turns(kGovernor2, 0) == 5);
+}
+
+TEST_CASE("leader orders: without a home world a ship between the stars is not at home (#2665)",
+          "[leaders][commands]") {
+    TurnState s = state();
+    s.players.w16(0, 0x29, 0xFFFF);
+    s.ships.w8(0, 0x64, 1);   // on the way ...
+    s.ships.w16(0, 0x67, 7);  // ... and at no star's place
+    TurnRules rules = classic_rules();
+    const auto turns = [&] { return leader_travel_turns(s, rules.leaders, open_leader_visit(s, 0), 0, kOfficer, 0); };
+    CHECK(turns() == 0);  // Classic: "no home world" meets "no star here"
+    use_whole_numbers(rules);
+    CHECK(turns() == 5);
+    REQUIRE(apply_command(s, rules, orders({assign(kOfficer, 0)})).ok());
+    CHECK(s.leaders.u8(kOfficer, 0x37) == 5);
 }
 
 TEST_CASE("leader orders: assigning frees the old post and pools its holder", "[leaders][commands]") {
