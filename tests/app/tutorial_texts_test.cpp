@@ -29,8 +29,9 @@ struct ButtonWord {
 };
 
 // The painted buttons: the German data shows the same English words (looked at in the running program with the data of
-// both languages, 2026-12-24 and 2026-12-27).
-constexpr std::array<ButtonWord, 23> kPainted{{
+// both languages, 2026-12-24 and 2026-12-27; the page of the options again on 2026-12-31, at 640x480 and 1280x540).
+constexpr std::array<ButtonWord, 24> kPainted{{
+    {"new-game-options", Button::accept, "ACCEPT", "ACCEPT"},
     {"ruler-name", Button::accept, "ACCEPT", "ACCEPT"},
     {"home-star-prompt", Button::accept, "ACCEPT", "ACCEPT"},
     {"landing", Button::accept, "ACCEPT", "ACCEPT"},
@@ -72,8 +73,7 @@ std::string capitals(std::string_view word) {
 
 // The word of a button on a screen; empty = the table does not know it.
 std::string word_of(std::string_view screen, Button button, Language language) {
-    // The program draws these two itself, in the player's language (#2682).
-    if ((screen == "rules" || screen == "new-game-options") && button == Button::accept) {
+    if (screen == "rules" && button == Button::accept) {  // the program draws it (RulesScreen::draw)
         return capitals(ui::page_button_word(ui::PageButton::accept).in(language));
     }
     const auto row =

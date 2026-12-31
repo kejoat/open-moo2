@@ -1,7 +1,7 @@
 {
   "step.options.1": "Willkommen! Dieses kleine Übungsspiel zeigt dir in etwa fünfzehn Minuten, wie man spielt. Drücke WEITER.",
-  "step.options.2": "Hier stellst du ein neues Spiel ein. Für dein erstes ist alles leicht und klein. Klicke ab jetzt an, was leuchtet oder in weißen Ecken steht, hier ÜBERNEHMEN. AUSLASSEN macht einen Schritt für dich.",
-  "step.options.2.light": "Hier stellst du ein neues Spiel ein. Für dein erstes ist alles leicht und klein. Klicke ab jetzt an, was leuchtet oder umrahmt ist, hier ÜBERNEHMEN. AUSLASSEN macht einen Schritt für dich.",
+  "step.options.2": "Hier stellst du ein neues Spiel ein. Für dein erstes ist alles leicht und klein. Klicke ab jetzt an, was leuchtet oder in weißen Ecken steht, hier ACCEPT. AUSLASSEN macht einen Schritt für dich.",
+  "step.options.2.light": "Hier stellst du ein neues Spiel ein. Für dein erstes ist alles leicht und klein. Klicke ab jetzt an, was leuchtet oder umrahmt ist, hier ACCEPT. AUSLASSEN macht einen Schritt für dich.",
   "step.rules.1": "Diese Regeln reparieren Fehler des ursprünglichen Spiels. Die empfohlenen sind eingeschaltet, du musst nichts ändern. Drücke ÜBERNEHMEN.",
   "step.race.1": "Wähle das Volk, das du führst. Das markierte ist bei anderen beliebt, und seine Regierung, die Demokratie, hilft der Forschung. So spielt es sich leicht.",
   "step.ruler.1": "Unter diesem Namen kennen dich die anderen. Gib deinen eigenen ein oder behalte ihn, dann drücke ACCEPT.",
