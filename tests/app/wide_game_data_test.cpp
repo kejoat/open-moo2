@@ -882,3 +882,45 @@ TEST_CASE("new game: a wide galaxy has the stars its window names, and can be sa
         CHECK(*save::serialize_save(again, "again") == *save::serialize_save(*g->session.save, "played"));
     }
 }
+
+// The repair of the generator says that the limit looks at the planet it is about, not that finds are spared: that is
+// the Remake's alone, and Classic with the repair makes the galaxy it made before.
+TEST_CASE("new game: only the Remake spares the finds at the planet limit (#2634, #2635)", "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    loaded->galaxy.planet_limit = 90;  // the shipped limit is never reached in Classic
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-limit");
+    fs::create_directories(folder);
+    for (const save::SidecarMode mode : {kModern, save::SidecarMode::classic}) {
+        int lost = 0;
+        for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+            auto g = at_menu(data, rules, folder, mode);
+            g->options.seed = seed;
+            g->session.new_game_rule_options = {"fix.galaxy.generator_quirks"};
+            sim::NewGameSettings s;
+            s.galaxy_size = 3;
+            const auto map = app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, {}});
+            INFO((map ? std::string{} : map.error()));
+            REQUIRE(map);
+            const save::SaveFile& game = *g->session.save;
+            for (std::size_t n = 0; n < game.stars.size(); ++n) {
+                constexpr std::size_t kSpecial = 0x28;
+                const int find = game.stars[n].raw[kSpecial];
+                if ((find >= 4 && find <= 7) || find == 10 || find == 11) {
+                    const bool there = std::ranges::any_of(game.stars[n].orbit, [&](std::uint16_t p) {
+                        return p < game.planets.size() && game.planets[p].special == find;
+                    });
+                    lost += there ? 0 : 1;
+                }
+            }
+        }
+        INFO("Remake " << (mode == kModern) << ", finds without a planet " << lost);
+        CHECK((lost > 0) == (mode == save::SidecarMode::classic));
+    }
+    fs::remove_all(folder);
+}

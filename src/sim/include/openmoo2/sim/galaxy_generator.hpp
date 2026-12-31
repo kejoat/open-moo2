@@ -208,7 +208,7 @@ struct GalaxySettings {
     // the same maps.
     bool monsters_as_before = false;
     // The planet limit takes Orion's planet and planets with a find away like any other, as in all games until
-    // 2026-12-30 (#2634, #2635). Asked for by the same maps.
+    // 2026-12-30 (#2634, #2635). Asked for by the same maps and by Classic, whose repair does not speak of it.
     bool limit_as_before = false;
 };
 

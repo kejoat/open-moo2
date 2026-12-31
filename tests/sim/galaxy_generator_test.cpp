@@ -1304,27 +1304,32 @@ TEST_CASE("galaxy shapes: a choice kept from before becomes a shape of today (#1
     CHECK(sim::galaxy_options_from({"opt.galaxy.wide", "opt.galaxy.wide_32_9"}).shape == sim::GalaxyShape::wide_32_9);
 }
 
+namespace {
+
+// Orion without its planet, and stars whose find none of their planets has.
+bool orion_lost(const sim::GeneratedGalaxy& g) {
+    return g.stars[0].special == 11 && std::ranges::none_of(g.planets, [](const sim::GeneratedPlanet& p) {
+               return p.star == 0 && p.kind == 3 && p.special == 11;
+           });
+}
+int finds_lost(const sim::GeneratedGalaxy& g) {
+    int lost = 0;
+    for (std::size_t s = 0; s < g.stars.size(); ++s) {
+        const int find = g.stars[s].special;
+        if ((find >= 4 && find <= 7) || find == 10) {
+            const bool there = std::ranges::any_of(
+                g.planets, [&](const sim::GeneratedPlanet& p) { return p.star == s && p.special == find; });
+            lost += there ? 0 : 1;
+        }
+    }
+    return lost;
+}
+
+}  // namespace
+
 TEST_CASE("planet limit: Orion's planet and every find a star reports stay (#2634, #2635)", "[galaxy][options]") {
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();
-    // Orion without its planet, and stars whose find none of their planets has.
-    const auto orion_lost = [](const sim::GeneratedGalaxy& g) {
-        return g.stars[0].special == 11 && std::ranges::none_of(g.planets, [](const sim::GeneratedPlanet& p) {
-                   return p.star == 0 && p.kind == 3 && p.special == 11;
-               });
-    };
-    const auto finds_lost = [](const sim::GeneratedGalaxy& g) {
-        int lost = 0;
-        for (std::size_t s = 0; s < g.stars.size(); ++s) {
-            const int find = g.stars[s].special;
-            if ((find >= 4 && find <= 7) || find == 10) {
-                const bool there = std::ranges::any_of(
-                    g.planets, [&](const sim::GeneratedPlanet& p) { return p.star == s && p.special == find; });
-                lost += there ? 0 : 1;
-            }
-        }
-        return lost;
-    };
     int orions = 0, finds = 0, changed = 0, same = 0;
     for (std::uint32_t n = 0; n < 240; ++n) {
         auto s = settings((n + 1) * 2654435761U, 3, static_cast<std::uint8_t>(2 + n % 7));
@@ -1389,7 +1394,7 @@ TEST_CASE("planet limit: the original's choice and the maps of campaigns that ex
         }
     }
     CHECK(made > 0);
-    // A table with room for little more than the homes: the finds go then, and a game begins as before.
+    // A table with room for little more than the homes: finds may go then, and a game begins as before.
     int begun = 0;
     using Table = std::tuple<int, std::uint32_t, bool>;  // limit, seed, with the repairs of the generator
     for (const auto& [limit, seed, repaired] :
@@ -1404,8 +1409,12 @@ TEST_CASE("planet limit: the original's choice and the maps of campaigns that ex
         const auto before = sim::generate_galaxy(rules, in, s);
         const auto refused = [](const auto& g) { return !g && g.error().find("planet_limit") != std::string::npos; };
         INFO("limit " << limit << ", seed " << seed << ", repaired " << repaired);
-        CHECK(refused(now) == refused(before));
-        begun += now ? 1 : 0;
+        CHECK((!refused(now) || refused(before)));
+        if (now) {  // there is room for the homes and Orion: a find may go, but then its star tells of none
+            CHECK_FALSE(orion_lost(*now));
+            CHECK(finds_lost(*now) == 0);
+            ++begun;
+        }
     }
     CHECK(begun > 0);
     sim::NewGameSettings campaign;
