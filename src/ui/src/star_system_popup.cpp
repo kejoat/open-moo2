@@ -1803,8 +1803,10 @@ ClickSound StarSystemPopup::click_sound(render::Point at) const {
     return on.ship || popup_planet_has_field(*art_, on) ? ClickSound::field : ClickSound::none;
 }
 
-render::Rect StarSystemPopup::reanchor(render::Point anchor) {
-    const render::Point next = popup_origin(anchor);
+render::Rect StarSystemPopup::reanchor(render::Point anchor, std::optional<MapBoxSide> side) {
+    // On a side of its own as for a star in the opposite quarter of the map window.
+    const render::Point next =
+        popup_origin(side ? render::Point{side->right ? 0 : kScreenSize.w, side->below ? 0 : kScreenSize.h} : anchor);
     footer_.rect.x += next.x - origin_.x;
     footer_.rect.y += next.y - origin_.y;
     origin_ = next;

@@ -350,7 +350,7 @@ public:
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
-    render::Rect reanchor(render::Point anchor) override;
+    render::Rect reanchor(render::Point anchor, std::optional<MapBoxSide> side) override;
     [[nodiscard]] render::Point corner() const noexcept override { return origin_; }
     [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
     // The part of the box inside the map window: pushed down it looks out with its title only.

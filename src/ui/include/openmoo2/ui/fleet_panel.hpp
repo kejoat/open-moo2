@@ -74,9 +74,11 @@ inline constexpr std::int32_t kPanelFirstWidth = 200;
 // Where the box goes: the star popup's quadrant rule on the corner of the fleet's icon less 21, pushed against the map
 // window's borders (x 22 / 527 - width, y 22 / 421 - height). `last_width` (Classic with the original's behaviour): on
 // the right side the left edge is 527 less the width of the panel shown before, then pushed in when the box would
-// pass the border; without it the edge is 527 less the box's own width (less 2 for the small box).
+// pass the border; without it the edge is 527 less the box's own width (less 2 for the small box). `side` (Remake): the
+// corner it has to stand in, whatever the rule says.
 [[nodiscard]] FleetPanelLayout fleet_panel_layout(const sim::FleetPanelView& view, render::Point anchor,
-                                                  std::optional<std::int32_t> last_width = std::nullopt);
+                                                  std::optional<std::int32_t> last_width = std::nullopt,
+                                                  std::optional<MapBoxSide> side = std::nullopt);
 
 // The pictures, fonts and strings of the box.
 struct FleetPanelArt {
@@ -282,8 +284,8 @@ public:
 private:
     // New ships, closing, the trip plan and the input helpers.
     void set_view(sim::FleetPanelView view);
-    [[nodiscard]] FleetPanelLayout layout_at_anchor() const;
-    render::Rect reanchor(render::Point anchor) override;
+    [[nodiscard]] FleetPanelLayout layout_at_anchor(std::optional<MapBoxSide> side = std::nullopt) const;
+    render::Rect reanchor(render::Point anchor, std::optional<MapBoxSide> side) override;
     [[nodiscard]] render::Point corner() const noexcept override { return place(); }
     Transition close();
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
