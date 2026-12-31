@@ -7119,7 +7119,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
     std::string dropped_file;
-    bool close_asked = false;                  // the X was clicked; waits for the end of a fade
+    bool close_asked = false;  // the X was clicked; waits for the end of a fade
     // What the program has to say of its start, each once.
     ProgramWords program_words;
     program_words.files = !classic_mode && !run_by_machine(options);
