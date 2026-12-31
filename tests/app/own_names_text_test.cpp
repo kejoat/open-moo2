@@ -254,11 +254,12 @@ TEST_CASE("own names: a campaign's box that waited names the people of the mod, 
         return reports.front();
     };
     const std::string waits = told();
-    CHECK(waits == "Go to the " + kNatural9 + "n.");
+    const std::string title = "Kampagne \"Small\": ";  // nobody speaks in this message (#2534)
+    CHECK(waits == title + "Go to the " + kNatural9 + "n.");
     CHECK(app::with_own_names(s, waits, false) == waits);
     s.assets->set_own_names({.things = {}, .races = {{9, "Blues"}}});
     CHECK(told() == waits);  // it may stand in a save
-    CHECK(app::with_own_names(s, waits, false) == "Go to the Blues.");
+    CHECK(app::with_own_names(s, waits, false) == title + "Go to the Blues.");
 }
 
 TEST_CASE("own names: a people is called by the mod unless a player has typed its name (#2503)", "[app][mods][names]") {
