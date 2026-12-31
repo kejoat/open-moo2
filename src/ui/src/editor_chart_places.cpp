@@ -191,21 +191,31 @@ void put_campaign(Places& out, Stack box, const Rows& rows, std::size_t starts) 
     box.top += kLabelRows;
     out.campaign_title = box.down(rows.field, 6);
     box.top += kLabelRows;
-    constexpr std::size_t kMostStarts = 4;  // the others are chosen on the chart
-    for (std::size_t i = 0; i < std::min(starts, kMostStarts); ++i) {
-        out.starts.push_back(box.down(rows.field, 4));
-    }
-    box.top += 2;
     out.guide = box.up(kButtonHeight, kSocket);
     out.guide = {out.guide.x + kSocket, out.guide.y, std::min(out.guide.w - 2 * kSocket, 200), kButtonHeight};
-    out.play_on = box.up(kLampRows, 2);
-    out.stories_top = box.top;
-    box.top += kLabelRows + 2;
+    out.play_on = box.up(kLampRows, kSocket);  // the metal of the button below stays off its words
+    // The stories move closer together where the beginnings need the room (#2579), and so do these. When even that is
+    // not enough, fewer beginnings are shown: all of them can be chosen on the chart.
     const bool beside = box.w >= 400;
+    const std::int32_t words = (beside ? 1 : 2) * rows.pitch;
+    const std::int32_t least = std::max(words, kButtonHeight), most = std::max(words, kButtonHeight + 6);
+    constexpr auto kRows = static_cast<std::int32_t>(editor::kStories);
+    constexpr std::int32_t kBetween = 2, kMostStarts = 4, kLeastGap = 2, kMostGap = 4;
+    constexpr std::int32_t kHeading = kLabelRows + kSocket - 1;  // with the metal of the first button below it
+    const std::int32_t left = box.room() - 2 - kHeading - kRows * (least + kBetween);
+    const std::int32_t shown = std::min({static_cast<std::int32_t>(std::min<std::size_t>(starts, kMostStarts)),
+                                         kMostStarts, std::max(left / (rows.field + kLeastGap), 1)});
+    const std::int32_t gap = std::clamp(left / std::max(shown, 1) - rows.field, kLeastGap, kMostGap);
+    for (std::int32_t i = 0; i < shown; ++i) {
+        out.starts.push_back(box.down(rows.field, gap));
+    }
+    box.top += 2;
+    out.stories_top = box.top;
     const std::int32_t button = beside ? 150 : box.w * 44 / 100;
-    const std::int32_t height = std::max((beside ? 1 : 2) * rows.pitch, kButtonHeight + 6);
+    const std::int32_t height = std::clamp((box.room() - kHeading) / kRows - kBetween, least, most);
+    box.top += kLabelRows + std::max(kSocket - 1 - (height - kButtonHeight) / 2, 2);
     for (std::size_t i = 0; i < editor::kStories; ++i) {
-        const render::Rect row = box.down(height, 2);
+        const render::Rect row = box.down(height, kBetween);
         out.stories[i] = {row.x + kSocket, row.y + (height - kButtonHeight) / 2, button - 2 * kSocket, kButtonHeight};
         out.story_words[i] = {row.x + button + 4, row.y, row.w - button - 4, height};
     }

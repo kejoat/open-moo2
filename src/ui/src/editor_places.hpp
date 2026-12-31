@@ -73,6 +73,9 @@ inline constexpr std::int32_t kWordsPitch = 15;
 inline constexpr render::Rect kWordsField{kWordsBox.x + 16, kWordsBox.y + 40, 348,
                                           static_cast<std::int32_t>(kEditorLines) * kWordsPitch};
 inline constexpr render::Rect kShowButton{250, 346, 140, 20};
+// "11 / 14", when the text goes on: right of the box, beside its last line (#2572). The row below it is full of
+// buttons.
+inline constexpr render::Rect kWordsCount{514, kWordsField.y + kWordsField.h - 12, kRight - 514, 12};
 // What can be changed and what is chosen: the green of the game's boxes, brighter, as wide as the labels.
 inline constexpr TextLook kBright{.font = 2, .shade = {6, 24, 6}, .body = {30, 60, 26}, .hspace = 1};
 inline constexpr TextLook kHeading{.font = 3, .shade = {20, 20, 22}, .body = {41, 41, 44}, .outline = 4};

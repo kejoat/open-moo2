@@ -1268,7 +1268,9 @@ Transition EditorScreen::handle(const InputEvent& e) {
             return Transition::stay();
         case Spot::Kind::text:
         case Spot::Kind::area: {
+            const std::size_t first = first_line_;
             put_focus(under->id);
+            first_line_ = first;  // the line under the pointer stays there (#2571)
             if (const auto t = typed()) {
                 (void)place_->edit.mouse(e, under->rect, t->text, [&](render::Point at) {
                     return typed_field().place_at(t->text, place_->edit, first_line_, at);

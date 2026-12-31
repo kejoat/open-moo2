@@ -796,6 +796,36 @@ TEST_CASE("editor, goals and events: what is missing is shown and repaired with 
     }
 }
 
+TEST_CASE("editor, goals and events: a click into a long text stays at its line (#2571)", "[ui][editor][rules]") {
+    RulesDesk d({1280, 720});
+    auto& work = *d.desk->work;
+    REQUIRE(
+        work.change_rules("e", "map", [](const editor::RuleEdit& e) { return e.add_event(editor::EventCard::message); })
+            .fault.en.empty());
+    d.take(d.short_of(1));
+    const auto all = d.page->spots();
+    const auto open =
+        std::ranges::find_if(all, [](const auto& x) { return x.id >= kRuleField && x.label.starts_with('"'); });
+    REQUIRE(open != all.end());
+    d.hit(open->id);
+    d.fields.ctrl('a');
+    d.fields.clipboard = "line 0";
+    for (int n = 1; n < 40; ++n) {
+        d.fields.clipboard += "\nline " + std::to_string(n);
+    }
+    d.fields.ctrl('v');
+    for (int n = 0; n < 200 && d.page->focus() == kTextField; ++n) {
+        d.fields.key(Key::tab);
+    }
+    REQUIRE(d.page->focus() != kTextField);
+    const render::Rect field = d.at(kTextField).rect;
+    d.desk->place.rules.first_line = 0;  // the first lines are in sight
+    d.fields.click({field.x + 4, field.y + 6});
+    d.fields.type("X");
+    const auto texts = work.text_table().rows;
+    CHECK(std::ranges::any_of(texts, [](const editor::TextRow& r) { return r.words.starts_with("Xline 0\n"); }));
+}
+
 // The message of an undo stands where "Show me" and the repair stood.
 TEST_CASE("editor, goals and events: the keys leave a button that a message takes away", "[ui][editor][rules]") {
     for (const int button : {chart_spot::kShowMe, kRepair}) {
