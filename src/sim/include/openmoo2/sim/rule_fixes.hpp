@@ -20,7 +20,8 @@ namespace openmoo2::sim {
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept;
 // The Remake's games (#1777): numbers that a long or large game drives out of the original's 8 and 16 bits keep their
 // value or stop at the end of their field, instead of beginning again at 0 or below it. No switch: Classic never has it
-// (its numbers are the original's), every game of the Remake does.
+// (its numbers are the original's), every game of the Remake does. The same mark repairs two answers of an empire
+// without a home world (#2665, #2666).
 void use_whole_numbers(TurnRules& rules) noexcept;
 // The switches of the combat rules alone (part of the one above).
 void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) noexcept;

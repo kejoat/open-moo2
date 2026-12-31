@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -234,6 +235,9 @@ void production(const Reader& r, const SummaryValue& place, std::vector<SummaryP
         out.push_back({kAndroidDone - 4 - code, {place}});
     } else if (code == -7) {
         out.push_back({kSpyDone, {place}});
+    } else if (code == kQueueTradeGoods) {
+        // A spy without room that was sold (fix.colony.spy_without_room); trade goods themselves are never done.
+        out.push_back({kOwnSpyWithoutRoom, {place}});
     } else if (code == -15) {
         out.push_back({kFreightersDone, {place}});
     }

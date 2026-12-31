@@ -389,6 +389,9 @@ are built when [`../design/rule-options.md`](../design/rule-options.md) names th
 | V208 | the invaders' answer without money, Italian | E 0x247 leaves out the empire, so the name of the empire stands where the star belongs | static (2026-12-27) | same | `fix.ui.values_in_sentences` (#1613) |
 | V209 | icon rows of the colony screen and the colonies list | the split of a row tests the low byte of the net value only: with a surplus of 129 to 256 food or BC the whole output is drawn and then the surplus again | static (the routine of the rows; the captures have small numbers) | same | `fix.popup.colony_numbers` (#2254) |
 | V210 | system list of the colony screen | an outpost's record keeps the climate of the day it was founded; the list draws it also after a planet was built from that asteroid field or gas giant | static (the list takes the record's byte of any colony; the construction does not write it) | same | `fix.ui.star_and_planet_icons` (#2256) |
+| V211 | ship window and fleet list | an officer who is still on the way to the ship counts in attack, defense and evasion; no battle has him | static (the model of 0x54E5B asks for no travel time) | same | `fix.ui.ship_numbers` (#2664) |
+| V212 | travel turns of a new officer, empire without a home world | "no home world" and "no star here" are the same number: a ship between the stars counts as at home, 0 turns instead of 5 ([`leaders.md`](leaders.md)) | static (read from the code, not watched) | same | none: Classic keeps it, the Remake asks for 5 turns (#2665) |
+| V213 | building the capitol without a home world | the capitol's record of colony 0 is read as that of the home world: one standing there, even another empire's, forbids it | static (read from the code, not watched) | same | none: Classic keeps it, the Remake lets every colony build it (#2666) |
 
 **Not reproduced:** an empty box in the research choice after a finished research and a lucky event in one turn (V191): three combinations gave a proper list (the event that completes the
 research; a technology gift of the field in work, of the target itself; a gift of another field was not tried). Part of a star box in bright green (V187): never seen, no state known. **Not reachable as far as known:** a
@@ -464,7 +467,7 @@ it. *Played* = the state stands in a save of a whole game recorded in the origin
 | R119 | building 16 (0xDF66F) | when the production does not cover the missing food the steps go on spending, one race is enough: -24 in a colony of 22 people with 2 workers | verified; `fix.economy.food_from_production` |
 | R120 | refit windows | they show the stored cost of a new ship; the refit price stands only in the list afterwards; its lowest value (a quarter of the hull) has no government discount | verified; `opt.ui.refit_price_shown` |
 | R121 | discount as a profit | not reproduced (**open**) | - |
-| R122 | spy without room | 101 BC for 100 production, all spies leave the list, the item behind is lost | verified; `fix.colony.spy_without_room` |
+| R122 | spy without room | 101 BC for 100 production, all spies leave the list, the item behind is lost | verified; `fix.colony.spy_without_room` (the turn summary also says that the production was sold, #2667) |
 | R123 | research without a target | the points of the turn are lost | verified, live, played; `fix.research.first_turn_points` |
 | R124 | repeatable fields | cost 15000 + 10000 per finished level; the box shows 10000 more | verified; `fix.ui.repeat_cost_shown` |
 | R125 | turn estimate (0xE1F24) | one turn too many while the points are not above the cost: 100 % beside 2 turns | verified, live, played; `fix.ui.research_turns` |

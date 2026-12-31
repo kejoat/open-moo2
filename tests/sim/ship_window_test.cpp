@@ -259,3 +259,27 @@ TEST_CASE("ship window: an orbital base of a race with fast ships flies no parse
     const int bonus = rules.movement.fast_ships_bonus;
     CHECK(combat_ship_window(battle, rules.combat, rules.design, 1, bonus).drive_parsecs == 0);
 }
+
+TEST_CASE("ship window: an officer on the way counts only in the original's window (#2664)", "[sim][ship-window]") {
+    constexpr int kOfficer = 3, kSkills = 0x2A, kTravel = 0x37;
+    TurnRules rules = classic_rules();
+    TurnState s = one_warship();
+    s.leaders.w8(kOfficer, kSkills, 0x40);      // helmsman
+    s.leaders.w8(kOfficer, kSkills + 1, 0x40);  // weapons
+    for (const bool fixed : {false, true}) {
+        for (const int eta : {3, 0}) {
+            CAPTURE(fixed, eta);
+            rules.combat.fix_ship_numbers = fixed;
+            s.ships.w16(0, kLeader, 0xFFFF);
+            const RecordTable alone = campaign_ship_window(s, rules, 0).record;
+            s.ships.w16(0, kLeader, kOfficer);
+            s.leaders.w8(kOfficer, kTravel, eta);
+            const RecordTable led = campaign_ship_window(s, rules, 0).record;
+            const int bonus = fixed && eta != 0 ? 0 : 5;  // level 0
+            CHECK(led.i16(0, sf::beam_attack) == alone.i16(0, sf::beam_attack) + bonus);
+            CHECK(led.i16(0, sf::beam_defence) == alone.i16(0, sf::beam_defence) + bonus);
+            CHECK(led.i16(0, sf::missile_defence) == alone.i16(0, sf::missile_defence) + bonus / 2);
+            CHECK(ship_details(s, rules, 0).officer_eta == eta);  // he is still shown
+        }
+    }
+}

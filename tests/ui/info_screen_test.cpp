@@ -405,6 +405,20 @@ TEST_CASE("turn summary: lost settlers have a sentence of the program", "[ui][in
           "3 Siedler sind auf dem Weg nach Test II verloren gegangen: Die Kolonie dort gehört dir nicht mehr.");
 }
 
+TEST_CASE("turn summary: a spy without room has a sentence of the program (#2667)", "[ui][info]") {
+    const auto told = [](bool german) {
+        const sim::SummaryPart p{sim::kOwnSpyWithoutRoom, {{}}};
+        const std::array<FormatArg, 1> args{std::string_view{"Test II"}};
+        return render::font_text_to_utf8(format_game_text(ui::own_summary_format(p, german), args),
+                                         german ? DataLanguage::german : DataLanguage::english);
+    };
+    CHECK(told(false) ==
+          "Test II: no room for another spy. The production was sold and the spies left the build list.");
+    CHECK(told(true) ==
+          "Test II: Kein Platz für einen weiteren Spion. Die Produktion wurde verkauft, und die Spione sind aus der "
+          "Bauliste gestrichen.");
+}
+
 TEST_CASE("information screen: the keys of the curves are the Remake's (#1560)", "[ui][info][classic]") {
     using ui::Key;
     for (const bool classic : {true, false}) {

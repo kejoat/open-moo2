@@ -288,7 +288,8 @@ void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
 namespace openmoo2::ui {
 
 // The formats of the program instead of the player's texts. Those about settlers who are gone (fix.ui.settlers_lost)
-// speak the language of the game's data, as the lines around them.
+// and about a spy without room (fix.colony.spy_without_room) speak the language of the game's data, as the lines around
+// them.
 std::string own_summary_format(const sim::SummaryPart& part, bool german) {
     const bool one = !part.values.empty() && part.values.front().value == 1;
     switch (part.r_string) {
@@ -308,6 +309,11 @@ std::string own_summary_format(const sim::SummaryPart& part, bool german) {
                                 "nicht mehr.")
                        : (one ? "%d settler was lost on the way to %s: the colony there is no longer yours."
                               : "%d settlers were lost on the way to %s: the colony there is no longer yours."));
+        case sim::kOwnSpyWithoutRoom:
+            return render::utf8_to_font_text(
+                german ? "%s: Kein Platz für einen weiteren Spion. Die Produktion wurde verkauft, und die Spione sind "
+                         "aus der Bauliste gestrichen."
+                       : "%s: no room for another spy. The production was sold and the spies left the build list.");
         default:
             return "  %s";
     }

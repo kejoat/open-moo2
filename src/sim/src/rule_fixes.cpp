@@ -216,6 +216,8 @@ void use_whole_numbers(TurnRules& rules) noexcept {
     rules.combat.whole_numbers = true;
     rules.ai.whole_numbers = true;
     rules.endgame.whole_numbers = true;
+    rules.leaders.no_home_no_shortcut = true;
+    rules.ai.no_home_builds_capital = true;
 }
 
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept {
