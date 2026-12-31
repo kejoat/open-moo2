@@ -224,7 +224,9 @@ struct BringTechnologies {
 struct BringLeaders {
     std::optional<Number> choose{};  // so many; none = all who find a place
 };
-inline constexpr int kShipLimit = 2000;  // the largest fleet table
+// So many ships may come along at most (the whole table of the original), and so many wait for a later map: far above
+// any real campaign, so that a save and the file of a run always have room for them.
+inline constexpr int kShipLimit = 500, kMostWaiting = 1000;
 struct BringShips {
     Number choose = same_number(kShipLimit);
     int max_hull = 5;

@@ -89,6 +89,9 @@ struct RunFileError {
 
 // `check_sum`: off only for the fuzz target, so it reaches what stands behind the check number.
 [[nodiscard]] std::vector<std::uint8_t> write_run_file(const RunFile& file);
+// The same, never larger than kMaxRunFile: where a run stands is worth more than the oldest of the stations it can
+// begin again from, so those go first. The one it stands at stays.
+[[nodiscard]] std::vector<std::uint8_t> write_fitting_run_file(RunFile file);
 [[nodiscard]] Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> bytes, bool check_sum = true);
 
 // Whether two states belong to one run: the same files, the same start, the same number (Run::again).

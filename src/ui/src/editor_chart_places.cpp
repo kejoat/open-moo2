@@ -115,7 +115,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
             if (s.behind_map || s.brings) {  // nothing can come into a first map
                 out.map_bring = box.down(kLampRows, 4);
             }
-            if (s.behind_map || s.brings_ships || s.brings_designs) {
+            if (s.behind_map || s.brings_ships || s.brings_designs || s.ships_off) {
                 out.map_fleet = box.down(kLampRows, 4);
             }
             out.map_leader = box.down(kButtonHeight, 6);

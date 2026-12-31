@@ -25,7 +25,7 @@ constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "g
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
 constexpr std::array<std::string_view, 3> kPlayOn{"none", "offered", "chosen"};
 constexpr std::int64_t kHighest = 1'000'000'000'000;
-constexpr std::size_t kMostLines = 2000 + kMaxStations * (kShipLimit + 5);
+constexpr std::size_t kMostLines = 2000 + kMostWaiting + kShipLimit + 5 * kMaxStations;  // ships, arrivals, designs
 // A map also has a line for every ship of its groups (mark_lines) and for every row of its counts.
 constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots + sim::kMostMapCounts + sim::kSpareMapCounts;
 // The counts of a map in a line of the save, in the order of sim::MapCountKind.

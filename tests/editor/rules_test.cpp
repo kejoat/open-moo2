@@ -199,7 +199,7 @@ TEST_CASE("rules: the fleet group and ship fields are available to authors", "[e
     REQUIRE(defs->find("fleetSize"));
     const auto& limits = defs->find("fleetSize")->find("oneOf")->items;
     REQUIRE(limits.size() == 2);
-    CHECK(same_json(limits[0], json(R"({"type":"integer","minimum":0,"maximum":2000})")));
+    CHECK(same_json(limits[0], json(R"({"type":"integer","minimum":0,"maximum":500})")));
     CHECK(same_json(*limits[1].find("additionalProperties"), limits[0]));
     const auto* bring = defs->find("bring")->find("properties");
     const auto* ships = bring->find("ships");

@@ -627,6 +627,20 @@ TEST_CASE("campaign fleet: whatever an author may build crosses maps with its of
         const Bag along = next.bring(bag, take);
         CHECK(along.ships.size() == bag.ships.size());
         CHECK(next.serving() == std::vector<int>{kOfficer});
+        // Every part of every ship is there again, and in the bag behind this map, too.
+        const auto& there = next.game->ships;
+        for (int i = 0; i < next.game->num_ships; ++i) {
+            if (there.u8(i, 0x64) != 0) {
+                continue;
+            }
+            auto now = sim::fleet_record(there, i);
+            CAPTURE(now.design.name);
+            const auto packed =
+                std::ranges::find_if(bag.ships, [&](const auto& s) { return s.design.name == now.design.name; });
+            REQUIRE(packed != bag.ships.end());
+            now.officer = packed->officer;
+            CHECK(now == *packed);
+        }
         CHECK(campaign::bag_after(bag, along, *next.game, 0, true, false).ships.size() == bag.ships.size());
     }
     // Only a record nobody understands stays behind, and then without its officer.
@@ -636,6 +650,122 @@ TEST_CASE("campaign fleet: whatever an author may build crosses maps with its of
     REQUIRE(unknown != strange.ships.end());
     CHECK(unknown->officer == -1);
     CHECK(numbers(strange) == std::vector<int>{kOfficer});
+}
+
+TEST_CASE("campaign fleet: what a strategic battle renews stays aboard on the next map (#2525)", "[save][campaign]") {
+    // Device 7 takes the shield's place in BUILD, but the renewal of a strategic ship fits both.
+    NewMap first(false);
+    auto& game = *first.game;
+    const auto& rules = all_rules().design;
+    for (int app = 1; app <= 212; ++app) {
+        game.players.w8(0, kTech + app, 3);
+    }
+    game.num_ships = 0;
+    for (int device = 1; device <= 38; ++device) {
+        const int i = game.num_ships++;
+        for (int b = 0; b < sim::kShipRecord; ++b) {
+            game.ships.w8(i, b, 0);
+        }
+        game.ships.w8(i, 0, 'D');
+        game.ships.w8(i, 1, '0' + device / 10);
+        game.ships.w8(i, 2, '0' + device % 10);
+        game.ships.w8(i, 0x10, 3);
+        game.ships.w8(i, 0x5C, 24 + device % 8);
+        game.ships.w8(i, 0x17 + device / 8, std::int64_t{1} << (device % 8));
+        game.ships.w16(i, 0x74, -1);
+    }
+    sim::DesignState ds;
+    ds.players = game.players;
+    ds.num_players = game.num_players;
+    ds.ships = game.ships;
+    ds.num_ships = game.num_ships;
+    ds.tactical_off = 1;
+    sim::ShipDesign sd(rules, ds);
+    for (int i = 0; i < game.num_ships; ++i) {
+        sd.update_strategic_ship(i);
+    }
+    game.ships = ds.ships;
+    const Bag bag = campaign::bag_after({}, {}, game, 0, true, false);
+    REQUIRE(bag.ships.size() == 38);
+    CHECK(std::ranges::all_of(bag.ships, [](const auto& s) {
+        return s.kind == 0 && s.design.shield > 0 && s.design.computer > 0 && s.drive > 0 && s.armour > 0 &&
+               s.design.weapons[0].weapon > 0;
+    }));
+    Bring take;
+    take.ships.emplace();
+    for (const bool tactical : {true, false}) {
+        CAPTURE(tactical);
+        NewMap next(tactical);
+        next.game->num_ships = 0;
+        const Bag along = next.bring(bag, take);
+        REQUIRE(along.ships.size() == bag.ships.size());
+        const Bag again = campaign::bag_after(bag, along, *next.game, 0, true, false);
+        REQUIRE(again.ships.size() == bag.ships.size());
+        for (const auto& ship : bag.ships) {
+            CAPTURE(ship.design.name);
+            CHECK(std::ranges::find(again.ships, ship) != again.ships.end());
+        }
+    }
+}
+
+TEST_CASE("campaign fleet: what the author's start creates keeps its room (#2525)", "[save][campaign]") {
+    NewMap map;
+    map.mission.designs.push_back({.name = "Escort", .hull = 1});
+    map.mission.reserve_design = 0;
+    map.mission.at_start = {
+        {.kind = sim::CampaignOrderKind::create_ships, .who = 1, .star = 3, .number = 0, .amount = 20},
+        {.kind = sim::CampaignOrderKind::create_ships, .who = 1, .star = 3, .number = 0, .amount = 5}};
+    Bring take;
+    auto& ships = take.ships.emplace();
+    ships.at_least = same_number(campaign::kShipLimit);
+    ships.reserve = "escort";
+    Bag bag;
+    SECTION("reserves") {}
+    SECTION("ships of the player") {
+        bag.ships.assign(600, {.design = {.name = "Many"}});
+    }
+    const int room = sim::fleet_room(*map.game);
+    REQUIRE(room <= campaign::kShipLimit + 20);
+    const Bag along = map.bring(bag, take);
+    CHECK(static_cast<int>(along.ships.size()) == std::min(room - 25, campaign::kShipLimit));
+    for (const auto& order : map.mission.at_start) {
+        CHECK(sim::carry_out_order(*map.game, map.mission, map.state, order, map.step, &all_rules()).empty());
+    }
+}
+
+TEST_CASE("campaign fleet: a thousand ships wait, the ones worth least are given up and told (#2525)",
+          "[save][campaign]") {
+    NewMap map;
+    auto& game = *map.game;
+    game.num_ships = 0;
+    for (int i = 0; i < 3; ++i) {
+        const sim::FleetShip ship{.design = {.name = "Big", .hull = 5, .picture = 43}, .experience = 100 + i};
+        REQUIRE(sim::land_ship(game, all_rules(), map.mission, map.state, &ship) >= 0);
+    }
+    Bag bag{.leaders = {{3, 50}}};
+    bag.ships.assign(static_cast<std::size_t>(campaign::kMostWaiting), {.design = {.name = "Old"}, .experience = 9});
+    bag.ships[7] = {.design = {.name = "Freight"}, .kind = 2};
+    bag.ships[8] = {.design = {.name = "Green"}, .experience = 1};
+    bag.ships[9] = {.design = {.name = "Pilot"}, .officer = 3};
+    const Bag after = campaign::bag_after(bag, {}, game, 0, true, false);
+    CHECK(after.ships.size() == static_cast<std::size_t>(campaign::kMostWaiting));
+    CHECK(after.given_up == 3);
+    const auto count = [&](const std::string& name) {
+        return std::ranges::count_if(after.ships, [&](const auto& s) { return s.design.name == name; });
+    };
+    CHECK(count("Big") == 3);
+    CHECK(count("Pilot") == 1);
+    CHECK(count("Freight") == 0);
+    CHECK(count("Green") == 0);
+    CHECK(count("Old") == campaign::kMostWaiting - 4);
+    // The number goes with the run and is told once.
+    Bag read;
+    for (const auto& line : campaign::bag_lines(campaign::kBagWord, after)) {
+        REQUIRE(campaign::read_bag_line(line, read));
+    }
+    CHECK(read == after);
+    game.num_ships = 0;
+    CHECK(campaign::bag_after(after, {}, game, 0, true, false).given_up == 0);
 }
 
 TEST_CASE("campaign fleet: refit snapshots survive saves and stop at completion", "[save][campaign]") {

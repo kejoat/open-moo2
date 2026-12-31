@@ -2016,7 +2016,24 @@ TEST_CASE("campaign runs: no file is written that nobody could read (#2103)", "[
     REQUIRE_FALSE(replace_file(run.path, campaign::write_run_file(run.file)).has_value());
     REQUIRE(run_of_seed(g, 1).file.last().station == "second");
     app::forget_way(g.session);
-    note(g, at_ending(g, 1));  // a station more does not fit
+    note(g, at_ending(g, 1));  // a station more does not fit: the oldest one goes, and where he stands is written
+    CHECK(app::run_is_kept(g.session, at_ending(g, 1)));
+    CHECK(run_of_seed(g, 1).file.last().station == "good");
+    CHECK(run_of_seed(g, 1).file.entrances.size() < run.file.entrances.size() + 1);
+
+    // Not even this one station fits: the file of before stays.
+    run.file.unknown.clear();
+    run.file.entrances = {run.file.entrances.at(run.file.current)};
+    run.file.current = 0;
+    constexpr std::size_t kHeadOfPart = 8;
+    run.file.unknown.push_back(
+        {{'x', 't', 'r', 'a'},
+         std::vector<std::uint8_t>(campaign::kMaxRunFile - kHeadOfPart - campaign::write_run_file(run.file).size())});
+    const auto full = campaign::write_run_file(run.file);
+    REQUIRE(full.size() == campaign::kMaxRunFile);
+    REQUIRE_FALSE(replace_file(run.path, full).has_value());
+    app::forget_way(g.session);
+    note(g, at_ending(g, 1));
     CHECK_FALSE(app::run_is_kept(g.session, at_ending(g, 1)));
     CHECK(run_of_seed(g, 1).file.last().station == "second");
 }

@@ -5,8 +5,12 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
+#include <numeric>
+#include <tuple>
 #include <utility>
 
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 
@@ -21,7 +25,38 @@ constexpr int kDesigns = 0x326, kCommandCost = 0xBC;
 bool serves(const sim::TurnState& game, int who, int id) {
     return id >= 0 && id < game.leaders.count() && game.leaders.i8(id, 0x3A) == who && game.leaders.u8(id, 0x39) <= 3;
 }
+// More ships than can wait: those go that a player would miss least, the officers' last. Returns how many.
+int give_up(std::vector<FleetShip>& ships) {
+    if (ships.size() <= kMostWaiting) {
+        return 0;
+    }
+    std::vector<std::size_t> order(ships.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::size_t i) {
+        const auto& s = ships[i];
+        return std::tuple{s.officer >= 0, s.kind == 0, s.design.hull, s.experience};
+    });
+    order.resize(kMostWaiting);
+    std::ranges::sort(order);
+    std::vector<FleetShip> kept;
+    kept.reserve(order.size());
+    for (const std::size_t i : order) {
+        kept.push_back(std::move(ships[i]));
+    }
+    const auto gone = static_cast<int>(ships.size() - kept.size());
+    ships = std::move(kept);
+    OPENMOO2_LOG_WARN("campaign", "{} ships are given up, more than {} cannot wait", gone, kMostWaiting);
+    return gone;
+}
 }  // namespace
+
+int arrival_room(const sim::TurnState& game, const sim::Mission& mission) {
+    std::int64_t room = sim::fleet_room(game);
+    for (const auto& order : mission.at_start) {
+        room -= order.kind == sim::CampaignOrderKind::create_ships ? order.amount : 0;
+    }
+    return static_cast<int>(std::max<std::int64_t>(room, 0));
+}
 
 void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who, bool ships, bool designs) {
     if (ships) {
@@ -71,6 +106,7 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
             next.push_back(std::move(s));
         }
         out.ships = std::move(next);
+        out.given_up = give_up(out.ships);
     }
     if (designs && !game.options.tactical_combat_off) {
         for (const auto& d : along.designs) {
@@ -91,7 +127,7 @@ void land_fleet(Bag& along, const Bag& bag, const Bring& bring, Level level, con
                 sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
                 sim::MissionState& state) {
     const int who = mission.human;
-    const int room = sim::fleet_room(game);
+    const int room = arrival_room(game, mission);
     const bool full = bring.ships && room < bring.ships->choose.at(level) && choice.ship_count() == room;
     for (const auto& row : choice.rows) {
         if (row.ship < 0) {
@@ -118,7 +154,8 @@ void land_fleet(Bag& along, const Bag& bag, const Bring& bring, Level level, con
     if (bring.ships) {
         const auto least = bring.ships->at_least.at(level);
         while (static_cast<std::int64_t>(along.ships.size()) < least) {
-            const int slot = sim::land_ship(game, rules, mission, state, nullptr);
+            const int slot =
+                arrival_room(game, mission) > 0 ? sim::land_ship(game, rules, mission, state, nullptr) : -1;
             if (slot < 0) {
                 along.missing = static_cast<int>(least) - static_cast<int>(along.ships.size());
                 break;
