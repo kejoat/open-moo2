@@ -32,10 +32,9 @@ inline constexpr std::size_t kMostListed = 200;  // entries the list and the che
 // Empty for Classic and unrelated files. The answer belongs to this session.
 [[nodiscard]] CampaignDrop review_campaign_drop(const Options& options, Session& session,
                                                 const std::filesystem::path& file);
-// `before` stands above what the box says, UTF-8. `in_list`: the list of campaigns lies below and shows the new one,
-// else a line says that it was copied.
+// `before` stands above what the box says, UTF-8.
 [[nodiscard]] ui::Transition drop_campaign(const Options& options, Session& session, const std::filesystem::path& file,
-                                           std::string_view before = {}, bool in_list = false);
+                                           std::string_view before = {});
 
 // What the player drops on the window. One file waits until its question may open; it then says that it had to wait,
 // and that others dropped meanwhile were not taken.

@@ -301,6 +301,11 @@ CampaignDrop review_campaign_drop(const Options& options, Session& session, cons
     }
     const bool de = session.language == Language::german;
     auto bytes = read_file_bytes(file, package::kMostPackageBytes, kPatience);
+    if (!bytes && bytes.error().why == ReadError::Why::too_large) {
+        OPENMOO2_LOG_ERROR("app", "a dropped campaign cannot be read: {}", bytes.error().text());
+        return {campaign_words(session, "This file is too large for a campaign.",
+                               "Diese Datei ist zu groß für eine Kampagne.")};
+    }
     if (!bytes) {
         return {std::format("{}: {}.",
                             campaign_words(session, "The file cannot be used", "Die Datei lässt sich nicht verwenden"),
@@ -385,12 +390,10 @@ void DroppedFiles::take_up(const Options& options, Session& session, ui::ScreenS
     const auto file = content::from_utf8(std::exchange(file_, {}));
     waited_ = false;
     others_ = 0;
-    const bool in_list = stack.top()->name() == "campaign-list";  // it shows the new one at once
-    stack.request(drop_campaign(options, session, file, before, in_list));
+    stack.request(drop_campaign(options, session, file, before));
 }
 
-ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file, std::string_view before,
-                             bool in_list) {
+ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file, std::string_view before) {
     auto drop = review_campaign_drop(options, session, file);
     if (drop.text.empty() || !session.assets) {
         return ui::Transition::stay();
@@ -420,19 +423,16 @@ ui::Transition drop_campaign(const Options& options, Session& session, const fs:
     }
     const auto cancel = answers.size();
     answers.push_back({.text = words("CANCEL", "ABBRECHEN")});
-    // Nothing else on the screen says that it worked (#2837).
+    // Nothing else says that it worked: also in the list the new one can stand on another page (#2837).
     const auto copied = campaign_words(session, "The campaign was copied and stands in the list of campaigns now.",
                                        "Die Kampagne wurde kopiert und steht jetzt in der Liste der Kampagnen.");
     const auto replaced = campaign_words(session, "The campaign was replaced by the new one.",
                                          "Die Kampagne wurde durch die neue ersetzt.");
-    const auto choose = [tell, cancel, in_list, copied, replaced, save = std::move(drop.install)](std::size_t option) {
+    const auto choose = [tell, cancel, copied, replaced, save = std::move(drop.install)](std::size_t option) {
         if (option == cancel) {
             return ui::Transition::pop();
         }
         const auto error = save(option == 1);
-        if (error.empty() && in_list) {
-            return ui::Transition::pop();
-        }
         return tell(!error.empty() ? error : option == 1 ? replaced : copied);
     };
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
