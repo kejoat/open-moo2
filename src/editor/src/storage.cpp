@@ -105,7 +105,8 @@ Words not_read(const fs::path& folder, const std::string& en) {
 // used without: nobody could save there else, and right before a file is replaced it is looked at once more.
 class Alone {
 public:
-    explicit Alone(const fs::path& folder) : lock_(folder, kMostWait, FolderLock::Reach::computer) {}
+    explicit Alone(const fs::path& folder, std::chrono::milliseconds patience = kMostWait)
+        : lock_(folder, patience, FolderLock::Reach::computer) {}
     // Why nothing can be done now, empty = it can.
     [[nodiscard]] Words fault() const {
         return lock_.busy()
@@ -163,6 +164,61 @@ Expected<Storage::Opened, std::vector<Problem>> Storage::open(const fs::path& fo
     storage.known_ = std::move(*files);
     OPENMOO2_LOG_INFO("editor", "'{}' opened: {} files", log::path_str(folder), storage.known_.files.size());
     return Opened{.storage = std::move(storage), .document = std::move(*document)};
+}
+
+// The files of a new campaign, for a folder that was made just now and has nothing in it. What they are to be is what
+// is known of them: when somebody else writes there in the same moment, the next saving sees it (#2755).
+Expected<Storage, Words> Storage::create(const fs::path& folder, const std::optional<fs::path>& copies,
+                                         const PackageFiles& files) {
+    Storage out{folder, copies ? std::optional{Copies{*copies}} : std::nullopt};
+    const Alone alone{folder};
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    // campaign.json comes last: without it the folder is no campaign.
+    std::vector<const std::pair<std::string, std::string>*> order;
+    for (const auto& file : files.files) {
+        order.push_back(&file);
+    }
+    std::ranges::stable_sort(order, {}, [](const auto* file) { return file->first == kMain; });
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        const fs::path file = folder / path_from_text(order[i]->first);
+        std::error_code ec;
+        BeforeEachStep::now();
+        fs::create_directories(file.parent_path(), ec);
+        if (const auto problem = replace_file(file, bytes_of(order[i]->second))) {
+            Words fault = file_words(order[i]->first, *problem, order[i]->second.size());
+            for (std::size_t k = 0; k < i; ++k) {  // what was written here, and nothing else
+                fs::remove(folder / path_from_text(order[k]->first), ec);
+            }
+            return Unexpected{std::move(fault)};
+        }
+    }
+    out.known_ = files;
+    return out;
+}
+
+// What another program was stopped at while saving is finished first, or kept among the copies, before this one reads
+// the files or writes over them. For this one that is a change from outside: what it knows stays what it knew (#2753).
+Words Storage::finish_for_others() {
+    if (own_note_ || !copies_ || !copies_->unfinished()) {
+        return {};
+    }
+    PackageFiles known = known_;
+    Words fault = finish_writing();
+    known_ = std::move(known);
+    return fault;
+}
+
+Expected<fs::path, Words> Storage::keep_version(const Document& document, const Moment& when) {
+    if (!copies_) {
+        return Unexpected{Words{"There is no folder for copies.", "Es gibt keinen Ordner für Kopien."}};
+    }
+    const Alone alone{folder_, FolderLock::kWait};  // the program ends: nobody will try it again
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    return copies_->keep(document.files(), CopyKind::outside, when);
 }
 
 Words Storage::finish_writing() {
@@ -254,6 +310,9 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     if (Words fault = alone.fault(); !fault.empty()) {
         return {.state = SaveResult::State::failed, .why = std::move(fault)};
     }
+    if (Words fault = finish_for_others(); !fault.empty()) {
+        return {.state = SaveResult::State::failed, .why = std::move(fault)};
+    }
     if (const auto there = campaign::read_parts(folder_); !there) {
         Words fault = not_read(folder_, there.error());
         fault.de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", fault.de);
@@ -289,6 +348,7 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
         for (const auto& [name, text] : known_.files) {
             writing.before[name] = sha256_hex(text);
         }
+        own_note_ = true;
         if (const Words fault = copies_->begin(writing, when); !fault.empty()) {
             return failed(no_copy(fault));
         }
@@ -296,6 +356,7 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     Replaced done = replace_files(after, names);
     if (several && !done.half) {
         copies_->finished();
+        own_note_ = copies_->unfinished().has_value();
     }
     if (done.half) {
         done.fault->en += ". Some files are new already, some are old; saving again brings them together";
@@ -325,6 +386,9 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
     if (Words fault = alone.fault(); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
+    if (Words fault = finish_for_others(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
     auto there = campaign::read_parts(folder_);
     if (!there) {
         return Unexpected{not_read(folder_, there.error())};
@@ -348,6 +412,9 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
 ChangeResult Storage::keep_mine(const Moment& when) {
     const Alone alone{folder_};
     if (Words fault = alone.fault(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    if (Words fault = finish_for_others(); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
     auto there = campaign::read_parts(folder_);

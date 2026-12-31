@@ -49,6 +49,10 @@ struct Point {
     std::string member{};
 };
 
+// Whether the repair of an advice would write over something else than a text, a list by a slip in the file: only the
+// file can change that, and the reader's own sentence names it.
+[[nodiscard]] bool only_in_file(const Document& document, const Plan& plan, const Advice& advice);
+
 // The galaxy of a plan if it was looked at already, else null.
 using KnownGalaxy = std::function<const GalaxyFacts*(const Plan&)>;
 

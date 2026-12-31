@@ -14,16 +14,17 @@ namespace openmoo2::editor {
 
 // "text/en.json" of the main language; "" = the file names none.
 [[nodiscard]] std::string words_file_of(const Document& document);
-// Whether a member of a part names another part (a place, an empire, a station ...): that is never a text, also when
-// somebody has given both the same name.
-[[nodiscard]] bool names_id(std::string_view member) noexcept;
-// How often campaign.json names this text.
+// Whether the word of a member is the name of a text (the game's check knows the same ones). Any other word of the
+// file may be the name of a draft, too, and says nothing about it: a kind of station, the id of a place (#2751).
+[[nodiscard]] bool names_text(std::string_view member) noexcept;
+// How often campaign.json shows this text. A guide shows the second text of its pages without naming it (#2756).
 [[nodiscard]] std::size_t uses_of_text(const Document& document, std::string_view name);
 // Whether a text of this name stands in the file of any language: a new one would take it, or write over it.
 [[nodiscard]] bool has_text(const Document& document, std::string_view name);
 // Whether there is a script, also one that campaign.json does not name yet.
 [[nodiscard]] bool has_script(const Document& document);
-// Takes a text away in every language. A script may name any text, so with one all of them stay.
+// Takes a text away in every language; something else than a text, a list by a slip, stays where it is (#2752). A
+// script may name any text, so with one all of them stay.
 void erase_text(const Document& document, std::string_view name, std::vector<Command>& out);
 
 // The text of one part, for whoever writes it. Another part that shares it keeps the old one: `before` gives this part
