@@ -124,7 +124,7 @@ enum class CampaignOrderKind : std::uint8_t {
     lock_treaty,      // nobody ends the treaty or war between `who` and `whom` for `amount` turns
     change_relation,  // what `who` and `whom` think of each other: + `amount`
     remove_ships,     // every ship of `who` that belongs to no group leaves the game (the normal start ships)
-    give_leader,      // leader `number`, whom nobody has, serves `who` (only scripts, #159)
+    give_leader,      // leader `number`, whom nobody has, serves `who`
     // Leader `number` comes along from the map before with the experience `amount` (#2488): he serves `who`, and where
     // this map would have offered him nobody is any more. Refused when he serves somebody here or finds no place.
     bring_leader,
@@ -142,6 +142,7 @@ enum class CampaignOrderKind : std::uint8_t {
     // The planet at `star`, place `orbit`, has the climate `number` (0..9) and the minerals `amount` (0..4) from now on
     // (#1809), and the size `index` (0..4, -1 = as it is). Only one without a colony or an outpost.
     change_planet,
+    lock_leader,  // hold reserves the leader for the story, otherwise free him
 };
 
 struct CampaignOrder {
@@ -151,7 +152,7 @@ struct CampaignOrder {
     int star = -1;
     int orbit = -1;   // place of the planet at the star, 0..4 from the inside
     int index = -1;   // goal, variable, ship group or scene
-    int number = -1;  // design, technology or building
+    int number = -1;  // design, technology, building or leader
     std::int64_t amount = 0;
     std::array<std::uint32_t, 2> skills{};  // of a leader who comes along: general and special; none = those he has
     bool hold = false;
@@ -371,6 +372,12 @@ void note_talk(const Mission& mission, MissionState& state, int empire) noexcept
 [[nodiscard]] bool counts_from_start(ConditionKind kind) noexcept;
 [[nodiscard]] bool holds(const TurnState& game, const Mission& mission, const MissionState& state,
                          const MissionCondition& condition);
+
+// Remove starting offers and finds before choosing who comes along.
+void reserve_map_leaders(TurnState& game, const std::vector<int>& leaders);
+
+// Restore the experience and drawn skills for a bring_leader order or its preview. The record must exist.
+void restore_bag_leader(RecordTable& leaders, const CampaignOrder& order, const TurnRules& rules);
 
 // The only way a campaign changes a game: checks one order and carries it out. The result is empty, or says why it was
 // refused; then nothing has changed. `step` (may be null) gets the news for the player. Without the `rules` the orders

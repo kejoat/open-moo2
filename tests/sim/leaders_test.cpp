@@ -11,6 +11,7 @@
 
 #include "leaders_cases.inc"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "world_cases.hpp"
 
 using namespace openmoo2;
@@ -170,6 +171,24 @@ int count_bad(const LeaderRules& rules, bool report) {
 }
 
 }  // namespace
+
+TEST_CASE("leader offers: a reservation lasts until the story releases the leader (#2543)",
+          "[leaders][campaign][classic]") {
+    const auto rules = classic_leader_rules();
+    LeaderState s;
+    for (const int id : {0, 1}) {
+        s.leaders.w8(id, 0x39, 0xFF);
+        s.leaders.w8(id, 0x3A, 0xFF);
+    }
+    Leaders leaders(s, rules);
+    REQUIRE(leaders.offer_candidate(0));
+    REQUIRE(s.players.marks().empty());
+    reserve_leader(s.players, 0, true);
+    CHECK_FALSE(leaders.offer_candidate(0));
+    CHECK(leaders.offer_candidate(1));
+    reserve_leader(s.players, 0, false);
+    CHECK(leaders.offer_candidate(0));
+}
 
 TEST_CASE("leader rules: the classic set loads and the tables have their shape", "[leaders]") {
     const LeaderRules r = classic_leader_rules();

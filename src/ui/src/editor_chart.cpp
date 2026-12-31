@@ -13,6 +13,7 @@
 
 #include "editor_chart_places.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/editor_texts.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -1118,6 +1119,14 @@ Transition ChartScreen::press(int id) {
                   say({"staying after the victory", "Bleiben nach dem Sieg"}),
                   [&](const ChartEdit& edit) { return edit.set_play_on(map != nullptr ? station : "", !now); }),
               false);
+    } else if (id == kLeaderBefore || id == kLeaderAfter) {
+        constexpr int kCount = editor::kMostLeader + 1;
+        int& leader = place_->chart.leader;
+        leader = (leader + (id == kLeaderAfter ? 1 : kCount - 1)) % kCount;
+    } else if (id == kMapReserve) {
+        after(desk.change_chart(say({"a leader for the story", "ein Anführer für die Geschichte"}),
+                                [&](const ChartEdit& edit) { return edit.toggle_leader(station, place_->chart.leader); }),
+              false);
     } else if (id == kMapBring) {
         const ChartStation* const map = chosen();
         const bool now = map != nullptr && map->brings;
@@ -1810,10 +1819,20 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
             kMapBring,
             {"What comes along", "Was mitkommt"},
             {"The money, the technologies and the leaders the player has at the end of a map come along into this one. "
-             "What he does not get here waits for a later map. Limits can be written into the file by hand.",
+             "For a limit, write \"leaders\": { \"choose\": 2 } in bring in the file. The player can pick up to two "
+             "leaders. The others wait for a later map.",
              "Das Geld, die Technologien und die Anführer, die der Spieler am Ende einer Karte hat, kommen in diese "
-             "mit. Was er hier nicht bekommt, wartet auf eine spätere Karte. Grenzen kannst du in die Datei "
-             "schreiben."}},
+             "mit. Schreibe in der Datei unter bring etwa \"leaders\": { \"choose\": 2 }. Dann darf der Spieler bis "
+             "zu zwei Anführer wählen. Die übrigen warten auf eine spätere Karte."}},
+        Help{kLeaderBefore,
+             kLeaderAfter,
+             {"Reserve a leader", "Einen Anführer sperren"},
+             {"Use the arrows to find a leader. Light the lamp to keep this leader out of all offers, finds and "
+              "rewards on this map. A leader in the bag waits. An event can release the leader or give them to an "
+              "empire.",
+              "Wähle mit den Pfeilen einen Anführer. Leuchtet die Lampe, bekommt ihn auf dieser Karte kein Reich "
+              "durch ein Angebot, einen Fund oder eine Belohnung. In der Tasche wartet er. Ein Ereignis kann ihn "
+              "freigeben oder einem Reich geben."}},
         Help{kRemoveTask,
              kRemoveTask,
              {"Remove a station", "Eine Station entfernen"},

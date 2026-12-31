@@ -77,6 +77,7 @@ public:
     [[nodiscard]] std::vector<Spot> spots() const;
     [[nodiscard]] int focus() const noexcept { return place_->focus; }
     [[nodiscard]] std::string status() const;
+    [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;
     // What a card says under its title, and what the page of a map says about it.
     [[nodiscard]] std::string line_of(const editor::ChartStation& station) const;
     [[nodiscard]] std::string facts_of(const editor::ChartStation& station) const;
@@ -130,7 +131,6 @@ private:
     [[nodiscard]] std::string way_sentence(const editor::WayRef& ref) const;
     [[nodiscard]] editor::Advice::Kind lamp_of(std::string_view station) const;
     [[nodiscard]] const editor::Point* point() const;  // the one that is told at the bottom
-    [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;
     // ---- input ----
     Transition key(const InputEvent& event);
     Transition chart_key(const InputEvent& event);
@@ -234,6 +234,7 @@ inline constexpr int kReply = 360;      // + its number: the words
 inline constexpr int kWay = 370;        // + its number: where it leads
 inline constexpr int kMapPlayOn = 354;  // whether the player may stay on the map he has won
 inline constexpr int kMapBring = 355;   // whether something comes along into the map
+inline constexpr int kLeaderBefore = 356, kMapReserve = 357, kLeaderAfter = 358;
 inline constexpr int kCampaignTitle = 400, kGuide = 401, kPlayOn = 402;  // the last: the same for every map
 inline constexpr int kStart = 410;                                       // + its number
 inline constexpr int kReadyStory = 430;                                  // + its number

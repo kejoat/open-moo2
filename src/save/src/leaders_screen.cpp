@@ -322,9 +322,6 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     return view;
 }
 
-namespace {
-
-// The panel of leader `lid` for a hire popup or a notice with the leader's portrait.
 sim::LeaderOfferView offer_view(sim::EconomyState& state, const sim::EconomyRules& economy_rules,
                                 const sim::LeaderRules& leader_rules, int me, int lid) {
     const sim::Economy economy(state, economy_rules);
@@ -346,8 +343,6 @@ sim::LeaderOfferView offer_view(sim::EconomyState& state, const sim::EconomyRule
     }
     return offer;
 }
-
-}  // namespace
 
 Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(const SaveFile& save,
                                                                               sim::PlayerId viewer,

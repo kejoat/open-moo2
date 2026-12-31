@@ -633,7 +633,7 @@ TEST_CASE("editor words: the reader names the mistakes", "[editor]") {
              Case{"\"points\": 100", "\"points\": -1", Fault::number_out_of_range},
              Case{"\"licence\": \"CC0\"", "\"licence\": \"\"", Fault::text_length},
              Case{"[{ \"name\": \"A\" }]", "[]", Fault::list_length},
-             Case{"\"do\": \"message\"", "\"do\": \"give_leader\"", Fault::not_playable_yet},
+             Case{"\"do\": \"message\"", "\"do\": \"hand_over_star\"", Fault::not_playable_yet},
              Case{"\"star\": 3 }", "\"star\": 3, \"name\": \"long\" }", Fault::star_name},
          }) {
         PackageFiles files = test::small_files(with(test::small_campaign(), c.from, c.to));

@@ -53,7 +53,7 @@ struct Effect {
     std::string ref{};     // the variable, the goal, the ship group or the scene
     std::string design{};  // create_ships
     std::string text{};    // the text key, or the name of the result
-    int number = -1;       // technology or building
+    int number = -1;       // technology, building or leader
     int orbit = -1;        // place of the planet at the star, 0..4 from the inside
     int size = -1;         // change_planet: 0..4, -1 = as it is
     Number amount{};
@@ -253,6 +253,7 @@ struct Map {
     std::vector<Place> places{};
     std::vector<Design> designs{};
     ResearchLimits research{};  // done first of all
+    std::vector<int> reserved_leaders{};  // for the story on this map
     Bring bring{};              // carried out before at_start
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};

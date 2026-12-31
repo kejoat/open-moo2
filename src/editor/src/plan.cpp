@@ -726,8 +726,9 @@ Expected<Plan, Words> read_plan(const Document& document, std::string_view stati
             empires, [](const JsonValue& e) { return e.find("knows") != nullptr || e.find("lacks") != nullptr; })) {
         return refuse();
     }
-    if (!only(*p.map, {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing",
-                       "goals", "links", "failures", "triggers", "usual_victory", "play_on", "medals", "bring"}) ||
+    if (!only(*p.map,
+              {"id", "kind", "title", "at", "galaxy", "empires", "places", "designs", "at_start", "briefing", "goals",
+               "links", "failures", "triggers", "usual_victory", "play_on", "medals", "bring", "reserved_leaders"}) ||
         !only(*galaxy, {"source", "seed", "size", "age", "tech_level", "fingerprint"}) ||
         text_in(*galaxy, "source") != "generated" || whole_in(*galaxy, "age") != 1 ||
         whole_in(*galaxy, "tech_level") != 1 || page_text(briefing_of(*p.map)).empty()) {

@@ -176,8 +176,87 @@ std::optional<std::int64_t> technology_cost(const sim::ResearchRules& rules, int
     return rules.field_cost[static_cast<std::size_t>(field)];
 }
 
+std::array<int, 2> LeaderChoice::counts() const {
+    std::array<int, 2> out{};
+    for (const Row& row : rows) {
+        if (row.marked) {
+            ++out[row.kind];
+        }
+    }
+    return out;
+}
+
+std::vector<int> LeaderChoice::marked() const {
+    std::vector<int> out;
+    for (const Row& row : rows) {
+        if (row.marked) {
+            out.push_back(row.leader.number);
+        }
+    }
+    return out;
+}
+
+bool LeaderChoice::toggle(std::size_t index) {
+    if (index >= rows.size()) {
+        return false;
+    }
+    Row& row = rows[index];
+    const auto used = counts();
+    if (!row.marked && (!row.available || used[0] + used[1] >= limit || used[row.kind] >= places[row.kind])) {
+        return false;
+    }
+    row.marked = !row.marked;
+    return true;
+}
+
+std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
+                                          const sim::Mission& mission, const Bag& bag, const Bring& bring, Level level) {
+    if (!bring.leaders || !bring.leaders->choose || bag.leaders.empty()) {
+        return std::nullopt;
+    }
+    LeaderChoice out;
+    out.limit = static_cast<int>(bring.leaders->choose->at(level));
+    if (out.limit <= 0) {
+        return std::nullopt;
+    }
+    // Offers can give way, leaders in service cannot (campaign_orders.cpp).
+    constexpr int kKind = 0x23;
+    const auto kind = [&](int id) -> std::size_t { return game.leaders.u8(id, kKind) == 0 ? 0 : 1; };
+    out.places.fill(rules.leaders.max_per_kind);
+    for (int id = 0; id < game.leaders.count(); ++id) {
+        if (game.leaders.i8(id, kLeaderEmployer) == mission.human && game.leaders.u8(id, kLeaderStatus) <= kLastServing) {
+            int& left = out.places[kind(id)];
+            left = std::max(0, left - 1);
+        }
+    }
+    for (const BagLeader& leader : bag.leaders) {
+        const CampaignOrder order{.kind = CampaignOrderKind::bring_leader, .who = mission.human,
+                                  .number = leader.number, .amount = leader.experience, .skills = leader.skills};
+        const bool free = sim::campaign_order_fault(game, mission, {}, order).empty();
+        out.rows.push_back({leader, kind(leader.number), free});
+    }
+    std::ranges::stable_sort(out.rows, std::ranges::greater{}, [](const auto& row) { return row.leader.experience; });
+    bool waiting = false, any = false;
+    for (std::size_t i = 0; i < out.rows.size(); ++i) {
+        const auto& row = out.rows[i];
+        if (!row.available || out.places[row.kind] == 0) {
+            continue;
+        }
+        if (out.toggle(i)) {
+            any = true;
+        } else {
+            waiting = true;
+        }
+    }
+    if (!waiting || !any) {
+        return std::nullopt;
+    }
+    return out;
+}
+
 Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
-                sim::MissionState& state, const Bag& bag, const Bring& bring, Level level, sim::MissionStep& step) {
+                sim::MissionState& state, const Bag& bag, const Bring& bring, Level level, sim::MissionStep& step,
+                const std::vector<int>* marked) {
     Bag along;
     const int who = mission.human;
     const auto order = [&](CampaignOrderKind kind, int number, std::int64_t amount,
@@ -240,6 +319,9 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         std::ranges::stable_sort(wanted, std::ranges::greater{}, &BagLeader::experience);
         const std::int64_t most = bring.leaders->choose ? bring.leaders->choose->at(level) : kNoLimit;
         for (const BagLeader& l : wanted) {
+            if (marked && std::ranges::find(*marked, l.number) == marked->end()) {
+                continue;
+            }
             if (static_cast<std::int64_t>(along.leaders.size()) < most &&
                 order(CampaignOrderKind::bring_leader, l.number, l.experience, l.skills)) {
                 along.leaders.push_back(l);
@@ -273,7 +355,8 @@ void drop_lost(const sim::TurnState& game, int empire, Bag& along) {
 }
 
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along) {
-    if (std::ranges::find(along.leaders, sim::kGuardianOfficer, &BagLeader::number) != along.leaders.end()) {
+    if (game.players.mark(sim::kGuardianAlong) != sim::kGuardianGift &&
+        std::ranges::find(along.leaders, sim::kGuardianOfficer, &BagLeader::number) != along.leaders.end()) {
         game.players.set_mark(sim::kGuardianAlong, 1);
     }
     const auto waits = [&along](const BagLeader& l) {

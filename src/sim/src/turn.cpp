@@ -1954,6 +1954,7 @@ TacticalCampaign tactical_campaign(const Ctx& c) {
     tc.settings = ts.tactical_settings;
     tc.pictures = ts.effect_pictures;
     tc.options = ts.tactical_options;
+    tc.story_map = ts.story_map;
     for (std::size_t k = 0; k < tc.home_ships.size(); ++k) {
         tc.home_ships[k] = ts.invaders.defense[k];
     }

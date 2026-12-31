@@ -70,10 +70,13 @@ What you choose here counts for this campaign only. Your next normal game begins
   somebody else into the folder `campaigns`. Starting a folder with `--campaign` on the command line counts as your yes.
   With `--campaign FILE.omcampaign` the question opens over the main menu. Press **N** to stay there.
 - **What you have may come along** into the next map: money, technologies with the progress of your research, leaders. The author decides what and how much; a page before the briefing says what has
-  come. Leaders keep their experience; when not all may come, those with the most of it do. What stays behind can be there again on a later map. If you try a map again, the same comes along.
+  come. Leaders keep their experience. If the author sets a limit and eligible leaders compete for places, you choose before the briefing. You can compare their kind, level, skills and upkeep.
+  The most experienced start marked, up to four ship officers and four colony leaders. Click a leader or use **Up/Down** and **Space** to change the marks. **Left/Right** turns pages. **Start** or **Enter** accepts the marks, **Escape** asks whether to leave.
+  Unmarked leaders wait for a later map. A retry lets you choose again from the same bag. Loading a first-turn save keeps your choice.
   The page includes a minimum grant even on the first map and new technologies from leaders. Money that cannot fit in your treasury waits for a later map.
   A waiting leader leaves the campaign if you hire them again and they die in your service or you dismiss them. Refusing their offer or a rival losing them leaves them available.
-  If the Guardian's officer came along, defeating the Guardian gives the winner the ship without that officer.
+  If the Guardian's officer came along or joined through the story, the winner gets the ship without that officer, even after dismissal or death.
+  The fortress of the invaders fights without its officer while the story reserves that officer or an empire employs them.
 - **Research can have limits.** A campaign may end the endless levels, stop at a certain cost, or lock single technologies until something happens in the story. That holds for
   every empire of the map. In the tree of technologies a star (`*`) stands before what is locked, and before the "..." of a branch
   that goes no further because of it.
@@ -169,7 +172,8 @@ There are maps, scenes with text, choices for the player, and endings.
   A map that is lost is tried again, unless you give the defeat a way of its own.
 - **The chosen station** is changed at the right: its name, its text, the answers of a choice. For a map, buttons lead to its races, its galaxy, its goals and its words.
 - **May stay after the victory** says whether the player may play on when a map is won and another goal is still open. The lamp on the page **Campaign** counts for every map, the one of a map for that map alone.
-- **He keeps what he has** stands on a map that comes after another one. Switch it on, and the player keeps his money, his technologies and his leaders. How much may come you can write into the file by hand.
+- **Reserve** keeps a leader out of offers, finds and rewards for every empire on this map. Use the arrows beside the lamp to find the leader. A reserved leader in the bag waits. For a first meeting on the second map, reserve the leader on both maps with `"reserved_leaders": [12]`. Use `give_leader` in an event or an answer to have the leader join an empire. Use `allow` to release the leader for everyone.
+- **He keeps what he has** stands on a map that comes after another one. Switch it on, and the player keeps his money, his technologies and his leaders. In the file, set `"leaders": { "choose": 2 }` under `bring` to let the player choose up to two leaders.
 - **A yellow or red lamp** says that something is missing. The line at the bottom says what, **Show me** goes to the very place, and the button beside it repairs it.
 - **Check** (or **F7**) shows everything that is wrong or missing at once. Red stops the campaign, yellow is a hint. **Show me** opens the page where you can change it, **Back** leads to the list again.
 - **Drag a card** to move it, drag the empty sky to look further, turn the wheel for smaller or larger cards. **Tidy up** puts everything in order.

@@ -189,13 +189,14 @@ constexpr std::array kConditions{
 };
 // Known to the format, not to this version.
 constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
-constexpr std::array<std::string_view, 4> kLaterEffects{"give_leader", "hand_over_star", "spawn_monster", "game_event"};
+constexpr std::array<std::string_view, 3> kLaterEffects{"hand_over_star", "spawn_monster", "game_event"};
 // The names of the effects, for the one that is misspelt.
-constexpr std::array<std::string_view, 23> kEffects{
+constexpr std::array<std::string_view, 24> kEffects{
     "message",     "scene",           "show_goal",     "end_goal",      "set_flag",     "add",
     "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group", "remove_ships",
     "order",       "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",
-    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet"};
+    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet",
+    "give_leader"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -898,9 +899,9 @@ private:
                  std::format("es gibt keine Wirkung \"{}\"{}", shown(name), help.de));
             return;
         }
-        if (name == "allow" || name == "forbid") {  // one order for each technology
-            for (const int technology : more_numbers_) {
-                out.number = technology;
+        if (name == "allow" || name == "forbid") {
+            for (const int number : more_numbers_) {
+                out.number = number;
                 list_out.push_back(out);
             }
             return;
@@ -933,6 +934,23 @@ private:
         }
         for (const JsonValue& n : list(v, key, least, most)) {
             take(n);
+        }
+        return out;
+    }
+
+    std::vector<int> leader_numbers(const JsonValue& v, std::string_view key, bool effect) {
+        std::vector<int> out;
+        if (const JsonValue* m = v.find(key); effect && m != nullptr && m->is_integer()) {
+            return {static_cast<int>(whole(*m, key, 0, kMaxLeader))};
+        }
+        for (const JsonValue& n : list(v, key, effect ? 1 : 0, effect ? kMaxParts : kMaxLeader + 1)) {
+            const int id = static_cast<int>(whole(n, key, 0, kMaxLeader));
+            if (std::ranges::find(out, id) != out.end()) {
+                both(n.line, std::format("leader {} stands in \"{}\" twice", id, key),
+                     std::format("Anführer {} steht zweimal in \"{}\"", id, key));
+            } else {
+                out.push_back(id);
+            }
         }
         return out;
     }
@@ -987,10 +1005,21 @@ private:
             if (kind != nullptr && kind->is_string() && (kind->string == "building" || kind->string == "hull")) {
                 later(kind->line, Said{std::format("\"{}\" of a {}", name, kind->string),
                                        std::format("\"{}\" mit \"{}\"", name, kind->string)});
+            } else if (kind != nullptr && word<bool>(*kind, "kind", {{"technology", false}, {"leader", true}})) {
+                if (v.find("who") != nullptr) {
+                    both(v.line, "a leader is reserved for all empires, leave out \"who\"",
+                         "ein Anführer ist für alle Reiche gesperrt, lass \"who\" weg");
+                }
+                out.kind = CampaignOrderKind::lock_leader;
+                more_numbers_ = leader_numbers(v, "number", true);
             } else if (kind != nullptr) {
-                (void)word<bool>(*kind, "kind", {{"technology", true}});
                 more_numbers_ = technologies(v, "number", 1, kMaxParts);
             }
+        } else if (name == "give_leader") {
+            only(v, what, {"do", "who", "number"});
+            out.kind = CampaignOrderKind::give_leader;
+            out.who = id_in(v, "who", what);
+            out.number = need_whole(v, "number", what, 0, kMaxLeader);
         } else if (name == "give_technology") {
             only(v, what, {"do", "who", "number"});
             out.kind = CampaignOrderKind::give_technology;
@@ -1934,7 +1963,8 @@ private:
         }
         only(v, kMap, {"date",    "id",       "kind",     "map_of",  "title",         "at",      "galaxy",   "game",
                        "empires", "others",   "places",   "designs", "research",      "bring",   "at_start", "briefing",
-                       "goals",   "failures", "triggers", "guide",   "usual_victory", "play_on", "medals",   "links"});
+                       "goals",   "failures", "triggers", "guide",   "usual_victory", "play_on", "medals",   "links",
+                       "reserved_leaders"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);
@@ -1953,6 +1983,7 @@ private:
         places(v, map);
         designs(v, map);
         research(v, map.research);
+        map.reserved_leaders = leader_numbers(v, "reserved_leaders", false);
         if (const JsonValue* b = v.find("bring"); b != nullptr && object(*b, kBring)) {
             bring(*b, map.bring);
         }
@@ -2439,7 +2470,7 @@ private:
     bool saved_;                       // the files of a saved game (FilesFrom)
     bool newer_ = false;               // a newer minor version: unknown members are only warnings
     bool unsettled_ = false;           // Campaign::unsettled
-    std::vector<int> more_numbers_{};  // the technologies of the effect that is read
+    std::vector<int> more_numbers_{};  // the technologies or leaders of the effect
     StartReader start_;
     // Members that were told as missing, and those that a misspelt name meant.
     struct Missing {

@@ -132,6 +132,80 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
     CHECK(read_campaign(two_maps(R"({ "money": { "at_least": 5, "max": 1 } })")).problems.size() == 1);
 }
 
+TEST_CASE("campaign: reserve leaders for the story, with hints on the ways to them (#2543)", "[campaign][bag]") {
+    const auto second = [](std::string_view limit) {
+        const auto maps = two_maps(R"({ "leaders": { "choose": )" + std::string{limit} + " } }");
+        return test::with(maps, R"("id": "second",)", R"("id": "second", "reserved_leaders": [0],
+            "at_start": [{ "do": "give_leader", "who": "player", "number": 66 }],)");
+    };
+    const auto read = read_campaign(second("1"));
+    REQUIRE(read.campaign);
+    CHECK(read_campaign(second(R"({ "easy": 67, "normal": 2, "hard": 0 })")).campaign);
+    CHECK_FALSE(read_campaign(second(R"({ "easy": 68, "normal": 2, "hard": 0 })")).campaign);
+    CHECK_FALSE(read_campaign(second(R"({ "easy": 67, "normal": 2, "hard": -1 })")).campaign);
+    CHECK(read.campaign->station("second")->map.reserved_leaders == std::vector<int>{0});
+    CHECK(std::ranges::count(read.problems, Fault::leader_earlier, &Problem::fault) == 2);
+    CHECK(std::ranges::count(read.problems, Fault::leader_brought, &Problem::fault) == 2);
+    for (const auto& p : read.problems) {
+        CHECK(p.warning);
+        CHECK(p.station == "second");
+        CHECK_FALSE(p.text.empty());
+        CHECK_FALSE(p.text_de.empty());
+    }
+    CHECK(std::ranges::count(read_campaign(second("0")).problems, Fault::leader_brought, &Problem::fault) == 0);
+    const auto safe = test::with(second("1"), R"("places": [)", R"("reserved_leaders": [0, 66], "places": [)");
+    REQUIRE(read_campaign(safe).campaign);
+    CHECK(read_campaign(safe).problems.empty());
+    for (const auto* bad : {"[0, 0]", "[67]", "[-1]", "1", "[true]"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(read_campaign(test::with(second("1"), "[0]", bad)).campaign);
+    }
+    for (const auto* bad : {R"("number": 67)", R"("number": -1)", R"("number": [0])", R"("number": 5, "extra": 0)"}) {
+        CHECK_FALSE(read_campaign(test::with(second("1"), R"("number": 66)", bad)).campaign);
+    }
+    const auto extra = test::with(second("1"), R"("number": 66)", R"("number": 66, "amount": 1)");
+    CHECK_FALSE(read_campaign(extra).campaign);
+    CHECK_FALSE(read_campaign(
+                    test::with(extra, R"("do": "give_leader", "who": "player")", R"("do": "allow", "kind": "leader")"))
+                    .campaign);
+    CHECK_FALSE(read_campaign(test::with(second("1"), R"("do": "give_leader")", R"("do": "allow", "kind": "leader")"))
+                    .campaign);
+}
+
+TEST_CASE("campaign: a leader in an answer is checked only along paths to its map (#2543)", "[campaign]") {
+    const auto maps =
+        test::with(two_maps(""), R"("id": "second",)", R"("id": "second", "briefing": { "scene": "offer" },)");
+    const auto talk = test::with(maps, R"("nodes": [)", R"("scenes": [
+        { "id": "offer", "talk": [{ "text": "first.title" }], "answers": [
+          { "id": "yes", "text": "good.title", "then": [{ "do": "give_leader", "who": "player", "number": 12 }] },
+          { "id": "no", "text": "bad.title" }] }], "nodes": [)");
+    const auto behind = read_campaign(talk);
+    REQUIRE(behind.campaign);
+    CHECK(std::ranges::count(behind.problems, Fault::leader_earlier, &Problem::fault) == 1);
+    const auto fork = test::with(test::with(talk, R"("start": "first")", R"("start": "fork")"), R"("to": "second")",
+                                 R"("to": "good")");
+    const auto beside = read_campaign(test::with(fork, R"("nodes": [)", R"("nodes": [
+        { "id": "fork", "kind": "choice", "title": "first.title", "text": "first.title", "options": [
+          { "id": "one", "text": "first.title", "to": "first" },
+          { "id": "two", "text": "good.title", "to": "second" }] },)"));
+    REQUIRE(beside.campaign);
+    CHECK(std::ranges::count(beside.problems, Fault::leader_earlier, &Problem::fault) == 0);
+}
+
+TEST_CASE("campaign: old marks have no reservations and bad reservation bits are refused (#2543)", "[campaign]") {
+    const auto old = parse_marks(std::vector<std::string>{"service 0 3 1"}, 0);
+    REQUIRE(old);
+    CHECK(mark_lines(*old) == std::vector<std::string>{"service 0 3 1"});
+    const auto gift = parse_marks(std::vector<std::string>{"guardian 2"}, 0);
+    REQUIRE(gift);
+    CHECK(mark_lines(*gift) == std::vector<std::string>{"guardian 2"});
+    CHECK_FALSE(parse_marks(std::vector<std::string>{"guardian 2", "guardian 2"}, 0));
+    for (const auto* bad :
+         {"guardian 1", "guardian 3", "reserved 1 0 1", "reserved 0 3 1", "reserved 0 2 8", "reserved 0 1 -1"}) {
+        CHECK_FALSE(parse_marks(std::vector<std::string>{bad}, 0));
+    }
+}
+
 TEST_CASE("campaign bag: a map that no other one comes before is told, but only as a warning (#2488)",
           "[campaign][bag]") {
     const std::string first = test::with(two_maps(""), "\"places\": [", "\"bring\": { \"money\": {} },\n\"places\": [");
