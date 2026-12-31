@@ -612,7 +612,7 @@ constexpr std::array<Sample, ui::kPaintedBar> kSmallWords{{{64, 0xAA420527U, 18}
                                                            {47, 0x7ABCB03DU, 397},
                                                            {34, 0x25A579C3U, 478}}};
 // ZOOM stands on metal of its own: the same, on that metal.
-constexpr Sample kZoomWord{42, 0xC07F7941U, 250};
+constexpr Sample kZoomWord{42, 0x0818286AU, 250};
 constexpr std::int32_t kEven = 24, kPaint = 5;
 
 // FNV-1a over the dots of `area`, row by row; `dot` gives a dot by column and row.
