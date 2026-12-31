@@ -26,10 +26,6 @@
 
 namespace openmoo2::ui {
 
-// The two looks the owner chooses from: the green console of the game at one computer, or the metal box in which its
-// people are collected. The other one goes after the answer.
-enum class NetRoomLook : std::uint8_t { console, box };
-
 // The buttons below the seats, then those of a seat.
 enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine };
 
@@ -63,17 +59,18 @@ struct NetRoomView {
     friend bool operator==(const NetRoomView&, const NetRoomView&) = default;
 };
 
-// Its pictures, all out of the player's data.
+// Its pictures, all out of the player's data: the metal box in which the people of a game at one computer are collected
+// (S207), made larger.
 struct NetRoomArt {
     MultiplayerArt base{};
     ButtonArt button{};
-    PixelImage box{};  // NetRoomLook::box: the whole metal box without words; empty with the console
+    PixelImage box{};  // the whole metal box without words
     // By race picture and colour, for the seats it was loaded with.
     std::vector<std::pair<std::pair<std::uint8_t, std::uint8_t>, std::shared_ptr<const render::Sprite>>> banners{};
     [[nodiscard]] const render::Sprite* banner(std::uint8_t race, std::uint8_t colour) const noexcept;
 };
 [[nodiscard]] Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
-    Assets& assets, const std::vector<NetRoomView::Seat>& seats, NetRoomLook look);
+    Assets& assets, const std::vector<NetRoomView::Seat>& seats);
 
 // The sentence about the last refusal as the room prints it: two lines at most, "..." where it is longer.
 [[nodiscard]] std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8);
@@ -83,7 +80,7 @@ public:
     using Look = std::function<NetRoomView()>;
     // `empire`: whose seat the button belongs to; none for those below.
     using Act = std::function<Transition(NetRoomAction action, std::optional<std::uint16_t> empire)>;
-    NetRoomScreen(std::shared_ptr<const NetRoomArt> art, NetRoomLook skin, Look look, Act act);
+    NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, Act act);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "net-room"; }
     // The people in it come and go in real time.
@@ -127,7 +124,6 @@ private:
     void draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const;
 
     std::shared_ptr<const NetRoomArt> art_;
-    NetRoomLook skin_;
     Look look_;
     Act act_;
     NetRoomView view_;

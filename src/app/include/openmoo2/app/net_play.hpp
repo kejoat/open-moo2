@@ -87,6 +87,11 @@ public:
     // they are not gone, or it is no seat of a guest. Never while the turn's thread works: it reads who sits where.
     bool play_here(sim::PlayerId empire);
 
+    // While the people gather in the room (`on`) nobody sits down at the game, also not whoever comes back; everybody
+    // hears that it has not begun. Between two turns only.
+    void gather(bool on);
+    [[nodiscard]] bool gathers() const noexcept { return gathers_; }
+
     // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
     void listen(std::function<std::unique_ptr<net::Connection>()> next) { next_ = std::move(next); }
     // Reads and answers what is there, and tells everybody where the game stands when that has changed. To be called
@@ -202,6 +207,7 @@ private:
     };
     std::map<sim::PlayerId, Room> rooms_{};
     bool closed_ = false;                        // close()
+    bool gathers_ = false;                       // gather()
     bool running_ = false;                       // a turn with windows
     HostTable::Roster before_turn_{};            // for the room while the turn owns the game
     int turns_ = 0;                              // their number

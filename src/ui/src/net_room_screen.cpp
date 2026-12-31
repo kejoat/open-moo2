@@ -38,40 +38,10 @@ constexpr render::Rect kBoxAt{16, 25, 608, 430};
 constexpr render::Rect kField{26, 54, 556, 318};  // in the box
 
 // Where the parts of the room stand, 640 x 480.
-struct Plan {
-    std::int32_t title = 0, place = 0;
-    std::int32_t seats = 0, seats_end = 0;
-    std::int32_t banner = 0, name = 0, state = 0, right = 0;
-    std::int32_t players = 0, battles = 0, refused = 0;
-    std::int32_t buttons = 0;
-};
-constexpr Plan kConsolePlan{.title = 48,
-                            .place = 72,
-                            .seats = 96,
-                            .seats_end = 342,
-                            .banner = 58,
-                            .name = 92,
-                            .state = 262,
-                            .right = 596,
-                            .players = 346,
-                            .battles = 362,
-                            .refused = 377,
-                            .buttons = 404};
-constexpr Plan kBoxPlan{.title = 53,
-                        .place = 91,
-                        .seats = 111,
-                        .seats_end = 330,
-                        .banner = 62,
-                        .name = 96,
-                        .state = 262,
-                        .right = 584,
-                        .players = 332,
-                        .battles = 346,
-                        .refused = 359,
-                        .buttons = 410};
-constexpr const Plan& plan_of(NetRoomLook skin) noexcept {
-    return skin == NetRoomLook::box ? kBoxPlan : kConsolePlan;
-}
+constexpr std::int32_t kTitleTop = 49, kPlaceTop = 91;
+constexpr std::int32_t kSeatsTop = 111, kSeatsEnd = 330;
+constexpr std::int32_t kBannerLeft = 62, kNameLeft = 96, kStateLeft = 262, kRight = 584;
+constexpr std::int32_t kPlayersTop = 332, kBattlesTop = 346, kRefusedTop = 359, kButtonsTop = 410;
 
 // The capitals of the box's painted title, in our own drawing.
 constexpr LetterStyle kBoxTitle{.height = 15,
@@ -161,9 +131,8 @@ const render::Sprite* NetRoomArt::banner(std::uint8_t race, std::uint8_t colour)
     return nullptr;
 }
 
-Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(Assets& assets,
-                                                                           const std::vector<NetRoomView::Seat>& seats,
-                                                                           NetRoomLook look) {
+Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
+    Assets& assets, const std::vector<NetRoomView::Seat>& seats) {
     const auto fresh = std::ranges::find_if(seats, [](const auto& seat) { return is_new_colour(seat.banner); });
     auto base = load_multiplayer_art(assets, fresh != seats.end() ? fresh->banner : std::uint8_t{0});
     if (!base) {
@@ -180,19 +149,16 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(Asset
         faces[f] = to_pixels(**face);
     }
     art->button = room_buttons(faces[0], faces[1], art->base.palette);
-    if (look == NetRoomLook::box) {
-        const auto box = assets.sprite(kArchive, kBoxEntry, 0);
-        if (!box) {
-            return Unexpected<std::string>{box.error()};
-        }
-        const PixelImage picture = to_pixels(**box);
-        if (!(picture.size == kBoxSize)) {  // the cuts are made for it
-            return Unexpected<std::string>{std::format("{} entry {}: picture is {}x{}, expected {}x{}", kArchive,
-                                                       kBoxEntry, picture.size.w, picture.size.h, kBoxSize.w,
-                                                       kBoxSize.h)};
-        }
-        art->box = room_box(picture);
+    const auto box = assets.sprite(kArchive, kBoxEntry, 0);
+    if (!box) {
+        return Unexpected<std::string>{box.error()};
     }
+    const PixelImage picture = to_pixels(**box);
+    if (!(picture.size == kBoxSize)) {  // the cuts are made for it
+        return Unexpected<std::string>{std::format("{} entry {}: picture is {}x{}, expected {}x{}", kArchive, kBoxEntry,
+                                                   picture.size.w, picture.size.h, kBoxSize.w, kBoxSize.h)};
+    }
+    art->box = room_box(picture);
     for (const NetRoomView::Seat& seat : seats) {
         if (art->banner(seat.race, seat.banner) != nullptr) {
             continue;
@@ -235,34 +201,30 @@ std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::strin
     return out;
 }
 
-NetRoomScreen::NetRoomScreen(std::shared_ptr<const NetRoomArt> art, NetRoomLook skin, Look look, Act act)
+NetRoomScreen::NetRoomScreen(std::shared_ptr<const NetRoomArt> art, Look look, Act act)
     : art_(std::move(art)),
-      skin_(skin),
       look_(std::move(look)),
       act_(std::move(act)),
       view_(look_ ? look_() : NetRoomView{}),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
 std::int32_t NetRoomScreen::pitch() const noexcept {
-    const Plan& plan = plan_of(skin_);
     const auto count = static_cast<std::int32_t>(std::max<std::size_t>(view_.seats.size(), 1));
-    return std::clamp((plan.seats_end - plan.seats) / count, kLeastPitch, kMostPitch);
+    return std::clamp((kSeatsEnd - kSeatsTop) / count, kLeastPitch, kMostPitch);
 }
 
 std::size_t NetRoomScreen::seats_in_sight() const noexcept {
-    const Plan& plan = plan_of(skin_);
-    return std::min(view_.seats.size(), static_cast<std::size_t>((plan.seats_end - plan.seats) / pitch()));
+    return std::min(view_.seats.size(), static_cast<std::size_t>((kSeatsEnd - kSeatsTop) / pitch()));
 }
 
 // The buttons in sight, in the order of the keyboard: those of the seats from left to right, then the three below.
 std::vector<NetRoomScreen::Place> NetRoomScreen::places() const {
-    const Plan& plan = plan_of(skin_);
     std::vector<Place> out;
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
         const NetRoomView::Seat& seat = view_.seats[first_ + n];
-        const std::int32_t top = plan.seats + static_cast<std::int32_t>(n) * pitch();
+        const std::int32_t top = kSeatsTop + static_cast<std::int32_t>(n) * pitch();
         auto left =
-            plan.right + kButtonGap - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
+            kRight + kButtonGap - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
         for (const NetRoomView::Button& button : seat.buttons) {
             out.push_back({.action = button.action,
                            .empire = seat.empire,
@@ -275,7 +237,7 @@ std::vector<NetRoomScreen::Place> NetRoomScreen::places() const {
     for (std::size_t b = 0; b < view_.buttons.size(); ++b) {
         out.push_back({.action = view_.buttons[b].action,
                        .empire = std::nullopt,
-                       .rect = {left, plan.buttons, kWidths[b], kButtonHeight},
+                       .rect = {left, kButtonsTop, kWidths[b], kButtonHeight},
                        .button = &view_.buttons[b]});
         left += kWidths[b] + kBelowGap;
     }
@@ -377,11 +339,10 @@ Transition NetRoomScreen::tick() {
 void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const {
     Surface& surface = painter.surface();
     const render::FontSet& fonts = *art_->base.fonts;
-    const Plan& plan = plan_of(skin_);
     if (const render::Sprite* banner = art_->banner(seat.race, seat.banner)) {
         const std::int32_t y = top + (pitch() - banner->size.h) / 2;
-        surface.draw(*banner, {plan.banner, y});
-        draw_empire_sign(surface, {plan.banner - kSignBox, y + banner->size.h / 2}, seat.banner);
+        surface.draw(*banner, {kBannerLeft, y});
+        draw_empire_sign(surface, {kBannerLeft - kSignBox, y + banner->size.h / 2}, seat.banner);
     }
     const EmpireInk ink(surface.palette(), kSeatEmpires, seat.banner);
     const int base = kSeatColours + 6 * static_cast<int>(ink.row());
@@ -395,13 +356,12 @@ void NetRoomScreen::draw_seat(NativePainter& painter, const NetRoomView::Seat& s
     state.body = ink(base + kBright);
     const std::int32_t high = fonts.faces[first.font].height + 1;
     const std::int32_t y = top + (pitch() - high - fonts.faces[second.font].height) / 2;
-    const std::int32_t end =
-        plan.right - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
+    const std::int32_t end = kRight - static_cast<std::int32_t>(seat.buttons.size()) * (kSeatButtonWidth + kButtonGap);
     constexpr std::int32_t kGap = 8;
-    write(surface, fonts, first, {plan.name, y}, seat.name, plan.state - plan.name - kGap);
-    write(surface, fonts, second, {plan.name, y + high}, seat.race_name, plan.state - plan.name - kGap);
-    write(surface, fonts, state, {plan.state, y}, render::utf8_to_font_text(seat.state), end - plan.state);
-    write(surface, fonts, second, {plan.state, y + high}, render::utf8_to_font_text(seat.more), end - plan.state);
+    write(surface, fonts, first, {kNameLeft, y}, seat.name, kStateLeft - kNameLeft - kGap);
+    write(surface, fonts, second, {kNameLeft, y + high}, seat.race_name, kStateLeft - kNameLeft - kGap);
+    write(surface, fonts, state, {kStateLeft, y}, render::utf8_to_font_text(seat.state), end - kStateLeft);
+    write(surface, fonts, second, {kStateLeft, y + high}, render::utf8_to_font_text(seat.more), end - kStateLeft);
 }
 
 void NetRoomScreen::draw(Surface& surface) {
@@ -412,36 +372,31 @@ void NetRoomScreen::draw(Surface& surface) {
     sides_.paint(surface);
     NativePainter painter(surface, art.base.palette, art.base.fonts.get());
     const render::FontSet& fonts = *art.base.fonts;
-    const Plan& plan = plan_of(skin_);
     const auto middle = [&](std::size_t font, std::int32_t y, const std::string& font_text, std::int32_t room = kWide) {
         write(surface, fonts, {.font = font}, {kMiddle, y}, font_text, room, TextPlace::centre);
     };
-    if (skin_ == NetRoomLook::box) {
-        painter.image(art.box, {kBoxAt.x, kBoxAt.y});
-        constexpr std::int32_t kPlate = 440;
-        const std::string title = upper_utf8(view_.title);
-        if (can_letter(title)) {
-            const LetterWord word = fitted_word(title, kBoxTitle, kPlate);
-            draw_word(painter, word, {.body = {30, 29, 25}, .shadow = formats::Vga6{4, 4, 3}},
-                      {kMiddle - word.size.w / 2, plan.title - 4});
-        } else {
-            middle(4, plan.title - 4, render::utf8_to_font_text(title), kPlate);
-        }
+    painter.image(art.box, {kBoxAt.x, kBoxAt.y});
+    constexpr std::int32_t kPlate = 440;
+    const std::string title = upper_utf8(view_.title);
+    if (can_letter(title)) {
+        const LetterWord word = fitted_word(title, kBoxTitle, kPlate);
+        draw_word(painter, word, {.body = {30, 29, 25}, .shadow = formats::Vga6{4, 4, 3}},
+                  {kMiddle - word.size.w / 2, kTitleTop});
     } else {
-        middle(4, plan.title, render::utf8_to_font_text(view_.title));
+        middle(4, kTitleTop, render::utf8_to_font_text(title), kPlate);
     }
-    middle(3, plan.place, render::utf8_to_font_text(view_.place));
+    middle(3, kPlaceTop, render::utf8_to_font_text(view_.place));
     for (std::size_t n = 0; n < seats_in_sight(); ++n) {
-        draw_seat(painter, view_.seats[first_ + n], plan.seats + static_cast<std::int32_t>(n) * pitch());
+        draw_seat(painter, view_.seats[first_ + n], kSeatsTop + static_cast<std::int32_t>(n) * pitch());
     }
     if (seats_in_sight() < view_.seats.size()) {  // the wheel shows the others
-        write(surface, fonts, {.font = 1}, {plan.right, plan.players + 2},
+        write(surface, fonts, {.font = 1}, {kRight, kPlayersTop + 2},
               std::format("{}-{} / {}", first_ + 1, first_ + seats_in_sight(), view_.seats.size()), kWide,
               TextPlace::right);
     }
-    middle(3, plan.players, render::utf8_to_font_text(view_.players));
-    middle(2, plan.battles, render::utf8_to_font_text(view_.battles));
-    std::int32_t y = plan.refused;
+    middle(3, kPlayersTop, render::utf8_to_font_text(view_.players));
+    middle(2, kBattlesTop, render::utf8_to_font_text(view_.battles));
+    std::int32_t y = kRefusedTop;
     for (const std::string& line : net_room_lines(fonts, view_.refused)) {
         constexpr std::int32_t kLinePitch = 12;
         middle(2, y, line);
