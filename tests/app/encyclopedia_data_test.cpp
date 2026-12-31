@@ -75,8 +75,9 @@ void write_picture(const ui::Surface& surface, const std::string& name) {
 // one blank where the data has more (a Spanish text, #2731).
 bool cut_well(const std::vector<std::string>& lines, std::string value) {
     std::erase(value, '\b');
-    const auto more = std::ranges::unique(value, [](char a, char b) { return a == ' ' && b == ' '; });
-    value.erase(more.begin(), more.end());
+    for (std::size_t at = value.find("  "); at != std::string::npos; at = value.find("  ", at)) {
+        value.erase(at, 1);
+    }
     std::string_view left = value;
     for (const std::string& line : lines) {
         std::string_view text = line;
