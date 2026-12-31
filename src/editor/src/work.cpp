@@ -703,28 +703,29 @@ Words Work::another_galaxy(std::string step, std::uint32_t seed) {
     to.seed = seed;
     Words fault = change(std::move(step), std::move(to));
     if (fault.empty() && left != seed) {
-        seeds_.emplace_back(plan_.map, left);
+        seeds_.push_back({.map = plan_.map, .left = left, .now = seed});
     }
     return fault;
+}
+
+const Work::LeftGalaxy* Work::left_galaxy() const noexcept {
+    const auto last = std::ranges::find_if(
+        seeds_.rbegin(), seeds_.rend(), [&](const LeftGalaxy& g) { return g.map == plan_.map && g.now == plan_.seed; });
+    return last != seeds_.rend() ? &*last : nullptr;
 }
 
 bool Work::has_galaxy_before() const noexcept {
-    return std::ranges::find(seeds_, plan_.map, &std::pair<std::string, std::uint32_t>::first) != seeds_.end();
+    return has_map_ && left_galaxy() != nullptr;
 }
 
 Words Work::galaxy_before(std::string step) {
-    const auto last =
-        std::ranges::find(seeds_.rbegin(), seeds_.rend(), plan_.map, &std::pair<std::string, std::uint32_t>::first);
-    if (last == seeds_.rend()) {
+    const LeftGalaxy* last = left_galaxy();
+    if (last == nullptr) {
         return {};
     }
     Plan to = plan_;
-    to.seed = last->second;
-    Words fault = change(std::move(step), std::move(to));
-    if (fault.empty()) {
-        seeds_.erase(std::next(last).base());
-    }
-    return fault;
+    to.seed = last->left;
+    return change(std::move(step), std::move(to));
 }
 
 // ---- the chart ----

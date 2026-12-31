@@ -281,8 +281,15 @@ private:
     std::set<std::string, std::less<>> no_galaxy_{};  // marks of plans whose galaxy cannot be made
     std::vector<std::uint8_t> table_{};               // the file of the table as this program wrote it
     std::string asked_table_{};                       // the file that was read last and asks to be read once more
-    std::vector<std::pair<std::string, std::uint32_t>> seeds_{};  // map and seed of the galaxies that were left
-    std::vector<std::pair<std::string, GalaxyFacts>> made_{};     // the last ones, for undo, redo and the chart
+    // The galaxies that were left, each with the one that came for it. A map has only those that lead to its present
+    // one: a new map with the name of one that is gone has none, and Undo brings back the map with its own.
+    struct LeftGalaxy {
+        std::string map{};
+        std::uint32_t left = 0, now = 0;
+    };
+    [[nodiscard]] const LeftGalaxy* left_galaxy() const noexcept;
+    std::vector<LeftGalaxy> seeds_{};
+    std::vector<std::pair<std::string, GalaxyFacts>> made_{};  // the last ones, for undo, redo and the chart
     Lamp lamp_ = Lamp::untouched;
     Words why_{};
     bool rescued_ = false;                            // this state lies among the copies

@@ -710,6 +710,18 @@ Expected<Document, Words> new_document(const Plan& plan, std::string_view id) {
     return std::move(*fresh);
 }
 
+Plan galaxy_plan(Plan plan) {
+    plan.title = plan.begin = plan.end = "-";
+    plan.fingerprint.clear();
+    plan.places.clear();
+    plan.tasks = {{.id = "goal", .card = Card::survive, .count = 1}};
+    int number = 0;
+    for (Rival& r : plan.rivals) {
+        r = {.id = std::format("rival_{}", ++number), .race = r.race};
+    }
+    return plan;
+}
+
 Expected<Plan, Words> read_plan(const Document& document, std::string_view station) {
     const Parts p = parts_of(document, station);
     const auto refuse = [] { return Unexpected<Words>{more_than_the_guide()}; };

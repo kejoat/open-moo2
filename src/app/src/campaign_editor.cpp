@@ -74,16 +74,9 @@ editor::GalaxyFacts facts_of(const save::SaveFile& game, const sim::GameState& s
 }
 
 // Makes the galaxy of a plan the way a campaign starts its map, so the author sees the very one the player will find.
-Expected<editor::GalaxyFacts, editor::Words> look_at_galaxy(const Options& options, Session& session, editor::Plan plan,
-                                                            const std::string& rules) {
-    // Only what decides about the galaxy, with a goal that makes the campaign whole.
-    plan.title = plan.begin = plan.end = "-";
-    plan.fingerprint.clear();
-    plan.tasks = {{.id = "goal", .card = editor::Card::survive, .count = 1}};
-    for (editor::Rival& r : plan.rivals) {
-        r.strength = editor::Strength::equal;
-    }
-    auto document = editor::new_document(plan);
+Expected<editor::GalaxyFacts, editor::Words> look_at_galaxy(const Options& options, Session& session,
+                                                            const editor::Plan& plan, const std::string& rules) {
+    auto document = editor::new_document(editor::galaxy_plan(plan));
     if (!document) {
         return Unexpected<editor::Words>{document.error()};
     }
