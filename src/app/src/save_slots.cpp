@@ -476,7 +476,7 @@ SaveSlot read_save_slot(const fs::path& file, int number, std::optional<DataLang
     }
     const save::SaveFile& s = loaded->save;
     slot.remake = loaded->format == save::SaveFormat::remake;
-    slot.mods = loaded->sidecar && !loaded->sidecar->rule_changes.empty();
+    slot.mods = loaded->sidecar && (!loaded->sidecar->rule_changes.empty() || !loaded->sidecar->mod_scripts.empty());
     slot.campaign = loaded->sidecar && !loaded->sidecar->campaign_run.empty();
     slot.name = shown_name(s.header.description, loaded->sidecar, names);
     if (const auto seats = save::living_seats(s); (seats.empty() ? 0 : seats.front().empire) < s.players.size()) {

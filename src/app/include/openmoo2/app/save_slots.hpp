@@ -70,7 +70,7 @@ struct SaveSlot {
     std::optional<SaveTime> time{};
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)
-    bool mods = false;           // it goes by numbers of mods (#158)
+    bool mods = false;           // it goes by numbers (#158) or scripts (#2801) of mods
     bool campaign = false;       // a map of a campaign
     std::string problem{};       // `damaged`: the technical reason, for the log only (#1057)
     SaveTrouble trouble = SaveTrouble::damaged;
