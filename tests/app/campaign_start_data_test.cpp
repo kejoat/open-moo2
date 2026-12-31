@@ -1286,7 +1286,7 @@ TEST_CASE(
         Program p{dir};
         p.session.language = german ? Language::german : Language::english;
         const std::string error =
-            p.start_with("one-map", two_first_maps(R"(, "open": "ask")", R"("from": 2, "to": 13)"));
+            p.start_with("one-map", two_first_maps(R"(, "open": ["opt.galaxy.half_stars"])", R"("from": 2, "to": 13)"));
         INFO(error);
         REQUIRE(error.empty());
         const auto settings = [&] { return p.screen<ui::NewGameOptionsScreen>().state().settings; };
@@ -1299,7 +1299,8 @@ TEST_CASE(
             REQUIRE(p.top() == "rules");
         };
         take(8);
-        switch_rule(p, "opt.galaxy.half_stars");
+        switch_rule(p, "opt.galaxy.half_stars");  // fewer stars are open only where a campaign names them
+        REQUIRE(std::ranges::count(p.screen<ui::RulesScreen>().state().enabled, "opt.galaxy.half_stars") == 1);
         p.press(ui::Key::enter);
         REQUIRE(p.top() == "help-box");
         const std::string told = p.screen<ui::HelpBoxScreen>().text();
