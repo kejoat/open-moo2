@@ -106,8 +106,12 @@ campaign::RunFile in_open_letters(const Session& session, campaign::RunFile file
         }
         letters = open;
     };
+    const auto source = file.letters;
     turn(file.letters, {&file.ruler, &file.race_name});
     for (campaign::Entrance& e : file.entrances) {
+        if (source && *source != *open) {
+            turn_fleet_names(e.run.bag, *source, *open);
+        }
         std::vector<std::string*> names;
         for (campaign::NamesBehind::Empire& m : e.behind.empires) {
             names.push_back(&m.ruler);

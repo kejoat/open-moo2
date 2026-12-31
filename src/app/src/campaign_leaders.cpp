@@ -9,6 +9,8 @@
 
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/campaign/research.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -48,6 +50,21 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
     // Give the preview the same experience, employer and skills as an arrival.
     for (const auto& entry : choice_.rows) {
         const auto& l = entry.leader;
+        std::string ship;
+        if (entry.ship >= 0) {
+            const auto& s = choice_.ships.at(static_cast<std::size_t>(entry.ship));
+            const auto kind = s.kind == 1 ? say("Colony ship", "Kolonieschiff")
+                            : s.kind == 2 ? say("Transport", "Transporter")
+                            : s.kind == 4 ? say("Outpost ship", "Außenpostenschiff")
+                                          : std::format("{} {}", say("Hull", "Größe"), s.design.hull);
+            ship = std::format("{}{} {} - {} - {} {} XP", render::utf8_to_font_text("#"), entry.ship + 1,
+                               s.design.name, kind, say("Crew", "Besatzung"), s.experience);
+            if (l.number < 0) {
+                cards_.push_back({std::move(ship), {}});
+                continue;
+            }
+            ship += "\n";
+        }
         const sim::CampaignOrder order{.kind = sim::CampaignOrderKind::bring_leader,
                                        .who = who,
                                        .number = l.number,
@@ -67,7 +84,7 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
         }
         const auto kind = entry.kind == 0 ? say("Ship officer", "Schiffsoffizier")
                                           : say("Colony leader", "Kolonieführer");
-        cards_.push_back({std::format("{}  -  {}  -  {} {}", row.name, kind, say("Level", "Stufe"), row.level + 1),
+        cards_.push_back({ship + std::format("{}  -  {}  -  {} {}", row.name, kind, say("Level", "Stufe"), row.level + 1),
                           std::move(skills)});
     }
     refresh();
@@ -130,25 +147,35 @@ void LeaderBox::draw(ui::Surface& surface) {
     style.font = ui::kNoticeFont;
     style.outline_style = 0;
     style.colours = ui::notice_text_ramp(*art_, surface, ui::kNoticeTextBaseMap);
-    ui::draw_box_title(surface, *fonts_, style.colours, box_.at, say("Who comes along?", "Wer kommt mit?"));
+    const bool fleet = !choice_.ships.empty();
+    ui::draw_box_title(surface, *fonts_, style.colours, box_.at,
+                       fleet ? say("What comes along?", "Was kommt mit?") : say("Who comes along?", "Wer kommt mit?"));
     const auto print = [&](int x, int y, std::string_view text) {
         render::draw_text(surface.pixels(), *fonts_, style, {x, y}, text, nullptr);
     };
     const auto used = choice_.counts();
-    print(left(), top(), std::format("{}  {}/{}", say("Marked", "Markiert"), used[0] + used[1], choice_.limit));
+    if (fleet) {
+        print(left(), top(), std::format("{} {}/{}", say("Ships", "Schiffe"), choice_.ship_count(), choice_.ship_limit));
+        print(left(), top() + pitch_, std::format("{} {}/{}", say("Leaders", "Anführer"), used[0] + used[1],
+                                                 std::min(choice_.limit, choice_.places[0] + choice_.places[1])));
+        print(left(), top() + 2 * pitch_, std::format("{} {}/{}   {} {}/{}", say("Officers", "Offiziere"),
+              used[0], choice_.places[0], say("Colony", "Kolonie"), used[1], choice_.places[1]));
+    } else {
+        print(left(), top(), std::format("{}  {}/{}", say("Marked", "Markiert"), used[0] + used[1], choice_.limit));
+        print(left(), top() + pitch_, std::format("{}  {}/{}", say("Ship officers", "Schiffsoffiziere"),
+                                                  used[0], choice_.places[0]));
+        print(left(), top() + 2 * pitch_, std::format("{}  {}/{}", say("Colony leaders", "Kolonieführer"),
+                                                      used[1], choice_.places[1]));
+    }
     if (pages_.size() > 1) {
         const auto page = std::format("{} {}/{}", say("Page", "Seite"), page_ + 1, pages_.size());
         print(left() + ui::kNoticeTextWidth - render::text_width(*fonts_, style, page), top(), page);
     }
-    print(left(), top() + pitch_, std::format("{}  {}/{}", say("Ship officers", "Schiffsoffiziere"),
-                                              used[0], choice_.places[0]));
-    print(left(), top() + 2 * pitch_, std::format("{}  {}/{}", say("Colony leaders", "Kolonieführer"),
-                                                  used[1], choice_.places[1]));
     print(left(), top() + 3 * pitch_, say("The others wait in the bag.", "Die übrigen warten in der Tasche."));
     std::string hint = say("Click or Space to mark.", "Klick oder Leertaste zum Wählen.");
     if (blocked_) {
         const auto& row = choice_.rows[focus_];
-        hint = row.available && choice_.places[row.kind] > 0
+        hint = row.available && (row.leader.number < 0 || choice_.places[row.kind] > 0)
                    ? say("No place. Unmark one first.", "Kein Platz. Erst abwählen.")
                    : say("Unavailable on this map.", "Auf dieser Karte nicht verfügbar.");
     }
@@ -195,12 +222,18 @@ render::Rect LeaderBox::button(int i) const {
 
 void LeaderBox::refresh() {
     for (const auto& entry : choice_.rows) {
-        state_.leaders.w8(entry.leader.number, kStatus, entry.marked ? 0 : 4);
+        if (entry.leader.number >= 0) {
+            state_.leaders.w8(entry.leader.number, kStatus, entry.marked ? 0 : 4);
+        }
     }
     const sim::Economy economy(state_, rules_->economy);
     std::vector<ui::ChoiceOption> options;
     for (std::size_t i = 0; i < cards_.size(); ++i) {
         const auto& entry = choice_.rows[i];
+        if (entry.leader.number < 0) {
+            options.push_back({.text = cards_[i].title});
+            continue;
+        }
         const int upkeep = economy.officer_upkeep(who_, entry.leader.number);
         std::string text = std::format("{}\n{} {} {}", cards_[i].title, say("Upkeep", "Unterhalt"), upkeep, unit_);
         if (!cards_[i].skills.empty()) {
@@ -240,7 +273,7 @@ void LeaderBox::toggle() {
 
 Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, ui::BoxPlace place,
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
     std::function<ui::Transition(std::vector<int>)> accept,
     std::function<ui::Transition()> leave) {
     auto state = save::to_turn_state(game, "new game");
@@ -248,6 +281,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
         return Unexpected<std::string>{state.error().message};
     }
     sim::reserve_map_leaders(*state, map.reserved_leaders);
+    if (map.bring.ships) {
+        auto progress = sim::start_mission(mission, {});
+        sim::MissionStep step;
+        campaign::limit_research(*state, *new_game_rules(session), mission, progress, limits, level, step);
+    }
     auto choice = campaign::leader_choice(*state, *new_game_rules(session), mission, bag, map.bring, level);
     if (!choice) {
         return std::unique_ptr<ui::Screen>{};

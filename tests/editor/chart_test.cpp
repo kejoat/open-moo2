@@ -610,6 +610,23 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
     const campaign::Bring& bring = (*package)->campaign.station(second)->map.bring;
     CHECK((bring.money && bring.technologies && bring.leaders));
     CHECK(campaign::fills_bag((*package)->campaign));
+    const auto toggle = [&](bool designs) {
+        return work->change_chart("fleet", [&](const ChartEdit& edit) { return edit.toggle_fleet(second, designs); });
+    };
+    REQUIRE(toggle(false).fault.en.empty());
+    REQUIRE(toggle(true).fault.en.empty());
+    REQUIRE(set(false).fault.en.empty());
+    CHECK_FALSE(work->chart().find(second)->brings_part);
+    const auto fleet = campaign::open_package(work->document().files());
+    REQUIRE(fleet.has_value());
+    const auto& only = (*fleet)->campaign.station(second)->map.bring;
+    CHECK(only.ships);
+    CHECK(only.designs);
+    CHECK_FALSE(only.leaders);
+    REQUIRE(toggle(true).fault.en.empty());
+    REQUIRE(toggle(false).fault.en.empty());
+    CHECK(work->document().file_text("campaign.json") == before);
+    REQUIRE(set(true).fault.en.empty());
     CHECK(set(false).fault.en.empty());
     CHECK(work->document().file_text("campaign.json") == before);
 

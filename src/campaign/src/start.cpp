@@ -668,6 +668,16 @@ std::string check_run(const Package& package, const Run& run, const StationsOfSt
     if (!run.bag.empty() && !fills_bag(package.campaign)) {
         return "the run has a bag, but the campaign takes nothing along";
     }
+    if (!run.bag.ships.empty() && std::ranges::none_of(package.campaign.stations, [](const Station& s) {
+            return s.map.bring.ships.has_value();
+        })) {
+        return "the campaign takes no ships along";
+    }
+    if (!run.bag.designs.empty() && std::ranges::none_of(package.campaign.stations, [](const Station& s) {
+            return s.map.bring.designs;
+        })) {
+        return "the campaign takes no designs along";
+    }
     for (const Decision& d : run.decisions) {
         const Station* const fork = package.campaign.station(d.station);
         if (fork == nullptr || fork->kind != StationKind::fork ||

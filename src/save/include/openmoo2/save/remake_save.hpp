@@ -38,6 +38,7 @@ inline constexpr std::uint64_t kRemakeMaxFileSize = 256ULL * 1024 * 1024;
 inline constexpr std::uint32_t kRemakeMaxRecordSize = 64U * 1024;
 inline constexpr std::uint32_t kRemakeMaxSlots = 1'000'000;
 inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
+inline constexpr std::uint32_t kRemakeMaxFleetSection = 16U * 1024 * 1024;  // CAMP and MISN, as for a run
 // META key of a line that a newer sidecar had when its game was taken over: "<format version> <key> <value>" (#1220).
 inline constexpr std::string_view kSidecarLineKey = "sidecar-line";
 // The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind. The notes
@@ -167,7 +168,7 @@ struct RemakeSave {
     std::vector<std::string> campaign_map{};
     std::vector<std::string> campaign_briefing{};  // `brif`: what its briefing was told with (#2365)
     std::vector<std::string> campaign_more{};      // `camx`: who was hired, the messages of its start (#2702)
-    std::vector<std::string> campaign_pick{};      // `pick`: leaders marked for this map (#2524)
+    std::vector<std::string> campaign_pick{};      // `pick`: leaders and ships marked for this map
     Bytes campaign_files{};
     // `ROOM`: the slots of the colony and ship tables, only when they are not the original's (#1382). The tables say it
     // as well; the section is there because a program that does not know such games has to refuse them.

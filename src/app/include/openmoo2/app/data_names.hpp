@@ -16,6 +16,7 @@
 #include "openmoo2/save/sidecar.hpp"
 
 namespace openmoo2::campaign {
+struct Bag;
 struct Run;
 }
 
@@ -45,6 +46,7 @@ struct Session;
                                                         const campaign::Run* run = nullptr);
 // Every name of the game from the signs of `from` into those of `to`; no letter is lost (render::turned_name).
 void turn_names(save::SaveFile& game, DataLanguage from, DataLanguage to);
+void turn_fleet_names(campaign::Bag& bag, DataLanguage from, DataLanguage to);
 // The marks of the exploring ships hold a number made of the ship's name. `game`: before its names are turned over.
 void turn_scouts(std::span<Scout> scouts, const save::SaveFile& game, DataLanguage from, DataLanguage to);
 // A box that waits (WaitingWindows::reports), also the line of numbers and names of a lost planet.

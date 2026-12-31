@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string_view>
 
+#include "openmoo2/campaign/bag.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "synthetic_save.hpp"
@@ -96,6 +97,41 @@ TEST_CASE("remake save: the choice of leaders has its own optional section (#252
     CHECK(remake_settings_sidecar(*back).campaign_pick == save.campaign_pick);
     save.campaign_pick = {"leader 12\n"};
     CHECK_FALSE(serialize_remake_save(save, "c.omsave"));
+}
+
+TEST_CASE("remake save: a large fleet fits into a campaign run and map", "[save][campaign]") {
+    auto save = game(true);
+    const std::string line(1024, 's');
+    save.campaign_run.assign(1025, line);
+    save.campaign_map = save.campaign_run;
+    const auto bytes = serialize_remake_save(save, "fleet.omsave");
+    REQUIRE(bytes);
+    const auto read = parse_remake_save(*bytes, "fleet.omsave");
+    REQUIRE(read);
+    CHECK(read->campaign_map == save.campaign_map);
+    CHECK(read->campaign_run == save.campaign_run);
+}
+
+TEST_CASE("remake save: a long campaign keeps repeated designs under the section limit", "[save][campaign]") {
+    auto save = game(true);
+    sim::FleetShip ship{.design = {.name = "Veteran"}, .drive = 3, .captured = true};
+    ship.design.weapons.fill({.weapon = 14, .count = 11, .arc = 16, .mods = 15360, .ammo = 10});
+    campaign::Bag bag;
+    bag.ships.assign(120000, ship);
+    bag.ships.back().design.name = "Last";
+    bag.ships.back().experience = 300;
+    save.campaign_run = campaign::bag_lines(campaign::kBagWord, bag);
+    const auto bytes = serialize_remake_save(save, "fleet.omsave");
+    REQUIRE(bytes);
+    const auto read = parse_remake_save(*bytes, "fleet.omsave");
+    REQUIRE(read);
+    campaign::Bag again;
+    for (const auto& line : read->campaign_run) {
+        if (!campaign::read_bag_line(line, again)) {
+            FAIL("bad fleet line: " << line);
+        }
+    }
+    CHECK(again.ships == bag.ships);
 }
 
 TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {

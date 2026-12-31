@@ -240,6 +240,7 @@ to the page of the guide it was opened from as long as there is one map, else to
 | What is missing, by station, with its repair | `editor/chart_check` |
 | Whether the player may stay on a won map (#2444): a lamp for the campaign and one for each map; a map has a word of its own only where it differs from the campaign | `ChartEdit::set_play_on` |
 | Whether money, technologies and leaders come along into a map (#2488): a lamp for each map that another one can come before; limits written by hand stay until it is switched off. The help explains how `bring.leaders.choose` lets the player choose up to a set number (#2524) | `ChartEdit::set_bring` |
+| Separate Ships and Designs lamps set `bring.ships` and `bring.designs` (#2525). Limits, group and reserve are set in the file. The goals editor offers the arrival group. | `ChartEdit::toggle_fleet`, `groups_of` |
 | The map's Reserve lamp steps through leaders 0 to 66 and changes `reserved_leaders` (#2543). Events can give, reserve or release one leader. Lists stay as written. | `ChartEdit::toggle_leader`, `rule_forms` |
 | A map with `research`, `knows` or `lacks` is one made by hand (#2502). Technology effects `allow` and `forbid` stay word for word. | - |
 | Several maps in one work: the pages of the guide show the one that is chosen (`Work::show_map`) | `editor/plan`, `editor/work` |

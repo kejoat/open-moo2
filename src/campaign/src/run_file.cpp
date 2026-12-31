@@ -22,6 +22,8 @@ constexpr Tag kMeta{'M', 'E', 'T', 'A'}, kCamp{'C', 'A', 'M', 'P'}, kFiles{'C', 
     kSums{'S', 'U', 'M', 'S'};
 constexpr std::size_t kHead = kRunMagic.size() + 4, kSectionHead = 8;
 constexpr std::size_t kMostEntrances = 1000;  // a campaign has 200 stations at most; the rest is for other ways
+// Bound the extra memory a short file can request. Further ships are written in full.
+constexpr std::size_t kMostCopied = 4'000'000;
 constexpr std::size_t kMostName = 100;        // characters of one name
 constexpr int kHighestBanner = 255;
 
@@ -101,9 +103,33 @@ RunFileError bad_line(std::string_view section, std::string_view line) {
 
 std::string stations_text(const std::vector<Entrance>& entrances) {
     std::string out;
+    const Bag* previous = nullptr;
+    std::size_t copied = 0;
     for (const Entrance& e : entrances) {
         out += "entrance\n";
-        for (const std::string& line : run_lines(e.run)) {
+        const auto& ships = e.run.bag.ships;
+        // Survivors still waiting keep their order, even when some in between came along.
+        std::size_t same = 0, prior = 0;
+        while (previous && same < ships.size() && prior < previous->ships.size() && copied < kMostCopied) {
+            if (ships[same] != previous->ships[prior]) {
+                ++prior;
+                continue;
+            }
+            const auto start = prior;
+            do {
+                ++same;
+                ++prior;
+                ++copied;
+            } while (same < ships.size() && prior < previous->ships.size() && copied < kMostCopied &&
+                     ships[same] == previous->ships[prior]);
+            out += std::format("keep {} {}\n", start, prior - start);
+        }
+        Run delta = e.run;
+        if (same) {
+            delta.bag.ships.erase(delta.bag.ships.begin(), delta.bag.ships.begin() + static_cast<std::ptrdiff_t>(same));
+        }
+        previous = &e.run.bag;
+        for (const std::string& line : run_lines(delta)) {
             out += "run " + line + "\n";
         }
         for (const NamesBehind::Empire& m : e.behind.empires) {
@@ -139,6 +165,9 @@ bool read_name(const std::vector<std::string_view>& w, NamesBehind& out) {
 
 Wrong read_stations(std::string_view text, std::vector<Entrance>& out) {
     std::vector<std::string> run;  // the lines of the last station
+    std::vector<sim::FleetShip> kept;
+    std::size_t copied = 0;
+    int last = 0;
     const auto close = [&]() -> Wrong {
         if (out.empty()) {
             return std::nullopt;
@@ -147,6 +176,23 @@ Wrong read_stations(std::string_view text, std::vector<Entrance>& out) {
         run.clear();
         if (!parsed) {
             return RunFileError{.text = std::format("CAMP: station {}: {}", out.size(), parsed.error())};
+        }
+        auto& bag = parsed->bag;
+        if (bag.ships.size() + kept.size() > kMaxStations * kShipLimit) {
+            return RunFileError{.text = "CAMP: fleet history too large"};
+        }
+        if (!kept.empty()) {
+            for (const auto& ship : kept) {
+                const int id = ship.officer;
+                if (id >= 0 && (std::ranges::find(bag.leaders, id, &BagLeader::number) == bag.leaders.end() ||
+                                std::ranges::find(bag.ships, id, &sim::FleetShip::officer) != bag.ships.end())) {
+                    return RunFileError{.text = "CAMP: invalid officer on waiting ship"};
+                }
+            }
+            kept.insert(kept.end(), bag.ships.begin(), bag.ships.end());
+            bag.ships.swap(kept);
+            kept.clear();
+            last = 0;
         }
         out.back().run = std::move(*parsed);
         return std::nullopt;
@@ -161,6 +207,21 @@ Wrong read_stations(std::string_view text, std::vector<Entrance>& out) {
                 return RunFileError{.text = "CAMP: too many stations"};
             }
             out.emplace_back();
+        } else if (line.starts_with("keep ")) {
+            if (out.size() < 2 || line.size() > 32) {
+                return bad_line("CAMP", line);
+            }
+            const auto& prior = out[out.size() - 2].run.bag.ships;
+            const auto fields = parts(line.substr(5), ' ');
+            int start = 0, count = 0;
+            if (fields.size() != 2 || !to_int(fields[0], static_cast<int>(prior.size()), start) || start < last ||
+                !to_int(fields[1], static_cast<int>(prior.size()) - start, count) || !count ||
+                copied + static_cast<std::size_t>(count) > kMostCopied) {
+                return bad_line("CAMP", line);
+            }
+            last = start + count;
+            copied += static_cast<std::size_t>(count);
+            kept.insert(kept.end(), prior.begin() + start, prior.begin() + last);
         } else if (!out.empty() && line.starts_with(kRun)) {
             run.emplace_back(line.substr(kRun.size()));
         } else if (out.empty() || !read_name(parts(line, ' '), out.back().behind)) {

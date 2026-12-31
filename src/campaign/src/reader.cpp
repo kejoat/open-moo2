@@ -1918,10 +1918,10 @@ private:
         }
     }
 
-    // What comes along into the map (#2488); ships and what belongs to them wait for a later version.
+    // What comes along into the map.
     void bring(const JsonValue& v, Bring& out) {
         out.line = v.line;
-        later_members(v, kBring, {"ships", "designs", "race_picks", "relations"});
+        later_members(v, kBring, {"race_picks", "relations"});
         only(v, kBring, {"money", "technologies", "leaders", "ships", "designs", "race_picks", "relations"});
         if (const JsonValue* m = v.find("money"); m != nullptr && object(*m, kBringMoney)) {
             only(*m, kBringMoney, {"percent", "max", "at_least"});
@@ -1946,6 +1946,31 @@ private:
                 technologies.max_cost = number(*cost, "max_cost", 0, kMaxNumber);
             }
             technologies.progress = word_in<bool>(*m, "progress", {{"kept", true}, {"reset", false}}, true);
+        }
+        out.designs = truth_in(v, "designs", false);
+        constexpr What kShips{"\"ships\" in \"bring\"", "\"ships\" in \"bring\""};
+        if (const JsonValue* m = v.find("ships"); m != nullptr && object(*m, kShips)) {
+            only(*m, kShips, {"choose", "max_hull", "at_least", "reserve", "group"});
+            auto& ships = out.ships.emplace();
+            ships.choose = number_in(*m, "choose", 0, kShipLimit, ships.choose);
+            ships.at_least = number_in(*m, "at_least", 0, kShipLimit, ships.at_least);
+            ships.max_hull = whole_in(*m, "max_hull", kMaxHull, kMaxHull);
+            if (m->find("group")) {
+                ships.group = id_in(*m, "group", kShips);
+            }
+            if (m->find("reserve")) {
+                ships.reserve = id_in(*m, "reserve", kShips);
+            }
+            for (std::size_t i = 0; i < kLevels; ++i) {
+                if (ships.at_least.values[i] > ships.choose.values[i]) {
+                    both(m->line, "ships: at_least exceeds choose", "Schiffe: at_least ist größer als choose");
+                    break;
+                }
+                if (ships.at_least.values[i] > 0 && ships.reserve.empty()) {
+                    both(m->line, "ships: at_least needs a reserve design", "Schiffe: at_least braucht einen Entwurf unter reserve");
+                    break;
+                }
+            }
         }
         if (const JsonValue* m = v.find("leaders"); m != nullptr && object(*m, kBringLeaders)) {
             only(*m, kBringLeaders, {"choose"});

@@ -409,7 +409,7 @@ An empty `{}` behind a name means: all of it. A name that is not there: nothing 
 - **A second try** at a map begins with the same bag.
 - **Choosing leaders.** In the editor, turn on *He keeps what he has*. To set a limit, edit `bring` in the receiving map as above. You can also give `choose` a number for each difficulty, like `max`. Zero leaves everyone behind.
   When the limit forces a choice, the page before the briefing lists kind, level, skills and upkeep. The most experienced start marked, up to four ship officers and four colony leaders. The player can unmark any of them, even all. The rest wait in the bag. A retry asks again with the same bag. A first-turn save keeps the choice.
-- **Leaders** keep their experience. Officers come without ships. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
+- **Leaders** keep their experience. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
 - **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. What the settings of the new map leave out of the game waits in the bag for a later one: the way to the invaders on a map without them, what only battles by hand need on a map without those.
 - **Research goes on where it stood:** a field that was finished on the map before is finished on this one, too, as far as `max_cost` allows, and so are the endless levels behind the last field of a branch, each with its own price. Points for a field that is not finished do not come along.
   With either price for *Every technology of a field*, a field stays open for technologies that become available on the new map, including those still hidden until a random draw.
@@ -418,7 +418,27 @@ An empty `{}` behind a name means: all of it. A name that is not there: nothing 
 - **The page before the briefing** lists what the player receives, including a first-map minimum and new technologies from leaders. Loading a first-turn save repeats the opening messages without running the starting effects again.
 - **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.
 
-The check warns when no map comes before the one with `bring`. `ships`, `designs`, `race_picks` and `relations` belong to the format, but this version of the game cannot play them yet and says so.
+The check warns when there is no earlier map to supply the bag. A reserve can also start the first map. This version still leaves out `race_picks` and `relations`.
+
+### Bringing ships and designs
+
+On the destination map, the **Ships** and **Designs** lamps in the chart work independently. Set limits in the file. Here the map defines an escort, takes up to three ships and gives the group at least two.
+
+```json
+"designs": [{ "id": "escort", "hull": 1 }],
+"bring": {
+  "ships": { "choose": 3, "max_hull": 2, "at_least": 2, "reserve": "escort", "group": "veterans" },
+  "leaders": {},
+  "designs": true
+}
+```
+
+- `"ships": {}` takes all that fit. Hull classes run from 0 to 5. Both counts run from 0 to 2000 and can vary by difficulty. A positive `at_least` needs a `reserve` design on this map within the hull limit. The minimum cannot exceed `choose`. The check warns if Hard allows ships without a minimum.
+- Arrivals and replacements start at the human empire's home star. Goals and events can use `veterans` immediately. Orders and unfinished construction stay behind. Ships in flight or refit, transports, colony ships and outpost ships can come. Damage is repaired. Names, equipment and crew experience stay.
+- An unfinished refit brings the ship as it was before the order. Captured ships stay captured. If a branch has no more maps taking ships, officers can come on their own. The report counts each outcome. **D** or right-click shows individual ships. **Escape** continues to the briefing.
+- Plans wait on maps with tactical combat off. Automatic hull slots stay local. On tactical maps, `knows` and `lacks` apply before the plans are checked.
+- Allow leaders for ships with officers. One mark selects both and uses a place of each kind. If either cannot come, both wait, including when the story reserves the officer. Ship numbers distinguish identical ships. A retry starts with the same bag.
+- Unknown equipment on a ship gives no research. A locked or unsupported part keeps the ship behind. `"designs": true` brings buildable plans into the player's five design slots. BUILD uses the new empire's drive, armour and fuel. If plans compete for a slot, the oldest buildable one goes first. Other plans wait. Use a group to keep these ships when `remove_ships` clears the starting fleet. The report lists arrivals, reasons for waiting, missing reserves and the cost per turn of exceeding command points.
 
 ### Save a leader for the story
 

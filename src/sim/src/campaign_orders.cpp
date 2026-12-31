@@ -13,6 +13,7 @@
 #include "mission_orders.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battle_film.hpp"
+#include "openmoo2/sim/campaign_fleet.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -115,6 +116,36 @@ class Orders {
 public:
     Orders(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state)
         : g_(game), r_(rules), m_(mission), s_(state) {}
+
+    int land(const FleetShip* ship) {
+        const int who = m_.human;
+        if (!plays(g_, who)) {
+            return -1;
+        }
+        const int home = g_.players.u16(who, 0x29);
+        if (home >= g_.planets.count()) {
+            return -1;
+        }
+        CampaignOrder o;
+        o.kind = CampaignOrderKind::create_ships;
+        o.who = who;
+        o.star = g_.planets.u8(home, kPlanetStar);
+        o.index = m_.arrival_group;
+        o.number = m_.reserve_design;
+        o.amount = 1;
+        int slot = -1;
+        if (ship) {
+            if (ship_pass(g_, r_, who, *ship) != ShipPass::ready) {
+                return -1;
+            }
+            const int id = ship->officer;
+            if (id >= 0 && (g_.leaders.i8(id, kLeaderEmployer) != who || g_.leaders.u8(id, kLeaderStatus) != 0 ||
+                            g_.leaders.u8(id, kLeaderKind) != 0 || leader_reserved(g_.players, id))) {
+                return -1;
+            }
+        }
+        return create_ships(o, ship, &slot).empty() ? slot : -1;
+    }
 
     std::string apply(const CampaignOrder& o) {
         switch (o.kind) {
@@ -241,11 +272,11 @@ private:
         return out;
     }
 
-    std::string create_ships(const CampaignOrder& o) {
+    std::string create_ships(const CampaignOrder& o, const FleetShip* ship = nullptr, int* arrival = nullptr) {
         if (std::string why = empire_and_star(o); !why.empty()) {
             return why;
         }
-        if (o.number < 0 || static_cast<std::size_t>(o.number) >= m_.designs.size()) {
+        if (!ship && (o.number < 0 || static_cast<std::size_t>(o.number) >= m_.designs.size())) {
             return std::format("there is no design {}", o.number);
         }
         if (o.amount < 1 || o.amount > kMissionShipsPerOrder) {
@@ -262,9 +293,46 @@ private:
             return std::format("the game has room for {} more ships, not for {}", slots.size(), o.amount);
         }
         std::string error;
-        const auto design = design_bytes(o.who, m_.designs[static_cast<std::size_t>(o.number)], error);
+        CampaignDesign carried;
+        if (ship) {
+            const auto& d = ship->design;
+            carried = {.kind = static_cast<CampaignDesign::Kind>(ship->kind), .name = d.name, .hull = d.hull,
+                       .picture = d.picture % 8, .drive = ship->drive, .armour = ship->armour, .shield = d.shield,
+                       .computer = d.computer, .weapons = d.weapons, .specials = d.specials};
+        }
+        const auto& parts = ship ? carried : m_.designs[static_cast<std::size_t>(o.number)];
+        const auto fixed = ship ? fixed_design(*ship, &r_.design) : std::nullopt;
+        auto design = fixed ? *fixed : design_bytes(o.who, parts, error);
+        if (ship && !fixed && !ship->kind) {
+            for (std::size_t i = 0; i < ship->design.weapons.size(); ++i) {
+                const auto& w = ship->design.weapons[i];
+                const auto at = dsg::kDWeapons + 8 * i;
+                design[at + 5] = static_cast<std::uint8_t>(w.mods);
+                design[at + 6] = static_cast<std::uint8_t>(w.mods >> 8);
+                design[at + 7] = w.ammo;
+            }
+            for (std::size_t i = 0; i < 5; ++i) {
+                design[dsg::kDSpecials + i] |= static_cast<std::uint8_t>(ship->extra >> (8 * i));
+            }
+        }
+        if (ship && ship->kind != 0) {
+            const auto& drive = r_.design.drive[static_cast<std::size_t>(ship->drive)];
+            design[dsg::kDDrive] = static_cast<std::uint8_t>(ship->drive);
+            design[dsg::kDArmour] = static_cast<std::uint8_t>(ship->armour);
+            design[dsg::kDFtl] = static_cast<std::uint8_t>(drive[25]);
+            design[dsg::kDSpeed] = static_cast<std::uint8_t>(drive[13]);
+        }
         if (!error.empty()) {
             return error;
+        }
+        if (arrival && !ship) {
+            RecordTable reserve(kShipRecord, 1);
+            for (int k = 0; k < kDesignRecord; ++k) {
+                reserve.w8(0, k, design[static_cast<std::size_t>(k)]);
+            }
+            if (ship_pass(g_, r_, o.who, fleet_record(reserve, 0)) != ShipPass::ready) {
+                return "the reserve design is unavailable on this map";
+            }
         }
         RecordTable& ships = g_.ships;
         for (const int slot : slots) {
@@ -274,13 +342,30 @@ private:
             for (int k = 0; k < kShipRecord; ++k) {
                 ships.w8(slot, k, k < kDesignRecord ? design[static_cast<std::size_t>(k)] : 0);
             }
-            ships.w8(slot, dsg::kDOwner, o.who);
+            // A foreign builder has to be a valid picture set in the new galaxy.
+            const int foreign = fixed && design[dsg::kDPicture] != 44
+                                    ? layout_of(g_.players).code(SpecialOwner::invaders)
+                                    : (o.who == 0 ? 1 : 0);
+            ships.w8(slot, dsg::kDOwner, ship && ship->captured ? foreign : o.who);
             ships.w8(slot, kShipOwner, o.who);
             ships.w8(slot, kShipMode, 0);
             ships.w16(slot, kShipStar, o.star);
             ships.w16(slot, kShipX, g_.stars.u16(o.star, kStarX));
             ships.w16(slot, kShipY, g_.stars.u16(o.star, kStarY));
             ships.w16(slot, kShipOfficer, 0xFFFF);
+            if (arrival) {
+                *arrival = slot;
+            }
+            if (ship) {
+                ships.w8(slot, 0x71, ship->level);
+                ships.w16(slot, 0x72, ship->experience);
+                if (ship->officer >= 0) {
+                    ships.w16(slot, kShipOfficer, ship->officer);
+                    g_.leaders.w16(ship->officer, kLeaderAssigned, slot);
+                    g_.leaders.w8(ship->officer, kLeaderStatus, 1);
+                    g_.leaders.w8(ship->officer, kLeaderTimer, 0);
+                }
+            }
             ships.set_mark(slot, o.index >= 0 ? ship_mark(o.index, o.hold) : 0U);
         }
         // They arrive as every ship does: the star is known to the empire from now on.
@@ -686,6 +771,19 @@ private:
 
 }  // namespace
 
+int fleet_room(const TurnState& game) {
+    int room = game.ships.count() - game.num_ships;
+    for (int i = 0; i < game.num_ships; ++i) {
+        room += game.ships.u8(i, kShipMode) == kModeFree ? 1 : 0;
+    }
+    return room;
+}
+
+int land_ship(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,
+              const FleetShip* ship) {
+    return Orders(game, rules, mission, state).land(ship);
+}
+
 void reserve_map_leaders(TurnState& game, const std::vector<int>& leaders) {
     for (const int leader : leaders) {
         const CampaignOrder lock{.kind = CampaignOrderKind::lock_leader, .number = leader, .hold = true};
@@ -709,6 +807,13 @@ void restore_bag_leader(RecordTable& leaders, const CampaignOrder& o, const Turn
 
 void tidy_ship_marks(TurnState& state) {
     RecordTable& ships = state.ships;
+    for (int i = 0; static_cast<std::size_t>(refit_mark(i)) < state.players.marks().size(); ++i) {
+        if (i >= state.num_ships || ships.u8(i, kShipMode) != kModeRefit) {
+            for (int j = 0; j < kRefitWords; ++j) {
+                state.players.set_mark(refit_mark(i) + j, 0);
+            }
+        }
+    }
     if (ships.marks().empty()) {
         return;
     }
