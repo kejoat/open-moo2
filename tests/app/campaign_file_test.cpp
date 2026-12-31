@@ -291,7 +291,7 @@ TEST_CASE("campaign drop: in a full list REPLACE takes the new file back when th
           "[app][campaign]") {
     for (const bool full : {true, false}) {
         CAPTURE(full);
-        const auto root = test::unique_root("campaign-drop-full-stays");
+        const auto root = test::unique_root(full ? "campaign-drop-full-stays" : "campaign-drop-some-stays");
         const auto folder = root / "campaigns";
         const auto file = root / "new.omcampaign";
         const auto first = folder / "000.omcampaign";
