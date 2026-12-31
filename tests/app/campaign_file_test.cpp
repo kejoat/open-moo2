@@ -30,6 +30,7 @@
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "story_program.hpp"
 
@@ -358,6 +359,19 @@ private:
 
 }  // namespace
 
+// Made-up data with the pictures of a box, so that the question opens as with real ones.
+static fs::path data_with_box(const std::string& name) {
+    fs::path dir = test::make_galaxy_data(name);
+    const auto part = test::square_picture(1, 3);
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    test::write_galaxy_file(dir / "TEXTBOX.LBX",
+                            test::make_lbx({part, part, part, test::make_picture(1, 1, {spot, spot})}));
+    std::vector<formats::Bytes> fonts(16, test::make_palette_entry());
+    fonts[0] = test::make_galaxy_font_entry();
+    test::write_galaxy_file(dir / "FONTS.LBX", test::make_lbx(fonts));
+    return dir;
+}
+
 // Whoever plays on elsewhere never waits for this question, and it reads no folder that an import is changing.
 TEST_CASE("campaign drop: a file waits for a network game, a battle, a question and an import (#2776)",
           "[app][campaign][net]") {
@@ -367,13 +381,15 @@ TEST_CASE("campaign drop: a file waits for a network game, a battle, a question 
     (void)pack(file, test::small_files());
     (void)pack(other, test::small_files(test::with(test::small_campaign(), "test.small", "test.other")));
     app::Options options;
-    options.data_dir = content::to_utf8(test::make_galaxy_data("openmoo2-drop-waits"));
+    options.data_dir = content::to_utf8(data_with_box("openmoo2-drop-waits"));
     options.campaign_dir = content::to_utf8(root / "campaigns");
     app::Session session;
     session.program_mode = session.game_mode = save::SidecarMode::modern;
     session.files = std::make_unique<content::DataFiles>(content::from_utf8(options.data_dir));
     app::open_assets(session);
     REQUIRE(session.assets);
+    REQUIRE(ui::load_notice_box_art(*session.assets).has_value());  // without it no question ever opens
+    REQUIRE(session.assets->fonts().has_value());
     ui::ScreenStack stack;
     stack.set_fade_speed(0);
     app::DroppedFiles dropped;
