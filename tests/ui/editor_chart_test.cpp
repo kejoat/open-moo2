@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "../../src/ui/src/chart_ways.hpp"
+#include "../editor/text_bench.hpp"
 #include "chart_table.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -420,6 +421,21 @@ TEST_CASE("editor, chart: another canvas keeps what is typed and chosen in sight
     t.fields.stack.set_canvas({640, 480}, {.now = true});
     CHECK(t.chart().picking().has_value());
     CHECK(t.has(kChart));
+}
+
+TEST_CASE("editor, chart: leaving waits until it was said why a text was taken back (#2794)",
+          "[ui][editor][chart][limits]") {
+    Bench b;
+    b.fill(kEn, 40, {words(kEn, b.key(b.begin()), "X")});
+    Table t;
+    t.desk->work = std::move(b.work);
+    t.tab_to(kChart);
+    REQUIRE(t.desk->work->type(editor::Work::Text::begin, "t", "").empty());
+    t.fields.key(Key::escape);
+    CHECK(t.left == 0);
+    CHECK(t.chart().status().starts_with("The text says again what it said before"));
+    t.fields.key(Key::escape);
+    CHECK(t.left == 1);
 }
 
 TEST_CASE("editor, chart: leaving waits for the disk, as the guide does", "[ui][editor][chart][review]") {

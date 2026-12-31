@@ -166,9 +166,11 @@ public:
     // What stands in a field of text while it is typed; `place` for Text::place.
     Words type(Text text, std::string step, const std::string& words, std::string_view place = {});
     // The field is left, or something else is done: an empty text of a box gets the program's own again, a translation
-    // without words is none. Every other step does it by itself first.
-    void finish_typing();
-    // Why the typing of a field was taken back when it was left, for the page to say once; empty = it was not.
+    // without words is none. Every other step does it by itself first. True: what was typed had to be taken back, and
+    // take_note() says why.
+    bool finish_typing();
+    // What the page has to say once: why the typing of a field was taken back when it was left, or that an interrupted
+    // saving lies among the copies. Empty = nothing.
     [[nodiscard]] Words take_note() { return std::exchange(taken_back_, {}); }
     // Another galaxy, and the one before it (as long as the editor is open).
     Words another_galaxy(std::string step, std::uint32_t seed);
@@ -255,10 +257,11 @@ private:
     void changed();
     // Writes what the document says now, also in the middle of the typing.
     bool store();
+    void listen();
     [[nodiscard]] std::optional<Words> make_folder();
     void judge();
-    // What nobody has touched in the words of the map follows its goals, in the step that was just made.
-    void words_follow(const Plan& before);
+    // A step on the goals together with the words of the map that follow them.
+    [[nodiscard]] Expected<Change, Words> with_words(std::vector<Command> commands) const;
     // Why an opponent cannot go: something else speaks of it.
     [[nodiscard]] std::optional<Words> still_named(const std::vector<Command>& commands) const;
 

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "../editor/made_up_galaxy.hpp"
+#include "../editor/text_bench.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
@@ -44,4 +45,20 @@ TEST_CASE("campaign editor: closing the program leaves no text blank that was ju
     const JsonValue* words = opened->find({std::string{"text/en.json"}, second.key});
     REQUIRE(words != nullptr);
     CHECK(words->string == second.words);
+}
+
+TEST_CASE("campaign editor: closing the program says why a text was taken back (#2794)",
+          "[app][editor][texts][limits]") {
+    test::Bench b;
+    b.fill(test::kEn, 40, {test::words(test::kEn, b.key(b.begin()), "X")});
+    const auto desk = std::make_shared<ui::EditorDesk>();
+    desk->work = std::move(b.work);
+    app::Session session;
+    session.editor_desk = desk;
+    REQUIRE(desk->work->type(editor::Work::Text::begin, "t", "").empty());
+    const std::string said = app::save_open_editor(session);
+    CHECK(said.starts_with("The text says again what it said before"));
+    CHECK(said.ends_with("Do you want to leave?"));
+    CHECK(desk->work->lamp() == editor::Work::Lamp::saved);
+    CHECK(app::save_open_editor(session).empty());  // it was said
 }

@@ -63,6 +63,10 @@ public:
     struct Unfinished {
         campaign::PackageFiles after{};               // what is being written
         std::map<std::string, std::string> before{};  // SHA-256 of each file that was there
+        std::string mark{};                           // whoever made the note knows it again by this
+        // Read back: all its files are there as they were written. Else it must never be finished: one that is missing
+        // would be taken for one that is to go.
+        bool whole = true;
     };
     [[nodiscard]] Words begin(const Unfinished& writing, const Moment& when);  // why not, empty = noted
     void finished();

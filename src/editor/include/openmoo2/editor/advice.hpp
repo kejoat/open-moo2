@@ -45,6 +45,9 @@ namespace openmoo2::editor {
 [[nodiscard]] std::string own_place_name(bool german, const std::set<std::string>& taken);
 [[nodiscard]] std::string own_begin(const Plan& plan);
 [[nodiscard]] std::string own_end(const Plan& plan);
+// Whether the words of an ending are the program's: every paragraph is one own_end() has for some goal, whichever goals
+// there were when it was written.
+[[nodiscard]] bool is_own_end(std::string_view words, bool german);
 
 // A goal as a sentence with fields. The order of the fields is that of the language.
 enum class FieldKind : std::uint8_t { none, must, count, hold, until, star, rival, treaty };

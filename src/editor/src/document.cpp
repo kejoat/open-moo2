@@ -109,6 +109,14 @@ std::vector<Problem> judge(PackageFiles files) {
 
 // Why the game would not take these files, whatever they hold: a name, a size, their number.
 Words limits_of(const PackageFiles& files) {
+    // Whoever reads the folder counts the files of texts; fault_of_files counts all of them, and without a script there
+    // would be room for one more that nobody could open again (#2787).
+    constexpr std::ptrdiff_t kMostLanguages = 30;
+    if (std::ranges::count_if(files.files, [](const auto& f) { return f.first.starts_with("text/"); }) >
+        kMostLanguages) {
+        return {std::format("more than {} languages", kMostLanguages),
+                std::format("mehr als {} Sprachen", kMostLanguages)};
+    }
     return {campaign::fault_of_files(files), campaign::fault_of_files(files, true)};
 }
 
