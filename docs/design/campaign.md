@@ -625,7 +625,7 @@ player's own race, banner and ruler stand in `player`.
 | `lock_treaty` | `who`, `whom`, `turns` | the treaty, the war or "nothing" stays for so many turns. Nobody signs, breaks, declares or makes peace; the player is told so. Trade and research are not locked. An offer that was on its way when the lock came is void: whoever agrees to it pays nothing and is told so, and a declaration of war that nobody has heard yet is taken back (#1536). A truce that would run out in that time holds until the lock ends (#1721), and the total war after the player refused the election of another empire waits for the end of the lock (#2308). When the player was elected and refused, the other candidate's declaration of war is dropped at the lock and does not come later. An effect of the campaign itself still changes the treaty and ends the lock |
 | `change_relation` | `who`, `whom`, `amount` (-200 to 200) | both think so much better or worse of each other (the scale ends at -100 and 100) |
 
-`orbit` is the place of the planet at the star, 0 to 4 from the inside.
+`orbit` is the orbit of the planet at the star, 0 to 4 from the inside; empty ones count, too.
 
 **Designs** (`designs` of a map): `hull` 0 to 5, `picture` 0 to 7, `drive` 0 to 6 (0 = none), `armour` 1 to 6, `shield` and `computer`
 0 to 5, up to eight `weapons` (`number`, `count`, `arc`, `mods`, `ammo`) and eight `specials`. A part that is left out is the best one the

@@ -66,14 +66,15 @@ Slot hull(bool simple = false) {
 Slot orbit() {
     return {.member = "orbit",
             .kind = SlotKind::word,
-            .ask = {"Which planet, from the inside?", "Welcher Planet, von innen gezählt?"},
+            .ask = {"Which orbit, from the inside? Empty ones count, too.",
+                    "Welche Umlaufbahn, von innen? Auch leere zählen mit."},
             .optional = true,
-            .add = {"which planet", "welcher Planet"},
-            .words = {{"0", {"the 1st planet", "der 1. Planet"}},
-                      {"1", {"the 2nd planet", "der 2. Planet"}},
-                      {"2", {"the 3rd planet", "der 3. Planet"}},
-                      {"3", {"the 4th planet", "der 4. Planet"}},
-                      {"4", {"the 5th planet", "der 5. Planet"}}},
+            .add = {"which orbit", "welche Umlaufbahn"},
+            .words = {{"0", {"orbit 1", "Umlaufbahn 1"}},  // a star has five; one of them may be empty (#2726)
+                      {"1", {"orbit 2", "Umlaufbahn 2"}},
+                      {"2", {"orbit 3", "Umlaufbahn 3"}},
+                      {"3", {"orbit 4", "Umlaufbahn 4"}},
+                      {"4", {"orbit 5", "Umlaufbahn 5"}}},
             .numbered = true};
 }
 Slot group(Said ask = {"Which ships?", "Welche Schiffe?"}) {
@@ -532,8 +533,8 @@ std::vector<Form> make_effects() {
     add({.name = "change_planet",
          .group = places,
          .title = {"A planet is another one", "Ein Planet wird anders"},
-         .sentence = {"{orbit} at {place} is now {climate}, with {minerals}[, {size}]",
-                      "{orbit} bei {place} ist jetzt {climate}, mit {minerals}[, {size}]"},
+         .sentence = {"the planet in {orbit} at {place} is now {climate}, with {minerals}[, {size}]",
+                      "der Planet in {orbit} bei {place} ist jetzt {climate}, mit {minerals}[, {size}]"},
          .slots = {which,
                    place(),
                    {.member = "climate",

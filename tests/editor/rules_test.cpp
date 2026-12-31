@@ -499,6 +499,24 @@ TEST_CASE("rules: every effect is taken by the game, in an event, at the start a
     }
 }
 
+TEST_CASE("rules: a planet is named by its orbit, for some of a star's five are empty (#2726)", "[editor][rules]") {
+    const auto work = rich_work();
+    const Form& form = *effect_form("change_planet");
+    const auto did = step(*work, [&](const RuleEdit& e) { return e.add_at_start(form); });
+    const Slot& orbit = *form.slot("orbit");
+    for (const bool german : {false, true}) {
+        const auto all = choices_for(work->document(), kMap, did.chosen, orbit, {}, german);
+        REQUIRE(all.size() == 5);
+        for (std::size_t k = 0; k < all.size(); ++k) {
+            step(*work, [&](const RuleEdit& e) { return e.choose(did.chosen, orbit, all[k]); });
+            CHECK(part_at(*work, did.chosen).find("orbit")->integer == static_cast<std::int64_t>(k));
+            const std::string wanted = std::format("{} {}", german ? "Umlaufbahn" : "orbit", k + 1);
+            const auto lines = rules(*work, german);
+            CHECK(std::ranges::any_of(lines, [&](const Rule& r) { return said(r).find(wanted) != std::string::npos; }));
+        }
+    }
+}
+
 TEST_CASE("rules: the ready-made events can be played, and nothing is left of one that goes", "[editor][rules]") {
     for (const std::string_view language : {"en", "de"}) {
         for (std::size_t c = 0; c < kEventCards; ++c) {
