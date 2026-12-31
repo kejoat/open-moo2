@@ -548,8 +548,8 @@ TEST_CASE("own sounds: a refused file that nobody was told of does not reach the
     }
     Player p;
     const auto leave = [&p](const std::string& name) {
-        const auto good = test::wav({});
-        write(p.root / "own-sounds" / "sounds" / "click.wav", {good.begin(), good.begin() + 500});
+        // Of a kind the game cannot play: a damaged one that was just written counts as not finished yet.
+        write(p.root / "own-sounds" / "sounds" / "click.mp3", Bytes{1, 2, 3});
         static_cast<void>(app::find_own_sounds(p.options, p.session));
         write(app::own_pictures_folder(p.session.save_dir, app::OwnPicture::council) / name, Bytes{1, 2, 3});
         static_cast<void>(app::own_pictures(p.session, app::OwnPicture::council));
