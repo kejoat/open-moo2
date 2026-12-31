@@ -845,7 +845,13 @@ ChartResult ChartEdit::set_bring(std::string_view station, bool all) const {
     return out;
 }
 
-ChartResult ChartEdit::toggle_fleet(std::string_view station, bool designs) const {
+const JsonValue* ChartEdit::ships_of(std::string_view station) const {
+    const ChartStation* s = chart_.find(station);
+    const JsonValue* bring = s != nullptr ? document_.find(node_path(s->node, {std::string{"bring"}})) : nullptr;
+    return bring != nullptr && bring->is_object() ? bring->find("ships") : nullptr;
+}
+
+ChartResult ChartEdit::toggle_fleet(std::string_view station, bool designs, const JsonValue* ships) const {
     const ChartStation* s = chart_.find(station);
     if (!s || s->kind != StationKind::map) {
         return not_there();
@@ -857,7 +863,7 @@ ChartResult ChartEdit::toggle_fleet(std::string_view station, bool designs) cons
         return refuse("Check bring in the file.", "Prüfe bring in der Datei.");
     }
     const std::string key = designs ? "designs" : "ships";
-    JsonValue value = designs ? truth_value(true) : object_of({});
+    JsonValue value = designs ? truth_value(true) : ships != nullptr ? *ships : object_of({});
     if (!old) {
         out.commands.push_back(insert_value(at, object_of({{key, value}})));
     } else if (designs ? s->brings_designs : s->brings_ships) {

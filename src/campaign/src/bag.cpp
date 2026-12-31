@@ -168,7 +168,7 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
 
 }  // namespace
 
-bool fleet_ahead(const Campaign& campaign, std::string_view station, bool designs) {
+bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs) {
     std::set<std::string_view> visited;
     std::vector<std::string_view> open{station};
     while (!open.empty()) {
@@ -179,7 +179,7 @@ bool fleet_ahead(const Campaign& campaign, std::string_view station, bool design
             continue;
         }
         const auto& bring = here->map.bring;
-        if (designs ? bring.designs : bring.ships.has_value()) {
+        if (designs ? bring.designs : bring.ships && bring.ships->choose.at(level) > 0) {
             return true;
         }
         for (const auto& way : ways_of(*here)) {
@@ -292,7 +292,9 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
                                   .amount = leader.experience,
                                   .skills = leader.skills};
         const bool free = sim::campaign_order_fault(game, mission, {}, order).empty();
-        out.rows.push_back({leader, kind(leader.number), free});
+        // Nobody can be marked for a place that is not there.
+        const bool place = out.limit > 0 && out.places[kind(leader.number)] > 0;
+        out.rows.push_back({leader, kind(leader.number), free && place});
     }
     std::ranges::stable_sort(out.rows, std::ranges::greater{}, [](const auto& row) { return row.leader.experience; });
     // The best ships first, as the most experienced leaders: warships, the larger hull, the better crew.
@@ -684,6 +686,7 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
     };
     report("fleet", bag.ship_results);
     report("plans", bag.design_results);
+    list("gone", bag.gone);
     if (bag.missing || bag.command_cost) {
         out.push_back(std::format("{} command {} {}", word, bag.missing, bag.command_cost));
     }
@@ -732,6 +735,9 @@ bool read_bag_line(std::string_view line, Bag& bag) {
             results.push_back(static_cast<ShipPass>(c - '0'));
         }
         return true;
+    }
+    if (arrival && what == "gone") {
+        return read_numbers(line, kShipLimit + 1, bag.gone);
     }
     if (arrival && what == "command") {
         std::int64_t missing = 0, cost = 0;
@@ -824,6 +830,9 @@ Expected<Bag, std::string> parse_along(std::span<const std::string> lines, const
             return Unexpected{
                 std::format("what came along into the map: \"{}\" is not valid", log::untrusted(line, 80))};
         }
+    }
+    if (!out.gone.empty() && static_cast<std::size_t>(out.gone.back()) > out.ships.size()) {
+        return Unexpected{std::string{"more ships are gone than came along"}};
     }
     if (before && !fleet_fits(*before, out)) {
         return Unexpected{std::string{"the ships or designs that came along do not match the bag"}};

@@ -1129,8 +1129,7 @@ Transition ChartScreen::press(int id) {
                               [&](const ChartEdit& edit) { return edit.toggle_leader(station, place_->chart.leader); }),
             false);
     } else if (id == kBringShips || id == kBringDesigns) {
-        after(desk.change_chart(say({"ships and designs", "Schiffe und Entwürfe"}),
-                                [&](const ChartEdit& edit) { return edit.toggle_fleet(station, id == kBringDesigns); }),
+        after(desk.toggle_fleet(say({"ships and designs", "Schiffe und Entwürfe"}), station, id == kBringDesigns),
               false);
     } else if (id == kMapBring) {
         const ChartStation* const map = chosen();

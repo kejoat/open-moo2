@@ -743,11 +743,11 @@ private:
             }
         } else if (what == 6 && s.kind == StationKind::map) {  // the lamps say nothing, so no text may move (#2525)
             const bool designs = chance(2);
-            other("ships come along", allowed, [&] {
-                (void)work_->change_chart("fleet", [&](const ChartEdit& e) { return e.toggle_fleet(s.id, designs); });
-            });
+            ++done_["ships come along"];
+            other("ships come along", allowed, [&] { (void)work_->toggle_fleet("fleet", s.id, designs); });
         } else if (what == 7 && s.kind == StationKind::map) {  // nor does a leader the story keeps (#2543)
             const int leader = static_cast<int>(pick(4));
+            ++done_["a leader is reserved"];
             other("a leader is reserved", allowed, [&] {
                 (void)work_->change_chart("leader", [&](const ChartEdit& e) { return e.toggle_leader(s.id, leader); });
             });
@@ -786,6 +786,7 @@ private:
         if (chance(4)) {
             constexpr std::array<std::string_view, 3> kLeader{"give_leader", "allow", "forbid"};
             const Form* form = effect_form(kLeader[pick(kLeader.size())]);
+            ++done_["a leader of the story"];
             other("a leader of the story", allowed, [&] {
                 (void)work_->change_rules("event", map, [&](const RuleEdit& e) { return e.add_event(*form); });
             });

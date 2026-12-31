@@ -497,7 +497,7 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
 // Generate the map from its seed. A choice pauses before any orders, scripts or saves.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
-                                                campaign::Run run, const CampaignSeat& seat,
+                                                campaign::Run run, const CampaignSeat& seat, bool answered,
                                                 const std::vector<int>* marked = nullptr) {
     campaign::release_officers(package->campaign, run);
     sim::MissionStep first;
@@ -512,8 +512,8 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
             auto box = choose_leaders(
                 session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
                 campaign::research_on(package->campaign, here), story_place(session, run),
-                [&options, &session, package, run, seat](const std::vector<int>& ids) {
-                    auto started = start_map(options, session, package, run, seat, &ids);
+                [&options, &session, package, run, seat, answered](const std::vector<int>& ids) {
+                    auto started = start_map(options, session, package, run, seat, answered, &ids);
                     return started ? std::move(*started) : stop_after_map(options, session, started.error());
                 },
                 [&options, &session, package, run] { return ask_to_leave(options, session, *package, run); });
@@ -529,6 +529,12 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     };
     auto map = generate_map(options, session, *package, run, seat, prepare);
     if (question) {
+        // Where he stands is written before he is asked: a program that is closed now must not cost him his answer at
+        // the choice before this map. Only the marks are lost. A mere look at an old save moves nothing (enter_one).
+        const bool decided =
+            answered || (session.campaign && run.decisions.size() > session.campaign->run.decisions.size());
+        note_station(session, *package, run, seat,
+                     {.go = !session.in_game || decided || !nothing_played(session), .behind = behind});
         return ui::Transition::push(std::move(question));
     }
     if (!map) {
@@ -643,7 +649,7 @@ Expected<ui::Transition, std::string> enter_one(const Options& options, Session&
         // Before the first map the question has been asked (start_campaign).
         const bool later = !run.results.empty() || run.attempts > 1;
         return later && !script_allowed(session, *package) ? ask_before_map(options, session, package, run, seat)
-                                                           : start_map(options, session, package, run, seat);
+                                                           : start_map(options, session, package, run, seat, answered);
     }
     session.campaign_start.reset();
     if (run.results.empty()) {
@@ -1107,8 +1113,8 @@ MapEnd after_running_map(const Session& session) {
     if (session.save && campaign::fills_bag(game.package->campaign)) {
         if (const auto state = save::to_turn_state(*session.save, "bag")) {
             const auto& story = game.package->campaign;
-            const bool ships = campaign::fleet_ahead(story, game.run.station);
-            const bool designs = campaign::fleet_ahead(story, game.run.station, true);
+            const bool ships = campaign::fleet_ahead(story, game.run.station, game.run.level);
+            const bool designs = campaign::fleet_ahead(story, game.run.station, game.run.level, true);
             bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human, ships, designs);
         } else {  // he keeps what he had: better than nothing
             OPENMOO2_LOG_ERROR("app", "campaign: the map fills no bag: {}", state.error().message);
@@ -1700,7 +1706,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                                            bring, out->run.level, brought, marked);
         out->chose_leaders = marked != nullptr;
     }
-    if (campaign::fleet_ahead(out->package->campaign, out->run.station)) {
+    if (campaign::fleet_ahead(out->package->campaign, out->run.station, out->run.level)) {
         state->players.set_mark(sim::kWatchRefits, static_cast<std::uint32_t>(out->mission.human + 1));
     }
     campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
@@ -1759,6 +1765,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     first.journal.insert(first.journal.begin(), brought.journal.begin(), brought.journal.end());
     first.game_changed = first.game_changed || brought.game_changed;
+    // An order of the start may have taken some of them away again: the page must not say that they are here.
+    for (std::size_t i = 0; i < out->state.arrivals.size() && i < out->along.ships.size(); ++i) {
+        if (out->state.arrivals[i] < 0) {
+            out->along.gone.push_back(static_cast<int>(i) + 1);
+        }
+    }
     out->state.arrivals.clear();  // the start is over: from now on they are ships as all others
     if (!out->along.ships.empty()) {
         // Starting orders can change the fleet and its command allowance.
@@ -1966,7 +1978,7 @@ void tidy_campaign_save(save::SaveFile& game, const CampaignGame& map, const Pla
     if (!state) {
         return;  // the load refuses such a file anyway
     }
-    if (campaign::fleet_ahead(map.package->campaign, map.run.station)) {
+    if (campaign::fleet_ahead(map.package->campaign, map.run.station, map.run.level)) {
         state->players.set_mark(sim::kWatchRefits, static_cast<std::uint32_t>(map.mission.human + 1));
     }
     campaign::watch_leaders(*state, map.mission.human, map.run.bag, map.along);

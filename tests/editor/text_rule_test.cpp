@@ -174,7 +174,12 @@ TEST_CASE("text rule: which texts a step may take", "[editor][texts][rule]") {
     // The reserve of the ships that come along is the id of a design, not the name of a text (#2525).
     const Path bring = b.in_map({std::string{"bring"}});
     b.by_hand({set_value(bring, json(R"({ "ships": { "reserve": "left.over" } })"))});
-    CHECK(lost({erase_value(bring), erase_value({kDe, std::string{"left.over"}})}) == kDe + " left.over");
+    const Document& with_ships = b.work->document();  // the campaign was opened again: `before` is no more
+    Document after = with_ships;
+    REQUIRE(after.change("t", {erase_value(bring), erase_value({kDe, std::string{"left.over"}})}).has_value());
+    const auto found = lost_text(with_ships, after, {});
+    REQUIRE(found);
+    CHECK(found->first + " " + found->second == kDe + " left.over");
 }
 
 TEST_CASE("text rule: nothing writes into the campaign without asking it", "[editor][texts][rule]") {

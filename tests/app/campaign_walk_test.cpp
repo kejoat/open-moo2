@@ -49,7 +49,8 @@ struct Tally {
     int maps = 0, came = 0, waited = 0, too_large = 0, no_room = 0, officer_with_ship = 0, officer_waits = 0,
         reserves = 0, cleared = 0, choices = 0, left_by_choice = 0, defeats = 0, loads = 0, lost = 0, taken = 0,
         captured_came = 0, refits_open = 0, refits_done = 0, dismissed = 0, died = 0, hired_anew = 0, reserved = 0,
-        full_tables = 0, designs_came = 0, designs_wait = 0, turns = 0, twice = 0, most_waiting = 0;
+        full_tables = 0, designs_came = 0, designs_wait = 0, turns = 0, twice = 0, most_waiting = 0, robbed = 0,
+        freed = 0;
 };
 
 class Walk {
@@ -100,6 +101,7 @@ private:
         std::string maps;
         for (int n = 1; n <= kMaps; ++n) {
             std::string bring;
+            bool grouped = false;
             const auto part = [&bring](const std::string& text) { bring += (bring.empty() ? "" : ", ") + text; };
             if (n == kMaps || chance(75)) {
                 std::string ships = std::format(R"("max_hull": {})", pick(1, 5));
@@ -110,7 +112,8 @@ private:
                         ships += std::format(R"(, "at_least": {}, "reserve": "escort")", pick(1, choose));
                     }
                 }
-                if (chance(40)) {
+                grouped = chance(40);
+                if (grouped) {
                     ships += R"(, "group": "veterans")";
                 }
                 part(R"("ships": { )" + ships + " }");
@@ -125,7 +128,9 @@ private:
             if (chance(60)) {
                 more += std::format(R"("reserved_leaders": [{}, {}, {}],)", pick(1, 20), pick(21, 40), pick(41, 60));
             }
-            if (chance(50)) {
+            if (grouped && chance(50)) {  // the story takes them all at once
+                more += R"("at_start": [{ "do": "remove_group", "group": "veterans" }],)";
+            } else if (chance(50)) {
                 more += R"("at_start": [{ "do": "remove_ships", "who": "player" }],)";
             }
             maps += std::format(R"({{ "id": "m{}", "kind": "map", "title": "first.title",
@@ -388,11 +393,15 @@ private:
             REQUIRE(now == packed);
             REQUIRE((sim::ship_group(state.ships, i) >= 0) == (ships && !ships->group.empty()));
         }
-        REQUIRE(seen.size() == came.size());
-        REQUIRE(filled == reserves);
+        // Where the story takes the group away at once, all of them are gone, and the page knows it.
+        const bool robs = !map.at_start.empty() && map.at_start.front().kind == sim::CampaignOrderKind::remove_group;
+        REQUIRE(along.gone.size() == (robs ? along.ships.size() : 0));
+        REQUIRE(seen.size() == (robs ? 0 : came.size()));
+        REQUIRE(filled == (robs ? 0 : reserves));
+        tally_.robbed += robs ? static_cast<int>(came.size()) : 0;
         // The start fleet of the new game is gone where the author clears it, and only there.
-        const bool clears = !map.at_start.empty();
-        REQUIRE((static_cast<int>(others.size()) == reserves) == clears);
+        const bool clears = !map.at_start.empty() && !robs;
+        REQUIRE((static_cast<int>(others.size()) == filled) == clears);
         tally_.cleared += clears && !came.empty() ? 1 : 0;
 
         // Leaders: whoever came serves, and whoever waits does not, except one whom the new game gave.
@@ -437,7 +446,9 @@ private:
         for (const auto& [name, ship] : came) {
             FleetShip now = ship;
             now.refitting = false;
-            fleet_.emplace(name, now);
+            if (!robs) {
+                fleet_.emplace(name, now);
+            }
         }
         change([&](sim::TurnState& game) {
             for (const auto& [old, slot] : others) {
@@ -750,23 +761,34 @@ private:
             REQUIRE(packed.insert(l.number).second);
         }
         REQUIRE(packed == leaders);
-        // Ships: those that waited, as they were, and those of the map, as they are now.
+        // Ships: those that waited, as they were, and those of the map, as they are now. When no map from here on
+        // takes ships any more, those of the map need no place, and every officer goes free.
+        const auto takes_ships = [&](std::string_view station) {
+            return campaign::fleet_ahead(package_->campaign, station, run.level);
+        };
+        const bool packs = takes_ships(run.station), ahead = takes_ships(next.station);
+        tally_.freed += ahead ? 0 : 1;
         std::map<std::string, FleetShip> wanted;
         for (std::size_t i = 0; i < run.bag.ships.size(); ++i) {
             if (along.ship_results[i] != ShipPass::ready) {
                 FleetShip ship = run.bag.ships[i];
-                if (ship.officer >= 0 && (serving_.contains(ship.officer) || !leaders.contains(ship.officer))) {
+                if (!ahead || (packs && ship.officer >= 0 &&
+                               (serving_.contains(ship.officer) || !leaders.contains(ship.officer)))) {
                     ship.officer = -1;  // he serves elsewhere, or is no more
                 }
                 REQUIRE(wanted.emplace(ship.design.name, ship).second);
             }
         }
         for (const auto& [name, ship] : fleet_) {
+            if (!packs) {
+                break;
+            }
             FleetShip now = ship;
             if (!now.refitting) {
                 now = sim::fleet_record(state.ships, there.at(name));
                 now.officer = ship.officer;
             }
+            now.officer = ahead ? now.officer : -1;
             tally_.refits_open += now.refitting ? 1 : 0;
             REQUIRE(wanted.emplace(now.design.name, now).second);
         }
@@ -784,7 +806,8 @@ private:
     }
     // The plans that wait and those in the slots of the empire, each once.
     void plans(const Bag& before, const Bag& along, const Bag& after, const sim::TurnState& state) const {
-        if (!campaign::fleet_ahead(package_->campaign, g_.session.campaign->run.station, true) ||
+        if (!campaign::fleet_ahead(package_->campaign, g_.session.campaign->run.station, campaign::Level::normal,
+                                   true) ||
             state.options.tactical_combat_off) {
             return;
         }
@@ -850,7 +873,8 @@ void walks(unsigned first) {
          {t.too_large,     t.no_room,        t.officer_with_ship, t.officer_waits, t.reserves, t.cleared,
           t.choices,       t.left_by_choice, t.defeats,           t.loads,         t.lost,     t.taken,
           t.captured_came, t.refits_open,    t.refits_done,       t.dismissed,     t.died,     t.hired_anew,
-          t.reserved,      t.full_tables,    t.designs_came,      t.designs_wait,  t.turns,    t.twice}) {
+          t.reserved,      t.full_tables,    t.designs_came,      t.designs_wait,  t.turns,    t.twice,
+          t.robbed}) {
         CHECK(happened >= 1);
     }
 }

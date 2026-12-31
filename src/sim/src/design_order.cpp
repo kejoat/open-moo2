@@ -212,6 +212,8 @@ Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
 namespace {
 // The two largest hulls need a technology (design_fill.cpp).
 constexpr int kTitan = 0xBA, kDoomStar = 0x37;
+// Of one weapon in a place: a rule table can give the computer's designs more than BUILD allows.
+constexpr int kMostInStack = 127;
 }  // namespace
 
 // Take the parts, never a price, speed, damage byte or destination from the old galaxy.
@@ -317,7 +319,7 @@ std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const Desig
                 continue;
             }
             if (!prefix || i >= 4 || !w.weapon || w.weapon > kWeaponOncePerDesign || !w.count ||
-                w.count > kDesignWeaponCountMax || w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
+                w.count > kMostInStack || w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
                 return false;
             }
             const auto at = kDWeapons + 8 * i;
@@ -402,7 +404,9 @@ bool fleet_numbers(const FleetShip& ship) {
         (d.hull == kDesignLargestHull ? d.picture != kDesignLargestPicture : d.picture / 8 != d.hull)) {
         return false;
     }
-    int once = 0;
+    // As wide as an author may write a design (reader.cpp) and as the computer's designs come out of a rule table
+    // (design_rules.cpp): BUILD would refuse many of them, but they fly, and what is refused here is lost.
+    constexpr int kMostAmmo = 20;
     for (const auto& w : d.weapons) {
         if (w.weapon == 0) {
             if (w != DesignWeaponSpec{}) {
@@ -410,10 +414,8 @@ bool fleet_numbers(const FleetShip& ship) {
             }
             continue;
         }
-        once += w.weapon == kWeaponOncePerDesign ? 1 : 0;
-        if (once > 1 || w.weapon > kWeaponOncePerDesign || !w.count || w.count > kDesignWeaponCountMax || !w.arc ||
-            w.arc > kArcAllRound || (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || (w.mods & 6) == 6 ||
-            (w.ammo && w.ammo != 1 && std::ranges::find(kDesignRacks, w.ammo) == kDesignRacks.end())) {
+        if (w.weapon > kWeaponOncePerDesign || !w.count || w.count > kMostInStack || !w.arc || w.arc > kArcAllRound ||
+            (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || w.ammo > kMostAmmo) {
             return false;
         }
     }
@@ -425,6 +427,8 @@ bool fleet_numbers(const FleetShip& ship) {
     return true;
 }
 
+// A ship that flies on one map flies on the next one. Only a part the author has locked there keeps it back, never a
+// mix of parts that BUILD would not offer: the author, a computer empire or the guarded system may have made it so.
 ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship) {
     if (who < 0 || who >= game.num_players || ship.kind < 0 || !fleet_numbers(ship)) {
         return ShipPass::unsupported;
@@ -444,9 +448,6 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
         (d.shield && blocked(r.shield[d.shield][0])) || (d.computer && blocked(r.computer[d.computer][0]))) {
         return ShipPass::locked;
     }
-    DesignState state;
-    ShipDesign sd(r, state);
-    const bool fixed = fixed_design(ship, nullptr).has_value();
     for (const auto& w : d.weapons) {
         if (!w.weapon) {
             continue;
@@ -456,44 +457,15 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
         if (blocked(row[0]) || ((w.mods & (1 << kMissileMod)) && blocked(kMissileTech))) {
             return ShipPass::locked;
         }
-        if (fixed) {
-            continue;
-        }
-        auto checked = w;
-        if (row[1] != kKindMissile &&
-            (w.ammo == 1 || w.ammo == 5 || w.ammo == 10 || (row[1] == kKindTorpedo && w.ammo == 2))) {
-            checked.ammo = 0;  // AI and strategic designs leave a rack byte here
-        }
-        if (!arc_and_ammo_ok(checked, row[1])) {
-            return ShipPass::unsupported;
-        }
-        for (int bit = 0; bit < kDesignWeaponMods; ++bit) {
-            const bool offered =
-                bit == kMissileMod ? row[1] == kKindMissile : (r.weapon_flags[w.weapon][2] >> bit & 1) != 0;
-            // The AI's torpedoes take the weapon row's mask directly.
-            if ((w.mods >> bit & 1) && (!offered || (row[1] != kKindTorpedo && !sd.mod_bit_allowed(w.weapon, bit)))) {
-                return ShipPass::unsupported;
-            }
-        }
     }
     for (int id = 1; id < kDesignSpecials - 1; ++id) {
         if ((ship.extra >> id & 1) && blocked(r.special[static_cast<std::size_t>(id)][0])) {
             return ShipPass::locked;
         }
     }
-    RecordTable parts(kDesignTemplate, 1);
-    for (int i = 0; i < kSlots; ++i) {
-        const auto id = d.specials[static_cast<std::size_t>(i)];
-        if (id && blocked(r.special[id][0])) {
-            return ShipPass::locked;
-        }
-        constexpr int kDamper = 7;
-        if (!fixed && ((id == kDamper && d.shield) || excluding_special(r, parts, i, id))) {
-            return ShipPass::unsupported;
-        }
-        p16(parts, kTSId + i * 2, id);
-    }
-    return ShipPass::ready;
+    const bool device = std::ranges::any_of(
+        d.specials, [&](int id) { return id != 0 && blocked(r.special[static_cast<std::size_t>(id)][0]); });
+    return device ? ShipPass::locked : ShipPass::ready;
 }
 
 // Blueprints must pass BUILD on the new map, without inheriting exceptions from a starting slot.
