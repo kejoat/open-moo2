@@ -203,7 +203,7 @@ TEST_CASE("scene: exact picture in Classic, centred picture with filled bars in 
     }
 }
 
-TEST_CASE("--help says what --data may be and that the console is quiet by default", "[app][options]") {
+TEST_CASE("the option --help says what --data may be and that the console is quiet by default", "[app][options]") {
     const std::string_view usage = app::usage_text();
     CHECK(usage.find("installed game folder") != std::string_view::npos);
     CHECK(usage.find("warnings and errors only") != std::string_view::npos);

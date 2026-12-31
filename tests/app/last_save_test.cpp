@@ -356,7 +356,7 @@ TEST_CASE("an error ends the program: a turn that is kept keeps the lines of its
     }
 }
 
-TEST_CASE("--turns over a save from the middle of a turn: the lines of its battles go with the turn (#2633)",
+TEST_CASE("a start with --turns over a save from the middle of a turn: its battle lines go with the turn (#2633)",
           "[app][saves][log]") {
     Game g = running_game("openmoo2-turns-over-turn", save::SidecarMode::modern);
     g.session.log.clear();
