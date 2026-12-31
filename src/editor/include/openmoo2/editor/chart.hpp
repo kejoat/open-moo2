@@ -71,7 +71,8 @@ struct ChartStation {
     bool brings_ships = false, brings_designs = false;
     std::vector<int> reserved_leaders{};
     // Its "ships" as they were when they have just been switched off (Work::toggle_fleet). The chart is read anew after
-    // every step, so the next one of any kind forgets them, and they never speak of something that is gone since.
+    // every step, so the next one of any kind forgets them, and they never speak of something that is gone since. A
+    // look at another map is no step (Work::show_map).
     std::optional<JsonValue> ships_off{};
     bool by_hand = false;  // it has parts that this page keeps as they are
 };

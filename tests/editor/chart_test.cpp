@@ -652,6 +652,15 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
         REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
         CHECK_FALSE(written());
         CHECK(work->chart().find(second)->ships_off);  // the page keeps the switch for as long
+        // A look at another map changes nothing (#2851).
+        const auto other = std::ranges::find_if(work->chart().stations, [&](const ChartStation& s) {
+            return s.kind == StationKind::map && s.id != second;
+        });
+        REQUIRE(other != work->chart().stations.end());
+        for (const std::string& map : {std::string{other->id}, second}) {
+            REQUIRE(work->show_map(map));
+            CHECK(work->chart().find(second)->ships_off);
+        }
         REQUIRE(work->toggle_fleet("on", second, false).fault.en.empty());
         CHECK(ours_again());
         REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());

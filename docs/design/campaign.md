@@ -1079,8 +1079,13 @@ program from before says that a newer one wrote it. The run and each fleet secti
 **Limits that no real campaign reaches.** At most 500 ships come along (`kShipLimit`, the author's check says so) and
 1000 wait (`kMostWaiting`). Of more, those without an officer, the support ships and the small ones go first, and the
 next report tells how many (`bag given_up`). So a save always has room. A run file that still gets too large forgets its
-oldest stations, never the one it stands at (`write_fitting_run_file()`). The places that `create_ships` in `at_start`
-needs are kept free before anything comes along (`arrival_room()`).
+oldest stations, no more than needed and never the one it stands at (`write_fitting_run_file()`); the running program
+forgets the same ones, or they would come back as the newest. The places that `at_start` needs are kept free before
+anything comes along (`arrival_room()`): the most that are taken at one time when its orders run in their order, with
+those of the goals they reach, less what they take away again.
+
+**Numbers of a ship.** Reading and writing have the same limit for each number (`sim::fleet_numbers()`). The experience
+of a crew goes up to 32766: only the training step brings it back to `turn.crew_xp_cap`, which a mod may raise (#2850).
 
 `MISN` keeps the original design of each pending refit in a `refit` line. Old saves and runs load without these
 extensions. A refit already underway in such a save has only the design in the ship record. Its earlier equipment

@@ -328,21 +328,48 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     return out;
 }
 
-std::vector<std::uint8_t> write_fitting_run_file(RunFile file) {
-    auto bytes = write_run_file(file);
-    while (bytes.size() > kMaxRunFile && file.entrances.size() > 1) {
-        // Some at once: each try writes the whole file.
-        constexpr std::size_t kPart = 8;
-        for (std::size_t n = file.entrances.size() / kPart + 1; n > 0 && file.entrances.size() > 1; --n) {
-            const std::size_t oldest = file.current == 0 ? 1 : 0;
-            file.entrances.erase(file.entrances.begin() + static_cast<std::ptrdiff_t>(oldest));
-            file.current -= file.current > 0 ? std::size_t{1} : std::size_t{0};
-        }
-        OPENMOO2_LOG_WARN("campaign", "a run of {} bytes is too large: it goes on with its last {} stations",
-                          bytes.size(), file.entrances.size());
-        bytes = write_run_file(file);
+void forget_oldest(RunFile& file, std::size_t count) {
+    count = std::min(count, file.entrances.size() - std::min<std::size_t>(file.entrances.size(), 1));
+    const std::size_t before = std::min(count, file.current);  // so many go that are older than where he stands
+    const auto here = file.entrances.begin() + static_cast<std::ptrdiff_t>(file.current);
+    file.entrances.erase(here + 1, here + 1 + static_cast<std::ptrdiff_t>(count - before));
+    file.entrances.erase(file.entrances.begin(), file.entrances.begin() + static_cast<std::ptrdiff_t>(before));
+    file.current -= before;
+}
+
+FittingRunFile write_fitting_run_file(const RunFile& file) {
+    FittingRunFile out{.bytes = write_run_file(file)};
+    const std::size_t whole = out.bytes.size();
+    if (whole <= kMaxRunFile || file.entrances.size() < 2) {
+        return out;
     }
-    return bytes;
+    const std::size_t most = file.entrances.size() - 1;
+    const auto without = [&file](std::size_t count) {
+        RunFile shorter = file;
+        forget_oldest(shorter, count);
+        return FittingRunFile{.bytes = write_run_file(shorter), .forgotten = count};
+    };
+    // Mostly one is enough, as a run grows by one station at a time. Else twice as many each time, then the smallest
+    // number between the last two that is enough.
+    std::size_t too_few = 0;
+    for (std::size_t count = 1;; count = std::min(count * 2, most)) {
+        out = without(count);
+        if (out.bytes.size() <= kMaxRunFile || count == most) {
+            break;
+        }
+        too_few = count;
+    }
+    while (out.forgotten - too_few > 1) {
+        const std::size_t half = too_few + (out.forgotten - too_few) / 2;
+        if (auto shorter = without(half); shorter.bytes.size() <= kMaxRunFile) {
+            out = std::move(shorter);
+        } else {
+            too_few = half;
+        }
+    }
+    OPENMOO2_LOG_WARN("campaign", "a run of {} bytes is too large: it goes on without its oldest {} of {} stations",
+                      whole, out.forgotten, file.entrances.size());
+    return out;
 }
 
 Expected<RunFile, RunFileError> read_run_file(std::span<const std::uint8_t> bytes, bool check_sum) {

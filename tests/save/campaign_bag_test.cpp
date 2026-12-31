@@ -629,6 +629,7 @@ TEST_CASE("campaign fleet: whatever an author may build crosses maps with its of
         CHECK(next.serving() == std::vector<int>{kOfficer});
         // Every part of every ship is there again, and in the bag behind this map, too.
         const auto& there = next.game->ships;
+        int aboard = 0;
         for (int i = 0; i < next.game->num_ships; ++i) {
             if (there.u8(i, 0x64) != 0) {
                 continue;
@@ -638,10 +639,21 @@ TEST_CASE("campaign fleet: whatever an author may build crosses maps with its of
             const auto packed =
                 std::ranges::find_if(bag.ships, [&](const auto& s) { return s.design.name == now.design.name; });
             REQUIRE(packed != bag.ships.end());
-            now.officer = packed->officer;
+            // The officer as the map has it, and on the other side the ship that he says he is on.
+            now.officer = there.i16(i, 0x74);
             CHECK(now == *packed);
+            if (now.officer >= 0) {
+                ++aboard;
+                CHECK(next.game->leaders.i16(now.officer, kAssigned) == i);
+            }
         }
-        CHECK(campaign::bag_after(bag, along, *next.game, 0, true, false).ships.size() == bag.ships.size());
+        CHECK(aboard == 1);
+        const Bag again = campaign::bag_after(bag, along, *next.game, 0, true, false);
+        CHECK(again.ships.size() == bag.ships.size());
+        for (const auto& ship : bag.ships) {
+            CAPTURE(ship.design.name);
+            CHECK(std::ranges::find(again.ships, ship) != again.ships.end());
+        }
     }
     // Only a record nobody understands stays behind, and then without its officer.
     game.ships.w8(odd, 0x10, 77);
@@ -731,6 +743,58 @@ TEST_CASE("campaign fleet: what the author's start creates keeps its room (#2525
     for (const auto& order : map.mission.at_start) {
         CHECK(sim::carry_out_order(*map.game, map.mission, map.state, order, map.step, &all_rules()).empty());
     }
+}
+
+TEST_CASE("campaign fleet: the start keeps the most places it takes at one time (#2851)", "[save][campaign]") {
+    using Kind = sim::CampaignOrderKind;
+    NewMap map;
+    map.mission.designs.push_back({.name = "Escort", .hull = 1});
+    map.mission.groups = 2;
+    map.state.groups = {0, 0};
+    const auto create = [](int amount, int group = -1) {
+        return sim::CampaignOrder{
+            .kind = Kind::create_ships, .who = 1, .star = 3, .index = group, .number = 0, .amount = amount};
+    };
+    const sim::CampaignOrder reach{.kind = Kind::end_goal, .index = 0, .state = sim::GoalState::reached};
+    const sim::CampaignOrder first_goes{.kind = Kind::remove_group, .index = 0};
+    const sim::CampaignOrder loose_go{.kind = Kind::remove_ships, .who = 1};
+    map.mission.goals.push_back({.required = false, .then = {create(20)}});
+    map.state.goals.push_back({});
+    int most = 0;
+    SECTION("behind a goal that is reached at once, and only once") {
+        map.mission.at_start = {create(5), reach};
+        most = 25;
+    }
+    SECTION("a goal that has failed gives nothing") {
+        auto fails = reach;
+        fails.state = sim::GoalState::failed;
+        map.mission.at_start = {create(20), fails};
+        most = 20;
+    }
+    SECTION("a group that goes makes room for the next one") {
+        map.mission.at_start = {create(20, 0), first_goes, create(20, 0), create(5, 1)};
+        most = 25;
+    }
+    SECTION("so do ships without a group") {
+        map.mission.at_start = {create(20), loose_go, create(18, 1), create(7)};
+        most = 25;
+    }
+    SECTION("the first ones can be the most") {
+        map.mission.at_start = {create(20, 0), create(20, 1), first_goes, create(3)};
+        most = 40;
+    }
+    REQUIRE(most > 0);
+    Bring take;
+    take.ships.emplace();
+    Bag bag;
+    bag.ships.assign(600, {.design = {.name = "Many"}});
+    const int room = sim::fleet_room(*map.game);
+    REQUIRE(room <= campaign::kShipLimit + 20);
+    const Bag along = map.bring(bag, take);
+    CHECK(static_cast<int>(along.ships.size()) == room - most);
+    const auto begun = sim::begin_mission(*map.game, map.mission, map.state, &all_rules());
+    CHECK(begun.refused == 0);
+    CHECK(begun.dropped == 0);
 }
 
 TEST_CASE("campaign fleet: a thousand ships wait, the ones worth least are given up and told (#2525)",

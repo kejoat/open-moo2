@@ -3,10 +3,14 @@
 #pragma once
 // Small campaigns as text for the tests (#620): a complete one, and the same with one part replaced.
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/sim/campaign_fleet.hpp"
 
 namespace openmoo2::test {
 
@@ -41,6 +45,25 @@ inline std::string with(std::string text, std::string_view from, std::string_vie
     INFO("not in the text: " << from);
     REQUIRE(at != std::string::npos);
     return text.replace(at, from.size(), to);
+}
+
+// The largest fleet that can wait for a later map, a thousand ships that are all different and other ones for each
+// `map`: no campaign does that, but the file of its run gets too large with some eighty of them.
+inline std::vector<sim::FleetShip> thousand_ships(int map) {
+    std::vector<sim::FleetShip> out;
+    for (int n = 0; n < campaign::kMostWaiting; ++n) {
+        sim::FleetShip ship{
+            .design = {.name = std::string(12, '\xF4') + std::to_string(n % 1000), .hull = 4, .picture = 32}};
+        for (std::size_t w = 0; w < 8; ++w) {
+            ship.design.weapons[w] = {.weapon = static_cast<std::uint8_t>(1 + (map + n) % 39),
+                                      .count = static_cast<std::uint8_t>(1 + n % 99),
+                                      .arc = 16,
+                                      .mods = static_cast<std::uint16_t>((n * 31 + map * 7 + 1000) & 0x7FFF),
+                                      .ammo = 20};
+        }
+        out.push_back(std::move(ship));
+    }
+    return out;
 }
 
 // Its texts, complete in English only.
