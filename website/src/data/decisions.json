@@ -17,42 +17,6 @@
 			"why": "Nobody loses an empire for good because of a broken line or a mistake, and it can be built now. The computer player can be added later as a second choice."
 		},
 		{
-			"id": "Q161",
-			"when": "now",
-			"issue": 2626,
-			"title": "Bottom bar: which lettering for the buttons?",
-			"asked": "2026-12-31",
-			"about": "You wished for new letters on all buttons of the bar below the map: evenly spaced, with a slant that fits the bar. Four designers who did not see each other's work made 13 samples (A, B, C from Astra, D from Opus). All are even; they differ in slant, weight and corners, and the differences are small. The pictures are the real bar in the size of your 5120 x 2160 screen, except the overview. They are samples, not yet in the game: the one you choose gets built next, only for the Remake.",
-			"pictures": [
-				{ "title": "1. The whole bar", "note": "Half the size on your screen. On top the bar as it is today.", "images": [
-					{ "file": "q161-1.webp", "label": "Today and all 13 samples, whole bar", "alt": "The bottom bar with 13 kinds of letters below each other", "width": 2560, "height": 2618 }
-				] },
-				{ "title": "2. Left side", "note": "The size on your screen.", "images": [
-					{ "file": "q161-2.webp", "label": "COLONIES, PLANETS, FLEETS", "alt": "The left buttons with 13 kinds of letters", "width": 3534, "height": 2002 }
-				] },
-				{ "title": "3. Right side", "note": "Two thirds of the size on your screen.", "images": [
-					{ "file": "q161-3.webp", "label": "DESIGN, ZOOM, LEADERS, RACES, INFO", "alt": "The middle and right buttons with 13 kinds of letters", "width": 3534, "height": 1498 }
-				] }
-			],
-			"options": [
-				{ "key": "A1", "name": "Foundry", "means": "Round shoulders, dark, close to today's letters." },
-				{ "key": "A2", "name": "Chamfer", "means": "Cut corners instead of round ones, a little paler." },
-				{ "key": "A3", "name": "Transit", "means": "Even strokes, the palest of the first designer." },
-				{ "key": "B1", "name": "Arc", "means": "Round letters, a gentle fan." },
-				{ "key": "B2", "name": "Facet", "means": "Straight facets, dark and clear." },
-				{ "key": "B3", "name": "Deck", "means": "Wider letters, a little paler." },
-				{ "key": "C1", "name": "Arc", "means": "Round letters, slant halfway between the edges of the buttons and an even fan." },
-				{ "key": "C2", "name": "Cut corners", "means": "Cut corners, dark." },
-				{ "key": "C3", "name": "Broad stroke", "means": "Broad strokes, a little paler." },
-				{ "key": "D1", "name": "Even fan", "means": "DESIGN and LEADERS stand upright like ZOOM; from there every button leans a step more. Medium weight." },
-				{ "key": "D2", "name": "Along the edges", "means": "Every letter leans like the button edge beside it, so the lean changes inside a word." },
-				{ "key": "D3", "name": "Airy", "means": "As D1, but thinner letters with more room between them." },
-				{ "key": "D4", "name": "Heavy", "means": "As D1, but the thickest letters." }
-			],
-			"recommend": "D1",
-			"why": "The slant grows in even steps from the middle outwards, so the bar looks the same on both sides, and the letters are dark and easy to read. If you like thinner letters, take D3, which its designer prefers."
-		},
-		{
 			"id": "Q160",
 			"when": "now",
 			"issue": 2641,
@@ -100,6 +64,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S205", "issue": 2626, "date": "2026-12-31", "title": "The bottom bar gets the lettering B3, \"Deck\"", "decision": "B3, Deck.", "effect": "All nine words of the bar below the map get new letters in the Remake, evenly spaced and with a slant that fits the bar. Classic keeps the original's." },
 		{ "id": "S204", "issue": 2766, "date": "2026-12-31", "title": "The host of a network game may go on alone with a saved game", "decision": "Yes, after a question.", "effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more." },
 		{ "id": "S203", "issue": 2583, "date": "2026-12-31", "title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost", "decision": "Both repairs are on in new games of the Remake.", "effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original." },
 		{ "id": "S202", "issue": 2633, "date": "2026-12-30", "title": "A battle fought by hand gets a line in the message log, too", "decision": "Yes, the same line as for a battle that is worked out at once.", "effect": "Remake only, one line for each person who took part (#2633)." },
