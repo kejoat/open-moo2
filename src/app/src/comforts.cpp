@@ -349,12 +349,17 @@ void Comforts::message(std::string_view what, std::string_view english, std::str
 }
 
 // A key or click during a run of turns stops it.
-bool Comforts::interrupt_run() {
+bool Comforts::interrupt_run(const ui::InputEvent& press) {
     if (!session_.run.active || stack_.empty() || stack_.finished()) {
         return false;
     }
-    if (stack_.top()->name() != "galaxy-map" && !stack_.fading()) {
-        return false;  // the box of the run (or a question) takes its own input
+    const ui::Screen& top = *stack_.top();
+    if (!stack_.fading() && top.name() != kMapScreen && !top.only_works()) {
+        if (top.name() != "run-turns" || press.type != ui::InputEvent::Type::key_down) {
+            return false;  // a question takes its own input, and clicks reach the box by themselves
+        }
+        stack_.handle(press);  // the box stops the run, but for an Enter that comes too soon (#2600)
+        return true;
     }
     stop_run(session_, "a key or a click", "Run stopped.", "Durchlauf angehalten.");
     return true;
@@ -373,7 +378,7 @@ bool Comforts::key(const ui::InputEvent& event) {
 bool Comforts::take_key(const ui::InputEvent& event) {
     layer_.dismiss();
     since_input_ = 0;
-    if (event.type == ui::InputEvent::Type::key_down && interrupt_run()) {
+    if (event.type == ui::InputEvent::Type::key_down && interrupt_run(event)) {
         return true;
     }
     if (stack_.finished() || stack_.fading()) {
@@ -426,7 +431,7 @@ bool Comforts::mouse(const ui::InputEvent& event) {
     if (event.type != ui::InputEvent::Type::mouse_up) {
         layer_.dismiss();  // not on the release: it may belong to the click that brought the message
     }
-    if (event.type == ui::InputEvent::Type::mouse_down && interrupt_run()) {
+    if (event.type == ui::InputEvent::Type::mouse_down && interrupt_run(event)) {
         return true;
     }
     return event.type == ui::InputEvent::Type::mouse_wheel && !settings_.comforts.wheel_lists && !stack_.empty() &&

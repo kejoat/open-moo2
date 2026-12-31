@@ -69,10 +69,11 @@ public:
     // All four outlive the object; `settings` are the effective ones (effective_comfort_settings), read at every event.
     Comforts(const Options& options, Session& session, ui::ScreenStack& stack, const ComfortSettings& settings);
 
+    // While a run of turns is on (#294) every key and every press of a button stops it and goes no further, before F10
+    // or a comfort can have it (#2772): on its box, on the bare map between two turns, while a turn is worked out and
+    // while a screen fades. True = the press was for the run.
+    [[nodiscard]] bool interrupt_run(const ui::InputEvent& press);
     // True when the key press was a comfort's key; the screens must not get it then.
-    // While a run of turns is on (#294) every key and every press of a button stops it and goes no further: on the bare
-    // map (between two turns, a window that just closed) and while a screen fades. The box of the run handles its own.
-    [[nodiscard]] bool interrupt_run();
     bool key(const ui::InputEvent& event);
     // A mouse event on its way to the screens (tooltips follow the pointer). True when they must not get it: the wheel
     // over a list while `wheel_lists` is off.
