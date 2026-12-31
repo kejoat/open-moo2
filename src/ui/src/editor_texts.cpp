@@ -313,6 +313,7 @@ void TextsScreen::show_cursor() {
 // ---- what is said ---------------------------------------------------------------------------------------------------
 
 void TextsScreen::tell(std::string text, int times) {
+    take_anyway_ = false;  // the sentence that asks is gone
     note_ = std::move(text);
     note_ticks_ = note_.empty() ? 0 : times * kNoteTicks;
 }
@@ -590,7 +591,6 @@ Transition TextsScreen::take_table() {
     }
     words += ".";
     if (taken->asked > 0) {  // it may be a table of another campaign, or one of before the original was changed
-        take_anyway_ = true;
         words += std::format(" {} {}. {}", say({"Unchanged:", "Unverändert:"}), taken->asked,
                              say({"Reading the table once more replaces that.", "Noch einmal einlesen ersetzt das."}));
     }
@@ -598,6 +598,7 @@ Transition TextsScreen::take_table() {
         words += std::format(" {} {}", taken->left, say({"not taken.", "nicht übernommen."}));
     }
     tell(words, 3);
+    take_anyway_ = taken->asked > 0;
     keep_in_sight();
     show_row();
     if (taken->left == 0 && taken->replaced == 0 && taken->older == 0 && taken->asked == 0) {
@@ -607,10 +608,9 @@ Transition TextsScreen::take_table() {
     std::string why = words + "\n";
     if (taken->asked > 0) {
         why +=
-            say({"Those have another translation already, and the table was not written for this campaign or for "
-                 "other words.",
-                 "Diese haben schon eine andere Übersetzung, und die Tabelle wurde nicht für diese Kampagne oder für "
-                 "andere Worte geschrieben."}) +
+            say({"Those have another translation already. The table may belong to another campaign or to older words.",
+                 "Diese haben schon eine andere Übersetzung. Die Tabelle gehört vielleicht zu einer anderen Kampagne "
+                 "oder zu älteren Worten."}) +
             "\n";
     }
     if (taken->replaced > 0) {
@@ -641,8 +641,9 @@ Transition TextsScreen::take_table() {
 Transition TextsScreen::press(int id) {
     editor::Work& desk = *desk_->work;
     play_anyway_ = play_anyway_ && id == kPlay;
-    take_anyway_ = take_anyway_ && id == kTake;
+    const bool answers = take_anyway_ && id == kTake;
     tell({});
+    take_anyway_ = answers;  // tell() takes every question back
     const auto step_back = [&](bool done, std::string_view what, const std::string& step) {
         if (done) {
             place_->edit = TextEdit{};
@@ -769,6 +770,7 @@ Transition TextsScreen::key(const InputEvent& e) {
     if (e.key == Key::function) {
         constexpr int kHelpKey = 1, kPlayKey = 5, kListKey = 7, kNextKey = 8;
         if (e.number == kNextKey) {
+            take_anyway_ = false;  // another matter: the question about the table is off
             next_missing();
         } else if (e.number == kListKey) {
             // From the check it is the way back; else the check leads to the page this one was opened from.
@@ -905,7 +907,10 @@ Transition TextsScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (under->id == kMainText || under->id == kOtherText) {
+        // The line under the pointer stays there. Without the keyboard a text is shown from its beginning.
+        const std::size_t first = place_->focus == under->id ? place_->texts.first_line : std::size_t{0};
         put_focus(under->id);
+        place_->texts.first_line = first;
         if (const auto t = typed()) {
             (void)in_text(*t);
         }
@@ -934,7 +939,7 @@ Transition TextsScreen::tick() {
     ++ticks_;
     if (note_ticks_ > 0 && --note_ticks_ == 0) {
         note_.clear();
-        take_anyway_ = false;  // the sentence that asks is gone
+        take_anyway_ = false;
     }
     desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
     if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
@@ -1040,10 +1045,11 @@ std::optional<std::pair<std::string, std::string>> TextsScreen::help_of(int id) 
              kTake,
              {"Read the table", "Tabelle einlesen"},
              {"Takes the translations out of that file. Put the finished one in its old place first, saved as CSV "
-              "UTF-8. The first language stays as it is, an empty cell changes nothing, and Undo takes all of it back.",
+              "UTF-8. The first language stays as it is, an empty cell changes nothing, and Undo takes back one "
+              "reading.",
               "Holt die Übersetzungen aus dieser Datei. Lege die fertige zuerst wieder an ihren alten Platz, "
               "gespeichert als CSV UTF-8. Die erste Sprache bleibt, wie sie ist, eine leere Zelle ändert nichts, und "
-              "Rückgängig nimmt alles zurück."}},
+              "Rückgängig nimmt ein Einlesen zurück."}},
         Help{kBefore,
              kNextPoint,
              {"Up and down", "Hinauf und hinab"},
