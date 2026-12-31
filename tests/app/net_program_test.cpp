@@ -320,8 +320,8 @@ TEST_CASE("network program: the same over the line of the library, also a bad on
     Programs p(data_with_stories(bad ? "openmoo2-net-library-bad" : "openmoo2-net-library"), {0, 1}, listens,
                std::make_shared<net::LibraryConnector>());
     play(p, bad ? 3 : 5, false);
-    CHECK(p.joined(0).guest().here());
-    CHECK(p.joined(1).guest().here());
+    // On a slow machine a line may just be broken; the program makes it anew every two seconds (#2733).
+    until(p, "both lines", [&] { return p.joined(0).guest().here() && p.joined(1).guest().here(); });
 }
 
 TEST_CASE("network program: the person at the host and one elsewhere play one after the other (#2482)",
