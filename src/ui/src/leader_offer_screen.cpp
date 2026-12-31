@@ -353,11 +353,12 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     // Verified in the original (2026-12-20 the offer after a turn, 2026-12-23 the leaders screen's question,
     // #227/#235): Escape answers nothing while the question stands. After a turn
     // neither do space and letters other than R and H, and once it is answered a click, Enter, N and Y close the box
-    // (2026-12-27, #1560), Escape does not.
+    // (2026-12-27, #1560), Escape does not; in the Remake it does (#2834).
     const bool after_turn = mode_ == LeaderOfferMode::after_turn;
     if (state_ != LeaderOfferState::question) {
         const bool letter = event.key == Key::character && (event.character == 'n' || event.character == 'y');
-        const bool leaves = click || (key && (!after_turn || event.key == Key::enter || letter));
+        const bool escape = escape_closes_ && event.key == Key::escape;
+        const bool leaves = click || (key && (!after_turn || event.key == Key::enter || letter || escape));
         return leaves ? close(state_ == LeaderOfferState::hired) : Transition::stay();
     }
     if (click && kLeaderOfferHireField.contains(event.pos)) {

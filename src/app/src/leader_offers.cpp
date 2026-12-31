@@ -89,6 +89,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     screen->set_skill_help(skill_help(session, ui::BoxPlace::map));
     screen->set_shows_answer(
         ui::leader_answer_stays(session.program_is_classic(), session.save->header.raw[save::kDifficultyOffset]));
+    screen->set_escape_closes(session.program_is_remake());
     if (session.program_is_classic()) {
         screen->set_button_help([&session](std::string title, std::string text) -> std::unique_ptr<ui::Screen> {
             auto box = ui::load_notice_box_art(*session.assets);

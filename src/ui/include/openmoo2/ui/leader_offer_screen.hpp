@@ -106,6 +106,8 @@ public:
     void set_brings(GiftWords brings) { brings_ = std::move(brings); }
     // After a turn: whether the box stays with the answer until a click, or closes with it.
     void set_shows_answer(bool shows) noexcept { shows_answer_ = shows; }
+    // Remake: Escape closes the answer, too (#2834).
+    void set_escape_closes(bool closes) noexcept { escape_closes_ = closes; }
     // Classic: a right click on a button of the question opens its help, a text with the leader's name and price.
     // `open` makes the box.
     using ButtonHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
@@ -128,6 +130,7 @@ private:
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
     bool shows_answer_ = true;
+    bool escape_closes_ = false;
     ButtonHelp button_help_{};
     SkillHelp skill_help_{};
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).

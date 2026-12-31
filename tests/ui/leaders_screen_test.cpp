@@ -277,6 +277,30 @@ TEST_CASE(
     CHECK_FALSE(hired);
 }
 
+TEST_CASE("leader offer after a turn: in the Remake Escape closes the answer, not the question (#2834)",
+          "[ui][leaders]") {
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    for (const bool remake : {true, false}) {
+        for (const char letter : {'r', 'h'}) {
+            CAPTURE(remake, letter);
+            std::vector<bool> answers;
+            ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "",
+                                         [&](bool hire) { answers.push_back(hire); });
+            screen.set_escape_closes(remake);
+            CHECK(screen.handle(escape).kind == ui::Transition::Kind::stay);
+            ui::InputEvent key = escape;
+            key.key = ui::Key::character;
+            key.character = letter;
+            CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+            CHECK(answers.empty());
+            CHECK(screen.handle(escape).kind == (remake ? ui::Transition::Kind::pop : ui::Transition::Kind::stay));
+            CHECK(answers == (remake ? std::vector<bool>{letter == 'h'} : std::vector<bool>{}));
+        }
+    }
+}
+
 TEST_CASE("leader question of the leaders screen: Escape leaves it open", "[ui][leaders]") {
     // Verified in the original (2026-12-23, #235): the question stays until HIRE or REJECT.
     int answers = 0;
