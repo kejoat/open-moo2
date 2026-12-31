@@ -330,7 +330,13 @@ public:
                 kPopupCloseButton.h};
     }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
-    Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
+    Transition uncovered() override {
+        Transition back = map_.reopen ? map_.reopen() : Transition::stay();
+        if (auto* again = dynamic_cast<StarSystemPopup*>(back.next.get())) {
+            (void)again->stand_on(side_of_map_box(origin_));
+        }
+        return back;
+    }
     // While the box is dragged the map's background stands still below it, without the mark of the star (0x84DB2).
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
         return map_.pass && !drag_.held() ? std::optional{LiveBox{.box = shown(), .star = map_.star}} : std::nullopt;
@@ -345,6 +351,7 @@ public:
 
 private:
     render::Rect reanchor(render::Point anchor) override;
+    [[nodiscard]] render::Point corner() const noexcept override { return origin_; }
     [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
     // The part of the box inside the map window: pushed down it looks out with its title only.
     [[nodiscard]] render::Rect shown() const noexcept {

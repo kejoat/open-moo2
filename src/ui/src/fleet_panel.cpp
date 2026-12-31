@@ -629,7 +629,8 @@ Transition FleetPanel::uncovered() {
     }
     // The panel that comes back stands where it stood: the original keeps it, it is not placed anew.
     Transition back = hooks_.reopen();
-    if (auto* again = dynamic_cast<FleetPanel*>(back.next.get())) {
+    if (auto* again = dynamic_cast<FleetPanel*>(back.next.get());
+        again != nullptr && again->stand_on(side_of_map_box(place()))) {
         again->set_place(place());
     }
     return back;

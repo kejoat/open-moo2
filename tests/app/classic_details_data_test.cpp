@@ -210,6 +210,16 @@ TEST_CASE("map boxes: the fleet panel that comes back after another window size 
         auto g = recorded(save::SidecarMode::modern, folder);
         const auto star = static_cast<std::size_t>(settler(*g, false).star);
         g->session.options.expanding_help = false;
+        g->run(60);
+        // The side on which it opens at first: it comes back there while there is room (#2835).
+        ui::MapBoxSide side;
+        {
+            auto& map = dynamic_cast<ui::GalaxyMapScreen&>(*g->stack.top());
+            const auto icon = sim::fleet_at_star(map.view(), star, static_cast<std::uint8_t>(g->session.viewer));
+            REQUIRE(icon);
+            const auto first = map.open_fleet(*icon);
+            side = ui::side_of_map_box(dynamic_cast<const ui::FleetPanel&>(*first.next).place());
+        }
         press_outpost(*g);
         if (resized) {
             g->stack.set_canvas({1080, 720});
@@ -228,14 +238,15 @@ TEST_CASE("map boxes: the fleet panel that comes back after another window size 
         auto fresh = map.open_fleet(*icon);
         REQUIRE(fresh.next);
         fresh.next->set_canvas(map.whole_picture());
-        const auto& panel = dynamic_cast<const ui::FleetPanel&>(*fresh.next);
+        auto& panel = dynamic_cast<ui::FleetPanel&>(*fresh.next);
+        (void)panel.stand_on(side);
         CHECK(panel.place() == place);
         CHECK(render::Point{panel.frame_x(), panel.frame_y()} == shift);
     }
     fs::remove_all(folder);
 }
 
-TEST_CASE("map boxes: after a resize the box and growing frame match a fresh opening in the Remake",
+TEST_CASE("map boxes: after a resize the box and growing frame match one opened there on its side (#2835)",
           "[app][wide][classic][data]") {
     const fs::path folder = unique_root("openmoo2-map-box-resize");
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
@@ -256,6 +267,10 @@ TEST_CASE("map boxes: after a resize the box and growing frame match a fresh ope
                 return fleet ? dynamic_cast<const ui::FleetPanel&>(screen).place()
                              : dynamic_cast<const ui::StarSystemPopup&>(screen).origin();
             };
+            const auto side_now = [&corner](const ui::Screen& screen) { return ui::side_of_map_box(corner(screen)); };
+            g->session.options.expanding_help = false;
+            const ui::MapBoxSide side = side_now(*open().next);
+            g->session.options.expanding_help = true;
             const auto width = *g->session.panel_width;
             auto first = open();
             REQUIRE(first.next);
@@ -280,9 +295,17 @@ TEST_CASE("map boxes: after a resize the box and growing frame match a fresh ope
             ui::Surface actual, expected;
             g->stack.top()->draw(actual);
             fresh.next->draw(expected);
-            CHECK(std::ranges::equal(actual.pixels().pixels(), expected.pixels().pixels()));
-            CHECK(g->stack.top()->frame_x() == fresh.next->frame_x());
-            CHECK(g->stack.top()->frame_y() == fresh.next->frame_y());
+            const auto opened = dynamic_cast<ui::GrowingBoxScreen&>(*fresh.next).take_box();
+            const bool same_side = side_now(*opened) == side;
+            CAPTURE(same_side);
+            if (same_side) {  // else the frame grows to its old side (fleet_panel_test.cpp)
+                CHECK(std::ranges::equal(actual.pixels().pixels(), expected.pixels().pixels()));
+            }
+            if (!classic) {
+                (void)dynamic_cast<ui::MapBoxScreen&>(*opened).stand_on(side);
+            }
+            CHECK(g->stack.top()->frame_x() == opened->frame_x());
+            CHECK(g->stack.top()->frame_y() == opened->frame_y());
             for (int step = 4; step <= ui::kGrowingSteps; ++step) {
                 g->stack.tick();
             }
@@ -291,6 +314,7 @@ TEST_CASE("map boxes: after a resize the box and growing frame match a fresh ope
             g->session.options.expanding_help = false;
             for (const auto size : {ui::kScreenSize, large, render::Size{840, 480}, ui::kScreenSize}) {
                 CAPTURE(size.w, size.h);
+                const ui::MapBoxSide before = side_now(*g->stack.top());
                 g->stack.set_canvas(size);
                 const auto& box = *g->stack.top();
                 if (classic) {
@@ -300,6 +324,7 @@ TEST_CASE("map boxes: after a resize the box and growing frame match a fresh ope
                     auto again = open();
                     REQUIRE(again.next);
                     again.next->set_canvas(map.whole_picture());
+                    (void)dynamic_cast<ui::MapBoxScreen&>(*again.next).stand_on(before);
                     CHECK(box.frame_x() == again.next->frame_x());
                     CHECK(box.frame_y() == again.next->frame_y());
                     CHECK(corner(box) == corner(*again.next));

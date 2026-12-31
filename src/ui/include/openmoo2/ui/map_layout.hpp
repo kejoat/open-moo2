@@ -86,5 +86,12 @@ void draw_wide_frame(render::Framebuffer8& fb, const WideFrame& frame) noexcept;
 // (Screen::set_frame_shift), so that its box comes to lie beside the star instead of over it, and on a taller canvas
 // above or below it.
 [[nodiscard]] render::Point map_frame_shift(render::Size canvas, render::Point star) noexcept;
+// On which side of its star or fleet such a box stands.
+struct MapBoxSide {
+    bool right = false, below = false;
+    bool operator==(const MapBoxSide&) const = default;
+};
+// The same for a box that is to stand on this side, as far as the canvas has the room.
+[[nodiscard]] render::Point map_frame_shift(render::Size canvas, render::Point star, MapBoxSide side) noexcept;
 
 }  // namespace openmoo2::ui
