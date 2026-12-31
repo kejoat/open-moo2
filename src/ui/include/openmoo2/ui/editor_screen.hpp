@@ -86,6 +86,7 @@ struct ChartPlace {
     std::string aim{};                     // and the keys are at this station
     std::size_t first_way = 0;             // of its ways in the panel, where not all have room
     std::size_t page = 0, answer = 0;      // of the chosen station
+    int leader = 0;                        // whose reservation the lamp shows
     int detail = -1;                       // how much a card shows, 0 the most; -1 = by the room there is
     render::Point scroll{};                // the first column and row of the chart in sight, in pixels
     std::size_t first_line = 0;            // of the text

@@ -12,6 +12,7 @@
 #include "economy_internal.hpp"
 #include "mission_orders.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -83,6 +84,31 @@ int colony_for(const TurnState& game, const CampaignOrder& o) {
     return colony;
 }
 
+// He waits nowhere any more: not as an offer, not at a star.
+void free_leader(TurnState& game, int leader) {
+    RecordTable& leaders = game.leaders;
+    for (int p = 0; p < game.num_players; ++p) {
+        if (game.players.i8(p, kPendingOffer) == leader) {
+            game.players.w8(p, kPendingOffer, 0xFF);
+        }
+    }
+    const int star = leaders.i16(leader, kLeaderAssigned);
+    if (leaders.u8(leader, kLeaderStatus) == kLeaderWaitsAtStar && star >= 0 && star < game.num_stars) {
+        game.stars.w8(star, kStarSpecial, 0);  // he was the find there
+    }
+    leaders.w8(leader, kLeaderStatus, kLeaderFree);
+    leaders.w8(leader, kLeaderEmployer, 0xFF);
+    leaders.w16(leader, kLeaderAssigned, 0xFFFF);
+    leaders.w8(leader, kLeaderTimer, 0);
+}
+
+void change_reservation(TurnState& game, int leader, bool hold) {
+    if (hold) {
+        free_leader(game, leader);
+    }
+    reserve_leader(game.players, leader, hold);
+}
+
 // Works on one game; every public function gives the reason of a refusal, or nothing. What game_order_fault() has
 // looked at is not asked again.
 class Orders {
@@ -108,6 +134,9 @@ public:
                 return create_colony(o);
             case CampaignOrderKind::give_leader:
                 return give_leader(o);
+            case CampaignOrderKind::lock_leader:
+                change_reservation(g_, o.number, o.hold);
+                return {};
             case CampaignOrderKind::bring_leader:
                 return bring_leader(o);
             case CampaignOrderKind::lock_technology:
@@ -380,8 +409,12 @@ private:
     std::string give_leader(const CampaignOrder& o) {
         const std::size_t effects = g_.effects.size(), notes = g_.notes.size();
         const Rng before = g_.rng;
-        std::string error =
-            run_leader_routine(g_, r_, [&o](Leaders& leaders) { leaders.commit(o.number, o.who, true); });
+        const bool gift = o.kind == CampaignOrderKind::give_leader;
+        std::string error = run_leader_routine(g_, r_, [&](Leaders& leaders) {
+            if (leaders.commit(o.number, o.who, true) && gift) {
+                leaders.withdraw_if_full(o.who);
+            }
+        });
         // As every order of a campaign: no trace in the reports and the random stream of the game.
         g_.effects.resize(effects);
         g_.notes.resize(notes);
@@ -389,26 +422,14 @@ private:
         if (error.empty() && g_.leaders.i8(o.number, kLeaderEmployer) != o.who) {
             return std::format("empire {} has no place for leader {}", o.who, o.number);
         }
-        settle(o.who);
-        return error;
-    }
-
-    // He waits nowhere any more: not as an offer, not at a star.
-    void free_leader(int leader) {
-        RecordTable& leaders = g_.leaders;
-        for (int p = 0; p < g_.num_players; ++p) {
-            if (g_.players.i8(p, kPendingOffer) == leader) {
-                g_.players.w8(p, kPendingOffer, 0xFF);
+        if (error.empty()) {
+            reserve_leader(g_.players, o.number, false);
+            if (gift && o.number == kGuardianOfficer) {
+                g_.players.set_mark(kGuardianAlong, kGuardianGift);
             }
         }
-        const int star = leaders.i16(leader, kLeaderAssigned);
-        if (leaders.u8(leader, kLeaderStatus) == kLeaderWaitsAtStar && star >= 0 && star < g_.num_stars) {
-            g_.stars.w8(star, kStarSpecial, 0);  // he was the find there
-        }
-        leaders.w8(leader, kLeaderStatus, kLeaderFree);
-        leaders.w8(leader, kLeaderEmployer, 0xFF);
-        leaders.w16(leader, kLeaderAssigned, 0xFFFF);
-        leaders.w8(leader, kLeaderTimer, 0);
+        settle(o.who);
+        return error;
     }
 
     // A leader from the map before is there only once, wherever this map would have offered him (#2488). An offer to
@@ -435,19 +456,11 @@ private:
                                places, o.number);
         }
         while (!offers.empty() && serving + static_cast<int>(offers.size()) >= places) {
-            free_leader(offers.back());
+            free_leader(g_, offers.back());
             offers.pop_back();
         }
-        free_leader(o.number);
-        const std::int64_t most = std::max(r_.leaders.max_experience, 0);
-        g_.leaders.w16(o.number, kLeaderExperience, std::clamp<std::int64_t>(o.amount, 0, most));
-        if (o.skills != std::array<std::uint32_t, 2>{}) {  // else those the new game has drawn for him
-            constexpr int kGeneral = 0x26, kSpecial = 0x2A, kValue = 0x32;
-            const std::array<std::uint32_t, 2> known = leader_skill_bits(r_.leaders);
-            g_.leaders.w32(o.number, kGeneral, o.skills[0] & known[0]);
-            g_.leaders.w32(o.number, kSpecial, o.skills[1] & known[1]);
-            g_.leaders.w16(o.number, kValue, leader_hire_value(g_.leaders, o.number, r_.leaders, r_.research));
-        }
+        free_leader(g_, o.number);
+        restore_bag_leader(g_.leaders, o, r_);
         return give_leader(o);
     }
 
@@ -673,6 +686,27 @@ private:
 
 }  // namespace
 
+void reserve_map_leaders(TurnState& game, const std::vector<int>& leaders) {
+    for (const int leader : leaders) {
+        const CampaignOrder lock{.kind = CampaignOrderKind::lock_leader, .number = leader, .hold = true};
+        if (game_order_fault(game, lock).empty()) {
+            change_reservation(game, leader, true);
+        }
+    }
+}
+
+void restore_bag_leader(RecordTable& leaders, const CampaignOrder& o, const TurnRules& rules) {
+    const std::int64_t most = std::max(rules.leaders.max_experience, 0);
+    leaders.w16(o.number, kLeaderExperience, std::clamp<std::int64_t>(o.amount, 0, most));
+    if (o.skills != std::array<std::uint32_t, 2>{}) {  // else keep what the new game drew
+        constexpr int kGeneral = 0x26, kSpecial = 0x2A, kValue = 0x32;
+        const auto known = leader_skill_bits(rules.leaders);
+        leaders.w32(o.number, kGeneral, o.skills[0] & known[0]);
+        leaders.w32(o.number, kSpecial, o.skills[1] & known[1]);
+        leaders.w16(o.number, kValue, leader_hire_value(leaders, o.number, rules.leaders, rules.research));
+    }
+}
+
 void tidy_ship_marks(TurnState& state) {
     RecordTable& ships = state.ships;
     if (ships.marks().empty()) {
@@ -786,19 +820,26 @@ std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
                        ? std::string{}
                        : std::format("field {} is not open (state {})", o.number, state);
         }
+        case CampaignOrderKind::lock_leader:
         case CampaignOrderKind::give_leader:
         case CampaignOrderKind::bring_leader: {
-            if (!plays(game, o.who)) {
+            const bool lock = o.kind == CampaignOrderKind::lock_leader;
+            if (!lock && !plays(game, o.who)) {
                 return std::format("empire {} is not in the game", o.who);
             }
             if (o.number < 0 || o.number >= game.leaders.count()) {
                 return std::format("there is no leader {}", o.number);
             }
-            // Free is who is with nobody and waits nowhere: not dead, not stranded at a star, not about to offer.
+            if (lock && !o.hold) {
+                return {};
+            }
+            if (o.kind == CampaignOrderKind::bring_leader && leader_reserved(game.players, o.number)) {
+                return std::format("leader {} is reserved for the story", o.number);
+            }
             const int status = game.leaders.u8(o.number, kLeaderStatus);
             const int employer = game.leaders.i8(o.number, kLeaderEmployer);
-            // Who comes along is also taken from an offer or from the star where he waits.
-            const bool waits = o.kind == CampaignOrderKind::bring_leader &&
+            // A reservation or arrival can take the place of an offer or a find.
+            const bool waits = (lock || o.kind == CampaignOrderKind::bring_leader) &&
                                (status == kLeaderFree || status == kLeaderOffered || status == kLeaderWaitsAtStar);
             return waits || (status == kLeaderFree && employer == -1)
                        ? std::string{}
@@ -838,12 +879,12 @@ std::string apply_game_order(TurnState& game, const TurnRules& rules, const Miss
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 27> kNames{
+    static constexpr std::array<std::string_view, 28> kNames{
         "message",         "show_scene",    "show_goal",     "end_goal",     "set_flag",        "add",
         "end_map",         "give_money",    "reveal_star",   "create_ships", "remove_group",    "hold_group",
         "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",     "lock_treaty",
         "change_relation", "remove_ships",  "give_leader",   "bring_leader", "lock_technology", "limit_research",
-        "take_technology", "bring_field",   "change_planet"};
+        "take_technology", "bring_field",   "change_planet", "lock_leader"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);
@@ -868,7 +909,8 @@ std::string campaign_order_text(const CampaignOrder& order) {
     if (order.kind == CampaignOrderKind::bring_field && order.hold) {
         out += " behind";
     }
-    if (order.kind == CampaignOrderKind::create_ships || order.kind == CampaignOrderKind::hold_group) {
+    if (order.kind == CampaignOrderKind::create_ships || order.kind == CampaignOrderKind::hold_group ||
+        order.kind == CampaignOrderKind::lock_leader) {
         out += order.hold ? " hold" : " free";
     }
     return out;

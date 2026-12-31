@@ -115,6 +115,7 @@ void put_station(Places& out, Stack box, const Rows& rows, const ChartStation& s
             if (s.behind_map || s.brings) {  // nothing can come into a first map
                 out.map_bring = box.down(kLampRows, 4);
             }
+            out.map_leader = box.down(kButtonHeight, 6);
             if (!s.by_hand) {
                 constexpr std::int32_t kGap = 16;
                 const std::int32_t half = (box.w - 2 * kSocket - kGap) / 2;
@@ -400,6 +401,18 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
                            .label = say(s->brings_part ? kBringPart : kBring),
                            .on = s->brings});
         }
+        const int id = place_->chart.leader;
+        const auto i = static_cast<std::size_t>(id);
+        const std::string name = names_ && i < names_->leaders.size() ? names_->leaders[i] : std::string{};
+        const render::Rect row = at.map_leader;
+        constexpr std::int32_t kWidth = 24, kSide = kWidth + 8;
+        out.push_back({.id = kLeaderBefore, .rect = {row.x, row.y, kWidth, row.h}, .label = "<"});
+        out.push_back({.id = kMapReserve,
+                       .kind = Spot::Kind::lamp,
+                       .rect = {row.x + kSide, row.y, row.w - 2 * kSide, row.h},
+                       .label = std::format("{} {} {}", say({"Reserve", "Sperren"}), id, name),
+                       .on = std::ranges::find(s->reserved_leaders, id) != s->reserved_leaders.end()});
+        out.push_back({.id = kLeaderAfter, .rect = {row.x + row.w - kWidth, row.y, kWidth, row.h}, .label = ">"});
     }
     if (s->kind == StationKind::ending) {
         constexpr std::array<Bilingual, 2> kNames{{{"victory", "Sieg"}, {"defeat", "Niederlage"}}};

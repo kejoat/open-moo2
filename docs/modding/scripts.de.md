@@ -129,7 +129,7 @@ Ein Befehl gibt `true` zurück, oder `false` und einen Grund, wenn das Spiel ihn
 | `act.end_map(outcome)` | beendet die Karte: `"won"` (gewonnen), `"lost"` (verloren) oder ein Ergebnis, für das die Karte einen Weg (link) hat, der nach keinem Schalter (flag) und keinem Zähler (counter) fragt. Der letzte Befehl einer Funktion, und nicht vor dem Ende des ersten Spielzugs |
 | `act.give_money(who, amount)` | gibt Geld oder nimmt es, nie unter 0 |
 | `act.give_technology(who, number)` | schenkt eine Technologie |
-| `act.give_leader(who, number)` | ein Anführer, den niemand hat, tritt kostenlos in seinen Dienst. Es muss einen Platz für einen Anführer dieser Art geben |
+| `act.give_leader(who, number)` | ein Anführer, den niemand hat, tritt kostenlos in seinen Dienst. Es muss einen Platz für einen Anführer dieser Art geben. Bei Erfolg endet die Sperre für diesen Anführer auf der Karte |
 | `act.give_building(who, place, number)` | schenkt seiner größten Kolonie an diesem Ort ein Gebäude |
 | `act.reveal_star(who, place)` | es hat den Stern von jetzt an gesehen |
 | `act.set_treaty(who, whom, treaty)` | setzt den Vertrag der beiden: die fünf Wörter von `game.treaty` |

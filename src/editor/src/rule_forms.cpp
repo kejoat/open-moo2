@@ -488,6 +488,31 @@ std::vector<Form> make_effects() {
                                           {"How much? Less than 0 takes away.", "Wie viel? Unter 0 nimmt weg."}),
                                    -kFar, 50)},
          .simple = true});
+    const Slot leader{.member = "number",
+                      .kind = SlotKind::leader,
+                      .ask = {"Which leader?", "Welcher Anführer?"},
+                      .least = 0,
+                      .most = kMostLeader};
+    const Slot kind{.member = "kind",
+                    .kind = SlotKind::word,
+                    .ask = {"What is reserved?", "Was ist gesperrt?"},
+                    .words = {{"leader", {"leader", "Anführer"}}}};
+    add({.name = "give_leader",
+         .group = science,
+         .title = {"A leader joins an empire", "Ein Anführer tritt in Dienst"},
+         .sentence = {"{who} hires {number} for free", "{who} stellt {number} kostenlos ein"},
+         .slots = {who(), leader},
+         .simple = true});
+    add({.name = "allow",
+         .group = science,
+         .title = {"Release a reserved leader", "Einen gesperrten Anführer freigeben"},
+         .sentence = {"release {kind} {number} for all empires", "{kind} {number} für alle Reiche freigeben"},
+         .slots = {kind, leader}});
+    add({.name = "forbid",
+         .group = science,
+         .title = {"Reserve a leader", "Einen Anführer sperren"},
+         .sentence = {"reserve {kind} {number} for the story", "{kind} {number} für die Geschichte sperren"},
+         .slots = {kind, leader}});
     add({.name = "give_technology",
          .group = science,
          .title = {"Somebody learns something", "Jemand lernt etwas"},

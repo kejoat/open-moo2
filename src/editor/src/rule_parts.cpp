@@ -83,6 +83,10 @@ std::string_view group_name(const JsonValue& v) noexcept {
 }
 
 bool fits(const JsonValue& part, const Form& form, std::string_view name) {
+    if ((form.name == "allow" || form.name == "forbid") &&
+        (text_in(part, "kind") != "leader" || !whole_in(part, "number"))) {
+        return false;  // leave technology rules and lists as written
+    }
     return std::ranges::all_of(part.members, [&](const JsonMember& member) {
         const auto& [called, value] = member;
         if (called == name) {

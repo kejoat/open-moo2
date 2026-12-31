@@ -16,6 +16,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plan.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 
 namespace openmoo2::editor {
 
@@ -253,6 +254,11 @@ struct Reader {
                 s.by_hand = !read_plan(document, s.id).has_value();
                 s.play_on = play_on_in(v, document.find({std::string{kMain}}));
                 std::tie(s.brings, s.brings_part) = bring_in(v);
+                for (const JsonValue& n : list_in(v, "reserved_leaders")) {
+                    if (n.is_integer() && n.integer >= 0 && n.integer <= kMostLeader) {
+                        s.reserved_leaders.push_back(static_cast<int>(n.integer));
+                    }
+                }
                 links(v, s);
                 break;
             case StationKind::scene: {

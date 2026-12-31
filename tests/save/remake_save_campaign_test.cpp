@@ -80,6 +80,24 @@ TEST_CASE("remake save: what a briefing was told with stands in a part that olde
     CHECK_FALSE(serialize_remake_save(save, "c.omsave").has_value());
 }
 
+TEST_CASE("remake save: the choice of leaders has its own optional section (#2524)", "[save][campaign]") {
+    RemakeSave save = game(true);
+    const auto old = serialize_remake_save(save, "c.omsave");
+    REQUIRE(old);
+    CHECK_FALSE(has_tag(*old, "pick"));
+    save.campaign_pick = {"map first 2 0", "leader 12"};
+    const auto bytes = serialize_remake_save(save, "c.omsave");
+    REQUIRE(bytes);
+    CHECK(has_tag(*bytes, "pick"));
+    const auto back = parse_remake_save(*bytes, "c.omsave");
+    REQUIRE(back);
+    CHECK(back->campaign_map == save.campaign_map);
+    CHECK(back->campaign_run == save.campaign_run);
+    CHECK(remake_settings_sidecar(*back).campaign_pick == save.campaign_pick);
+    save.campaign_pick = {"leader 12\n"};
+    CHECK_FALSE(serialize_remake_save(save, "c.omsave"));
+}
+
 TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
     const RemakeSave save = game(true);
     const auto bytes = serialize_remake_save(save, "c.omsave");

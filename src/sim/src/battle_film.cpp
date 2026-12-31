@@ -108,7 +108,7 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
     constexpr int kLastServing = 3;
     const bool serves =
         s.leaders.u8(kGuardianOfficer, kLeStatus) <= kLastServing && s.leaders.i8(kGuardianOfficer, kLeEmployer) >= 0;
-    const bool already = serves || s.players.mark(kGuardianAlong) != 0;
+    const bool already = serves || s.players.mark(kGuardianAlong) != 0 || leader_reserved(s.players, kGuardianOfficer);
     out.officer = !already && ship >= 0 && calls.officers(empire) < max_officers;
     if (out.officer) {
         note_hired(s.players, empire, kGuardianOfficer);

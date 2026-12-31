@@ -5,6 +5,7 @@
 // can take into a later one. Every map that ends fills it, the next map says what it takes (Bring), and what is left
 // behind stays in it. A second try at a map begins with the same bag. Numbers only; ships are not in it yet.
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -45,12 +46,34 @@ struct Bag {
 // What a technology costs in the research; none = nobody can research it, it only comes from others.
 [[nodiscard]] std::optional<std::int64_t> technology_cost(const sim::ResearchRules& rules, int technology);
 
+// One attempt at a map. The bag itself stays whole, even when nobody is marked.
+struct LeaderChoice {
+    struct Row {
+        BagLeader leader{};
+        std::size_t kind = 0;
+        bool available = false, marked = false;
+    };
+    std::vector<Row> rows{};  // most experience first, then record number
+    int limit = 0;
+    std::array<int, 2> places{};
+    [[nodiscard]] std::array<int, 2> counts() const;
+    [[nodiscard]] std::vector<int> marked() const;
+    // False when there is no place for this leader.
+    bool toggle(std::size_t index);
+};
+
+// No question without an explicit limit, with zero places, or when everyone fits.
+[[nodiscard]] std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
+                                                        const sim::Mission& mission, const Bag& bag, const Bring& bring,
+                                                        Level level);
+
 // The beginning of a map: takes out of the bag what the map says and gives it to the human as orders of the campaign.
 // `step` gets the orders for the journal. Of the leaders those with the most experience come first. What finds no place
-// stays in the bag. The result is what has come along; what the new game gives anyway is not named.
+// stays in the bag. When `marked` is given only those records may come, even if places stay empty.
+// The result is what has come along; what the new game gives anyway is not named.
 [[nodiscard]] Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
                               sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
-                              sim::MissionStep& step);
+                              sim::MissionStep& step, const std::vector<int>* marked = nullptr);
 
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
 // has its field, which is open again. The bag of the run still has both for a later map.

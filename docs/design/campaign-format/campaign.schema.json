@@ -417,6 +417,31 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["do"],
+      "allOf": [
+        {
+          "if": { "properties": { "do": { "const": "give_leader" } } },
+          "then": {
+            "required": ["who", "number"],
+            "propertyNames": { "enum": ["do", "who", "number"] },
+            "properties": { "number": { "$ref": "#/$defs/leader" } }
+          }
+        },
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "leader" } } },
+          "then": {
+            "required": ["number"],
+            "propertyNames": { "enum": ["do", "kind", "number"] },
+            "properties": {
+              "do": { "enum": ["allow", "forbid"] },
+              "number": { "oneOf": [
+                { "$ref": "#/$defs/leader" },
+                { "type": "array", "items": { "$ref": "#/$defs/leader" } }
+              ] }
+            }
+          },
+          "else": { "properties": { "number": { "items": { "minimum": 1 } } } }
+        }
+      ],
       "properties": {
         "do": {
           "enum": [
@@ -440,7 +465,7 @@
         "text": { "$ref": "#/$defs/textKey" },
         "state": { "enum": ["reached", "failed"] },
         "treaty": { "enum": ["none", "non_aggression", "alliance", "trade", "research"] },
-        "kind": { "enum": ["technology", "building", "hull"], "description": "allow and forbid; only technology can be played yet." },
+        "kind": { "enum": ["technology", "leader", "building", "hull"], "description": "allow and forbid work for technologies and leaders. A leader is reserved for all empires." },
         "order": {
           "enum": ["move", "attack_star", "stay", "free"],
           "description": "stay: the group is held in its place; free: the computer player may order it again."
@@ -460,7 +485,7 @@
           "description": "allow and forbid take several at once.",
           "oneOf": [
             { "type": "integer", "minimum": 0, "maximum": 999 },
-            { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 211 } }
+            { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 211 } }
           ]
         },
         "count": { "$ref": "#/$defs/number" },
@@ -483,6 +508,7 @@
       }
     },
     "leader": { "type": "integer", "minimum": 0, "maximum": 66 },
+    "leaderLimit": { "type": "integer", "minimum": 0, "maximum": 67 },
     "speaker": {
       "description": "Who speaks: the id of an empire of the map, a leader, or a name of the author's.",
       "oneOf": [
@@ -776,7 +802,22 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "choose": { "$ref": "#/$defs/number", "description": "So many (0 to 67), those with the most experience first; left out: all who find a place." }
+            "choose": {
+              "description": "The player may choose up to this many leaders (0 to 67), with the most experienced marked first. Omit to take everyone who fits automatically.",
+              "oneOf": [
+                { "$ref": "#/$defs/leaderLimit" },
+                {
+                  "type": "object",
+                  "required": ["easy", "normal", "hard"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "easy": { "$ref": "#/$defs/leaderLimit" },
+                    "normal": { "$ref": "#/$defs/leaderLimit" },
+                    "hard": { "$ref": "#/$defs/leaderLimit" }
+                  }
+                }
+              ]
+            }
           }
         },
         "ships": {
@@ -878,6 +919,10 @@
         "designs": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/design" } },
         "research": { "$ref": "#/$defs/research" },
         "bring": { "$ref": "#/$defs/bring" },
+        "reserved_leaders": {
+          "description": "Keep these leaders out of offers, finds, rewards and arrivals on this map until allow or give_leader.",
+          "type": "array", "maxItems": 67, "uniqueItems": true, "items": { "$ref": "#/$defs/leader" }
+        },
         "at_start": { "$ref": "#/$defs/effects" },
         "briefing": {
           "type": "object",

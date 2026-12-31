@@ -432,6 +432,7 @@ TEST_CASE("leader orders: a hero who takes the last place sends the waiting offe
         }
         leader(s, kHero, 1, 5, 0xFF, kStar);
         leader(s, kWaiting, 1, 0xFF, 0, 0xFFFF);
+        s.leaders.w16(kWaiting, 0x24, 0);
         s.players.w8(0, 0x5A1, kWaiting);
         LeaderState ls;
         ls.leaders = s.leaders;
@@ -443,6 +444,7 @@ TEST_CASE("leader orders: a hero who takes the last place sends the waiting offe
         CHECK(Leaders(ls, rules.leaders).rescue_marooned(kStar, 0));
         CHECK(ls.leaders.u8(kHero, 0x3A) == 0);
         CHECK(ls.leaders.u8(kHero, 0x39) == 0);
+        CHECK(ls.leaders.u16(kWaiting, 0x24) == (fix && own == 3 ? rules.leaders.level_start[1] : 0));
         return std::pair{ls.players.u8(0, 0x5A1), ls.leaders.u8(kWaiting, 0x3A)};
     };
     CHECK(found(true, 3) == std::pair{0xFF, 0xFF});        // nobody asks, and he can be offered again later

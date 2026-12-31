@@ -71,10 +71,13 @@ Was du hier wählst, gilt nur für diese Kampagne. Dein nächstes normales Spiel
   lässt sich dann auch wie ein normales Spiel gewinnen. Lege die Kampagne von jemand anderem in den Ordner `campaigns`: Startest du einen Ordner mit
   `--campaign` auf der Befehlszeile, gilt das als dein Ja, und niemand fragt. Bei einer Datei `.omcampaign` wirst du immer gefragt.
 - **Was du hast, kann mitkommen** in die nächste Karte: Geld, Technologien samt dem Fortschritt deiner Forschung, Anführer. Was und wie viel, bestimmt der Autor; eine Seite vor der Einleitung sagt dir, was
-  mitgekommen ist. Anführer behalten ihre Erfahrung; dürfen nicht alle mit, kommen die mit der meisten. Was zurückbleibt, kann auf einer späteren Karte wieder da sein. Versuchst du eine Karte noch einmal, kommt dasselbe mit.
+  mitgekommen ist. Anführer behalten ihre Erfahrung. Setzt der Autor eine Grenze und konkurrieren mehrere verfügbare Anführer um die Plätze, wählst du vor der Einleitung aus. Du siehst Art, Stufe, Fähigkeiten und Unterhalt.
+  Die Erfahrensten sind markiert, bis zu vier Schiffsoffiziere und vier Kolonieführer. Mit einem Klick oder mit **Auf/Ab** und **Leertaste** änderst du die Auswahl. **Links/Rechts** blättert. **Start** oder **Enter** bestätigt, **Escape** fragt, ob du aufhören willst.
+  Wer nicht markiert ist, wartet auf eine spätere Karte. Bei einem neuen Versuch wählst du aus derselben Tasche neu. Ein Spielstand aus dem ersten Spielzug behält deine Auswahl.
   Die Seite zeigt auch einen Mindestbetrag auf der ersten Karte und neue Technologien von Anführern. Was nicht mehr in die Staatskasse passt, wartet auf eine spätere Karte.
   Stellst du einen zurückgebliebenen Anführer erneut ein, scheidet er bei Tod oder Entlassung aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
-  Kam der Offizier des Wächters mit, erhält der Sieger über den Wächter das Schiff ohne diesen Offizier.
+  Kam der Offizier des Wächters mit oder trat er durch die Geschichte in Dienst, erhält der Sieger das Schiff ohne ihn, auch nach Entlassung oder Tod.
+  Die Festung der Invasoren kämpft ohne ihren Offizier, solange er für die Geschichte gesperrt ist oder einem Reich dient.
 - **Die Forschung kann Grenzen haben.** Eine Kampagne darf die endlosen Stufen weglassen, bei bestimmten Kosten aufhören oder einzelne Technologien sperren, bis in der Geschichte etwas geschieht. Das gilt für
   jedes Reich der Karte. Im Baum der Technologien steht ein Stern (`*`) vor dem, was gesperrt ist, und vor dem "..." eines Zweiges,
   der deshalb nicht weitergeht.
@@ -176,7 +179,8 @@ Linien sind die Wege dazwischen. Es gibt Karten, Szenen mit Text, Entscheidungen
 - **Die gewählte Station** änderst du rechts: ihren Namen, ihren Text, die Antworten einer Entscheidung. Bei einer Karte führen Knöpfe zu den
   Völkern, der Galaxie, den Zielen und dem Text.
 - **Bleiben nach dem Sieg** sagt, ob der Spieler weiterspielen darf, wenn eine Karte gewonnen und noch ein anderes Ziel offen ist. Die Lampe auf der Seite **Kampagne** gilt für jede Karte, die einer Karte nur für diese.
-- **Was er hat, kommt mit** steht bei einer Karte, die auf eine andere folgt. Schalte es ein, und der Spieler behält sein Geld, seine Technologien und seine Anführer. Wie viel höchstens mitkommt, kannst du von Hand in die Datei schreiben.
+- **Sperren** hält einen Anführer auf dieser Karte für alle Reiche aus Angeboten, Funden und Belohnungen heraus. Mit den Pfeilen neben der Lampe suchst du ihn aus. In der Tasche wartet er. Soll er erst auf der zweiten Karte auftreten, sperre ihn auf beiden Karten mit `"reserved_leaders": [12]`. Mit `give_leader` tritt er durch ein Ereignis oder eine Antwort in den Dienst eines Reichs. Mit `allow` gibst du ihn für alle frei.
+- **Was er hat, kommt mit** steht bei einer Karte, die auf eine andere folgt. Schalte es ein, und der Spieler behält sein Geld, seine Technologien und seine Anführer. Schreibe in der Datei unter `bring` etwa `"leaders": { "choose": 2 }`, damit der Spieler bis zu zwei Anführer wählen darf.
 - **Eine gelbe oder rote Lampe** heißt, dass etwas fehlt. Die Zeile unten sagt, was, **Zeigen** geht genau an die Stelle, und der Knopf daneben behebt es.
 - **Prüfen** (oder **F7**) zeigt alles auf einmal, was falsch ist oder fehlt. Rot hält die Kampagne auf, Gelb ist ein Hinweis. **Zeigen** öffnet die Seite, auf der du es ändern kannst, **Zurück** führt wieder zur Liste.
 - **Ziehe eine Station,** um sie zu verschieben, ziehe den leeren Himmel, um weiter zu sehen, drehe das Mausrad für kleinere oder größere Felder.

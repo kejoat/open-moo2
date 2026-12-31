@@ -70,6 +70,7 @@ public:
     // Whether money, technologies and leaders come along into the map (#2488): all of them, or nothing. Limits are
     // written by hand; they go when it is switched off.
     [[nodiscard]] ChartResult set_bring(std::string_view station, bool all) const;
+    [[nodiscard]] ChartResult toggle_leader(std::string_view station, int leader) const;
     // A title of its own for a station that shares its text with the campaign or with another station; with it the
     // place of the text. No commands = it has one.
     struct OwnTitle {

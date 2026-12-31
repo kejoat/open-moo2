@@ -121,7 +121,8 @@ int Leaders::offer_chance(int player) const {
 }
 
 bool Leaders::offer_candidate(int lid) const {
-    return employer(lid) == -1 && lid != r_.never_offered[0] && lid != r_.never_offered[1] && status(lid) == stNone;
+    return employer(lid) == -1 && lid != r_.never_offered[0] && lid != r_.never_offered[1] && status(lid) == stNone &&
+           !leader_reserved(s_.players, lid);
 }
 
 // A random candidate of a kind the empire has room for; the range of leader ids grows with the game. -1 after too many
@@ -410,12 +411,26 @@ void Leaders::withdraw_offer(int lid, int player) {
     s_.players.w8(player, oPendingOffer, 0xFF);
 }
 
+void Leaders::withdraw_if_full(int player, bool discovery) {
+    const int waiting = s_.players.i8(player, oPendingOffer);
+    if (waiting < 0 || waiting >= kLeaders || employer(waiting) != player || status(waiting) != stNone ||
+        finds_place(waiting, player)) {
+        return;
+    }
+    if (discovery) {
+        release(waiting);  // the discovery rule also advances experience
+        s_.players.w8(player, oPendingOffer, 0xFF);
+    } else {
+        withdraw_offer(waiting, player);
+    }
+}
+
 // The answer to an offer: hired, or kept as an offer. A full kind first drops its oldest offer.
-void Leaders::commit(int lid, int player, bool hire) {
+bool Leaders::commit(int lid, int player, bool hire) {
     OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is {}", player, lid, hire ? "hired" : "kept as an offer");
     if (!has_place(lid, player, hire)) {
         OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {}", player, lid);
-        return;
+        return false;
     }
     int oldest = -1;
     int age = 0;
@@ -437,7 +452,7 @@ void Leaders::commit(int lid, int player, bool hire) {
             release(oldest);
         } else if (!(own_limits() && hire)) {
             OPENMOO2_LOG_DEBUG("sim", "empire {}: no place for leader {} and no older offer to drop", player, lid);
-            return;
+            return false;
         }  // else one of the places is free: offers of this turn do not keep him out
     }
     s_.leaders.w8(lid, lTimer, 0);
@@ -453,6 +468,7 @@ void Leaders::commit(int lid, int player, bool hire) {
     if (kind(lid) == 1) {
         effect(LeaderEffectKind::recalc_empire, player);
     }
+    return true;
 }
 
 // Assignment to a star system or a ship: the one who was there and the old place are freed.
@@ -570,13 +586,8 @@ bool Leaders::rescue_marooned(int star, int player) {
         s_.leaders.w16(found_lid, lAssigned, kNoLeader16);
         commit(found_lid, player, true);
         unassign(found_lid);
-        // With fix.leaders.discovery_first the offer of the same turn is asked after the discovery. When the hero took
-        // the last place, that leader goes back to the pool: his box would take the money for nothing (#1155).
-        const int waiting = s_.players.i8(player, oPendingOffer);
-        if (r_.fix_discovery_first && waiting > -1 && waiting < kLeaders && employer(waiting) == player &&
-            status(waiting) == stNone && !finds_place(waiting, player)) {
-            release(waiting);
-            s_.players.w8(player, oPendingOffer, 0xFF);
+        if (r_.fix_discovery_first) {
+            withdraw_if_full(player, true);
         }
     }
     return room;

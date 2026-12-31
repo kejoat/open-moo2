@@ -401,13 +401,15 @@ Nothing, as long as you say nothing: every map begins like a new game. `bring` i
 |---|---|---|
 | `money` | `percent` (0 to 100, else 100), `max`, `at_least` | so much of the money, but not more than `max` and not less than `at_least`, even when nothing is left. It comes on top of what every new game gives |
 | `technologies` | `max_cost`, `progress` | those whose research costs at most so many points; without `max_cost` all. With them the progress of the research, unless you write `"progress": "reset"` |
-| `leaders` | `choose` (0 to 67) | so many, with their experience and so with their level; without it all who find a place |
+| `leaders` | `choose` (0 to 67) | the player may choose up to this many, with their experience and level. Omit `choose` to take everyone who fits automatically |
 
 An empty `{}` behind a name means: all of it. A name that is not there: nothing of it.
 
 - **The bag** holds money, known technologies and serving leaders when a map ends. What the next map leaves behind waits for a later one, including money above the treasury limit. In the Caravan on Hard, 200 of 500 BC cross the pass. The other 300 BC return at the coast.
 - **A second try** at a map begins with the same bag.
-- **Leaders** come in order of experience, up to four ship officers and four colony leaders. The rest wait. Officers come without ships. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
+- **Choosing leaders.** In the editor, turn on *He keeps what he has*. To set a limit, edit `bring` in the receiving map as above. You can also give `choose` a number for each difficulty, like `max`. Zero leaves everyone behind.
+  When the limit forces a choice, the page before the briefing lists kind, level, skills and upkeep. The most experienced start marked, up to four ship officers and four colony leaders. The player can unmark any of them, even all. The rest wait in the bag. A retry asks again with the same bag. A first-turn save keeps the choice.
+- **Leaders** keep their experience. Officers come without ships. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
 - **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. What the settings of the new map leave out of the game waits in the bag for a later one: the way to the invaders on a map without them, what only battles by hand need on a map without those.
 - **Research goes on where it stood:** a field that was finished on the map before is finished on this one, too, as far as `max_cost` allows, and so are the endless levels behind the last field of a branch, each with its own price. Points for a field that is not finished do not come along.
   With either price for *Every technology of a field*, a field stays open for technologies that become available on the new map, including those still hidden until a random draw.
@@ -417,6 +419,23 @@ An empty `{}` behind a name means: all of it. A name that is not there: nothing 
 - **A map that needs money to be won** should have an `at_least`, or one bad map before it spoils the whole story.
 
 The check warns when no map comes before the one with `bring`. `ships`, `designs`, `race_picks` and `relations` belong to the format, but this version of the game cannot play them yet and says so.
+
+### Save a leader for the story
+
+To introduce leader 12 on the second map, put `"reserved_leaders": [12]` on **both** maps. Use numbers from 0 to 66, each once. In the editor, select a map, find the leader with the arrows and switch on **Reserve**.
+No empire can get that leader through an offer, a find or the Guardian's reward. A reserved leader in the bag waits, even when the map takes everyone.
+The game only asks the player to choose if eligible leaders compete for places. Leaders of a kind with no free place also wait.
+
+On the second map, put this effect in an event or in the `then` list of an answer in a talk.
+
+```json
+{ "do": "give_leader", "who": "player", "number": 12 }
+```
+
+Use the empire's id for `who`. The leader joins for free and brings the usual gifts. The empire needs a place of the right kind. A failed gift leaves the reservation in place.
+If the gift leaves no room for a pending offer, the offer expires. Officer 65 cannot return with the Guardian's ship after a story gift, even after dismissal or death. The fortress of the invaders goes without officer 66 while you reserve that officer or an empire employs them.
+To let chance decide instead, use `{ "do": "allow", "kind": "leader", "number": 12 }`. Use `forbid` to reserve a free leader again. Both apply to all empires, take one number or a list of up to 16 and leave serving leaders in place.
+The editor lists all three effects under goals and events. Hints about earlier hires or a conflict with `bring` let you check the route without blocking play.
 
 ## 14. What research may do
 

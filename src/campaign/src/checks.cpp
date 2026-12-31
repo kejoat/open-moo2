@@ -14,6 +14,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/research.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 
 namespace openmoo2::campaign {
@@ -834,9 +835,13 @@ private:
         for (const Station& s : c_.stations) {
             ways.push_back(ways_of(s));
         }
-        bool round = chart_from(c_.start, ways, mark);
+        std::vector<std::size_t> finished;
+        bool round = chart_from(c_.start, ways, mark, finished);
         for (const Link& way : c_.start_ways) {
-            round = round || chart_from(way.to, ways, mark);
+            round = round || chart_from(way.to, ways, mark, finished);
+        }
+        if (!round) {
+            leader_paths(ways, finished);
         }
         for (std::size_t i = 0; !round && i < mark.size(); ++i) {
             if (mark[i] == 0) {
@@ -845,6 +850,69 @@ private:
             }
         }
         station_.clear();
+    }
+
+    // Visit each station after its predecessors. Remember one possible earlier map per leader, even across scenes.
+    void leader_paths(const std::vector<std::vector<Way>>& ways, const std::vector<std::size_t>& finished) {
+        using Earlier = std::array<const Station*, sim::kLeaderSlotCount>;
+        std::vector<Earlier> before(c_.stations.size(), Earlier{});
+        for (auto it = finished.rbegin(); it != finished.rend(); ++it) {
+            const Station& s = c_.stations[*it];
+            Earlier& earlier = before[*it];
+            if (s.kind == StationKind::map) {
+                station_ = s.id;
+                const Map& m = s.map;
+                std::set<int> held(m.reserved_leaders.begin(), m.reserved_leaders.end());
+                std::set<int> story = held;
+                const auto look = [&](const std::vector<Effect>& effects, bool start = false) {
+                    for (const Effect& e : effects) {
+                        if (e.kind == CampaignOrderKind::give_leader) {
+                            story.insert(e.number);
+                            held.erase(e.number);
+                        } else if (e.kind == CampaignOrderKind::lock_leader) {
+                            if (!e.hold) {
+                                held.erase(e.number);
+                            } else {
+                                story.insert(e.number);
+                                if (start) {
+                                    held.insert(e.number);
+                                }
+                            }
+                        }
+                    }
+                };
+                look(m.at_start, true);
+                look(m.answer_effects);
+                for (const Goal& g : m.goals) {
+                    look(g.then);
+                }
+                for (const Trigger& t : m.triggers) {
+                    look(t.then);
+                }
+                const auto& bring = m.bring.leaders;
+                const bool takes = bring && (!bring->choose || std::ranges::max(bring->choose->values) > 0);
+                for (std::size_t i = 0; i < earlier.size(); ++i) {
+                    const int id = static_cast<int>(i);
+                    if (earlier[i] && story.contains(id)) {
+                        problem(s.line, Fault::leader_earlier, {std::to_string(id), earlier[i]->id}, true);
+                        if (takes) {
+                            problem(m.bring.line, Fault::leader_brought, {std::to_string(id)}, true);
+                        }
+                    }
+                    if (!held.contains(id)) {
+                        earlier[i] = &s;
+                    }
+                }
+            }
+            for (const Way& way : ways[*it]) {
+                Earlier& next = before[static_cast<std::size_t>(index_of(c_.stations, way.to))];
+                for (std::size_t i = 0; i < earlier.size(); ++i) {
+                    if (earlier[i]) {
+                        next[i] = earlier[i];
+                    }
+                }
+            }
+        }
     }
 
     // Something is to come along into a map that no way from another map leads to. Only a warning: the lower bound of
@@ -880,7 +948,8 @@ private:
     }
 
     // Everything that is reached from a first station; true = a circle was found.
-    bool chart_from(const std::string& start, const std::vector<std::vector<Way>>& ways, std::vector<int>& mark) {
+    bool chart_from(const std::string& start, const std::vector<std::vector<Way>>& ways, std::vector<int>& mark,
+                    std::vector<std::size_t>& finished) {
         // An own stack instead of recursion: the number of links to follow.
         std::vector<std::pair<int, std::size_t>> way{{index_of(c_.stations, start), 0}};
         int& first = mark[static_cast<std::size_t>(way.front().first)];
@@ -893,6 +962,7 @@ private:
             const std::vector<Way>& links = ways[static_cast<std::size_t>(at)];
             if (way.back().second >= links.size()) {
                 mark[static_cast<std::size_t>(at)] = 2;
+                finished.push_back(static_cast<std::size_t>(at));
                 way.pop_back();
                 continue;
             }

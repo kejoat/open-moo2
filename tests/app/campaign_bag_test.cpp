@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../../src/app/src/campaign_boxes.hpp"
+#include "../../src/app/src/campaign_leaders.hpp"
 #include "../../src/app/src/campaign_runs.hpp"
 #include "../../src/app/src/campaign_start.hpp"
 #include "../campaign/campaign_support.hpp"
@@ -19,11 +20,13 @@
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/campaign/bag.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -60,7 +63,8 @@ std::string three_maps(bool along, bool quiet_middle = false) {
 
 // The start of a map: a fresh galaxy, and what the campaign does with it.
 void enter_map(app::Session& s, const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
-               const save::NewGameStateInput& input = test::make_input(3, 0, 1, 1207), int known = 0) {
+               const save::NewGameStateInput& input = test::make_input(3, 0, 1, 1207), int known = 0,
+               const std::vector<int>* marked = nullptr) {
     auto built = save::build_new_game_save(input, "new");
     REQUIRE(built.has_value());
     if (known > 0) {
@@ -68,7 +72,7 @@ void enter_map(app::Session& s, const std::shared_ptr<const campaign::Package>& 
     }
     auto game = std::make_shared<save::SaveFile>(std::move(*built));
     sim::MissionStep first;
-    auto prepared = app::prepare_campaign_map(s, package, run, *game, first);
+    auto prepared = app::prepare_campaign_map(s, package, run, *game, first, marked);
     INFO((prepared ? std::string{} : prepared.error()));
     REQUIRE(prepared.has_value());
     s.save = game;
@@ -183,6 +187,168 @@ std::pair<int, int> cheap_and_dear(const app::Session& s) {
 }
 
 }  // namespace
+
+TEST_CASE("campaign bag: the choice shows every leader, including saved skills, across pages (#2524)",
+          "[app][campaign][bag]") {
+    auto g = test::saves::running_game("campaign-leader-pages", save::SidecarMode::modern);
+    auto fonts = std::make_shared<render::FontSet>();
+    auto& face = fonts->faces[ui::kNoticeFont];
+    face.height = 13;
+    face.vspace = 2;
+    face.hspace = 1;
+    face.advance.fill(6);
+    auto names = std::make_shared<formats::StringTable>();
+    names->strings.resize(725);
+    names->strings[724] = "Example";
+    sim::EconomyState state;
+    campaign::LeaderChoice choice{.limit = 1, .places = {4, 4}};
+    for (int id = 0; id < state.leaders.count(); ++id) {
+        state.leaders.w8(id, 0, 'L');
+        state.leaders.w8(id, 0x23, id % 2);
+        choice.rows.push_back({{id, 60}, static_cast<std::size_t>(id % 2), true, id == 0});
+    }
+    choice.rows[41].leader.skills = {1, 0};  // the new map has drawn no such skill
+    state.leaders.w32(0, 0x26, 0x40);  // the famous leader reduces the others' upkeep by 120
+    state.leaders.w16(1, 0x32, 10);    // cost 200 at level two
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const bool de = language == Language::german;
+        std::vector<int> accepted;
+        app::LeaderBox box(g.session, nullptr, fonts, {.e = names}, choice, state, 0, ui::BoxPlace::screen,
+                           [&](const std::vector<int>& ids) {
+                               accepted = ids;
+                               return ui::Transition::stay();
+                           },
+                           [] { return ui::Transition::pop(); });
+        const auto key = [&](ui::Key k) { return box.handle({.key = k}); };
+        REQUIRE(box.pages().size() > 1);
+        CHECK(box.layout().at.y >= 0);
+        CHECK(box.layout().at.y + box.layout().body_height + ui::kNoticeExtra <= 480);
+        std::vector<std::string> lines(choice.rows.size());
+        for (const auto& page : box.pages()) {
+            for (const auto& line : page) {
+                if (line.option >= 0) {
+                    lines.at(static_cast<std::size_t>(line.option)) += line.text + " ";
+                }
+            }
+        }
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            CAPTURE(i, lines[i]);
+            const auto kind = i % 2 == 0 ? (de ? "Schiffsoffizier" : "Ship officer")
+                                         : (de ? "Kolonieführer" : "Colony leader");
+            CHECK(lines[i].find(render::utf8_to_font_text(kind)) != std::string::npos);
+            CHECK(lines[i].find(de ? "Stufe 2" : "Level 2") != std::string::npos);
+            CHECK(lines[i].find(de ? "Unterhalt" : "Upkeep") != std::string::npos);
+        }
+        CHECK(lines[41].find("Example 4%") != std::string::npos);
+        CHECK(lines[1].find("1 BC") != std::string::npos);
+        CHECK(key(ui::Key::escape).kind == ui::Transition::Kind::pop);
+        key(ui::Key::right);
+        CHECK(box.shown_page() == 1);
+        key(ui::Key::left);
+        CHECK(box.shown_page() == 0);
+        key(ui::Key::space);
+        CHECK(std::ranges::any_of(box.pages().front(), [](const ui::ChoiceLine& line) {
+            return line.option == 1 && line.text.find("2 BC") != std::string::npos;
+        }));
+        for (int i = 1; i < state.leaders.count(); ++i) {
+            key(ui::Key::down);
+        }
+        CHECK(box.shown_page() == static_cast<std::int64_t>(box.pages().size() - 1));
+        key(ui::Key::up);
+        key(ui::Key::space);
+        key(ui::Key::enter);
+        CHECK(accepted == std::vector<int>{state.leaders.count() - 2});
+    }
+}
+
+TEST_CASE("campaign: a talk on the second map gives a reserved leader and frees another (#2543)",
+          "[app][campaign][saves]") {
+    auto g = test::saves::running_game("campaign-reserved", save::SidecarMode::modern);
+    auto& s = g.session;
+    const auto package = package_of(test::with(
+        middle(R"("reserved_leaders": [0, 31, 32, 66], "bring": { "leaders": { "choose": 1 } },
+                   "briefing": { "scene": "offer" })"),
+        R"("nodes": [)", R"("scenes": [{ "id": "offer", "talk": [{ "text": "first.title" }],
+          "answers": [{ "id": "yes", "text": "good.title", "then": [
+            { "do": "give_leader", "who": "rival", "number": 31 },
+            { "do": "allow", "kind": "leader", "number": [0, 32] },
+            { "do": "forbid", "kind": "leader", "number": 42 }] },
+            { "id": "no", "text": "bad.title" }] }], "nodes": [)"));
+    const auto run = second_map(s, package, {.leaders = {{30, 70}, {31, 700}}});
+    enter_map(s, package, run);
+    CHECK(serving(s) == std::vector<int>{30});
+    save_and_load(g);
+    for (const int leader : {0, 31, 32, 66}) {
+        CHECK(sim::leader_reserved(state_of(s).players, leader));
+    }
+    REQUIRE(app::answer_campaign(s, 0, 0).empty());
+    save_and_load(g);
+    const auto game = state_of(s);
+    CHECK(game.leaders.i8(31, kEmployer) == 1);
+    CHECK(game.leaders.u8(31, kStatus) == 0);
+    for (const int leader : {0, 31, 32}) {
+        CHECK_FALSE(sim::leader_reserved(game.players, leader));
+    }
+    CHECK(sim::leader_reserved(game.players, 42));
+    CHECK(sim::leader_reserved(game.players, 66));
+    enter_map(s, package, run);
+    CHECK(sim::leader_reserved(state_of(s).players, 31));
+    CHECK_FALSE(sim::leader_reserved(state_of(s).players, 42));
+}
+
+TEST_CASE("campaign bag: a first-turn save keeps the choice, a retry starts over (#2524)",
+          "[app][campaign][saves]") {
+    auto g = test::saves::running_game("campaign-pick", save::SidecarMode::modern);
+    auto& s = g.session;
+    const auto package = package_of(three_maps(true));
+    const auto run = second_map(s, package, {.leaders = {{30, 70}, {31, 700}}});
+    std::vector<int> marked{30};
+    SECTION("take the less experienced leader") {}
+    SECTION("leave both behind") {
+        marked.clear();
+    }
+    enter_map(s, package, run, test::make_input(3, 0, 1, 1207), 0, &marked);
+    CHECK(serving(s) == marked);
+    save::Sidecar parts;
+    app::write_campaign(s, s.save.get(), parts);
+    REQUIRE(parts.campaign_pick.size() == marked.size() + 1);
+    CHECK(parts.campaign_pick.front() == "map second 1 1");
+    if (!marked.empty()) {
+        CHECK(parts.campaign_pick.back() == "leader 30");
+    }
+    save_and_load(g);
+    CHECK(s.campaign->chose_leaders);
+    CHECK(s.campaign->run == run);
+    CHECK(serving(s) == marked);
+    auto classic = test::saves::running_game("campaign-pick-classic", save::SidecarMode::classic);
+    const auto before = classic.session.save;
+    const auto file = app::game_save_path(s, s.save_dir, "SAVE3");
+    CHECK_FALSE(app::load_into_session(classic.options, classic.session, file));
+    CHECK(classic.session.save == before);
+    CHECK_FALSE(classic.session.campaign);
+
+    for (const bool old : {true, false}) {
+        parts.campaign_pick.clear();
+        if (!old) {
+            parts.campaign_pick = {"map second 2 1", "leader 31"};  // another attempt
+        }
+        auto saved = *s.save;
+        const auto loaded = app::read_campaign_game(s, parts, saved);
+        REQUIRE(loaded);
+        REQUIRE(*loaded);
+        CHECK_FALSE((*loaded)->chose_leaders);
+        CHECK((*loaded)->along == s.campaign->along);
+    }
+    auto lost = std::make_shared<app::CampaignGame>(*s.campaign);
+    lost->state.result = sim::kMissionLost;
+    s.campaign = lost;
+    const auto retry = app::after_running_map(s).next;
+    CHECK(retry.attempts == 2);
+    CHECK(retry.bag == run.bag);
+    enter_map(s, package, retry);
+    CHECK(serving(s) == std::vector<int>{31});
+}
 
 TEST_CASE("campaign bag in the program: three maps in a row, through saves and the file of the run (#2488)",
           "[app][campaign][saves][runs]") {
@@ -636,14 +802,21 @@ TEST_CASE("campaign bag: a waiting leader can die in another empire's service", 
 }
 
 TEST_CASE("campaign bag: the Guardian's officer came once even if he is gone", "[app][campaign][saves]") {
+    bool gift = false;
+    SECTION("arrival from the bag") {}
+    SECTION("given by the story") {
+        gift = true;
+    }
     for (const bool died : {false, true}) {
         auto g = test::saves::running_game("campaign-guardian", save::SidecarMode::modern);
         auto& s = g.session;
-        const auto package = package_of(middle(R"("bring": { "leaders": {} })"));
-        const auto second = second_map(s, package, {.leaders = {{65, 700}}});
+        const auto package = package_of(middle(gift ? R"("reserved_leaders": [65],
+            "at_start": [{ "do": "give_leader", "who": "player", "number": 65 }])"
+                                                    : R"("bring": { "leaders": {} })"));
+        const auto second = second_map(s, package, gift ? Bag{} : Bag{.leaders = {{65, 700}}});
         enter_map(s, package, second);
         REQUIRE(serving(s) == std::vector<int>{65});
-        CHECK(state_of(s).players.mark(sim::kGuardianAlong) == 1);
+        CHECK(state_of(s).players.mark(sim::kGuardianAlong) == (gift ? 2U : 1U));
         change(s, [&](sim::TurnState& state) {
             if (died) {
                 state.leaders.w8(65, kStatus, 0xFE);
@@ -656,7 +829,7 @@ TEST_CASE("campaign bag: the Guardian's officer came once even if he is gone", "
         });
         save_and_load(g);
         CHECK(serving(s).empty());
-        CHECK(state_of(s).players.mark(sim::kGuardianAlong) == 1);
+        CHECK(state_of(s).players.mark(sim::kGuardianAlong) == (gift ? 2U : 1U));
     }
 }
 

@@ -56,6 +56,7 @@ openmoo2_add_module(app
         src/original_map_keys.cpp
         src/turn_box.cpp
         src/campaign_game.cpp
+        src/campaign_leaders.cpp
         src/campaign_drop.cpp
         src/campaign_guide.cpp
         src/campaign_boxes.cpp

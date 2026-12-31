@@ -30,10 +30,11 @@ In short:
 | Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
 | Rooms: scenes, the steps `game_scene`, `game_video`, `scene`, the effect `scene` | built (step 3, #1937) |
 | Answers in a talk, a talk before the briefing, the date of a map, `after`, `asked_for`, playing on | built (step 4, #2101) |
-| Money, technologies and leaders come along into the next map (`bring`) | built (first half of step 5, #2488) |
+| Money, technologies and leaders come along into the next map (`bring`), with a choice of leaders | built (step 5, #2488, #2524) |
 | The steps `picture` and `video` of a sequence, `map_of`, ships and designs in `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
-| Conditions `fleet_strength`, `chance`; effects `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
+| Conditions `fleet_strength`, `chance`; effects `hand_over_star`, `spawn_monster`, `game_event`, `allow` and `forbid` for buildings and hulls; orders `move`, `attack_star` | in the format, refused |
+| The author reserves leaders for a map and gives them through events or answers | built (#2543, S201) |
 | What research may do: endless or not, a highest cost, locked technologies, `knows` and `lacks`, `allow` and `forbid` | built (#2502, S192) |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
 | A campaign as one file: read, listed, started, `campaign pack` and `info`, its number in the run | built (first half of step 8, #465) |
@@ -67,7 +68,7 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 | rooms of the game in which somebody speaks | built (#1937) | 3 |
 | a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | built (#2101) | 4 |
 | a date of its own for each map; playing on after the last required goal | built (#2101) | 4 |
-| money, leaders, technologies come along, with limits | built (#2488) | 5 |
+| money, leaders, technologies come along, with limits and a choice of leaders | built (#2488, #2524) | 5 |
 | ships come along; the player chooses | refused | 5 |
 | goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | built (#1814) | 6 |
 | raids of a fixed size, a closed road for a fixed time, fleets that attack a named star or only stand there | nothing | 9 |
@@ -168,8 +169,8 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 | `create_ships` with `"who": "invaders"` or `"monsters"` | a raid of a fixed size: the ships are at the star, `remove_group` lets them leave. The two words are reserved and no ids of an empire |
 | orders `move`, `attack_star`, `peaceful` | the group flies there; flies there and attacks; stands there and neither fires nor is attacked by the rules of the turn |
 | `game_event`: `"event": "closed_road"`, `turns` | the game's own event with a fixed length; other events when a campaign needs them |
-| `give_leader`, `reserved_leaders` of a map | a leader enters the service; reserved leaders never offer themselves by chance |
-| `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` (technologies built, #2502) | a few people more or less, spies, a system, things that do not exist on this map |
+| `give_leader`, `reserved_leaders` of a map (built, #2543) | the story can reserve, release and give leaders to an empire, also through an answer |
+| `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` (technologies and leaders built, #2502, #2543) | a few people more or less, spies, a system, things that do not exist on this map |
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
 | `home` of an empire | who sits at which home star, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
 | `council` of a map | turn of the meeting, two candidates, extra votes by condition |
@@ -336,7 +337,7 @@ of the map and an order knows only the game; and the player may put a question o
 
 ### Step 5. What comes along (money, technologies and leaders built, #2488)
 
-How the first half came out stands in [`campaign.md`](campaign.md) section 26, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. Still to be built: ships with their designs and crews, `at_least` for them, the page on which the player chooses.
+How the first half came out stands in [`campaign.md`](campaign.md) section 26, for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. The player can choose leaders before the briefing (#2524). Choosing ships, carrying their designs and crews and setting `at_least` for them are still planned.
 
 - **Player:** a page before the briefing: what comes along, and where the author lets him choose, a list to mark ships and leaders. **Author:** `bring` of the next map as in
   `campaign.md` section 6, plus `"group"` for the ships that come, so goals can ask for them.

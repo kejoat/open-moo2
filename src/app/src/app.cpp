@@ -1363,6 +1363,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         save_read->sidecar->campaign_map.clear();
         save_read->sidecar->campaign_briefing.clear();
         save_read->sidecar->campaign_more.clear();
+        save_read->sidecar->campaign_pick.clear();
         save_read->sidecar->campaign_files.clear();
     }
     for (const std::string& warning : save_read->warnings) {
@@ -4061,6 +4062,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         given_jobs ? jobs_of_game(session, *session.turn->jobs) : jobs_remembered(session, *state, rules);
     const bool fresh_jobs = !given_jobs && !own_jobs(session);
     state->job_memory = jobs_before;
+    state->story_map = session.campaign != nullptr;
     state->counts_for_campaign = session.campaign && session.campaign->mission.counts;  // battles and losses (#1814)
     RecordedTurn record{session, *state};  // the numbers and wars of the people's empires (#2416)
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);

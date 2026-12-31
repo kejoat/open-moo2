@@ -60,6 +60,10 @@ std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::ui
                                                                     int leader, const sim::TurnRules& rules,
                                                                     std::string_view name = "<save>");
 
+// The same panel as a notice, also for a campaign preview. The player and leader must exist.
+[[nodiscard]] sim::LeaderOfferView offer_view(sim::EconomyState& state, const sim::EconomyRules& economy,
+                                               const sim::LeaderRules& leaders, int player, int leader);
+
 // The panel of one leader of the viewer for the notice of a new level, a leader who joins or one who goes (the offer's
 // fields: row, kind, gifts; the treasury is the viewer's).
 [[nodiscard]] Expected<sim::LeaderOfferView, SaveError> to_leader_notice_view(const SaveFile& save,

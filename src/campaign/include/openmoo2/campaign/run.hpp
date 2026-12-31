@@ -146,6 +146,9 @@ struct MapMarks {
 // such a program has kept may be of an earlier one. Lines of another map, or that are none, give nothing.
 [[nodiscard]] std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state);
 [[nodiscard]] std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, const Run& run);
+// The confirmed selection for this attempt. Just the map line means the player chose nobody.
+[[nodiscard]] std::vector<std::string> pick_lines(const Run& run, const Bag& along);
+
 // What came later (#2702, #2703), in a section of its own (`camx`), which a program that does not know it keeps and
 // passes over: who was hired on this map, and the messages of its start in their order while its first turn stands.
 struct MapMore {

@@ -13,6 +13,7 @@
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/editor/ids.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "own_text.hpp"
 
 namespace openmoo2::editor {
@@ -784,6 +785,35 @@ ChartResult ChartEdit::set_play_on(std::string_view station, bool allowed) const
         constexpr std::size_t kBehindStart = 4, kBehindTitle = 3;
         out.commands.push_back(
             insert_value(std::move(at), truth_value(allowed), s != nullptr ? kBehindTitle : kBehindStart));
+    }
+    return out;
+}
+
+ChartResult ChartEdit::toggle_leader(std::string_view station, int leader) const {
+    const ChartStation* s = chart_.find(station);
+    if (s == nullptr || s->kind != StationKind::map || leader < 0 || leader > kMostLeader) {
+        return not_there();
+    }
+    ChartChange out{.chosen = s->id};
+    Path at = node_path(s->node, {std::string{"reserved_leaders"}});
+    const JsonValue* list = document_.find(at);
+    if (list == nullptr) {
+        out.commands.push_back(insert_value(std::move(at), list_of({number_value(leader)})));
+    } else if (!list->is_array()) {
+        return refuse("The reserved leaders must be a list.", "Die gesperrten Anführer müssen in einer Liste stehen.");
+    } else {
+        const auto found = std::ranges::find_if(list->items, [leader](const JsonValue& n) {
+            return n.is_integer() && n.integer == leader;
+        });
+        if (found == list->items.end()) {
+            at.emplace_back(list->items.size());
+            out.commands.push_back(insert_value(std::move(at), number_value(leader)));
+        } else {
+            if (list->items.size() > 1) {
+                at.emplace_back(static_cast<std::size_t>(found - list->items.begin()));
+            }
+            out.commands.push_back(erase_value(std::move(at)));
+        }
     }
     return out;
 }

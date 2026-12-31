@@ -126,7 +126,7 @@ script goes on.
 | `act.end_map(outcome)` | ends the map: `"won"`, `"lost"` or a result for which the map has a link that asks for no flag and no counter. The last order of a function, and not before the first turn is over |
 | `act.give_money(who, amount)` | gives BC, or takes them; never below 0 |
 | `act.give_technology(who, number)` | gives a technology |
-| `act.give_leader(who, number)` | a leader whom nobody has enters its service, for free. There must be a place for a leader of this kind |
+| `act.give_leader(who, number)` | a leader whom nobody has enters its service, for free. There must be a place for a leader of this kind. Success releases the map's reservation for this leader |
 | `act.give_building(who, place, number)` | gives its largest colony at the place a building |
 | `act.reveal_star(who, place)` | it has seen the star from now on |
 | `act.set_treaty(who, whom, treaty)` | sets the treaty of the two: the five words of `game.treaty` |
