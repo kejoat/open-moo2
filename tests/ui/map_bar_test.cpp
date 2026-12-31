@@ -482,39 +482,6 @@ std::shared_ptr<const ui::BarParts> parts_of(auto&& colour) {
     return parts_of(colour, colour);
 }
 
-// The rows from the first to the last of every dark figure in `area`, figures joined over corners.
-std::vector<std::int32_t> heights_of_figures(const ui::PixelImage& bar, render::Rect area) {
-    ui::PixelImage left = ui::cropped(bar, area);
-    const auto dark = [&](std::int32_t x, std::int32_t y) { return left.at(x, y) >= 0 && left.at(x, y) <= 12; };
-    std::vector<std::int32_t> out;
-    for (std::int32_t x = 0; x < area.w; ++x) {
-        for (std::int32_t y = 0; y < area.h; ++y) {
-            if (!dark(x, y)) {
-                continue;
-            }
-            std::vector<render::Point> open{{x, y}};
-            left.set(x, y, 20);
-            std::int32_t top = y;
-            std::int32_t foot = y;
-            while (!open.empty()) {
-                const render::Point p = open.back();
-                open.pop_back();
-                top = std::min(top, p.y);
-                foot = std::max(foot, p.y);
-                for (std::int32_t n = 0; n < 9; ++n) {
-                    const render::Point q{p.x + n % 3 - 1, p.y + n / 3 - 1};
-                    if (dark(q.x, q.y)) {
-                        left.set(q.x, q.y, 20);
-                        open.push_back(q);
-                    }
-                }
-            }
-            out.push_back(foot - top + 1);
-        }
-    }
-    return out;
-}
-
 }  // namespace
 
 TEST_CASE("long bar: the ribs run evenly from joint to joint, whatever the painted ones do", "[ui][galaxy][map_bar]") {
@@ -621,101 +588,202 @@ TEST_CASE("long bar: the lamps of a button held down keep their shape and even d
     }
 }
 
-TEST_CASE("long bar: every letter of the words is whole and stands by itself", "[ui][galaxy][map_bar]") {
-    // Lines at both ends of every plate, where the joints, the pillars of ZOOM and the ends of the bar are.
-    constexpr std::array<std::int32_t, 8> kPlateEnds{13, 85, 161, 234, 309, 383, 458, 530};
-    constexpr std::int32_t kLine = 40;
-    const auto parts = parts_of([&](std::int32_t x, std::int32_t y) {
-        return y > 440 && std::ranges::any_of(kPlateEnds, [x](std::int32_t end) { return end == x; }) ? kLine : 24;
-    });
+namespace {
+
+// The chosen sample (#2626) as its own drawing program shows it on even metal of brightness 24: for each word its
+// width and a fingerprint of its dots (FNV-1a, row by row), and its first column on the bars of 1138 and 640 columns.
+struct Sample {
+    std::int32_t wide;
+    std::uint32_t dots;
+    std::int32_t x;
+};
+constexpr std::array<Sample, ui::kLongBar> kLongWords{{{64, 0xA9F75823U, 38},
+                                                       {64, 0x26556068U, 155},
+                                                       {51, 0x42EA3592U, 280},
+                                                       {52, 0x2893A7E7U, 398},
+                                                       {63, 0x72ACBE56U, 585},
+                                                       {48, 0x163DC55DU, 710},
+                                                       {34, 0x05F1CECAU, 836},
+                                                       {48, 0x2D3D8099U, 947}}};
+constexpr std::array<Sample, ui::kPaintedBar> kSmallWords{{{64, 0xAA420527U, 18},
+                                                           {64, 0x15C9D0F1U, 92},
+                                                           {52, 0x9595CC7FU, 172},
+                                                           {63, 0x734F213DU, 315},
+                                                           {47, 0x7ABCB03DU, 397},
+                                                           {34, 0x25A579C3U, 478}}};
+// ZOOM stands on metal of its own: the same, on that metal.
+constexpr Sample kZoomWord{42, 0xC07F7941U, 250};
+constexpr std::int32_t kEven = 24, kPaint = 5;
+
+// FNV-1a over the dots of `area`, row by row; `dot` gives a dot by column and row.
+std::uint32_t fingerprint(render::Rect area, auto&& dot) {
+    std::uint32_t out = 2166136261U;
+    for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
+        for (std::int32_t x = area.x; x < area.x + area.w; ++x) {
+            out = (out ^ static_cast<std::uint32_t>(dot(x, y))) * 16777619U;
+        }
+    }
+    return out;
+}
+
+// The columns of the words in the nine rows from `top`, between `from` and `to`: runs of columns with ink, a run ending
+// where seven columns in a row are bare metal.
+std::vector<std::array<std::int32_t, 2>> words_in(std::int32_t from, std::int32_t to, std::int32_t top, auto&& dot) {
+    std::vector<std::array<std::int32_t, 2>> out;
+    for (std::int32_t x = from; x < to; ++x) {
+        bool ink = false;
+        for (std::int32_t y = top; y < top + 9; ++y) {
+            ink = ink || dot(x, y) != kEven;
+        }
+        if (!ink) {
+            continue;
+        }
+        if (out.empty() || x - out.back()[1] > 7) {
+            out.push_back({x, x});
+        }
+        out.back()[1] = x;
+    }
+    return out;
+}
+
+// A frame of even metal with a dark patch wherever a painted word is.
+std::int32_t painted(std::int32_t x, std::int32_t y) {
+    constexpr std::array<std::array<std::int32_t, 2>, ui::kPaintedBar> kPlates{
+        {{17, 80}, {91, 155}, {172, 225}, {315, 378}, {394, 449}, {478, 517}}};
+    const bool word = y >= 442 && y < 451 &&
+                      std::ranges::any_of(kPlates, [x](const auto& p) { return x >= p[0] + 3 && x < p[1] - 3; });
+    return word ? kPaint : kEven;
+}
+
+}  // namespace
+
+TEST_CASE("long bar: the words are those of the chosen sample, dot for dot", "[ui][galaxy][map_bar]") {
+    const auto parts = parts_of([](std::int32_t, std::int32_t) { return kEven; });
     REQUIRE(parts);
-    const std::int32_t width = GENERATE(840, 854, 960, 1146, 1280, 1706);
-    constexpr std::array<std::size_t, ui::kLongBar> kLetters{8, 7, 6, 6, 7, 5, 4, 5};
-    const ui::LongBar places{width};
+    const std::int32_t width = GENERATE(840, 1138, 1706);
     for (std::size_t held = 0; held <= ui::kLongBar; ++held) {
         const bool any = held < ui::kLongBar;
         const ui::PixelImage bar = parts->bar(width, any ? std::optional(held) : std::nullopt);
-        std::vector<std::int32_t> lines;
-        for (std::int32_t x = 0; x < width; ++x) {
-            if (bar.at(x, 446 - ui::kBarRow) == kLine) {
-                lines.push_back(x);
-            }
-        }
-        REQUIRE(lines.size() == ui::kLongBar + 2);
+        const auto dot = [&](std::int32_t x, std::int32_t y) { return bar.at(x, y - ui::kBarRow); };
+        const ui::LongBar places{width};
         for (std::size_t k = 0; k < ui::kLongBar; ++k) {
             CAPTURE(width, held, k);
-            const std::int32_t top = 441 - ui::kBarRow + (held == k ? 7 : 0);
-            const std::vector<std::int32_t> found =
-                heights_of_figures(bar, {places.left(k), top, places.right(k) - places.left(k), 11});
-            CHECK(found == std::vector<std::int32_t>(kLetters.at(k), 9));
-            // The word keeps clear of both ends of its plate.
-            const std::size_t end = k < ui::kBarSide ? k : k + 1;
-            std::int32_t first = width;
-            std::int32_t last = 0;
-            for (std::int32_t y = top; y < top + 11; ++y) {
-                for (std::int32_t x = lines[end]; x < lines[end + 1]; ++x) {
-                    if (bar.at(x, y) <= 12) {
-                        first = std::min(first, x);
-                        last = std::max(last, x);
-                    }
-                }
+            const std::int32_t top = 442 + (held == k ? 7 : 0);
+            const auto found = words_in(places.left(k), places.right(k), top, dot);
+            REQUIRE(found.size() == 1);
+            CHECK(found[0][1] - found[0][0] + 1 == kLongWords.at(k).wide);
+            CHECK(fingerprint({found[0][0], top, kLongWords.at(k).wide, 9}, dot) == kLongWords.at(k).dots);
+            if (width == 1138) {
+                CHECK(found[0][0] == kLongWords.at(k).x);
             }
-            // As wide as in the game's own picture on every button; the new words are between their neighbours.
-            constexpr std::array<std::int32_t, ui::kLongBar> kWide{62, 62, 49, 49, 61, 51, 35, 53};
-            CHECK(std::abs(last - first + 1 - kWide.at(k)) <= 1);
-            CHECK(first - lines[end] >= 4);
-            CHECK(lines[end + 1] - last >= 4);
         }
     }
 }
 
-TEST_CASE("the Z of ZOOM is whole in the Remake, and nothing else of the frame changes", "[ui][galaxy][map_bar]") {
-    const auto metal = [](std::int32_t, std::int32_t) { return 14; };
-    const render::Rect z{250, 445, 8, 8};  // without the column before it, which is wiped
-    const auto look = [&](const render::Sprite& mended) {
-        const ui::PixelImage after = ui::to_pixels(mended);
-        for (std::int32_t y = 0; y < 480; ++y) {
-            for (std::int32_t x = 0; x < 640; ++x) {
-                if (!z.contains({x, y})) {
-                    REQUIRE(after.at(x, y) == 14);
+TEST_CASE("the Remake writes the sample's words on the six buttons; Classic keeps the picture",
+          "[ui][galaxy][map_bar]") {
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->frame = filled({640, 480}, painted);
+    // The pictures of the six buttons held down: the same metal, the word of the button seven rows lower.
+    constexpr std::array<std::size_t, ui::kPaintedBar> kPictures{2, 3, 4, 7, 8, 9};
+    for (std::size_t k = 0; k < ui::kPaintedBar; ++k) {
+        const std::int32_t corner = k < 3 ? 0 : 306;
+        art->pressed.at(kPictures.at(k)) = filled(
+            {k < 3 ? 239 : 237, 52}, [corner](std::int32_t x, std::int32_t y) { return painted(x + corner, y + 425); });
+    }
+    const auto make = [&](bool remake, render::Size canvas) {
+        auto map = std::make_unique<ui::GalaxyMapScreen>(galaxy(), ui::MapViewport::whole_galaxy(30, 3), art);
+        map->set_canvas(canvas);
+        map->set_colonies_handler([] { return ui::Transition::stay(); });
+        map->set_planets_handler([] { return ui::Transition::stay(); });
+        map->set_fleets_handler([] { return ui::Transition::stay(); });
+        map->set_leaders_handler([] { return ui::Transition::stay(); });
+        map->set_diplomacy_handler([] { return ui::Transition::stay(); });
+        map->set_info_handler([] { return ui::Transition::stay(); });
+        if (remake) {
+            map->set_bar_buttons({.shown = [] { return true; }});
+        }
+        return map;
+    };
+
+    SECTION("Classic draws the painted words as they are") {
+        const auto map = make(false, {640, 480});
+        ui::Surface surface;
+        map->draw(surface);
+        for (std::int32_t y = 440; y < 460; ++y) {
+            for (std::int32_t x = 0; x < 540; ++x) {
+                CAPTURE(x, y);
+                REQUIRE(surface.pixels().at({x, y}) == painted(x, y));
+            }
+        }
+        for (const ui::HeldButton& b : map->held_buttons()) {
+            for (std::size_t k = 0; k < ui::kPaintedBar; ++k) {
+                if (b.field == kOriginal.at(k)) {
+                    CHECK(b.picture == art->pressed.at(kPictures.at(k)).get());
                 }
             }
         }
-        // Head and foot are alike and dark over their whole length.
-        for (std::int32_t x = z.x; x < z.x + z.w; ++x) {
-            CHECK(after.at(x, 446) == 3);
-            CHECK(after.at(x, 451) == 3);
-            CHECK(after.at(x, 445) == after.at(x, 452));
-        }
-    };
-    const auto frame = filled({640, 480}, metal);
-    look(ui::with_whole_z(*frame));
-    render::Sprite raw;
-    raw.size = {640, 480};
-    raw.coding = render::Sprite::Coding::raw;
-    raw.bytes.assign(std::size_t{640} * 480, 14);
-    look(ui::with_whole_z(raw));
-    const auto small = filled({320, 200}, metal);
-    CHECK(ui::with_whole_z(*small).bytes == small->bytes);
+    }
 
-    // On the map: the Remake has it at the original's size, too; Classic draws the picture as it is.
-    auto art = std::make_shared<ui::GalaxyMapArt>();
-    art->frame = frame;
-    const auto dot = [&](bool remake, bool new_art = false) {
-        ui::GalaxyMapScreen map{galaxy(), ui::MapViewport::whole_galaxy(30, 3), art};
-        if (remake) {
-            map.set_bar_buttons({.shown = [] { return true; }});
-        }
-        if (new_art) {
-            map.set_art(art);  // a turn brings icons that were not loaded yet
-        }
+    SECTION("the Remake draws the sample, at the original's size and on a window between it and 16:9") {
+        const std::int32_t width = GENERATE(640, 768, 800);
+        const auto map = make(true, {width, 480});
         ui::Surface surface;
-        map.draw(surface);
-        return surface.pixels().at({z.x, 451});
-    };
-    CHECK(dot(true) == 3);
-    CHECK(dot(true, true) == 3);
-    CHECK(dot(false) == 14);
-    CHECK(dot(false, true) == 14);
-    CHECK(art->frame == frame);
+        surface.set_width(width);
+        map->draw(surface);
+        const auto dot = [&](std::int32_t x, std::int32_t y) {
+            return static_cast<std::int32_t>(surface.pixels().at({x, y}));
+        };
+        const MapLayout layout = MapLayout::for_width(width);
+        const std::int32_t zoom = layout.shift({249, 445});
+        const auto left = words_in(0, 240 + zoom, 442, dot);
+        const auto right = words_in(300 + zoom, 540 + layout.extra(), 442, dot);
+        REQUIRE(left.size() == 3);
+        REQUIRE(right.size() == 3);
+        for (std::size_t k = 0; k < ui::kPaintedBar; ++k) {
+            CAPTURE(width, k);
+            const auto& word = k < 3 ? left[k] : right[k - 3];
+            CHECK(word[1] - word[0] + 1 == kSmallWords.at(k).wide);
+            CHECK(fingerprint({word[0], 442, kSmallWords.at(k).wide, 9}, dot) == kSmallWords.at(k).dots);
+            if (width == 640) {
+                CHECK(word[0] == kSmallWords.at(k).x);
+            }
+        }
+        CHECK(fingerprint({kZoomWord.x + zoom, 445, kZoomWord.wide, 8}, dot) == kZoomWord.dots);
+    }
+
+    SECTION("a button held down has the sample's words, its own seven rows lower") {
+        const auto map = make(true, {640, 480});
+        ui::Surface surface;
+        map->draw(surface);
+        const std::vector<ui::HeldButton> buttons = map->held_buttons();
+        for (std::size_t k = 0; k < ui::kPaintedBar; ++k) {
+            const auto b = std::ranges::find(buttons, kOriginal.at(k), &ui::HeldButton::field);
+            REQUIRE(b != buttons.end());
+            REQUIRE(b->picture != nullptr);
+            const ui::PixelImage down = ui::to_pixels(*b->picture);
+            const auto dot = [&](std::int32_t x, std::int32_t y) {
+                return static_cast<std::int32_t>(down.at(x - b->at.x, y - b->at.y));
+            };
+            for (std::size_t n = k < 3 ? 0 : 3; n < (k < 3 ? 3U : 6U); ++n) {
+                CAPTURE(k, n);
+                const std::int32_t top = 442 + (n == k ? 7 : 0);
+                const Sample& word = kSmallWords.at(n);
+                CHECK(fingerprint({word.x, top, word.wide, 9}, dot) == word.dots);
+            }
+        }
+    }
+
+    SECTION("loading new icons keeps the words, and the art as loaded stays") {
+        const auto map = make(true, {640, 480});
+        map->set_art(art);
+        ui::Surface surface;
+        map->draw(surface);
+        const auto dot = [&](std::int32_t x, std::int32_t y) {
+            return static_cast<std::int32_t>(surface.pixels().at({x, y}));
+        };
+        const Sample& word = kSmallWords[0];
+        CHECK(fingerprint({word.x, 442, word.wide, 9}, dot) == word.dots);
+        CHECK(ui::to_pixels(*art->frame).at(20, 446) == kPaint);
+    }
 }

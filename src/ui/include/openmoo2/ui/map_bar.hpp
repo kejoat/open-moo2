@@ -4,10 +4,11 @@
 // The bottom bar of the galaxy map with four buttons on each side of ZOOM instead of three (#1892, Remake): DESIGN and
 // CODEX on windows from 16:9 on (docs/design/widescreen.md "Two more buttons in the bar"). The bar is put together at
 // run time from the joints and the metal of the player's own picture, its words are our own letters; no picture of the
-// game is in this repository.
+// game is in this repository. The Remake writes the same letters on the original's six buttons (#2626).
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -72,9 +73,18 @@ struct LongBar {
     [[nodiscard]] BarSpan span(std::size_t k, std::int32_t row) const noexcept;
 };
 
-// The map's frame picture with a whole Z in ZOOM (#2421, Remake at every size): in the original's its foot is only a
-// grey line. A picture of another size stays as it is.
-[[nodiscard]] render::Sprite with_whole_z(render::Sprite frame);
+// One dot of a picture of the bar, by its place on the original's 640x480 screen; null where it has none.
+using BarDots = std::function<std::uint8_t*(std::int32_t x, std::int32_t y)>;
+// Those of a picture drawn at `corner`; the picture must outlive them.
+[[nodiscard]] BarDots dots_of(render::Sprite& picture, render::Point corner);
+
+// The map's frame picture, or one of a bar button held down (drawn at `corner`, `held` = its button 0..5), with clean
+// plates instead of the painted words and with our ZOOM (Remake; Classic draws the picture as it is).
+[[nodiscard]] render::Sprite without_bar_words(render::Sprite picture, render::Point corner,
+                                               std::optional<std::size_t> held = std::nullopt);
+// Our words onto the six clean plates; `moved`: how many columns each has moved right on a wider window.
+void write_bar_words(const BarDots& dots, std::optional<std::size_t> held,
+                     const std::array<std::int32_t, kPaintedBar>& moved = {});
 
 // The painted bar, and the words of the long one.
 class BarParts {
