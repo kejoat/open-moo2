@@ -32,7 +32,9 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -371,6 +373,16 @@ std::string building_name(const app::Session& s, int building) {
     std::erase(name, '\b');
     return app::data_name(s, name);
 }
+// Whether a mod may give this name of the data: letters with an accent are in no other language's fonts, so French and
+// Spanish data have buildings whose names no mod can write (docs/modding/names.md "What a name may be").
+bool mod_may_write(const app::Session& s, const std::string& name) {
+    std::string missing;
+    std::string turned;
+    add_unshown_signs(name, missing, turned);
+    // The same letters as the data has them, so that a line with it is found again.
+    const bool plain = render::font_text_to_utf8(name, static_cast<DataLanguage>(s.assets->language())) == name;
+    return !name.empty() && plain && missing.empty() && turned.empty();
+}
 // The lines of the log that have this name in them, as they are stored and as the window shows them.
 std::pair<int, int> lines_with(const app::Session& s, const std::string& name) {
     std::pair<int, int> out{0, 0};
@@ -400,9 +412,16 @@ TEST_CASE("own names: turns, save and recording are the same with and without th
         app::Session& s = game.session;
         s.comforts.replays = true;
         s.comforts.message_log = true;
-        const int other = built == 7 ? 8 : 7;
+        int other = 0;  // whose name goes to the building that is built, and the other way round
+        for (const int building : {7, 8, 6, 9, 20, 22, 26, 37, 39}) {
+            if (other == 0 && building != built && mod_may_write(s, building_name(s, building))) {
+                other = building;
+            }
+        }
+        REQUIRE(other != 0);
         if (mod == "swap") {
             const auto& techs = test::shipped_rules().numbers->tables.at("ai.building_tech").values;
+            REQUIRE(mod_may_write(s, building_name(s, built)));
             std::string names;
             for (const auto& [from, to] : {std::pair{built, other}, std::pair{other, built}}) {
                 for (const std::string& thing :

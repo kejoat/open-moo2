@@ -13,6 +13,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
@@ -478,17 +479,22 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     constexpr int kLastShipShield = 6;
     const std::string shield_name =
         t.name((shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield));
+    std::string points;
     std::int32_t room = 320 + 1 - 165;
     if (shield != 0 && shield <= kLastShipShield) {
-        const std::string points = hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max));
+        points = hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max));
         constexpr std::int32_t kGap = 4;
         room -= render::text_width(c.fonts, body, points) + kGap;
-        c.right(body, 320, 163, points);
     }
     if (fit) {
-        c.fitted(heading, 165, 160, shield_name, room);
+        // A name out of a mod can be too wide for the smallest letters, too.
+        const render::TextStyle small = render::squeezed_style(c.fonts, heading, shield_name, room);
+        c.fitted(heading, 165, 160, shortened_line(c.fonts, small, shield_name, room), room);
     } else {
         c.print(heading, 165, 160, shield_name);
+    }
+    if (!points.empty()) {  // after the name, as the original: where the two meet in Classic the points are on top
+        c.right(body, 320, 163, points);
     }
     c.window(5, 172, 160, 185);
     c.window(165, 172, 320, 185);

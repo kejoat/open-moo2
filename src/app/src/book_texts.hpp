@@ -19,7 +19,8 @@ struct OwnSentence {
         english;  // {n} = the title of technology n's page in the player's data, {mN} = weapon modification N
     std::string_view german;       // the same
     std::string_view untrue_with;  // the rule option that makes it untrue while it is on; empty = none
-    bool of_tables = false;        // it rests on a value of the rule tables: not said when the game has changed numbers
+    bool of_tables =
+        false;  // it rests on a value of the rule tables: not said with changed numbers or tables of the player's own
 };
 
 // All of them, and those of one technology in the order of its page (at most four).

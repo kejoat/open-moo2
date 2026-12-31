@@ -54,8 +54,8 @@ With one mistake in it nothing of the mod counts.
 ## Which language a player reads
 
 First the language of his copy of the game, then the default language of the mod, then the name of the game. So put every name into the file of the default language, and into the
-others what is different there. Of two mods that name the same thing the lower one in the list wins, unless the upper one needs the other or names it in `after`: then the upper one counts later and wins
-([`package.md`](package.md), "Order"); a thing that only the upper one names keeps that name.
+others what is different there. Of two mods that name the same thing the one that counts last wins: the lower one in the list, unless a mod needs the other or a hint in `after` puts it
+behind (all rules, also for hints in a circle: [`package.md`](package.md), "Order"). A thing that only the upper one names keeps that name.
 
 ## Where a name stands
 
