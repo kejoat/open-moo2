@@ -117,8 +117,15 @@ TEST_CASE("saved seats: news that somebody elsewhere has got and not read come a
         CHECK(stories(*guest) == g.told);
         // A second crash changes nothing, and once the turn is over they are gone.
         CHECK(has_news(lines_in(saved(*host, "AGAIN"))));
+        for (int n = 0; n < 60; ++n) {  // one window after the other
+            const auto reading = next_reading(*guest, 1, 7);
+            if (!reading || !app::issue_command(*guest, *reading).ok()) {
+                break;
+            }
+        }
         REQUIRE(app::issue_command(*guest, {.player = 1, .order = sim::ReadReport{.kind = sim::ReadReport::Kind::all}})
                     .ok());
+        REQUIRE(save::reports_done(*host->save, 1));
         const auto after = lines_in(saved(*host, "READ"));
         CHECK_FALSE(has_news(after));
         CHECK(std::ranges::count(after, "1 elsewhere") == 1);

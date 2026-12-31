@@ -28,6 +28,7 @@ namespace {
 
 constexpr std::string_view kHead = "openmoo2-network-seats 1", kAnyHead = "openmoo2-network-seats ";
 constexpr std::size_t kMostBytes = std::size_t{64} << 10U, kMostPlace = 260, kCheckDigits = 16;
+constexpr std::size_t kMostWord = 3 * kMostPlace;  // a place as word_of() writes it
 constexpr std::string_view kDigits = "0123456789abcdef";
 
 struct Entry {
@@ -42,8 +43,22 @@ bool all_digits(std::string_view text) noexcept {
 }
 // What can stand in a line as one word.
 bool is_place(std::string_view place) noexcept {
-    return !place.empty() && place.size() <= kMostPlace &&
+    return !place.empty() && place.size() <= kMostWord &&
            std::ranges::all_of(place, [](char c) { return c > 0x20 && c < 0x7F; });
+}
+
+// The place as one word of a line, whatever somebody has typed: a blank, the sign % and all that is no plain letter
+// become % and two digits. "" = nothing that can be kept.
+std::string word_of(const std::string& place) {
+    std::string out;
+    for (const char c : place.size() <= kMostPlace ? std::string_view{place} : std::string_view{}) {
+        if (c > 0x20 && c < 0x7F && c != '%') {
+            out += c;
+        } else {
+            out += std::format("%{:02x}", static_cast<unsigned>(static_cast<unsigned char>(c)));
+        }
+    }
+    return out;
 }
 
 std::string hex_of(const SeatSecret& secret) {
@@ -229,17 +244,19 @@ bool SeatStore::keep_seats(const std::string& game, const Seats& seats) {
 
 std::optional<SeatSecret> SeatStore::seat_at(const std::string& place) const {
     std::optional<SeatSecret> out;
+    const std::string word = word_of(place);
     for (const Entry& e : content_of(file_).entries) {
-        out = !e.host && e.key == place ? std::optional{e.secret} : out;
+        out = !e.host && e.key == word ? std::optional{e.secret} : out;
     }
     return out;
 }
 
 bool SeatStore::keep_seat_at(const std::string& place, const SeatSecret& secret) {
-    if (!is_place(place) || secret == SeatSecret{}) {
+    const std::string word = word_of(place);
+    if (word.empty() || secret == SeatSecret{}) {
         return false;
     }
-    return write(file_, false, place, {{.host = false, .key = place, .secret = secret}});
+    return write(file_, false, word, {{.host = false, .key = word, .secret = secret}});
 }
 
 }  // namespace openmoo2::app
