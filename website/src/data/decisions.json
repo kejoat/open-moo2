@@ -2,6 +2,30 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q166",
+			"when": "now",
+			"issue": 2766,
+			"title": "Network game: which look for the room where the host waits for the others?",
+			"asked": "2026-12-31",
+			"about": "Whoever opens a network game sees this page: who sits on which seat, who is here, gone or still missing, and the buttons to begin, to remove somebody or to take a seat back. The host can also open it while playing. Nobody can reach it in the game yet. Both pictures show the same people, words and buttons. Names, address and code are made up, and the buttons do nothing yet.",
+			"pictures": [
+				{ "title": "Four players, wide screen", "note": "The same moment in both looks.", "images": [
+					{ "file": "q166-1.webp", "label": "A: the green console", "alt": "Four seats with names, states and buttons on a green grid", "width": 1280, "height": 540 },
+					{ "file": "q166-2.webp", "label": "B: the metal box", "alt": "The same four seats inside a metal box in front of the green grid", "width": 1280, "height": 540 }
+				] },
+				{ "title": "Eight players, smallest screen (640x480), in German", "note": "The fullest it can get.", "images": [
+					{ "file": "q166-3.webp", "label": "A: the green console", "alt": "Eight seats on a green grid", "width": 640, "height": 480 },
+					{ "file": "q166-4.webp", "label": "B: the metal box", "alt": "Eight seats inside a metal box", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "A", "name": "The green console", "means": "The same screen that players see between the turns anyway. Everything stands freely on the green grid. With eight players all lines keep the large letters." },
+				{ "key": "B", "name": "The metal box", "means": "The box in which the players of a hot-seat game are collected today, made larger. Everything stands together in a frame, with a calm dark ground behind the letters. With eight players the small second lines get smaller letters." }
+			],
+			"recommend": "B",
+			"why": "On a wide screen the seats and buttons stand a little lost on the large green grid; the box holds them together, and it looks like the other windows of the game. The agent who drew both prefers A, because nothing changes its look when the room is opened between two turns. Both work equally well."
+		},
+		{
 			"id": "Q165",
 			"when": "now",
 			"issue": 2620,
