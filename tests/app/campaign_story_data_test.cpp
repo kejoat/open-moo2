@@ -15,6 +15,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -196,7 +197,9 @@ TEST_CASE("campaign story: the sample to each of its endings, by keys and by mou
                 CHECK_FALSE(p.read());
                 CHECK(p.top() == "galaxy-map");
                 CHECK(p.has_read(*package, "letter.two"));
-                CHECK(p.read_all.find('{') == std::string::npos);  // the name of the ruler stands in the letter
+                // The name of the ruler stands in the letter. In plain words: the sign has another code with some data
+                // (#2849).
+                CHECK(app::data_name(p.session, p.read_all).find('{') == std::string::npos);
                 REQUIRE(p.session.campaign);
                 CHECK(p.session.campaign->run.station == "lamps");
                 CHECK(p.session.campaign->run.variables == std::vector<std::int64_t>{0, 0, 2});

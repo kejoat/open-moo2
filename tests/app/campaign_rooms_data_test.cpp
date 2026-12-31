@@ -303,7 +303,8 @@ TEST_CASE("campaign rooms: the sample from its first word to its end, by keys an
                 INFO(key);
                 CHECK(p.heard(key, key == std::string_view{"harbour.briefing"} ? 12 : 30));  // then comes the date
             }
-            CHECK(p.words.find('{') == std::string::npos);
+            // In plain words: the sign has another code with some data (#2849).
+            CHECK(app::data_name(p.session, p.words).find('{') == std::string::npos);
             CHECK(p.top() != "portrait-box");
             REQUIRE(p.session.campaign);
             CHECK(p.session.campaign->state.scenes.empty());
