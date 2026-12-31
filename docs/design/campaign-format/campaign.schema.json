@@ -451,7 +451,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4,
-          "description": "Place of the planet at the star, from the inside. Left out: the largest colony, the best free planet."
+          "description": "Orbit of the planet at the star, from the inside; empty orbits count, too. Left out: the largest colony (give_building), the best free planet (create_colony). change_planet needs it."
         },
         "climate": { "type": "integer", "minimum": 0, "maximum": 9, "description": "change_planet: from hostile (0) to a paradise (9)." },
         "minerals": { "type": "integer", "minimum": 0, "maximum": 4, "description": "change_planet: from hardly any (0) to very many (4)." },
@@ -467,7 +467,9 @@
         "amount": { "$ref": "#/$defs/number" },
         "turns": { "$ref": "#/$defs/number" },
         "value": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/int" }] }
-      }
+      },
+      "if": { "properties": { "do": { "const": "change_planet" } } },
+      "then": { "required": ["place", "orbit", "climate", "minerals"] }
     },
     "links": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/link" } },
     "link": {

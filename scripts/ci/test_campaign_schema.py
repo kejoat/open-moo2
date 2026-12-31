@@ -19,7 +19,7 @@ SCHEMA = json.loads((FORMAT / "campaign.schema.json").read_text(encoding="utf-8"
 
 KNOWN = {"$schema", "$ref", "$defs", "title", "description", "default", "type", "const", "enum", "pattern", "minLength",
          "maxLength", "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items", "required", "properties",
-         "additionalProperties", "oneOf", "anyOf", "not"}
+         "additionalProperties", "oneOf", "anyOf", "not", "if", "then"}
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool}
 
 
@@ -70,6 +70,8 @@ def faults(value, schema, at="$"):
             good = sum(not way for way in ways)
             if good == 0 or (word == "oneOf" and good > 1):
                 out.append(f"{at}: fits {good} of {len(ways)} forms; the nearest: {min(ways, key=len)[:3]}")
+    if "if" in schema and not faults(value, schema["if"], at):
+        out += faults(value, schema["then"], at)
     if "not" in schema and not faults(value, schema["not"], at):
         out.append(f"{at}: has what it must not have")
     return out
@@ -92,6 +94,15 @@ class CampaignSchema(unittest.TestCase):
         for change in ({"colour": 1}, {"start": "First!"}, {"nodes": []}, {"format_version": 1.0}):
             with self.subTest(str(change)):
                 self.assertNotEqual(faults({**campaign, **change}, SCHEMA), [])
+
+    def test_a_changed_planet_needs_what_the_game_asks_for(self):
+        whole = {"do": "change_planet", "place": "gate", "orbit": 1, "climate": 8, "minerals": 3}
+        self.assertEqual(faults(whole, SCHEMA["$defs"]["effect"]), [])
+        for name in ("place", "orbit", "climate", "minerals"):
+            with self.subTest(name):
+                part = {k: v for k, v in whole.items() if k != name}
+                self.assertEqual(faults(part, SCHEMA["$defs"]["effect"]), [f"$: needs {name}"])
+        self.assertEqual(faults({"do": "create_colony", "who": "player", "place": "gate"}, SCHEMA["$defs"]["effect"]), [])
 
     def test_a_map_has_two_empires_unless_others_are_added(self):
         campaign = json.loads((FORMAT / "one-map" / "campaign.json").read_text(encoding="utf-8"))
