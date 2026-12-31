@@ -205,7 +205,8 @@ When nothing stops a run, the windows of the turn are **read as a click on each 
 order, so a run of N turns ends in exactly the game N single turns with every window clicked away would reach (tested
 byte for byte). What they told is in the log. When a run stops, **all windows of that turn open** as after a single turn (so
 a window of a kind that does not stop is shown too, once, together with the one that stopped it).
-The new turn sound plays once when a turn stops the run, including at the turn limit. Quiet turns in between are silent.
+The new turn sound plays once at the end of a run, whatever ends it: the turn itself, the turn limit, a key, a click or a question (#2832; then it comes with the
+note on the map, `RunState::call_owed`). Quiet turns in between are silent. A key pressed while a turn is worked out adds none: that turn sounds when it is over.
 
 Autosaves work as with single turns (`end_turn` does them). Running turns is **off with more than one human** (hot seat) and
 says so.
