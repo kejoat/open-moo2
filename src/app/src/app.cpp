@@ -7118,7 +7118,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     std::vector<platform::Event> kept_events;  // Classic: pressed while a turn was worked out, for the next round
-    std::string dropped_file;
+    DroppedFiles dropped;
     bool close_asked = false;  // the X was clicked; waits for the end of a fade
     // What the program has to say of its start, each once.
     ProgramWords program_words;
@@ -7485,9 +7485,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             switch (e.type) {
                 case platform::EventType::drop_file:
-                    if (dropped_file.empty()) {
-                        dropped_file = e.file;
-                    }
+                    dropped.add(e.file);
                     break;
                 case platform::EventType::quit:
                     if (e.by_system) {
@@ -7712,11 +7710,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         net_start.frame();
-        // Wait for a screen that can show the question, even when the file came during a film.
-        if (!dropped_file.empty() && session.assets && !stack.empty() && !stack.fading() &&
-            !ui::is_film(stack.top()->name()) && stack.top()->name() != "choice-box") {
-            stack.request(drop_campaign(options, session, content::from_utf8(std::exchange(dropped_file, {}))));
-        }
+        dropped.take_up(options, session, stack);
         windows_of_the_round(session, stack, program_words);
         last_save.game_is_whole();
         if (std::exchange(system_waits, false)) {  // the turn stands or is over

@@ -2,11 +2,17 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A file dropped on the Remake window (#2526). Checking and answering are separate so nothing is written on sight.
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include "openmoo2/app/campaign_game.hpp"
+
+namespace openmoo2::ui {
+class ScreenStack;
+}
 
 namespace openmoo2::app {
 
@@ -26,6 +32,24 @@ inline constexpr std::size_t kMostListed = 200;  // entries the list and the che
 // Empty for Classic and unrelated files. The answer belongs to this session.
 [[nodiscard]] CampaignDrop review_campaign_drop(const Options& options, Session& session,
                                                 const std::filesystem::path& file);
-[[nodiscard]] ui::Transition drop_campaign(const Options& options, Session& session, const std::filesystem::path& file);
+// `before` stands above what the box says, UTF-8.
+[[nodiscard]] ui::Transition drop_campaign(const Options& options, Session& session, const std::filesystem::path& file,
+                                           std::string_view before = {});
+
+// What the player drops on the window. One file waits until its question may open; it then says that it had to wait,
+// and that others dropped meanwhile were not taken.
+class DroppedFiles {
+public:
+    void add(std::string file);  // its path as the window names it, UTF-8
+    // In every round of the main loop.
+    void take_up(const Options& options, Session& session, ui::ScreenStack& stack);
+    [[nodiscard]] bool waiting() const noexcept { return !file_.empty(); }
+
+private:
+    [[nodiscard]] static bool may_ask(const Session& session, ui::ScreenStack& stack);
+    std::string file_{};
+    bool waited_ = false;
+    std::size_t others_ = 0;
+};
 
 }  // namespace openmoo2::app
