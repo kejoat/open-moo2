@@ -137,8 +137,7 @@ void EditorScreen::draw_console_status(NativePainter& painter, const Places& at)
     const std::int32_t left = at.status.x + 8;
     const std::string words = status();
     const std::size_t count = text_lines(words, right - left, at.font->measure()).size();
-    const std::int32_t rows = static_cast<std::int32_t>(std::min<std::size_t>(count, 2)) * at.font->pitch();
-    ink.lines({left, at.status.y + (at.status.h - rows) / 2 + 1}, words, right - left, 2);
+    editor_parts::draw_sentence(ink, *at.font, at.status, left, right, words);
     if (heard_) {
         heard_(words, count > 2 ? right - left + 1 : right - left, right - left);
     }

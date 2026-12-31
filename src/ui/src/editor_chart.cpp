@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "editor_chart_places.hpp"
+#include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -40,7 +41,7 @@ namespace {
 constexpr int kNoteTicks = 4 * ScreenStack::kTicksPerSecond;
 constexpr int kLookOutsideTicks = 2 * ScreenStack::kTicksPerSecond;
 constexpr std::uint32_t kLookAheadTicks = 3;  // between two galaxies that are looked at while nobody does anything
-constexpr std::size_t kLongestTitle = 60, kLongestPage = 1500, kLongestQuestion = 300, kLongestAnswer = 90;  // bytes
+constexpr std::size_t kLongestPage = 1500, kLongestQuestion = 300, kLongestAnswer = 90;  // bytes
 constexpr std::int32_t kReach = 7;      // pixels round the place where a line begins
 constexpr std::int32_t kFirstMove = 4;  // a shorter way of the held pointer is a click
 
@@ -318,14 +319,14 @@ std::string ChartScreen::status() const {
 std::optional<ChartScreen::Typed> ChartScreen::typed() const {
     const int f = place_->focus;
     if (f == kCampaignTitle) {
-        return Typed{.title = true, .text = work().plan().title, .most = kLongestTitle};
+        return Typed{.title = true, .text = work().plan().title, .most = campaign::kTitleSigns};
     }
     const ChartStation* s = chosen();
     if (s == nullptr) {
         return std::nullopt;
     }
     if (f == kStationTitle) {
-        return Typed{.title = true, .station = s->id, .text = s->title, .most = kLongestTitle};
+        return Typed{.title = true, .station = s->id, .text = s->title, .most = campaign::kTitleSigns};
     }
     if (f == kPage && s->kind != StationKind::map && s->kind != StationKind::unknown) {
         const bool choice = s->kind == StationKind::choice;
@@ -1239,7 +1240,9 @@ Transition ChartScreen::key(const InputEvent& e) {
         if (t) {
             const TextEdit::Did did =
                 field_of(place_->focus, places())
-                    .key(t->text, place_->edit, e, own_text_rule(text_tools(), t->most, t->lines), text_tools());
+                    .key(t->text, place_->edit, e,
+                         t->title ? title_rule(text_tools(), t->most) : own_text_rule(text_tools(), t->most, t->lines),
+                         text_tools());
             if (did == TextEdit::Did::changed) {
                 store(*t);
             }
@@ -1585,6 +1588,11 @@ Transition ChartScreen::handle(const InputEvent& e) {
         if (const auto help = under != all.end() ? help_of(under->id) : std::nullopt;
             help && art_ && art_->metal && art_->metal->help) {
             return Transition::push(std::make_unique<HelpBoxScreen>(art_->metal->help, help->first, help->second));
+        }
+        if (under == all.end() && places().status.contains(e.pos)) {  // the whole sentence at the bottom
+            if (auto box = editor_parts::sentence_box(art_.get(), german(), status())) {
+                return Transition::push(std::move(box));
+            }
         }
         return under == all.end() ? back() : Transition::stay();
     }

@@ -255,6 +255,17 @@ TextRule own_text_rule(const TextTools* tools, std::size_t most, bool lines) {
             .lines = lines};
 }
 
+TextRule title_rule(const TextTools* tools, std::size_t most) {
+    TextRule out = own_text_rule(tools, most);
+    out.room = [most](const std::string& text, std::size_t, std::string_view sign) {
+        const auto letters = [](std::string_view s) {
+            return static_cast<std::size_t>(std::ranges::count_if(s, [](char c) { return !follows(c); }));
+        };
+        return letters(text) + letters(sign) <= most;
+    };
+    return out;
+}
+
 std::size_t next_sign(std::string_view text, std::size_t at) noexcept {
     if (at >= text.size()) {
         return text.size();

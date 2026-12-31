@@ -56,7 +56,8 @@ struct TextTable {
 struct TextLimit {
     std::size_t letters = 0;
     bool lines = false;
-    bool star = false;  // the name of a star: only the letters of the game's fonts
+    bool star = false;   // the name of a star: only the letters of the game's fonts
+    bool title = false;  // counted in letters, not in bytes
 };
 // `main`: in the main language a text that two parts share is changed for the one it stands for in the table only.
 [[nodiscard]] TextLimit limit_of(const TextRow& row, bool main = false) noexcept;

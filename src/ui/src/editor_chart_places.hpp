@@ -43,7 +43,7 @@ struct Places {
     render::Rect page_row{};
     std::array<render::Rect, kPageButtons> page_buttons{};
     render::Rect area{};
-    std::size_t area_rows = 1;
+    std::size_t area_rows = 1;  // for the text; a long one leaves the last row to the counter
     std::vector<render::Rect> answers{};
     std::int32_t answers_top = 0;
     render::Rect answer_more{}, answer_less{};

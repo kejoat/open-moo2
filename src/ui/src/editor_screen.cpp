@@ -37,7 +37,7 @@ namespace {
 
 constexpr int kNoteTicks = 4 * ScreenStack::kTicksPerSecond;
 constexpr int kLookOutsideTicks = 2 * ScreenStack::kTicksPerSecond;
-constexpr std::size_t kLongestTitle = 60, kLongestText = 1500;  // bytes
+constexpr std::size_t kLongestText = 1500;  // bytes
 
 // Letters of a text, whatever their bytes.
 std::size_t letters(std::string_view text) {
@@ -452,7 +452,10 @@ void EditorScreen::status_spots(std::vector<Spot>& out) const {
         out.push_back({.id = kRepair, .rect = at.repair, .label = german() ? button.de : button.en});
     }
     if (console_ && work().lamp() != Lamp::outside) {
-        out.push_back({.id = chart_spot::kListAll, .rect = at.list_all, .label = say(editor_parts::kListWord)});
+        const bool repairs = note_.empty() && work().advice().repaired;
+        out.push_back({.id = chart_spot::kListAll,
+                       .rect = editor_parts::list_button(at.list_all, at.status, at.repair, repairs),
+                       .label = say(editor_parts::kListWord)});
     }
 }
 
@@ -648,7 +651,7 @@ void EditorScreen::change(Bilingual step, editor::Plan to, std::string of_places
 std::optional<EditorScreen::Typed> EditorScreen::typed() const {
     using Text = editor::Work::Text;
     if (place_->focus == kTitle) {
-        return Typed{Text::title, plan().title, kLongestTitle};
+        return Typed{Text::title, plan().title, campaign::kTitleSigns};
     }
     if (place_->focus == kArea) {
         return place_->after_victory ? Typed{Text::end, plan().end, kLongestText}
@@ -662,6 +665,9 @@ std::optional<EditorScreen::Typed> EditorScreen::typed() const {
 }
 
 TextRule EditorScreen::rule(const Typed& typed) const {
+    if (typed.what == editor::Work::Text::title) {
+        return title_rule(text_tools(), typed.most);
+    }
     TextRule out = own_text_rule(text_tools(), typed.most,
                                  typed.what == editor::Work::Text::begin || typed.what == editor::Work::Text::end);
     if (typed.what == editor::Work::Text::place) {  // counted in letters, and only what a star's name can hold
@@ -1254,6 +1260,11 @@ Transition EditorScreen::handle(const InputEvent& e) {
         if (const auto help = under != all.end() ? help_of(under->id) : std::nullopt;
             help && art_ && art_->metal && art_->metal->help) {
             return Transition::push(std::make_unique<HelpBoxScreen>(art_->metal->help, help->first, help->second));
+        }
+        if (under == all.end() && places().status.contains(e.pos)) {  // the whole sentence at the bottom
+            if (auto box = editor_parts::sentence_box(art_.get(), german(), status())) {
+                return Transition::push(std::move(box));
+            }
         }
         return under == all.end() ? back() : Transition::stay();
     }

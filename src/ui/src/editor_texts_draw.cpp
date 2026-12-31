@@ -140,8 +140,7 @@ void TextsScreen::draw_status(NativePainter& painter, const Places& at) {
     const std::int32_t left = at.status.x + kEdge;
     const std::string words = status();
     const std::size_t count = text_lines(words, right - left, at.font->measure()).size();
-    const std::int32_t rows = static_cast<std::int32_t>(std::min<std::size_t>(count, 2)) * at.font->pitch();
-    ink.lines({left, at.status.y + (at.status.h - rows) / 2 + 1}, words, right - left, 2);
+    editor_parts::draw_sentence(ink, *at.font, at.status, left, right, words);
     heard(words, count > 2 ? right - left + 1 : 0, right - left);
     const std::string lamp = say(lamp_words(work().lamp()));
     painter.text(trouble ? kNotSaved : kSaved, {at.saved.x, at.saved.y + 4}, shortened(painter, kSaved, lamp, 130),

@@ -77,6 +77,7 @@ public:
     [[nodiscard]] std::vector<Spot> spots() const;
     [[nodiscard]] int focus() const noexcept { return place_->focus; }
     [[nodiscard]] std::string status() const;
+    [[nodiscard]] std::size_t text_rows() const;  // lines of the open text in sight
     [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;
     // What a card says under its title, and what the page of a map says about it.
     [[nodiscard]] std::string line_of(const editor::ChartStation& station) const;

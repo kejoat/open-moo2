@@ -143,6 +143,31 @@ TEST_CASE("editor, chart: every word has room (needs MOO2_LBX_DIR)", "[ui][edito
     CHECK(tight.empty());
 }
 
+TEST_CASE("editor, chart: a right click on the line at the bottom shows its whole sentence (#2826, needs MOO2_LBX_DIR)",
+          "[ui][editor][chart][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    REQUIRE(files.error().empty());
+    Assets assets(files);
+    const auto art = load_editor_art(assets);
+    REQUIRE(art.has_value());
+    for (const Language language : {Language::english, Language::german}) {
+        const auto desk = new_desk(language == Language::german);
+        ChartScreen screen(*art, std::make_shared<EditorNames>(), desk, language, {});
+        screen.set_canvas({960, 540});
+        InputEvent press;
+        press.type = InputEvent::Type::mouse_down;
+        press.button = MouseButton::right;
+        press.pos = {60, 464};
+        const Transition box = screen.handle(press);
+        REQUIRE(box.next != nullptr);
+        CHECK(box.next->name() == "help-box");
+    }
+}
+
 // How long a picture, a letter and a step take in a campaign of 60 and of 200 stations. Hidden: run it by its tag.
 TEST_CASE("editor, chart: time with many stations (needs MOO2_LBX_DIR)", "[.editor-speed][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
