@@ -224,6 +224,19 @@ void add_message_date(const Session& session, std::int64_t stardate, sim::Audien
     view.facts[0x8E] = std::format("{}{}{}", date / 10, session.assets->language() == 0 ? '.' : ',', date % 10);
 }
 
+// The words before the race of the one who hears and of the one who speaks; other languages have none.
+void add_articles(const Session& session, sim::AudienceView& view) {
+    const auto article = [&](int empire) -> std::string {
+        if (session.assets->language() != 0) {
+            return {};
+        }
+        const std::string of = shown_race(session, *session.save, empire);
+        return !of.empty() && std::string_view{"AEIOUaeiou"}.find(of.front()) != std::string_view::npos ? "an" : "a";
+    };
+    view.facts[0x84] = article(static_cast<int>(view.viewer));
+    view.facts[0x85] = article(static_cast<int>(view.empire));
+}
+
 namespace {
 
 // The texts for the placeholder codes of a statement (docs/re/formats/lbx-text.md "Diplomacy decoder").
@@ -241,12 +254,6 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
         return text ? std::string{*text} : std::string{};
     };
     const auto race = [&](std::size_t n) { return shown_race(session, *session.save, static_cast<int>(n)); };
-    const auto article = [&](const std::string& of) -> std::string {
-        if (session.assets->language() != 0) {
-            return {};
-        }
-        return !of.empty() && std::string_view{"AEIOUaeiou"}.find(of.front()) != std::string_view::npos ? "an" : "a";
-    };
     const int star = state.players.i16_of(empire, 0x67F, viewer);
     const std::string star_name = star >= 0 && static_cast<std::size_t>(star) < session.save->stars.size()
                                       ? session.save->stars[static_cast<std::size_t>(star)].name
@@ -255,8 +262,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
     view.facts[0x94] = race(static_cast<std::size_t>(static_cast<std::uint8_t>(byte(0x7F6))));
     view.facts[0x81] = race(static_cast<std::size_t>(viewer));
     view.facts[0x82] = race(static_cast<std::size_t>(empire));
-    view.facts[0x84] = article(view.facts[0x81]);
-    view.facts[0x85] = article(view.facts[0x82]);
+    add_articles(session, view);
     view.facts[0x86] = view.facts[0x93] = star_name;
     view.facts[0x87] = view.facts[0x88] = view.facts[0x91] = race(third);
     view.facts[0x8B] = third < session.save->players.size() ? session.save->players[third].leader : std::string{};

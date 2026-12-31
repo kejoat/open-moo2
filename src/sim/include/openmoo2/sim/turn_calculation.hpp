@@ -98,6 +98,11 @@
 //     full (fix.ai.strong_ships, #2586), an event goes with a colony that a refused ruling hands over
 //     (fix.events.new_owner, #2587), and a campaign counts the guardian that falls in the last round of a computed
 //     battle as a victory (fix.combat.guardian_must_fall, #2588).
+//  20 2026-12-31 (19 is that of another branch of the same days), under switches which older recordings may hold: no
+//     demand for a tribute that runs already (fix.diplomacy.only_own_goods, #2661), another message about a spy without
+//     room (fix.colony.spy_without_room, #2667).
+//     Without a switch, only in the Remake and for an empire without a home world: an officer needs 5 turns to a ship
+//     between the stars (#2665), and every colony can build the capitol (#2666).
 #include <cstdint>
 
 namespace openmoo2::sim {

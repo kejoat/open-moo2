@@ -4487,6 +4487,7 @@ Expected<sim::AudienceView, std::string> talk_view(Session& session, std::size_t
     limit_talk(session, empire, *view);
     show_names(session, *view);
     add_message_date(session, std::int64_t{save::full_stardate(*session.save)}, *view);
+    add_articles(session, *view);
     return std::move(*view);
 }
 
