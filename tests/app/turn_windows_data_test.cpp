@@ -206,6 +206,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         REQUIRE(map);
         ui::ScreenStack stack;
         stack.set_fade_speed(0);
+        stack.set_original_keys([] { return true; });  // as the program does: the windows are Classic's, too (#2616)
         stack.push(std::move(*map));
         const auto wait = [&stack](int ticks) {
             for (int t = 0; t < ticks; ++t) {
