@@ -310,8 +310,11 @@ TEST_CASE("import flow: leaving and stopping do not wait for a drive that does n
             CHECK(flow.snapshot().notice == app::FlowNotice::check_stopped);
             CHECK_FALSE(flow.snapshot().searching);
             CHECK(flow.snapshot().busy.empty());
+            // The first search stays open until one has run to its end (#2774); the drives and a folder are none.
+            CHECK(flow.snapshot().search_open == (where == Where::search));
             flow.add_source(root / "game");
             flow.wait_idle();
+            CHECK(flow.snapshot().search_open == (where == Where::search));
             CHECK_FALSE(app::wait_for_errands(0ms));
             REQUIRE(flow.can_import());
             flow.start_import();

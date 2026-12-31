@@ -32,6 +32,7 @@ Programme:
   Datenarchive des Spiels, nie Programme, Spielstände oder Einstellungen, und deine Installation wird nur gelesen, nie
   verändert.
 - **`openmoo2`** ist das Spiel. Beim ersten Start öffnet es ein Fenster, das denselben Import ohne Kommandozeile macht.
+  Drückst du während der Suche **Esc**, steht in der leeren Liste, dass die Suche gestoppt wurde. Du kannst weiterhin einen Ordner oder eine Disc hinzufügen.
   Mit dem Entwicklungsstand lässt sich eine ganze Partie spielen, vom neuen Spiel bis zum Ende; Tests und Korrekturen
   gehen weiter. So fängst du an: [Deine erste Partie](/open-moo2/de/start/first-game/).
 - **`openmoo2-viewer`** zeigt Archive, Bilder und Schriften deiner eigenen Kopie in einem Fenster:

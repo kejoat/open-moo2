@@ -41,6 +41,7 @@ constexpr ImportLabels kEnglish{
     .patch_key = 'p',
     .texts_key = 't',
     .empty_searching = "Looking for installed copies...",
+    .empty_stopped = "The search was stopped. Add the folder of your installed game, a disc image or the disc.",
     .empty_none = "No installed copy was found. Add the folder of your installed game, a disc image or the disc.",
     .hint_keys = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / quit",
     .importing_title = "Importing your copy",
@@ -81,6 +82,9 @@ constexpr ImportLabels kGerman{
     .patch_key = 'p',
     .texts_key = 't',
     .empty_searching = "Suche nach installierten Kopien...",
+    .empty_stopped =
+        "Die Suche wurde gestoppt. Füge den Ordner deines installierten Spiels, ein Disc-Abbild oder "
+        "die Disc hinzu.",
     .empty_none =
         "Es wurde keine installierte Kopie gefunden. Füge den Ordner deines installierten Spiels, ein "
         "Disc-Abbild oder die Disc hinzu.",
