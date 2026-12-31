@@ -22,8 +22,8 @@ is already present and correct. File names in the data folder are upper case, wh
 
 ## Where the data goes
 
-`--data-dir`, else `$OPENMOO2_DATA_DIR`, else `%APPDATA%\OpenMOO2\data` (Windows), `~/.local/share/OpenMOO2/data`
-(Linux; `$XDG_DATA_HOME` is honoured), `~/Library/Application Support/OpenMOO2/data` (macOS). The folder holds the LBX
+`--data-dir`, else `$OPENMOO2_DATA_DIR`, else in a portable copy (a `portable.txt` beside the program) `userdata/data`
+beside the program, else `%APPDATA%\OpenMOO2\data` (Windows), `~/.local/share/OpenMOO2/data` (Linux; `$XDG_DATA_HOME` is honoured), `~/Library/Application Support/OpenMOO2/data` (macOS). The folder holds the LBX
 copies and `import-manifest.json`. The data folder must not contain the source or the other way round.
 
 An import never writes into a folder that is not its own (#319), so it cannot change an installed game. Accepted:

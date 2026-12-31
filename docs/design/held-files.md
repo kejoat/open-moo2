@@ -73,8 +73,8 @@ data only stands in the log (`cannot_open`, `game_inputs.hpp`): such a reason wo
 | logs and reports of a crash | never read by the game | the game goes on without them |
 
 **No file of their own** have the message log, the notes on the map, ship designs and names, the build items that wait, exploring ships, the
-recording, the goals of a campaign's map and the rules of a game: they are in its save. Build lists, keys, the rules chosen last, the step
-of the tutorial and the last save slot are in `openmoo2.ini`.
+recording, the goals of a campaign's map and the rules of a game: they are in its save. Build lists, keys, the rules chosen last
+and the last save slot are in `openmoo2.ini`.
 
 ## The settings: only what has changed
 
