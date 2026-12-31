@@ -256,6 +256,79 @@ class Alone(unittest.TestCase):
         self.assertEqual([t.said for t in tests], ["run: 391 pictures | run: 384 pictures", ""])
 
 
+class Installed(unittest.TestCase):
+    """Runs with "if_installed" (#2849): skipped without their data, and red when none of their tests ran."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.install = Path(folder.name) / "original" / "install"
+        (self.install / "1.31-en").mkdir(parents=True)
+        self.table = {"runs": [{"id": "all", "tests": ["a*"], "env": {"MOO2_LBX_DIR": "game"}},
+                               {"id": "all-fr", "tests": ["a*"], "env": {"MOO2_LBX_DIR": "install:1.31-fr"}, "if_installed": "French only"}],
+                      "excluded": {}, "allowed_skips": []}
+        self.ran = []
+
+    def suite(self, status, *more, count=3):
+        """Runs the suite; the tests of the run all-fr end as `status`, those of the other one pass. Exit code, words, report."""
+        def run_one(run, *_):
+            self.ran.append(run["id"])
+            how = status if run["id"] == "all-fr" else "passed"
+            return S.RunResult(run["id"], tests=[S.TestResult(f"t{n}", how, "MOO2_LBX_DIR is not set", run["id"]) for n in range(count)])
+        out, report = io.StringIO(), io.StringIO()
+        call = ["--build-dir", ".", "--refs", ".", "--game", str(self.install / "1.31-en"), "--json", *more]
+        with mock.patch.multiple(S, load_table=lambda: self.table, run_one=run_one, MAIN=self.install.parents[1],
+                                 find_test_program=lambda d: d, load_counts=dict):
+            with contextlib.redirect_stdout(report), contextlib.redirect_stderr(out):
+                code = S.main(call)
+        return code, out.getvalue(), json.loads(report.getvalue())
+
+    def test_without_the_data_it_is_skipped_and_says_why(self):
+        for more in ((), ("--only", "all-fr")):
+            self.ran.clear()
+            code, words, report = self.suite("failed", *more)
+            self.assertEqual(code, S.EXIT_OK, words)
+            self.assertNotIn("all-fr", self.ran)
+            self.assertIn("run all-fr: skipped, no game data in ", words)
+            self.assertIn("1.31-fr (French only)", words)
+            self.assertIn("1.31-fr", report["runs"][-1]["absent"])
+
+    def test_with_the_data_it_says_how_many_ran(self):
+        (self.install / "1.31-fr").mkdir()
+        code, words, report = self.suite("passed")
+        self.assertEqual((code, self.ran), (S.EXIT_OK, ["all", "all-fr"]), words)
+        self.assertRegex(words, r"run all-fr: 3 tests, [\d.]+ s, 3 of them ran")
+        self.assertEqual((report["runs"][1]["ran"], "absent" in report["runs"][1]), (3, False))
+        self.assertEqual(self.suite("failed")[0], S.EXIT_FAIL)
+
+    def test_when_none_ran_it_is_red_although_they_pass_in_another_run(self):
+        (self.install / "1.31-fr").mkdir()
+        code, words, _ = self.suite("skipped")
+        self.assertEqual(code, S.EXIT_FAIL, words)
+        self.assertIn("PROBLEM in run all-fr: none of its 3 tests ran, the first says: MOO2_LBX_DIR is not set", words)
+        del self.table["runs"][1]["if_installed"]  # so it was before: nobody saw it
+        self.assertEqual(self.suite("skipped")[0], S.EXIT_OK)
+
+    def test_the_campaigns_run_with_each_of_the_three_languages_and_none_is_left_out(self):
+        runs = {r["id"]: r for r in S.load_table()["runs"]}
+        every = "[data][campaign]"
+        for code in ("fr", "es", "it"):
+            quick, slow = runs[f"campaign-{code}"], runs[f"campaign-{code}-long"]
+            for run in (quick, slow):
+                self.assertEqual(run["env"], {"MOO2_LBX_DIR": f"install:1.31-{code}"})
+                self.assertIn("if_installed", run)
+            self.assertEqual((quick.get("slow", False), slow.get("slow")), (False, True))
+            # What the quick one leaves out is what the slow one takes.
+            self.assertTrue(all(t.startswith(every) for t in slow["tests"]), slow["tests"])
+            self.assertEqual(quick["tests"], [every + "".join("~" + t.removeprefix(every) for t in slow["tests"])])
+
+    def test_every_run_with_the_mark_has_a_reason_and_an_install(self):
+        for run in S.load_table()["runs"]:
+            if "if_installed" in run:
+                self.assertTrue(isinstance(run["if_installed"], str) and run["if_installed"].strip(), run["id"])
+                self.assertIn("install:", " ".join(run["env"].values()), run["id"])
+
+
 class Recorded(unittest.TestCase):
     """A run that plays a recorded game with one of the tools (#1827)."""
 

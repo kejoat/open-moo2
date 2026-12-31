@@ -74,6 +74,81 @@
    }
   },
   {
+   "id": "campaign-fr",
+   "why": "the tests of the campaigns with the French data, whose fonts have letters in the place of some signs (#2849); the long ones are in campaign-fr-long",
+   "if_installed": "only a place with the French game can run them",
+   "tests": [
+    "[data][campaign]~[tutorial]~\"campaign crash: *\"~\"campaign: with branches*\""
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-fr"
+   }
+  },
+  {
+   "id": "campaign-fr-long",
+   "why": "what campaign-fr leaves out: the tutorial, every crash and every branch with the French data (#2849)",
+   "if_installed": "only a place with the French game can run them",
+   "tests": [
+    "[data][campaign][tutorial]",
+    "[data][campaign]\"campaign crash: *\"",
+    "[data][campaign]\"campaign: with branches*\""
+   ],
+   "slow": true,
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-fr"
+   }
+  },
+  {
+   "id": "campaign-es",
+   "why": "the tests of the campaigns with the Spanish data, whose fonts have letters in the place of some signs (#2849); the long ones are in campaign-es-long",
+   "if_installed": "only a place with the Spanish game can run them",
+   "tests": [
+    "[data][campaign]~[tutorial]~\"campaign crash: *\"~\"campaign: with branches*\""
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-es"
+   }
+  },
+  {
+   "id": "campaign-es-long",
+   "why": "what campaign-es leaves out: the tutorial, every crash and every branch with the Spanish data (#2849)",
+   "if_installed": "only a place with the Spanish game can run them",
+   "tests": [
+    "[data][campaign][tutorial]",
+    "[data][campaign]\"campaign crash: *\"",
+    "[data][campaign]\"campaign: with branches*\""
+   ],
+   "slow": true,
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-es"
+   }
+  },
+  {
+   "id": "campaign-it",
+   "why": "the tests of the campaigns with the Italian data, whose fonts have letters in the place of some signs (#2849); the long ones are in campaign-it-long",
+   "if_installed": "only a place with the Italian game can run them",
+   "tests": [
+    "[data][campaign]~[tutorial]~\"campaign crash: *\"~\"campaign: with branches*\""
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-it"
+   }
+  },
+  {
+   "id": "campaign-it-long",
+   "why": "what campaign-it leaves out: the tutorial, every crash and every branch with the Italian data (#2849)",
+   "if_installed": "only a place with the Italian game can run them",
+   "tests": [
+    "[data][campaign][tutorial]",
+    "[data][campaign]\"campaign crash: *\"",
+    "[data][campaign]\"campaign: with branches*\""
+   ],
+   "slow": true,
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-it"
+   }
+  },
+  {
    "id": "smk-clips",
    "why": "every video frame and sound against decoded references; the films of the start and the endings with their whole sound (#1676)",
    "tests": [
