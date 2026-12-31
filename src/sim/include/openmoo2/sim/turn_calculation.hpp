@@ -94,7 +94,7 @@
 //     empires, too, as after trade and research (fix.diplomacy.treaty_end_penalty, #2458); while a finished settlement
 //     base waits for a free colony record, the next one in the list waits with its production, and a repeat goes on
 //     behind it (opt.colony.repeat_settlement_base, #2474), computer empires build as before.
-//  20 2026-12-31 (19 is that of another branch of the same days), under switches which older recordings may hold: no
+//  19 2026-12-31, under switches which older recordings may hold: no
 //     demand for a tribute that runs already (fix.diplomacy.only_own_goods, #2661), another message about a spy without
 //     room (fix.colony.spy_without_room, #2667).
 //     Without a switch, only in the Remake and for an empire without a home world: an officer needs 5 turns to a ship
@@ -106,6 +106,6 @@
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 20;
+inline constexpr std::uint32_t kTurnCalculation = 19;
 
 }  // namespace openmoo2::sim
