@@ -216,12 +216,14 @@ std::optional<Manifest> list_of(const Places& at) {
     }
 }
 
-// Whether the list is the one whose sum the journal has. A journal of a version before says nothing about it.
+// Whether the list is the one whose sum the journal has. A journal of a version before says nothing about it. One that
+// cannot be read now ends the attempt: without it a damaged list could cost a file its last copy.
 bool sum_fits(const fs::path& journal, const fs::path& list) {
     constexpr std::uint64_t kMostBytes = 1ULL * 1024 * 1024;
     const auto text = read_file_text(journal, kMostBytes, kPatience);
     if (!text) {
-        return true;  // held: whoever reads it next says so
+        throw ImportError("io-error", std::format("'{}': {}", to_utf8(journal), text.error().text()), "manifest-held",
+                          {to_utf8(journal)});
     }
     std::istringstream lines(*text);
     for (std::string line; std::getline(lines, line);) {

@@ -691,6 +691,54 @@ TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)"
     }
 }
 
+// A whole line of the waiting list is gone, and only the sum in the journal tells.
+TEST_CASE("exchange: a journal that nobody may read proves no list, so everything waits (#2775)",
+          "[content][import][exchange]") {
+    const World w("exchange-held-journal");
+    const openmoo2::InsteadOfWaiting never([] { return false; });
+    {
+        const c::ExchangeSteps steps([&w](const fs::path&, const fs::path&) -> bool {
+            if (fs::exists(w.stage() / c::kManifestName)) {
+                throw Killed{};
+            }
+            return true;
+        });
+        bool was_killed = false;
+        try {
+            w.import("b");
+        } catch (const Killed&) {
+            was_killed = true;
+        }
+        REQUIRE(was_killed);
+    }
+    std::string list = read(w.stage() / c::kManifestName);
+    const std::string_view files = "\"files\": [\n";
+    const std::size_t first = list.find(files) + files.size();
+    REQUIRE(first > files.size());
+    list.erase(first, list.find('\n', first) + 1 - first);
+    write(w.stage() / c::kManifestName, list);
+    {
+        const openmoo2::test::HeldFile held(w.stage() / c::kExchangeName);
+        const bool holds = held.holds();
+        CHECK_FALSE(c::finish_staged_import(w.data()));
+        CHECK(w.complete(kA, w.old()));
+        if (holds) {
+            CHECK(fs::exists(w.stage() / c::kManifestName));  // nothing has gone either way
+            CHECK(w.complete(kB, w.stage()));
+            CHECK(c::data_state(w.data()) == c::DataState::unfinished);  // nobody can tell, so nothing is played
+            try {
+                w.import("c");
+                FAIL("an import went over an exchange that nobody can judge");
+            } catch (const c::ImportError& e) {
+                CHECK(e.key() == "manifest-held");
+            }
+            CHECK(w.complete(kA, w.old()));
+        }
+    }
+    CHECK_FALSE(c::finish_staged_import(w.data()));
+    CHECK(w.settled(kA));
+}
+
 TEST_CASE("exchange: an older version left a file waiting and began another exchange (#2544)",
           "[content][import][exchange]") {
     const World w("exchange-older-two");
