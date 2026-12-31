@@ -516,10 +516,7 @@ TEST_CASE("guide: a plan of any map makes a document of its own (#2820)", "[edit
     // As the program looks at the galaxy of a map: a campaign with this one map, that the game can begin.
     int refused = 0;
     const Work::Look look = [&](const Plan& plan, const std::string&) -> Expected<GalaxyFacts, Words> {
-        Plan whole = plan;  // its map keeps its own id, "map_2" for example
-        whole.title = whole.begin = whole.end = "-";
-        whole.tasks = {{.id = "goal", .card = Card::survive, .count = 1}};
-        const auto document = new_document(whole);
+        const auto document = new_document(galaxy_plan(plan));  // its map has its own id, "map_2" for example
         if (!document || !campaign::open_package(document->files())) {
             ++refused;
             return Unexpected<Words>{document ? Words{"not playable", "nicht spielbar"} : document.error()};
@@ -580,4 +577,60 @@ TEST_CASE("guide: more systems than any galaxy has are told, however large the n
         REQUIRE(same.has_value());
         CHECK(same->empty());
     }
+}
+
+TEST_CASE("guide: the galaxy of a map does not depend on the names of its empires (#2820)", "[editor][guide]") {
+    const auto work = new_work();
+    Plan plan = work->plan();
+    // The player of the map is called "pilot" in the file, so an opponent may be called "player".
+    plan.rivals = {{.id = "player", .race = 3, .strength = Strength::strong, .home = 4, .place = "gate"},
+                   {.id = "map", .race = 4}};
+    plan.places = {{.id = "gate", .star = 4}, {.id = "rival_1", .star = 4}};
+    const auto document = new_document(galaxy_plan(plan));
+    INFO((document ? std::string{} : document.error().en));
+    REQUIRE(document.has_value());
+    const auto package = campaign::open_package(document->files());
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    const auto seen = read_plan(*document);
+    REQUIRE(seen.has_value());
+    CHECK(seen->seed == plan.seed);
+    CHECK(seen->size == plan.size);
+    REQUIRE(seen->rivals.size() == 2);
+    CHECK(seen->rivals[0].race == 3);
+    CHECK(seen->rivals[1].race == 4);
+}
+
+TEST_CASE("guide: the galaxies a map has left go with it, and come back with Undo (#2820)", "[editor][guide]") {
+    const auto work = new_work();
+    const auto add = [&] {
+        const auto did = work->add_station("add", StationKind::map, "map");
+        REQUIRE(did.fault.empty());
+        REQUIRE(work->show_map(did.station));
+        return did.station;
+    };
+    const std::string first = add();
+    CHECK_FALSE(work->has_galaxy_before());
+    const std::uint32_t begun = work->plan().seed;
+    REQUIRE(work->another_galaxy("g", 71).empty());
+    REQUIRE(work->another_galaxy("g", 72).empty());
+    REQUIRE(work->change_chart("remove", [&](const ChartEdit& e) { return e.remove(first); }).fault.empty());
+    REQUIRE(add() == first);  // another map with the same name in the file
+    CHECK_FALSE(work->has_galaxy_before());
+    REQUIRE(work->undo());  // the new one is gone ...
+    REQUIRE(work->undo());  // ... and the old one there again, with its own galaxies
+    REQUIRE(work->show_map(first));
+    REQUIRE(work->plan().seed == 72);
+    CHECK(work->has_galaxy_before());
+    REQUIRE(work->galaxy_before("b").empty());
+    CHECK(work->plan().seed == 71);
+    REQUIRE(work->galaxy_before("b").empty());
+    CHECK(work->plan().seed == begun);
+    CHECK_FALSE(work->has_galaxy_before());
+    // A galaxy that is taken back by Undo leads no further than before it came.
+    REQUIRE(work->another_galaxy("g", 73).empty());
+    REQUIRE(work->undo());
+    CHECK_FALSE(work->has_galaxy_before());
+    REQUIRE(work->redo());
+    CHECK(work->has_galaxy_before());
 }

@@ -88,6 +88,10 @@ struct Plan {
 // which nobody sees and which never changes. The error: why the plan makes no campaign.
 [[nodiscard]] Expected<Document, Words> new_document(const Plan& plan, std::string_view id = "own.campaign");
 
+// Only what decides about the galaxy of a plan, with a goal that makes the campaign whole: what new_document() gets
+// when somebody looks at the galaxy. Its opponents have ids of their own: the player of a map may have any (#2820).
+[[nodiscard]] Plan galaxy_plan(Plan plan);
+
 // The plan of the map with this id, "" = of the only one. The error says, for its author, why the guide cannot show it:
 // there is more than one map to choose from, or something the guide would lose.
 [[nodiscard]] Expected<Plan, Words> read_plan(const Document& document, std::string_view station = {});
