@@ -31,30 +31,6 @@
 			"why": "A page of its own can cover nothing and break no screen, and it is what most such mods are for. Panels and dialogs can still come after 1.0."
 		},
 		{
-			"id": "Q166",
-			"when": "now",
-			"issue": 2766,
-			"title": "Network game: which look for the room where the host waits for the others?",
-			"asked": "2026-12-31",
-			"about": "Whoever opens a network game sees this page: who sits on which seat, who is here, gone or still missing, and the buttons to begin, to remove somebody or to take a seat back. The host can also open it while playing. Nobody can reach it in the game yet. Both pictures show the same people, words and buttons. Names, address and code are made up, and the buttons do nothing yet.",
-			"pictures": [
-				{ "title": "Four players, wide screen", "note": "The same moment in both looks.", "images": [
-					{ "file": "q166-1.webp", "label": "A: the green console", "alt": "Four seats with names, states and buttons on a green grid", "width": 1280, "height": 540 },
-					{ "file": "q166-2.webp", "label": "B: the metal box", "alt": "The same four seats inside a metal box in front of the green grid", "width": 1280, "height": 540 }
-				] },
-				{ "title": "Eight players, smallest screen (640x480), in German", "note": "The fullest it can get.", "images": [
-					{ "file": "q166-3.webp", "label": "A: the green console", "alt": "Eight seats on a green grid", "width": 640, "height": 480 },
-					{ "file": "q166-4.webp", "label": "B: the metal box", "alt": "Eight seats inside a metal box", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "The green console", "means": "The same screen that players see between the turns anyway. Everything stands freely on the green grid. With eight players all lines keep the large letters." },
-				{ "key": "B", "name": "The metal box", "means": "The box in which the players of a hot-seat game are collected today, made larger. Everything stands together in a frame, with a calm dark ground behind the letters. With eight players the small second lines get smaller letters." }
-			],
-			"recommend": "B",
-			"why": "On a wide screen the seats and buttons stand a little lost on the large green grid; the box holds them together, and it looks like the other windows of the game. The agent who drew both prefers A, because nothing changes its look when the room is opened between two turns. Both work equally well."
-		},
-		{
 			"id": "Q165",
 			"when": "now",
 			"issue": 2620,
@@ -122,6 +98,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S207", "issue": 2766, "date": "2026-12-31", "title": "Network game: the look of the room where the host waits", "decision": "B: the metal box of the hot-seat set-up, made larger.", "effect": "The room of a network game is drawn as that box; the look of the green console is taken out again (#2766)." },
 		{ "id": "S206", "issue": 2766, "date": "2026-12-31", "title": "When the host of a network game removes a player, the host chooses what becomes of the empire", "decision": "The host is asked each time: the seat is free for somebody new, a computer player takes over, or the empire leaves the game.", "effect": "Before that the game is saved, so a mistake can be undone. While a seat is free, the host may play for it after a question." },
 		{ "id": "S205", "issue": 2626, "date": "2026-12-31", "title": "The bottom bar gets the lettering B3, \"Deck\"", "decision": "B3, Deck.", "effect": "All nine words of the bar below the map get new letters in the Remake, evenly spaced and with a slant that fits the bar. Classic keeps the original's." },
 		{ "id": "S204", "issue": 2766, "date": "2026-12-31", "title": "The host of a network game may go on alone with a saved game", "decision": "Yes, after a question.", "effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more." },
