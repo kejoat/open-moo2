@@ -695,6 +695,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     auto rules = new_game_rules(session);
     if (const std::string error = sim::player_count_error(rules->new_game, settings.players); !error.empty()) {
+        if (untold) {  // the box and the log name the table, not the number
+            return Unexpected<std::string>{refuse_tables(
+                session, std::format("new game: the rule table {} has too few entries for the empires",
+                                     rules->new_game.races < settings.players ? "newgame.races" : "newgame.banners"))};
+        }
         return Unexpected<std::string>{refuse_tables(session, std::format("new game: {}", error))};
     }
     look_for_missing_file(session);
@@ -738,6 +743,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed, kinds);
     gs.secret_players = untold;
     gs.options = rules->galaxy_options;
+    gs.limit_as_before = gs.limit_as_before || session.program_is_classic();
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
         OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), players_told,

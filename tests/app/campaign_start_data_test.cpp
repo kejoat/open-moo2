@@ -1233,6 +1233,86 @@ TEST_CASE("campaign start: a guided page shows the limits of a drawn number (#26
     CHECK(page.state().by_lot == std::pair<int, int>{3, 8});  // the smallest galaxy holds eight
 }
 
+// A choice stands before two first maps, a huge one and a small one: only as many empires are drawn as fit into both.
+TEST_CASE("campaign start: the limits of a drawn number hold for every first map (#2636, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Changes two{
+        {R"("banner": 2)", R"("banner": 2, "screens": "new_game")"},
+        {R"("rules": { "preset": "recommended" })",
+         R"("rules": { "preset": "recommended" }, "choices": { "players": { "from": 3, "to": 13, "drawn": true } })"},
+        {R"("seed": 1207, "size": 0)", R"("seed": "random", "size": 3)"},
+        {R"("briefing": {)", R"("others": "as_chosen", "briefing": {)"},
+        {R"("start": "colony")", R"("start": "way")"},
+        {R"("nodes": [)", R"("nodes": [
+            { "id": "way", "kind": "choice", "title": "colony.title", "text": "colony.reminder",
+              "options": [{ "id": "large", "text": "colony.title", "to": "colony" },
+                          { "id": "little", "text": "home.title", "to": "small" }] },
+            { "id": "small", "kind": "map", "title": "colony.title",
+              "galaxy": { "source": "generated", "seed": "random", "size": 0, "age": 1, "tech_level": 1 },
+              "game": { "tactical_combat": true, "random_events": false, "invaders": false },
+              "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+              "others": "as_chosen", "briefing": { "pages": [{ "text": "colony.briefing.1" }] },
+              "goals": [{ "id": "systems", "need": "required", "points": 100,
+                          "when": { "is": "owns_systems", "who": "player", "count": 2 } }],
+              "links": [{ "on": "won", "to": "home" }] },)"}};
+    Program p{dir};
+    const std::string error = p.start_with("one-map", two);
+    INFO(error);
+    REQUIRE(error.empty());
+    const auto& page = p.screen<ui::NewGameOptionsScreen>();
+    CHECK(page.state().settings.galaxy_size == 3);
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 8});
+}
+
+// A rule table with fewer races than empires: the refusal names the table, not the number that was drawn (#2637).
+TEST_CASE("campaign start: a refused start does not name the drawn number either (#2637, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path folder = new_folder("campaign-start-refused");
+    fs::create_directories(folder);
+    Changes drawn = all_open();
+    const std::string ask = R"("players": "ask")";
+    drawn[2].second.replace(drawn[2].second.find(ask), ask.size(),
+                            R"("players": { "from": 3, "to": 6, "drawn": true })");
+    test::log_to(folder / "x.log");
+    std::string error;
+    {
+        Program p{dir};
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        rules->new_game.races = 2;
+        p.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        error = p.start_with("one-map", drawn, "race=1");
+        CHECK_FALSE(p.session.save);
+    }
+    int named = 0;
+    std::vector<std::string> told;
+    std::vector<std::string> lines = test::end_log(folder / "x.log");
+    lines.push_back(error);
+    for (const std::string& line : lines) {
+        if (line.find("DEBUG") != std::string::npos || line.find("TRACE") != std::string::npos) {
+            continue;
+        }
+        named += line.find("newgame.races") != std::string::npos ? 1 : 0;
+        for (int n = 3; n <= 6; ++n) {
+            if (line.find(std::format("{} players", n)) != std::string::npos) {
+                told.push_back(line);
+            }
+        }
+    }
+    CAPTURE(told);
+    CHECK(told.empty());
+    CHECK(named > 0);
+    fs::remove_all(folder);
+}
+
 TEST_CASE("campaign start: --empires leaves the map of a campaign alone (#2669, needs MOO2_LBX_DIR)",
           "[app][campaign][data]") {
     const std::string dir = data_folder();

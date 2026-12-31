@@ -981,12 +981,13 @@ void NewGameOptionsScreen::limit(OptionLimits limits) {
 
 // The number the player wished, or the next smaller one for which the galaxy has room.
 void NewGameOptionsScreen::fit_limited() {
+    room_seen_ = room_limited();
     const std::vector<int> fits = open_values(static_cast<std::size_t>(sim::OptionKind::players));
     // The plate of a random number shows the campaign's limits only, never a number that is known already.
     state_.by_lot = limits_->drawn.value_or(std::pair{0, 0});
     auto& [low, high] = state_.by_lot;
     if (limits_->drawn) {  // only what fits into the galaxy is drawn
-        high = std::max(low, std::min(high, int{sim::most_empires(state_.settings.galaxy_size, limits_->galaxy)}));
+        high = std::max(low, std::min(high, room_seen_));
     }
     for (const int n : fits) {
         low = n > 0 && (low == 0 || n < low) ? n : low;
@@ -1008,20 +1009,23 @@ void NewGameOptionsScreen::look_limited() {
         return;
     }
     auto [language, galaxy] = now_();
-    const std::uint8_t size = state_.settings.galaxy_size;
-    const bool other = sim::most_empires(size, galaxy) != sim::most_empires(size, limits_->galaxy);
     limits_->language = language;
     limits_->galaxy = galaxy;
-    if (other) {
+    if (room_limited() != room_seen_) {
         fit_limited();
     }
+}
+
+int NewGameOptionsScreen::room_limited() const {
+    return limits_->room ? limits_->room(state_.settings)
+                         : int{sim::most_empires(state_.settings.galaxy_size, limits_->galaxy)};
 }
 
 // What a click goes through; of the empires those that fit into the chosen size.
 std::vector<int> NewGameOptionsScreen::open_values(std::size_t option) const {
     std::vector<int> out = limits_->values[option];
     if (static_cast<sim::OptionKind>(option) == sim::OptionKind::players) {
-        const int most = sim::most_empires(state_.settings.galaxy_size, limits_->galaxy);
+        const int most = room_limited();
         std::erase_if(out, [&](int n) { return n > most; });
     }
     return out;

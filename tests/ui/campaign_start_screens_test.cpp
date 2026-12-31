@@ -176,6 +176,17 @@ TEST_CASE("campaign windows: the plate of a random number shows the limits of th
     page.limit(limits);
     CHECK(page.state().by_lot == std::pair<int, int>{3, 8});
     CHECK(page.tooltip(option_at(sim::OptionKind::players)).starts_with("3 to 8 empires"));
+    // Another first map may be smaller than the one the page shows: the campaign says for how many there is room.
+    start.galaxy_size = 3;
+    page.set_settings(start);
+    int room = 6;
+    limits.room = [&room](const sim::NewGameSettings&) { return room; };
+    page.limit(limits);
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 6});
+    page.follow([] { return std::pair{Language::english, sim::GalaxyOptions{}}; });
+    room = 9;  // other rules
+    page.tick();
+    CHECK(page.state().by_lot == std::pair<int, int>{3, 9});
 }
 
 TEST_CASE("campaign windows: a page without a campaign is the usual one", "[ui][campaign]") {

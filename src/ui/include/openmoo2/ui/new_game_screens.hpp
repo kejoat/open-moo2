@@ -325,6 +325,7 @@ private:
     [[nodiscard]] bool number_changed() const;
     // The same page before a campaign.
     [[nodiscard]] std::vector<int> open_values(std::size_t option) const;
+    [[nodiscard]] int room_limited() const;  // for how many empires there is room
     void step_limited(std::size_t option, int by);
     Transition handle_limited(const InputEvent& event);
     void fit_limited();   // the number of empires after another size or other rules
@@ -341,7 +342,8 @@ private:
     LiveLanguage language_ = Language::english;
     Now now_{};
     std::optional<OptionLimits> limits_{};
-    int wanted_ = 0;  // the number of empires the player took last; a smaller galaxy may hold fewer
+    int room_seen_ = 0;  // room_limited() when the number was fitted last
+    int wanted_ = 0;     // the number of empires the player took last; a smaller galaxy may hold fewer
 };
 
 // ---- race selection --------------------------------------------------------------------------------------------
