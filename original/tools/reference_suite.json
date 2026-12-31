@@ -2377,6 +2377,7 @@
   "OPENMOO2_LINE_TESTS": "the tests of the network line open ports on 127.0.0.1: ctest sets it on Linux and on servers, so they run there and not beside the game data (tests/net/library_line_test.cpp, #2483)",
   "OPENMOO2_STRANGER_PORT": "the port for the hidden test of a stranger's nonsense; tests/net/nonsense.py sets it, and ctest starts that on Linux",
   "OPENMOO2_NET_FILES": "the folder for the files of two real programs that play a network game with each other; tests/two_programs.cmake sets it, and ctest starts that on Linux and on servers (#2489)",
+  "OPENMOO2_WALK": "which and how many of the hidden long walks through the campaign editor are played (tests/editor/text_walk_test.cpp, #2738); ctest plays its few fixed ones without it",
   "OPENMOO2_WALK_SEEDS": "from which seed to which the hidden long walks through the breaks of a network game go (tests/app/net_walk_test.cpp and tests/app/net_program_test.cpp, #2715); ctest plays its few fixed ones without it",
   "OPENMOO2_CARD_TESTS": "the tests that need a graphics card must reach it instead of being skipped, before a release on a PC with a card (tests/platform/card.hpp)",
   "OPENMOO2_LANGUAGE": "set by the test itself: the language of the computer in a made-up folder (#1588)",
