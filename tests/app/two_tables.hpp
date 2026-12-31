@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/battle_log.hpp"
 #include "../../src/app/src/battle_questions.hpp"
 #include "../../src/app/src/door_seat.hpp"
 #include "../new_game_input.hpp"
@@ -563,6 +564,11 @@ public:
         };
         sim::TurnHooks reference = hooks;
         calculate_guest_battles(reference);
+        if (host->guests) {  // over a line the host keeps the report of a guest's battle; here its window would do that
+            reference.battle_summary = [this](sim::TurnState&, sim::EconomyState& st, const sim::CombatSummary& s) {
+                app::log_computed_battle(*one, st, s);
+            };
+        }
         const std::string error = app::end_turn(*one, reference);
         INFO(error);
         REQUIRE(error.empty());

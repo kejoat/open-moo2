@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "../ui/lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/palette.hpp"
@@ -221,6 +222,24 @@ TEST_CASE("network room window: a click counts only for the button it began on (
     escape.key = ui::Key::escape;
     (void)s.screen.handle(escape);
     CHECK(s.pressed == std::vector<std::pair<Action, std::optional<std::uint16_t>>>{{Action::close, std::nullopt}});
+}
+
+TEST_CASE("lost press: the room of a network game (#1507, #2766)", "[ui][lost-press][net]") {
+    int acts = 0;
+    const auto make = [&acts] {
+        return std::make_unique<ui::NetRoomScreen>(
+            std::make_shared<ui::NetRoomArt>(), ui::NetRoomLook::console,
+            [] { return app::net_room_view(four_seats(), kPlace, kNow, Language::english); },
+            [&acts](Action, std::optional<std::uint16_t>) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+    };
+    const auto screen = make();
+    lost_press::check<ui::NetRoomScreen>(
+        make, {.points = {middle(*screen->place_of(Action::remove, 1)), middle(*screen->place_of(Action::close))},
+               .acts = [&acts] { return acts; },
+               .shows = lost_press::nothing});
 }
 
 TEST_CASE("network room window: more seats than have room are scrolled by the wheel (#2766)", "[app][net]") {
