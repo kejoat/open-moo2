@@ -35,7 +35,8 @@ namespace openmoo2::editor {
 // What the author reads about the galaxy: how far, how much room, what that is good for.
 [[nodiscard]] std::string galaxy_words(const GalaxyFacts& galaxy, bool german);
 // What there is at a star: how far, how many good planets, whose home, a guard.
-[[nodiscard]] std::string star_words(const GalaxyFacts& galaxy, int star, bool german);
+// `changed_later`: effects at the start of the map change planets, and the number is the one before (#2727).
+[[nodiscard]] std::string star_words(const GalaxyFacts& galaxy, int star, bool german, bool changed_later = false);
 // Whether a new campaign may begin with it: neither tight nor empty.
 [[nodiscard]] bool fair_galaxy(const GalaxyFacts& galaxy);
 // The texts the program writes from the plan, in the language of the campaign.

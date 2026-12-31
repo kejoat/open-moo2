@@ -253,11 +253,12 @@ void EditorScreen::draw_galaxy(NativePainter& painter) {
 }
 
 std::string EditorScreen::field_words() const {
+    const bool changed = work().changes_planets_at_start(work().plan().map);
     if (seen_star_ >= 0 && !keys_) {
-        return editor::star_words(work().galaxy(), seen_star_, german());
+        return editor::star_words(work().galaxy(), seen_star_, german(), changed);
     }
     if (place_->focus == kMap && cursor_star_ >= 0) {
-        return editor::star_words(work().galaxy(), cursor_star_, german());
+        return editor::star_words(work().galaxy(), cursor_star_, german(), changed);
     }
     const editor::Task* t = chosen_task();
     return t != nullptr ? say(prompt_of(t->card, place_->field)) : std::string{};

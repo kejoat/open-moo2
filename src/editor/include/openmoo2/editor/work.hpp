@@ -58,6 +58,8 @@ public:
                                                                      std::filesystem::path campaigns, Look look);
 
     [[nodiscard]] const Plan& plan() const noexcept { return plan_; }
+    // Whether the map changes planets when it begins: the galaxy the editor knows is the one before that (#2727).
+    [[nodiscard]] bool changes_planets_at_start(std::string_view station) const;
     [[nodiscard]] const GalaxyFacts& galaxy() const noexcept { return facts_; }
     [[nodiscard]] const Document& document() const noexcept { return document_; }
     // What is wrong with the map, the worst first: from the guide, else from the game's own reader.

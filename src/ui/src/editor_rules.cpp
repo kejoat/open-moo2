@@ -447,7 +447,8 @@ std::string MapRulesScreen::status() const {
     }
     const int star = keys_ && place_->focus == kMap ? cursor_star_ : keys_ ? -1 : seen_star_;
     if (const editor::GalaxyFacts* g = galaxy(); g != nullptr && star >= 0) {
-        return std::format("{}: {}", said_names_.star(star), editor::star_words(*g, star, german()));
+        return std::format("{}: {}", said_names_.star(star),
+                           editor::star_words(*g, star, german(), work().changes_planets_at_start(station())));
     }
     if (galaxy() == nullptr && place_->focus == kMap) {
         return say(

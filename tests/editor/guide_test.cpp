@@ -54,6 +54,32 @@ std::string bytes(const Work& work) {
 
 }  // namespace
 
+TEST_CASE("guide: the good planets of a star are said to be those before what happens at the start (#2727)",
+          "[editor][guide]") {
+    GalaxyFacts galaxy;
+    galaxy.stars = {{.x = 0, .y = 0, .home = 0, .bodies = 2, .good = 1}, {.x = 90, .y = 0, .bodies = 3, .good = 2}};
+    CHECK(star_words(galaxy, 1, false).ends_with("2 good planets."));
+    CHECK(star_words(galaxy, 1, false, true).ends_with("2 good planets before what happens at the start."));
+    CHECK(star_words(galaxy, 1, true, true).ends_with("2 gute Planeten vor dem, was am Anfang passiert."));
+    CHECK(star_words(galaxy, 0, false, true) == star_words(galaxy, 0, false));  // a home is told without planets
+    // Only an effect at the start of this map that changes a planet counts.
+    auto work = Work::begin("en", test::unique_root("before-start"), 100, test::made_up_look());
+    REQUIRE(work.has_value());
+    const std::string map = (*work)->plan().map;
+    CHECK_FALSE((*work)->changes_planets_at_start(map));
+    const auto add = [&](std::string_view effect) {
+        const auto did = (*work)->change_rules(
+            "step", map, [&](const RuleEdit& e) { return e.add_at_start(*effect_form(effect)); }, {});
+        INFO(did.fault.en);
+        REQUIRE(did.fault.en.empty());
+    };
+    add("create_colony");
+    CHECK_FALSE((*work)->changes_planets_at_start(map));
+    add("change_planet");
+    CHECK((*work)->changes_planets_at_start(map));
+    CHECK_FALSE((*work)->changes_planets_at_start("another"));
+}
+
 TEST_CASE("guide: a new campaign can be played before anything is touched", "[editor][guide]") {
     for (const std::string_view language : {"en", "de"}) {
         const auto work = new_work({}, language);

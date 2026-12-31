@@ -230,6 +230,17 @@ const Plan* Work::plan_of(std::string_view station) const noexcept {
     return at != plans_.end() ? &*at : nullptr;
 }
 
+bool Work::changes_planets_at_start(std::string_view station) const {
+    const JsonValue* nodes = document_.find({std::string{parts::kMain}, std::string{parts::kStations}});
+    if (nodes == nullptr) {
+        return false;
+    }
+    const std::size_t at = parts::index_of(nodes->items, station);
+    return at != parts::kNoIndex &&
+           std::ranges::any_of(parts::list_in(nodes->items[at], "at_start"),
+                               [](const JsonValue& e) { return parts::text_in(e, "do") == "change_planet"; });
+}
+
 const GalaxyFacts* Work::galaxy_of_map(std::string_view station) const {
     const Plan* plan = plan_of(station);
     return plan != nullptr ? known_galaxy(*plan) : nullptr;

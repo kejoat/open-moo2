@@ -376,7 +376,7 @@ std::string galaxy_words(const GalaxyFacts& galaxy, bool german) {
     return out + pick(german, "That suits a quick map.", "Das passt für eine schnelle Karte.");
 }
 
-std::string star_words(const GalaxyFacts& galaxy, int star, bool german) {
+std::string star_words(const GalaxyFacts& galaxy, int star, bool german, bool changed_later) {
     if (star < 0 || static_cast<std::size_t>(star) >= galaxy.stars.size()) {
         return {};
     }
@@ -393,10 +393,12 @@ std::string star_words(const GalaxyFacts& galaxy, int star, bool german) {
     if (!s.can_be_settled()) {
         return out + pick(german, "Nothing to settle.", "Nichts zu besiedeln.");
     }
-    out += s.good == 0 ? pick(german, "No good planet.", "Kein guter Planet.")
+    out += s.good == 0 ? pick(german, "No good planet", "Kein guter Planet")
            : s.good == 1
-               ? pick(german, "One good planet.", "Ein guter Planet.")
-               : pick(german, std::format("{} good planets.", s.good), std::format("{} gute Planeten.", s.good));
+               ? pick(german, "One good planet", "Ein guter Planet")
+               : pick(german, std::format("{} good planets", s.good), std::format("{} gute Planeten", s.good));
+    out +=
+        changed_later ? pick(german, " before what happens at the start.", " vor dem, was am Anfang passiert.") : ".";
     return s.guarded ? out + pick(german, " A monster is there.", " Ein Monster ist dort.") : out;
 }
 
