@@ -64,9 +64,13 @@ TEST_CASE("text rule: which texts a step may take", "[editor][texts][rule]") {
     // Something else than a text goes in no way.
     CHECK(lost({words(kEn, "slip", "x")}, {.words = {{kEn, "slip"}}}) == kEn + " slip");
     CHECK(lost({erase_value({kEn, std::string{"slip"}})}, {.words = {{kEn, "slip"}}}) == kEn + " slip");
-    // An id in braces may get another name, and nothing beside it.
-    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:them}!")}).empty());
-    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:them}?")}) == kEn + " gate");
+    // An id in braces may get another name when it was renamed: that one, to that name, and nothing beside it.
+    const Meant door{.renamed = {{"{place:gate}", "{place:door}"}}};
+    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:rival}!")}, door).empty());
+    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:rival}!")}) == kEn + " gate");
+    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:rival}?")}, door) == kEn + " gate");
+    CHECK(lost({words(kEn, "gate", "To {place:door}, {empire:them}!")}, door) == kEn + " gate");
+    CHECK(lost({words(kEn, "gate", "To {place:window}, {empire:rival}!")}, door) == kEn + " gate");
     // With the part that showed it a text may go, but not while another part shows it, and not when there is a script.
     const Path briefing = b.in_map({std::string{"briefing"}});
     CHECK(lost({erase_value(briefing), erase_value({kEn, begin}), erase_value({kDe, begin})}).empty());

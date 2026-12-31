@@ -7,11 +7,13 @@
 #include <chrono>
 #include <format>
 #include <iterator>
+#include <random>
 #include <set>
 #include <system_error>
 #include <utility>
 
 #include "file_words.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -120,6 +122,69 @@ private:
     FolderLock lock_;
 };
 
+// The files as they lie there, each looked at by itself. In a saving that was cut in two old and new ones lie beside
+// each other: together they may be more than a campaign may have, and must be told apart all the same (#2788).
+Expected<PackageFiles, Words> read_each(const fs::path& folder) {
+    PackageFiles out;
+    Words fault;
+    const auto take = [&](const std::string& name) {
+        auto text = read_file_text(folder / path_from_text(name), campaign::kMaxTextFile, kPatience);
+        if (text) {
+            out.files.emplace_back(name, std::move(*text));
+        } else if (text.error().why != ReadError::Why::missing) {
+            fault = {std::format("{} cannot be read just now", name),
+                     std::format("{} lässt sich gerade nicht lesen", name)};
+        }
+    };
+    // What is behind a link belongs to somebody else, as for the game.
+    for (const char* name : {"campaign.json", "text", "script"}) {
+        if (campaign::is_link(folder / name)) {
+            return Unexpected{Words{std::format("{} is a link to another place", name),
+                                    std::format("{} ist eine Verknüpfung zu einem anderen Ort", name)}};
+        }
+    }
+    take(std::string{kMain});
+    if (!campaign::is_link(folder / path_from_text(campaign::kScriptFile))) {
+        take(std::string{campaign::kScriptFile});
+    }
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(folder / "text", ec); !ec && it != fs::directory_iterator();
+         it.increment(ec)) {
+        const std::string name = "text/" + listed_name(it->path()).value_or("");
+        constexpr std::string_view kFolder = "text/", kEnding = ".json";
+        if (name.ends_with(kEnding) &&
+            campaign::text_file_name(
+                std::string_view{name}.substr(kFolder.size(), name.size() - kFolder.size() - kEnding.size())) == name &&
+            !campaign::is_link(it->path())) {
+            take(name);
+        }
+    }
+    if (ec && ec != std::errc::no_such_file_or_directory) {
+        fault = {"the folder of the texts cannot be read just now",
+                 "der Ordner der Texte lässt sich gerade nicht lesen"};
+    }
+    if (!fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
+    std::ranges::sort(out.files);
+    return out;
+}
+// The same as the game reads them; when it does not take them together, one by one.
+Expected<PackageFiles, Words> read_there(const fs::path& folder) {
+    auto parts = campaign::read_parts(folder);
+    if (parts) {
+        return std::move(*parts);
+    }
+    auto each = read_each(folder);
+    return each ? std::move(each) : Expected<PackageFiles, Words>{Unexpected{not_read(folder, parts.error())}};
+}
+
+// A mark for a note, never the same twice.
+std::string new_mark() {
+    std::random_device chance;
+    return std::format("{:08x}{:08x}{:08x}", chance(), chance(), chance());
+}
+
 // Notes what a file holds now.
 void note(PackageFiles& files, const std::string& name, const std::string* text) {
     std::erase_if(files.files, [&](const auto& f) { return f.first == name; });
@@ -166,8 +231,9 @@ Expected<Storage::Opened, std::vector<Problem>> Storage::open(const fs::path& fo
     return Opened{.storage = std::move(storage), .document = std::move(*document)};
 }
 
-// The files of a new campaign, for a folder that was made just now and has nothing in it. What they are to be is what
-// is known of them: when somebody else writes there in the same moment, the next saving sees it (#2755).
+// The files of a new campaign, for a folder that was made just now. What they are to be is what is known of them: when
+// somebody else writes there in the same moment, the next saving sees it (#2755). A name that somebody else has taken
+// first is not written over, and after a fault only files that still are our own go again (#2785).
 Expected<Storage, Words> Storage::create(const fs::path& folder, const std::optional<fs::path>& copies,
                                          const PackageFiles& files) {
     Storage out{folder, copies ? std::optional{Copies{*copies}} : std::nullopt};
@@ -181,19 +247,31 @@ Expected<Storage, Words> Storage::create(const fs::path& folder, const std::opti
         order.push_back(&file);
     }
     std::ranges::stable_sort(order, {}, [](const auto* file) { return file->first == kMain; });
+    const auto still_ours = [&](const auto& file) {
+        const auto now = read_file_text(folder / path_from_text(file.first), file.second.size() + 1, kPatience);
+        return now && *now == file.second;
+    };
     for (std::size_t i = 0; i < order.size(); ++i) {
-        const fs::path file = folder / path_from_text(order[i]->first);
+        const auto& [name, text] = *order[i];
+        const fs::path file = folder / path_from_text(name);
         std::error_code ec;
         BeforeEachStep::now();
         fs::create_directories(file.parent_path(), ec);
-        if (const auto problem = replace_file(file, bytes_of(order[i]->second))) {
-            Words fault = file_words(order[i]->first, *problem, order[i]->second.size());
-            for (std::size_t k = 0; k < i; ++k) {  // what was written here, and nothing else
-                fs::remove(folder / path_from_text(order[k]->first), ec);
+        const auto problem = campaign::is_link(file.parent_path()) ? std::optional{FileProblem::write}
+                                                                   : create_file(file, bytes_of(text));
+        if (problem || !still_ours(*order[i])) {
+            Words fault = problem ? file_words(name, *problem, text.size())
+                                  : Words{std::format("{}: another program has written there just now", name),
+                                          std::format("{}: Dort hat gerade ein anderes Programm geschrieben", name)};
+            for (std::size_t k = 0; k < i; ++k) {
+                if (still_ours(*order[k])) {
+                    fs::remove(folder / path_from_text(order[k]->first), ec);
+                }
             }
             return Unexpected{std::move(fault)};
         }
     }
+    BeforeEachStep::now();
     out.known_ = files;
     return out;
 }
@@ -201,7 +279,8 @@ Expected<Storage, Words> Storage::create(const fs::path& folder, const std::opti
 // What another program was stopped at while saving is finished first, or kept among the copies, before this one reads
 // the files or writes over them. For this one that is a change from outside: what it knows stays what it knew (#2753).
 Words Storage::finish_for_others() {
-    if (own_note_ || !copies_ || !copies_->unfinished()) {
+    const auto writing = copies_ ? copies_->unfinished() : std::nullopt;
+    if (!writing || (!own_note_.empty() && writing->mark == own_note_)) {
         return {};
     }
     PackageFiles known = known_;
@@ -228,9 +307,9 @@ Words Storage::finish_writing() {
     }
     // Each file must be what it was or what it was to become; else somebody has worked on it since, also
     // by taking away one that was there.
-    const auto there = campaign::read_parts(folder_);
+    const auto there = read_each(folder_);
     if (!there) {
-        return not_read(folder_, there.error());
+        return there.error();
     }
     std::set<std::string> names;
     for (const auto& [name, text] : there->files) {
@@ -239,12 +318,13 @@ Words Storage::finish_writing() {
     for (const auto& [name, hash] : writing->before) {
         names.insert(name);
     }
-    const bool ours = std::ranges::all_of(names, [&](const std::string& name) {
-        const std::string *now = there->find(name), *after = writing->after.find(name);
-        const auto before = writing->before.find(name);
-        const bool as_after = now != nullptr ? after != nullptr && *now == *after : after == nullptr;
-        return as_after || (now != nullptr && before != writing->before.end() && sha256_hex(*now) == before->second);
-    });
+    const bool ours = writing->whole && std::ranges::all_of(names, [&](const std::string& name) {
+                          const std::string *now = there->find(name), *after = writing->after.find(name);
+                          const auto before = writing->before.find(name);
+                          const bool as_after = now != nullptr ? after != nullptr && *now == *after : after == nullptr;
+                          return as_after || (now != nullptr && before != writing->before.end() &&
+                                              sha256_hex(*now) == before->second);
+                      });
     if (ours) {
         known_ = *there;
         if (const Replaced done = replace_files(writing->after, differing(*there, writing->after)); done.fault) {
@@ -253,6 +333,15 @@ Words Storage::finish_writing() {
         OPENMOO2_LOG_INFO("editor", "an unfinished writing of '{}' is finished", log::path_str(folder_));
     } else if (const auto kept = copies_->keep(writing->after, CopyKind::outside, now()); !kept) {
         return kept.error();  // the note is the only place that has it
+    } else {
+        // Both stay, and the author is told: which of them is right only he can say.
+        OPENMOO2_LOG_WARN("editor", "an unfinished writing of '{}' lies in '{}': {}", log::path_str(folder_),
+                          log::path_str(*kept), writing->whole ? "changed since" : "its note was damaged");
+        told_ = {
+            "The last saving was interrupted and could not be finished. What was to be saved lies among the copies; "
+            "look whether the texts of the campaign are the ones you want.",
+            "Das letzte Speichern wurde unterbrochen und ließ sich nicht beenden. Was gespeichert werden sollte, "
+            "liegt bei den Kopien; sieh nach, ob die Texte der Kampagne die richtigen sind."};
     }
     copies_->finished();
     return {};
@@ -313,8 +402,8 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     if (Words fault = finish_for_others(); !fault.empty()) {
         return {.state = SaveResult::State::failed, .why = std::move(fault)};
     }
-    if (const auto there = campaign::read_parts(folder_); !there) {
-        Words fault = not_read(folder_, there.error());
+    if (const auto there = read_there(folder_); !there) {
+        Words fault = there.error();
         fault.de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", fault.de);
         return {.state = SaveResult::State::failed, .why = std::move(fault)};
     } else if (!differing(known_, *there).empty()) {
@@ -344,19 +433,18 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     // gone.
     const bool several = copies_ && (names.size() > 1 || copies_->unfinished());
     if (several) {
-        Copies::Unfinished writing{.after = after};
+        Copies::Unfinished writing{.after = after, .mark = new_mark()};
         for (const auto& [name, text] : known_.files) {
             writing.before[name] = sha256_hex(text);
         }
-        own_note_ = true;
         if (const Words fault = copies_->begin(writing, when); !fault.empty()) {
             return failed(no_copy(fault));
         }
+        own_note_ = writing.mark;
     }
     Replaced done = replace_files(after, names);
     if (several && !done.half) {
         copies_->finished();
-        own_note_ = copies_->unfinished().has_value();
     }
     if (done.half) {
         done.fault->en += ". Some files are new already, some are old; saving again brings them together";
@@ -417,10 +505,9 @@ ChangeResult Storage::keep_mine(const Moment& when) {
     if (Words fault = finish_for_others(); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
-    auto there = campaign::read_parts(folder_);
+    auto there = read_there(folder_);
     if (!there) {
-        return Unexpected{
-            not_read(folder_, there.error())};  // it is there and cannot be kept, so it is not written over
+        return Unexpected{there.error()};  // it is there and cannot be kept, so it is not written over
     }
     if (const std::string* main = known_.find(kMain)) {
         main_ = *main;

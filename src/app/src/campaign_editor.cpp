@@ -287,7 +287,12 @@ std::string save_open_editor(Session& session) {
     }
     desk->work->finish_typing();  // a text that was just emptied is none, or gets its words back
     if (desk->work->save_now()) {
-        return {};
+        // What the page would have said a moment later nobody would read any more.
+        const editor::Words note = desk->work->take_note();
+        return note.empty()
+                   ? std::string{}
+                   : std::format("{} {}", campaign_words(session, note.en, note.de),
+                                 campaign_words(session, "Do you want to leave?", "Willst du das Programm verlassen?"));
     }
     // Written beside the changes of another program it is not lost, but the player must know where it is.
     const bool kept = desk->work->rescue();
