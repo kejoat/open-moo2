@@ -1110,3 +1110,31 @@ TEST_CASE("network turn: whoever comes back hears that the turn is over behind i
     CHECK(read == kWindows);
     CHECK(guest.turn()->stardate == static_cast<std::uint32_t>(save::full_stardate(*r.t.host->save)));
 }
+
+// A request that goes out again over a new line would name the newest turn, although he has not read its windows.
+TEST_CASE("network turn: whoever has windows to read does not sit down before (#2721)", "[app][net]") {
+    Ready r("openmoo2-net-unread");
+    r.joins(kSilent);  // they stay open
+    app::NetHost& host = *r.net.host;
+    app::NetGuest& guest = *r.net.guests.at(1);
+    sits_once(r);
+    const int turn = host.turn_begins();
+    for (int n = 0; n < 2; ++n) {
+        REQUIRE(host.takes(r.report(2, 1)));
+        REQUIRE(host.said().has_value());
+    }
+    next_date(*r.t.host);
+    host.turn_over(turn);
+    r.net.steps(1000);
+    // Everything is there: the windows, and behind them the word that it is his turn.
+    REQUIRE(guest.question() != nullptr);
+    REQUIRE_FALSE(guest.turn()->running);
+    app::Door door(guest.line(), 1);
+    CHECK_FALSE(door.sit().has_value());
+    CHECK(door.away());
+    CHECK_FALSE(app::human_at_computer(*r.t.host).has_value());
+    while (const app::NetQuestion* const window = guest.question()) {
+        REQUIRE(guest.reply(window->number, app::kNoBattleAnswer));
+    }
+    CHECK(door.sit().has_value());
+}
