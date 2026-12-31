@@ -211,6 +211,7 @@
 #include "planets_undo.hpp"
 #include "pointer_look.hpp"
 #include "pointer_size.hpp"
+#include "program_rounds.hpp"
 #include "scene_stage.hpp"
 #include "send_here.hpp"
 #include "settings_effects.hpp"
@@ -5853,7 +5854,9 @@ void set_console_shows_errors(bool shown) noexcept {
 
 // One run of the program; `restart_after_import` is set when the player chose another copy of the game in the settings
 // and imported it: run() then starts the program again with the new data (#292), with `restart_options`.
-static int run_once(const Options& cli_options, bool& restart_after_import, Options& restart_options) {
+// `dropped` = what was dropped on the window, also in the round before.
+static int run_once(const Options& cli_options, bool& restart_after_import, Options& restart_options,
+                    DroppedFiles& dropped) {
     // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
     // none = the defaults, so tests never depend on or change the user's settings.
     SettingsFile settings(content::from_utf8(cli_options.settings_file), content::from_utf8(cli_options.settings_older),
@@ -5900,7 +5903,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     const LastErrands last_errands;
-    DroppedFiles dropped;  // also what was dropped on the import page of the first start (#2829)
     // First start (#292): without game data the import screen comes first (never in headless or scripted runs).
     // Without data folder: the import screen; the access settings chosen there are saved at once.
     {
@@ -7935,34 +7937,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     return 0;
 }
 
-// Runs the program; again after an import of another copy of the game.
 int run(const Options& cli_options) {
-    Options options = cli_options;
-    Options next = cli_options;
-    bool restart = false;
-    begin_start();
-    int code = run_once(options, restart, next);
-    while (restart && code == 0) {
-        // The player imported another copy from the settings: the same program again, now with the new data. What
-        // asked for the screen on the command line was done already.
-        restart = false;
-        options = next;
-        // Not the save of the command line once more: the game that ran is in the auto-save slot ("Continue").
-        options.load.clear();
-        options.campaign.clear();
-        options.campaigns = false;
-        options.tactical.clear();
-        options.import_screen = false;
-        options.import_sources.clear();
-        options.settings_screen = false;  // scripted steps of the first run are done
-        options.settings_page.clear();
-        options.input_script.clear();
-        options.snap_at.clear();
-        OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
+    return run_rounds(cli_options, [](const Options& options, bool& restart, Options& next, DroppedFiles& dropped) {
         begin_start();
-        code = run_once(options, restart, next);
-    }
-    return code;
+        return run_once(options, restart, next, dropped);
+    });
 }
 
 }  // namespace openmoo2::app

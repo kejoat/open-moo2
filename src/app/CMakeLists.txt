@@ -58,6 +58,7 @@ openmoo2_add_module(app
         src/campaign_game.cpp
         src/campaign_leaders.cpp
         src/campaign_drop.cpp
+        src/program_rounds.cpp
         src/campaign_guide.cpp
         src/campaign_boxes.cpp
         src/campaign_story.cpp
