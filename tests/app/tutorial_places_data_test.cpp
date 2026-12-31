@@ -573,8 +573,9 @@ TEST_CASE(
             if (!box.mark || (top.name() != "colonies-list" && top.name() != "colony-popup")) {
                 return;
             }
-            if (top.name() == "colony-popup" && box.more_marks.empty()) {
-                CHECK_FALSE(box.mark->frame);  // CANCEL alone is one button: marked as every other
+            // One button alone is marked as every other: RETURN on the way back out of the list, or CANCEL.
+            if (box.mark->kind == Kind::button && box.more_marks.empty()) {
+                CHECK_FALSE(box.mark->frame);
                 return;
             }
             const ui::Surface bare = plain(play);
