@@ -126,10 +126,12 @@ struct Game {
         REQUIRE(state.has_value());
         return static_cast<std::int32_t>(state->players.u32(0, kTreasury));
     }
-    // The bytes of the game, without the name a save was given: a loaded game keeps it.
+    // The bytes of the game, without the name a save was given and the number of its slot (docs/re/formats/save.md,
+    // 0x43): a loaded game keeps both, the one that is played on has those of before.
     [[nodiscard]] save::Bytes bytes() const {
         save::SaveFile game = *session.save;
         game.header.description.clear();
+        game.header.save_counter = 0;
         auto out = save::serialize_save(game, "state");
         REQUIRE(out.has_value());
         return *out;
