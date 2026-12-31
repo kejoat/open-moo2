@@ -97,12 +97,13 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
     over its height, so they still lean more the farther they are from ZOOM. No part is stretched.
   - The metal between two joints is laid anew, so no piece is seen twice (#2422): the ribs and the slots at the top are the mean of all of the painted button, at one distance that
     fits a whole number of times between the painted ribs beside both joints; plain rows go evenly from joint to joint; the lamps of a button that is down keep their shape and stand at even distances, never closer than painted.
-  - All eight words are written in one set of capitals, our own drawing after the painted ones, and stand in the middle of their plates (#2421): the painted letters stand too close to
-    be cut apart whole. Each word has one slant, the right side as the left one in a mirror. Every word is as wide as in the original's picture (within two columns), on wide buttons too.
-    The words are English in every language, like the painted ones.
   - A button that is down takes its joints from the painted picture of a pressed button; its word stands seven rows lower.
-  - The Z of ZOOM is ours, too, in the Remake at every size, 4:3 included (`ui::with_whole_z`): in the original's picture its foot is only a grey line. Classic keeps the picture.
   - The help areas, the marks without a mouse, the tutorial, the campaign's guide and the boxes over the map ask `MapLayout`, which knows both bars. The replay's own bar covers either.
+- **The words of the bar** (#2626, Remake at every size; Classic keeps the painted picture): all nine are our own letters, stored dot by dot
+  (`src/ui/src/bar_words.hpp`), as the owner chose them by their looks. Each word has one slant, taken from its plate, and stands in the middle of it. The long bar has
+  eight words and the original's bar of six another set, drawn for its narrower plates; ZOOM is the same in both, upright. The words are English in every language, like the painted ones.
+  - On the original's six buttons `ui::without_bar_words` lays the plates of the frame and of the six pictures of a held button plain (as the long bar does) and draws ZOOM anew;
+    `ui::write_bar_words` writes the six words. On a window between 4:3 and 16:9 they are written after widening, because some are wider than the painted ones.
 - **Whole galaxy view**: at the whole-galaxy scale the galaxy fills the original's window, so a wider one shows it centred
   with more space around it. The extra width pays off when zoomed in. A **wide galaxy** (16:9, 21:9 or 32:9, #432, #1430) is shown as large as the
   window allows instead (`ui::whole_scale_for`): [`large-galaxies.md`](large-galaxies.md).
