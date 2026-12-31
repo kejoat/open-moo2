@@ -95,6 +95,12 @@ public:
     [[nodiscard]] std::uint64_t looks() const noexcept { return looks_; }
     // Everything sent has arrived.
     [[nodiscard]] bool all_arrived() const noexcept { return !out_ && waiting_.empty(); }
+    // The number of the message given to send() last, and whether the one with a number has arrived. Also when the
+    // line has ended meanwhile.
+    [[nodiscard]] std::uint32_t last_sent() const noexcept {
+        return out_number_ - (out_ ? 0U : 1U) + static_cast<std::uint32_t>(waiting_.size());
+    }
+    [[nodiscard]] bool arrived(std::uint32_t number) const noexcept { return number < out_number_; }
 
 private:
     // The message on its way out.

@@ -140,7 +140,8 @@ public:
     void begins_waiting() override;
     // The windows of the turn (net_windows.hpp), then his map when it is his turn.
     [[nodiscard]] ui::Transition goes_on(const std::string& name) override;
-    [[nodiscard]] bool may_sit(sim::PlayerId /*empire*/) const override { return false; }  // he has one seat
+    // He has one seat, and that one is there. In a game of his own that he has just loaded everybody may sit here.
+    [[nodiscard]] bool may_sit(sim::PlayerId /*empire*/) const override { return session_.own_files != game_; }
     [[nodiscard]] ui::OthersView others() const override;
     [[nodiscard]] std::string sign() const override;
     // A window whose question nobody waits for any more closes. Without a connection for a minute, and at once when the

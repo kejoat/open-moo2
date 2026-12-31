@@ -124,9 +124,15 @@ TEST_CASE(
     {
         Host h(content::from_utf8(save), data_folder(), folder, 1, attacks);
         REQUIRE(h.game->shown() == "next-player");
-        // Person 1 is through at the other computer, person 0 ends the turn here.
+        // Person 1 is through at the other computer, person 0 ends the turn here. By the row person 0 is first, and no
+        // program of a guest sits down before his turn: so he goes to the table past the line.
+        const auto over_the_line = std::exchange(
+            h.guest->door,
+            std::make_shared<app::Door>([&h](const app::Request& r) { return std::optional{h.table.answer(1, r)}; },
+                                        sim::PlayerId{1}));
         REQUIRE(app::sit_down_far(*h.guest).empty());
         CHECK_FALSE(app::finish_seat(*h.guest));
+        h.guest->door = over_the_line;
         app::leave_computer(h.game->session);
         h.net.steps(100);
         h.game->click({250, 222});
@@ -297,6 +303,7 @@ TEST_CASE("network turn with windows: nobody answers for a person at another com
     (void)app::finish_seat(h.game->session);
     app::leave_computer(h.game->session);
     // And the other way round.
+    h.net.steps(100);  // "turn" says that it is his
     REQUIRE(app::sit_down_far(*h.guest).empty());
     CHECK(audience(*h.guest, 0) == "You cannot talk to a person at another computer yet.");
     fs::remove_all(folder);

@@ -294,7 +294,15 @@ TEST_CASE("network game: whoever asks without end waits, and has the limits of a
     net.host->give_away(1);
     first_is_done_at(*t.host);
     Rogue rogue(net, true);
-    const auto sat = rogue.ask(app::Request::Sit{});
+    // He names the turn he means. By an older word he does not sit: windows can wait that he has not read (#2721).
+    const app::TurnWord now = net.host->told();
+    for (const app::Request::Sit& old : {app::Request::Sit{.game = now.game, .stardate = now.stardate - 1},
+                                         app::Request::Sit{.game = now.game - 1, .stardate = now.stardate}}) {
+        const auto no = rogue.ask(old);
+        REQUIRE(no.has_value());
+        CHECK(no->code == app::Answer::Code::not_now);
+    }
+    const auto sat = rogue.ask(app::Request::Sit{.game = now.game, .stardate = now.stardate});
     REQUIRE(sat.has_value());
     REQUIRE(sat->code == app::Answer::Code::ok);
     // He sends orders as fast as the line takes them: fifty in a second are answered.
@@ -497,7 +505,8 @@ struct OtherHost {
                 std::move(line), [](std::uint8_t) { return std::optional{net::Channel::kMostBytes}; }, net.now);
             say(app::NetKind::hello, app::write_hello(app::own_hello(list)).value());
             say(app::NetKind::list, app::write_list(list).value());
-            say(app::NetKind::seat, app::write_seat({.empire = seat, .secret = app::SeatSecret{1}}).value());
+            say(app::NetKind::seat,
+                app::write_seat({.empire = seat, .secret = app::SeatSecret{1}, .turn = app::TurnWord{}}).value());
         }
         while (channel) {
             const auto m = channel->poll(net.now);
@@ -682,7 +691,7 @@ TEST_CASE("network game: nothing that is sent tells of the computer (#1971)", "[
         t.sit(0);
         t.play_seat(0, static_cast<std::uint32_t>(turn * 5));
         t.end_seat(0);
-        REQUIRE(app::sit_down_far(t.player(1)).empty());
+        REQUIRE(t.far_one_sits(1).empty());
         REQUIRE(app::take_seat(*t.one, 1, "one door").has_value());
         if (turn == 0) {
             REQUIRE(t.player(1).pending_reports.size() == 1);

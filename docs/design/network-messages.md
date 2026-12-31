@@ -58,13 +58,13 @@ A number has the size of its type. A text or a list has its length in front (4 b
 |---|---|---|---|
 | hello (1) | both | "OpenMOO2", form (2 bytes), version, build, both with the signs of the list (section 4). This beginning never changes, so that any two versions can name each other | 1 KiB |
 | list (2) | both | section 5 | 64 KiB |
-| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, the turns in which somebody played for him (at most 200), and the number of the last question that a turn did not wait for any longer | 1 KiB |
-| request (4) | guest | number, which one, its fields; an order as text | 17 KiB |
+| seat (3) | both | guest: his secret, 16 bytes, zeros when he is new; host: the empire (2 bytes), the secret, the turns in which somebody played for him (at most 200), and the whole of "turn" for him: there or not (1), then its fields | 1 KiB |
+| request (4) | guest | number, which one, its fields; an order as text. Sitting down names the turn it is meant for: number of the game (4) and date (4), as "turn" has said them last | 17 KiB |
 | lines of his own (5) | guest | the requests "keep" and "done" with his log, notes, waiting items and exploring ships | 2 MiB |
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
-| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, whose empire has fallen, seconds left, whether the game is over | 1 KiB |
+| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, whose empire has fallen, seconds left, whether the game is over, and for him alone the number of the last question for which his answer counted | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
@@ -116,7 +116,7 @@ The numbers a mod has changed come with the first copy, so a guest who joins a s
 
 1. Both say hello. Another form, version or build: goodbye with the reason, after the own hello has arrived.
 2. Both send their lists and compare.
-3. The guest asks for a seat. A new one gets the first free seat and a secret; the seat is his as soon as that word has arrived (`Channel::all_arrived`), before he has asked for anything. Whoever brings the secret gets his seat back, and an older line of his ends.
+3. The guest asks for a seat. A new one gets the first free seat and a secret; the seat is his as soon as that word has arrived (`Channel::arrived`), before he has asked for anything. It says where the game stands, too, so he never goes by what he remembers of the line before. Whoever brings the secret gets his seat back, and an older line of his ends.
 4. Then requests, answers, questions and "turn". Before his seat a guest can send nothing but the next step, nothing above 64 KiB, and has 15 s, for his first word 3 s.
 
 **The line breaks:** the guest's program connects again with his secret and sends the same request with the same number. The deciding computer carries a number out once ([`one-door.md`](one-door.md)), so nothing is lost or done twice. A question that waits for him comes again: the open window stays, and an answer he has given is sent once more.

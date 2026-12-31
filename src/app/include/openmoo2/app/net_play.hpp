@@ -76,7 +76,7 @@ public:
     void take_back(sim::PlayerId empire);
     // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
     // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. False:
-    // they are not gone, or it is no seat of a guest.
+    // they are not gone, or it is no seat of a guest. Never while the turn's thread works: it reads who sits where.
     bool play_here(sim::PlayerId empire);
 
     // Who has come is asked for in every pump(), so also while a turn is calculated (net::Connector::accept).
@@ -101,6 +101,7 @@ public:
     struct Asked {
         sim::PlayerId empire = 0;
         net::Millis since = 0;
+        std::uint32_t question = 0;  // its number, 0 = he is not asked any more in this turn
     };
     [[nodiscard]] std::optional<Asked> asked() const;
     void do_not_wait();
@@ -134,7 +135,8 @@ private:
         net::Ended ended = net::Ended::no;    // why his last line ended
         bool stand_in = false;                // play_here()
         std::vector<std::uint32_t> played{};  // the turns in which somebody played for him, until he has heard of them
-        std::uint32_t missed = 0;             // the last question that the turn did not wait for any longer
+        std::uint32_t heard = 0;              // the last question for which his answer counted
+        bool person = true;                   // in this game a person plays the empire (HostTable::has_person)
     };
     void look_after(Line& line, net::Millis now);
     void give_to_line(sim::PlayerId empire);
@@ -146,6 +148,11 @@ private:
     void send_waiting(Line& line, net::Millis now);
     void tell_stand(net::Millis now);
     void tell(Line& line, net::Millis now);
+    [[nodiscard]] bool is_behind(sim::PlayerId empire) const;
+    [[nodiscard]] TurnWord word_for(sim::PlayerId empire) const;
+    void note_seat(const Line& line);
+    [[nodiscard]] bool means_now(const Request::Sit& sit);  // the turn he means is the one that is played now
+    [[nodiscard]] std::uint32_t number_of_game() const;     // TurnWord::game
     void show(sim::PlayerId empire, TurnQuestion question);
     void begin(sim::PlayerId empire, std::optional<TurnQuestion> question, bool council);
     [[nodiscard]] std::optional<std::pair<int, int>> look();
@@ -241,7 +248,9 @@ public:
     // The turns (stardate x 10) in which somebody at the host played for him while he was gone, until he has read them.
     [[nodiscard]] const std::vector<std::uint32_t>& played() const noexcept { return played_; }
     void forget_played() noexcept { played_.clear(); }
-    // Whether an answer of his came too late, because he gave it without a line. True once.
+    // Whether he may sit down now: it is his turn, nobody plays for him, and he has read all windows of the last one.
+    [[nodiscard]] bool may_sit() const;
+    // Whether an answer of his came too late. True once.
     [[nodiscard]] bool take_missed() noexcept { return std::exchange(missed_, false); }
 
 private:
@@ -252,6 +261,7 @@ private:
     void note_played(std::uint32_t stardate);
     [[nodiscard]] bool asked() const noexcept;  // the turn waits for the person here
     void forget_question();
+    void forget_reply();
     void send(NetKind kind, NetBytes bytes, net::Millis now);
 
     // Windows a host may send: so many at once, then one for each time. Each costs the reading of a copy.
