@@ -125,8 +125,11 @@ struct Game {
         REQUIRE(state.has_value());
         return static_cast<std::int32_t>(state->players.u32(0, kTreasury));
     }
+    // The bytes of the game, without the name a save was given: a loaded game keeps it.
     [[nodiscard]] save::Bytes bytes() const {
-        auto out = save::serialize_save(*session.save, "state");
+        save::SaveFile game = *session.save;
+        game.header.description.clear();
+        auto out = save::serialize_save(game, "state");
         REQUIRE(out.has_value());
         return *out;
     }
@@ -166,7 +169,7 @@ TEST_CASE("mod scripts in the program: without one a game and its save are what 
         with.turn();
         without.turn();
     }
-    CHECK(with.bytes() == without.bytes());
+    CHECK((with.bytes() == without.bytes()));
     CHECK(with.session.pending_reports == without.session.pending_reports);
     const save::Sidecar sidecar = app::make_sidecar(with.session, nullptr, false);
     CHECK(sidecar.mod_files.empty());
@@ -227,7 +230,7 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     CHECK((*map)->name() != "campaign-script");  // he knows this text
     REQUIRE(g.session.mod_scripts);
     g.turn();
-    CHECK(g.bytes() == whole);
+    CHECK((g.bytes() == whole));  // no list of both when they differ
     CHECK(mods::script_lines(*g.session.mod_scripts) == lines);
 
     // On another PC the question comes first. A door that forgets it: the game goes on without the script.
