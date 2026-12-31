@@ -228,7 +228,9 @@ struct Two {
         host->stack.tick();
         app::windows_of_the_round(host->session, host->stack, host_words);
         at_host.see(host->shown());
-        luck.see(host->session, host->shown());
+        if (host->session.save) {  // closed: the question whether he goes on alone holds the game (S204)
+            luck.see(host->session, host->shown());
+        }
     }
     // The person at the host clicks away what only tells something, now and then.
     void host_clicks() {
