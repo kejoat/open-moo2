@@ -684,8 +684,8 @@ TEST_CASE("research box: a button let go while the list closes is not held any m
     CHECK_FALSE(screen.state().cancel_pressed);
 }
 
-// As in the GAME menu: what the original does with such a letter is not known (docs/re/input-fields.md).
-TEST_CASE("research box: a pressed letter does nothing while the picked line blinks (#2603)",
+// As in the GAME menu: seen in the original on 2026-12-31 (docs/re/input-fields.md). In the Remake it does nothing.
+TEST_CASE("research box: Classic keeps a letter pressed while the picked line blinks (#2603)",
           "[ui][research][classic][clicks]") {
     Box box("research-kept-key");
     box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}});
@@ -703,26 +703,75 @@ TEST_CASE("research box: a pressed letter does nothing while the picked line bli
         void draw(ui::Surface& /*surface*/) override {}
         std::string* keys;
     };
-    std::string keys;
-    ui::ScreenStack stack;
-    stack.set_original_keys([] { return true; });
-    stack.push(std::make_unique<Map>(keys));
-    auto made = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
-    made->set_pick_handler([](std::uint8_t, std::uint16_t) { return ui::Transition::pop(); });
-    stack.push(std::move(made));
-    constexpr render::Point kLine{200, 60};
-    test::mouse_part(stack, test::MouseType::mouse_down, kLine);
-    test::type_letters(stack, "t");
-    test::mouse_part(stack, test::MouseType::mouse_up, kLine);
-    for (int n = 0; n < 20; ++n) {
-        stack.tick();
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        std::string keys;
+        ui::ScreenStack stack;
+        stack.set_original_keys([classic] { return classic; });
+        stack.push(std::make_unique<Map>(keys));
+        auto made = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
+        made->set_pick_handler([](std::uint8_t, std::uint16_t) { return ui::Transition::pop(); });
+        stack.push(std::move(made));
+        constexpr render::Point kLine{200, 60};
+        test::mouse_part(stack, test::MouseType::mouse_down, kLine);
+        if (classic) {
+            test::type_letters(stack, "p");
+        }
+        test::mouse_part(stack, test::MouseType::mouse_up, kLine);
+        for (int n = 0; n < 20; ++n) {
+            stack.tick();
+        }
+        CHECK(stack.size() == 2);  // the line blinks
+        test::type_letters(stack, "t");
+        CHECK(keys.empty());
+        for (int n = 0; n < 40; ++n) {
+            stack.tick();
+        }
+        CHECK(stack.size() == 1);
+        CHECK(keys == (classic ? "pt" : ""));  // in their order
     }
-    CHECK(stack.size() == 2);  // the line blinks
-    test::type_letters(stack, "t");
-    CHECK(keys.empty());
-    for (int n = 0; n < 40; ++n) {
-        stack.tick();
+}
+
+// Seen in the original on 2026-12-31: the click beside the list closes it, Escape typed meanwhile then closes the box.
+TEST_CASE("research box: Classic keeps a key pressed while the list closes (#2603)",
+          "[ui][research][classic][clicks]") {
+    Box box("research-list-key");
+    box.view.slots[0] = slot_of(29, {{13, false, true}, {66, false, false}});
+    box.load();
+    struct Map final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "map"; }
+        ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& /*surface*/) override {}
+    };
+    const ui::InputEvent escape{.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape};
+    for (const bool while_held : {true, false}) {
+        CAPTURE(while_held);
+        ui::ScreenStack stack;
+        stack.set_original_keys([] { return true; });
+        stack.push(std::make_unique<Map>());
+        auto made = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
+        const ui::ResearchBoxScreen& screen = *made;
+        stack.push(std::move(made));
+        const auto wait = [&stack] {
+            for (int n = 0; n < 60; ++n) {
+                stack.tick();
+            }
+        };
+        constexpr render::Point kHeader{103, 31}, kBeside{20, 200};
+        test::mouse_part(stack, test::MouseType::mouse_down, kHeader);
+        test::mouse_part(stack, test::MouseType::mouse_up, kHeader);
+        wait();
+        REQUIRE(screen.state().list);
+        test::mouse_part(stack, test::MouseType::mouse_down, kBeside);
+        if (while_held) {
+            stack.handle(escape);
+        }
+        test::mouse_part(stack, test::MouseType::mouse_up, kBeside);
+        if (!while_held) {
+            stack.handle(escape);
+        }
+        CHECK(stack.size() == 2);
+        wait();
+        CHECK(stack.size() == 1);
     }
-    CHECK(stack.size() == 1);
-    CHECK(keys.empty());
 }

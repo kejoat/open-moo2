@@ -187,6 +187,8 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
+    // Classic: a key pressed while the panel moves counts afterwards, in the window that is open then (#2603).
+    [[nodiscard]] bool only_works() const override { return closing_ || state_.slide.has_value(); }
     Transition handle(const InputEvent& event) override;
     // Classic: held buttons and volume bars are drawn and followed here.
     [[nodiscard]] PressUse press_use(render::Point /*at*/, MouseButton button) const override {

@@ -969,9 +969,9 @@ TEST_CASE("game menu: a volume bar follows the pointer only while it lies under 
     }
 }
 
-// Whether the original keeps a key for the window behind was not looked at here (docs/re/input-fields.md, #2603): until
-// then none reaches the map, where T would end the turn.
-TEST_CASE("game menu: a pressed letter does nothing while the panel moves (#2603)",
+// Seen in the original on 2026-12-31: a letter pressed while the panel moves, or while RETURN is held, counts
+// afterwards in the window that is open then (docs/re/input-fields.md). In the Remake it does nothing.
+TEST_CASE("game menu: Classic keeps a letter pressed while the panel moves (#2603)",
           "[ui][game-menu][classic][clicks]") {
     // The map: it writes down its keys.
     struct Map final : ui::Screen {
@@ -1003,7 +1003,8 @@ TEST_CASE("game menu: a pressed letter does nothing while the panel moves (#2603
             stack.tick();
         }
         REQUIRE(stack.size() == 2);
-        CHECK(menu.state().page == ui::GameMenuPage::main);
+        CHECK(menu.state().page == (classic ? ui::GameMenuPage::load : ui::GameMenuPage::main));
+        CHECK(keys.empty());
     }
     for (const bool classic : {true, false}) {
         CAPTURE(classic);
@@ -1019,7 +1020,7 @@ TEST_CASE("game menu: a pressed letter does nothing while the panel moves (#2603
         const render::Point back{295 + 40, 332 + 10};  // RETURN
         test::mouse_part(stack, test::MouseType::mouse_down, back);
         if (classic) {
-            test::type_letters(stack, "t");
+            test::type_letters(stack, "p");
         }
         test::mouse_part(stack, test::MouseType::mouse_up, back);
         CHECK(stack.size() == 2);  // it slides away
@@ -1028,6 +1029,6 @@ TEST_CASE("game menu: a pressed letter does nothing while the panel moves (#2603
             stack.tick();
         }
         CHECK(stack.size() == 1);
-        CHECK(keys.empty());
+        CHECK(keys == (classic ? "pt" : ""));  // in their order
     }
 }
