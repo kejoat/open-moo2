@@ -103,6 +103,30 @@ TEST_CASE("languages: every one of the data has its texts, letters, credits and 
             CHECK(face.advance[0xDF] > 0);
         }
         CHECK((*original.fonts())->faces[0].advance[0xFC] == 8);
+        // The language's own letters have a picture in every size, too, and none is that of another letter (#2833).
+        // Classic keeps the hole of the smallest Spanish font.
+        const auto dots = [](const render::FontFace& face, char c) {
+            std::vector<std::pair<int, int>> out;
+            for (const render::GlyphPixel& p : face.glyphs[static_cast<std::uint8_t>(c)]) {
+                out.emplace_back(p.x, p.y);
+            }
+            return out;
+        };
+        for (std::size_t f = 0; f < formats::kFontCount; ++f) {
+            const render::FontFace& face = (*assets.fonts())->faces[f];
+            for (const render::FontLetter& own : render::font_letters(language)) {
+                CAPTURE(f, own.sign);
+                CHECK_FALSE(dots(face, own.sign).empty());
+                CHECK(dots(face, own.sign) != dots(face, 'O'));
+            }
+        }
+        if (language == DataLanguage::spanish) {
+            const render::FontFace& small = (*assets.fonts())->faces[0];
+            CHECK(small.advance['}'] == small.advance['o']);
+            CHECK(dots(small, '}').size() == dots(small, 'o').size() + 1);
+            CHECK(dots(small, ']').size() == dots(small, 'e').size() + 1);
+            CHECK(dots((*original.fonts())->faces[0], '}').empty());
+        }
         // The choice of a refit's design names all six classes of hulls, the largest too (docs/re/build-screen.md).
         const auto refit = ui::load_refit_popup_art(assets, {});
         REQUIRE(refit.has_value());
