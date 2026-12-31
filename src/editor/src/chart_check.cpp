@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "openmoo2/editor/rules.hpp"
 #include "openmoo2/editor/text_table.hpp"
 #include "own_text.hpp"
 
@@ -175,6 +177,34 @@ Path place_of(const Document& document, const Chart& chart, const std::vector<Na
     const auto* file = f.at.empty() ? nullptr : std::get_if<std::string>(&f.at.front());
     return file != nullptr && *file == kMain ? f.at : Path{};
 }
+
+// Whether a page can change what is wrong in the goals and events of a map, and in which field (#2746, #2747). A map
+// is read once for all its mistakes.
+class InRules {
+public:
+    explicit InRules(const Document& document) : document_(document) {}
+    void tell(Point& p) {
+        const Path at = in_map(p.where);
+        const auto* list = at.empty() ? nullptr : std::get_if<std::string>(&at.front());
+        constexpr std::array<std::string_view, 4> kLists{"goals", "failures", "triggers", "at_start"};
+        if (list == nullptr || std::ranges::find(kLists, *list) == kLists.end()) {
+            return;
+        }
+        constexpr std::ptrdiff_t kNode = 3;
+        const JsonValue* whole = document_.find({p.where.begin(), p.where.begin() + kNode + 1});
+        const auto [rules, fresh] = known_.try_emplace(p.station);
+        if (fresh) {
+            rules->second = read_rules(document_, p.station, {}, false);
+        }
+        const RulePlace place = place_in_rules(rules->second, at);
+        p.by_hand = place.by_hand || (whole != nullptr && !whole->is_array());
+        p.member = place.member;
+    }
+
+private:
+    const Document& document_;
+    std::map<std::string, std::vector<Rule>> known_{};
+};
 
 // What the chart and the guide have told already, in better words than the reader's. Everything else is a mistake of
 // its own, also at the same station.
@@ -415,20 +445,20 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                            .where = in_node(chart, plan.map, {std::string{"galaxy"}})});
         }
         for (Advice& advice : galaxy != nullptr ? all_advice(plan, *galaxy) : std::vector<Advice>{}) {
-            using About = Advice::About;
-            if (advice.about == About::title) {
+            if (advice.about == Advice::About::title) {
                 continue;  // the reader says it of every text
             }
             // The place of a goal; when the name of its star is what is wrong, the place with that name.
             const auto task = std::ranges::find(plan.tasks, advice.task, &Task::id);
             const std::string star = task != plan.tasks.end() ? task->place : std::string{};
-            Path where = advice.about == About::star_name ? in_list(document, chart, plan.map, "places", star)
-                                                          : in_list(document, chart, plan.map, "goals", advice.task);
-            if (advice.about == About::victory) {
+            Path where = advice.about == Advice::About::star_name
+                             ? in_list(document, chart, plan.map, "places", star)
+                             : in_list(document, chart, plan.map, "goals", advice.task);
+            if (advice.about == Advice::About::victory) {
                 told.no_victory.insert(plan.map);
-            } else if (advice.about == About::star_name) {
+            } else if (advice.about == Advice::About::star_name) {
                 told.names.emplace(plan.map, star);
-            } else if (advice.about == About::star) {
+            } else if (advice.about == Advice::About::star) {
                 told.stars.emplace(plan.map, star);
             }
             out.push_back({.kind = advice.kind,
@@ -442,38 +472,51 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
         }
     }
     std::optional<std::set<std::string>> listed;  // the texts that the table has; read only when it is asked for
+    InRules in_rules{document};
     for (const Finding& f : found) {
         if (f.problem.fault == Fault::translation_missing) {
             continue;  // one line for all of them, below
         }
         const std::string station = station_of(document, f);
-        // The repair of the guide is one for the words of the main language.
-        const bool blank = only_blank(f.problem) && f.problem.file == words_file;
-        if (f.problem.fault == Fault::never_reached || (blank && station == naming) ||
+        const bool blank = only_blank(f.problem);
+        const bool typed = blank && station == naming && f.problem.file == words_file;
+        if (f.problem.fault == Fault::never_reached || typed ||
             (!f.problem.warning && told_before(told, chart, f, station, words_file))) {
             continue;
         }
         Path where = place_of(document, chart, texts, f);
-        if (const auto plan = std::ranges::find(plans, station, &Plan::map); blank && plan != plans.end()) {
-            // In every language the same repair: it is told once.
-            if (std::ranges::any_of(
-                    out, [&](const Point& p) { return p.station == station && p.button.en == "Take it off"; })) {
+        // Whoever speaks of that star, and in whatever language: the very text loses its blank (#2745).
+        const JsonValue* star = blank ? document.find(where) : nullptr;
+        if (const std::string name = star != nullptr ? text_in(*star, "name") : std::string{}; !name.empty()) {
+            // Two places may share a text.
+            if (std::ranges::any_of(out, [&](const Point& p) {
+                    return p.repair == Point::Repair::blank && p.file == f.problem.file && p.text_key == name;
+                })) {
                 continue;
             }
-            Plan clean = *plan;
-            for (Task& t : clean.tasks) {
-                t.name = trimmed(t.name);
+            // The pages of the guide have a button of their own for the star of a goal.
+            std::optional<Plan> clean;
+            const auto plan = std::ranges::find(plans, station, &Plan::map);
+            if (plan != plans.end() && f.problem.file == words_file && f.problem.values.size() > 1 &&
+                std::ranges::find(plan->tasks, f.problem.values[1], &Task::place) != plan->tasks.end()) {
+                clean = *plan;
+                for (Task& t : clean->tasks) {
+                    t.name = trimmed(t.name);
+                }
             }
-            out.push_back({.kind = Advice::Kind::stop,
-                           .text = {"The name of a star has a blank at its end.",
-                                    "Der Name eines Sterns hat ein Leerzeichen am Ende."},
-                           .station = station,
-                           .repair = Point::Repair::plan,
-                           .button = {"Take it off", "Wegnehmen"},
-                           .plan = std::move(clean),
-                           .where = std::move(where),
-                           .file = f.problem.file,
-                           .line = f.problem.line});
+            out.push_back(
+                {.kind = Advice::Kind::stop,
+                 .text = {"The name of a star has a blank at its end.",
+                          "Der Name eines Sterns hat ein Leerzeichen am Ende."},
+                 .station = station,
+                 .repair = Point::Repair::blank,
+                 .button = {"Take it off", "Wegnehmen"},
+                 .plan = std::move(clean),
+                 .where = std::move(where),
+                 .file = f.problem.file,
+                 .line = f.problem.line,
+                 .language = f.problem.file != words_file ? language_of_file(document, f.problem.file) : std::string{},
+                 .text_key = name});
             continue;
         }
         const Words text = words_of(chart, f.problem);
@@ -503,13 +546,14 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
                        .where = std::move(where),
                        .file = f.problem.file,
                        .line = f.problem.line});
+        in_rules.tell(out.back());
         if (f.problem.fault == Fault::language_missing && f.problem.warning && !f.problem.values.empty()) {
             out.back().language = f.problem.values.front();  // the main one is no matter of translating
         } else if (const std::string language = language_of_file(document, f.problem.file);
                    !language.empty() && f.problem.file != words_file) {
             // The words of another language are wrong: the table of all texts has them beside the right ones.
-            const JsonValue* star = f.problem.fault == Fault::star_name ? document.find(out.back().where) : nullptr;
-            std::string name = star != nullptr                                              ? text_in(*star, "name")
+            const JsonValue* named = f.problem.fault == Fault::star_name ? document.find(out.back().where) : nullptr;
+            std::string name = named != nullptr                                             ? text_in(*named, "name")
                                : names_a_text(f.problem.fault) && !f.problem.values.empty() ? f.problem.values.front()
                                                                                             : std::string{};
             if (!name.empty() && !listed) {

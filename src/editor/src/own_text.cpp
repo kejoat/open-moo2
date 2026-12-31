@@ -10,6 +10,8 @@
 #include "json_parts.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/script.hpp"
+#include "openmoo2/campaign/texts.hpp"
 
 namespace openmoo2::editor {
 
@@ -53,8 +55,13 @@ bool has_text(const Document& document, std::string_view name) {
     });
 }
 
+bool has_script(const Document& document) {
+    return document.find({std::string{campaign::kScriptFile}}) != nullptr ||
+           document.find({std::string{kMain}, std::string{"script"}}) != nullptr;
+}
+
 void erase_text(const Document& document, std::string_view name, std::vector<Command>& out) {
-    if (document.find({std::string{kMain}, std::string{"script"}}) != nullptr) {
+    if (has_script(document)) {
         return;
     }
     for (const std::string& file : document.file_names()) {
@@ -76,12 +83,17 @@ OwnText own_text(const Document& document, const Path& named, std::string wanted
     }
     const std::string base = !wanted.empty() ? std::move(wanted) : old.empty() ? std::string{"text"} : old;
     std::string name = base;
+    // A page of a guide may have a second text beside its own, which has to go along (#2743).
+    constexpr std::size_t kPart = 3;
+    const auto* part = named.size() > kPart ? std::get_if<std::string>(&named[kPart]) : nullptr;
+    const bool guide = part != nullptr && *part == "guide";
+    const std::string light{guide ? campaign::kLightText : std::string_view{}};
     // Another language may have one that the main language lacks: it belongs to somebody else.
-    for (int n = 2;
-         has_text(document, name) || uses_of_text(document, name) != 0 || (taken != nullptr && taken->contains(name));
+    for (int n = 2; has_text(document, name) || uses_of_text(document, name) != 0 ||
+                    (taken != nullptr && taken->contains(name)) || (guide && has_text(document, name + light));
          ++n) {
         const std::string end = std::format(".{}", n);
-        name = base.substr(0, campaign::kMaxKeyLength - end.size());
+        name = base.substr(0, campaign::kMaxKeyLength - end.size() - light.size());
         if (name.ends_with('.')) {  // two dots in a row are no name
             name.pop_back();
         }
@@ -95,6 +107,39 @@ OwnText own_text(const Document& document, const Path& named, std::string wanted
         const JsonValue* said = file.starts_with("text/") && !old.empty() ? document.find({file, old}) : nullptr;
         if (said != nullptr) {
             out.before.push_back(set_value({file, name}, *said));
+        }
+        const JsonValue* second =
+            guide && file.starts_with("text/") && !old.empty() ? document.find({file, old + light}) : nullptr;
+        if (second != nullptr) {
+            out.before.push_back(set_value({file, name + light}, *second));
+        }
+    }
+    return out;
+}
+
+OwnText title_text(const Document& document, Ids* taken) {
+    const Path named{std::string{kMain}, std::string{"package"}, std::string{"title"}};
+    const std::string words = words_file_of(document);
+    const JsonValue* now = document.find(named);
+    const std::string name = now != nullptr && now->is_string() ? now->string : std::string{};
+    if (name.empty() || words.empty() || document.find({words}) == nullptr) {
+        return {};
+    }
+    std::vector<Path> along;  // the titles of the stations that share it
+    const JsonValue* stations = document.find({std::string{kMain}, std::string{kStations}});
+    for (std::size_t i = 0; stations != nullptr && i < stations->items.size(); ++i) {
+        if (text_in(stations->items[i], "title") == name) {
+            along.push_back({std::string{kMain}, std::string{kStations}, i, std::string{"title"}});
+        }
+    }
+    if (uses_of_text(document, name) == along.size() + 1) {
+        return {.at = {words, name}};
+    }
+    OwnText out = own_text(document, named, {}, taken);
+    const auto* fresh = out.at.empty() ? nullptr : std::get_if<std::string>(&out.at.back());
+    for (Path& title : along) {
+        if (fresh != nullptr) {
+            out.before.push_back(set_value(std::move(title), text_value(*fresh)));
         }
     }
     return out;

@@ -141,7 +141,7 @@ void ChartEdit::put_text(std::vector<Command>& out, const std::string& name, std
 // any text, so with one all of them stay.
 void ChartEdit::erase_texts(std::vector<Command>& out, const JsonValue& gone, const Path& at) const {
     const JsonValue* file = document_.find({std::string{kMain}});
-    if (file == nullptr || file->find("script") != nullptr) {
+    if (file == nullptr || has_script(document_)) {
         return;
     }
     std::set<std::string, std::less<>> names;

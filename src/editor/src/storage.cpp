@@ -4,6 +4,7 @@
 #include "openmoo2/editor/storage.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <iterator>
 #include <set>
@@ -99,6 +100,25 @@ Words not_read(const fs::path& folder, const std::string& en) {
     return {en, again ? std::string{"Eine Datei der Kampagne war gerade nicht lesbar."} : again.error()};
 }
 
+// Whoever reads the folder to write over it, or to take what is there, does it alone: no other program at this computer
+// writes meanwhile, also none of somebody else who is signed in, too (#2740). A folder that cannot be locked at all is
+// used without: nobody could save there else, and right before a file is replaced it is looked at once more.
+class Alone {
+public:
+    explicit Alone(const fs::path& folder) : lock_(folder, kMostWait, FolderLock::Reach::computer) {}
+    // Why nothing can be done now, empty = it can.
+    [[nodiscard]] Words fault() const {
+        return lock_.busy()
+                   ? Words{"Another program is writing there just now.", "Dort schreibt gerade ein anderes Programm."}
+                   : Words{};
+    }
+
+private:
+    // Writing a campaign takes milliseconds, the page stands still meanwhile, and saving is tried again by itself.
+    static constexpr std::chrono::milliseconds kMostWait{1000};
+    FolderLock lock_;
+};
+
 // Notes what a file holds now.
 void note(PackageFiles& files, const std::string& name, const std::string* text) {
     std::erase_if(files.files, [&](const auto& f) { return f.first == name; });
@@ -122,7 +142,10 @@ Expected<Storage::Opened, std::vector<Problem>> Storage::open(const fs::path& fo
                       std::format("Der Ordner der Kopien, {}, liegt in der Kampagne.", log::path_str(*copies)));
     }
     Storage storage{folder, copies ? std::optional{Copies{*copies}} : std::nullopt};
-    const FolderLock alone{folder};
+    const Alone alone{folder};
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return refuse(std::move(fault.en), std::move(fault.de));
+    }
     if (const Words fault = storage.finish_writing(); !fault.en.empty()) {
         return refuse(std::format("the last writing was interrupted and could not be finished: {}", fault.en),
                       std::format("Das letzte Speichern wurde unterbrochen und ließ sich nicht beenden: {}", fault.de));
@@ -227,7 +250,10 @@ Storage::Replaced Storage::replace_files(const PackageFiles& after, const std::v
 
 SaveResult Storage::save(const Document& document, const Moment& when) {
     const PackageFiles after = document.files();
-    const FolderLock alone{folder_};
+    const Alone alone{folder_};
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return {.state = SaveResult::State::failed, .why = std::move(fault)};
+    }
     if (const auto there = campaign::read_parts(folder_); !there) {
         Words fault = not_read(folder_, there.error());
         fault.de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", fault.de);
@@ -295,6 +321,10 @@ PackageFiles Storage::complete(PackageFiles files) const {
 }
 
 ChangeResult Storage::take_outside(Document& document, const Moment& when) {
+    const Alone alone{folder_};
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
     auto there = campaign::read_parts(folder_);
     if (!there) {
         return Unexpected{not_read(folder_, there.error())};
@@ -316,6 +346,10 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
 }
 
 ChangeResult Storage::keep_mine(const Moment& when) {
+    const Alone alone{folder_};
+    if (Words fault = alone.fault(); !fault.empty()) {
+        return Unexpected{std::move(fault)};
+    }
     auto there = campaign::read_parts(folder_);
     if (!there) {
         return Unexpected{

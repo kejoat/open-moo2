@@ -87,8 +87,8 @@ std::vector<std::string> doubled(std::string_view source) {
             std::ranges::none_of(inside, [](char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; });
         if (inside.size() % 2 == 1 && inside[half] == ',' && !numbers &&
             std::string_view{inside}.substr(0, half) == std::string_view{inside}.substr(half + 1) &&
-            inside != "row.words,row.words" && inside != "out[i].row,out[i].row" && inside != "false,false" &&
-            inside != "true,true") {
+            inside != "said,said" && inside != "back,back" && inside != "out[i].row,out[i].row" &&
+            inside != "false,false" && inside != "true,true") {
             out.push_back(inside);
         }
     }
@@ -125,6 +125,21 @@ std::vector<std::string> mixed(std::string_view source) {
         const std::string whole = squeezed(source.substr(at, end - at));
         if (whole.ends_with(",fault)") || whole.ends_with(",error)") || whole.ends_with(".error().message)")) {
             out.push_back(whole);
+        }
+    }
+    return out;
+}
+// Words of the system, in whatever language it has, outside of the log: "ec.message()".
+std::vector<std::string> of_the_system(std::string_view source) {
+    std::vector<std::string> out;
+    for (std::size_t at = source.find(".message()"); at != std::string_view::npos;
+         at = source.find(".message()", at + 1)) {
+        const std::size_t begin = source.find_last_of(";{}", at);
+        const std::string whole = squeezed(source.substr(begin + 1, at - begin));
+        // The braces of the log's own words end the search for its beginning.
+        const std::size_t line = source.rfind("OPENMOO2_LOG", at);
+        if (line == std::string_view::npos || source.substr(line, at - line).find(");") != std::string_view::npos) {
+            out.push_back(whole + "message()");
         }
     }
     return out;
@@ -294,6 +309,8 @@ TEST_CASE("editor refusals: no source of the editor has one with a single langua
     CHECK(loose("std::string Work::rename(std::string step, int n) {\n").size() == 1);
     CHECK(loose("        tell(\"This is not possible.\");\n").size() == 1);
     CHECK(loose("        tell(say({\"No.\", \"Nein.\"}));\n    Words fault;\n").empty());
+    CHECK(of_the_system("OPENMOO2_LOG_WARN(\"x\", \"{}\", a); return fault(ec.message());").size() == 1);
+    CHECK(of_the_system("OPENMOO2_LOG_WARN(\"x\", \"{}: {}\", path(a), ec.message());").empty());
 
     std::size_t files = 0;
     const auto look = [&](const fs::path& file, bool errors) {
@@ -304,6 +321,7 @@ TEST_CASE("editor refusals: no source of the editor has one with a single langua
         std::vector<std::string> found = doubled(source);
         std::ranges::copy(loose(source), std::back_inserter(found));
         std::ranges::copy(mixed(source), std::back_inserter(found));
+        std::ranges::copy(of_the_system(source), std::back_inserter(found));
         if (errors) {
             std::ranges::copy(single(source), std::back_inserter(found));
         }

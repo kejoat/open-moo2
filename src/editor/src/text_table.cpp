@@ -199,22 +199,6 @@ struct Line {
     std::vector<std::string> cells{};
 };
 
-// The sign between the cells of the first line, '\0' = there is none. Inside of quotation marks it is a part of a name,
-// as the comma in the head that says where the table comes from.
-char separator_in(std::string_view text) noexcept {
-    bool quoted = false;
-    for (const char c : text) {
-        if (c == '"') {
-            quoted = !quoted;
-        } else if (!quoted && (c == ';' || c == ',' || c == '\t')) {
-            return c;
-        } else if (!quoted && (c == '\r' || c == '\n')) {
-            break;
-        }
-    }
-    return '\0';
-}
-
 // Reads line after line; a cell between quotation marks may have line breaks, which become "\n".
 class Cells {
 public:
@@ -299,6 +283,30 @@ private:
     std::uint32_t number_ = 1;
     std::optional<Words> fault_{};
 };
+
+// The sign between the cells: the one with which the first line has a cell "key". Its head for the place of a text has
+// a comma of its own, and a program that writes semicolons puts no quotation marks round it (#2748). Without such a
+// cell it is the first sign outside of quotation marks, '\0' = there is none.
+char separator_in(std::string_view text) {
+    constexpr std::array<char, 3> kSigns{';', '\t', ','};
+    for (const char sign : kSigns) {
+        const std::optional<Line> names = Cells{text, sign}.next();
+        if (names && names->cells.size() > 1 && std::ranges::find(names->cells, "key") != names->cells.end()) {
+            return sign;
+        }
+    }
+    bool quoted = false;
+    for (const char c : text) {
+        if (c == '"') {
+            quoted = !quoted;
+        } else if (!quoted && std::ranges::find(kSigns, c) != kSigns.end()) {
+            return c;
+        } else if (!quoted && (c == '\r' || c == '\n')) {
+            break;
+        }
+    }
+    return '\0';
+}
 
 // The same text as far as a file can say it: every line break is one sign.
 std::string one_break(std::string_view text) {
@@ -768,6 +776,9 @@ Expected<TableTaken, Words> read_table_file(const Document& document, std::strin
         if (!column.fresh.empty()) {
             const std::string file = campaign::text_file_name(column.language);
             out.commands.push_back(set_value({file}, with_texts(document, file, column.fresh)));
+            for (const auto& [key, words] : column.fresh) {
+                out.written.emplace(file, key);
+            }
         }
     }
     return out;

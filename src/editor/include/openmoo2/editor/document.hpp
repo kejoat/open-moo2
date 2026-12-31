@@ -98,6 +98,8 @@ public:
     // many texts that are not translated and stations nobody comes to. `untold` gets how many mistakes and other
     // warnings there are beyond that.
     [[nodiscard]] std::vector<Finding> check(std::size_t* untold = nullptr) const;
+    // The same files without a step to undo: a change is tried on it before it is made here.
+    [[nodiscard]] Document without_steps() const;
 
     // ---- changing ----
     // All of the commands or none, as one step to undo; each is looked at after those before it. `name` is what the

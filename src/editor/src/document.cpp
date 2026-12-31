@@ -315,6 +315,14 @@ PackageFiles Document::files() const {
     return out;
 }
 
+Document Document::without_steps() const {
+    Document out;
+    out.root_ = root_;
+    out.tidy_ = tidy_;
+    out.hand_ = hand_;
+    return out;
+}
+
 std::size_t times_judged() noexcept {
     return asked;
 }

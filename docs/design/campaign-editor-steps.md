@@ -98,6 +98,8 @@ reason (disk full, folder locked), and leaving waits for it.
 **Copies:** one for each day of work, one before packing, one before a newer program changes the file for the first time (a day has one copy for each version of the program); ten of them, in a folder of their own, never inside the campaign. A copy the author has given a name (SAVE AS A
 VERSION) is not counted and stays. GO BACK TO shows the list with what differs in numbers ("2 stations, 14 texts"), and going back is an undo step.
 
+**An open field that has just been emptied** is not written; what may be written when stands in section 3.17.
+
 **The file was changed by somebody else** (a text program, a synchronised folder) while it is open: seen when the window gets the focus and before each writing. Both are kept: "The file was changed outside. TAKE IT / KEEP MINE",
 and the other one goes to the copies.
 
@@ -348,6 +350,43 @@ have no list: they are about one map and tell its worst mistake.
 - **Time for a letter:** the game's reader looks at the whole campaign after every letter. It does so once; a second time only when a mistake has a line, to find the value it is about.
 - **What somebody has put into the file is not lost:** before it is written over, a copy is kept beside it, unless this program has written it just so. While it is written, the folder of the tables is locked for every program on this computer, also those of another login; where a folder cannot be locked (some network drives), no table is written, and the editor says so. Reading it changes nothing about that: what was not taken, or was taken back, stands nowhere else.
 - **Not in it:** notes for translators, a mark at translations whose first language has changed later, a table with more than two languages, and the same for the command line.
+
+### 3.17 The rule that keeps every text (#2738)
+
+**A text stays, in every language and wherever the player reads it, until its author changes or removes it.** Three readings of the editor in a row found ways in which one was lost, each time in another of the many places that write. So the rule stands
+in one place now, and every step passes it before anything is changed.
+
+| Part | Where |
+|---|---|
+| The rule: which text the way from one state to the other would take | `editor/src/text_rule` (`lost_text`) |
+| The only ways into the document: a step, the step before, the letters of an open field, a ready-made story. Each is tried on a copy first; one that would take a text is refused with its name, and nothing is changed | `editor/work` (`carry_out`, `type_into`, `tell_story`, all through `kept`) |
+| The one record of the field that is open: who shows the text, what becomes of it when it is left empty | `editor/work` (`Typed`, `finish_typing`) |
+| An author who does anything at random, beside somebody who knows every text | `tests/editor/text_walk.hpp` |
+
+**A step may** give other words to the texts it is meant for, take a text away together with the last part of the campaign that showed it (not when there is a script, which may show any), and write another id into its braces. **It never** touches another
+text, nor something that is no text (a list that stands there by a slip), and a new part never begins with words that lay there for something else.
+
+| How a text gets into the files | What may be written then | What never |
+|---|---|---|
+| **Typing** (guide, chart, rules, table) | The words of this one field. A text that other parts share gets a name of its own first, with what it says in all languages; a map without a name goes along with the title of the campaign | Another text, another language; a list in the place of a text |
+| **A field that is open and empty** | Nothing: the files keep the words of before until the field has some again or is left | An empty text |
+| **An empty field that is left** | In the step of the typing: what the text said before (table), the program's words (box before and after a map, title, page), no version any more (translation), no name any more (star on the page of goals). In the guide an empty title and star stay empty, and the page asks for them | Words for a text that was not typed |
+| **Filled by the program** | The words of a new part; the words of a box that nobody has touched follow the goals | Over the words of an author; over a leftover, also one in another language |
+| **A text gets a name of its own** | A copy in every language, with the second text of a guide's page (`.light`) | The old name with other words; a name that something has in any language |
+| **A part is removed** | Its texts go in all languages when nobody else shows them | A text with another place to be read, or a script that may show it |
+| **A ready-made story** | The texts of the stations | Those of the campaign, and what no part shows |
+| **A table is read** | Translations of texts the campaign has, each named by the reader of the table; over another one only when it belongs to this table's words, or the author says so twice | The first language; a text the table does not have; a file that holds something else than texts |
+| **Undo, Redo** | The state before or after a step, as a whole. An open field is finished first, so what it became belongs to its step | A state that never was, as an empty translation |
+| **TAKE IT** | All files of the other program, as one step; the own version is kept among the copies and comes back with Undo | A mixture of both |
+| **KEEP MINE** | The own version; the other one is kept among the copies first | - |
+| **By itself, one second after the last change** | What the document says, unless the open field is empty | - |
+| **At once: PLAY, leaving, writing a table, the end of the program** | The same, after the open field is finished. When another program has changed the files, the own version goes to the copies | - |
+| **Another program at the same time** | One writes, the other waits up to a second and tries again, whoever is signed in at this computer (`FolderLock`, whole computer). Each file is compared with what is known of it right before it is replaced | Over a change that is not known |
+
+- **Where a folder cannot be locked** (some network drives) a campaign is saved all the same, for otherwise nobody could work there; then only the comparison protects it, and between that and the writing lie less than a thousandth of a second.
+- **The walk** makes a small campaign with two languages, texts that several parts share, leftovers, lists in the place of texts, a guide with second texts, sometimes a script; then it types, leaves fields, changes chart, goals, events and the plan, repairs, undoes, does again, waits,
+  loses the program, sends a table and lets a second program write in between. It knows each text by the place where the player reads it, from the files alone and not with the editor's functions, and says after each step what is gone, new or different without a reason. The normal test
+  goes 24 ways of 60 steps; the hidden one `[.text-walk]` goes as many as `OPENMOO2_WALK="FIRST COUNT STEPS"` says.
 
 ## 4. Windows that were not drawn yet
 
