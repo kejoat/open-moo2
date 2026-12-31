@@ -507,7 +507,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
         const auto& here = package->campaign.station(run.station)->map;
         const auto& leaders = here.bring.leaders;
         if (!marked && session.program_is_remake() &&
-            ((!run.bag.leaders.empty() && leaders && leaders->choose && leaders->choose->at(run.level) > 0) ||
+            ((!run.bag.leaders.empty() && leaders && (!leaders->choose || leaders->choose->at(run.level) > 0)) ||
              (!run.bag.ships.empty() && here.bring.ships))) {
             auto box = choose_leaders(
                 session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
@@ -1701,7 +1701,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
         out->chose_leaders = marked != nullptr;
     }
     if (campaign::fleet_ahead(out->package->campaign, out->run.station)) {
-        state->players.set_mark(sim::kWatchRefits, 1);
+        state->players.set_mark(sim::kWatchRefits, static_cast<std::uint32_t>(out->mission.human + 1));
     }
     campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
     campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
@@ -1759,6 +1759,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     first.journal.insert(first.journal.begin(), brought.journal.begin(), brought.journal.end());
     first.game_changed = first.game_changed || brought.game_changed;
+    out->state.arrivals.clear();  // the start is over: from now on they are ships as all others
     if (!out->along.ships.empty()) {
         // Starting orders can change the fleet and its command allowance.
         out->along.command_cost = state->players.u16(out->mission.human, 0xBC);
@@ -1966,7 +1967,7 @@ void tidy_campaign_save(save::SaveFile& game, const CampaignGame& map, const Pla
         return;  // the load refuses such a file anyway
     }
     if (campaign::fleet_ahead(map.package->campaign, map.run.station)) {
-        state->players.set_mark(sim::kWatchRefits, 1);
+        state->players.set_mark(sim::kWatchRefits, static_cast<std::uint32_t>(map.mission.human + 1));
     }
     campaign::watch_leaders(*state, map.mission.human, map.run.bag, map.along);
     bool changed = state->players.marks() != game.campaign_marks.players;

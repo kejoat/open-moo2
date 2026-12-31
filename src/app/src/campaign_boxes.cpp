@@ -565,110 +565,190 @@ bool guide_speaks(const CampaignGame& game) {
 }
 
 namespace {
-// What came along into the map (#2488), one line for each kind. Only a few technologies are named, else it would be a
-// book.
+// Why a ship or a design waits, as the end of a line; `ready` and what does not fit gives nothing.
+std::string why_it_waits(const Session& session, sim::ShipPass pass, bool design) {
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    using enum sim::ShipPass;
+    switch (pass) {
+        case ready:
+            break;
+        case unsupported:
+            return say("not usable on this map", "auf dieser Karte nicht brauchbar");
+        case locked:
+            return say("a part is locked on this map", "ein Bauteil ist auf dieser Karte gesperrt");
+        case size:
+            return say("too large for this map", "zu groß für diese Karte");
+        case officer:
+            return say("the officer cannot come", "der Offizier kann nicht mitkommen");
+        case space:
+            return design ? say("another one has its place", "ein anderer hat den Platz")
+                          : say("no room in the fleet", "kein Platz in der Flotte");
+        case left:
+            return say("not chosen", "nicht ausgewählt");
+        case unknown:
+            return say("cannot be built here yet", "hier noch nicht baubar");
+        case absent:
+            return say("this map takes no ships", "diese Karte nimmt keine Schiffe");
+    }
+    return {};
+}
+
+// Every ship and every plan by its name, for the player who wants to know: a page of its own behind the summary.
+std::string fleet_details(const Session& session, const campaign::Bag& along, const campaign::Bag& bag,
+                          const campaign::NameSource& names) {
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const std::string here = say("is here", "ist hier");
+    std::string out;
+    const auto state = [&](sim::ShipPass pass, bool design) {
+        return pass == sim::ShipPass::ready ? here : say("waits: ", "wartet: ") + why_it_waits(session, pass, design);
+    };
+    for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
+        const auto& ship = bag.ships[i];
+        out += std::format("\n{}. {}", i + 1, data_name(session, ship.design.name));  // as on the page of the choice
+        if (ship.officer >= 0) {
+            out += std::format(", {}", names.leader(ship.officer));
+        }
+        out += std::format(" ({} XP) {}", ship.experience, state(along.ship_results[i], false));
+        if (ship.refitting) {
+            out += say(", as before the refit", ", wie vor dem Umbau");
+        }
+    }
+    for (const auto& ship : along.ships) {
+        if (ship.source < 0) {
+            out += std::format("\n- {} ({}) {}", data_name(session, ship.design.name), say("reserve", "Reserve"), here);
+        }
+    }
+    for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
+        out += std::format("\n- {} {}: {} {}", say("Design", "Entwurf"), bag.designs[i].source + 1,
+                           data_name(session, bag.designs[i].design.name), state(along.design_results[i], true));
+    }
+    return out;
+}
+
+// What came along into the map (#2488, #2525), one line for each kind, and below it what waits for a later map with
+// the reason. Only a few technologies and ships are named, else it would be a book; `details` has every ship.
 std::string along_text(const Session& session, const campaign::Bag& along, const campaign::Bag& bag, const Words& words,
                        std::string& details) {
     constexpr std::size_t kMostNamed = 12;
     const campaign::NameSource& names = words.names;
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
-    const bool fleet = !along.ship_results.empty() || !along.design_results.empty() || !along.ships.empty();
-    std::string out = fleet || along.missing
-                          ? say("At the start of this map", "Zu Beginn dieser Karte")
-                          : say("At the start of this map you also receive:", "Zu Beginn dieser Karte erhältst du zusätzlich:");
-    out += "\n";
-    if (along.money > 0) {
-        out += std::format("\n- {} {}", along.money, words.context.money_unit);
-    }
-    const auto list = [&out](const auto& items, const auto& name_of) {
-        std::string_view between = ": ";
+    std::string got, waits;
+    const auto count = [](std::string& out, std::size_t n, const std::string& one, const std::string& many) {
+        out += std::format("\n- {} {}", n, n == 1 ? one : many);
+    };
+    // The names behind a number; what is there several times stands once with how many there are.
+    const auto list = [](std::string& out, const auto& items, const auto& name_of) {
+        std::vector<std::pair<std::string, int>> found;
         for (const auto& item : items) {
-            if (const std::string name = name_of(item); !name.empty()) {
-                out += std::format("{}{}", between, name);
-                between = ", ";
+            const std::string name = name_of(item);
+            const auto same = std::ranges::find(found, name, &std::pair<std::string, int>::first);
+            if (same != found.end()) {
+                ++same->second;
+            } else if (!name.empty()) {
+                found.emplace_back(name, 1);
             }
         }
+        std::string_view between = ": ";
+        for (const auto& [name, times] : found) {
+            out += std::format("{}{}", between, name) + (times > 1 ? std::format(" ({})", times) : "");
+            between = ", ";
+        }
     };
+    const auto leader_name = [&names](const campaign::BagLeader& l) { return names.leader(l.number); };
+    if (along.money > 0) {
+        got += std::format("\n- {} {}", along.money, words.context.money_unit);
+    }
     if (!along.leaders.empty()) {
-        const bool one = along.leaders.size() == 1;
-        out += std::format("\n- {} {}", along.leaders.size(),
-                           one ? say("leader", "Anführer") : say("leaders", "Anführer"));
-        list(along.leaders, [&names](const campaign::BagLeader& l) { return names.leader(l.number); });
+        count(got, along.leaders.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
+        list(got, along.leaders, leader_name);
     }
     if (!along.technologies.empty()) {
-        const bool one = along.technologies.size() == 1;
-        out += std::format("\n- {} {}", along.technologies.size(),
-                           one ? say("technology", "Technologie") : say("technologies", "Technologien"));
+        count(got, along.technologies.size(), say("technology", "Technologie"), say("technologies", "Technologien"));
         if (along.technologies.size() <= kMostNamed) {
-            list(along.technologies, names.technology);
+            list(got, along.technologies, names.technology);
         }
     }
     if (!along.fields.empty() || !along.levels.empty()) {
-        out += std::format("\n- {}", say("Research goes on where it stood", "Die Forschung geht weiter, wo sie stand"));
+        got += std::format("\n- {}", say("Research goes on where it stood", "Die Forschung geht weiter, wo sie stand"));
     }
-    const auto reason = [&](sim::ShipPass pass) {
-        using enum sim::ShipPass;
-        switch (pass) {
-            case ready: return say("arrived", "mitgekommen");
-            case unsupported: return say("unsupported design", "Entwurf nicht unterstützt");
-            case locked: return say("part unavailable here", "Bauteil hier gesperrt");
-            case size: return say("hull too large", "Schiff zu groß");
-            case officer: return say("officer cannot come", "Offizier kann nicht mit");
-            case space: return say("no free slot", "kein Platz frei");
-            case left: return say("left in the bag", "bleibt in der Tasche");
-            case unknown: return say("cannot build here", "hier nicht baubar");
-            case absent: return say("no ships on this map", "keine Schiffe auf dieser Karte");
+    const std::string ship = say("ship", "Schiff"), ships = say("ships", "Schiffe"), design = say("design", "Entwurf"),
+                      designs = say("designs", "Entwürfe");
+    const auto name_of = [&](const sim::FleetShip& s) { return data_name(session, s.design.name); };
+    std::vector<sim::FleetShip> came, reserve;
+    for (const auto& s : along.ships) {
+        (s.source < 0 ? reserve : came).push_back(s);
+    }
+    if (!came.empty()) {
+        count(got, came.size(), ship, ships);
+        if (came.size() <= kMostNamed) {
+            list(got, came, name_of);
         }
-        return std::string{};
-    };
-    if (along.command_cost > 0) {
-        out += std::format("\n- {} {} {} {}", say("Over command limit:", "Über dem Kommandolimit:"),
-                           along.command_cost, words.context.money_unit, say("per turn", "pro Zug"));
+        if (const auto n = std::ranges::count(came, true, &sim::FleetShip::refitting)) {
+            got += std::format("\n  {}", say(std::format("({} as before the unfinished refit)", n),
+                                             std::format("({} wie vor dem unfertigen Umbau)", n)));
+        }
     }
-    if (along.missing > 0) {
-        out += std::format("\n- {} {}", say("Reserves missing (no room or unavailable design):",
-                                           "Fehlende Reserve (kein Platz oder Entwurf nicht verfügbar):"), along.missing);
+    if (!reserve.empty()) {
+        count(got, reserve.size(), say("ship of the reserve", "Schiff der Reserve"),
+              say("ships of the reserve", "Schiffe der Reserve"));
     }
-    const auto summary = [&](const auto& results, const std::string& kind) {
-        for (int i = 0; i <= static_cast<int>(sim::ShipPass::absent); ++i) {
+    if (!along.designs.empty()) {
+        count(got, along.designs.size(), design, designs);
+        list(got, along.designs, name_of);
+    }
+    // What waits: the leaders, then ships and designs by the reason.
+    std::vector<campaign::BagLeader> left;
+    std::ranges::copy_if(bag.leaders, std::back_inserter(left), [&along](const campaign::BagLeader& l) {
+        return std::ranges::find(along.leaders, l.number, &campaign::BagLeader::number) == along.leaders.end();
+    });
+    if (!left.empty()) {
+        count(waits, left.size(), say("leader", "Anführer"), say("leaders", "Anführer"));
+        if (left.size() <= kMostNamed) {
+            list(waits, left, leader_name);
+        }
+    }
+    const auto waiting = [&](const std::vector<sim::ShipPass>& results, bool plans) {
+        for (int i = 1; i <= static_cast<int>(sim::ShipPass::absent); ++i) {
             const auto pass = static_cast<sim::ShipPass>(i);
-            if (const auto count = std::ranges::count(results, pass)) {
-                out += std::format("\n- {} {} - {}", kind, count, reason(pass));
+            if (const auto n = std::ranges::count(results, pass); n > 0) {
+                count(waits, static_cast<std::size_t>(n), plans ? design : ship, plans ? designs : ships);
+                waits += ": " + why_it_waits(session, pass, plans);
             }
         }
     };
-    if (fleet) {
-        out.insert(out.find('\n'), say("\nD or right-click for details. Esc continues.",
-                                      "\nD oder Rechtsklick für Details. Esc geht weiter."));
+    waiting(along.ship_results, false);
+    waiting(along.design_results, true);
+
+    std::vector<std::string> parts;
+    if (!got.empty()) {
+        parts.push_back(
+            say("At the start of this map you also receive:", "Zu Beginn dieser Karte erhältst du zusätzlich:") + "\n" +
+            got);
     }
-    summary(along.ship_results, say("Ships", "Schiffe"));
-    summary(along.design_results, say("Designs", "Entwürfe"));
-    if (const auto n = std::ranges::count(along.ships, -1, &sim::FleetShip::source)) {
-        out += std::format("\n- Reserve {}", n);
+    if (!waits.empty()) {
+        parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
     }
-    if (const auto n = std::ranges::count(along.ships, true, &sim::FleetShip::refitting)) {
-        out += std::format("\n- {} {}", n, say("arrived with the design before refit",
-                                               "mit dem Entwurf vor dem Umbau angekommen"));
+    if (along.missing > 0) {
+        parts.push_back(
+            say(std::format("{} of the reserve could not come: no room, or the design is locked here.", along.missing),
+                std::format("{} aus der Reserve konnten nicht kommen: kein Platz, oder der Entwurf ist hier gesperrt.",
+                            along.missing)));
     }
-    for (std::size_t i = 0; i < along.ship_results.size() && i < bag.ships.size(); ++i) {
-        const auto& ship = bag.ships[i];
-        details += std::format("\n- #{} {} ({} XP) - {}", i + 1, data_name(session, ship.design.name),
-                               ship.experience, reason(along.ship_results[i]));
-        if (ship.refitting) {
-            details += say(" (before refit)", " (vor dem Umbau)");
-        }
-        if (ship.officer >= 0) {
-            details += " / " + names.leader(ship.officer);
-        }
+    if (along.command_cost > 0) {
+        parts.push_back(say(std::format("Your fleet needs more command points than you have. That costs {} {} each "
+                                        "turn. If you cannot pay, you lose ships.",
+                                        along.command_cost, words.context.money_unit),
+                            std::format("Deine Flotte braucht mehr Kommandopunkte, als du hast. Das kostet {} {} je "
+                                        "Spielzug. Kannst du nicht zahlen, verlierst du Schiffe.",
+                                        along.command_cost, words.context.money_unit)));
     }
-    for (const auto& ship : along.ships) {
-        if (ship.source < 0) {
-            details += std::format("\n- Reserve {}", data_name(session, ship.design.name));
-        }
+    details = fleet_details(session, along, bag, names);
+    if (!details.empty()) {
+        parts.push_back(say("D or a right click: each ship by name.", "D oder Rechtsklick: jedes Schiff mit Namen."));
     }
-    for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
-        details += std::format("\n- {} {} {} - {}", say("Design", "Entwurf"), bag.designs[i].source + 1,
-                               data_name(session, bag.designs[i].design.name), reason(along.design_results[i]));
+    std::string out;
+    for (const std::string& part : parts) {
+        out += (out.empty() ? "" : "\n\n") + part;
     }
     return out;
 }

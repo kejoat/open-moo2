@@ -265,6 +265,9 @@ struct MissionState {
     std::int64_t won_turn = 0;  // PlayOn::chosen: the turn of the victory
     // Only on a map with a scene before its briefing: the variables as the briefing was told with them.
     std::vector<std::int64_t> briefed{};
+    // Only while a map is prepared: the slots of the ships that came along (#2525). `remove_ships` clears the fleet
+    // every new game gives, never these. Empty in a running map and in every save.
+    std::vector<int> arrivals{};
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
 

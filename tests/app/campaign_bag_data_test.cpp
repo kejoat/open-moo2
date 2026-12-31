@@ -103,7 +103,7 @@ TEST_CASE("campaign fleet: choose between two survivors before the briefing (#25
     const auto package = test::sample_campaign(
         "the-caravan", {{"campaign.json", R"("leaders": { "choose": 2 })", R"("ships": { "choose": 1 })"}});
     for (const auto language : {Language::english, Language::german}) {
-        test::StoryProgram p{dir, test::unique_root("campaign-fleet") / "saves", language};
+        test::StoryProgram p{dir, test::unique_root("campaign-fleet-data") / "saves", language};
         p.start(package);
         p.read();
         REQUIRE(app::end_turn(p.session).empty());
@@ -218,7 +218,7 @@ TEST_CASE("campaign bag: choose, load the first turn and choose again on defeat 
         const auto box = screen->layout();
         CHECK(box.at.y >= 0);
         CHECK(box.at.y + box.body_height + ui::kNoticeExtra <= 480);
-        click(p, {box.at.x + 35, box.at.y + 42 + 5 * pitch + 2});  // unmark the first default again
+        click(p, {box.at.x + 35, box.at.y + 42 + 3 * pitch + 2});  // unmark the first default again
         click(p, {box.at.x + ui::kNoticeBoxWidth / 2, box.at.y + 42 + box.body_height - pitch + 2});
         REQUIRE(p.session.campaign->run.attempts == 2);
         CHECK(p.session.campaign->run.bag.leaders == bag);

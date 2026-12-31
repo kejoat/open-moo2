@@ -28,8 +28,9 @@ namespace openmoo2::campaign {
 
 inline constexpr std::string_view kRunMagic{"OPENMOO2-RUN\r\n\x1A\0", 16};
 // The minor version is 1 only in a file that holds what came later (the bag of #2488, the number of the campaign's file
-// of #465), so that an older program calls such a file the work of a newer one and not damaged.
-inline constexpr std::uint16_t kRunFormatMajor = 1, kRunFormatMinor = 1;
+// of #465), and 2 only in one with ships or designs in a bag (#2525), so that an older program calls such a file the
+// work of a newer one and not damaged.
+inline constexpr std::uint16_t kRunFormatMajor = 1, kRunFormatMinor = 2;
 inline constexpr std::string_view kRunSuffix = ".omrun";
 inline constexpr std::size_t kMaxRunFile = std::size_t{16} * 1024 * 1024;
 

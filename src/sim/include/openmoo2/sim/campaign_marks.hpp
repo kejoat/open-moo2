@@ -70,13 +70,20 @@ inline constexpr int kHiredMarks = kServiceMarks + kLeaderWords + 1, kGuardianAl
 inline constexpr std::uint32_t kGuardianGift = 2;
 // Reserved for the story on this map, for every empire (#2543).
 inline constexpr int kReservedMarks = kGuardianAlong + 1;
-// One flag and the old design while a campaign ship is in the yard.
+// Whose ships can come along (the empire + 1, 0 = nobody's; rebuilt on load), and for each of them in the yard the
+// design it had before the refit: an unfinished one does not count on the next map.
 inline constexpr int kWatchRefits = kReservedMarks + kLeaderWords, kRefitWords = 25;
-inline constexpr int refit_mark(int slot) { return kWatchRefits + 1 + slot * kRefitWords; }
+inline constexpr int refit_mark(int slot) {
+    return kWatchRefits + 1 + slot * kRefitWords;
+}
 inline void remember_refit(RecordTable& players, const RecordTable& ships, int slot) {
-    if (players.mark(kWatchRefits) == 0 || ships.u8(slot, 0x64) == 4) {
+    constexpr int kOwner = 0x63, kMode = 0x64, kInRefit = 4;
+    const std::uint32_t watched = players.mark(kWatchRefits);
+    if (watched == 0 || static_cast<std::uint32_t>(ships.u8(slot, kOwner)) + 1U != watched ||
+        ships.u8(slot, kMode) == kInRefit) {
         return;
     }
+    // The last word holds only three bytes of the design; its highest byte says that something is noted.
     for (int i = 0; i < kRefitWords; ++i) {
         const auto word = ships.u32(slot, 4 * i);
         players.set_mark(refit_mark(slot) + i, i == kRefitWords - 1 ? (word & 0xFFFFFFU) | 0x1000000U : word);

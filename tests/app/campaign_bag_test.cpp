@@ -25,6 +25,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/sim/campaign_fleet.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/endgame.hpp"
 #include "openmoo2/sim/leader_orders.hpp"
@@ -219,18 +220,19 @@ TEST_CASE("campaign bag: the choice shows every leader, including saved skills, 
         choice.rows.push_back({{id, 60}, static_cast<std::size_t>(id % 2), true, id == 0});
     }
     choice.rows[41].leader.skills = {1, 0};  // the new map has drawn no such skill
-    state.leaders.w32(0, 0x26, 0x40);  // the famous leader reduces the others' upkeep by 120
-    state.leaders.w16(1, 0x32, 10);    // cost 200 at level two
+    state.leaders.w32(0, 0x26, 0x40);        // the famous leader reduces the others' upkeep by 120
+    state.leaders.w16(1, 0x32, 10);          // cost 200 at level two
     for (const Language language : {Language::english, Language::german}) {
         g.session.language = language;
         const bool de = language == Language::german;
         std::vector<int> accepted;
-        app::LeaderBox box(g.session, nullptr, fonts, {.e = names}, choice, state, 0, ui::BoxPlace::screen,
-                           [&](const std::vector<int>& ids) {
-                               accepted = ids;
-                               return ui::Transition::stay();
-                           },
-                           [] { return ui::Transition::pop(); });
+        app::LeaderBox box(
+            g.session, nullptr, fonts, {.e = names}, choice, state, 0, ui::BoxPlace::screen,
+            [&](const std::vector<int>& ids) {
+                accepted = ids;
+                return ui::Transition::stay();
+            },
+            [] { return ui::Transition::pop(); });
         const auto key = [&](ui::Key k) { return box.handle({.key = k}); };
         REQUIRE(box.pages().size() > 1);
         CHECK(box.layout().at.y >= 0);
@@ -245,8 +247,8 @@ TEST_CASE("campaign bag: the choice shows every leader, including saved skills, 
         }
         for (std::size_t i = 0; i < lines.size(); ++i) {
             CAPTURE(i, lines[i]);
-            const auto kind = i % 2 == 0 ? (de ? "Schiffsoffizier" : "Ship officer")
-                                         : (de ? "Kolonieführer" : "Colony leader");
+            const auto kind =
+                i % 2 == 0 ? (de ? "Schiffsoffizier" : "Ship officer") : (de ? "Kolonieführer" : "Colony leader");
             CHECK(lines[i].find(render::utf8_to_font_text(kind)) != std::string::npos);
             CHECK(lines[i].find(de ? "Stufe 2" : "Level 2") != std::string::npos);
             CHECK(lines[i].find(de ? "Unterhalt" : "Upkeep") != std::string::npos);
@@ -290,12 +292,13 @@ TEST_CASE("campaign fleet: one page marks a ship with its officer or a ship alon
         std::vector<int> accepted;
         const bool signs = render::utf8_to_font_text("#") != "#";
         render::use_own_signs(true);
-        app::LeaderBox box(g.session, nullptr, fonts, {}, choice, {}, 0, ui::BoxPlace::screen,
-                           [&](const std::vector<int>& ids) {
-                               accepted = ids;
-                               return ui::Transition::stay();
-                           },
-                           [] { return ui::Transition::pop(); });
+        app::LeaderBox box(
+            g.session, nullptr, fonts, {}, choice, {}, 0, ui::BoxPlace::screen,
+            [&](const std::vector<int>& ids) {
+                accepted = ids;
+                return ui::Transition::stay();
+            },
+            [] { return ui::Transition::pop(); });
         const auto key = [&](ui::Key k) { return box.handle({.key = k}); };
         std::string text;
         for (const auto& page : box.pages()) {
@@ -303,12 +306,12 @@ TEST_CASE("campaign fleet: one page marks a ship with its officer or a ship alon
                 text += line.text + " ";
             }
         }
-        const auto number = render::utf8_to_font_text("#1");
+        const std::string number = "1. Courier";
         render::use_own_signs(signs);
         CHECK(text.find(number) != std::string::npos);
         CHECK(text.find("Courier") != std::string::npos);
         CHECK(text.find("Ferry") != std::string::npos);
-        CHECK(text.find(language == Language::english ? "Crew 200" : "Besatzung 200") != std::string::npos);
+        CHECK(text.find("200 XP") != std::string::npos);
         CHECK(box.layout().at.y + box.layout().body_height + ui::kNoticeExtra <= 480);
         key(ui::Key::enter);
         CHECK(accepted == std::vector<int>{1, -1});
@@ -335,8 +338,9 @@ TEST_CASE("campaign fleet: starting knowledge is settled before BUILD takes plan
     REQUIRE(at != std::string::npos);
     json.insert(at + human.size(), R"(, "lacks": [14], "knows": [33])");
     const auto package = package_of(json);
-    const auto second = second_map(s, package, {.designs = {{.design = {.name = "Yard"}, .source = 0},
-                                                          {.design = {.name = "Shield", .shield = 1}, .source = 1}}});
+    const auto second = second_map(s, package,
+                                   {.designs = {{.design = {.name = "Yard"}, .source = 0},
+                                                {.design = {.name = "Shield", .shield = 1}, .source = 1}}});
     enter_map(s, package, second, tactical_map(), 14);
     CHECK(s.campaign->along.designs == second.bag.designs);
     const auto state = state_of(s);
@@ -382,14 +386,49 @@ TEST_CASE("campaign fleet: the command bill reflects the starting orders", "[app
     CHECK(s.campaign->along.command_cost == 0);
 }
 
+TEST_CASE("campaign fleet: clearing the fleet of the new game spares the ships that came along (#2525)",
+          "[app][campaign][bag]") {
+    auto g = test::saves::running_game("campaign-fleet-cleared", save::SidecarMode::modern);
+    auto& s = g.session;
+    const auto package = package_of(middle(R"("bring":{"ships":{"at_least":2,"reserve":"escort"}},
+        "designs":[{"id":"escort","name":"first.title","hull":1}],"at_start":[{"do":"remove_ships","who":"player"}])"));
+    const auto run = second_map(s, package, {.ships = {{.design = {.name = "Veteran"}, .experience = 211}}});
+    enter_map(s, package, run);
+    REQUIRE(s.campaign->along.ships.size() == 2);
+    CHECK(s.campaign->state.arrivals.empty());
+    const auto names = [&] {
+        std::vector<std::string> out;
+        const auto state = state_of(s);
+        for (int i = 0; i < state.num_ships; ++i) {
+            if (state.ships.i8(i, 0x63) == s.campaign->mission.human && state.ships.u8(i, 0x64) == 0) {
+                out.push_back(sim::fleet_record(state.ships, i).design.name);
+            }
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    CHECK(names() == std::vector<std::string>{"First", "Veteran"});
+    // In a later event the same order means every ship without a group, as it always did.
+    change(s, [&](sim::TurnState& state) {
+        sim::MissionStep step;
+        auto progress = s.campaign->state;
+        CHECK(sim::carry_out_order(state, s.campaign->mission, progress,
+                                   {.kind = sim::CampaignOrderKind::remove_ships, .who = s.campaign->mission.human},
+                                   step, app::play_rules(s).get())
+                  .empty());
+    });
+    CHECK(names().empty());
+}
+
 TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing, Classic refuses it",
           "[app][campaign][saves]") {
     auto g = test::saves::running_game("campaign-fleet", save::SidecarMode::modern);
     auto& s = g.session;
     const auto package = package_of(middle(R"("bring":{"ships":{"choose":1,"group":"fleet"},"designs":true})"));
-    const auto run = second_map(s, package, {.ships = {{.design = {.name = "Scout"}},
-                                                     {.design = {.name = "Courier"}, .experience = 211}},
-                                            .designs = {{.design = {.name = "Plan"}, .source = 0}}});
+    const auto run =
+        second_map(s, package,
+                   {.ships = {{.design = {.name = "Scout"}}, {.design = {.name = "Courier"}, .experience = 211}},
+                    .designs = {{.design = {.name = "Plan"}, .source = 0}}});
     const std::vector<int> marked{-2};
     enter_map(s, package, run, tactical_map(), 0, &marked);
     const auto before = s.campaign->along;
@@ -418,40 +457,45 @@ TEST_CASE("campaign fleet: a first-turn save keeps the ship, group and briefing,
         const auto boxes = app::briefing_boxes(s, map);
         REQUIRE_FALSE(boxes.empty());
         const bool de = language == Language::german;
-        CHECK(boxes.front().text.starts_with(de ? "Zu Beginn dieser Karte\nD " : "At the start of this map\nD "));
+        CHECK(
+            boxes.front().text.starts_with(de ? "Zu Beginn dieser Karte erhältst du zusätzlich:\n\n- 1 Schiff: Courier"
+                                              : "At the start of this map you also receive:\n\n- 1 ship: Courier"));
         CHECK(boxes.front().details.find("Courier") != std::string::npos);
         CHECK(boxes.front().details.find("Scout") != std::string::npos);
-        CHECK(boxes.front().details.find(de ? "Entwurf 1 Plan" : "Design 1 Plan") != std::string::npos);
-        CHECK(boxes.front().text.find(de ? "30 BC pro Zug" : "30 BC per turn") != std::string::npos);
-        CHECK(boxes.front().text.find(de ? "bleibt in der Tasche" : "left in the bag") != std::string::npos);
-        CHECK(boxes.front().text.find(de ? "Fehlende Reserve" : "Reserves missing") != std::string::npos);
+        CHECK(boxes.front().details.find(de ? "Entwurf 1: Plan ist hier" : "Design 1: Plan is here") !=
+              std::string::npos);
+        CHECK(boxes.front().text.find(de ? "30 BC je Spielzug" : "30 BC each turn") != std::string::npos);
+        CHECK(boxes.front().text.find(de ? "Auf eine spätere Karte warten:\n\n- 1 Schiff: nicht ausgewählt"
+                                         : "Waiting for a later map:\n\n- 1 ship: not chosen") != std::string::npos);
+        CHECK(boxes.front().text.find(de ? "2 aus der Reserve" : "2 of the reserve") != std::string::npos);
         map.run.bag.ships.resize(5001, map.run.bag.ships.front());
         map.run.bag.ships.back().design.name = "Last";
         map.run.bag.ships[1].refitting = map.along.ships.front().refitting = true;
         map.along.ship_results.resize(5001, sim::ShipPass::left);
         const auto large = app::briefing_boxes(s, map);
         REQUIRE_FALSE(large.empty());
-        CHECK(large.front().text.size() < 600);
-        CHECK(large.front().text.find(de ? "Schiffe 5000" : "Ships 5000") != std::string::npos);
-        CHECK(large.front().text.find(de ? "vor dem Umbau" : "before refit") != std::string::npos);
-        CHECK(large.front().details.find("#5001 Last") != std::string::npos);
+        CHECK(large.front().text.size() < 700);
+        CHECK(large.front().text.find(de ? "5000 Schiffe: nicht" : "5000 ships: not") != std::string::npos);
+        CHECK(large.front().text.find(de ? "vor dem unfertigen Umbau" : "before the unfinished refit") !=
+              std::string::npos);
+        CHECK(large.front().details.find("5001. Last") != std::string::npos);
     }
     auto classic = test::saves::running_game("campaign-fleet-classic", save::SidecarMode::classic);
     const auto old = classic.session.save;
     CHECK_FALSE(app::load_into_session(classic.options, classic.session, app::game_save_path(s, s.save_dir, "SAVE3")));
     CHECK(classic.session.save == old);
     enter_map(s, package, run);
-    CHECK(s.campaign->along.ships.front().design.name == "Scout");
+    CHECK(s.campaign->along.ships.front().design.name == "Courier");  // the better crew
 }
 
 TEST_CASE("campaign: a talk on the second map gives a reserved leader and frees another (#2543)",
           "[app][campaign][saves]") {
     auto g = test::saves::running_game("campaign-reserved", save::SidecarMode::modern);
     auto& s = g.session;
-    const auto package = package_of(test::with(
-        middle(R"("reserved_leaders": [0, 31, 32, 66], "bring": { "leaders": { "choose": 1 } },
+    const auto package =
+        package_of(test::with(middle(R"("reserved_leaders": [0, 31, 32, 66], "bring": { "leaders": { "choose": 1 } },
                    "briefing": { "scene": "offer" })"),
-        R"("nodes": [)", R"("scenes": [{ "id": "offer", "talk": [{ "text": "first.title" }],
+                              R"("nodes": [)", R"("scenes": [{ "id": "offer", "talk": [{ "text": "first.title" }],
           "answers": [{ "id": "yes", "text": "good.title", "then": [
             { "do": "give_leader", "who": "rival", "number": 31 },
             { "do": "allow", "kind": "leader", "number": [0, 32] },
@@ -479,8 +523,7 @@ TEST_CASE("campaign: a talk on the second map gives a reserved leader and frees 
     CHECK_FALSE(sim::leader_reserved(state_of(s).players, 42));
 }
 
-TEST_CASE("campaign bag: a first-turn save keeps the choice, a retry starts over (#2524)",
-          "[app][campaign][saves]") {
+TEST_CASE("campaign bag: a first-turn save keeps the choice, a retry starts over (#2524)", "[app][campaign][saves]") {
     auto g = test::saves::running_game("campaign-pick", save::SidecarMode::modern);
     auto& s = g.session;
     const auto package = package_of(three_maps(true));

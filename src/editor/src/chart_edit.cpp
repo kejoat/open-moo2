@@ -802,9 +802,8 @@ ChartResult ChartEdit::toggle_leader(std::string_view station, int leader) const
     } else if (!list->is_array()) {
         return refuse("The reserved leaders must be a list.", "Die gesperrten Anführer müssen in einer Liste stehen.");
     } else {
-        const auto found = std::ranges::find_if(list->items, [leader](const JsonValue& n) {
-            return n.is_integer() && n.integer == leader;
-        });
+        const auto found = std::ranges::find_if(
+            list->items, [leader](const JsonValue& n) { return n.is_integer() && n.integer == leader; });
         if (found == list->items.end()) {
             at.emplace_back(list->items.size());
             out.commands.push_back(insert_value(std::move(at), number_value(leader)));

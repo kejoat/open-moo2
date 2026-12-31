@@ -262,8 +262,11 @@ static FleetShip read_parts(const RecordTable& records, int row, int slot) {
             if (part(at + 1)) {
                 ship.kind = -1;
             } else if (part(at)) {
-                w = {.weapon = part(at), .count = part(at + 2), .arc = part(at + 4),
-                     .mods = static_cast<std::uint16_t>(records.u16(row, base + at + 5)), .ammo = part(at + 7)};
+                w = {.weapon = part(at),
+                     .count = part(at + 2),
+                     .arc = part(at + 4),
+                     .mods = static_cast<std::uint16_t>(records.u16(row, base + at + 5)),
+                     .ammo = part(at + 7)};
             }
             at += 8;
         }
@@ -314,8 +317,7 @@ std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const Desig
                 continue;
             }
             if (!prefix || i >= 4 || !w.weapon || w.weapon > kWeaponOncePerDesign || !w.count ||
-                w.count > kDesignWeaponCountMax ||
-                w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
+                w.count > kDesignWeaponCountMax || w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
                 return false;
             }
             const auto at = kDWeapons + 8 * i;
@@ -345,7 +347,9 @@ std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const Desig
                std::ranges::find(d.specials, 7) != d.specials.end()) {
         for (int difficulty = 0; difficulty <= 4; ++difficulty) {
             for (const bool round : {false, true}) {
-                auto raid = invader_design(kLayout8, d.hull, difficulty, d.name, rules, round);
+                // The builder's code is written behind this (campaign_orders.cpp), so the layout is no matter here.
+                constexpr const EmpireLayout& kAny = kLayout8;  // not an empire
+                auto raid = invader_design(kAny, d.hull, difficulty, d.name, rules, round);
                 if (matches(raid)) {
                     return raid;
                 }
@@ -407,8 +411,8 @@ bool fleet_numbers(const FleetShip& ship) {
             continue;
         }
         once += w.weapon == kWeaponOncePerDesign ? 1 : 0;
-        if (once > 1 || w.weapon > kWeaponOncePerDesign || !w.count || w.count > kDesignWeaponCountMax ||
-            !w.arc || w.arc > kArcAllRound || (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || (w.mods & 6) == 6 ||
+        if (once > 1 || w.weapon > kWeaponOncePerDesign || !w.count || w.count > kDesignWeaponCountMax || !w.arc ||
+            w.arc > kArcAllRound || (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || (w.mods & 6) == 6 ||
             (w.ammo && w.ammo != 1 && std::ranges::find(kDesignRacks, w.ammo) == kDesignRacks.end())) {
             return false;
         }
@@ -425,9 +429,7 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
     if (who < 0 || who >= game.num_players || ship.kind < 0 || !fleet_numbers(ship)) {
         return ShipPass::unsupported;
     }
-    const auto blocked = [&](int app) {
-        return app > 0 && technology_locked(game.players, who, app);
-    };
+    const auto blocked = [&](int app) { return app > 0 && technology_locked(game.players, who, app); };
     const auto& r = rules.design;
     const auto& d = ship.design;
     // Technologies for the hull and the three automatic designs (design_fill.cpp, commands.cpp).
@@ -435,7 +437,8 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
     constexpr int kTanks = 11;
     if ((d.hull == 4 && blocked(kTitan)) || (d.hull == 5 && blocked(kDoomStar)) ||
         (ship.kind == 1 && blocked(kColony)) || (ship.kind == 2 && blocked(kTransport)) ||
-        (ship.kind == 4 && blocked(kOutpost)) || ((ship.kind == 1 || ship.kind == 4) && blocked(r.special[kTanks][0])) ||
+        (ship.kind == 4 && blocked(kOutpost)) ||
+        ((ship.kind == 1 || ship.kind == 4) && blocked(r.special[kTanks][0])) ||
         (ship.drive && blocked(r.drive[static_cast<std::size_t>(ship.drive)][0])) ||
         (ship.armour && blocked(r.armour[static_cast<std::size_t>(ship.armour)][0])) ||
         (d.shield && blocked(r.shield[d.shield][0])) || (d.computer && blocked(r.computer[d.computer][0]))) {
@@ -457,16 +460,16 @@ ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const
             continue;
         }
         auto checked = w;
-        if (row[1] != kKindMissile && (w.ammo == 1 || w.ammo == 5 || w.ammo == 10 ||
-                                       (row[1] == kKindTorpedo && w.ammo == 2))) {
+        if (row[1] != kKindMissile &&
+            (w.ammo == 1 || w.ammo == 5 || w.ammo == 10 || (row[1] == kKindTorpedo && w.ammo == 2))) {
             checked.ammo = 0;  // AI and strategic designs leave a rack byte here
         }
         if (!arc_and_ammo_ok(checked, row[1])) {
             return ShipPass::unsupported;
         }
         for (int bit = 0; bit < kDesignWeaponMods; ++bit) {
-            const bool offered = bit == kMissileMod ? row[1] == kKindMissile
-                                                    : (r.weapon_flags[w.weapon][2] >> bit & 1) != 0;
+            const bool offered =
+                bit == kMissileMod ? row[1] == kKindMissile : (r.weapon_flags[w.weapon][2] >> bit & 1) != 0;
             // The AI's torpedoes take the weapon row's mask directly.
             if ((w.mods >> bit & 1) && (!offered || (row[1] != kKindTorpedo && !sd.mod_bit_allowed(w.weapon, bit)))) {
                 return ShipPass::unsupported;

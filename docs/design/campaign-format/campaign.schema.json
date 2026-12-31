@@ -814,7 +814,7 @@
           "additionalProperties": false,
           "properties": {
             "choose": {
-              "description": "The player may choose up to this many leaders (0 to 67), with the most experienced marked first. Omit to take everyone who fits automatically.",
+              "description": "The player may choose up to this many leaders (0 to 67), with the most experienced marked first. Omit to take everyone who fits.",
               "oneOf": [
                 { "$ref": "#/$defs/leaderLimit" },
                 {

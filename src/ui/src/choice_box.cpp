@@ -38,22 +38,6 @@ std::vector<std::string> wrapped(const render::FontSet& fonts, std::string_view 
     return out;
 }
 
-// The colours of the box's letters, brighter or darker, as near as the screen has them.
-using Ramp = std::array<std::uint8_t, formats::kFontColourSlots>;
-Ramp shaded(const Surface& surface, const Ramp& ramp, int percent) {
-    const ColourFinder finder(surface.palette());
-    Ramp out{};
-    for (std::size_t i = 0; i < ramp.size(); ++i) {
-        formats::Vga6 c = surface.palette()[ramp[i]];
-        for (std::uint8_t* part : {&c.r, &c.g, &c.b}) {
-            constexpr int kBrightest = 63;
-            *part = static_cast<std::uint8_t>(std::min(*part * percent / 100, kBrightest));
-        }
-        out[i] = finder.closest(c);
-    }
-    return out;
-}
-
 // The button is painted into the lower edge of the box as well: the ornament at its left goes on over it.
 void cover_close(Surface& surface, const NoticeLayout& box, render::Size button) {
     constexpr std::int32_t kRim = 4;            // the button's own frame
@@ -124,6 +108,20 @@ std::vector<ChoicePage> parted_pages(const render::FontSet& fonts, std::string_v
 }
 
 }  // namespace
+
+LetterRamp shaded(const Surface& surface, const LetterRamp& ramp, int percent) {
+    const ColourFinder finder(surface.palette());
+    LetterRamp out{};
+    for (std::size_t i = 0; i < ramp.size(); ++i) {
+        formats::Vga6 c = surface.palette()[ramp[i]];
+        for (std::uint8_t* part : {&c.r, &c.g, &c.b}) {
+            constexpr int kBrightest = 63;
+            *part = static_cast<std::uint8_t>(std::min(*part * percent / 100, kBrightest));
+        }
+        out[i] = finder.closest(c);
+    }
+    return out;
+}
 
 std::vector<ChoicePage> choice_pages(const render::FontSet& fonts, std::string_view text,
                                      const std::vector<ChoiceOption>& options, std::size_t lines) {
@@ -317,18 +315,18 @@ void ChoiceBoxScreen::draw(Surface& surface) {
     if (!hooks_.leave && art_->close[0]) {
         cover_close(surface, box, art_->close[0]->size);
     }
-    const Ramp plain = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
+    const LetterRamp plain = notice_text_ramp(*art_, surface, kNoticeTextBaseMap);
     draw_box_title(surface, *fonts_, plain, box.at, words_.title);
-    constexpr int kBright = 150, kDim = 68, kReason = 84;
-    const Ramp bright = shaded(surface, plain, kBright), dim = shaded(surface, plain, kDim),
-               reason = shaded(surface, plain, kReason);
+    constexpr int kReason = 84;
+    const LetterRamp bright = shaded(surface, plain, kBrightLetters), dim = shaded(surface, plain, kDimLetters),
+                     reason = shaded(surface, plain, kReason);
     const auto pointed = [&](const std::optional<render::Rect>& field) {
         return field && pointer_ && field->contains(*pointer_);
     };
     render::TextStyle style;
     style.font = kNoticeFont;
     style.outline_style = 0;
-    const auto print = [&](render::Point at, const Ramp& ramp, std::string_view text) {
+    const auto print = [&](render::Point at, const LetterRamp& ramp, std::string_view text) {
         style.colours = ramp;
         render::draw_text(surface.pixels(), *fonts_, style, at, text, nullptr);
     };
@@ -340,7 +338,7 @@ void ChoiceBoxScreen::draw(Surface& surface) {
         } else {
             const auto option = static_cast<std::size_t>(line.option);
             const bool open = options_[option].open;
-            const Ramp& ramp = line.reason ? reason : !open ? dim : pointed(option_rect(option)) ? bright : plain;
+            const LetterRamp& ramp = line.reason ? reason : !open ? dim : pointed(option_rect(option)) ? bright : plain;
             if (line.first) {
                 print({x, y}, ramp, open ? std::format("{}.", option + 1) : std::string{"-"});
             }

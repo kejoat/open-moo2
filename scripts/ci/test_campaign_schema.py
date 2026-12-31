@@ -19,7 +19,7 @@ SCHEMA = json.loads((FORMAT / "campaign.schema.json").read_text(encoding="utf-8"
 
 KNOWN = {"$schema", "$ref", "$defs", "title", "description", "default", "type", "const", "enum", "pattern", "minLength",
          "maxLength", "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items", "required", "properties",
-         "additionalProperties", "oneOf", "anyOf", "not", "if", "then"}
+         "additionalProperties", "propertyNames", "allOf", "oneOf", "anyOf", "not", "if", "then", "else"}
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool}
 
 
@@ -60,6 +60,7 @@ def faults(value, schema, at="$"):
         names = schema.get("properties", {})
         out += [f"{at}: needs {n}" for n in schema.get("required", []) if n not in value]
         for name, item in value.items():
+            out += faults(name, schema.get("propertyNames", {}), at)
             if name in names:
                 out += faults(item, names[name], f"{at}.{name}")
             elif schema.get("additionalProperties", True) is False:
@@ -70,8 +71,10 @@ def faults(value, schema, at="$"):
             good = sum(not way for way in ways)
             if good == 0 or (word == "oneOf" and good > 1):
                 out.append(f"{at}: fits {good} of {len(ways)} forms; the nearest: {min(ways, key=len)[:3]}")
-    if "if" in schema and not faults(value, schema["if"], at):
-        out += faults(value, schema["then"], at)
+    for part in schema.get("allOf", []):
+        out += faults(value, part, at)
+    if "if" in schema:
+        out += faults(value, schema.get("else" if faults(value, schema["if"], at) else "then", {}), at)
     if "not" in schema and not faults(value, schema["not"], at):
         out.append(f"{at}: has what it must not have")
     return out
@@ -103,6 +106,30 @@ class CampaignSchema(unittest.TestCase):
                 part = {k: v for k, v in whole.items() if k != name}
                 self.assertEqual(faults(part, SCHEMA["$defs"]["effect"]), [f"$: needs {name}"])
         self.assertEqual(faults({"do": "create_colony", "who": "player", "place": "gate"}, SCHEMA["$defs"]["effect"]), [])
+
+    def test_a_leader_of_the_story_is_written_as_the_game_reads_it(self):
+        effect = SCHEMA["$defs"]["effect"]
+        gift = {"do": "give_leader", "who": "player", "number": 0}
+        self.assertEqual(faults(gift, effect), [])
+        self.assertNotEqual(faults({**gift, "number": 67}, effect), [])
+        self.assertNotEqual(faults({**gift, "amount": 1}, effect), [])
+        self.assertNotEqual(faults({"do": "give_leader", "number": 5}, effect), [])
+        for word in ("allow", "forbid"):
+            self.assertEqual(faults({"do": word, "kind": "leader", "number": [0, 12]}, effect), [])
+            self.assertEqual(faults({"do": word, "kind": "leader", "number": 12}, effect), [])
+            self.assertNotEqual(faults({"do": word, "kind": "leader", "number": 67}, effect), [])
+            self.assertNotEqual(faults({"do": word, "kind": "leader", "who": "player", "number": 1}, effect), [])
+            self.assertNotEqual(faults({"do": word, "kind": "technology", "number": [0]}, effect), [])
+
+    def test_ships_that_come_along_need_a_reserve_for_a_minimum(self):
+        bring = SCHEMA["$defs"]["bring"]
+        for right in ({}, {"choose": 3, "max_hull": 2, "group": "veterans"}, {"at_least": 0},
+                      {"at_least": 2, "reserve": "escort"}, {"at_least": {"easy": 0, "normal": 0, "hard": 0}}):
+            with self.subTest(str(right)):
+                self.assertEqual(faults({"ships": right, "designs": True}, bring), [])
+        for wrong in ({"at_least": 2}, {"choose": 2001}, {"max_hull": 6}, {"at_least": {"easy": 1, "normal": 0, "hard": 0}}):
+            with self.subTest(str(wrong)):
+                self.assertNotEqual(faults({"ships": wrong}, bring), [])
 
     def test_a_map_has_two_empires_unless_others_are_added(self):
         campaign = json.loads((FORMAT / "one-map" / "campaign.json").read_text(encoding="utf-8"))

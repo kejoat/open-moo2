@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/campaign/research.hpp"
 #include "openmoo2/render/text.hpp"
@@ -23,15 +24,53 @@ namespace openmoo2::app {
 namespace {
 
 constexpr int kStatus = 0x39, kEmployer = 0x3A;
-constexpr int kLines = static_cast<int>(ui::kTitledBoxLines), kHeader = 5, kFooter = 2;
+constexpr int kLines = static_cast<int>(ui::kTitledBoxLines), kFooter = 2;
 constexpr int kLeft = 20, kTop = 42, kIndent = 20;  // as in ChoiceBoxScreen
+constexpr int kMark = 9;                            // the frame of a check mark, in pixels
+
+// The brightest colour of the letters, for the check marks.
+std::uint8_t brightest(const ui::Surface& surface, const ui::LetterRamp& ramp) {
+    return *std::ranges::max_element(ramp, {}, [&](std::uint8_t index) {
+        const auto& c = surface.palette()[index];
+        return int{c.r} + c.g + c.b;
+    });
+}
+
+// A check mark: a frame, filled when it is marked. What cannot come has a line instead.
+void draw_mark(ui::Surface& surface, render::Point at, std::uint8_t colour, bool marked, bool available) {
+    constexpr int kInner = 2;
+    for (int y = 0; y < kMark; ++y) {
+        for (int x = 0; x < kMark; ++x) {
+            const bool frame = x == 0 || y == 0 || x == kMark - 1 || y == kMark - 1;
+            const bool inside = x >= kInner && y >= kInner && x < kMark - kInner && y < kMark - kInner;
+            if (available ? frame || (marked && inside) : y == kMark / 2 && x >= kInner && x < kMark - kInner) {
+                surface.pixels().put({at.x + x, at.y + y}, colour);
+            }
+        }
+    }
+}
+
+// The list on pages of at most `lines`; "Back" and "Next" stand in the box's own last line, so choice_pages() need not
+// keep two for them.
+std::vector<ui::ChoicePage> list_pages(const render::FontSet& fonts, const std::vector<ui::ChoiceOption>& options,
+                                       std::size_t lines) {
+    constexpr std::size_t kKept = 2;
+    auto pages = ui::choice_pages(fonts, {}, options, lines);
+    if (pages.size() > 1) {
+        if (auto fuller = ui::choice_pages(fonts, {}, options, lines + kKept); fuller.size() > 1) {
+            return fuller;
+        }
+    }
+    return pages;
+}
 
 }  // namespace
 
 LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBoxArt> art,
                      std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
                      campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
-                     std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave)
+                     std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
+                     const std::vector<std::string>& hulls)
     : session_(session),
       art_(std::move(art)),
       fonts_(std::move(fonts)),
@@ -46,19 +85,19 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
     style.font = ui::kNoticeFont;
     style.outline_style = 0;
     pitch_ = render::layout_paragraph(*fonts_, style, "A", ui::kNoticeTextWidth).pitch;
-    box_ = ui::titled_box_layout(kLines * pitch_ - 1, place);
+    place_ = place;
     // Give the preview the same experience, employer and skills as an arrival.
     for (const auto& entry : choice_.rows) {
         const auto& l = entry.leader;
         std::string ship;
         if (entry.ship >= 0) {
             const auto& s = choice_.ships.at(static_cast<std::size_t>(entry.ship));
-            const auto kind = s.kind == 1 ? say("Colony ship", "Kolonieschiff")
-                            : s.kind == 2 ? say("Transport", "Transporter")
-                            : s.kind == 4 ? say("Outpost ship", "Außenpostenschiff")
-                                          : std::format("{} {}", say("Hull", "Größe"), s.design.hull);
-            ship = std::format("{}{} {} - {} - {} {} XP", render::utf8_to_font_text("#"), entry.ship + 1,
-                               s.design.name, kind, say("Crew", "Besatzung"), s.experience);
+            // The three support ships are named after what they are; a warship says its class.
+            const auto hull = static_cast<std::size_t>(s.design.hull);
+            const auto kind = s.kind != 0           ? std::string{}
+                              : hull < hulls.size() ? "  -  " + hulls[hull]
+                                                    : std::format("  -  {} {}", say("Hull", "Größe"), hull);
+            ship = std::format("{}. {}{}  -  {} XP", entry.ship + 1, s.design.name, kind, s.experience);
             if (l.number < 0) {
                 cards_.push_back({std::move(ship), {}});
                 continue;
@@ -82,10 +121,11 @@ LeaderBox::LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBox
             const auto name = static_cast<std::size_t>(rules_->leaders.skills[skill.skill][4]);
             skills += texts.e_string(name) + " " + ui::leader_skill_value(rules_->leaders, skill.skill, skill.value);
         }
-        const auto kind = entry.kind == 0 ? say("Ship officer", "Schiffsoffizier")
-                                          : say("Colony leader", "Kolonieführer");
-        cards_.push_back({ship + std::format("{}  -  {}  -  {} {}", row.name, kind, say("Level", "Stufe"), row.level + 1),
-                          std::move(skills)});
+        const auto kind =
+            entry.kind == 0 ? say("Ship officer", "Schiffsoffizier") : say("Colony leader", "Kolonieführer");
+        cards_.push_back(
+            {ship + std::format("{}  -  {}  -  {} {}", row.name, kind, say("Level", "Stufe"), row.level + 1),
+             std::move(skills)});
     }
     refresh();
 }
@@ -113,29 +153,60 @@ ui::Transition LeaderBox::handle(const ui::InputEvent& e) {
         }
     } else if (e.type == Type::mouse_wheel && e.wheel != 0) {
         turn(e.wheel < 0);
-    } else if (e.type == Type::mouse_down && e.button == ui::MouseButton::left) {
-        const auto close = art_ ? art_->close[0] : nullptr;
-        if (close && render::Rect{box_.close_at.x, box_.close_at.y, close->size.w, close->size.h}.contains(e.pos)) {
-            return leave_();
-        }
-        if (button(1).contains(e.pos)) {
-            return accept_(choice_.marked());
-        }
-        if (button(0).contains(e.pos) || button(2).contains(e.pos)) {
-            turn(button(2).contains(e.pos));
-        } else {
-            int y = top() + kHeader * pitch_;
-            for (const auto& line : pages_[page_]) {
-                if (line.option >= 0 && render::Rect{left(), y, ui::kNoticeTextWidth, pitch_}.contains(e.pos)) {
-                    focus_ = static_cast<std::size_t>(line.option);
-                    toggle();
-                    break;
-                }
-                y += pitch_;
+    } else if (e.type != Type::mouse_wheel) {
+        pointer_ = e.pos;
+        // One line is lit, for the pointer and for the keys.
+        for (std::size_t i = 0; i < cards_.size(); ++i) {
+            if (const auto field = row_field(i); i != focus_ && field && field->contains(e.pos)) {
+                focus_ = i;
+                blocked_ = false;
+                break;
             }
+        }
+        if (e.type == Type::mouse_down && e.button == ui::MouseButton::left) {
+            return click(e.pos);
         }
     }
     return ui::Transition::stay();
+}
+
+ui::Transition LeaderBox::click(render::Point at) {
+    const auto hit = [&](const std::optional<render::Rect>& field) { return field && field->contains(at); };
+    if (hit(close_field())) {
+        return leave_();
+    }
+    if (hit(button(1))) {
+        return accept_(choice_.marked());
+    }
+    if (hit(button(0)) || hit(button(2))) {
+        turn(hit(button(2)));
+        return ui::Transition::stay();
+    }
+    for (std::size_t i = 0; i < cards_.size(); ++i) {
+        if (hit(row_field(i))) {
+            focus_ = i;
+            toggle();
+            break;
+        }
+    }
+    return ui::Transition::stay();
+}
+
+std::vector<ui::HeldButton> LeaderBox::held_buttons() const {
+    std::vector<ui::HeldButton> out;
+    const auto add = [&out](const std::optional<render::Rect>& field) {
+        if (field) {
+            out.push_back({.field = *field});
+        }
+    };
+    for (std::size_t i = 0; i < cards_.size(); ++i) {
+        add(row_field(i));
+    }
+    for (const int i : {0, 1, 2}) {
+        add(button(i));
+    }
+    add(close_field());
+    return out;
 }
 
 void LeaderBox::draw(ui::Surface& surface) {
@@ -146,78 +217,105 @@ void LeaderBox::draw(ui::Surface& surface) {
     render::TextStyle style;
     style.font = ui::kNoticeFont;
     style.outline_style = 0;
-    style.colours = ui::notice_text_ramp(*art_, surface, ui::kNoticeTextBaseMap);
+    const ui::LetterRamp plain = ui::notice_text_ramp(*art_, surface, ui::kNoticeTextBaseMap);
+    const ui::LetterRamp bright = ui::shaded(surface, plain, ui::kBrightLetters),
+                         dim = ui::shaded(surface, plain, ui::kDimLetters);
+    const auto pointed = [&](const std::optional<render::Rect>& field) {
+        return field && pointer_ && field->contains(*pointer_);
+    };
+    style.colours = plain;
     const bool fleet = !choice_.ships.empty();
     ui::draw_box_title(surface, *fonts_, style.colours, box_.at,
                        fleet ? say("What comes along?", "Was kommt mit?") : say("Who comes along?", "Wer kommt mit?"));
     const auto print = [&](int x, int y, std::string_view text) {
         render::draw_text(surface.pixels(), *fonts_, style, {x, y}, text, nullptr);
     };
+    // How many are marked and how many may come.
     const auto used = choice_.counts();
+    const int most = std::min(choice_.limit, choice_.places[0] + choice_.places[1]);
+    int head = top();
     if (fleet) {
-        print(left(), top(), std::format("{} {}/{}", say("Ships", "Schiffe"), choice_.ship_count(), choice_.ship_limit));
-        print(left(), top() + pitch_, std::format("{} {}/{}", say("Leaders", "Anführer"), used[0] + used[1],
-                                                 std::min(choice_.limit, choice_.places[0] + choice_.places[1])));
-        print(left(), top() + 2 * pitch_, std::format("{} {}/{}   {} {}/{}", say("Officers", "Offiziere"),
-              used[0], choice_.places[0], say("Colony", "Kolonie"), used[1], choice_.places[1]));
-    } else {
-        print(left(), top(), std::format("{}  {}/{}", say("Marked", "Markiert"), used[0] + used[1], choice_.limit));
-        print(left(), top() + pitch_, std::format("{}  {}/{}", say("Ship officers", "Schiffsoffiziere"),
-                                                  used[0], choice_.places[0]));
-        print(left(), top() + 2 * pitch_, std::format("{}  {}/{}", say("Colony leaders", "Kolonieführer"),
-                                                      used[1], choice_.places[1]));
+        print(left(), head, std::format("{} {}/{}", say("Ships", "Schiffe"), choice_.ship_count(), choice_.ship_limit));
+        head += pitch_;
     }
+    print(left(), head,
+          std::format("{} {}/{} ({} {}/{}, {} {}/{})", say("Leaders", "Anführer"), used[0] + used[1], most,
+                      say("officers", "Offiziere"), used[0], choice_.places[0], say("colony", "Kolonie"), used[1],
+                      choice_.places[1]));
+    head += pitch_;
     if (pages_.size() > 1) {
         const auto page = std::format("{} {}/{}", say("Page", "Seite"), page_ + 1, pages_.size());
         print(left() + ui::kNoticeTextWidth - render::text_width(*fonts_, style, page), top(), page);
     }
-    print(left(), top() + 3 * pitch_, say("The others wait in the bag.", "Die übrigen warten in der Tasche."));
-    std::string hint = say("Click or Space to mark.", "Klick oder Leertaste zum Wählen.");
+    std::string hint = say("The others wait for a later map.", "Die übrigen warten auf eine spätere Karte.");
     if (blocked_) {
         const auto& row = choice_.rows[focus_];
         hint = row.available && (row.leader.number < 0 || choice_.places[row.kind] > 0)
-                   ? say("No place. Unmark one first.", "Kein Platz. Erst abwählen.")
-                   : say("Unavailable on this map.", "Auf dieser Karte nicht verfügbar.");
+                   ? say("No place left: unmark another one first.", "Kein Platz mehr: nimm zuerst etwas heraus.")
+                   : say("Cannot come to this map.", "Kann in diese Karte nicht mitkommen.");
+        style.colours = bright;
     }
-    print(left(), top() + 4 * pitch_, hint);
-    int y = top() + kHeader * pitch_;
+    print(left(), head, hint);
+    int y = top() + header() * pitch_;
     for (const auto& line : pages_[page_]) {
         if (line.option >= 0) {
             const auto i = static_cast<std::size_t>(line.option);
+            const auto& entry = choice_.rows[i];
+            style.colours = !entry.available ? dim : i == focus_ ? bright : plain;
             if (line.first) {
-                const auto& entry = choice_.rows[i];
-                print(left(), y, entry.marked ? "X" : entry.available ? "o" : "-");
-            }
-            if (i == focus_) {
-                print(left() - 10, y, render::utf8_to_font_text(">"));
+                draw_mark(surface, {left(), y + (pitch_ - kMark) / 2 - 1}, brightest(surface, style.colours),
+                          entry.marked, entry.available);
             }
             print(left() + kIndent, y, line.text);
         }
         y += pitch_;
     }
     const auto label = [&](int index, const std::string& text) {
-        const auto rect = button(index);
-        print(rect.x + (rect.w - render::text_width(*fonts_, style, text)) / 2, rect.y, text);
+        if (const auto field = button(index)) {
+            style.colours = pointed(field) ? bright : plain;
+            print(field->x + (field->w - render::text_width(*fonts_, style, text)) / 2, field->y, text);
+        }
     };
-    if (page_ > 0) {
-        label(0, say("< Back", "< Zurück"));
-    }
-    label(1, "Start (Enter)");
-    if (page_ + 1 < pages_.size()) {
-        label(2, say("Next >", "Weiter >"));
-    }
+    label(0, say("Back", "Zurück"));
+    label(1, "Start");
+    label(2, say("Next", "Weiter"));
 }
 
 std::string LeaderBox::say(std::string_view en, std::string_view de) const {
     return render::utf8_to_font_text(campaign_words(session_, en, de));
 }
 
-int LeaderBox::left() const { return box_.at.x + kLeft; }
-int LeaderBox::top() const { return box_.at.y + kTop; }
+int LeaderBox::left() const {
+    return box_.at.x + kLeft;
+}
+int LeaderBox::top() const {
+    return box_.at.y + kTop;
+}
 
-render::Rect LeaderBox::button(int i) const {
+std::optional<render::Rect> LeaderBox::button(int i) const {
+    if ((i == 0 && page_ == 0) || (i == 2 && page_ + 1 >= pages_.size())) {
+        return std::nullopt;
+    }
     constexpr int width = ui::kNoticeTextWidth / 3;
-    return {left() + i * width, top() + (kLines - 1) * pitch_, width, pitch_};
+    return render::Rect{left() + i * width, top() + (lines_ - 1) * pitch_, width, pitch_};
+}
+
+std::optional<render::Rect> LeaderBox::close_field() const {
+    const auto close = art_ ? art_->close[0] : nullptr;
+    return close ? std::optional{render::Rect{box_.close_at.x, box_.close_at.y, close->size.w, close->size.h}}
+                 : std::nullopt;
+}
+
+std::optional<render::Rect> LeaderBox::row_field(std::size_t row) const {
+    const auto& page = pages_[page_];
+    const auto is = [row](const ui::ChoiceLine& line) { return line.option == static_cast<int>(row); };
+    const auto first = std::ranges::find_if(page, is);
+    if (first == page.end()) {
+        return std::nullopt;
+    }
+    const auto count = static_cast<int>(std::ranges::count_if(page, is));
+    return render::Rect{left(), top() + (header() + static_cast<int>(first - page.begin())) * pitch_,
+                        ui::kNoticeTextWidth, count * pitch_};
 }
 
 void LeaderBox::refresh() {
@@ -241,7 +339,12 @@ void LeaderBox::refresh() {
         }
         options.push_back({.text = std::move(text)});
     }
-    pages_ = ui::choice_pages(*fonts_, {}, options, kLines - kHeader - kFooter);
+    pages_ = list_pages(*fonts_, options, static_cast<std::size_t>(kLines - header() - kFooter));
+    // The box never shrinks under the pointer when a line gets shorter.
+    for (const auto& page : pages_) {
+        lines_ = std::max(lines_, header() + static_cast<int>(page.size()) + kFooter);
+    }
+    box_ = ui::titled_box_layout(lines_ * pitch_ - 1, place_);
     reveal();
 }
 
@@ -274,11 +377,13 @@ void LeaderBox::toggle() {
 Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
     const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
-    std::function<ui::Transition(std::vector<int>)> accept,
-    std::function<ui::Transition()> leave) {
+    std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave) {
     auto state = save::to_turn_state(game, "new game");
     if (!state) {
         return Unexpected<std::string>{state.error().message};
+    }
+    if (const std::string error = fill_ship_texts(session, *state); !error.empty()) {
+        return Unexpected<std::string>{error};
     }
     sim::reserve_map_leaders(*state, map.reserved_leaders);
     if (map.bring.ships) {
@@ -305,7 +410,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     texts.money_unit = ui::money_unit(session.assets->language());
     return std::unique_ptr<ui::Screen>{
         std::make_unique<LeaderBox>(session, *art, *fonts, texts, std::move(*choice), std::move(*economy),
-                                    mission.human, place, std::move(accept), std::move(leave))};
+                                    mission.human, place, std::move(accept), std::move(leave), state->hull_names)};
 }
 
 }  // namespace openmoo2::app
