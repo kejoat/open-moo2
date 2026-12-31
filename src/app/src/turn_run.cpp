@@ -326,9 +326,15 @@ private:
         using Kind = BattleQuestion::Kind;
         sim::TurnHooks hooks;
         hooks.tactical_play = [this](sim::TurnState& ts, sim::TacticalSetup& setup) { return play(ts, setup); };
-        hooks.tactical_report = [this](sim::EconomyState& st, const sim::CombatState& combat, int star, int result) {
-            if (report_played_) {
-                log_tactical_battle(session_, st, combat, star, result, report_again_);
+        hooks.tactical_report = [this](sim::EconomyState& st, const sim::CombatState& combat, int star, int result,
+                                       int unseen) {
+            if (report_due()) {
+                log_tactical_battle(session_, st, combat, star, result, unseen, report_again_);
+            }
+        };
+        hooks.fallback_report = [this](sim::EconomyState& st, const sim::CombatSummary& summary) {
+            if (report_due()) {
+                log_fallback_battle(session_, st, summary, report_again_);
             }
         };
         hooks.battle_target = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
@@ -629,10 +635,10 @@ private:
             const std::optional<int> result = battle_again(ts, setup, *step);
             if (!run_) {
                 battle_over(battle_check(setup.state), battle_check(setup.state, true));
-                // Only a save made while this battle's end was shown still needs its line. Without a checksum (saved at
-                // the council, or by an old program) the log says whether it is there.
-                report_played_ = !again_;
-                report_again_ = report_played_ && record_->saved_check.empty();
+                // Only a save made while this battle's end was shown still needs its line. One made at the council says
+                // that it is there (`told`). An old one says nothing: then the log is asked.
+                report_played_ = !again_ && !record_->told;
+                report_again_ = !again_ && record_->saved_check.empty();
                 return result;
             }
             go_on(battle_check(run_->state), battle_check(run_->state, true));
@@ -663,6 +669,7 @@ private:
         meeting_ = &meeting;
         council_rules_ = &rules;
         OPENMOO2_LOG_DEBUG("app", "turn thread: waits at the council");
+        record_->told = true;  // for a save made here: every battle before it has its line
         pause(lock, State::council);
         meeting_ = nullptr;
         council_rules_ = nullptr;
@@ -727,7 +734,10 @@ private:
     bool answered_ = false;
     bool cancel_ = false;
     std::optional<int> result_;
-    bool report_played_ = false;          // the battle that ends now leaves its line in the message log (#2633)
+    // Whether the battle that ends now leaves its line in the message log (#2633), as play() has found; one that never
+    // came to it (its set-up cannot be fought on the screen) leaves it unless the turn is played again.
+    [[nodiscard]] bool report_due() { return std::exchange(report_played_, std::nullopt).value_or(!again_); }
+    std::optional<bool> report_played_{};
     bool report_again_ = false;           // ... unless it stands there already
     std::shared_ptr<TurnRecord> record_;  // Session::turn while the turn runs
     bool again_ = false;                  // the steps of a loaded turn are played again; the next one is `next_`

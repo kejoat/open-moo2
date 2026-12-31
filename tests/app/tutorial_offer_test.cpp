@@ -128,7 +128,15 @@ TEST_CASE("tutorial offer: NO clicks and NEW GAME beside the box is silent (#267
         const auto root = test::unique_root("openmoo2-offer-" + command);
         fs::create_directories(root);
         // The Remake menu at 640 x 480, with the question in the lower left corner.
-        std::ofstream(root / "script.txt") << "at 30 " << command << " 480 194\nat 70 " << command << " 288 394\n";
+        // Beside the box; NO before anybody can have read the question; twice quickly on its text over NO, of which the
+        // second half is dropped; and NO.
+        std::ofstream script(root / "script.txt");
+        for (const char* const click : {"at 30 @ 480 194", "at 40 @ 288 394", "at 190 @ 288 360", "at 198 @ 288 360",
+                                        "at 260 @ 288 394"}) {
+            std::string line = click;
+            script << line.replace(line.find('@'), 1, command) << '\n';
+        }
+        script.close();
         app::Options o;
         o.headless = o.mute = o.skip_intro = o.tutorial_offer = true;
         o.window_size = {640, 480};
@@ -150,14 +158,14 @@ TEST_CASE("tutorial offer: NO clicks and NEW GAME beside the box is silent (#267
                 ++presses;
             }
             if (presses > 0 && line.find("effect: ") != std::string::npos) {
-                CHECK(presses == 2);
+                CHECK((presses == 3 || presses == 5));
                 CHECK(line.find("effect: click (entry 41)") != std::string::npos);
                 ++clicks;
             }
             refused = refused || line.find("tutorial: offer refused") != std::string::npos;
         }
-        CHECK(presses == 2);
-        CHECK(clicks == 1);
+        CHECK(presses == 5);
+        CHECK(clicks == 2);
         CHECK(refused);
     }
 }

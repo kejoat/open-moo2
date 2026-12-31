@@ -192,10 +192,18 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
                 INFO("way " << static_cast<int>(way) << " hold " << hold << " game " << n);
                 Fight f{50U + n * 104729U, way != Way::computed, hold};
                 sim::TurnState& s = *f.game;
-                int told = 0;  // the hook for the message log: only after a battle on a screen, once (#2633)
-                f.hooks.tactical_report = [&told, &f](sim::EconomyState&, const sim::CombatState&, int star, int) {
+                // The hooks for the message log (#2633): one line after a battle on a screen, one after a battle that
+                // the program had to take over, and none where another window tells it.
+                int told = 0, taken_over = 0;
+                f.hooks.tactical_report = [&told, &f](sim::EconomyState&, const sim::CombatState&, int star, int,
+                                                      int unseen) {
                     ++told;
                     CHECK(star == f.star);
+                    CHECK(unseen == 0);
+                };
+                f.hooks.fallback_report = [&taken_over, &f](sim::EconomyState&, const sim::CombatSummary& summary) {
+                    ++taken_over;
+                    CHECK(summary.star == f.star);
                 };
                 if (way == Way::by_hand) {  // a screen that plays the rounds itself
                     f.hooks.tactical_play = [](sim::TurnState& ts, sim::TacticalSetup& setup) -> std::optional<int> {
@@ -214,6 +222,7 @@ TEST_CASE("map counts: a battle counts the same by hand, by the computer and bro
                 const sim::MapCounts t = f.turn();
                 const auto left = static_cast<std::int64_t>(group_of(s, 0).size());
                 CHECK(told == (way == Way::by_hand ? 1 : 0));
+                CHECK(taken_over == (way == Way::broken_off ? 1 : 0));
                 CHECK(fought(t, 0) == 1);
                 CHECK(fought(t, 0, f.star) == 1);
                 CHECK(fought(t, 1) == 1);

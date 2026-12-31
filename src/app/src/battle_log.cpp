@@ -113,6 +113,9 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
             const auto k = static_cast<std::size_t>(p);
             return k < game.players.size() ? data_name(session, game.players[k].race) : std::string{};
         }
+        if (layout.is(sim::SpecialOwner::guardian, p)) {
+            return tr("the guardian", after_von ? "dem Wächter" : "den Wächter");  // it only ever defends
+        }
         return layout.is(sim::SpecialOwner::invaders, p) ? tr("invaders", "Invasoren")
                                                          : tr("monsters", after_von ? "Monstern" : "Monster");
     };
@@ -145,7 +148,9 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
                                : q.summary.result < 0 ? tr("the defender won", "der Verteidiger siegte")
                                                       : tr("nobody won", "keiner siegte");
     const std::string defender = side(q.summary.defender);
-    const int lost_a = sum(q.summary.attacker_killed);
+    // The defender has not seen what the mines took before the battle: only the owner of those ships reads of them.
+    const int unseen = reader == q.summary.defender ? q.unseen_attackers : 0;
+    const int lost_a = std::max(sum(q.summary.attacker_killed) - unseen, 0);
     const int lost_d = sum(q.summary.defender_killed);
     return german ? std::format("Kampf bei {}: {} gegen {}; {}. Verlorene Schiffe: {} und {}.", place, attacker,
                                 defender, result, lost_a, lost_d)

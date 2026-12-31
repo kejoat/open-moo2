@@ -493,8 +493,12 @@ struct TurnHooks {
     // and returns the winner check (> 0 the attacker won, < 0 the defender, 666 nobody left). Empty = the battle did
     // not end or reached a path that is not ported: the tables are left unchanged and the auto-resolve is fought.
     std::function<std::optional<int>(TurnState&, TacticalSetup& setup)> tactical_play{};
-    // After a battle played on screen, with final losses and the campaign result (0 for a draw).
-    std::function<void(EconomyState&, const CombatState&, int star, int result)> tactical_report{};
+    // After a battle played on screen, with final losses and the campaign result (0 for a draw). `unseen`: so many of
+    // the attacker's ships were gone before the first picture (the defender's mines): only their owner knows of them.
+    std::function<void(EconomyState&, const CombatState&, int star, int result, int unseen)> tactical_report{};
+    // A battle with a human side that could not be fought on the screen, or not to its end: the auto-resolve has fought
+    // it, and no window tells its result.
+    std::function<void(EconomyState&, const CombatSummary&)> fallback_report{};
     // Called before and after every step that runs (the parity test compares draws and resyncs the generator there).
     std::function<void(TurnState&, int step)> before_step{};
     std::function<void(TurnState&, const StepRun&)> after_step{};

@@ -62,8 +62,9 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
 | his colony is bombed, or he bombs one | the colony and the attacker | his colony, else the star |
 | an invasion | the attacker, taken / lost / held / failed as seen by the reader | the colony when it is his now, else the star |
 
-- A battle fought by hand leaves its line when the turn settles the losses. A captured ship is a loss of the side that brought it; bases and ships that escaped do not count.
-  A save showing the battle's end still needs the line. A later save already holds it, so replay skips it; without a checksum (saved at the council, or by an old program) the log is asked.
+- A battle fought by hand leaves its line when the turn settles the losses. A captured ship is a loss of the side that brought it; bases and ships that escaped do not count. What the defender's mines took before the first picture only the owner of those ships reads.
+  A battle that the program has to fight to its end leaves the line as well.
+  A save showing the battle's end still needs the line. A later save already holds it, so replay skips it; one made at the council says so (`told`), and for an old one without a checksum the log is asked. A save made in a turn that it does not hold loses the lines of that turn when it is loaded.
 - A bombing by the player himself has no window of its own to hang the line on: it is written when the popup in which he
   drops the bombs is closed, and only when a bomb has hit (#2189). One colony bombed again in the same turn end is one line; two
   colonies whose stars have the same name are two, told apart by their star (#2190). A colony the bombs destroyed is not a place to
