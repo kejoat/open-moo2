@@ -357,6 +357,8 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   the offer queued. An AI that has a plan or fights a human only counts down: with timer 0 the plan is dropped.
   So a plan made in step 44 (`war_counter_message`, which starts no wait) is gone in the next step 9 unless an earlier wait still runs: *verified (oracle)* 2026-12-30,
   [`check_secret_plan.py`](../../original/tools/oracle/check_secret_plan.py), original-bugs Q42, `fix.ai.revenge_plan` (#2583).
+  `fix.ai.plan_owner` lets the [fleet planner](ai-fleet-planner.md) drop a plan in step 14 when
+  the target empire loses the colony (Q43). The wait stays as it is. Step 9 next turn sees no plan unless a new one was made.
 - `audience_answer(a, h, proposal)` (0x5272D): proposals 1 pact (hardness 75, comp 0), 2 alliance (reputation + 125; class 0 while attitude < 50), 3 peace (hardness = 25 x partners of the human
   - 25 x partners of the AI + 100 + (strength ratio - 100) / 2 + 100 x systems the AI has seen of the human - 50 x the reverse - byte +0x7EE - reputation - trade ratio - war length + 9 + attitude, 16 bit;
   class 0 while the war is shorter than 10), 7 trade (60), 8 research (40); other numbers give nothing (class 0, out kind 0). Class 0: up to four chances of 1 in 4 for the messages 0x8B

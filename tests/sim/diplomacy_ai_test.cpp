@@ -123,7 +123,10 @@ TEST_CASE("secret plans: with the repair every plan notes the empire it is again
     // The generated cases of the original's routines in which a plan is made.
     const DipRules classic = classic_diplomacy_rules();
     DipRules repaired = classic;
-    repaired.dip.fix_secret_attacks = true;
+    const bool owner = GENERATE(false, true);  // fix.ai.plan_owner needs the number, too (#2668)
+    CAPTURE(owner);
+    repaired.dip.fix_secret_attacks = !owner;
+    repaired.dip.fix_plan_owner = owner;
     int plans = 0;
     for (const auto& c : dip_cases::ai_cases()) {
         for (const auto& op : c.ops) {
@@ -157,11 +160,13 @@ TEST_CASE("secret plans: the wish of a computer empire turns into a plan against
           "[diplomacy][fixes]") {
     const DipRules classic = classic_diplomacy_rules();
     DipRules repaired = classic;
-    // Either switch: a plan of revenge that has noted B must not leave B in a later plan against A (#2583).
-    const bool revenge = GENERATE(false, true);
-    CAPTURE(revenge);
-    repaired.dip.fix_secret_attacks = !revenge;
-    repaired.dip.fix_revenge_plan = revenge;
+    // Any of the switches: a plan of revenge that has noted B must not leave B in a later plan against A (#2583), and
+    // whoever asks later whose the planet is needs the right one (#2668).
+    const int which = GENERATE(0, 1, 2);
+    CAPTURE(which);
+    repaired.dip.fix_secret_attacks = which == 0;
+    repaired.dip.fix_revenge_plan = which == 1;
+    repaired.dip.fix_plan_owner = which == 2;
     std::set<int> victims;
     for (const auto& c : dip_cases::ai_cases()) {
         DiplomacyState start = make_dip_state(c);

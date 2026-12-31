@@ -343,6 +343,10 @@ start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](dip
    every ship gets mission 6 (+0x7F), the move order is given and the index entry is cleared.
 3. War is declared on the owner (0x51078, `diplomacy.md` section 4) when the planning empire has strength against that
    owner at the target's star next turn (data table `at_star`, turn 1). This also happens when step 2 found no fleet.
+   The original keeps the plan and can declare war even if the colony is gone or belongs to someone else (Q43).
+
+`fix.ai.plan_owner` drops the plan before steps 2 and 3 if the recorded empire no longer owns
+the colony. Ships already on their way keep their orders. The switch is off pending a difficulty measurement.
 
 **Transports** (0xDA99C), the empire's ships last first:
 - warships (kind 0) with mission 1 (attack) or 6 (invasion) fill two per-star arrays: 1 for a fleet in orbit, else the

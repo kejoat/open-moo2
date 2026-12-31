@@ -189,6 +189,48 @@ TEST_CASE("fleet planner: the invasion target is dropped at war and war is decla
     CHECK(wars.size() == 1);
 }
 
+TEST_CASE("fleet planner: losing the target colony cancels a secret plan only with the repair", "[ai][fleets]") {
+    for (const bool fix : {false, true}) {
+        for (const bool arrives : {false, true}) {
+            for (const int holder : {2, -1}) {  // another empire, or no colony left
+                CAPTURE(fix, arrives, holder);
+                World w(3);
+                w.r.ai.fix_plan_owner = fix;
+                w.s.num_players = 3;
+                w.s.players.w16(0, 0x7C7, 5);
+                w.s.players.w8(0, 0x7CA, 1);
+                w.s.players.w8(0, 0x816, 9);  // the wait may also be for a demand
+                w.s.players.w8(0, 0x584 + 1, 1);
+                w.s.planets.w8(5, 2, 2);
+                w.s.planets.w16(5, 0, holder == -1 ? 0xFFFF : 0);
+                if (holder != -1) {
+                    w.s.num_colonies = 1;
+                    w.s.colonies.w8(0, 0, holder);
+                    w.s.colonies.w16(0, 2, 5);
+                }
+                std::ranges::fill(w.fd.fleet, std::uint8_t{0xFF});
+                if (arrives) {
+                    w.fd.at_star[4 * w.fd.rows.foe_turn(2, 0, 1, 1)] = 7;
+                }
+                std::vector<std::pair<int, int>> wars;
+                w.env.declare_war = [&wars](int a, int b) { wars.emplace_back(a, b); };
+                Ai ai(w.s, w.r.economy, w.r.ai);
+                AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+                f.set_planner_state(0, {}, {});
+                f.invasion_plan();
+                CHECK(w.s.players.i16(0, 0x7C7) == (fix ? -1 : 5));
+                CHECK(w.s.players.u8(0, 0x816) == 9);
+                const bool war = arrives && !fix;
+                CHECK(f.effects.size() == (war ? 1U : 0U));
+                REQUIRE(wars.size() == (war ? 1U : 0U));
+                if (war) {
+                    CHECK(wars[0] == std::pair<int, int>{0, 1});
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("fleet planner: a ship under way to a star with a monster counts with its strength against it (#741)",
           "[ai][fleets]") {
     World w(3);

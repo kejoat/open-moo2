@@ -408,7 +408,13 @@ std::array<int, 3> BattleSearch::ai_target(int star, int player) {
     }
     int prev = -1;
     const int rp = s_.players.i16(player, kPlRevengePlanet);
-    if (rp != -1 && s_.planets.u8(rp, 2) == (star & 0xFFFF)) {
+    const int target = rp == -1 ? -1 : s_.planets.i16(rp, 0);
+    const bool lost = target == -1 || s_.colonies.i8(target, kCoOwner) != s_.players.i8(player, kPlRevengeEmpire);
+    if (rp != -1 && s_.planets.u8(rp, 2) == (star & 0xFFFF) && fix_plan_owner && lost) {
+        OPENMOO2_LOG_DEBUG("sim", "battle search: empire {} drops its plan at star {}, planet {} has changed hands",
+                           player, star, rp);
+        s_.players.w16(player, kPlRevengePlanet, 0xFFFF);  // the fleet chooses as any other
+    } else if (rp != -1 && s_.planets.u8(rp, 2) == (star & 0xFFFF)) {
         s_.players.w16(player, kPlRevengePlanet, 0xFFFF);
         prev = s_.players.i8(player, kPlRevengeEmpire);
         s_.players.w8(player, kPlRevengeFlag, 0);

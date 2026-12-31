@@ -145,6 +145,8 @@ public:
     bool fix_lost_colony_retreat = false;
     // fix.combat.guardian_must_fall: no prize while the guardian is still at its star (the limit of 50 rounds, #2111).
     bool fix_guardian_must_fall = false;
+    // fix.ai.plan_owner: a fleet whose planet was lost in an earlier battle of this turn has no secret plan (#2668).
+    bool fix_plan_owner = false;
     // fix.ai.strong_ships: the worth of a colony as a target is not cut at 32 bits (#2586).
     bool fix_strong_ships = false;
 
