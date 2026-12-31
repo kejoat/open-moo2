@@ -129,6 +129,7 @@ and `import-new` together. Before the first file moves, `import-new/exchange.txt
   An ordinary start reads no sums.
 - **A mixture is never played:** `earlier_files_wait` stays true while earlier files are out of place or a new file from the journal still lies beside them. Even a single extra archive can
   change the language. A list counts only when every row can be read and with its end; a waiting one only when it names files of the game and has the sum that the journal noted (`list:`, #2714).
+  While the journal cannot be read nobody knows that, so nothing goes on in either direction until a start or an import can read it (#2775).
   Until the next successful rollback, `data_state` is `unfinished`, a start with `--data`, `--load` or `--campaign` says why nothing is played (#2694), the import page explains this and the game cannot be used for a patch.
 - **One program at a time:** an import holds the folder (`core/folder_lock.hpp`) from before its first look to its end, a start only when there is something to do. A second import is refused with
   `data-folder-busy`; a start waits up to ten seconds and then looks at the state as it is. On Linux and macOS a folder that is not there cannot be held: the import makes it, holds it and only then
