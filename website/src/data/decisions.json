@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q163",
+			"when": "now",
+			"issue": 2766,
+			"title": "Network game: what becomes of an empire when the host removes its player?",
+			"asked": "2026-12-31",
+			"about": "The next step of network play is the room, where the host opens a game and sees who is there. The host can remove somebody from a running game, for example because that person does not come back. The game goes on with the empire, but somebody has to play it.",
+			"options": [
+				{ "key": "A", "name": "The seat is free again", "means": "The empire waits for somebody new, who can take it over. Until then the host may play for it, after the question decided in S186 (the host then sees that empire's secrets)." },
+				{ "key": "B", "name": "A computer player takes over", "means": "The empire is played by the computer for good. Nobody can take it over later. This needs a later step of the plan, so until then removing would not be possible in a running game." },
+				{ "key": "C", "name": "The host is asked each time", "means": "Free seat or computer player, chosen when somebody is removed. The computer part comes later, as in B." }
+			],
+			"recommend": "A",
+			"why": "Nobody loses an empire for good because of a broken line or a mistake, and it can be built now. The computer player can be added later as a second choice."
+		},
+		{
 			"id": "Q161",
 			"when": "now",
 			"issue": 2626,
