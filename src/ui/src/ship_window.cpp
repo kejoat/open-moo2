@@ -455,7 +455,7 @@ void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTa
 }
 
 // Drive, hull, computer and shield of everything but the monsters. `fit`: the names of armour and shield stay in their
-// columns and before the points (Remake, #2680, #2697), as the original does not with French data.
+// columns and end before the points (Remake, #2680, #2697); the original draws the French ones across.
 void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, bool fit) {
     const TacticalTexts& t = art.texts;
     const sim::RecordTable& r = v.record;
