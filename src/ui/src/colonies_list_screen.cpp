@@ -351,7 +351,11 @@ std::string colonies_list_empire_text(const ColoniesListTexts& texts, const sim:
 
 // Sorts row numbers by the chosen column; equal rows keep their order.
 void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesListView& view,
-                        const ColoniesListTexts& texts, ColoniesSort sort) {
+                        const ColoniesListTexts& texts, ColoniesSort sort, bool by_column) {
+    // One output of a colony: what is left of it, or all of it (the original's sort keys).
+    const auto output = [by_column](const sim::ColoniesListRow& row, std::size_t kind, std::int16_t all) {
+        return by_column ? colony_left_over(row, kind) : int{all};
+    };
     std::vector<std::string> names;
     if (sort == ColoniesSort::producing) {
         for (const auto& row : view.rows) {
@@ -374,13 +378,13 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
             case ColoniesSort::population:
                 return ra.population > rb.population;
             case ColoniesSort::food:
-                return ra.food > rb.food;
+                return output(ra, 0, ra.food) > output(rb, 0, rb.food);
             case ColoniesSort::industry:
-                return ra.industry > rb.industry;
+                return output(ra, 1, ra.industry) > output(rb, 1, rb.industry);
             case ColoniesSort::science:
-                return ra.science > rb.science;
+                return output(ra, 2, ra.science) > output(rb, 2, rb.science);
             case ColoniesSort::bc:
-                return ra.bc > rb.bc;
+                return output(ra, 3, ra.bc) > output(rb, 3, rb.bc);
             case ColoniesSort::morale:
                 return morale_counts && ra.morale > rb.morale;
             case ColoniesSort::growth:
@@ -411,12 +415,12 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
 }
 
 std::vector<std::size_t> colonies_list_order(const sim::ColoniesListView& view, const ColoniesListTexts& texts,
-                                             ColoniesSort sort) {
+                                             ColoniesSort sort, bool by_column) {
     std::vector<std::size_t> order(view.rows.size());
     for (std::size_t i = 0; i < order.size(); ++i) {
         order[i] = i;
     }
-    colonies_list_sort(order, view, texts, sort);
+    colonies_list_sort(order, view, texts, sort, by_column);
     return order;
 }
 
@@ -831,7 +835,7 @@ void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
     state_.sort = !extra_sorts_ && scroll_->list_sort >= kSortCount ? ColoniesSort::name
                                                                     : static_cast<ColoniesSort>(scroll_->list_sort);
     state_.more_sorts = static_cast<std::size_t>(state_.sort) >= kSortCount;
-    state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    state_.order = colonies_list_order(view_, art_->texts, state_.sort, sorts_by_column());
     mark_first(original_ ? top : 0);
     state_.first = scroll_->first(state_.order.size(), layout_.rows());
 }
@@ -867,7 +871,7 @@ void ColoniesListScreen::sort_by(ColoniesSort sort) {
     state_.more_sorts = static_cast<std::size_t>(sort) >= kSortCount;
     scroll_->list_sort = static_cast<std::uint8_t>(sort);
     OPENMOO2_LOG_DEBUG("ui", "colonies list: sorted by column {}", static_cast<int>(sort));
-    colonies_list_sort(state_.order, view_, art_->texts, sort);
+    colonies_list_sort(state_.order, view_, art_->texts, sort, sorts_by_column());
     show_from(0);  // the original scrolls back to the top when the order changes
     list_sorted();
 }
@@ -878,7 +882,7 @@ void ColoniesListScreen::enter_again() {
     away_ = false;
     const std::size_t top = scroll_->top;
     refresh();
-    state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    state_.order = colonies_list_order(view_, art_->texts, state_.sort, sorts_by_column());
     if (original_) {
         mark_first(top);
     }
@@ -898,7 +902,7 @@ void ColoniesListScreen::show(Update update) {
     view_ = std::move(update.view);
     art_ = std::move(update.art);
     if (!same) {
-        state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+        state_.order = colonies_list_order(view_, art_->texts, state_.sort, sorts_by_column());
         const std::size_t n = state_.order.size();
         show_from(n < layout_.rows() ? 0 : std::min(state_.first, n - layout_.rows()));
     }
@@ -1402,6 +1406,15 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
 
 void ColoniesListScreen::canvas_changed() {
     layout_ = ColoniesListLayout::for_canvas({canvas_width(), canvas_height()}, extra_sorts_);
+    // The columns of the outputs have come or gone: the list goes by the other numbers now.
+    if (std::exchange(by_column_, sorts_by_column()) != sorts_by_column() && !state_.order.empty()) {
+        const bool first_chosen = state_.selected == std::int32_t{view_.rows[state_.order.front()].colony};
+        colonies_list_sort(state_.order, view_, art_->texts, state_.sort, sorts_by_column());
+        if (first_chosen) {
+            mark_first(0);  // as at the opening
+        }
+        list_sorted();
+    }
     state_.first = scroll_->first(state_.order.size(), layout_.rows());
     OPENMOO2_LOG_DEBUG("ui", "colonies list: canvas {}x{}, {} rows", layout_.width, layout_.height, layout_.rows());
 }
