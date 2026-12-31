@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The room of a network game in words and with its buttons (#2766): every state of a seat, both languages, what a click
+// and a key do. And its pictures with the player's data: MOO2_LBX_DIR names the folder, OPENMOO2_PICTURES_DIR a
+// git-ignored one that gets them in every size the program has.
+#include "../../src/app/src/net_room_window.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/palette.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/net_room_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+using Room = app::NetRoom;
+using Who = Room::Who;
+using Block = Room::Block;
+using Action = ui::NetRoomAction;
+using Type = ui::InputEvent::Type;
+
+constexpr net::Millis kNow = 10'000'000, kMinute = 60'000;
+constexpr const char* kPlace = "192.168.1.20 : 47624";
+
+Room::Seat seat(std::uint8_t empire, Who who, Room::Buttons buttons = {}) {
+    Room::Seat out;
+    out.person = {.empire = empire,
+                  .name = "Person " + std::to_string(empire),
+                  .race = "Race " + std::to_string(empire),
+                  .race_picture = empire,
+                  .banner = empire};
+    out.who = who;
+    out.buttons = buttons;
+    return out;
+}
+
+// One seat in each of the four states the pictures show.
+Room four_seats() {
+    Room room;
+    room.seats = {seat(0, Who::mine), seat(1, Who::here, {.remove = Block::none}),
+                  seat(2, Who::gone, {.remove = Block::none, .new_code = Block::none, .play_for = Block::none}),
+                  seat(3, Who::free, {.mine = Block::none})};
+    room.seats[2].gone_since = kNow - 3 * kMinute;
+    room.seats[3].code = "KRTM ABCD";
+    room.computers = 4;
+    room.begin = Block::free;
+    return room;
+}
+
+ui::InputEvent mouse(Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.button = ui::MouseButton::left;
+    e.pos = at;
+    return e;
+}
+render::Point middle(const render::Rect& r) {
+    return {r.x + r.w / 2, r.y + r.h / 2};
+}
+
+// The room on a screen without pictures; what is pressed is noted.
+struct Shown {
+    explicit Shown(Room shown, ui::NetRoomLook skin = ui::NetRoomLook::console)
+        : room(std::move(shown)),
+          screen(
+              std::make_shared<ui::NetRoomArt>(), skin,
+              [this] { return app::net_room_view(room, kPlace, kNow, Language::english); },
+              [this](Action action, std::optional<std::uint16_t> empire) {
+                  pressed.emplace_back(action, empire);
+                  return ui::Transition::stay();
+              }) {}
+    void click(const render::Rect& on) {
+        (void)screen.handle(mouse(Type::mouse_down, middle(on)));
+        (void)screen.handle(mouse(Type::mouse_up, middle(on)));
+    }
+    Room room;
+    std::vector<std::pair<Action, std::optional<std::uint16_t>>> pressed{};
+    ui::NetRoomScreen screen;
+};
+
+}  // namespace
+
+TEST_CASE("network room window: every state has its words in both languages (#2766)", "[app][net]") {
+    std::set<std::string> english, german;
+    for (const Who who : {Who::free, Who::mine, Who::joining, Who::here, Who::gone, Who::stand_in, Who::back}) {
+        Room room;
+        room.seats = {seat(1, who)};
+        const auto en = app::net_room_view(room, kPlace, kNow, Language::english);
+        const auto de = app::net_room_view(room, kPlace, kNow, Language::german);
+        REQUIRE(en.seats.size() == 1);
+        CHECK_FALSE(en.seats[0].state.empty());
+        CHECK_FALSE(de.seats[0].state.empty());
+        english.insert(en.seats[0].state);
+        german.insert(de.seats[0].state);
+        CHECK(en.seats[0].there == (who == Who::here || who == Who::mine));
+        CHECK(en.seats[0].name == "Person 1");
+        CHECK(en.seats[0].race_name == "Race 1");
+        CHECK(en.place.ends_with(kPlace));
+    }
+    CHECK(english.size() == 7);  // no two states look alike
+    CHECK(german.size() == 7);
+}
+
+TEST_CASE("network room window: how long somebody is gone, the code and the warning (#2766)", "[app][net]") {
+    Room room = four_seats();
+    const auto more = [&](std::size_t n, Language language = Language::english) {
+        return app::net_room_view(room, kPlace, kNow, language).seats.at(n).more;
+    };
+    CHECK(more(2) == "for 3 minutes");
+    CHECK(more(2, Language::german) == "seit 3 Minuten");
+    room.seats[2].gone_since = kNow - kMinute;
+    CHECK(more(2) == "for one minute");
+    room.seats[2].gone_since = kNow - kMinute + 1;
+    CHECK(more(2) == "for less than a minute");
+    room.seats[2].gone_since = kNow + 5;  // a clock that was read before the line ended
+    CHECK(more(2) == "for less than a minute");
+    CHECK(more(3) == "Code KRTM ABCD");
+    room.seats[3].code.reset();  // until piece 6 the place is empty
+    CHECK(more(3).empty());
+    CHECK(more(1).empty());
+    room.seats[1].other_data = true;
+    CHECK(more(1) == "has other game data");
+}
+
+TEST_CASE("network room window: the last refusal that says something, by our sentences alone (#2766)", "[app][net]") {
+    Room room = four_seats();
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::english).refused.empty());
+    const app::ListDifference program = app::program_difference("1.0 build a", "0.9 build b");
+    room.refused = {{.why = net::Ended::cut}, {.why = net::Ended::other_version, .differences = {program}}};
+    const std::string said = app::net_room_view(room, kPlace, kNow, Language::english).refused;
+    CHECK(said == "Somebody could not join. " + app::difference_text(program, Language::english));
+    CHECK(said.find("1.0 build a") != std::string::npos);  // both versions are named
+    CHECK(said.find("0.9 build b") != std::string::npos);
+    room.refused.insert(room.refused.begin(), {.why = net::Ended::no_seat});
+    CHECK(app::net_room_view(room, kPlace, kNow, Language::german).refused ==
+          "Jemand kam nicht herein. Es ist kein Platz frei.");
+}
+
+TEST_CASE("network room window: each state offers its buttons, dark while a turn runs (#2766)", "[app][net]") {
+    Shown s(four_seats());
+    using Seat = std::optional<std::uint16_t>;
+    const std::set<std::pair<Action, Seat>> expected{
+        {Action::remove, 1}, {Action::remove, 2}, {Action::new_code, 2}, {Action::mine, 3}};
+    for (const Action action : {Action::remove, Action::new_code, Action::mine}) {
+        for (std::uint16_t empire = 0; empire < 4; ++empire) {
+            CAPTURE(static_cast<int>(action), empire);
+            const auto place = s.screen.place_of(action, empire);
+            REQUIRE(place.has_value() == expected.contains({action, empire}));
+            if (place) {
+                s.click(*place);
+                REQUIRE(s.pressed.size() == 1);
+                CHECK(s.pressed.back() == std::pair{action, Seat{empire}});
+                s.pressed.clear();
+            }
+        }
+    }
+    // BEGIN is dark while a seat is free, the two others never.
+    s.click(*s.screen.place_of(Action::begin));
+    CHECK(s.pressed.empty());
+    s.click(*s.screen.place_of(Action::settings));
+    s.click(*s.screen.place_of(Action::close));
+    CHECK(s.pressed.size() == 2);
+    s.pressed.clear();
+    CHECK(s.screen.mark_fields().places.size() == 6);  // the keyboard goes to what can be pressed
+    s.room.begin = Block::none;
+    (void)s.screen.tick();
+    s.click(*s.screen.place_of(Action::begin));
+    CHECK(s.pressed.size() == 1);
+
+    s.pressed.clear();
+    constexpr Block kRuns = Block::turn_running;
+    for (Room::Seat& each : s.room.seats) {
+        each.buttons = {kRuns, kRuns, kRuns, kRuns};
+    }
+    s.room.begin = kRuns;
+    (void)s.screen.tick();
+    s.click(*s.screen.place_of(Action::remove, 1));
+    s.click(*s.screen.place_of(Action::begin));
+    CHECK(s.pressed.empty());
+    CHECK(s.screen.mark_fields().places.size() == 2);
+}
+
+TEST_CASE("network room window: a click counts only for the button it began on (#2766)", "[app][net]") {
+    Shown s(four_seats());
+    const render::Rect remove = *s.screen.place_of(Action::remove, 1);
+    const render::Rect other = *s.screen.place_of(Action::remove, 2);
+    (void)s.screen.handle(mouse(Type::mouse_down, middle(remove)));
+    (void)s.screen.handle(mouse(Type::mouse_up, middle(other)));
+    CHECK(s.pressed.empty());
+    // The person goes while the button is held: at its place stands another one now.
+    (void)s.screen.handle(mouse(Type::mouse_down, middle(other)));
+    s.room.seats[2] = seat(2, Who::here, {.remove = Block::none});
+    (void)s.screen.tick();
+    (void)s.screen.handle(mouse(Type::mouse_up, middle(other)));
+    CHECK(s.pressed.empty());
+    // The window loses the press.
+    (void)s.screen.handle(mouse(Type::mouse_down, middle(remove)));
+    s.screen.press_lost();
+    (void)s.screen.handle(mouse(Type::mouse_up, middle(remove)));
+    CHECK(s.pressed.empty());
+    ui::InputEvent escape;
+    escape.type = Type::key_down;
+    escape.key = ui::Key::escape;
+    (void)s.screen.handle(escape);
+    CHECK(s.pressed == std::vector<std::pair<Action, std::optional<std::uint16_t>>>{{Action::close, std::nullopt}});
+}
+
+TEST_CASE("network room window: more seats than have room are scrolled by the wheel (#2766)", "[app][net]") {
+    const auto skin = GENERATE(ui::NetRoomLook::console, ui::NetRoomLook::box);
+    Room room = four_seats();
+    room.seats.clear();
+    for (std::uint8_t e = 0; e < 13; ++e) {
+        room.seats.push_back(seat(e, Who::here, {.remove = Block::none}));
+    }
+    Shown s(std::move(room), skin);
+    const std::size_t seen = s.screen.seats_in_sight();
+    REQUIRE(seen >= 8);  // a new game has no more people
+    REQUIRE(seen < 13);
+    CHECK(s.screen.place_of(Action::remove, 0));
+    CHECK_FALSE(s.screen.place_of(Action::remove, 12));
+    ui::InputEvent wheel;
+    wheel.type = Type::mouse_wheel;
+    wheel.wheel = -100;
+    (void)s.screen.handle(wheel);
+    CHECK(s.screen.first_seat() == 13 - seen);
+    CHECK_FALSE(s.screen.place_of(Action::remove, 0));
+    CHECK(s.screen.place_of(Action::remove, 12));
+    s.room.seats.resize(3);  // another game was loaded
+    (void)s.screen.tick();
+    CHECK(s.screen.first_seat() == 0);
+}
+
+namespace {
+
+// The window's picture, every dot `times` as large.
+void keep(ui::ScreenStack& stack, const std::string& name, std::int32_t times) {
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    if (folder.empty()) {
+        return;
+    }
+    ui::Surface surface;
+    stack.draw(surface);
+    const formats::Palette palette = surface.rgb_palette();
+    const std::int32_t w = surface.pixels().width(), h = surface.pixels().height();
+    std::vector<std::uint8_t> rgb;
+    for (std::int32_t y = 0; y < h * times; ++y) {
+        for (std::int32_t x = 0; x < w * times; ++x) {
+            const formats::Rgb c = palette.colors[surface.pixels().at({x / times, y / times})];
+            rgb.insert(rgb.end(), {c.r, c.g, c.b});
+        }
+    }
+    const auto png =
+        formats::encode_png_rgb(static_cast<std::uint32_t>(w * times), static_cast<std::uint32_t>(h * times), rgb);
+    std::ofstream(content::from_utf8(folder) / (name + ".png"), std::ios::binary)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+}
+
+}  // namespace
+
+// The names are made up here, as long as a player may write them.
+TEST_CASE("network room window: both looks with the player's data (#2766, needs MOO2_LBX_DIR)", "[app][net][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    REQUIRE(files.error().empty());
+    ui::Assets assets(files);
+    Room room = four_seats();
+    const std::vector<std::pair<std::string, std::string>> people{
+        {"Anna", "First race"}, {"Ben", "Second race"}, {"Cleopatra", "Third race"}, {"Dorothea-Marie", "Fourth race"}};
+    for (std::size_t n = 0; n < people.size(); ++n) {
+        room.seats[n].person.name = people[n].first;
+        room.seats[n].person.race = people[n].second;
+    }
+    room.refused = {{.why = net::Ended::other_version,
+                     .differences = {app::program_difference("0.168.0 build 3f2a91c04d", "0.166.2 build 77b0e4a1c9")}}};
+    Room full = room;
+    for (std::uint8_t e = 4; e < 8; ++e) {
+        full.seats.push_back(
+            seat(e, e % 2 == 0 ? Who::here : Who::free,
+                 e % 2 == 0 ? Room::Buttons{.remove = Block::none} : Room::Buttons{.mine = Block::none}));
+    }
+    for (const auto& [skin, look] :
+         {std::pair{ui::NetRoomLook::console, "console"}, std::pair{ui::NetRoomLook::box, "box"}}) {
+        for (const Language language : {Language::english, Language::german}) {
+            const std::string end = std::format("{}-{}", look, language == Language::german ? "de" : "en");
+            const auto open = [&](const Room& shown) {
+                const auto view = app::net_room_view(shown, kPlace, kNow, language);
+                auto art = ui::load_net_room_art(assets, view.seats, skin);
+                INFO((art ? std::string{} : art.error()));
+                REQUIRE(art.has_value());
+                return std::make_unique<ui::NetRoomScreen>(
+                    std::move(*art), skin, [view] { return view; },
+                    [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
+            };
+            // The window, the picture it gets, and how large a dot of it is.
+            struct Window {
+                const char* name;
+                render::Size canvas;
+                std::int32_t times;
+            };
+            for (const Window& window : {Window{"640x480", {640, 480}, 1}, Window{"1280x540", {1280, 540}, 1},
+                                         Window{"1920x1080", {960, 540}, 2}, Window{"5120x2160", {1280, 540}, 4}}) {
+                ui::ScreenStack stack;
+                stack.set_fade_speed(0);
+                stack.set_canvas(window.canvas);
+                stack.push(open(room));
+                CHECK(stack.picture_size() == window.canvas);
+                keep(stack, std::format("room-{}-{}", end, window.name), window.times);
+            }
+            ui::ScreenStack stack;
+            stack.set_fade_speed(0);
+            stack.push(open(full));
+            keep(stack, std::format("room-{}-eight", end), 1);
+        }
+    }
+}
