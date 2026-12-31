@@ -948,7 +948,7 @@ ends the talk. Quick clicks answer nothing: the box rests, as at every choice.
 them, so the key O shows the pages that were read, whatever the map changes later (#2365); a `{counter:...}` in them shows its number of now.
 A save has them in a section of its own, `brif`: `map <station> <attempt> <maps behind>`, then `value <n>` for each variable. A program from before this keeps that section and passes over it, so it reads the save; lines of another map, which such a
 program has kept, count for nothing.
-Before the first turn `opening` follows the values, with the speakers and text keys of the messages and any script stop in order. The line stands alone for an empty list. See [the save format](remake-save.md).
+The messages of the start stand in a section of their own, `camx`, with who was hired on the map: a program from before it keeps that section and passes over it, and it would refuse or forget what it does not know in the others (#2702, #2703). See [the save format](remake-save.md).
 
 **In a save** (`MISN`): `talk <scene> <turn> <answers used, a bit each> <answer whose reply is told, or -1> <before the briefing 0/1>` in the place of `scene`, which stays for a scene that only waits; `reached <goal> <turn>` and `shown <scene> <turn>` when a condition `after` asks for them, `asked <a bit for each empire>`
 when one asks for `asked_for`, `play_on offered|chosen <turn of the victory>`, `date <stardate x 10>` for the list of the saved games. A map that uses none of it is written as before. A program from before this step takes a save with such a line for damaged.
@@ -991,7 +991,7 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
   The list of arrivals also tells the battle reward whether the guardian's officer came along, even after dismissal or death. The prize ship then has no officer, whoever wins.
 
 **In a save** the lines `bag money <n>`, `bag technologies <n>,<n>,...`, `bag fields <n>,<n>,...`, `bag levels <field> <n>`, `bag leader <number> <experience>` (for the two with drawn skills `<general> <special>` behind it) stand in `CAMP` and in the file of the run, and the same with `along` in `MISN` for what has come along into the running map.
-`service 0 <word> <number>` in `MISN` records dismissals (words 0 to 2), the watched empire plus one (word 3) and hires (words 4 to 6), one bit per leader. Ascending, each once, inside the limits
+`service 0 <word> <number>` in `MISN` records dismissals (words 0 to 2), one bit per leader, and the watched empire plus one (word 3). Hires stand as `hired <word> <number>` in `camx`. Ascending, each once, inside the limits
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 
@@ -1069,7 +1069,9 @@ An occupied name gets a suffix such as `-2`. The sender's file stays where it is
 
 The full file number decides whether the player already has it. For another file with the same id the player sees both
 versions and numbers and can REPLACE the one shown or KEEP BOTH. Equal versions with different numbers get a warning.
-The check is repeated before writing. A failure to make the new copy leaves the old one in place. Runs and saves keep
+The check is repeated before writing. A failure to make the new copy leaves the old one in place. The old file first gets a name of its own (`<name>-old-1`)
+and is looked at once more: a file that another program has put there meanwhile comes back. The list has room for 200 campaigns; a full one takes no
+new file but can replace one, and `.zip` files take no place. Runs and saves keep
 their own files. See `tests/platform/window_test.cpp` and `tests/app/campaign_file_test.cpp`.
 
 **Still open** are official campaigns, copying the full number, comparing numbers in a network game and opening a file in the editor.

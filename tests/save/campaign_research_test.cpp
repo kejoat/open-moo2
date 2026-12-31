@@ -473,6 +473,26 @@ TEST_CASE("campaign research: what an empire knows and lacks, as the author wrot
     map.turn();
 }
 
+TEST_CASE("campaign research: a technology taken away does not stand beside the one that was drawn (#2696)",
+          "[save][campaign][research]") {
+    for (const bool draws : {true, false}) {
+        CAPTURE(draws);
+        NewMap map;
+        auto& players = map.game->players;
+        REQUIRE(map.field(4) == kOpen);
+        players.w8(0, kRandom, draws ? 1 : 0);
+        players.w8(0, kTech + 13, kKnown);
+        players.w8(0, kTech + 56, 0);
+        players.w8(0, kTech + 66, kOffered);
+        REQUIRE(sim::carry_out_order(*map.game, map.mission, map.state,
+                                     {.kind = Order::take_technology, .who = 0, .number = 13}, map.step, &all_rules())
+                    .empty());
+        CHECK(map.tech(66) == kOffered);
+        CHECK(map.tech(13) == (draws ? 0 : kOffered));                             // who chooses has both
+        CHECK_FALSE(sim::tidy_campaign_offers(players, 0, all_rules().research));  // a load finds nothing to put right
+    }
+}
+
 TEST_CASE("campaign research: freeing an earlier draw keeps just the replacement", "[save][campaign][research]") {
     constexpr int kPoints = 0x1EB;
     for (const int price : {0, 1, 2}) {

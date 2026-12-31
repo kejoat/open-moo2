@@ -4,6 +4,7 @@
 // The run through a campaign: a small record and pure functions on it (docs/design/campaign.md section 3). Moving on
 // depends on the run, the campaign and what happened on the map only; nothing is drawn by lot. The lines of a save
 // (sections CAMP and MISN) are written and read here.
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -15,6 +16,7 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 namespace openmoo2::campaign {
 
@@ -139,13 +141,21 @@ struct MapMarks {
 // it is 0. As many as `steps` are done at most.
 [[nodiscard]] std::string guide_line(int step);
 [[nodiscard]] Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, std::size_t steps);
-// The briefing variables and opening messages go in `brif`. Ignore lines kept from another map or attempt.
-[[nodiscard]] std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state,
-                                                      const std::vector<sim::MissionNews>* opening = nullptr);
+// The variables as the briefing of the map was told with them (MissionState::briefed), for a section of their own
+// (`brif`), which a program that does not know it keeps and passes over (#2365). The first line names the map: one that
+// such a program has kept may be of an earlier one. Lines of another map, or that are none, give nothing.
+[[nodiscard]] std::vector<std::string> briefing_lines(const Run& run, const sim::MissionState& state);
 [[nodiscard]] std::vector<std::int64_t> parse_briefing(std::span<const std::string> lines, const Run& run);
-// An empty list means no messages. An older save can lack the list.
-[[nodiscard]] std::optional<std::vector<sim::MissionNews>> parse_opening(std::span<const std::string> lines,
-                                                                         const Run& run);
+// What came later (#2702, #2703), in a section of its own (`camx`), which a program that does not know it keeps and
+// passes over: who was hired on this map, and the messages of its start in their order while its first turn stands.
+struct MapMore {
+    std::array<std::uint32_t, sim::kLeaderWords> hired{};
+    std::optional<std::vector<sim::MissionNews>> opening{};  // none = the save does not say; empty = there were none
+};
+[[nodiscard]] std::vector<std::string> more_lines(const Run& run, const std::vector<std::uint32_t>& players,
+                                                  const std::vector<sim::MissionNews>* opening);
+// The first line names the map, as above. A line that is none of these takes all of them out.
+[[nodiscard]] MapMore parse_more(std::span<const std::string> lines, const Run& run);
 // The date with which the map begins to be shown (Map::date), for the list of the saved games, which does not read the
 // campaign's files; only where it is not the usual one, and passed over by parse_mission.
 [[nodiscard]] std::string date_line(int date);

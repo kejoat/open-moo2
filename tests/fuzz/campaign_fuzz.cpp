@@ -366,6 +366,15 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (campaign::parse_briefing(campaign::briefing_lines(here, told), here) != told.briefed) {
         __builtin_trap();
     }
+    // The same for who was hired and the messages of the start.
+    const campaign::MapMore more = campaign::parse_more(lines, here);
+    std::vector<std::uint32_t> hired(static_cast<std::size_t>(sim::kHiredMarks));
+    hired.insert(hired.end(), more.hired.begin(), more.hired.end());
+    const auto once_more =
+        campaign::parse_more(campaign::more_lines(here, hired, more.opening ? &*more.opening : nullptr), here);
+    if (once_more.hired != more.hired || once_more.opening != more.opening) {
+        __builtin_trap();
+    }
     if (const auto marks = campaign::parse_marks(lines, 3)) {
         const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);
         if (!again || !(*again == *marks)) {

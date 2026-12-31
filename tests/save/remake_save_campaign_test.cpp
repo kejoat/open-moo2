@@ -65,6 +65,17 @@ TEST_CASE("remake save: what a briefing was told with stands in a part that olde
     CHECK(back->unknown_sections.empty());
     const Sidecar settings = remake_settings_sidecar(*back);
     CHECK(settings.campaign_briefing == save.campaign_briefing);
+    // The same for what came later (#2702).
+    save.campaign_more = {"map first 2 0", "hired 0 4", "opening"};
+    const auto more = serialize_remake_save(save, "c.omsave");
+    REQUIRE(more.has_value());
+    CHECK(has_tag(*more, "camx"));
+    const auto again = parse_remake_save(*more, "c.omsave");
+    REQUIRE(again.has_value());
+    CHECK(again->campaign_more == save.campaign_more);
+    CHECK(again->campaign_briefing == save.campaign_briefing);
+    CHECK(again->unknown_sections.empty());
+    CHECK(remake_settings_sidecar(*again).campaign_more == save.campaign_more);
     save.campaign_briefing = {"value\n"};
     CHECK_FALSE(serialize_remake_save(save, "c.omsave").has_value());
 }

@@ -170,8 +170,8 @@ void click_a_planet(Game& g) {
     }
 }
 
-// Presses the outpost button of the only fleet and takes a planet of its star.
-void found_by_button(Game& g) {
+// Presses the outpost button of the only fleet: the question for the planet opens.
+void press_outpost(Game& g) {
     g.run(60);
     REQUIRE(g.shown() == "galaxy-map");
     const auto& map = dynamic_cast<const ui::GalaxyMapScreen&>(*g.stack.top());
@@ -192,10 +192,48 @@ void found_by_button(Game& g) {
     g.click({r.x + r.w / 2, r.y + r.h / 2});
     g.run(60);
     REQUIRE(g.shown() == "planet-choice");
+}
+
+// ... and takes a planet of its star.
+void found_by_button(Game& g) {
+    press_outpost(g);
     click_a_planet(g);
 }
 
 }  // namespace
+
+TEST_CASE("map boxes: the fleet panel that comes back after another window size stands at its fleet (#2599)",
+          "[app][wide][data]") {
+    const fs::path folder = unique_root("openmoo2-panel-comes-back");
+    for (const bool resized : {false, true}) {
+        CAPTURE(resized);
+        auto g = recorded(save::SidecarMode::modern, folder);
+        const auto star = static_cast<std::size_t>(settler(*g, false).star);
+        g->session.options.expanding_help = false;
+        press_outpost(*g);
+        if (resized) {
+            g->stack.set_canvas({1080, 720});
+        }
+        g->key(ui::Key::escape);
+        g->run(60);
+        REQUIRE(g->shown() == "fleet-panel");
+        const auto& back = dynamic_cast<const ui::FleetPanel&>(*g->stack.top());
+        const render::Point place = back.place(), shift{back.frame_x(), back.frame_y()};
+        g->key(ui::Key::escape);
+        g->run(60);
+        REQUIRE(g->shown() == "galaxy-map");
+        auto& map = dynamic_cast<ui::GalaxyMapScreen&>(*g->stack.top());
+        const auto icon = sim::fleet_at_star(map.view(), star, static_cast<std::uint8_t>(g->session.viewer));
+        REQUIRE(icon);
+        auto fresh = map.open_fleet(*icon);
+        REQUIRE(fresh.next);
+        fresh.next->set_canvas(map.whole_picture());
+        const auto& panel = dynamic_cast<const ui::FleetPanel&>(*fresh.next);
+        CHECK(panel.place() == place);
+        CHECK(render::Point{panel.frame_x(), panel.frame_y()} == shift);
+    }
+    fs::remove_all(folder);
+}
 
 TEST_CASE("map boxes: after a resize the box and growing frame match a fresh opening in the Remake",
           "[app][wide][classic][data]") {

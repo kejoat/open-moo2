@@ -268,6 +268,31 @@ bool outdated_data(const Options& options) {
     }
 }
 
+// Files of two imports lie in the folder until another program lets one go: nothing is played from them, however the
+// start was asked for (#2694). The import page says it to whoever starts without naming anything.
+bool mixed_data(const Options& options) {
+    try {
+        return content::earlier_files_wait(data_folder(options));
+    } catch (const content::ImportError& e) {
+        OPENMOO2_LOG_DEBUG("app", "no data folder to look at: {}", e.what());
+        return false;
+    }
+}
+std::string mixed_data_text(const Options& options, Language language) {
+    const std::string dir = content::to_utf8(data_folder(options));
+    return language == Language::german
+               ? std::format(
+                     "Die Spieldaten in {} sind gerade nicht vollständig: Ein Import wurde angehalten, und ein "
+                     "anderes Programm hält noch eine seiner Dateien. Nichts ist verloren. Schließe Programme, "
+                     "die den Ordner benutzen, und starte OpenMOO2 noch einmal.",
+                     dir)
+               : std::format(
+                     "The game data in {} are not complete at the moment: an import was stopped, and another "
+                     "program still holds one of its files. Nothing is lost. Close the programs that use the "
+                     "folder and start OpenMOO2 again.",
+                     dir);
+}
+
 // What the start says about such data: the way out depends on whether an import made the folder and on who names it.
 std::string old_data_text(const Options& options, Language language) {
     const std::filesystem::path dir = data_folder(options);
@@ -1337,6 +1362,7 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         save_read->sidecar->campaign_run.clear();
         save_read->sidecar->campaign_map.clear();
         save_read->sidecar->campaign_briefing.clear();
+        save_read->sidecar->campaign_more.clear();
         save_read->sidecar->campaign_files.clear();
     }
     for (const std::string& warning : save_read->warnings) {
@@ -3298,9 +3324,12 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
                                                                        std::move(answer), ui::kQuestionTextBase));
 }
 
+// The size of the picture and of the boxes over it, to see whether the window has changed.
+using PictureNow = std::pair<render::Size, ui::BoxScale>;
+
 // The panel of the ships of `fleet` that are still there comes back over the map, with no ship marked.
 void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, render::Point anchor,
-                  render::Point place, const std::vector<std::uint16_t>& fleet) {
+                  render::Point place, const std::vector<std::uint16_t>& fleet, const PictureNow& seen) {
     constexpr std::uint8_t kLastMapMode = 2;  // orbit, in transit, ordered; a ship used up has a mode of its own
     const auto left =
         std::ranges::find_if(fleet, [&](std::uint16_t slot) { return session.save->ships[slot].mode <= kLastMapMode; });
@@ -3308,15 +3337,23 @@ void reopen_panel(Session& session, const std::string& name, ui::GalaxyMapScreen
         OPENMOO2_LOG_TRACE("app", "reopen_panel: none of {} ships left", fleet.size());
         return;
     }
-    map.set_start_prompt([&session, name, anchor, place, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
-        const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
-        ui::Transition panel = icon ? open_fleet_panel(session, name, self, *icon, anchor) : ui::Transition::stay();
-        if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
-            box->clear_marks();
-            box->set_place(place);
-        }
-        return panel;
-    });
+    map.set_start_prompt(
+        [&session, name, anchor, place, seen, slot = *left](ui::GalaxyMapScreen& self) -> ui::Transition {
+            const auto icon = save::fleet_of_slot(*session.save, self.view(), slot);
+            // Another window size since the panel went: it opens where its fleet stands now (#2599).
+            const bool moved =
+                session.program_is_remake() && (seen.first != self.whole_picture() || seen.second != self.box_scale());
+            ui::Transition panel =
+                icon ? open_fleet_panel(session, name, self, *icon, moved ? self.panel_anchor(*icon) : anchor)
+                     : ui::Transition::stay();
+            if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
+                box->clear_marks();
+                if (!moved) {
+                    box->set_place(place);
+                }
+            }
+            return panel;
+        });
 }
 
 // ENGAGE: the fleets of the empire at the star no longer hold their fire; the panel stays, the button goes.
@@ -3356,8 +3393,9 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
     OPENMOO2_LOG_DEBUG("app", "unload_from_panel: {} marked transports at star {}", ships.size(), panel.view().star);
     const std::uint16_t star = panel.view().star;
     const std::vector<std::uint16_t> fleet = panel.slots();
-    auto reopen = [&session, name, &map, anchor, place = panel.place(), fleet] {
-        reopen_panel(session, name, map, anchor, place, fleet);
+    auto reopen = [&session, name, &map, anchor, place = panel.place(), fleet,
+                   seen = PictureNow{map.whole_picture(), map.box_scale()}] {
+        reopen_panel(session, name, map, anchor, place, fleet, seen);
     };
     auto pick = [&session, &map, reopen, ships](std::uint16_t planet) -> ui::Transition {
         const std::uint16_t colony = session.save->planets[planet].colony;
@@ -3468,8 +3506,9 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
     }
     OPENMOO2_LOG_DEBUG("app", "settle_from_panel: star {}, outpost {}, ship {}", star, outpost,
                        founder ? static_cast<int>(*founder) : -1);
-    auto reopen = [&session, name, &map, anchor, place, fleet] {
-        reopen_panel(session, name, map, anchor, place, fleet);
+    auto reopen = [&session, name, &map, anchor, place, fleet,
+                   seen = PictureNow{map.whole_picture(), map.box_scale()}] {
+        reopen_panel(session, name, map, anchor, place, fleet, seen);
     };
     auto pick = [&session, &map, founder, outpost, reopen](std::uint16_t planet) -> ui::Transition {
         if (!founder) {
@@ -6077,16 +6116,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return 1;
         }
         base = std::move(*tactical);
-    } else if (outdated_data(options)) {
-        // Version 1.1 or 1.2: said at once, whatever the start asked for; a run that was to play ends with the error.
+    } else if (const bool mixed = mixed_data(options); mixed || outdated_data(options)) {
+        // Version 1.1 or 1.2, or two games in one folder: said at once, whatever the start asked for; a run that was to
+        // play ends with the error.
         const Language words =
             language_without_data(session.language_chosen ? std::optional{session.language} : std::nullopt);
-        const std::string text = old_data_text(options, words);
+        const std::string text = mixed ? mixed_data_text(options, words) : old_data_text(options, words);
         if (options.turns > 0 || !options.orders.empty()) {
             report_option_error(text);
             return 1;
         }
-        OPENMOO2_LOG_WARN("app", "the data are older than version 1.3: no game can be played from them");
+        OPENMOO2_LOG_WARN("app", "no game can be played from the data: they {}",
+                          mixed ? "are of two imports" : "are older than version 1.3");
         base = std::make_unique<NoMenuScreen>(text, words);
     } else if (!options.campaign.empty()) {
         // --campaign PATH: its first station
