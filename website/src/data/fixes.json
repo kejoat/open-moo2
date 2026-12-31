@@ -16490,7 +16490,7 @@
 				"de": "Vor dem Aufbruch und vor der Kriegserklärung gibt der Computergegner den Plan auf, wenn die Kolonie nicht mehr besteht oder jemand anderem gehört. Dafür merkt er sich, gegen wen jeder Plan geht. Schiffe, die schon unterwegs sind, behalten ihren Befehl."
 			},
 			"play": "only_then",
-			"difficulty": "unknown",
+			"difficulty": "same",
 			"default": {
 				"remake": "off",
 				"classic": "off"
@@ -16525,6 +16525,15 @@
 					"note": {
 						"en": "Off until the owner has decided.",
 						"de": "Aus, bis der Eigentümer entschieden hat."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "checked",
+					"issue": 2668,
+					"note": {
+						"en": "Measured in 1000 pairs of games: 973 stayed the same to the end. Colonies lost by the person -0.1 % (±0.3), beaten as often, and the computer empires as strong as before.",
+						"de": "Gemessen in 1000 Spielpaaren: 973 blieben bis zum Ende gleich. Verlorene Kolonien des Spielers -0,1 % (±0,3), gleich oft besiegt, und die Computerreiche so stark wie vorher."
 					}
 				}
 			]
@@ -16589,8 +16598,8 @@
 					"event": "checked",
 					"issue": 2583,
 					"note": {
-						"en": "Measured with a person who provokes everybody, 1000 pairs of games: of 88 such plans 55 were forgotten a turn later, with the repair 2 of 75. Colonies lost to secret attacks: 320 instead of 309. The computer empires do not get stronger. Off until the owner has decided.",
-						"de": "Gemessen mit einem Spieler, der alle reizt, 1000 Spielpaare: Von 88 solchen Plänen waren 55 einen Spielzug später vergessen, mit der Reparatur 2 von 75. Durch geheime Angriffe verlorene Kolonien: 320 statt 309. Die Computerreiche werden nicht stärker. Aus, bis der Eigentümer entschieden hat."
+						"en": "Measured in 1000 pairs of games with a person who provokes everybody: without the repair 55 of 78 such plans were forgotten a turn later, with it 2 of 68. The person lost 0.9 % more colonies (±0.8) and was beaten as often. The computer empires do not get stronger. Off until the owner has decided.",
+						"de": "Gemessen in 1000 Spielpaaren mit einem Spieler, der alle reizt: Ohne die Reparatur waren 55 von 78 solchen Plänen einen Spielzug später vergessen, mit ihr 2 von 68. Der Spieler verlor 0,9 % mehr Kolonien (±0,8) und wurde gleich oft besiegt. Die Computerreiche werden nicht stärker. Aus, bis der Eigentümer entschieden hat."
 					}
 				}
 			]
