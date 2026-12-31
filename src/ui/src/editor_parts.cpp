@@ -125,6 +125,44 @@ std::string cut_line(const ReadingFont& font, std::string text, std::int32_t roo
     return text + "...";
 }
 
+std::string fitted_sentence(const ReadingFont& font, std::string words, std::int32_t room) {
+    const auto too_long = [&](const std::string& text) {
+        return text_lines(text, room, font.measure()).size() > kStatusLines;
+    };
+    if (!too_long(words)) {
+        return words;
+    }
+    while (!words.empty() && too_long(words + "...")) {
+        drop_last_character(words);
+    }
+    while (words.ends_with(' ')) {
+        words.pop_back();
+    }
+    return words + "...";
+}
+
+void draw_sentence(ReadingInk& ink, const ReadingFont& font, render::Rect status, std::int32_t left, std::int32_t right,
+                   const std::string& words) {
+    const std::string shown = fitted_sentence(font, words, right - left);
+    const std::size_t count = text_lines(shown, right - left, font.measure()).size();
+    const std::int32_t rows = static_cast<std::int32_t>(std::min(count, kStatusLines)) * font.pitch();
+    ink.lines({left, status.y + (status.h - rows) / 2 + 1}, shown, right - left, kStatusLines);
+}
+
+std::unique_ptr<Screen> sentence_box(const EditorArt* art, bool german, const std::string& words) {
+    if (words.empty() || art == nullptr || !art->metal || !art->metal->help) {
+        return nullptr;
+    }
+    return std::make_unique<HelpBoxScreen>(art->metal->help, german ? "Hinweis" : "Note", words);
+}
+
+render::Rect list_button(render::Rect list, render::Rect status, render::Rect repair, bool repairs) {
+    if (list.y >= status.y && list.x - status.x < kNarrowLine && !repairs) {
+        list.x = repair.x + repair.w - list.w;
+    }
+    return list;
+}
+
 // ---- typing ---------------------------------------------------------------------------------------------------------
 
 std::vector<TextLine> TypedField::all_lines(std::string_view text) const {
@@ -293,7 +331,7 @@ Bilingual lamp_words(editor::Work::Lamp lamp) noexcept {
     constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
                                                {"saved", "gespeichert"},
                                                {"saving ...", "speichert ..."},
-                                               {"not saved", "nicht gesichert"},
+                                               {"not saved", "ungesichert"},
                                                {"changed outside", "außen geändert"}}};
     return kLamps[static_cast<std::size_t>(lamp)];
 }

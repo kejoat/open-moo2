@@ -16,12 +16,14 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/ui/src/editor_parts.hpp"
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
 #include "field_stack.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/json.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -803,5 +805,99 @@ TEST_CASE("editor, list of mistakes review: in a small window its button takes n
                 CHECK(apart);
             }
         }
+    }
+}
+
+TEST_CASE("editor, list of mistakes: SHOW ME lights the number the hint is about (#2822)", "[ui][editor][showme]") {
+    Hands h([](editor::Work& work) {
+        return std::vector{editor::set_value(
+            node(work, "map", {std::string{"goals"}, std::size_t{0}, std::string{"when"}, std::string{"count"}}),
+            editor::number_value(60))};
+    });
+    const auto lit = [&] {
+        const auto all = h.spots();
+        const auto at = std::ranges::find(all, h.page<MapRulesScreen>().focus(), &EditorScreen::Spot::id);
+        return at != all.end() ? at->label : std::string{};
+    };
+    h.round("The goal asks for 60", [&] { CHECK(lit() == "60 systems"); });
+}
+
+TEST_CASE("editor, chart: a title takes 60 letters, also when they are umlauts (#2825)", "[ui][editor][chart]") {
+    std::string umlauts;
+    for (int n = 0; n < 60; ++n) {
+        umlauts += "\xC3\xBC";
+    }
+    for (const int field : {chart_spot::kStationTitle, chart_spot::kCampaignTitle}) {
+        Hands h({}, {1920, 1080});
+        h.click(field);
+        const auto title = [&] {
+            return field == chart_spot::kCampaignTitle ? h.work().plan().title : h.work().chart().find("map")->title;
+        };
+        InputEvent all;
+        all.key = Key::character;
+        all.character = 'a';
+        all.ctrl = true;
+        h.fields.stack.handle(all);
+        TextEdit whole{false};
+        std::string text;
+        CHECK(whole.insert(text, umlauts + "x", title_rule(nullptr, 60)));
+        CHECK(text == umlauts);  // the 61st letter has no room
+        h.fields.type(std::string(70, 'x'));
+        CHECK(title() == std::string(60, 'x'));
+    }
+}
+
+TEST_CASE("editor, chart: the counter of a long text has a row of its own (#2827)", "[ui][editor][chart]") {
+    std::string scene;
+    Hands h({}, {960, 540});
+    scene = added(h.work(), StationKind::scene, "map");
+    h.desk->place.chart.station = scene;
+    h.desk->place.chart.tab = ChartPlace::Tab::station;
+    const auto type = [&](int count) {
+        std::string text = "line";
+        for (int n = 1; n < count; ++n) {
+            text += "\nline";
+        }
+        const auto page = editor::page_of(h.work().document(), *h.work().chart().find(scene), 0);
+        REQUIRE(h.work().type_text("t", page.named, text, {}).empty());
+        h.work().finish_typing();
+    };
+    type(2);
+    const std::size_t rows = h.page<ChartScreen>().text_rows();
+    REQUIRE(rows > 3);
+    type(static_cast<int>(rows));
+    CHECK(h.page<ChartScreen>().text_rows() == rows);  // all of it is seen, and nothing is counted
+    type(static_cast<int>(rows) + 1);
+    CHECK(h.page<ChartScreen>().text_rows() == rows - 1);
+}
+
+TEST_CASE("editor: the button for the list leaves the sentence at the bottom its room (#2826)",
+          "[ui][editor][showme]") {
+    for (const EditorPage from : {EditorPage::chart, EditorPage::console, EditorPage::rules}) {
+        INFO("page " << static_cast<int>(from));
+        Hands h({}, {960, 540}, Language::german, from);
+        const auto all = h.spots();
+        const auto button = std::ranges::find(all, kListAll, &EditorScreen::Spot::id);
+        REQUIRE(button != all.end());
+        CHECK(button->rect.x > 420);  // nothing is to repair: two lines before it hold every sentence
+    }
+}
+
+TEST_CASE("editor: a sentence at the bottom that needs more than two lines ends in dots (#2826)", "[ui][editor]") {
+    const ReadingFont font(kReadingHeights.front());
+    const std::int32_t room = font.width("The neighbours claim the gate.");
+    const auto lines_of = [&](const std::string& text) { return text_lines(text, room, font.measure()).size(); };
+    const std::string two = "The neighbours claim the gate. The time ends.";
+    REQUIRE(lines_of(two) == 2);
+    CHECK(editor_parts::fitted_sentence(font, two, room) == two);
+    for (const std::string& words :
+         {two + " It takes longer than that, choose a later turn.",
+          std::string{"Für Äcker, Öfen und Übungen fehlt müden Bürgern früher oder später die Zeit."}}) {
+        const std::string shown = editor_parts::fitted_sentence(font, words, room);
+        INFO(shown);
+        CHECK(lines_of(shown) == 2);
+        CHECK(shown.ends_with("..."));
+        CHECK(is_utf8(shown));  // no letter is cut in half
+        CHECK(words.starts_with(shown.substr(0, shown.size() - 3)));
     }
 }

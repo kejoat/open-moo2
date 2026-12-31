@@ -67,6 +67,8 @@ struct TextRule {
 
 // The rule of a text of the Remake's own windows with at most `most` bytes.
 [[nodiscard]] TextRule own_text_rule(const TextTools* tools, std::size_t most, bool lines = false);
+// The same for a title: `most` letters, however many bytes each of them takes (#2825).
+[[nodiscard]] TextRule title_rule(const TextTools* tools, std::size_t most);
 
 // Pixels a piece of stored text takes.
 using TextWidth = std::function<std::int32_t(std::string_view)>;

@@ -509,7 +509,7 @@ TextLimit limit_of(const TextRow& row, bool main) noexcept {
         return {.letters = campaign::kStarNameLetters, .star = true};
     }
     if (member == "title") {
-        return {.letters = campaign::kTitleSigns};
+        return {.letters = campaign::kTitleSigns, .title = true};
     }
     if (member == "name" || member == "ruler" || member == "needs_text" || list == "options") {
         constexpr std::size_t kLine = 90;

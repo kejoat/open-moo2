@@ -68,6 +68,19 @@ void leave_check(EditorDesk& desk);
 // A line that ends in "..." where it has no more room.
 [[nodiscard]] std::string cut_line(const ReadingFont& font, std::string text, std::int32_t room);
 
+// ---- the line at the bottom -----------------------------------------------------------------------------------------
+
+// The sentence at the bottom has two lines: a longer one ends in "...", and a right click shows all of it (#2826).
+inline constexpr std::size_t kStatusLines = 2;
+[[nodiscard]] std::string fitted_sentence(const ReadingFont& font, std::string words, std::int32_t room);
+void draw_sentence(ReadingInk& ink, const ReadingFont& font, render::Rect status, std::int32_t left, std::int32_t right,
+                   const std::string& words);
+// The box with the whole sentence; null = there is none.
+[[nodiscard]] std::unique_ptr<Screen> sentence_box(const EditorArt* art, bool german, const std::string& words);
+// A line with less room than this gives its button for the list the place of a repair that is not there.
+inline constexpr std::int32_t kNarrowLine = 400;
+[[nodiscard]] render::Rect list_button(render::Rect list, render::Rect status, render::Rect repair, bool repairs);
+
 // ---- the large pages ------------------------------------------------------------------------------------------------
 
 inline constexpr std::int32_t kEdge = 8;  // free pixels at the sides of a part
@@ -76,6 +89,7 @@ inline constexpr std::int32_t kSocket = 6;                // the metal around a 
 inline constexpr std::int32_t kHeadingRows = 24;          // rows of a heading or of the tabs
 inline constexpr std::int32_t kColumnGap = 10;            // between the two columns of the wide panel
 inline constexpr std::int32_t kListWidth = 66;            // of the button for the list of mistakes and gaps
+inline constexpr std::int32_t kLampWords = 72;            // of "saved" and its like beside two tabs (#2828)
 inline constexpr Bilingual kListWord{"Check", "Prüfen"};  // "List" is a tab of the page "goals and events"
 
 // How high a small x is: larger letters where there is room for them, and with the switch for larger boxes.

@@ -726,7 +726,8 @@ bool TextsScreen::text_key(const InputEvent& e) {
         walk(1);
         return true;
     }
-    TextRule rule = own_text_rule(text_tools(), t->limit.letters, field.lines);
+    TextRule rule = t->limit.title ? title_rule(text_tools(), t->limit.letters)
+                                   : own_text_rule(text_tools(), t->limit.letters, field.lines);
     if (t->limit.star) {                       // counted in letters, and only what a star's name can hold
         constexpr std::int32_t kWidest = 112;  // as in the guide: the game's own box takes no wider name
         rule.room = [most = t->limit.letters,
@@ -900,6 +901,11 @@ Transition TextsScreen::handle(const InputEvent& e) {
         if (const auto help = under != all.end() ? help_of(under->id) : std::nullopt;
             help && art_ && art_->metal && art_->metal->help) {
             return Transition::push(std::make_unique<HelpBoxScreen>(art_->metal->help, help->first, help->second));
+        }
+        if (under == all.end() && places().status.contains(e.pos)) {  // the whole sentence at the bottom
+            if (auto box = editor_parts::sentence_box(art_.get(), german(), status())) {
+                return Transition::push(std::move(box));
+            }
         }
         return under == all.end() ? press(kBack) : Transition::stay();
     }

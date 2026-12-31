@@ -199,7 +199,9 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 - **The numbers, measured** (2026-12-27, `tests/app/editor_numbers_data_test.cpp`, hidden): the computer in the player's place, which knows nothing of the goal, on 100 small galaxies a new campaign begins with. It held the proposed 3 or 4
   systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
 - **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
-  Ctrl + Z and Ctrl + Y everywhere. A right click explains.
+  Ctrl + Z and Ctrl + Y everywhere. A right click explains; on the line at the bottom it shows the whole sentence, which ends in "..." when two lines are not enough (#2826).
+  Without a repair CHECK stands at the end of a narrow line, so the sentence has the room before it.
+- **A title** (of the campaign or a station) has 60 letters, whatever letters they are (#2825); the format counts them the same way.
 - **A campaign with more in it** opens on the chart (3.13); the guide shows its maps one at a time. A map with more than three opponents, several pages in its box, a guide or switches of its own is made by hand: no page of the guide opens for it but goals and events (3.14). Of more than five goals the guide shows the first five. Sequences, choices and more endings that somebody has written round the one map stay word for word (#1778), and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
@@ -322,6 +324,9 @@ have no list: they are about one map and tell its worst mistake.
 - **Looking changes nothing:** no page writes anything because it is opened or left; a text that is missing in a file by hand is told, not filled.
 - **Nothing hides anything else:** a way that is missing no longer keeps other mistakes of its station out of the list, and the guide says everything it knows about a map, not only the first. The reader tells at most fifty mistakes and fifty hints; how many more there are is said below the list. **It works in three stages,**
   the file, the ways and names, the texts, and a later one begins when the one before is right: then the line says that more may come up.
+- **A hint of the guide leads to the value it is about** (#2822): the number of systems, the last turn, the opponent, the star. A time that is too short is told once (#2823), by the reader only for goals the guide does not know (numbers for each difficulty).
+  A number of systems above what any galaxy has is a hint, however large it is (#2821). An empty page, question or answer is a hint (#2824).
+- **Every map has its galaxy** (#2820), also those behind the first one: the program looks at it in a small campaign of its own, whose one map is always called `map`.
 - **Keys:** the arrows walk through the list, Page Up and Page Down, Home and End, Enter = SHOW ME, F8 the next one, F5 plays, F1 lists the keys of the page. A double click on a line is SHOW ME, too.
 
 ### 3.16 What the second half of step E7 has built (#2515)

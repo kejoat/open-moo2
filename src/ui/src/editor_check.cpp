@@ -635,6 +635,11 @@ Transition CheckScreen::handle(const InputEvent& e) {
             help && art_ && art_->metal && art_->metal->help) {
             return Transition::push(std::make_unique<HelpBoxScreen>(art_->metal->help, help->first, help->second));
         }
+        if (under == all.end() && places().status.contains(e.pos)) {  // the whole sentence at the bottom
+            if (auto box = editor_parts::sentence_box(art_.get(), german(), status())) {
+                return Transition::push(std::move(box));
+            }
+        }
         return under == all.end() ? press(kBack) : Transition::stay();
     }
     if (e.button != MouseButton::left || under == all.end() || !under->enabled) {

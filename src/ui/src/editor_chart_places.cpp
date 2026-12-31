@@ -251,7 +251,7 @@ Places ChartScreen::places() const {
 
     const render::Rect side = narrow ? work : out.frame.side();
     const std::int32_t tabs = narrow ? 3 : wide ? 0 : 2;
-    const std::int32_t tab_width = narrow ? 112 : std::min((side.w - 2 * kEdge - 6 - 62) / 2, 100);
+    const std::int32_t tab_width = narrow ? 112 : std::min((side.w - 2 * kEdge - 6 - kLampWords) / 2, 100);
     for (std::int32_t i = 0; i < tabs; ++i) {
         out.tabs.push_back({side.x + kEdge + i * (tab_width + 6), side.y + 5, tab_width, kButtonHeight});
     }
@@ -290,6 +290,12 @@ Places ChartScreen::places() const {
         if (const ChartStation* s = chosen()) {
             out.first_way = place_->chart.first_way;
             put_station(out, stack(out.station), rows, *s);
+            if (out.area.w > 0 && out.area_rows > 1) {
+                const std::string words = editor::page_of(desk_->work->document(), *s, place_->chart.page).words;
+                if (field_of(kPage, out).all_lines(words).size() > out.area_rows) {
+                    --out.area_rows;  // the counter never lies on the text (#2827)
+                }
+            }
         }
     }
     if (campaign) {
@@ -513,9 +519,17 @@ void ChartScreen::campaign_spots(std::vector<Spot>& out, const Places& at) const
                    .enabled = work().guide_fits()});
 }
 
+std::size_t ChartScreen::text_rows() const {
+    return places().area_rows;
+}
+
 void ChartScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
     if (work().lamp() != editor::Work::Lamp::outside && !place_->chart.pick) {
-        out.push_back({.id = kListAll, .rect = at.list_all, .label = say(kListWord)});
+        const editor::Point* p = note_.empty() ? point() : nullptr;
+        const bool repairs = p != nullptr && p->repair != editor::Point::Repair::none;
+        out.push_back({.id = kListAll,
+                       .rect = editor_parts::list_button(at.list_all, at.status, at.repair, repairs),
+                       .label = say(kListWord)});
     }
     if (work().lamp() == editor::Work::Lamp::outside) {
         out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});

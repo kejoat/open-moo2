@@ -791,14 +791,11 @@ void MapRulesScreen::status_spots(std::vector<Spot>& out, const Places& at) cons
     const std::vector<editor::Point> all = points();
     // The way to the check of the whole campaign. A narrow line keeps its room for the sentence: without a repair the
     // button stands in the place of that one.
-    render::Rect list = at.list_all;
-    constexpr std::int32_t kNarrowLine = 300;
     const bool repairs =
         note_.empty() && !all.empty() && all[std::min(point_, all.size() - 1)].repair != editor::Point::Repair::none;
-    if (list.y >= at.status.y && list.x - at.status.x < kNarrowLine && !repairs) {
-        list.x = at.repair.x + at.repair.w - list.w;
-    }
-    out.push_back({.id = chart_spot::kListAll, .rect = list, .label = say(kListWord)});
+    out.push_back({.id = chart_spot::kListAll,
+                   .rect = editor_parts::list_button(at.list_all, at.status, at.repair, repairs),
+                   .label = say(kListWord)});
     if (!note_.empty() || all.empty()) {
         return;
     }
