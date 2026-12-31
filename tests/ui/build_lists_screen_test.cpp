@@ -289,6 +289,28 @@ TEST_CASE("build list editor: a list can be made with the keyboard alone (#1352)
     CHECK(edit.handle(key(ui::Key::enter)).kind == Kind::pop);
 }
 
+TEST_CASE("build list editor: Shift + Enter on an empty list does not accept", "[ui][build-lists][mark]") {
+    using ui::Key;
+    std::vector<BuildList> kept;
+    test::FieldStack f(false);
+    f.open<ui::BuildListEditScreen>(art(), BuildList{"x", {}, {}}, Items{},
+                                    [&kept](BuildList changed) { kept.push_back(std::move(changed)); });
+    f.key(Key::tab);
+    f.key(Key::tab);
+    for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+        f.stack.tick();
+    }
+    f.key(Key::enter, true);
+    REQUIRE(kept.empty());
+    f.key(Key::enter);
+    CHECK(kept.size() == 1);
+
+    ui::BuildListEditScreen typing(art(), {"x", {}, {}}, {}, nullptr);
+    auto answer = key(Key::enter);
+    answer.shift = true;
+    CHECK(typing.handle(answer).kind == Kind::pop);  // still typing the name
+}
+
 TEST_CASE("build list editor: Escape puts a picked entry back, the next one leaves (#2556)", "[ui][build-lists]") {
     ui::BuildListEditScreen edit(art(), {"x", {}, {1, 2}}, {}, nullptr);
     for (const ui::Key k : {ui::Key::tab, ui::Key::tab, ui::Key::space}) {

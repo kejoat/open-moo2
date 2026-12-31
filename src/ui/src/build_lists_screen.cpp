@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/text_input.hpp"
 #include "text_edit_draw.hpp"
 
@@ -663,6 +664,10 @@ std::optional<Transition> BuildListEditScreen::button_key(const InputEvent& e) {
 // Typing the name; Tab goes on to the two lists, the buttons and back; Escape puts a picked entry back, else cancels;
 // Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
+    // An empty list has no marked row, so Shift + Enter can reach us here.
+    if (mark_explains(e) && part_ != Part::name) {
+        return Transition::stay();
+    }
     // Outside of the name Space presses: once for each press, and not the line the light has just jumped to by itself.
     if (e.key != Key::space) {
         space_rests_ = 0;
