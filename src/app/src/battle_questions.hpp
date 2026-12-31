@@ -112,6 +112,7 @@ struct BattleQuestion {
     bool won = false;
     int defender = -1;  // attacked: the human defends against `attacker` (colony slot in `colony`, star in `star`)
     sim::CombatSummary summary{};  // report: the counts of the battle just fought
+    int unseen_attackers = 0;      // of the attacker's losses: gone before the battle was seen (turn.hpp)
     bool after_notice = false;     // report: the window "attacked" came before (the title's outline colour, #272)
     // monster: the one in orbit at `star` asks `human` for money. The style the galaxy map's panel was written in last.
     std::function<render::TextStyle()> panel_style{};

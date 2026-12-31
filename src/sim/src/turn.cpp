@@ -2259,6 +2259,13 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     const int first_round = setup.state.round;
     int result = setup.result;
     bool played_on_screen = false;
+    int unseen = 0;  // ships of the attacker that the set-up has taken out already
+    for (int i = 1; i < setup.state.combat.count; ++i) {
+        unseen += setup.state.combat.ships.u8(i, sf::removed) != 0 &&
+                          setup.state.combat.ships.u8(i, sf::owner) == setup.state.combat.attacker_player
+                      ? 1
+                      : 0;
+    }
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         if (c.hooks.tactical_play) {
             const std::optional<int> played = c.hooks.tactical_play(ts, setup);
@@ -2305,7 +2312,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     }
     const int r = tactical_end_of_combat(st, setup, f, result, tc, env);
     if (played_on_screen && c.hooks.tactical_report) {
-        c.hooks.tactical_report(st, setup.state.combat, f.star, r);
+        c.hooks.tactical_report(st, setup.state.combat, f.star, r, unseen);
     }
     if (!setup.fault.empty()) {
         ts.notes.emplace_back("tactical battle at star " + std::to_string(f.star) + ": " + setup.fault);
@@ -2638,7 +2645,7 @@ void battle_step(Ctx& c) {
             }
             summary->reset();
         };
-        be.tactical = [&c, &ts, &st, &ai, &fl, strategic, &rounds](BattleFight& f) {
+        be.tactical = [&c, &ts, &st, &ai, &fl, strategic, summary, &rounds](BattleFight& f) {
             rounds = 0;
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
@@ -2661,7 +2668,12 @@ void battle_step(Ctx& c) {
             c.effect("battles", {10, f.attacker, f.defender, f.star});
             ts.notes.emplace_back("a tactical battle at star " + std::to_string(f.star) +
                                   " was fought by the auto-resolve (" + why + ")");
-            return strategic(f);
+            const int result = strategic(f);
+            if (summary->has_value() && c.hooks.fallback_report) {
+                c.hooks.fallback_report(st, **summary);
+            }
+            summary->reset();
+            return result;
         };
         be.colony_beaten = [&c, &ts, &st, &rules, &cae, &ce](const std::vector<int>& fleet, int colony,
                                                              BattlePresence& step_tables, int star) {

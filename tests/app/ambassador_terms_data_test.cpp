@@ -190,6 +190,16 @@ TEST_CASE(
                 CHECK((count(message, "\x93") > 0) == about_star);
             }
             // Look before the decoder drops unknown marks. Report only numbers, never the game's words (#2662).
+            // The offer of a joint war names nobody, so nothing of it can be missing (#2662).
+            constexpr int kJointWar = 0x7D;
+            const auto joint = ui::load_diplomacy_message(*session.assets, kJointWar);
+            REQUIRE(joint.has_value());
+            CHECK(std::ranges::none_of(joint->slots, [](const std::string& words) {
+                return std::ranges::any_of(words, [](char c) {
+                    const auto code = static_cast<unsigned char>(c);
+                    return code >= 0x84 && code <= 0x95;
+                });
+            }));
             constexpr int kGiftThanks =
                 0x89;  // nobody says it: only an empire a person has given nothing to would (#831)
             for (int message = 0x82; message <= 0xAF; ++message) {
