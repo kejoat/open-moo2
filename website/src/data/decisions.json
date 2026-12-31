@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q168",
+			"when": "later",
+			"issue": 159,
+			"title": "Mods with scripts: may they join in while the game calculates a turn?",
+			"asked": "2026-12-31",
+			"about": "A script could be asked for every single number, for example how much food a colony makes. The game calculates such numbers thousands of times in a turn: for every forecast, every explanation under the pointer and every plan of the computer players. Mods can already change all these numbers with a fixed list, without a script.",
+			"options": [
+				{ "key": "A", "name": "Not in 1.0", "means": "Scripts act between two turns: presents, small events, messages." },
+				{ "key": "B", "name": "Yes, in 1.0", "means": "Mods could make rules like \"farms bring more while there is peace\". Turns get slower, and every place that shows a number has to ask the script too, or it shows something wrong." }
+			],
+			"recommend": "A",
+			"why": "The list of numbers does most of it, and nothing the game shows can become wrong."
+		},
+		{
 			"id": "Q167",
 			"when": "later",
 			"issue": 159,
