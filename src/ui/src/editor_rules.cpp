@@ -1178,7 +1178,7 @@ void MapRulesScreen::show_target(const editor::Target& target) {
             put_focus(kRuleField + static_cast<int>(n));
             keep_in_sight();
             const std::vector<Spot> all = spots();
-            if (std::ranges::find(all, kNameField, &Spot::id) != all.end()) {
+            if (target.names && std::ranges::find(all, kNameField, &Spot::id) != all.end()) {
                 put_focus(kNameField);
             }
             return;

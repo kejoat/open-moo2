@@ -35,6 +35,7 @@ struct Target {
     std::size_t number = 0;
     Path at{};  // from the map on
     std::string member{}, text_key{};
+    bool names = false;  // of a field with a star: its name is wrong, not which one it is
     std::string file{};
     std::uint32_t line = 0;  // as the file is saved; 0 = the whole file
 };

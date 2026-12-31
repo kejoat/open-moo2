@@ -694,6 +694,19 @@ TEST_CASE("campaign story: a level that is not offered brings no warning, a hidd
                                     "\"difficulty\": { \"levels\": [\"easy\", \"normal\"] },\n\"nodes\": [");
     silent(levels, "of its counter");
     warns(openmoo2::test::small_files(with(small_campaign(), when, counter)), "(Hard)", "(Schwer)");
+    // Two reasons on two levels are two sentences (#2823): out of time on Normal, out of reach on Hard.
+    const auto two = open_package(openmoo2::test::small_files(with(
+        small_campaign(),
+        R"("when": { "is": "owns_systems", "who": "player", "count": 3 }, "hold_turns": 2, "until_turn": { "easy": 30, "normal": 20, "hard": 10 })",
+        R"("text": "title", "when": { "is": "counter", "variable": "trust", "at_least": { "easy": 1, "normal": 1, "hard": 99 } }, "hold_turns": 5, "until_turn": { "easy": 10, "normal": 2, "hard": 10 })")));
+    INFO((two ? sentences_of((*two)->warnings) : sentences_of(two.error())));
+    REQUIRE(two);
+    const auto told = [&](Fault fault) {
+        const auto at = std::ranges::find((*two)->warnings, fault, &Problem::fault);
+        return at != (*two)->warnings.end() ? at->values.at(1) : std::string{};
+    };
+    CHECK(told(Fault::goal_too_late) == "Normal");
+    CHECK(told(Fault::goal_too_high) == "Hard");
     warns(openmoo2::test::small_files(
               with(small_campaign(), when, "\"hidden\": true, \"when\": { \"is\": \"flag\", \"variable\": \"met\" }")),
           "has no \"text\"", "hat keinen");

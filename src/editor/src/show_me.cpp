@@ -95,6 +95,8 @@ Target in_map(const Document& document, const ChartStation& s, bool guided, cons
                     continue;
                 }
                 if (auto found = speaks_of(list.value, id, in)) {
+                    found->names =
+                        word_at(at, kNode + 2) != "star";  // two places with one star: another star is chosen
                     return *found;
                 }
             }

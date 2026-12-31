@@ -700,6 +700,10 @@ TEST_CASE("check list: a time that is too short is told once, in plain words (#2
     CHECK(p.text.de.find("nicht zu erreichen (Schwer)") != std::string::npos);
     CHECK(p.text.en.find("not made with the editor") == std::string::npos);
     CHECK(p.text.en.find("until_turn") == std::string::npos);
+    // SHOW ME lights its last turn, not the goal as a whole.
+    const Target there = levels->target_of(p);
+    CHECK(there.where == Where::rule);
+    CHECK(there.member == "until_turn");
 }
 
 TEST_CASE("check list: an empty page is told, and SHOW ME leads to it (#2824)", "[editor][showme]") {
@@ -722,4 +726,42 @@ TEST_CASE("check list: an empty page is told, and SHOW ME leads to it (#2824)", 
     const auto answer =
         empty(node_at(*base, choice, {std::string{"options"}, std::size_t{0}, std::string{"text"}}), "");
     CHECK(target(*answer, "is empty").where == Where::answer);
+}
+
+TEST_CASE("check list: systems are counted in goals the guide has no card for, too (#2821)", "[editor][showme]") {
+    const auto base = new_work();
+    const auto with_goal = [&](const std::string& goal, const char* difficulty = nullptr) {
+        std::vector<Command> commands{
+            set_value(node_at(*base, "map", {std::string{"goals"}, std::size_t{0}}), json(goal))};
+        if (difficulty != nullptr) {
+            commands.push_back(set_value(main_at({std::string{"difficulty"}}), json(difficulty)));
+        }
+        return by_hand(*base, std::move(commands));
+    };
+    const std::string systems = R"({ "is": "owns_systems", "who": "player", "count": )";
+    const auto goal = [&](const std::string& when) {
+        return R"({ "id": "hold", "need": "required", "text": "title", "when": )" + when + " }";
+    };
+    const auto hints = [](const Work& work) {
+        return std::ranges::count_if(work.points(), [](const Point& p) {
+            return p.text.en.find("Systems you can settle") != std::string::npos;
+        });
+    };
+    // With words of its own.
+    const auto words = with_goal(goal(systems + "99 }"));
+    INFO(all_of(*words));
+    const Target there = target(*words, "The goal asks for 99.");
+    CHECK(there.where == Where::rule);
+    CHECK(there.member == "count");
+    // With a number for each level: only the levels that count are named.
+    const std::string levels = systems + R"({ "easy": 2, "normal": 3, "hard": 99 } })";
+    const auto hard = with_goal(goal(levels));
+    CHECK(target(*hard, "The goal asks for 99 (Hard).").member == "count");
+    CHECK(hints(*with_goal(goal(levels), R"({ "levels": ["easy", "normal"] })")) == 0);
+    // Inside a group it counts when nothing else can make up for it.
+    const std::string turn = R"({ "is": "turn_reached", "turn": 20 })";
+    CHECK(hints(*with_goal(goal(R"({ "all": [)" + turn + ", " + systems + "99 }] }"))) == 1);
+    CHECK(hints(*with_goal(goal(R"({ "any": [)" + turn + ", " + systems + "99 }] }"))) == 0);
+    CHECK(hints(*with_goal(goal(R"({ "not": )" + systems + "99 } }"))) == 0);
+    CHECK(hints(*with_goal(goal(systems + "2 }"))) == 0);
 }

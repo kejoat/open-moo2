@@ -123,6 +123,9 @@ struct Hands {
         if (const auto* rules = dynamic_cast<const MapRulesScreen*>(top)) {
             return rules->spots();
         }
+        if (const auto* texts = dynamic_cast<const TextsScreen*>(top)) {
+            return texts->spots();
+        }
         return on_list() ? list().spots() : page<EditorScreen>().spots();
     }
     [[nodiscard]] bool has(int id) {
@@ -842,6 +845,10 @@ TEST_CASE("editor, chart: a title takes 60 letters, also when they are umlauts (
         std::string text;
         CHECK(whole.insert(text, umlauts + "x", title_rule(nullptr, 60)));
         CHECK(text == umlauts);  // the 61st letter has no room
+        h.fields.clipboard = umlauts + "x";
+        h.fields.ctrl('v');
+        CHECK(title() == umlauts);
+        h.fields.ctrl('a');
         h.fields.type(std::string(70, 'x'));
         CHECK(title() == std::string(60, 'x'));
     }
@@ -900,4 +907,48 @@ TEST_CASE("editor: a sentence at the bottom that needs more than two lines ends 
         CHECK(is_utf8(shown));  // no letter is cut in half
         CHECK(words.starts_with(shown.substr(0, shown.size() - 3)));
     }
+}
+
+TEST_CASE("editor: the title takes 60 umlauts in the guide and in the table of all texts, too (#2825)",
+          "[ui][editor]") {
+    std::string umlauts;
+    for (int n = 0; n < 60; ++n) {
+        umlauts += "\xC3\xBC";
+    }
+    {
+        Hands h({}, {1280, 720}, Language::english, EditorPage::name);
+        h.click(editor_spot::kTitle);
+        h.fields.ctrl('a');
+        h.fields.clipboard = umlauts + "x";
+        h.fields.ctrl('v');
+        CHECK(h.work().plan().title == umlauts);
+    }
+    Hands h({}, {1280, 720}, Language::english, EditorPage::texts);
+    h.click(texts_spot::kMainText);  // the first line of the table: the name of the campaign
+    h.fields.ctrl('a');
+    h.fields.clipboard = umlauts + "x";
+    h.fields.ctrl('v');
+    CHECK(h.work().plan().title == umlauts);
+}
+
+TEST_CASE("editor, list of mistakes: SHOW ME for a star that cannot be settled leaves its name alone (#2822)",
+          "[ui][editor][showme]") {
+    Hands h;
+    editor::Plan plan = h.work().plan();
+    plan.tasks.push_back(*editor::new_task(editor::Card::settle, plan, h.work().galaxy(), false));
+    plan.tasks.back().name = "Lantern";
+    plan.tasks.back().star = 7;  // the black hole of the made-up galaxy
+    REQUIRE(h.work().change("s", plan).empty());
+    h.open_list();
+    h.choose("cannot be settled");
+    h.fields.key(Key::enter);
+    const int focus = h.page<MapRulesScreen>().focus();
+    CHECK(focus != rules_spot::kNameField);
+    CHECK(focus >= rules_spot::kRuleField);
+    const auto all = h.spots();
+    const auto at = std::ranges::find(all, focus, &EditorScreen::Spot::id);
+    REQUIRE(at != all.end());
+    CHECK(at->label == "Lantern");  // the field with the star is lit
+    h.fields.type("x");
+    CHECK(h.work().plan().tasks.back().name == "Lantern");
 }

@@ -16,6 +16,7 @@
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/named_texts.hpp"
 #include "openmoo2/editor/plain_words.hpp"
+#include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/rules.hpp"
 #include "openmoo2/editor/text_table.hpp"
 #include "own_text.hpp"
@@ -186,12 +187,76 @@ void add_field(Path& goal, FieldKind field) {
     }
 }
 
+// The condition that asks for more systems than the galaxy has, when nothing beside it can make up for that; empty =
+// it can come true on this level, as far as systems tell (#2821).
+std::optional<Path> too_many_systems(const JsonValue& when, const Path& at, int systems, std::size_t level,
+                                     int depth = 0) {
+    constexpr int kDeepest = 8;  // the reader allows four
+    if (!when.is_object() || depth > kDeepest) {
+        return std::nullopt;
+    }
+    if (text_in(when, "is") == "owns_systems") {
+        const RuleNumber n = number_in(when, *condition_form("owns_systems")->slot("count"));
+        return n.there && !n.share && n.values[level] > systems ? std::optional{at} : std::nullopt;
+    }
+    for (const std::string_view group : {"all", "any", "some"}) {
+        const std::vector<JsonValue>& parts = list_in(when, group);
+        std::vector<Path> never;
+        for (std::size_t i = 0; i < parts.size(); ++i) {
+            Path inner = at;
+            inner.insert(inner.end(), {std::string{group}, i});
+            if (auto found = too_many_systems(parts[i], inner, systems, level, depth + 1)) {
+                never.push_back(std::move(*found));
+            }
+        }
+        if (never.empty()) {
+            continue;
+        }
+        const RuleNumber count = number_in(when, Slot{.member = "count", .kind = SlotKind::amount});
+        const auto all = static_cast<std::int64_t>(parts.size());
+        const std::int64_t needed = group == "all"   ? all
+                                    : group == "any" ? 1
+                                                     : std::clamp<std::int64_t>(count.values[level], 1, all);
+        if (all - static_cast<std::int64_t>(never.size()) < needed) {
+            return never.front();
+        }
+    }
+    return std::nullopt;
+}
+
+struct Level {
+    std::string_view id;
+    Words name;
+};
+const std::array<Level, 3>& all_levels() {
+    static const std::array<Level, 3> kLevels{
+        {{"easy", {"Easy", "Leicht"}}, {"normal", {"Normal", "Normal"}}, {"hard", {"Hard", "Schwer"}}}};
+    return kLevels;
+}
+// Whether the campaign can be begun on this level.
+bool offers(const Document& document, std::string_view level) {
+    const JsonValue* difficulty = document.find({std::string{kMain}, std::string{"difficulty"}});
+    const JsonValue* list = difficulty != nullptr ? difficulty->find("levels") : nullptr;
+    return list == nullptr || !list->is_array() ||
+           std::ranges::any_of(list->items, [&](const JsonValue& v) { return v.is_string() && v.string == level; });
+}
+
 // The place of a finding in campaign.json; of a text the member that names it, for the file of a language says nothing
 // about where the player reads it.
 Path place_of(const Document& document, const Chart& chart, const std::vector<NamedText>& texts, const Finding& f) {
     const campaign::Problem& p = f.problem;
     if (p.fault == Fault::star_name && p.values.size() > 1) {
         return in_list(document, chart, p.station, "places", p.values[1]);
+    }
+    if (p.fault == Fault::star_taken && !p.values.empty()) {  // which star it is, not its name
+        Path place = in_list(document, chart, p.station, "places", p.values.front());
+        place.emplace_back(std::string{"star"});
+        return place;
+    }
+    if (p.fault == Fault::goal_too_late && !p.values.empty()) {
+        Path goal = in_list(document, chart, p.station, "goals", p.values.front());
+        add_field(goal, FieldKind::until);
+        return goal;
     }
     if (names_a_text(p.fault) && !p.values.empty()) {
         const auto text = std::ranges::find(texts, p.values.front(), &NamedText::key);
@@ -228,6 +293,57 @@ private:
     const Document& document_;
     std::map<std::string, std::vector<Rule>> known_{};
 };
+
+// A goal that is none of the guide's cards, because it has a text or a number for each level: its systems are counted
+// all the same.
+void count_systems(const Document& document, const Chart& chart, const Plan& plan, const GalaxyFacts& galaxy,
+                   const std::function<std::string(const std::string&)>& on_map, InRules& in_rules,
+                   std::vector<Point>& out) {
+    const int systems = look_around(galaxy).systems;
+    for (const Task& task : plan.tasks) {
+        Path at = task.card == Card::by_hand ? in_list(document, chart, plan.map, "goals", task.id) : Path{};
+        const JsonValue* goal = at.empty() ? nullptr : document.find(at);
+        const JsonValue* when = goal != nullptr ? goal->find("when") : nullptr;
+        if (when == nullptr) {
+            continue;
+        }
+        at.emplace_back(std::string{"when"});
+        std::optional<Path> wrong;
+        std::int64_t asked = 0;
+        Words levels;
+        bool every = true;
+        for (std::size_t i = 0; i < all_levels().size(); ++i) {
+            const Level& level = all_levels()[i];
+            if (!offers(document, level.id)) {
+                continue;
+            }
+            const auto found = too_many_systems(*when, at, systems, i);
+            if (!found) {
+                every = false;
+                continue;
+            }
+            wrong = wrong ? wrong : found;
+            asked = std::max(
+                asked, number_in(*document.find(*found), *condition_form("owns_systems")->slot("count")).values[i]);
+            levels.en += (levels.en.empty() ? "" : ", ") + level.name.en;
+            levels.de += (levels.de.empty() ? "" : ", ") + level.name.de;
+        }
+        if (!wrong) {
+            continue;
+        }
+        const auto of = [&](const std::string& names) { return every ? std::string{} : " (" + names + ")"; };
+        wrong->emplace_back(std::string{"count"});
+        out.push_back(
+            {.kind = Advice::Kind::look,
+             .text = {on_map(std::format("Systems you can settle in this galaxy: {}. The goal asks for {}{}.", systems,
+                                         asked, of(levels.en))),
+                      on_map(std::format("Besiedelbare Systeme in dieser Galaxie: {}. Das Ziel verlangt {}{}.", systems,
+                                         asked, of(levels.de)))},
+             .station = plan.map,
+             .where = std::move(*wrong)});
+        in_rules.tell(out.back());
+    }
+}
 
 // What the chart and the guide have told already, in better words than the reader's. Everything else is a mistake of
 // its own, also at the same station.
@@ -505,6 +621,9 @@ std::vector<Point> points_of(const Document& document, const Chart& chart, const
             if (field) {
                 in_rules.tell(out.back());
             }
+        }
+        if (galaxy != nullptr) {
+            count_systems(document, chart, plan, *galaxy, on_map, in_rules, out);
         }
     }
     std::optional<std::set<std::string>> listed;  // the texts that the table has; read only when it is asked for
