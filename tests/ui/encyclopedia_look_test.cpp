@@ -299,6 +299,16 @@ TEST_CASE("encyclopedia: beside a short list the group of the line under the poi
     CHECK(heading(1).contains(kBrightWhite));
 }
 
+TEST_CASE("encyclopedia: a short list opens the line that is pressed at its right end (#2468)", "[ui][book]") {
+    ui::EncyclopediaScreen s(letter_art(), short_groups(), Language::english, 0);
+    ui::Surface surface;
+    s.draw(surface);
+    const render::Point at{s.layout().entry_bar.x + 3, s.entry_rect(3).value().y + 4};
+    CHECK(s.click_sound(at) == ui::ClickSound::field);
+    s.handle(pointer(ui::InputEvent::Type::mouse_down, at));
+    CHECK(s.page() == 3);
+}
+
 TEST_CASE("encyclopedia: the heading of the group that is looked through is a brighter white (#2631)",
           "[ui][book][mark]") {
     for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {

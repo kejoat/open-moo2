@@ -985,7 +985,9 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
         s.scroll_by(e.wheel > 0 ? -kWheelStep : kWheelStep);
         return Transition::stay();
     }
-    if (list_scroll_.handle(e) || page_scroll_.handle(e)) {
+    // A short list has no bar, and its lines go on in that place: a press there opens the line.
+    const bool on_bar = list_scroll_.scrolls() || e.type != InputEvent::Type::mouse_down;
+    if ((on_bar && list_scroll_.handle(e)) || page_scroll_.handle(e)) {
         return Transition::stay();
     }
     if (e.type != InputEvent::Type::mouse_down) {
