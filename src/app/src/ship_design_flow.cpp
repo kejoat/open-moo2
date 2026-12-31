@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The ship design screen in the program (issue #246): it edits a copy of a design slot, BUILD sends the StoreDesign
 // command; for a ship to refit BUILD hands the design back to the build screen, whose queue orders the refit.
+#include "ship_design_flow.hpp"
+
 #include <algorithm>
 #include <format>
 #include <utility>
@@ -31,7 +33,7 @@ Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session
     }
     look_for_missing_file(session);
     auto source = std::make_shared<DesignSource>();
-    source->rules = play_rules(session);
+    source->rules = design_screen_rules(session);
     if (session.files) {
         if (auto names = content::load_ship_names(*session.files)) {
             source->ship_names = std::move(*names);
@@ -62,6 +64,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> make_screen(Session& session,
 }
 
 }  // namespace
+
+std::shared_ptr<const sim::TurnRules> design_screen_rules(const Session& session) {
+    std::shared_ptr<const sim::TurnRules> rules = play_rules(session);
+    if (!session.program_is_classic() || !rules || !rules->design.refit_price_shown) {
+        return rules;
+    }
+    auto own = std::make_shared<sim::TurnRules>(*rules);
+    own->design.refit_price_shown = false;  // only what the screen shows (#2737)
+    return own;
+}
 
 // The ship design screen on design slot `slot`.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Session& session, int slot,

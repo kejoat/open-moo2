@@ -219,7 +219,7 @@ refit into the build queue.
   (cost of the design - cost field of the ship); 0 at the moment the screen opens.
 - The **build queue** charges the larger of a quarter of the hull's cost (no discount) and the same double difference
   ([`ship-design.md`](ship-design.md) section 11), so the two numbers differ for small changes (live: 10 shown, 5 charged; a dearer
-  weapon 34 in the queue). Classic keeps the two numbers; in the Remake, with `opt.ui.refit_price_shown`, the read-out is
+  weapon 34 in the queue). Classic keeps the two numbers, also in a game of the Remake (#2737); in the Remake, with `opt.ui.refit_price_shown`, the read-out is
   the queue's price (#2090).
 
 ### In the remake
