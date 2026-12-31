@@ -368,6 +368,60 @@ TEST_CASE("text: fonts draw the plain letter for one of another language (#2149)
     CHECK(fonts.faces[1].advance[0xEA] == 7);  // a picture that is there stays
 }
 
+TEST_CASE("text: letters that a Spanish font lacks or shows as another one come from the plain ones (#2833)",
+          "[render][text]") {
+    render::FontSet original;
+    for (render::FontFace& face : original.faces) {
+        for (const render::FontLetter& own : render::font_letters(DataLanguage::spanish)) {
+            face.glyphs[static_cast<std::uint8_t>(own.sign)] = {{0, 4, 3}};
+            face.advance[static_cast<std::uint8_t>(own.sign)] = 7;
+        }
+        for (const char c : std::string_view{"oeEO"}) {
+            const auto code = static_cast<std::uint8_t>(c);
+            const auto top = static_cast<std::int16_t>(c == 'E' || c == 'O' ? 0 : 1);
+            face.glyphs[code] = {{0, top, 1}, {2, top, 1}, {1, 4, c == 'O' ? std::uint8_t{5} : std::uint8_t{1}}};
+            face.advance[code] = 3;
+        }
+    }
+    constexpr auto kSmallO = static_cast<std::uint8_t>('}'), kSmallE = static_cast<std::uint8_t>(']'),
+                   kLargeE = static_cast<std::uint8_t>('[');
+    original.faces[0].glyphs[kSmallO].clear();
+    original.faces[0].advance[kSmallO] = 1;
+    for (const std::size_t f : {std::size_t{0}, std::size_t{1}}) {
+        original.faces[f].glyphs[kLargeE] = original.faces[f].glyphs['O'];
+    }
+    const auto same = [](const render::FontFace& a, std::uint8_t one, const render::FontFace& b, std::uint8_t two) {
+        return a.advance[one] == b.advance[two] &&
+               std::ranges::equal(a.glyphs[one], b.glyphs[two],
+                                  [](const render::GlyphPixel& p, const render::GlyphPixel& q) {
+                                      return p.x == q.x && p.y == q.y && p.slot == q.slot;
+                                  });
+    };
+    const render::FontSet spanish = render::with_whole_letters(original, DataLanguage::spanish);
+    for (const auto& [code, plain] : {std::pair{kSmallO, 'o'}, {kSmallE, 'e'}}) {
+        CAPTURE(plain);
+        const auto& glyph = spanish.faces[0].glyphs[code];
+        CHECK(spanish.faces[0].advance[code] == 3);
+        REQUIRE(glyph.size() == 4);  // the plain letter and the accent over its right end
+        CHECK(glyph.back().x == 2);
+        CHECK(glyph.back().y == 0);
+        CHECK(glyph.back().slot == 1);
+    }
+    CHECK(same(spanish.faces[0], kLargeE, original.faces[0], 'E'));
+    CHECK(same(spanish.faces[1], kLargeE, original.faces[1], 'E'));
+    // Every other picture stays, and so does every one of another language.
+    const render::FontSet french = render::with_whole_letters(original, DataLanguage::french);
+    for (std::size_t f = 0; f < original.faces.size(); ++f) {
+        for (unsigned code = 0x20; code < 0xFF; ++code) {
+            const auto c = static_cast<std::uint8_t>(code);
+            const bool repaired = (f == 0 && (c == kSmallO || c == kSmallE)) || (f < 2 && c == kLargeE);
+            CAPTURE(f, code);
+            CHECK(same(spanish.faces[f], c, original.faces[f], c) == !repaired);
+            CHECK(same(french.faces[f], c, original.faces[f], c));
+        }
+    }
+}
+
 TEST_CASE("text: every letter of a language's own goes there and back (#1839)", "[render][text]") {
     const auto utf8 = [](std::uint8_t c) {
         return std::string{static_cast<char>(0xC0U | (c >> 6U)), static_cast<char>(0x80U | (c & 0x3FU))};

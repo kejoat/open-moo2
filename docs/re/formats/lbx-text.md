@@ -266,6 +266,10 @@ sharp s; the remake takes the fonts, blend colours and palettes of the data's la
 | `\|` | u circumflex | n tilde | o grave |
 | `}` | u grave | o acute | u grave |
 
+Three pictures of the Spanish set are wrong (*read* in the glyphs, 2026-12-31, #2833): in the smallest font the o acute is empty and one dot wide
+and the e acute no letter one can read, and in the two smallest the capital E acute is an O. The Remake draws them from the plain letters
+(`render::with_whole_letters`), Classic shows them as they are. In the smallest fonts other letters stand without their accent, too.
+
 An empty place keeps its ASCII look: in fonts 2, 3 and 4 no other code from 0x21 to 0x7E differs from the English set (*verified* 2026-12-29, glyph by glyph). The viewer
 (issue #72) draws a text archive with the font of its language (`ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`, `GER_HELP` and the like
 -> `FONTSG.LBX`, else `FONTS.LBX`), font number 1, and shows the codes below 0x20, 0x80 and up as tokens in its own font.

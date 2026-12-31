@@ -332,6 +332,43 @@ FontSet with_free_letter_codes(FontSet fonts) {
     return fonts;
 }
 
+FontSet with_whole_letters(FontSet fonts, DataLanguage language) {
+    constexpr std::uint8_t kSmallE = 0xE9, kSmallO = 0xF3;
+    for (std::size_t f = 0; f < fonts.faces.size(); ++f) {
+        FontFace& face = fonts.faces[f];
+        const auto same = [&face](std::uint8_t a, std::uint8_t b) {
+            return std::ranges::equal(face.glyphs[a], face.glyphs[b], [](const GlyphPixel& p, const GlyphPixel& q) {
+                return p.x == q.x && p.y == q.y && p.slot == q.slot;
+            });
+        };
+        for (const FontLetter& own : font_letters(language)) {
+            const auto code = static_cast<std::uint8_t>(own.sign);
+            const auto plain = static_cast<std::uint8_t>(plain_letter(own.latin1));
+            const bool unreadable = f == 0 && language == DataLanguage::spanish && own.latin1 == kSmallE;
+            if (face.glyphs[plain].empty() ||
+                !(face.glyphs[code].empty() || unreadable || (plain == 'E' && same(code, 'O')))) {
+                continue;
+            }
+            std::vector<GlyphPixel> glyph = face.glyphs[plain];
+            std::int16_t top = glyph.front().y;
+            std::int16_t right = glyph.front().x;
+            std::array<std::int32_t, 8> used{};  // the accent has the letter's main colour
+            for (const GlyphPixel& p : glyph) {
+                top = std::min(top, p.y);
+                right = std::max(right, p.x);
+                ++used[p.slot & 7U];
+            }
+            if ((own.latin1 == kSmallE || own.latin1 == kSmallO) && top > 0) {
+                const auto slot = static_cast<std::uint8_t>(std::ranges::max_element(used) - used.begin());
+                glyph.push_back({right, static_cast<std::int16_t>(top - 1), slot});
+            }
+            face.glyphs[code] = std::move(glyph);
+            face.advance[code] = face.advance[plain];
+        }
+    }
+    return fonts;
+}
+
 std::string turned_name(std::string_view codes, DataLanguage from, DataLanguage to) {
     std::string out{codes};
     if (from == to) {

@@ -63,6 +63,12 @@ struct FontSet {
 // (#2675). Classic keeps the original's pictures.
 [[nodiscard]] FontSet with_free_letter_codes(FontSet fonts);
 
+// For the Remake: the Spanish fonts have no picture for the o with an accent in their smallest size, a shape nobody can
+// read for the e with one there, and the letter O for the capital E with an accent in the two smallest sizes (#2833).
+// Such a letter comes from its plain one, the two small ones with an accent above. Classic keeps the original's
+// pictures.
+[[nodiscard]] FontSet with_whole_letters(FontSet fonts, DataLanguage language);
+
 // The fonts of a language show letters of its own in the place of ASCII signs (docs/re/formats/lbx-text.md "Letters
 // beyond ASCII"): which sign shows which letter, as a Latin-1 code. English: none.
 struct FontLetter {
