@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -662,6 +663,67 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK(page.key ==
                       render::font_text_to_utf8(undivided, static_cast<DataLanguage>(session.assets->language())));
                 CHECK(std::ranges::count(b.matches(page.key), i) == 1);
+            }
+        }
+    }
+}
+
+// The list of names often writes a technology otherwise than its page is called, and one of these names is the title of
+// another page (#2678).
+TEST_CASE("encyclopedia: every quoted name is the title of its page with any data (needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    std::set<int> quoted;
+    for (const app::OwnSentence& s : app::own_sentences()) {
+        for (std::size_t at = s.english.find('{'); at != std::string_view::npos; at = s.english.find('{', at + 1)) {
+            if (s.english[at + 1] != 'm') {
+                quoted.insert(std::stoi(std::string{s.english.substr(at + 1)}));
+            }
+        }
+    }
+    REQUIRE(quoted.size() > 50);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto languages = content::DataFiles(content::from_utf8(dir)).languages();
+    REQUIRE_FALSE(languages.empty());
+    for (const DataLanguage language : languages) {
+        INFO(data_language_word(language).code);
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+        session.files->choose_language(language);
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+        session.rules = shared;
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        std::map<int, const ui::BookPage*> pages;
+        for (const ui::BookPage& p : (*book)->pages) {
+            if (p.area == ui::BookArea::technologies) {
+                pages.emplace(p.record, &p);
+            }
+        }
+        // The modifications have the names of the data, too (#2677); one stands on this page.
+        const auto names = session.assets->tech_names();
+        REQUIRE(names);
+        std::string enveloping = (**names)[474];
+        enveloping.erase(enveloping.find_last_not_of(' ') + 1);
+        CHECK(pages.at(70)->text.find("\"" + enveloping + "\"") != std::string::npos);
+        for (const int tech : quoted) {
+            CAPTURE(tech);
+            REQUIRE(pages.contains(tech));
+            const std::string title = "\"" + pages.at(tech)->name + "\"";
+            for (const auto& [app, page] : pages) {
+                const auto mine = app::own_sentences_of(app);
+                const auto place = std::format("{{{}}}", tech);
+                if (std::ranges::any_of(mine, [&](const app::OwnSentence* s) {
+                        return s->english.find(place) != std::string_view::npos;
+                    })) {
+                    CAPTURE(app);
+                    CHECK(page->text.find(title) != std::string::npos);
+                }
             }
         }
     }

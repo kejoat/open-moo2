@@ -15,7 +15,8 @@
 namespace openmoo2::app {
 
 struct OwnSentence {
-    std::string_view english;      // {n} = the name of technology n in the player's data
+    std::string_view
+        english;  // {n} = the title of technology n's page in the player's data, {mN} = weapon modification N
     std::string_view german;       // the same
     std::string_view untrue_with;  // the rule option that makes it untrue while it is on; empty = none
     bool of_tables = false;        // it rests on a value of the rule tables: not said when the game has changed numbers
@@ -29,7 +30,8 @@ struct OwnSentence {
 struct OwnTextGame {
     std::function<bool(std::string_view option)> option_on{};
     bool changed_numbers = false;
-    std::function<std::string(int app)> name{};  // of a technology, in the codes of the fonts
+    std::function<std::string(int app)> name{};             // of a technology, in the codes of the fonts
+    std::function<std::string(int number)> modification{};  // of the weapons, from 1, the same
 };
 // The sentences of a technology that are true in this game, one after the other, in the codes of the fonts; empty when
 // there is nothing to add. One that names a technology without a name is left out.
