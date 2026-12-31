@@ -405,6 +405,9 @@ private:
 // The numbers of the spots, for the program's own tests.
 namespace editor_spot {
 inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kTakeIt = 6, kConsole = 7, kStory = 8;
+// Stands in the place of kRepair when another program has changed the files, and that can happen while the button is
+// held: with a number of its own the release does nothing then.
+inline constexpr int kKeepMine = 9;
 inline constexpr int kTitle = 10, kSeat = 20, kRemoveRival = 30, kRace = 40, kStrength = 60;
 inline constexpr int kSize = 80, kNewGalaxy = 90, kGalaxyBefore = 91;
 inline constexpr int kMap = 100, kLess = 101, kMore = 102, kStarName = 103, kRemoveTask = 104, kCard = 110;

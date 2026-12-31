@@ -785,7 +785,7 @@ void MapRulesScreen::answer_spots(std::vector<Spot>& out, const Places& at) cons
 void MapRulesScreen::status_spots(std::vector<Spot>& out, const Places& at) const {
     if (work().lamp() == editor::Work::Lamp::outside) {
         out.push_back({.id = kTakeIt, .rect = at.show_me, .label = say({"Take it", "Nehmen"})});
-        out.push_back({.id = kRepair, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
+        out.push_back({.id = kKeepMine, .rect = at.repair, .label = say({"Keep mine", "Meine behalten"})});
         return;
     }
     const std::vector<editor::Point> all = points();
