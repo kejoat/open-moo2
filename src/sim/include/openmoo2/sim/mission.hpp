@@ -211,6 +211,7 @@ struct Mission {
     std::vector<MissionTalk> talks{};
     int first_scene = -1;  // waits from the start on, to be told before the briefing
     std::vector<CampaignDesign> designs{};
+    int arrival_group = -1, reserve_design = -1;  // ships from the bag
     std::vector<MissionVariable> variables{};
     std::vector<CampaignOrder> at_start{};
     std::vector<MissionGoal> goals{};

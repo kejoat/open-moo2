@@ -497,18 +497,21 @@ ui::Transition ask_to_leave(const Options& options, Session& session, const camp
 // Generate the map from its seed. A choice pauses before any orders, scripts or saves.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
-                                                const campaign::Run& run, const CampaignSeat& seat,
+                                                campaign::Run run, const CampaignSeat& seat,
                                                 const std::vector<int>* marked = nullptr) {
+    campaign::release_officers(package->campaign, run);
     sim::MissionStep first;
     std::unique_ptr<ui::Screen> question;
     const campaign::NamesBehind behind = names_of_map(session, run);  // before the new map takes its place
     const auto prepare = [&](save::SaveFile& game) -> PrepareCampaign::result_type {
         const auto& here = package->campaign.station(run.station)->map;
-        if (!marked && session.program_is_remake() && !run.bag.leaders.empty() && here.bring.leaders &&
-            here.bring.leaders->choose && here.bring.leaders->choose->at(run.level) > 0) {
+        const auto& leaders = here.bring.leaders;
+        if (!marked && session.program_is_remake() &&
+            ((!run.bag.leaders.empty() && leaders && leaders->choose && leaders->choose->at(run.level) > 0) ||
+             (!run.bag.ships.empty() && here.bring.ships))) {
             auto box = choose_leaders(
                 session, game, rules_of_map(session, *package, here, run.level), run.bag, here, run.level,
-                story_place(session, run),
+                campaign::research_on(package->campaign, here), story_place(session, run),
                 [&options, &session, package, run, seat](const std::vector<int>& ids) {
                     auto started = start_map(options, session, package, run, seat, &ids);
                     return started ? std::move(*started) : stop_after_map(options, session, started.error());
@@ -1103,7 +1106,10 @@ MapEnd after_running_map(const Session& session) {
     campaign::Bag bag;
     if (session.save && campaign::fills_bag(game.package->campaign)) {
         if (const auto state = save::to_turn_state(*session.save, "bag")) {
-            bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human);
+            const auto& story = game.package->campaign;
+            const bool ships = campaign::fleet_ahead(story, game.run.station);
+            const bool designs = campaign::fleet_ahead(story, game.run.station, true);
+            bag = campaign::bag_after(game.run.bag, game.along, *state, game.mission.human, ships, designs);
         } else {  // he keeps what he had: better than nothing
             OPENMOO2_LOG_ERROR("app", "campaign: the map fills no bag: {}", state.error().message);
             bag = game.run.bag;
@@ -1689,13 +1695,18 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     sim::reserve_map_leaders(*state, map.reserved_leaders);
     campaign::limit_research(*state, *new_game_rules(session), out->mission, out->state,
                              campaign::research_on(out->package->campaign, map), out->run.level, brought);
-    if (const campaign::Bring& bring = map.bring; !bring.nothing()) {
+    if (const campaign::Bring& bring = map.bring; !bring.nothing() || !out->run.bag.ships.empty()) {
         out->along = campaign::bring_along(*state, *new_game_rules(session), out->mission, out->state, out->run.bag,
                                            bring, out->run.level, brought, marked);
         out->chose_leaders = marked != nullptr;
     }
+    if (campaign::fleet_ahead(out->package->campaign, out->run.station)) {
+        state->players.set_mark(sim::kWatchRefits, 1);
+    }
     campaign::watch_leaders(*state, out->mission.human, out->run.bag, out->along);
     campaign::set_knowledge(*state, *new_game_rules(session), out->mission, out->state, map, brought);
+    campaign::bring_plans(out->along, out->run.bag, map.bring, *state, *new_game_rules(session), out->mission.human,
+                          brought);
     campaign::drop_lost(*state, out->mission.human, out->along);  // the page and the save name what he has now
     if (campaign::script_of(*out->package) == nullptr) {
         first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
@@ -1748,6 +1759,10 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     first.journal.insert(first.journal.begin(), brought.journal.begin(), brought.journal.end());
     first.game_changed = first.game_changed || brought.game_changed;
+    if (!out->along.ships.empty()) {
+        // Starting orders can change the fleet and its command allowance.
+        out->along.command_cost = state->players.u16(out->mission.human, 0xBC);
+    }
     if (first.game_changed || named || state->players.marks() != game.campaign_marks.players) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
@@ -1950,6 +1965,9 @@ void tidy_campaign_save(save::SaveFile& game, const CampaignGame& map, const Pla
     if (!state) {
         return;  // the load refuses such a file anyway
     }
+    if (campaign::fleet_ahead(map.package->campaign, map.run.station)) {
+        state->players.set_mark(sim::kWatchRefits, 1);
+    }
     campaign::watch_leaders(*state, map.mission.human, map.run.bag, map.along);
     bool changed = state->players.marks() != game.campaign_marks.players;
     if (rules) {
@@ -2055,7 +2073,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(step.error());
     }
     out->guide_step = *step;
-    auto along = campaign::parse_along(sidecar.campaign_map);
+    auto along = campaign::parse_along(sidecar.campaign_map, &run->bag);
     if (!along) {
         return damaged(along.error());
     }

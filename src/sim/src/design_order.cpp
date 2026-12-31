@@ -7,7 +7,13 @@
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/battle_film.hpp"
+#include "openmoo2/sim/campaign_fleet.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/invaders.hpp"
+#include "openmoo2/sim/turn.hpp"
 #include "ship_design_internal.hpp"
 
 namespace openmoo2::sim {
@@ -201,6 +207,326 @@ Expected<DesignSpec, std::string> design_from_text(std::string_view text) {
     }
     s.name = std::move(*name);
     return s;
+}
+
+namespace {
+// The two largest hulls need a technology (design_fill.cpp).
+constexpr int kTitan = 0xBA, kDoomStar = 0x37;
+}  // namespace
+
+// Take the parts, never a price, speed, damage byte or destination from the old galaxy.
+static FleetShip read_parts(const RecordTable& records, int row, int slot) {
+    constexpr int kDesigns = 0x326, kCrew = 0x71, kExperience = 0x72;
+    FleetShip ship;
+    ship.source = slot;
+    const int base = slot < 0 ? 0 : kDesigns + kDesignRecord * slot;
+    const auto part = [&](int offset) { return static_cast<std::uint8_t>(records.u8(row, base + offset)); };
+    auto& d = ship.design;
+    for (int i = 0; i < kDesignNameMax && part(i); ++i) {
+        d.name.push_back(static_cast<char>(part(i)));
+    }
+    ship.kind = part(0x11);
+    ship.drive = part(kDDrive);
+    ship.armour = part(kDArmour);
+    if (slot < 0) {
+        ship.level = part(kCrew);
+        ship.experience = records.u16(row, kExperience);
+        ship.captured = part(kDOwner) != part(kShOwner);
+        ship.refitting = part(kShMode) == 4;
+    }
+    if (!ship.kind) {
+        d.hull = part(kDHull);
+        d.shield = part(kDShield);
+        d.computer = part(kDComputer);
+        d.picture = part(kDPicture);
+        std::size_t next = 0;
+        for (int id = 0; id < 40; ++id) {
+            if ((part(kDSpecials + id / 8) >> (id % 8) & 1) != 0) {
+                if (id == 0) {
+                    ship.kind = -1;
+                    break;
+                }
+                if (slot < 0 && next == d.specials.size()) {
+                    ship.extra |= std::uint64_t{1} << id;
+                    continue;
+                }
+                if (next == d.specials.size()) {
+                    ship.kind = -1;
+                    break;
+                }
+                d.specials[next++] = static_cast<std::uint8_t>(id);
+            }
+        }
+        int at = kDWeapons;
+        for (auto& w : d.weapons) {
+            if (part(at + 1)) {
+                ship.kind = -1;
+            } else if (part(at)) {
+                w = {.weapon = part(at), .count = part(at + 2), .arc = part(at + 4),
+                     .mods = static_cast<std::uint16_t>(records.u16(row, base + at + 5)), .ammo = part(at + 7)};
+            }
+            at += 8;
+        }
+    }
+    return ship;
+}
+
+// These ships have pictures and weapon arcs that BUILD never offers.
+std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules* rules) {
+    const auto& d = ship.design;
+    const auto matches = [&](DesignRecordBytes& bytes) {
+        RecordTable record(kShipRecord, 1);
+        for (int i = 0; i < kDesignRecord; ++i) {
+            record.w8(0, i, bytes[static_cast<std::size_t>(i)]);
+        }
+        const auto expected = read_parts(record, 0, -1);
+        if (expected.design == d && expected.drive == ship.drive && expected.armour == ship.armour && !ship.extra) {
+            return true;
+        }
+        // Strategic combat updates automatic parts, adds devices and replaces up to four weapon groups.
+        if (d.hull != expected.design.hull || d.computer >= kDesignComputers || d.shield >= kDesignShields ||
+            ship.drive < 0 || ship.drive >= kDesignDrives || ship.armour < 0 || ship.armour >= kDesignArmours ||
+            d.weapons.front().arc != kArcAllRound || d.weapons.front().ammo != 5) {
+            return false;
+        }
+        auto devices = ship.extra;
+        for (const int id : d.specials) {
+            if (id >= kDesignSpecials - 1 || (id && (devices >> id & 1))) {
+                return false;
+            }
+            if (id) {
+                devices |= std::uint64_t{1} << id;
+            }
+        }
+        for (std::size_t i = 0; i < 5; ++i) {
+            const auto part = static_cast<std::uint8_t>(devices >> (8 * i));
+            auto& original = bytes[kDSpecials + i];
+            if ((original & part) != original) {
+                return false;
+            }
+            original = part;
+        }
+        bool prefix = true;
+        for (std::size_t i = 0; i < d.weapons.size(); ++i) {
+            const auto& w = d.weapons[i];
+            if (w == expected.design.weapons[i]) {
+                prefix = false;
+                continue;
+            }
+            if (!prefix || i >= 4 || !w.weapon || w.weapon > kWeaponOncePerDesign || !w.count ||
+                w.count > kDesignWeaponCountMax ||
+                w.arc != kArcAllRound || w.mods || (w.ammo != 5 && w.ammo != 10)) {
+                return false;
+            }
+            const auto at = kDWeapons + 8 * i;
+            bytes[at] = w.weapon;
+            bytes[at + 2] = bytes[at + 3] = w.count;
+            bytes[at + 4] = w.arc;
+            bytes[at + 5] = 0;
+            bytes[at + 7] = w.ammo;
+        }
+        bytes[kDDrive] = byte(ship.drive);
+        bytes[kDArmour] = byte(ship.armour);
+        bytes[kDShield] = d.shield;
+        bytes[kDComputer] = d.computer;
+        if (rules) {
+            const auto& drive = rules->drive[static_cast<std::size_t>(ship.drive)];
+            bytes[kDFtl] = byte(drive[25]);
+            bytes[kDSpeed] = byte(drive[13 + d.hull]);
+        }
+        return true;
+    };
+    if (d.picture == 44) {
+        auto prize = prize_ship_design(d.name, rules);
+        if (matches(prize)) {
+            return prize;
+        }
+    } else if (ship.captured && d.picture == d.hull && d.hull < kInvaderDesigns &&
+               std::ranges::find(d.specials, 7) != d.specials.end()) {
+        for (int difficulty = 0; difficulty <= 4; ++difficulty) {
+            for (const bool round : {false, true}) {
+                auto raid = invader_design(kLayout8, d.hull, difficulty, d.name, rules, round);
+                if (matches(raid)) {
+                    return raid;
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+FleetShip fleet_record(const RecordTable& records, int row, int slot) {
+    auto ship = read_parts(records, row, slot);
+    if (ship.design.name.empty()) {
+        ship.design.name = "?";
+    }
+    if (!fleet_numbers(ship)) {
+        // An unknown kind can be named on the report, never installed.
+        const std::string name = ship.design.name;
+        ship = {.design = {.name = name}, .kind = -1, .source = slot};
+        if (!fleet_numbers(ship)) {
+            ship.design.name = "?";
+        }
+    }
+    return ship;
+}
+
+// Check every field before any number from a run indexes a rule table.
+bool fleet_numbers(const FleetShip& ship) {
+    const auto& d = ship.design;
+    if (!name_ok(d.name) || ship.drive < 0 || ship.drive >= kDesignDrives || ship.armour < 0 ||
+        ship.armour >= kDesignArmours || ship.level < 0 || ship.level > 5 || ship.experience < 0 ||
+        ship.experience > 32766 || ship.officer < -1 || ship.officer >= kLeaderSlotCount) {
+        return false;
+    }
+    if (ship.extra) {
+        const auto last = std::ranges::max(d.specials);
+        if (ship.kind || last >= kDesignSpecials - 1 || std::ranges::min(d.specials) == 0 ||
+            ship.extra >> (kDesignSpecials - 1) || (ship.extra & ((std::uint64_t{2} << last) - 1))) {
+            return false;
+        }
+    }
+    if (ship.kind != 0) {
+        // Only the name, drive and armour vary on the three support designs.
+        return (ship.kind == -1 || ((ship.kind == 1 || ship.kind == 2 || ship.kind == 4) && ship.officer == -1)) &&
+               d == DesignSpec{.name = d.name};
+    }
+    if (fixed_design(ship, nullptr)) {
+        return true;
+    }
+    if (d.hull > kDesignLargestHull || d.computer >= kDesignComputers || d.shield >= kDesignShields ||
+        (d.hull == kDesignLargestHull ? d.picture != kDesignLargestPicture : d.picture / 8 != d.hull)) {
+        return false;
+    }
+    int once = 0;
+    for (const auto& w : d.weapons) {
+        if (w.weapon == 0) {
+            if (w != DesignWeaponSpec{}) {
+                return false;
+            }
+            continue;
+        }
+        once += w.weapon == kWeaponOncePerDesign ? 1 : 0;
+        if (once > 1 || w.weapon > kWeaponOncePerDesign || !w.count || w.count > kDesignWeaponCountMax ||
+            !w.arc || w.arc > kArcAllRound || (w.arc & (w.arc - 1)) || w.mods > 0x7FFF || (w.mods & 6) == 6 ||
+            (w.ammo && w.ammo != 1 && std::ranges::find(kDesignRacks, w.ammo) == kDesignRacks.end())) {
+            return false;
+        }
+    }
+    for (const int id : d.specials) {
+        if (id >= kDesignSpecials - 1 || (id && std::ranges::count(d.specials, id) > 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship) {
+    if (who < 0 || who >= game.num_players || ship.kind < 0 || !fleet_numbers(ship)) {
+        return ShipPass::unsupported;
+    }
+    const auto blocked = [&](int app) {
+        return app > 0 && technology_locked(game.players, who, app);
+    };
+    const auto& r = rules.design;
+    const auto& d = ship.design;
+    // Technologies for the hull and the three automatic designs (design_fill.cpp, commands.cpp).
+    constexpr int kColony = 0x29, kTransport = 0xBD, kOutpost = 0x6D;
+    constexpr int kTanks = 11;
+    if ((d.hull == 4 && blocked(kTitan)) || (d.hull == 5 && blocked(kDoomStar)) ||
+        (ship.kind == 1 && blocked(kColony)) || (ship.kind == 2 && blocked(kTransport)) ||
+        (ship.kind == 4 && blocked(kOutpost)) || ((ship.kind == 1 || ship.kind == 4) && blocked(r.special[kTanks][0])) ||
+        (ship.drive && blocked(r.drive[static_cast<std::size_t>(ship.drive)][0])) ||
+        (ship.armour && blocked(r.armour[static_cast<std::size_t>(ship.armour)][0])) ||
+        (d.shield && blocked(r.shield[d.shield][0])) || (d.computer && blocked(r.computer[d.computer][0]))) {
+        return ShipPass::locked;
+    }
+    DesignState state;
+    ShipDesign sd(r, state);
+    const bool fixed = fixed_design(ship, nullptr).has_value();
+    for (const auto& w : d.weapons) {
+        if (!w.weapon) {
+            continue;
+        }
+        const auto& row = r.weapon[w.weapon];
+        constexpr int kMissileMod = 13, kMissileTech = 59;
+        if (blocked(row[0]) || ((w.mods & (1 << kMissileMod)) && blocked(kMissileTech))) {
+            return ShipPass::locked;
+        }
+        if (fixed) {
+            continue;
+        }
+        auto checked = w;
+        if (row[1] != kKindMissile && (w.ammo == 1 || w.ammo == 5 || w.ammo == 10 ||
+                                       (row[1] == kKindTorpedo && w.ammo == 2))) {
+            checked.ammo = 0;  // AI and strategic designs leave a rack byte here
+        }
+        if (!arc_and_ammo_ok(checked, row[1])) {
+            return ShipPass::unsupported;
+        }
+        for (int bit = 0; bit < kDesignWeaponMods; ++bit) {
+            const bool offered = bit == kMissileMod ? row[1] == kKindMissile
+                                                    : (r.weapon_flags[w.weapon][2] >> bit & 1) != 0;
+            // The AI's torpedoes take the weapon row's mask directly.
+            if ((w.mods >> bit & 1) && (!offered || (row[1] != kKindTorpedo && !sd.mod_bit_allowed(w.weapon, bit)))) {
+                return ShipPass::unsupported;
+            }
+        }
+    }
+    for (int id = 1; id < kDesignSpecials - 1; ++id) {
+        if ((ship.extra >> id & 1) && blocked(r.special[static_cast<std::size_t>(id)][0])) {
+            return ShipPass::locked;
+        }
+    }
+    RecordTable parts(kDesignTemplate, 1);
+    for (int i = 0; i < kSlots; ++i) {
+        const auto id = d.specials[static_cast<std::size_t>(i)];
+        if (id && blocked(r.special[id][0])) {
+            return ShipPass::locked;
+        }
+        constexpr int kDamper = 7;
+        if (!fixed && ((id == kDamper && d.shield) || excluding_special(r, parts, i, id))) {
+            return ShipPass::unsupported;
+        }
+        p16(parts, kTSId + i * 2, id);
+    }
+    return ShipPass::ready;
+}
+
+// Blueprints must pass BUILD on the new map, without inheriting exceptions from a starting slot.
+ShipPass install_design(TurnState& game, const TurnRules& rules, int who, const FleetShip& ship) {
+    if (game.options.tactical_combat_off || ship.kind || ship.extra || ship.source < 0 ||
+        ship.source >= kDesignScratchSlot || !fleet_numbers(ship)) {
+        return ShipPass::unsupported;
+    }
+    auto plan = ship;
+    plan.drive = plan.armour = 0;  // BUILD fits local parts
+    if (const auto pass = ship_pass(game, rules, who, plan); pass != ShipPass::ready) {
+        return pass;
+    }
+    if ((ship.design.hull == 4 && game.players.u8(who, kPlTechState + kTitan) != 3) ||
+        (ship.design.hull == 5 && game.players.u8(who, kPlTechState + kDoomStar) != 3)) {
+        return ShipPass::unknown;
+    }
+    DesignState ds;
+    ds.players = game.players;
+    ds.current = who;
+    ds.num_players = game.num_players;
+    ds.stardate = static_cast<int>(game.stardate);
+    ds.tactical_off = game.options.tactical_combat_off;
+    const int slot = 0x326 + ship.source * kDesignRecord;
+    for (int k = 0; k < kDesignRecord; ++k) {
+        ds.players.w8(who, slot + k, 0);
+    }
+    if (check_design(rules.design, ds, who, ship.source, ship.design)) {
+        return ShipPass::unknown;
+    }
+    store_design(rules.design, ds, who, ship.source, ship.design);
+    ds.players.w8(who, slot + kDOwner, who);
+    for (int k = 0; k < kDesignRecord; ++k) {
+        game.players.w8(who, slot + k, ds.players.u8(who, slot + k));
+    }
+    return ShipPass::ready;
 }
 
 // The player's decisions read out of a template.

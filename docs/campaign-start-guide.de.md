@@ -409,7 +409,7 @@ Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts d
 - **Ein zweiter Versuch** auf einer Karte beginnt mit derselben Tasche.
 - **Anführer wählen.** Schalte im Editor *Was er hat, kommt mit* ein. Für eine Grenze bearbeitest du in der Datei wie oben `bring` auf der Zielkarte. Wie bei `max` kannst du für `choose` je Schwierigkeitsgrad eine Zahl angeben. Bei null bleiben alle zurück.
   Wenn die Grenze eine Auswahl erfordert, zeigt eine Seite vor der Einleitung Art, Stufe, Fähigkeiten und Unterhalt. Die Erfahrensten sind markiert, bis zu vier Schiffsoffiziere und vier Kolonieführer. Der Spieler kann beliebig viele abwählen, auch alle. Die übrigen warten in der Tasche. Bei einem neuen Versuch wählt er aus derselben Tasche neu. Ein Spielstand aus dem ersten Spielzug behält die Auswahl.
-- **Anführer** behalten ihre Erfahrung. Offiziere kommen ohne Schiff. Wer mitkommt, verschwindet aus den Angeboten und Funden der neuen Karte. Kam der Offizier des Wächters mit, erhält der Sieger das Schiff ohne ihn. Wer wartet und erneut bei dir anheuert, behält die höhere Erfahrung. Stirbt er in deinem Dienst oder entlässt du ihn, scheidet er aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
+- **Anführer** behalten ihre Erfahrung. Wer mitkommt, verschwindet aus den Angeboten und Funden der neuen Karte. Kam der Offizier des Wächters mit, erhält der Sieger das Schiff ohne ihn. Wer wartet und erneut bei dir anheuert, behält die höhere Erfahrung. Stirbt er in deinem Dienst oder entlässt du ihn, scheidet er aus. Lehnst du sein Angebot ab oder stirbt er im Dienst eines Gegners, wartet er weiter.
 - **Technologien,** die niemand erforschen kann, weil sie nur aus Funden oder von anderen stammen, haben keine Kosten und kommen nur ohne `max_cost`. Was die Einstellungen der neuen Karte aus dem Spiel lassen, wartet in der Tasche auf eine spätere: der Weg zu den Invasoren auf einer Karte ohne sie, und was nur eigenhändige Schlachten brauchen, auf einer Karte ohne diese.
 - **Die Forschung geht weiter, wo sie stand:** Ein Feld, das auf der Karte davor fertig war, ist es auch auf dieser, soweit `max_cost` es erlaubt, und ebenso die endlosen Stufen hinter dem letzten Feld eines Zweigs, jede mit ihrem eigenen Preis. Punkte für ein Feld, das nicht fertig ist, kommen nicht mit.
   Bei beiden Preisen für *Alle Technologien eines Gebiets* bleibt das Feld für Technologien offen, die auf der neuen Karte dazukommen. Das gilt auch für noch verborgene Technologien, über die das Los entscheidet.
@@ -418,7 +418,27 @@ Ein leeres `{}` hinter einem Namen heißt: alles davon. Fehlt der Name: nichts d
 - **Die Seite vor der Einleitung** zeigt, was der Spieler erhält, auch den Mindestbetrag auf der ersten Karte und neue Technologien von Anführern. Beim Laden im ersten Spielzug erscheinen die ursprünglichen Nachrichten erneut. Die Wirkungen vom Anfang laufen nur einmal.
 - **Eine Karte, für die man Geld braucht,** sollte ein `at_least` haben, sonst verdirbt eine schlechte Karte davor die ganze Geschichte.
 
-Die Prüfung warnt, wenn vor der Karte mit `bring` keine andere kommt. `ships`, `designs`, `race_picks` und `relations` gehören zum Format, aber diese Version des Spiels kann sie noch nicht spielen und sagt das.
+Die Prüfung warnt, wenn keine frühere Karte die Tasche füllen kann. Eine Reserve kann schon auf der ersten Karte helfen. `race_picks` und `relations` bleiben noch ausgenommen.
+
+### Schiffe und Entwürfe mitnehmen
+
+Auf der Zielkarte schaltest du im Ablauf **Schiffe** und **Entwürfe** getrennt ein. Grenzen setzt du in der Datei. Hier legt die Karte ein Begleitschiff fest, nimmt bis zu drei Schiffe mit und ergänzt die Gruppe auf mindestens zwei.
+
+```json
+"designs": [{ "id": "escort", "hull": 1 }],
+"bring": {
+  "ships": { "choose": 3, "max_hull": 2, "at_least": 2, "reserve": "escort", "group": "veterans" },
+  "leaders": {},
+  "designs": true
+}
+```
+
+- `"ships": {}` nimmt alle mit, die Platz haben. Die Größen reichen von 0 bis 5. Beide Anzahlen reichen von 0 bis 2000 und können je Schwierigkeitsgrad verschieden sein. Ein positives `at_least` braucht unter `reserve` einen Entwurf dieser Karte innerhalb der Größengrenze. Das Minimum darf `choose` nicht überschreiten. Die Prüfung warnt, wenn auf Schwer Schiffe ohne Mindestzahl erlaubt sind.
+- Ankömmlinge und Ersatz beginnen am Heimatstern des Spielers. Ziele und Ereignisse können sofort `veterans` verwenden. Aufträge und unfertige Neubauten bleiben zurück. Schiffe im Flug oder im Umbau, Transporter, Kolonie- und Außenpostenschiffe können mitkommen. Schäden werden repariert. Name, Ausrüstung und Erfahrung der Besatzung bleiben.
+- Ist ein Umbau noch nicht fertig, kommt das Schiff mit der bisherigen Ausrüstung. Gekaperte Schiffe bleiben gekapert. Nimmt auf diesem Weg keine Karte mehr Schiffe mit, können Offiziere allein mitkommen. Der Bericht zählt die Schiffe nach Ergebnis. **D** oder ein Rechtsklick zeigt die einzelnen Schiffe. **Esc** führt zur Einleitung.
+- Auf Karten ohne taktischen Kampf warten eigene Entwürfe. Die automatischen Plätze bleiben den Schiffsklassen vorbehalten. Auf Karten mit taktischem Kampf gelten `knows` und `lacks` schon bei der Prüfung der Entwürfe.
+- Erlaube für Schiffe mit Offizier auch Anführer. Eine Markierung wählt beide und belegt je einen Platz. Kann einer nicht mit, warten beide. Das gilt auch bei einer Sperre für die Geschichte. Nummern unterscheiden gleiche Schiffe. Ein neuer Versuch beginnt mit derselben Tasche.
+- Ausrüstung, die du nicht kennst, bringt kein Forschungswissen. Bei einem gesperrten oder nicht unterstützten Bauteil wartet das Schiff. `"designs": true` übernimmt baubare Pläne auf die fünf Entwurfsplätze. Antrieb, Panzerung und Treibstoff richten sich beim Bau nach dem neuen Reich. Pro Platz kommt der älteste baubare Plan mit. Die anderen warten. Gib den Schiffen eine Gruppe, damit `remove_ships` nur die Startflotte entfernt. Der Bericht nennt Ankömmlinge, Gründe fürs Warten, fehlenden Ersatz und die Kosten pro Zug für überschrittene Kommandopunkte.
 
 ### Einen Anführer für die Geschichte aufheben
 

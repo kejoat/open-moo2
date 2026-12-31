@@ -616,7 +616,7 @@ private:
             if (auto e = once(s, seen_camp_)) {
                 return e;
             }
-            return campaign_lines(s, "the campaign's run", out_.campaign_run);
+            return campaign_lines(s, "the campaign's run", out_.campaign_run, kRemakeMaxFleetSection);
         }
         if (tag == "AGIN" || tag == "FILE") {  // one line of the run each; the file's stands before the number
             const std::string_view key = tag == "AGIN" ? kRunNumber : kRunFile;
@@ -638,7 +638,7 @@ private:
             if (auto e = once(s, seen_misn_)) {
                 return e;
             }
-            return campaign_lines(s, "the campaign's map", out_.campaign_map);
+            return campaign_lines(s, "the campaign's map", out_.campaign_map, kRemakeMaxFleetSection);
         }
         if (tag == "CDEF") {
             if (auto e = once(s, seen_cdef_)) {
@@ -1800,10 +1800,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             text += line;
             text += '\n';
         }
-        if (text.size() > kRemakeMaxTextSection) {
-            return Unexpected{
-                make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("section {} of {} bytes, at most {}", tag, text.size(), kRemakeMaxTextSection))};
+        const auto limit = lines == &campaign_run || lines == &save.campaign_map ? kRemakeMaxFleetSection
+                                                                                : kRemakeMaxTextSection;
+        if (text.size() > limit) {
+            return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
+                                         std::format("section {} of {} bytes, at most {}", tag, text.size(), limit))};
         }
         if (!text.empty()) {
             w.section(out, tag, text);

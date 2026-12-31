@@ -69,9 +69,12 @@ What you choose here counts for this campaign only. Your next normal game begins
   makes a mistake, the game says so and goes on without it, and the map can then also be won like a normal game. Put a campaign of
   somebody else into the folder `campaigns`. Starting a folder with `--campaign` on the command line counts as your yes.
   With `--campaign FILE.omcampaign` the question opens over the main menu. Press **N** to stay there.
-- **What you have may come along** into the next map: money, technologies with the progress of your research, leaders. The author decides what and how much; a page before the briefing says what has
+- **What you have may come along** into the next map: money, technologies with the progress of your research, leaders, ships and designs. The author decides what and how much; a page before the briefing says what has
   come. Leaders keep their experience. If the author sets a limit and eligible leaders compete for places, you choose before the briefing. You can compare their kind, level, skills and upkeep.
   The most experienced start marked, up to four ship officers and four colony leaders. Click a leader or use **Up/Down** and **Space** to change the marks. **Left/Right** turns pages. **Start** or **Enter** accepts the marks, **Escape** asks whether to leave.
+  Mark ships on the same page. One mark takes a ship and its officer together. If either has to wait, both stay in the bag.
+  Ships arrive repaired at your home star with their names, designs and crew experience. An unfinished refit leaves the old equipment aboard. Captured ships stay captured. Unknown parts give no research. Your plans wait on maps without tactical combat.
+  The report counts arrivals and waiting ships by reason and shows the cost per turn above the command limit. Press **D** or right-click for individual ships. **Escape** goes straight to the briefing.
   Unmarked leaders wait for a later map. A retry lets you choose again from the same bag. Loading a first-turn save keeps your choice.
   The page includes a minimum grant even on the first map and new technologies from leaders. Money that cannot fit in your treasury waits for a later map.
   A waiting leader leaves the campaign if you hire them again and they die in your service or you dismiss them. Refusing their offer or a rival losing them leaves them available.
@@ -173,6 +176,7 @@ There are maps, scenes with text, choices for the player, and endings.
 - **The chosen station** is changed at the right: its name, its text, the answers of a choice. For a map, buttons lead to its races, its galaxy, its goals and its words.
 - **May stay after the victory** says whether the player may play on when a map is won and another goal is still open. The lamp on the page **Campaign** counts for every map, the one of a map for that map alone.
 - **Reserve** keeps a leader out of offers, finds and rewards for every empire on this map. Use the arrows beside the lamp to find the leader. A reserved leader in the bag waits. For a first meeting on the second map, reserve the leader on both maps with `"reserved_leaders": [12]`. Use `give_leader` in an event or an answer to have the leader join an empire. Use `allow` to release the leader for everyone.
+- **Ships** and **Designs** are separate switches. Allow leaders too for ships with officers. In `bring.ships`, set `choose` and `max_hull` to limit the number and size. Name a `group` for goals and events. Set `at_least` and name a design of the map in `reserve` to replace losses. Designs that cannot be built on this map wait.
 - **He keeps what he has** stands on a map that comes after another one. Switch it on, and the player keeps his money, his technologies and his leaders. In the file, set `"leaders": { "choose": 2 }` under `bring` to let the player choose up to two leaders.
 - **A yellow or red lamp** says that something is missing. The line at the bottom says what, **Show me** goes to the very place, and the button beside it repairs it.
 - **Check** (or **F7**) shows everything that is wrong or missing at once. Red stops the campaign, yellow is a hint. **Show me** opens the page where you can change it, **Back** leads to the list again.

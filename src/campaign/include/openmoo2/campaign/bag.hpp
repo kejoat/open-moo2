@@ -3,7 +3,7 @@
 #pragma once
 // The bag of a run (#2488, docs/design/campaign.md section 6; Remake only): what the player has at the end of a map and
 // can take into a later one. Every map that ends fills it, the next map says what it takes (Bring), and what is left
-// behind stays in it. A second try at a map begins with the same bag. Numbers only; ships are not in it yet.
+// behind stays in it. A second try at a map begins with the same bag.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +15,7 @@
 
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/campaign_fleet.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -39,6 +40,10 @@ struct Bag {
     std::vector<int> fields{};         // of the research, finished ones; the same
     std::vector<BagLevels> levels{};   // by their field, each once
     std::vector<BagLeader> leaders{};  // by their number, each once
+    std::vector<sim::FleetShip> ships{}, designs{};
+    // On the map only, in the order of the bag.
+    std::vector<sim::ShipPass> ship_results{}, design_results{};
+    int missing = 0, command_cost = 0;
     [[nodiscard]] bool empty() const noexcept { return *this == Bag{}; }
     friend bool operator==(const Bag&, const Bag&) = default;
 };
@@ -52,17 +57,21 @@ struct LeaderChoice {
         BagLeader leader{};
         std::size_t kind = 0;
         bool available = false, marked = false;
+        int ship = -1;  // a ship and its officer share one mark
     };
     std::vector<Row> rows{};  // most experience first, then record number
     int limit = 0;
     std::array<int, 2> places{};
+    std::vector<sim::FleetShip> ships{};
+    int ship_limit = 0;
+    [[nodiscard]] int ship_count() const;
     [[nodiscard]] std::array<int, 2> counts() const;
     [[nodiscard]] std::vector<int> marked() const;
     // False when there is no place for this leader.
     bool toggle(std::size_t index);
 };
 
-// No question without an explicit limit, with zero places, or when everyone fits.
+// Ask only when eligible ships or leaders compete for places.
 [[nodiscard]] std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
                                                         const sim::Mission& mission, const Bag& bag, const Bring& bring,
                                                         Level level);
@@ -75,6 +84,11 @@ struct LeaderChoice {
                               sim::MissionState& state, const Bag& bag, const Bring& bring, Level level,
                               sim::MissionStep& step, const std::vector<int>* marked = nullptr);
 
+// Install plans after the starting technologies have settled.
+void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game,
+                 const sim::TurnRules& rules, int who, sim::MissionStep& step);
+[[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, bool designs = false);
+
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
 // has its field, which is open again. The bag of the run still has both for a later map.
 void drop_lost(const sim::TurnState& game, int empire, Bag& along);
@@ -84,7 +98,8 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
 
 // The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
 // keeps the higher experience of the two. One who died in our service or was let go is gone.
-[[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire);
+[[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire,
+                            bool ships = true, bool designs = true);
 
 // ---- lines of the save ----
 
@@ -94,6 +109,6 @@ inline constexpr std::string_view kAlongWord = "along";  // of the map: what has
 // Reads one such line, whatever its first word; false = it is not valid, or what it names is there already.
 [[nodiscard]] bool read_bag_line(std::string_view line, Bag& bag);
 // What has come along, out of the lines of a map; the other lines are passed over.
-[[nodiscard]] Expected<Bag, std::string> parse_along(std::span<const std::string> lines);
+[[nodiscard]] Expected<Bag, std::string> parse_along(std::span<const std::string> lines, const Bag* before = nullptr);
 
 }  // namespace openmoo2::campaign

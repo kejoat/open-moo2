@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The Remake's choice of leaders before a campaign map (#2524).
+// The Remake's choice of leaders and ships before a campaign map (#2524, #2525).
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -77,7 +77,7 @@ private:
 // A null screen when there is nothing to decide. The new game is only read.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
-    const campaign::Map& map, campaign::Level level, ui::BoxPlace place,
+    const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
     std::function<ui::Transition(std::vector<int>)> accept,
     std::function<ui::Transition()> leave);
 

@@ -9,12 +9,17 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <map>
+#include <set>
 #include <system_error>
 #include <tuple>
+#include <utility>
 
+#include "fleet.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -162,6 +167,27 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
 
 }  // namespace
 
+bool fleet_ahead(const Campaign& campaign, std::string_view station, bool designs) {
+    std::set<std::string_view> visited;
+    std::vector<std::string_view> open{station};
+    while (!open.empty()) {
+        const auto id = open.back();
+        open.pop_back();
+        const auto* here = campaign.station(id);
+        if (!here || !visited.insert(id).second) {
+            continue;
+        }
+        const auto& bring = here->map.bring;
+        if (designs ? bring.designs : bring.ships.has_value()) {
+            return true;
+        }
+        for (const auto& way : ways_of(*here)) {
+            open.push_back(way.to);
+        }
+    }
+    return false;
+}
+
 bool fills_bag(const Campaign& campaign) noexcept {
     return std::ranges::any_of(campaign.stations, [](const Station& s) { return !s.map.bring.nothing(); });
 }
@@ -176,10 +202,14 @@ std::optional<std::int64_t> technology_cost(const sim::ResearchRules& rules, int
     return rules.field_cost[static_cast<std::size_t>(field)];
 }
 
+int LeaderChoice::ship_count() const {
+    return static_cast<int>(std::ranges::count_if(rows, [](const Row& row) { return row.ship >= 0 && row.marked; }));
+}
+
 std::array<int, 2> LeaderChoice::counts() const {
     std::array<int, 2> out{};
     for (const Row& row : rows) {
-        if (row.marked) {
+        if (row.marked && row.leader.number >= 0) {
             ++out[row.kind];
         }
     }
@@ -190,7 +220,12 @@ std::vector<int> LeaderChoice::marked() const {
     std::vector<int> out;
     for (const Row& row : rows) {
         if (row.marked) {
-            out.push_back(row.leader.number);
+            if (row.leader.number >= 0) {
+                out.push_back(row.leader.number);
+            }
+            if (row.ship >= 0) {
+                out.push_back(-1 - row.ship);  // negative ids are positions in the ship list
+            }
         }
     }
     return out;
@@ -201,24 +236,39 @@ bool LeaderChoice::toggle(std::size_t index) {
         return false;
     }
     Row& row = rows[index];
-    const auto used = counts();
-    if (!row.marked && (!row.available || used[0] + used[1] >= limit || used[row.kind] >= places[row.kind])) {
-        return false;
+    if (!row.marked) {
+        if (!row.available || (row.ship >= 0 && ship_count() >= ship_limit)) {
+            return false;
+        }
+        if (row.leader.number >= 0) {
+            const auto used = counts();
+            if (used[0] + used[1] >= limit || used[row.kind] >= places[row.kind]) {
+                return false;
+            }
+        }
     }
     row.marked = !row.marked;
     return true;
 }
 
-std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
-                                          const sim::Mission& mission, const Bag& bag, const Bring& bring, Level level) {
-    if (!bring.leaders || !bring.leaders->choose || bag.leaders.empty()) {
-        return std::nullopt;
-    }
-    LeaderChoice out;
-    out.limit = static_cast<int>(bring.leaders->choose->at(level));
-    if (out.limit <= 0) {
-        return std::nullopt;
-    }
+namespace {
+using sim::ShipPass;
+
+struct Plan {
+    LeaderChoice choice{};
+    std::vector<ShipPass> reasons{};
+    bool ask = false;
+};
+
+Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission, const Bag& bag,
+              const Bring& bring, Level level, const std::vector<int>* marked = nullptr) {
+    Plan plan;
+    auto& out = plan.choice;
+    const bool limited = bring.leaders && bring.leaders->choose.has_value();
+    out.limit = !bring.leaders ? 0 : limited ? static_cast<int>(bring.leaders->choose->at(level)) : sim::kLeaderSlotCount;
+    const int room = sim::fleet_room(game);
+    out.ship_limit = bring.ships ? std::min(room, static_cast<int>(bring.ships->choose.at(level))) : 0;
+    out.ships = bag.ships;
     // Offers can give way, leaders in service cannot (campaign_orders.cpp).
     constexpr int kKind = 0x23;
     const auto kind = [&](int id) -> std::size_t { return game.leaders.u8(id, kKind) == 0 ? 0 : 1; };
@@ -230,28 +280,73 @@ std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim:
         }
     }
     for (const BagLeader& leader : bag.leaders) {
+        if (!bring.leaders || leader.number < 0 || leader.number >= game.leaders.count()) {
+            continue;
+        }
         const CampaignOrder order{.kind = CampaignOrderKind::bring_leader, .who = mission.human,
                                   .number = leader.number, .amount = leader.experience, .skills = leader.skills};
         const bool free = sim::campaign_order_fault(game, mission, {}, order).empty();
         out.rows.push_back({leader, kind(leader.number), free});
     }
     std::ranges::stable_sort(out.rows, std::ranges::greater{}, [](const auto& row) { return row.leader.experience; });
+    for (std::size_t i = 0; i < bag.ships.size(); ++i) {
+        const auto& ship = bag.ships[i];
+        auto why = !bring.ships ? ShipPass::absent : ship.design.hull > bring.ships->max_hull ? ShipPass::size
+                                                        : sim::ship_pass(game, rules, mission.human, ship);
+        if (why == ShipPass::ready && room == 0) {
+            why = ShipPass::space;
+        }
+        auto row = ship.officer < 0 ? out.rows.end() : std::ranges::find_if(out.rows, [&](const auto& r) {
+            return r.leader.number == ship.officer && r.ship < 0;
+        });
+        if (row == out.rows.end()) {
+            out.rows.push_back({.leader = {.number = -1}, .available = true});
+            row = out.rows.end() - 1;
+        }
+        if (why == ShipPass::ready && ship.officer >= 0 &&
+            (row->leader.number < 0 || !row->available || row->kind != 0 || !out.limit || !out.places[0])) {
+            why = ShipPass::officer;
+        }
+        row->ship = static_cast<int>(i);
+        row->available = why == ShipPass::ready && out.ship_limit > 0;
+        plan.reasons.push_back(why);
+    }
+    std::set<int> selected;
+    if (marked) {
+        selected.insert(marked->begin(), marked->end());
+    }
     bool waiting = false, any = false;
-    for (std::size_t i = 0; i < out.rows.size(); ++i) {
-        const auto& row = out.rows[i];
-        if (!row.available || out.places[row.kind] == 0) {
+    int ships = 0;
+    std::array<int, 2> used{};
+    for (auto& row : out.rows) {
+        if (marked && !selected.contains(row.ship < 0 ? row.leader.number : -1 - row.ship)) {
             continue;
         }
-        if (out.toggle(i)) {
-            any = true;
-        } else {
-            waiting = true;
+        if (!row.available || (row.leader.number >= 0 && (!out.limit || out.places[row.kind] == 0))) {
+            continue;
         }
+        if ((row.ship >= 0 && ships >= out.ship_limit) ||
+            (row.leader.number >= 0 && (used[0] + used[1] >= out.limit || used[row.kind] >= out.places[row.kind]))) {
+            waiting |= row.ship >= 0 || limited || (ships > 0 && row.kind == 0);
+            continue;
+        }
+        row.marked = true;
+        any = true;
+        ships += row.ship >= 0 ? 1 : 0;
+        used[row.kind] += row.leader.number >= 0 ? 1 : 0;
     }
-    if (!waiting || !any) {
-        return std::nullopt;
+    plan.ask = waiting && any;
+    return plan;
+}
+}  // namespace
+
+std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
+                                          const sim::Mission& mission, const Bag& bag, const Bring& bring, Level level) {
+    auto plan = plan_for(game, rules, mission, bag, bring, level);
+    if (plan.ask) {
+        return std::move(plan.choice);
     }
-    return out;
+    return std::nullopt;
 }
 
 Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
@@ -314,12 +409,15 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
             }
         }
     }
+    auto plan = bag.ships.empty() ? Plan{} : plan_for(game, rules, mission, bag, bring, level, marked);
+    const auto chosen = plan.choice.marked();
+    const auto* selection = bag.ships.empty() ? marked : &chosen;
     if (bring.leaders) {
         std::vector<BagLeader> wanted = bag.leaders;
         std::ranges::stable_sort(wanted, std::ranges::greater{}, &BagLeader::experience);
         const std::int64_t most = bring.leaders->choose ? bring.leaders->choose->at(level) : kNoLimit;
         for (const BagLeader& l : wanted) {
-            if (marked && std::ranges::find(*marked, l.number) == marked->end()) {
+            if (selection && std::ranges::find(*selection, l.number) == selection->end()) {
                 continue;
             }
             if (static_cast<std::int64_t>(along.leaders.size()) < most &&
@@ -328,6 +426,12 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
             }
         }
         std::ranges::sort(along.leaders, {}, &BagLeader::number);
+    }
+    along.ship_results = std::move(plan.reasons);
+    land_fleet(along, bag, bring, level, plan.choice, game, rules, mission, state);
+    if (!along.ships.empty()) {
+        step.game_changed = true;
+        step.journal.push_back(std::format("bring_fleet ships={} group={}", along.ships.size(), mission.arrival_group));
     }
     // Include gifts from leaders and technologies learned with another one.
     for (const int t : known_technologies(game, who)) {
@@ -374,7 +478,7 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
     }
 }
 
-Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire) {
+Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships, bool designs) {
     Bag out = bag;
     if (empire < 0 || empire >= game.num_players) {
         return out;
@@ -427,10 +531,70 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
         }
     }
     std::ranges::sort(out.leaders, {}, &BagLeader::number);
+    pack_fleet(out, along, game, empire, ships, designs);
     OPENMOO2_LOG_INFO("campaign", "in the bag are now {} BC, {} technologies, {} leaders", out.money,
                       out.technologies.size(), out.leaders.size());
     return out;
 }
+
+namespace {
+constexpr std::size_t kMaxFleet = kMaxStations * kShipLimit;
+constexpr std::size_t kMaxBlueprints = kMaxStations * sim::kDesignScratchSlot;
+
+bool read_ship_line(std::string_view line, Bag& bag, bool blueprint, bool arrival) {
+    auto& list = blueprint ? bag.designs : bag.ships;
+    if (line.size() > 512 || list.size() >= (blueprint ? kMaxBlueprints : arrival ? kShipLimit : kMaxFleet)) {
+        return false;
+    }
+    sim::FleetShip ship;
+    for (int* field : {&ship.source, &ship.kind, &ship.drive, &ship.armour, &ship.level, &ship.experience,
+                       &ship.officer}) {
+        std::int64_t n = 0;
+        if (!read_number(cut(line, ' '), -1, static_cast<std::int64_t>(kMaxFleet), n)) {
+            return false;
+        }
+        *field = static_cast<int>(n);
+    }
+    if (!blueprint) {
+        ship.captured = line.starts_with("captured ");
+        if (ship.captured) {
+            (void)cut(line, ' ');
+        }
+        ship.refitting = line.starts_with("refit ");
+        if (ship.refitting) {
+            (void)cut(line, ' ');
+        }
+        if (line.starts_with("extra ")) {
+            (void)cut(line, ' ');
+            std::int64_t bits = 0;
+            if (!read_number(cut(line, ' '), 1, (std::int64_t{1} << 39) - 1, bits)) {
+                return false;
+            }
+            ship.extra = static_cast<std::uint64_t>(bits);
+        }
+    }
+    auto design = sim::design_from_text(line);
+    if (!design) {
+        return false;
+    }
+    ship.design = std::move(*design);
+    if (!sim::fleet_numbers(ship)) {
+        return false;
+    }
+    if (blueprint) {
+        if (ship.source < 0 || ship.source >= sim::kDesignScratchSlot || ship.kind > 0 || ship.level ||
+            ship.experience || ship.officer != -1 || std::ranges::find(list, ship) != list.end()) {
+            return false;
+        }
+    } else if ((!arrival && ship.source != -1) ||
+               (ship.officer >= 0 && (std::ranges::find(list, ship.officer, &sim::FleetShip::officer) != list.end() ||
+                 std::ranges::find(bag.leaders, ship.officer, &BagLeader::number) == bag.leaders.end()))) {
+        return false;
+    }
+    list.push_back(std::move(ship));
+    return true;
+}
+}  // namespace
 
 std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
     std::vector<std::string> out;
@@ -457,12 +621,110 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
             out.back() += std::format(" {} {}", l.skills[0], l.skills[1]);
         }
     }
+    const auto fleet = [&](std::string_view key, const auto& records) {
+        std::map<std::string, std::size_t> first;
+        for (std::size_t i = 0; i < records.size(); ++i) {
+            const auto& s = records[i];
+            const auto text = (s.extra ? std::format("extra {} ", s.extra) : "") + sim::design_to_text(s.design);
+            if (word == kBagWord && key == "ship" && s.officer == -1 && s.source == -1) {
+                const auto type = std::format("{} {} {} {} {} {}", s.kind, s.drive, s.armour, s.captured,
+                                              s.refitting, text.substr(0, text.rfind('/')));
+                const auto [it, fresh] = first.emplace(type, i);
+                if (!fresh) {
+                    const auto& name = s.design.name;
+                    const auto changed = name == records[it->second].design.name ? "" : " " + sim::name_to_text(name);
+                    out.push_back(std::format("bag twin {} {} {}{}", it->second, s.level, s.experience, changed));
+                    continue;
+                }
+            }
+            out.push_back(std::format("{} {} {} {} {} {} {} {} {} {}", word, key, s.source, s.kind, s.drive,
+                                      s.armour, s.level, s.experience, s.officer,
+                                      std::string{s.captured ? "captured " : ""} + (s.refitting ? "refit " : "") + text));
+        }
+    };
+    fleet("ship", bag.ships);
+    fleet("design", bag.designs);
+    const auto report = [&](std::string_view key, const auto& results) {
+        if (!results.empty()) {
+            std::string line;
+            std::size_t index = 0;
+            for (const auto why : results) {
+                if (line.empty()) {
+                    line = std::format("{} {} {} ", word, key, index);
+                }
+                line.push_back(static_cast<char>('0' + static_cast<int>(why)));
+                ++index;
+                if (line.size() == 4000) {
+                    out.push_back(std::move(line));
+                    line.clear();
+                }
+            }
+            if (!line.empty()) {
+                out.push_back(std::move(line));
+            }
+        }
+    };
+    report("fleet", bag.ship_results);
+    report("plans", bag.design_results);
+    if (bag.missing || bag.command_cost) {
+        out.push_back(std::format("{} command {} {}", word, bag.missing, bag.command_cost));
+    }
     return out;
 }
 
 bool read_bag_line(std::string_view line, Bag& bag) {
-    (void)cut(line, ' ');  // whose line it is
+    const bool arrival = cut(line, ' ') == kAlongWord;
     const std::string_view what = cut(line, ' ');
+    if (!arrival && what == "twin") {
+        std::int64_t index = 0, level = 0, xp = 0;
+        if (bag.ships.empty() || bag.ships.size() >= kMaxFleet || line.size() > 100 ||
+            !read_number(cut(line, ' '), 0, static_cast<std::int64_t>(bag.ships.size()) - 1, index) ||
+            !read_number(cut(line, ' '), 0, 5, level) || !read_number(cut(line, ' '), 0, 32766, xp)) {
+            return false;
+        }
+        auto ship = bag.ships[static_cast<std::size_t>(index)];
+        if (!line.empty()) {
+            const auto name = sim::name_from_text(line);
+            if (!name) {
+                return false;
+            }
+            ship.design.name = *name;
+        }
+        ship.level = static_cast<int>(level);
+        ship.experience = static_cast<int>(xp);
+        if (ship.officer != -1 || !sim::fleet_numbers(ship)) {
+            return false;
+        }
+        bag.ships.push_back(std::move(ship));
+        return true;
+    }
+    if (what == "ship" || what == "design") {
+        return read_ship_line(line, bag, what == "design", arrival);
+    }
+    if (arrival && (what == "fleet" || what == "plans")) {
+        auto& results = what == "fleet" ? bag.ship_results : bag.design_results;
+        std::int64_t start = 0;
+        if (!read_number(cut(line, ' '), 0, static_cast<std::int64_t>(kMaxFleet), start) ||
+            static_cast<std::size_t>(start) != results.size() || line.empty() ||
+            results.size() + line.size() > (what == "fleet" ? kMaxFleet : kMaxBlueprints) ||
+            line.find_first_not_of("012345678") != std::string_view::npos) {
+            return false;
+        }
+        for (char c : line) {
+            results.push_back(static_cast<ShipPass>(c - '0'));
+        }
+        return true;
+    }
+    if (arrival && what == "command") {
+        std::int64_t missing = 0, cost = 0;
+        if (bag.missing || bag.command_cost || !read_number(cut(line, ' '), 0, kShipLimit, missing) ||
+            !read_number(line, 0, 65535, cost) || !(missing || cost)) {
+            return false;
+        }
+        bag.missing = static_cast<int>(missing);
+        bag.command_cost = static_cast<int>(cost);
+        return true;
+    }
     if (what == "money") {
         return bag.money == 0 && read_number(line, 1, sim::kMissionMoneyMax, bag.money);
     }
@@ -505,13 +767,48 @@ bool read_bag_line(std::string_view line, Bag& bag) {
     return true;
 }
 
-Expected<Bag, std::string> parse_along(std::span<const std::string> lines) {
+namespace {
+bool fleet_fits(const Bag& before, const Bag& along) {
+    if (before.ships.size() != along.ship_results.size() ||
+        (!along.design_results.empty() && before.designs.size() != along.design_results.size())) {
+        return false;
+    }
+    auto remaining = along.ship_results;
+    for (auto ship : along.ships) {
+        if (ship.source == -1) {
+            if (ship.officer >= 0 || ship.kind < 0) {
+                return false;
+            }
+            continue;
+        }
+        const auto i = static_cast<std::size_t>(ship.source);
+        ship.source = -1;
+        if (i >= remaining.size() || remaining[i] != sim::ShipPass::ready || ship != before.ships[i]) {
+            return false;
+        }
+        remaining[i] = sim::ShipPass::left;
+    }
+    std::size_t next = 0;
+    for (std::size_t i = 0; i < along.design_results.size(); ++i) {
+        if (along.design_results[i] == sim::ShipPass::ready &&
+            (next >= along.designs.size() || along.designs[next++] != before.designs[i])) {
+            return false;
+        }
+    }
+    return next == along.designs.size() && std::ranges::find(remaining, sim::ShipPass::ready) == remaining.end();
+}
+}  // namespace
+
+Expected<Bag, std::string> parse_along(std::span<const std::string> lines, const Bag* before) {
     Bag out;
     for (const std::string& line : lines) {
         if (std::string_view rest = line; cut(rest, ' ') == kAlongWord && !read_bag_line(line, out)) {
             return Unexpected{
                 std::format("what came along into the map: \"{}\" is not valid", log::untrusted(line, 80))};
         }
+    }
+    if (before && !fleet_fits(*before, out)) {
+        return Unexpected{std::string{"the ships or designs that came along do not match the bag"}};
     }
     return out;
 }

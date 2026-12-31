@@ -825,16 +825,50 @@ ChartResult ChartEdit::set_bring(std::string_view station, bool all) const {
     }
     ChartChange out{.chosen = s->id};
     Path at = node_path(s->node, {std::string{"bring"}});
-    if (document_.find(at) != nullptr && s->brings != all) {  // also an empty one, or a slip by hand
-        out.commands.push_back(erase_value(at));
+    const auto* old = document_.find(at);
+    if (all == s->brings) {
+        return out;
     }
-    if (all && !s->brings) {
-        JsonValue what = object_of({});
+    JsonValue what = old && old->is_object() ? *old : object_of({});
+    if (all) {
         for (const std::string_view name : kComesAlong) {
             what.members.push_back({std::string{name}, object_of({})});
         }
+    } else {
+        std::erase_if(what.members, [](const auto& m) { return m.key != "ships" && m.key != "designs"; });
+    }
+    if (old) {
+        out.commands.push_back(what.members.empty() ? erase_value(at) : set_value(at, std::move(what)));
+    } else {
         constexpr std::size_t kBehindTitle = 3;
         out.commands.push_back(insert_value(std::move(at), std::move(what), kBehindTitle));
+    }
+    return out;
+}
+
+ChartResult ChartEdit::toggle_fleet(std::string_view station, bool designs) const {
+    const ChartStation* s = chart_.find(station);
+    if (!s || s->kind != StationKind::map) {
+        return not_there();
+    }
+    ChartChange out{.chosen = s->id};
+    Path at = node_path(s->node, {std::string{"bring"}});
+    const auto* old = document_.find(at);
+    if (old && !old->is_object()) {
+        return refuse("Check bring in the file.", "Prüfe bring in der Datei.");
+    }
+    const std::string key = designs ? "designs" : "ships";
+    JsonValue value = designs ? truth_value(true) : object_of({});
+    if (!old) {
+        out.commands.push_back(insert_value(at, object_of({{key, value}})));
+    } else if (designs ? s->brings_designs : s->brings_ships) {
+        if (old->members.size() > 1) {
+            at.emplace_back(key);
+        }
+        out.commands.push_back(erase_value(at));
+    } else {
+        at.emplace_back(key);
+        out.commands.push_back(old->find(key) ? set_value(at, value) : insert_value(at, value));
     }
     return out;
 }

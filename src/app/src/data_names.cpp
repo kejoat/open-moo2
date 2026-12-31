@@ -17,6 +17,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/names.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -83,6 +84,32 @@ std::optional<DataLanguage> names_in_save(const save::Sidecar& beside, std::stri
 void turn_names(save::SaveFile& game, DataLanguage from, DataLanguage to) {
     if (from != to) {
         save::change_names(game, [from, to](std::string_view name) { return render::turned_name(name, from, to); });
+        // The name in a pending refit lives in the first four words of the old design.
+        auto& words = game.campaign_marks.players;
+        for (int slot = 0;; ++slot) {
+            const auto first = static_cast<std::size_t>(sim::refit_mark(slot));
+            if (first + sim::kRefitWords > words.size()) {
+                break;
+            }
+            if (!words[first + sim::kRefitWords - 1]) {
+                continue;
+            }
+            std::string name;
+            for (std::size_t i = 0; i < 15; ++i) {
+                const auto c = static_cast<char>(words[first + i / 4] >> (8 * (i % 4)));
+                if (!c) {
+                    break;
+                }
+                name.push_back(c);
+            }
+            name = render::turned_name(name, from, to);
+            for (std::size_t i = 0; i < name.size(); ++i) {
+                const auto shift = 8 * (i % 4);
+                auto& word = words[first + i / 4];
+                const std::uint32_t letter = static_cast<unsigned char>(name[i]);
+                word = (word & ~(0xFFU << shift)) | (letter << shift);
+            }
+        }
     }
 }
 
@@ -109,6 +136,14 @@ std::string turned_report(const std::string& report, DataLanguage from, DataLang
     return report.substr(0, kLostPlanetHead) + render::turned_name(names, from, to);
 }
 
+void turn_fleet_names(campaign::Bag& bag, DataLanguage from, DataLanguage to) {
+    for (auto* list : {&bag.ships, &bag.designs}) {
+        for (auto& ship : *list) {
+            ship.design.name = render::turned_name(ship.design.name, from, to);
+        }
+    }
+}
+
 void turn_loaded_game(Session& session, save::SaveFile& game) {
     const DataLanguage to = names_language(session);
     if (!session.names_in || !session.assets || session.program_is_classic()) {
@@ -121,6 +156,12 @@ void turn_loaded_game(Session& session, save::SaveFile& game) {
     }
     turn_scouts(session.scouts, game, from, to);
     turn_names(game, from, to);
+    if (session.campaign) {
+        auto map = std::make_shared<CampaignGame>(*session.campaign);
+        turn_fleet_names(map->run.bag, from, to);
+        turn_fleet_names(map->along, from, to);
+        session.campaign = std::move(map);
+    }
     for (WaitingWindows& w : session.loaded_windows) {
         for (ui::NewsStory& story : w.news) {
             story.intro = render::turned_name(story.intro, from, to);

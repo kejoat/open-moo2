@@ -82,6 +82,7 @@ public:
     void set_follow_up(std::function<Transition()> follow_up) { follow_up_ = std::move(follow_up); }
     // The same with Escape, which else does what every key does: out of a story with more boxes behind this one.
     void set_leave(std::function<Transition()> leave) { leave_ = std::move(leave); }
+    void set_details(std::function<Transition()> details) { details_ = std::move(details); }
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
 
@@ -96,6 +97,7 @@ private:
     bool cut_names_ = false;
     std::function<Transition()> follow_up_{};
     std::function<Transition()> leave_{};
+    std::function<Transition()> details_{};
 };
 
 }  // namespace openmoo2::ui

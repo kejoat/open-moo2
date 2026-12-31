@@ -683,6 +683,14 @@ private:
         once(m.failures, {"failure", "den Eintrag von \"failures\""});
         once(m.triggers, {"event", "das Ereignis"});
         once(m.designs, {"design", "den Entwurf"});
+        if (const auto& ships = m.bring.ships; ships && !ships->reserve.empty()) {
+            const int d = index_of(m.designs, ships->reserve);
+            if (d < 0) {
+                problem(m.bring.line, Fault::no_such_design, {ships->reserve});
+            } else if (m.designs[static_cast<std::size_t>(d)].parts.hull > ships->max_hull) {
+                both(m.bring.line, "the reserve design exceeds max_hull", "Der Reserveentwurf überschreitet max_hull");
+            }
+        }
         groups_ = ship_groups(m);
         if (groups_.size() > kMaxGroups) {
             both(s.line, std::format("more than {} groups of ships on one map", kMaxGroups),
@@ -939,9 +947,15 @@ private:
             follow(s);
         }
         for (const Station& s : c_.stations) {
-            if (!s.map.bring.nothing() && !behind.contains(s.id)) {
+            const auto& ships = s.map.bring.ships;
+            const bool reserve = ships && std::ranges::any_of(ships->at_least.values, [](auto n) { return n > 0; });
+            if (!s.map.bring.nothing() && !behind.contains(s.id) && !reserve) {
                 station_ = s.id;
                 problem(s.map.bring.line, Fault::nothing_to_bring, {}, true);
+            } else if (ships && c_.open.levels[static_cast<std::size_t>(Level::hard)] &&
+                       ships->choose.at(Level::hard) > 0 && !ships->at_least.at(Level::hard)) {
+                station_ = s.id;
+                problem(s.map.bring.line, Fault::no_reserve, {}, true);
             }
         }
         station_.clear();
@@ -1031,6 +1045,10 @@ public:
             out.variables.push_back({.min = v.min, .max = v.max});
         }
         out.groups = static_cast<int>(groups_.size());
+        if (const auto& ships = m_.bring.ships) {
+            out.arrival_group = group(ships->group);
+            out.reserve_design = index_of(m_.designs, ships->reserve);
+        }
         out.scenes = static_cast<int>(c_.scenes.size());
         for (const Design& d : m_.designs) {
             out.designs.push_back(d.parts);
@@ -1801,6 +1819,9 @@ void each_group_maker(const Map& map, F&& f) {
 
 std::vector<std::string> ship_groups(const Map& map) {
     std::vector<std::string> out;
+    if (map.bring.ships && !map.bring.ships->group.empty()) {
+        out.push_back(map.bring.ships->group);
+    }
     each_group_maker(map, [&out](const Effect& e) {
         // One more than allowed is enough for the check that refuses them.
         if (out.size() <= kMaxGroups && std::ranges::find(out, e.ref) == out.end()) {

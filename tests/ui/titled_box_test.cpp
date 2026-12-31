@@ -79,6 +79,29 @@ TEST_CASE("titled box: what follows it may be another box or a new start", "[ui]
     CHECK(first->handle(enter()).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("titled box: optional details by key or mouse, Escape skips the remaining pages", "[ui][box]") {
+    ui::TitledBoxScreen box(nullptr, nullptr, "T", "X");
+    int details = 0, left = 0, next = 0;
+    box.set_details([&] { ++details; return ui::Transition::stay(); });
+    box.set_leave([&] { ++left; return ui::Transition::stay(); });
+    box.set_follow_up([&] { ++next; return ui::Transition::stay(); });
+    auto event = enter();
+    event.key = ui::Key::character;
+    event.character = 'd';
+    (void)box.handle(event);
+    event.type = ui::InputEvent::Type::mouse_down;
+    event.button = ui::MouseButton::right;
+    (void)box.handle(event);
+    CHECK(details == 2);
+    event = enter();
+    event.key = ui::Key::escape;
+    (void)box.handle(event);
+    CHECK(left == 1);
+    CHECK(next == 0);
+    (void)box.handle(enter());
+    CHECK(next == 1);
+}
+
 TEST_CASE("titled box: in Classic no letter closes it (#1560)", "[ui][box][classic]") {
     for (const bool classic : {true, false}) {
         test::KeyWalk walk(std::make_unique<ui::TitledBoxScreen>(nullptr, nullptr, "T", "X"), classic);

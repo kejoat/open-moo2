@@ -36,6 +36,13 @@ JsonValue* inside(JsonValue& v, const Path& path) noexcept {
 
 std::set<std::string> groups_of(const JsonValue& map) {
     std::set<std::string> out;
+    if (const auto* bring = map.find("bring")) {
+        if (const auto* ships = bring->find("ships")) {
+            if (const auto id = text_in(*ships, "group"); !id.empty()) {
+                out.insert(id);
+            }
+        }
+    }
     const auto look = [&](const std::vector<JsonValue>& effects) {
         for (const JsonValue& e : effects) {
             if (const std::string id = text_in(e, "group"); text_in(e, "do") == "create_ships" && !id.empty()) {

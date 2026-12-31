@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-31: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 except for ships are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2524, #2502, #465; sections 18 to 28 say what works and
+Status 2026-12-31: **steps 1, 5, most of 6, step 3 but for its chart, and step 7 are built, and of step 8 the file itself** (#620, #621, #1778, #1814, #2103, #2488, #2524, #2502, #465; sections 18 to 28 say what works and
 what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -212,8 +212,7 @@ a map is balanced in one place, whatever the way to it was.
 | Flags and counters | always |
 
 Nothing is said = nothing comes along (a fresh start). The lower bounds prevent the known trap that one bad map ruins
-the run. **Money, technologies and the choice of leaders are built (#2488, #2524, section 26).** Ships, designs, race picks and relations are still planned. What was left behind stays in the bag for a later map. Things of the wrong size are adapted: a technology that
-the map forbids is not brought, a ship is.
+the run. **Money, technologies, leaders, ships and designs are built (#2488, #2524, #2525, section 26).** Race picks and relations are still planned. What was left behind stays in the bag for a later map.
 
 ## 7. Sequences
 
@@ -485,7 +484,7 @@ what a long story needs from the format; the numbers below stay as names.
 | 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
 | 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
 | 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
-| 7 | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
+| 7 (built, #2488, #2524, #2525) | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
 | 8 (file, tool and fuzzer #465, drops and conflicts #2526) | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
 | 9 | **Editor, first part**: chart, texts, checks, undo, backups, play from here, guided start, pack | anybody can build a story from generated maps; goals as a list | L | 3, 8, the owner's choice of the look |
 | 10 | **Editor, second part**: goals and events as sentences | the same without reading a manual | M | 6, 9 |
@@ -535,7 +534,7 @@ sentences for who writes the files stand behind DETAILS (#2035).
 **What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, `game_scene`, `game_video` and `scene`, and `choice` (sections 21, 23 and 24); every condition marked "today" in section 4;
 the effects `message`, `scene`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, `map_of`, the ships, designs, race picks and relations of `bring` (section 26), hand-made galaxies,
+cannot play it yet", with file, line and station: the steps `picture` and `video` of a sequence, `map_of`, the race picks and relations of `bring` (section 26), hand-made galaxies,
 pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
 depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
@@ -965,12 +964,12 @@ The turns after the victory cost neither silver nor points; gold still asks for 
 
 **Not built:** an answer in a script; portraits beside the answers; a talk in the campaign editor (E8).
 
-## 26. What comes along (#2488, first half of step 5 of [`campaign-next.md`](campaign-next.md))
+## 26. What comes along (#2488, #2524 and #2525, step 5 of [`campaign-next.md`](campaign-next.md))
 
 For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 13. Sample: [`the-caravan`](campaign-format/the-caravan/campaign.json), three maps in a row.
 
 **Where it is.** `campaign/bag` has the bag and pure functions on it, `Map::bring` is what the author wrote, `Run::bag` the bag as the station was entered. `bring_along()` takes out of it what the map says and gives it to the
-human as orders of the campaign, each through `carry_out_order()`: `give_money`, `give_technology`, and `bring_field` and `bring_leader`, which are new. `bag_after()` fills it when the map ends: what stayed behind, and what the empire has now.
+human. `carry_out_order()` handles money, research and leaders. `campaign/fleet` uses the campaign ship creation routine and the game's design checks. `bag_after()` fills it when the map ends: what stayed behind, and what the empire has now.
 
 **When.** `prepare_campaign_map()` does it on the new game before `begin_mission()`, so `at_start`, the events, the script and the numbers of the start find it there. `after_running_map()` fills the bag, always from the game as it ended;
 a defeat that means "try again" keeps the old one. The limit of orders for one evaluation does not count here.
@@ -997,6 +996,56 @@ a defeat that means "try again" keeps the old one. The limit of orders for one e
 of the game; anything else is refused as damaged, and so is a bag in a campaign that takes nothing along. **Only a campaign with a `bring` has any of it** (`fills_bag()`): all others are played, saved and read as before. A program from before this refuses
 such a campaign with a sentence.
 
+**Ships and designs (#2525, S201).** The destination map can say
+`"bring": {"ships": {"choose": 4, "max_hull": 3, "at_least": 1, "reserve": "escort", "group": "veterans"}, "leaders": {}, "designs": true}`.
+An empty ship object admits every size and number. The two counts may vary by difficulty. A positive minimum needs a named design of this map within the hull limit. It fills the shortfall after selection, even on the first map. Reserves and arrivals count together for the optional group, before starting orders. Use a group when `remove_ships` should clear only the starting fleet. An unavailable reserve leaves a shortfall in the report.
+
+- Only the mission's human empire supplies and receives the fleet, regardless of whose turn or seat is current. Campaigns have one human. Ordinary hot-seat games never use the bag.
+- Ships in orbit, travelling, ordered to move or being refitted arrive repaired at the new home star with their existing design, name, crew level and experience. Movement, damage, unfinished work and old destinations stay behind. Colony ships, outpost ships and troop transports travel as ships too. A hull still on the production list, a scrapped ship or a loss is no survivor.
+- The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A locked part or an unsupported design leaves the ship waiting. The five player design slots travel separately when `designs` is true. The oldest buildable plan for each slot replaces the corresponding starting design. BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
+- A serving officer and ship travel together or wait together. Both limits apply. Without permission to take leaders, or with a reservation or no officer place, the ship waits. A leader without a ship follows the usual rule. With no ship transfer on the campaign route the old leader rules remain unchanged.
+- One page lets the player mark ships and leaders when places are contested. A ship with an officer uses both places. The bag keeps each unmarked ship, even an identical sister ship. A retry uses the original bag. After play only survivors of the current fleet join those still waiting.
+- Free fleet slots are a hard limit. Excess ships wait. Command points are a soft limit. The report before the briefing lists arrivals, reserves, waiting ships and their reasons, missing reserves and the actual excess command cost per turn. The cost includes starting orders. A first-turn load uses the saved report and never creates ships again.
+
+The report counts ships and designs by outcome, including each reason for waiting. **D** or a right click opens
+the list with individual names, numbers, experience, officers and reasons. **Escape** goes straight to the briefing
+from either view. The report identifies ships received as they were before an unfinished refit.
+
+The route means the current station and those reachable through its links and forks. A decision that closes the last
+route with ships releases waiting officers for selection on their own. Earlier entrances keep the original pair.
+Plan collection and installation skip maps with tactical combat off. Their automatic slots are tied to hull classes.
+On a tactical map, `knows` and `lacks` take effect before plans are checked and installed, before starting events.
+
+**What travels in a ship or a plan.** Offsets are hexadecimal in the [ship record](../re/formats/save.md).
+The first 99 bytes are the design. A ship in refit uses the copy made when the order was given. Its crew and officer
+come from the live record. The three support kinds use the game's own design for their kind with the saved name,
+drive and armour. The Guardian's prize and captured Antaran designs must match the game's generators before their
+special pictures and weapon layouts can be restored. Strategic combat can have replaced the automatic parts
+and up to four leading weapon groups and added devices. Those fields are checked separately, preserving the
+remaining groups and all original devices.
+
+| Bytes | Field | On arrival and why |
+|---|---|---|
+| 00–0F | Name and terminator | Keep up to 15 letters. Change font codes with the data language for every entrance, arrival and plan. An unnamed ship gets `?`. |
+| 10, 11 | Hull, kind | Keep the warship class or support kind for the size limit and the ship's role. |
+| 12, 15 | Shield, computer | Keep the equipment. A locked part waits. Only a plan needs local knowledge. |
+| 13, 16 | Drive, armour | A ship keeps both. BUILD fits the local pair to plans, so locks on the old pair do not block a plan. |
+| 14 | Parsecs | Derive from the fitted drive or the fixed design so movement uses valid values. |
+| 17–1B | Special systems | Keep the installed bits, including AI devices beyond the eight player slots. Check their numbers and locks. |
+| 1C–5B, eight groups of eight | +0–1 weapon, +2 mounted, +3 working | Keep the weapon and mount count. Restore every mount because damage is repaired. |
+| Same groups | +4 arc, +5–6 modifications, +7 ammunition | Keep checked settings, including AI and strategic rack bytes even where the weapon ignores ammunition. |
+| 5C | Picture | Preserve the class variant. Picture 44 keeps the prize exempt from REFIT. |
+| 5D | Builder | Preserve capture as a flag. Use a different local builder for foreign ships and the local Antaran code for their ships. REFIT, relocation and salvage compare builder and owner. |
+| 5E–5F, 60, 61–62 | Cost, combat speed, build date | Generate with the design on the new map. Neither a refit price nor the old calendar applies. |
+| 63, 64 | Owner, mode | The campaign human receives the ship in orbit, even when another hot-seat player ended the turn. |
+| 65–66, 67–68, 69–6A | Star or order, X, Y | Use the new home star and its coordinates. Old locations have no meaning here. |
+| 6B, 6C, 6D | Ignore nebulae, speed, distance left | Clear with the old trip. |
+| 6E, 6F, 70 | Shield, drive and computer damage | Clear on repair. |
+| 71, 72–73 | Crew level, experience | Keep both so the same crew serves. |
+| 74–75 | Officer | Restore both assignments together if allowed, otherwise the pair waits. No officer is −1. |
+| 76–7A, 7B–7C, 7D–7E | Damaged devices, armour and structure damage | Clear on repair. |
+| 7F, 80 | AI task, newly built | Clear old orders and count the arrival against command points immediately. |
+
 **Leaders reserved for the story (#2543).** The map's `reserved_leaders` lists unique leader numbers from 0 to 66. After generation and before choosing or bringing leaders, `reserve_map_leaders` removes any starting offer or find for each one. The reservation blocks future offers to every empire and the Guardian's officer reward. The ship and the rest of the reward stay the same.
 A waiting leader stays in the bag. The checks follow the ways to each map and warn about earlier hires and conflicts with `bring`.
 
@@ -1016,7 +1065,20 @@ A first-turn save records confirmation in the optional `pick` section. It names 
 **The page** "What comes along" lists what the player receives at the start, including a minimum on the first map and technologies that leaders bring. Each new technology appears once. The page stands before the briefing, also when a save of the first turn is loaded. A technology that came along and that the map takes away again at once (`lacks`, section 27) is not named, nor is it in the
 lines `along` of the save (`drop_lost()`, #2611); the bag keeps it for a later map.
 
-**Not built:** ships, designs, race picks, relations, a warning for a hard map without a lower bound (`campaign-next.md` step 5).
+**Fleet records.** `bag ship` and `bag design` in the run and `CAMP` carry the source, kind, drive, armour, crew level, experience, officer and the design order's text form. The source is the design slot (0 to 4) or −1 for a ship. In `MISN`, `along ship` names the position in the original bag or −1 for a reserve. `along fleet` and `along plans` hold the results in bag order, `along command` the reserve shortfall and command cost. The optional `pick` section names selected ship positions too. A load checks the numbers before using them. A new map checks the parts against its own rules. A program from before #2525 refuses these campaigns and saves. Earlier saves need no fleet records.
+
+After the officer, optional `captured`, `refit` and `extra <bits>` qualify the design. A `bag twin` gives the
+zero-based index of an earlier ship without an officer, crew level, XP and optionally a replacement name. It copies
+the equipment, never the identity. In a run file, each `keep <first> <count>` copies an ordered, disjoint range
+of the preceding entrance's ships before the new rows. Indices in twins refer to new rows. The reader bounds the
+ranges, expansion and final fleet and checks officers again. After four million copied rows the writer uses
+explicit rows. The run and each fleet section retain their 16 MiB limits. No entrance drops ships to save space.
+
+`MISN` keeps the original design of each pending refit in a `refit` line. Old saves and runs load without these
+extensions. A refit already underway in such a save has only the design in the ship record. Its earlier equipment
+cannot be recovered. The preceding reader rejects unfamiliar ship fields, twin, keep or refit lines.
+
+On Hard the checks warn when ships are enabled without a minimum. An author can leave the minimum at zero. Race picks and relations still wait.
 
 ## 27. What research may do (#2502)
 

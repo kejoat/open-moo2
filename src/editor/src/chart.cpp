@@ -43,7 +43,10 @@ std::pair<bool, bool> bring_in(const JsonValue& v) {
         const JsonValue* part = bring->find(name);
         return part != nullptr && part->is_object() && part->members.empty();
     });
-    return {true, !all || bring->members.size() != kComesAlong.size()};
+    const auto parts = std::ranges::count_if(bring->members, [](const auto& member) {
+        return member.key != "ships" && member.key != "designs";
+    });
+    return {parts != 0, parts != 0 && (!all || parts != static_cast<int>(kComesAlong.size()))};
 }
 
 // Marks what lies behind a map on any way.
@@ -254,6 +257,11 @@ struct Reader {
                 s.by_hand = !read_plan(document, s.id).has_value();
                 s.play_on = play_on_in(v, document.find({std::string{kMain}}));
                 std::tie(s.brings, s.brings_part) = bring_in(v);
+                if (const auto* bring = v.find("bring")) {
+                    s.brings_ships = bring->find("ships") != nullptr;
+                    const auto* designs = bring->find("designs");
+                    s.brings_designs = designs && designs->is_bool() && designs->boolean;
+                }
                 for (const JsonValue& n : list_in(v, "reserved_leaders")) {
                     if (n.is_integer() && n.integer >= 0 && n.integer <= kMostLeader) {
                         s.reserved_leaders.push_back(static_cast<int>(n.integer));
