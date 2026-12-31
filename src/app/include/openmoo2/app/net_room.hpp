@@ -38,13 +38,17 @@ struct NetRoom {
     struct Refusal {
         net::Ended why = net::Ended::no;
         std::vector<ListDifference> differences{};
-        friend bool operator==(const Refusal&, const Refusal&) = default;
+        net::Millis at = 0;                                           // on the host's clock
+        friend bool operator==(const Refusal& a, const Refusal& b) {  // the same words
+            return a.why == b.why && a.differences == b.differences;
+        }
     };
     static constexpr std::size_t kMostRefusals = 4;
 
     std::vector<Seat> seats{};
     int computers = 0;
     Block begin = Block::no_game;
+    bool begun = false;  // the game runs already, and the room lies over its console (HostedGame::waiting_room)
     std::vector<Refusal> refused{};  // newest first
     bool unkept = false;             // the seats cannot be written for the next start (HostedGame::waiting_room)
     friend bool operator==(const NetRoom&, const NetRoom&) = default;

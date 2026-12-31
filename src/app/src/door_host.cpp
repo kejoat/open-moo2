@@ -408,6 +408,11 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
     const auto* given = std::get_if<Request::Order>(&request.what);
     const auto command = sim::parse_command(given != nullptr ? given->text : std::string{});
     const bool by_screen = command && given_by_screen(*command);
+    if (command && std::holds_alternative<sim::LeaveGame>(command->order)) {
+        OPENMOO2_LOG_WARN("app", "empire {} asks to leave the game: only this computer decides that", empire);
+        return {.code = Code::refused,
+                .result = {.refusal = sim::CommandRefusal::unsupported, .message = "only the host decides that"}};
+    }
     const bool orders = given != nullptr && !by_screen;
     if (chair.requests >= kMostRequests || (orders && chair.orders >= kMostOrders)) {
         OPENMOO2_LOG_WARN("app", "empire {} has asked {} times in this turn, {} of them orders: no more", empire,

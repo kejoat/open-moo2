@@ -79,6 +79,7 @@ openmoo2_add_module(app
         src/net_messages.cpp
         src/net_play.cpp
         src/net_room.cpp
+        src/net_room_flow.cpp
         src/net_room_window.cpp
         src/alone_question.cpp
         src/net_start.cpp

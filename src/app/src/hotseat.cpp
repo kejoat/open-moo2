@@ -18,6 +18,7 @@
 #include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
+#include "net_room_flow.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/net_game.hpp"
 #include "openmoo2/app/open_windows.hpp"
@@ -692,6 +693,17 @@ void take_loaded_calls(Session& session) {
 
 namespace {
 
+// What the others do, and at the computer that decides the buttons for its person.
+void show_others(Session& session, const std::string& name, ui::HandOverScreen& console) {
+    console.notice([&session] {
+        const std::string news = session.net_game ? session.net_game->news() : std::string{};
+        std::string out = console_notice(session);
+        return news.empty() ? out : out + (out.empty() ? "" : " ") + render::utf8_to_font_text(news);
+    });
+    console.tell([&session] { return session.net_game ? session.net_game->others() : ui::OthersView{}; });
+    offer_console_buttons(session, name, console);
+}
+
 // A screen that waits for people at other computers asks again and again what comes next.
 std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, std::unique_ptr<ui::Screen> screen) {
     if (session.net_game) {
@@ -701,12 +713,11 @@ std::unique_ptr<ui::Screen> watched(Session& session, const std::string& name, s
         };
         if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
             console->watch(watch);
-            console->notice([&session] { return console_notice(session); });
         } else if (auto* choice = dynamic_cast<ui::NextPlayerScreen*>(screen.get())) {
             choice->watch(watch);
         }
         if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get())) {
-            console->tell([&session] { return session.net_game ? session.net_game->others() : ui::OthersView{}; });
+            show_others(session, name, *console);
         }
     }
     return screen;
@@ -721,6 +732,15 @@ bool may_sit(const Session& session, std::uint16_t empire) {
 
 std::unique_ptr<ui::Screen> others_play_screen(Session& session, const std::string& name) {
     return watched(session, name, hand_over_screen(session, -1));
+}
+
+std::unique_ptr<ui::Screen> asking_screen(Session& session, const std::string& name) {
+    auto screen = hand_over_screen(session, -1);
+    if (auto* console = dynamic_cast<ui::HandOverScreen*>(screen.get()); console != nullptr && session.net_game) {
+        console->watch([] { return ui::Transition::stay(); });  // a click closes nothing
+        show_others(session, name, *console);
+    }
+    return screen;
 }
 
 std::unique_ptr<ui::Screen> call_to_seat(Session& session, const std::string& name, std::uint16_t empire,

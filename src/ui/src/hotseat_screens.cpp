@@ -572,13 +572,25 @@ Transition HandOverScreen::handle(const InputEvent& e) {
     const bool left = e.button == MouseButton::left;
     const bool key = e.type == InputEvent::Type::key_down;
     const bool press = e.type == InputEvent::Type::mouse_down;
+    const auto button = key ? std::nullopt : button_at(e.pos);
+    if (e.type == InputEvent::Type::mouse_move) {
+        inside_ = held_ && button == held_;
+    }
     if (deaf_ > 0) {
         deaf_ = key || press ? kCallDeafTicks : deaf_;
         return Transition::stay();
     }
     if (press) {
-        pressed_ = left;
+        held_ = left ? button : std::nullopt;
+        inside_ = held_.has_value();
+        pressed_ = left && !button;
         return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_up && left) {
+        // It counts when it is let go where it was pressed, and only while it can be pressed.
+        if (const auto held = std::exchange(held_, std::nullopt)) {
+            return held == button ? press_(*held) : Transition::stay();
+        }
     }
     const bool clicked = e.type == InputEvent::Type::mouse_up && left && std::exchange(pressed_, false);
     const bool meant = key && !e.ctrl && !e.alt && (e.key == Key::enter || e.key == Key::space || e.key == Key::escape);
@@ -592,6 +604,9 @@ Transition HandOverScreen::tick() {
     deaf_ = std::max(deaf_ - 1, 0);
     if (tell_) {
         others_ = tell_();
+    }
+    if (ask_buttons_) {
+        buttons_ = ask_buttons_();
     }
     return watch_ ? watch_() : Transition::stay();
 }
@@ -641,6 +656,51 @@ void draw_notice(Surface& surface, const render::FontSet& fonts, const std::stri
 
 }  // namespace
 
+render::Rect HandOverScreen::button_rect(std::size_t button) noexcept {
+    constexpr std::int32_t kWidth = 126, kHeight = 24, kGap = 10, kTop = 404;
+    constexpr std::int32_t kAll = static_cast<std::int32_t>(kConsoleButtons) * (kWidth + kGap) - kGap;
+    return {(render::kClassicSize.w - kAll) / 2 + static_cast<std::int32_t>(button) * (kWidth + kGap), kTop, kWidth,
+            kHeight};
+}
+
+// The button that can be pressed there.
+std::optional<std::size_t> HandOverScreen::button_at(render::Point p) const {
+    for (std::size_t b = 0; face_ && b < buttons_.size(); ++b) {
+        if (buttons_[b].enabled && button_rect(b).contains(p)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<HeldButton> HandOverScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t b = 0; face_ && b < buttons_.size(); ++b) {
+        out.push_back({.field = button_rect(b), .own = true});
+    }
+    return out;
+}
+
+MarkFields HandOverScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t b = 0; face_ && b < buttons_.size(); ++b) {
+        if (buttons_[b].enabled) {
+            out.add(button_rect(b), static_cast<std::int64_t>(b) + 1);
+        }
+    }
+    return out;
+}
+
+void HandOverScreen::draw_buttons(Surface& surface) const {
+    if (!face_) {
+        return;
+    }
+    NativePainter painter(surface, art_.palette, art_.fonts.get());
+    for (std::size_t b = 0; b < buttons_.size(); ++b) {
+        draw_button(painter, *face_, button_rect(b), buttons_[b].word, held_ == b && inside_, buttons_[b].enabled);
+    }
+}
+
 void HandOverScreen::draw(Surface& surface) {
     if (!art_.console) {
         surface.fill(0);
@@ -650,7 +710,9 @@ void HandOverScreen::draw(Surface& surface) {
         return;
     }
     if (ruler_.empty() && tell_) {
-        return draw_others(surface);
+        draw_others(surface);
+        draw_buttons(surface);
+        return;
     }
     const auto centred = [&](const std::string& text, std::int32_t y, std::uint8_t shade, std::uint8_t body) {
         render::TextStyle style;

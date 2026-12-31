@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "door_seat.hpp"
+#include "net_room_window.hpp"
 #include "net_windows.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/log.hpp"
@@ -88,7 +89,7 @@ HostedGame::~HostedGame() {
 }
 
 Expected<std::string, std::string> HostedGame::open(const std::vector<sim::PlayerId>& elsewhere,
-                                                    std::vector<ListedPart> mods) {
+                                                    std::vector<ListedPart> mods, bool gathers) {
     if (host_) {
         return Unexpected<std::string>{"this network game is open already"};
     }
@@ -130,6 +131,8 @@ Expected<std::string, std::string> HostedGame::open(const std::vector<sim::Playe
         host_->give_away(empire, his != stored.end() ? his->second : SeatSecret{});
     }
     session_.guests = host_;
+    place_ = *place;
+    host_->gather(gathers);
     keep_seats();
     OPENMOO2_LOG_INFO("app", "the game is open for {} people at other computers", all.size());
     return place;
@@ -154,6 +157,18 @@ void HostedGame::close() {
         session_.guests.reset();
     }
     host_.reset();
+}
+
+void HostedGame::begin() {
+    if (host_) {
+        OPENMOO2_LOG_INFO("app", "the network game begins");
+        host_->gather(false);
+    }
+}
+
+void HostedGame::close_for_good() {
+    close();
+    left_ = true;
 }
 
 void HostedGame::frame() {
@@ -202,6 +217,7 @@ void HostedGame::game_ended() {
 NetRoom HostedGame::waiting_room() const {
     NetRoom out = host_ ? host_->waiting_room() : NetRoom{};
     out.unkept = unkept_ && !out.seats.empty();
+    out.begun = host_ && !host_->gathers();
     return out;
 }
 
@@ -290,7 +306,22 @@ bool HostedGame::may_sit(sim::PlayerId empire) const {
     if (!host_) {
         return true;
     }
+    if (host_->gathers()) {
+        return false;
+    }
     return !human_at_computer(session_) && next_here() == empire;
+}
+
+std::string HostedGame::news() const {
+    for (const NetRoom::Refusal& refusal : waiting_room().refused) {  // the newest one that says something
+        if (now() - refusal.at > kRefusalFor) {
+            break;
+        }
+        if (std::string text = refusal_text(refusal, session_.language); !text.empty()) {
+            return text;
+        }
+    }
+    return {};
 }
 
 ui::OthersView HostedGame::others() const {

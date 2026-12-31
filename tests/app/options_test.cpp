@@ -551,6 +551,14 @@ TEST_CASE("options: a network game is for headless tests on this computer only (
         CAPTURE(place);
         CHECK(refused({"--headless", "--join", place}));
     }
+    // NETWORK in the multi-player set-up opens games (#2766).
+    const app::ParseResult network = parse({"--headless", "--network", "24000"});
+    CHECK(network.error.empty());
+    CHECK(network.options.network_port == 24000);
+    CHECK(refused({"--network", "24000"}));
+    CHECK(refused({"--headless", "--network", "80"}));
+    CHECK(refused({"--headless", "--classic", "--network", "24000"}));
+    CHECK(refused({"--headless", "--network", "24000", "--join", "127.0.0.1:24000"}));
     CHECK(refused({"--headless", "--load", "a.omsave", "--host", "80", "--net-seats", "1"}));
     CHECK(refused({"--headless", "--load", "a.omsave", "--host", "70000", "--net-seats", "1"}));
     // What belongs together.

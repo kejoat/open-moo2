@@ -22,7 +22,9 @@ struct NetStart::Library {};
 NetStart::NetStart(const Options& options) : options_(options) {}
 NetStart::~NetStart() = default;
 std::string NetStart::begin(Session& /*session*/, ui::ScreenStack& /*stack*/, std::function<void()> /*system*/) {
-    return options_.net_port != 0 || !options_.net_place.empty() ? "network games do not work on macOS yet" : "";
+    return options_.net_port != 0 || options_.network_port != 0 || !options_.net_place.empty()
+               ? "network games do not work on macOS yet"
+               : "";
 }
 void NetStart::frame() {}
 #else
@@ -32,12 +34,24 @@ struct NetStart::Library {
 };
 
 NetStart::NetStart(const Options& options) : options_(options) {
-    if (options.net_port != 0 || !options.net_place.empty()) {
+    if (options.net_port != 0 || options.network_port != 0 || !options.net_place.empty()) {
         library_ = std::make_unique<Library>();
     }
 }
 
 NetStart::~NetStart() = default;
+
+namespace {
+// This computer's end of a game that others can join at `port` of 127.0.0.1. Nothing listens yet.
+std::shared_ptr<HostedGame> game_at(Session& session, std::uint16_t port) {
+    auto game =
+        std::make_shared<HostedGame>(session, std::make_shared<net::LibraryConnector>(net::LibraryWay{.port = port}));
+    if (!session.seats_file.empty()) {
+        game->keep_seats_in(std::make_shared<SeatStore>(session.seats_file));
+    }
+    return game;
+}
+}  // namespace
 
 std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::function<void()> system) {
     if (!library_) {
@@ -46,13 +60,13 @@ std::string NetStart::begin(Session& session, ui::ScreenStack& stack, std::funct
     if (!net::LineLibrary::started()) {
         return "the library for network games does not start on this computer";
     }
+    if (options_.network_port != 0) {
+        session.new_net_game = [&session, port = options_.network_port] { return game_at(session, port); };
+        return {};
+    }
     const std::string name = "network game";
     if (options_.net_port != 0) {
-        auto game = std::make_shared<HostedGame>(
-            session, std::make_shared<net::LibraryConnector>(net::LibraryWay{.port = options_.net_port}));
-        if (!session.seats_file.empty()) {
-            game->keep_seats_in(std::make_shared<SeatStore>(session.seats_file));
-        }
+        auto game = game_at(session, options_.net_port);
         const std::vector<sim::PlayerId> seats(options_.net_seats.begin(), options_.net_seats.end());
         const auto place = game->open(seats);
         if (!place) {

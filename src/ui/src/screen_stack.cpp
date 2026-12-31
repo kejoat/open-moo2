@@ -1403,6 +1403,50 @@ void ScreenStack::request(Transition transition) {
     }
 }
 
+// The topmost screen under the top one that has something to do does it; the change happens at its own place.
+void ScreenStack::go_on_covered() {
+    if (finished() || phase_ != Phase::none) {
+        return;
+    }
+    for (std::size_t at = screens_.size() - 1; at-- > 0;) {
+        Covered covered = screens_[at]->goes_on_covered();
+        const Transition::Kind kind = covered.next.kind;
+        if (covered.closes) {
+            hidden_ = 0;
+            while (screens_.size() > at + 1) {
+                OPENMOO2_LOG_INFO("ui", "screen '{}' closed: the game goes on without it", screens_.back()->name());
+                screens_.pop_back();
+            }
+            window_changed();
+            holding_ = false;
+            slide_.reset();
+            return apply(std::move(covered.next));
+        }
+        if (kind == Transition::Kind::stay) {
+            continue;
+        }
+        if (kind == Transition::Kind::restart || kind == Transition::Kind::quit) {
+            return apply(std::move(covered.next));
+        }
+        OPENMOO2_LOG_INFO("ui", "screen '{}' goes on below '{}': {}", screens_[at]->name(), screens_.back()->name(),
+                          covered.next.next ? covered.next.next->name() : "closed");
+        const auto place = screens_.begin() + static_cast<std::ptrdiff_t>(at);
+        if (covered.next.next) {
+            covered.next.next->set_remake_input(!original());
+        }
+        if (kind == Transition::Kind::push) {
+            screens_.insert(place + 1, std::move(covered.next.next));
+        } else if (kind == Transition::Kind::replace) {
+            *place = std::move(covered.next.next);
+        } else if (kind == Transition::Kind::pop) {
+            screens_.erase(place);
+        }
+        hidden_ = 0;
+        lay_out();
+        return;
+    }
+}
+
 // Closes all screens and opens the given one.
 void ScreenStack::reset(std::unique_ptr<Screen> base) {
     hidden_ = 0;

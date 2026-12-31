@@ -3579,6 +3579,34 @@ void apply_council_bodies(TurnState& ts, const TurnRules& rules, const std::vect
     apply_end_bodies(c, effects);
 }
 
+void person_leaves(TurnState& ts, const TurnRules& rules, int empire, const LeaveGame& order) {
+    sync_shells(ts);
+    TurnReport report;
+    const TurnHooks hooks;
+    Ctx c{ts, rules, hooks, report};
+    c.step = 1;
+    ts.rng.set_log(&ts.draws);
+    if (order.to_computer) {
+        constexpr int kPersonality = 0x27, kTurnDone = 0x2D, kClassMix = 0x205, kTheme = 0x206;
+        ts.players.w8(empire, kPersonality, order.personality);
+        ts.players.w8(empire, kCtl, order.objective);
+        ts.players.w8(empire, kClassMix, order.class_mix);
+        ts.players.w8(empire, kTheme, order.theme);
+        ts.players.w8(empire, kTurnDone, 0);
+        design_update(c, empire);  // from now on it builds what a computer player designs
+        OPENMOO2_LOG_INFO("sim", "turn {}: a computer player goes on with empire {} (personality {}, objective {})",
+                          turn_text(ts.stardate), empire, order.personality, order.objective);
+    } else {
+        constexpr int kLastAttacker = 0x204, kNobody = 0xFF, kNewsSlot = 29;
+        ts.players.w8(empire, kLastAttacker, kNobody);  // nobody has beaten it
+        with_endgame(c, [empire](Endgame& body) { body.empire_eliminate(empire); });
+        ts.events.w8(kNewsSlot, 0, empire);
+        ts.events.w8(kNewsSlot, 1, ev_new);
+        OPENMOO2_LOG_INFO("sim", "turn {}: empire {} leaves the game with its person", turn_text(ts.stardate), empire);
+    }
+    ts.rng.set_log(nullptr);
+}
+
 void apply_colony_hand_over(TurnState& ts, const TurnRules& rules, int colony, int owner) {
     sync_shells(ts);
     TurnReport report;

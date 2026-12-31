@@ -164,6 +164,11 @@ afterwards, so the largest class is never a support ship; Classic keeps the orig
 original's list leaves bytes on the stack that the computer empires' defence reads in the next turn ([`../re/ai-fleet-planner.md`](../re/ai-fleet-planner.md) section 5); the turn looks for the
 order in the journal beside the save. Recordings hold games of the Remake only ([`replay.md`](replay.md)), so none has it.
 
+`LeaveGame{to_computer, personality, objective, class_mix, theme}` (text form `leave-game P` or `leave-game P PERSONALITY OBJECTIVE MIX THEME`, #2766, S206): the person of the empire leaves a network game. Only the
+computer that decides gives it, from the room; from a guest it is refused. With the four numbers a computer player goes on: they are drawn as for a new game by race, picks and difficulty (`ai_init`), from a
+generator of their own, so the game's luck stays as it is. Without them the empire ends like one that has lost its last colony: its colonies and ships go, its leaders die, spies return, all treaties
+with it end, nobody gets points for it, and the news of the next turn name it. Refused (`unknown_player`) for an empire no person plays.
+
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
 sides (0). It only makes the draws the original's scene makes: one when it changes sides, three or four when it opens (four where there are lists for an
 exchange). With a computer player only the opening is accepted; between two humans it is refused outside game mode 1.

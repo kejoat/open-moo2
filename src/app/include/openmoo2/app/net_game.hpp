@@ -51,6 +51,8 @@ public:
     [[nodiscard]] virtual bool may_sit(sim::PlayerId empire) const = 0;
     // What the console says about the others while somebody waits for them.
     [[nodiscard]] virtual ui::OthersView others() const = 0;
+    // What the console says below the list (UTF-8), "" = nothing.
+    [[nodiscard]] virtual std::string news() const { return {}; }
     // One sentence (UTF-8) over whatever is open, as long as there is no connection; "" = there is one.
     [[nodiscard]] virtual std::string sign() const { return {}; }
     // What has to be shown now, whatever is open; asked in every round of the main loop.
@@ -89,11 +91,17 @@ public:
     // Where the secrets of the seats wait for the next start; before open(). Without it nothing is kept.
     void keep_seats_in(std::shared_ptr<SeatStore> store) { store_ = std::move(store); }
     // From now on others can join, and the seats of `elsewhere` wait for them. Gives the place where; the error is a
-    // sentence for the log, and nothing has changed then.
+    // sentence for the log, and nothing has changed then. `gathers`: nobody plays before begin().
     [[nodiscard]] Expected<std::string, std::string> open(const std::vector<sim::PlayerId>& elsewhere,
-                                                          std::vector<ListedPart> mods = {});
+                                                          std::vector<ListedPart> mods = {}, bool gathers = false);
+    // The people are there: whoever is next may play.
+    void begin();
+    [[nodiscard]] const std::string& place() const noexcept { return place_; }  // where others join
+    [[nodiscard]] net::Millis now() const { return clock_(); }
     // Everybody hears that the game is over here. The session goes on alone.
     void close();
+    // The same when the person here leaves the game: over() from then on, so the main loop lets go of it.
+    void close_for_good();
     [[nodiscard]] NetHost* host() noexcept { return host_.get(); }  // null before open()
     // NetHost::waiting_room(), and whether the seats are kept for the next start. Empty before open().
     [[nodiscard]] NetRoom waiting_room() const;
@@ -109,8 +117,11 @@ public:
     // By the row, and never while somebody plays.
     [[nodiscard]] bool may_sit(sim::PlayerId empire) const override;
     [[nodiscard]] ui::OthersView others() const override;
+    // Why somebody could not join, for a while after it has happened. The room says it longer.
+    static constexpr net::Millis kRefusalFor = 60'000;
+    [[nodiscard]] std::string news() const override;
     // After close() it stays: the screens that wait ask it once more.
-    [[nodiscard]] bool over() const override { return false; }
+    [[nodiscard]] bool over() const override { return left_; }
 
 private:
     Session& session_;
@@ -120,6 +131,8 @@ private:
     NetPatience patience_;
     HostTable table_;
     std::shared_ptr<NetHost> host_{};
+    std::string place_{};
+    bool left_ = false;  // close_for_good()
     std::shared_ptr<SeatStore> store_{};
     std::pair<std::string, SeatStore::Seats> kept_{};  // what the store has got last: the number of the game, its seats
     bool unkept_ = false;                              // the last try has failed ...

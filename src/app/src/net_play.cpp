@@ -207,7 +207,7 @@ void NetHost::take_back(sim::PlayerId empire) {
 
 bool NetHost::play_here(sim::PlayerId empire) {
     const auto it = seats_.find(empire);
-    if (it == seats_.end() || !it->second.taken || line_of(empire) != nullptr || !it->second.person) {
+    if (it == seats_.end() || line_of(empire) != nullptr || !it->second.person) {
         return false;
     }
     if (it->second.stand_in) {
@@ -298,6 +298,13 @@ void NetHost::arrived(std::unique_ptr<net::Connection> connection, Millis now) {
 }
 
 void NetHost::pump(Millis now) {
+    // Not the time this computer has slept.
+    constexpr Millis kLongestRound = 1000;
+    const Millis passed = std::clamp<Millis>(now - now_, 0, kLongestRound);
+    if (here_.open && std::ranges::any_of(seats_, [&](const auto& seat) { return line_of(seat.first) != nullptr; })) {
+        here_.window += passed;
+        here_.turn += here_.council ? 0 : passed;
+    }
     now_ = std::max(now_, now);
     while (auto line = next_ ? next_() : nullptr) {
         arrived(std::move(line), now_);
@@ -324,6 +331,7 @@ void NetHost::look_anew() {
 
 void NetHost::remember_refusal(Refused refusal) {
     constexpr std::size_t kMostKept = 16;
+    refusal.at = now_;
     refused_.push_back(std::move(refusal));
     if (refused_.size() > kMostKept) {
         refused_.erase(refused_.begin());
@@ -467,6 +475,7 @@ void NetHost::take_seat(Line& line, const SeatWord& word, Millis now) {
     }
     if (is_new) {
         seat.secret = secret_();
+        seat.played.clear();  // of nobody, or of whoever had the seat before
     } else {
         seat.taken = true;  // Coming back with the secret proves the first seat arrived.
     }
@@ -698,6 +707,7 @@ int NetHost::turn_begins() {
     tell_stand(now_);  // the last look at the game
     running_ = true;
     in_turn_.clear();
+    here_ = {};
     for (auto& [empire, seat] : seats_) {
         if (seat.stand_in) {
             note_stand_in(seat, word_.stardate);
@@ -715,6 +725,21 @@ void NetHost::turn_over(int turn) {
     open_.reset();
     told_.reset();
     waits_here_.reset();
+}
+
+void NetHost::opens_here(bool council) {
+    here_.open = true;
+    here_.council = council;
+    here_.window = 0;
+}
+
+void NetHost::closes_here() {
+    here_.open = false;
+}
+
+bool NetHost::here_is_over() const {
+    return here_.open && (here_.council ? here_.window >= patience_.council
+                                        : here_.window >= patience_.question || here_.turn >= patience_.person);
 }
 
 void NetHost::waits_here(std::optional<sim::PlayerId> person) {

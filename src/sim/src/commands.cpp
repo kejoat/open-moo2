@@ -1277,6 +1277,18 @@ CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command&
     if (const auto* read = std::get_if<ReadReport>(&command.order)) {
         return apply_read_report(state, rules, command.player, *read);
     }
+    if (const auto* leaves = std::get_if<LeaveGame>(&command.order)) {
+        constexpr int kControl = 0x28, kPerson = 100;
+        const int empire = command.player;
+        if (empire >= state.num_players || state.players.u8(empire, kEliminated) != 0 ||
+            state.players.u8(empire, kControl) != kPerson) {
+            return {.refusal = CommandRefusal::unknown_player,
+                    .message = std::format("empire {}: no person plays it", empire)};
+        }
+        person_leaves(state, rules, empire, *leaves);
+        return {.message = std::format("empire {}: {}", empire,
+                                       leaves->to_computer ? "a computer player goes on" : "it leaves the game")};
+    }
     if (const auto* answer = std::get_if<AnswerEmpire>(&command.order)) {
         return apply_empire_answer(state, rules, command.player, *answer);
     }
@@ -1304,6 +1316,8 @@ CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command&
                 return open_build_screen_order(state, rules, command.player, order.seed_colony);
             } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
                 return {.message = std::format("empire {}: the colonies list was opened", command.player)};
+            } else if constexpr (std::is_same_v<T, LeaveGame>) {
+                return {.refusal = CommandRefusal::unsupported, .message = "handled above"};
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return move_colonists(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
@@ -1552,6 +1566,10 @@ std::string to_text(const Command& command) {
                 return std::format("build-screen {} {}", command.player, order.seed_colony);
             } else if constexpr (std::is_same_v<T, SeeColoniesList>) {
                 return std::format("colonies-list {}", command.player);
+            } else if constexpr (std::is_same_v<T, LeaveGame>) {
+                return order.to_computer ? std::format("leave-game {} {} {} {} {}", command.player, order.personality,
+                                                       order.objective, order.class_mix, order.theme)
+                                         : std::format("leave-game {}", command.player);
             } else if constexpr (std::is_same_v<T, TalkScene>) {
                 return std::format("talk {} {} {}", command.player, order.other, order.opens ? 1 : 0);
             } else if constexpr (std::is_same_v<T, MoveShips>) {
@@ -1689,6 +1707,10 @@ Expected<Command, std::string> read_command(std::string_view text) {
     } else if (kind == "colonies-list") {
         if (words.size() != 2) {
             return bad_count(1);
+        }
+    } else if (kind == "leave-game") {
+        if (words.size() != 2 && words.size() != 6) {
+            return bad_count(5);
         }
     } else if (kind == "build-screen") {
         if (words.size() != 3 && words.size() != 2) {  // (without a colony: a game recorded before #1972)
@@ -1877,6 +1899,27 @@ Expected<Command, std::string> read_command(std::string_view text) {
     if (kind == "colonies-list") {
         out.player = static_cast<PlayerId>(*player);
         out.order = SeeColoniesList{};
+        return out;
+    }
+    if (kind == "leave-game") {
+        out.player = static_cast<PlayerId>(*player);
+        LeaveGame leaves{.to_computer = words.size() == 6};
+        if (leaves.to_computer) {
+            const auto personality = number(words[2], "personality", 0, kMostPersonality);
+            const auto objective = number(words[3], "objective", 0, kMostObjective);
+            const auto mix = number(words[4], "class mix", 0, kMostClassMix);
+            const auto theme = number(words[5], "theme", 0, kMostTheme);
+            for (const auto* field : {&personality, &objective, &mix, &theme}) {
+                if (!*field) {
+                    return Unexpected<std::string>{field->error()};
+                }
+            }
+            leaves.personality = static_cast<std::uint8_t>(*personality);
+            leaves.objective = static_cast<std::uint8_t>(*objective);
+            leaves.class_mix = static_cast<std::uint8_t>(*mix);
+            leaves.theme = static_cast<std::uint8_t>(*theme);
+        }
+        out.order = leaves;
         return out;
     }
     if (kind == "talk") {

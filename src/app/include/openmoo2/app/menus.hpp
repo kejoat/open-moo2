@@ -40,6 +40,7 @@ namespace openmoo2::app {
 // What F10 opens over `top`: in a game the game menu (away from the map without saving, loading, a new game and
 // quitting), else the options screen. It stays when they cannot be made: Classic, or pictures of another size (a mod).
 [[nodiscard]] ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top);
+[[nodiscard]] ui::Transition open_menu_of_settings(Session& session, bool over_map);
 
 // The tooltip of a button of these menus at a point of the screen; empty = none.
 [[nodiscard]] std::string menu_tooltip(const ui::Screen& top, render::Point at, Language language);

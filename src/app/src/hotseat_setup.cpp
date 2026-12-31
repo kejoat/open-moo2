@@ -5,7 +5,9 @@
 #include <format>
 #include <utility>
 
+#include "alone_question.hpp"
 #include "game_inputs.hpp"
+#include "net_room_flow.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -35,11 +37,20 @@ std::string h_text(const Session& session, std::size_t number) {
 ui::Transition open_map_or_seats(const Options& options, Session& session, const HotseatHumans& humans) {
     OPENMOO2_LOG_DEBUG("app", "hot seat: start, {} humans of {} players", humans.chosen.size(),
                        static_cast<int>(humans.settings.players));
-    auto game = start_new_game(options, session, humans.settings, humans.chosen);
+    sim::NewGameSettings settings = humans.settings;
+    settings.tactical_combat = settings.tactical_combat && !humans.network;  // battles over a line are calculated
+    auto game = start_new_game(options, session, settings, humans.chosen);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "{}", game.error());
         tell_data_stop(session, DataStop::start, game.error());
         return ui::Transition::stay();
+    }
+    if (humans.network) {
+        game = open_net_room(session, session.save_name);
+        if (!game) {  // the new game was not played yet: nothing of it stays
+            session.data_notice = render::utf8_to_font_text(game.error());
+            return to_main_menu(session);
+        }
     }
     return ui::Transition::restart(std::move(*game)).fading(true, false);
 }
@@ -77,21 +88,24 @@ ui::Transition ask_begin(const Options& options, Session& session, const std::sh
     return ui::Transition::push(std::move(box));
 }
 
-// The kinds of play over a line are not part of this program yet (#23).
-ui::Transition no_network(Session& session) {
+ui::Transition tell(Session& session, std::string_view english, std::string_view german) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
         return ui::Transition::stay();
     }
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
-        *art, *fonts,
-        render::utf8_to_font_text(session.language == Language::german
-                                      ? "Spiele über ein Netzwerk gibt es in dieser Version noch nicht. Bitte HOTSEAT "
-                                        "wählen: mehrere Spieler an einem Computer."
-                                      : "Games over a network are not part of this version yet. Please choose HOTSEAT: "
-                                        "several players at one computer."),
+        *art, *fonts, render::utf8_to_font_text(session.language == Language::german ? german : english),
         ui::kNoticeTextBaseMap));
+}
+
+// The kinds of play over a line are not part of this program yet (#23).
+ui::Transition no_network(Session& session) {
+    return tell(session,
+                "Games over a network are not part of this version yet. Please choose HOTSEAT: several players at one "
+                "computer.",
+                "Spiele über ein Netzwerk gibt es in dieser Version noch nicht. Bitte HOTSEAT wählen: mehrere Spieler "
+                "an einem Computer.");
 }
 
 // The original's red box with one of its own texts, over the console.
@@ -127,16 +141,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
+    // The list of the saves opens over this window and closes before it, so these options may live here.
+    auto into_room = std::make_shared<Options>(options);
+    into_room->into_room = true;
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerSetupScreen>(
         std::move(*art), ui::MultiplayerMode::hotseat,
-        [&options, &session](ui::MultiplayerMode mode, ui::MultiplayerButton button) -> ui::Transition {
+        [&options, &session, into_room](ui::MultiplayerMode mode, ui::MultiplayerButton button) -> ui::Transition {
             OPENMOO2_LOG_DEBUG("app", "multiplayer setup: mode {}, button {}", static_cast<int>(mode),
                                static_cast<int>(button));
             if (button == ui::MultiplayerButton::cancel) {
                 return ui::Transition::pop().fading(true, true);
             }
             const bool start = button == ui::MultiplayerButton::start;
-            if (mode != ui::MultiplayerMode::hotseat || (!start && button != ui::MultiplayerButton::load)) {
+            const bool network =
+                mode == ui::MultiplayerMode::network && session.program_is_remake() && session.new_net_game;
+            if ((mode != ui::MultiplayerMode::hotseat && !network) ||
+                (!start && button != ui::MultiplayerButton::load)) {
                 return no_network(session);
             }
             const bool classic = session.program_is_classic();
@@ -145,9 +165,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
                     return red_notice(session, std::move(none));
                 }
             }
-            auto next = start     ? open_new_game_options(options, session, std::make_shared<HotseatHumans>())
+            auto humans = std::make_shared<HotseatHumans>();
+            humans->network = network;
+            auto next = start     ? open_new_game_options(options, session, std::move(humans))
                         : classic ? open_multiplayer_load_list(options, session)
-                                  : open_load_list(options, session, true);
+                                  : open_load_list(network ? *into_room : options, session, true);
             if (!next) {
                 return cannot_open(session, next.error());
             }
@@ -181,6 +203,10 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
                            case ui::HotseatButton::add_human:
                                return choose_next_human(options, session, humans);
                            case ui::HotseatButton::begin:
+                               if (humans->network && humans->chosen.size() < 2) {
+                                   return tell(session, "A network game needs at least two people.",
+                                               "Ein Netzwerkspiel braucht mindestens zwei Personen.");
+                               }
                                return ask_begin(options, session, humans);
                            default:
                                return back_to_multiplayer_setup(options, session);

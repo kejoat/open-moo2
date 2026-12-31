@@ -141,6 +141,8 @@ void note_humans(Session& session);
     std::function<ui::Transition()> follow = {});  // what comes instead of the screen below; unset = that one
 // The console while the others play at their computers. In a network game what comes next opens by itself.
 [[nodiscard]] std::unique_ptr<ui::Screen> others_play_screen(Session& session, const std::string& name);
+// The same behind a question of the turn to somebody at another computer. It goes on by the turn, not by itself.
+[[nodiscard]] std::unique_ptr<ui::Screen> asking_screen(Session& session, const std::string& name);
 
 // The banners of those whose turn is over, for the map's upper frame.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
@@ -195,6 +197,7 @@ void begin_talk(Session& session, std::size_t other);
 struct HotseatHumans {
     sim::NewGameSettings settings{};
     std::vector<NewGameChoices> chosen{};
+    bool network = false;  // they play at computers of their own (net_room_flow.hpp)
 };
 // The box with the humans, after every new one. All places taken: the game starts.
 [[nodiscard]] ui::Transition hotseat_players(const Options& options, Session& session,

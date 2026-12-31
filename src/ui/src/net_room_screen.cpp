@@ -140,15 +140,11 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
     }
     auto art = std::make_shared<NetRoomArt>();
     art->base = std::move(*base);
-    std::array<PixelImage, 2> faces;
-    for (std::size_t f = 0; f < faces.size(); ++f) {
-        const auto face = assets.sprite(kArchive, kButtonEntry, f);
-        if (!face) {
-            return Unexpected<std::string>{face.error()};
-        }
-        faces[f] = to_pixels(**face);
+    const auto button = load_net_button_art(assets, art->base.palette);
+    if (!button) {
+        return Unexpected<std::string>{button.error()};
     }
-    art->button = room_buttons(faces[0], faces[1], art->base.palette);
+    art->button = **button;
     const auto box = assets.sprite(kArchive, kBoxEntry, 0);
     if (!box) {
         return Unexpected<std::string>{box.error()};
@@ -171,6 +167,19 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
         art->banners.emplace_back(std::pair{seat.race, seat.banner}, std::move(*banner));
     }
     return std::shared_ptr<const NetRoomArt>{std::move(art)};
+}
+
+Expected<std::shared_ptr<const ButtonArt>, std::string> load_net_button_art(Assets& assets,
+                                                                            const formats::Vga6Palette& palette) {
+    std::array<PixelImage, 2> faces;
+    for (std::size_t f = 0; f < faces.size(); ++f) {
+        const auto face = assets.sprite(kArchive, kButtonEntry, f);
+        if (!face) {
+            return Unexpected<std::string>{face.error()};
+        }
+        faces[f] = to_pixels(**face);
+    }
+    return std::make_shared<const ButtonArt>(room_buttons(faces[0], faces[1], palette));
 }
 
 std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8) {
@@ -288,11 +297,10 @@ ClickSound NetRoomScreen::click_sound(render::Point p) const {
 }
 
 // A button counts when it is let go where it was pressed, and only if it is still the same one: a person who comes
-// back in that moment changes the buttons of the line. Escape closes the game, which asks first.
+// back in that moment changes the buttons of the line.
 Transition NetRoomScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
-        return e.key == Key::escape && act_ && view_.buttons[2].enabled ? act_(NetRoomAction::close, std::nullopt)
-                                                                        : Transition::stay();
+        return e.key == Key::escape && act_ ? act_(view_.escape, std::nullopt) : Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_wheel) {
         const auto most = static_cast<std::int32_t>(view_.seats.size() - seats_in_sight());

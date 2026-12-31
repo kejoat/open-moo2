@@ -83,8 +83,9 @@ public:
     // The secrets of the seats that somebody has, for the next start. Never into a log or a save.
     [[nodiscard]] std::map<sim::PlayerId, SeatSecret> secrets() const;
     // Somebody here plays for a person who is gone (S186). The seat stays theirs: they come back with their secret, get
-    // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. False:
-    // they are not gone, or it is no seat of a guest. Never while the turn's thread works: it reads who sits where.
+    // it as soon as nobody sits at the game for them and no turn runs, and hear in which turns somebody played. So a
+    // free seat waits for somebody new (S206). False: somebody is on the line, or it is no seat of a guest. Never while
+    // the turn's thread works: it reads who sits where.
     bool play_here(sim::PlayerId empire);
 
     // While the people gather in the room (`on`) nobody sits down at the game, also not whoever comes back; everybody
@@ -109,6 +110,9 @@ public:
     [[nodiscard]] std::uint64_t take_report_number(sim::PlayerId empire) override;
     [[nodiscard]] const std::string& fault() const override { return fault_; }
     void waits_here(std::optional<sim::PlayerId> person) override;
+    void opens_here(bool council) override;
+    void closes_here() override;
+    [[nodiscard]] bool here_is_over() const override;
     [[nodiscard]] std::optional<std::pair<int, int>> said() override;
     [[nodiscard]] bool waits() const override;
     // Who is asked now and since when, for the console; and the end of that wait: he counts as gone for this turn.
@@ -135,6 +139,7 @@ public:
         net::Ended why = net::Ended::no;
         Hello hello{};
         std::vector<ListDifference> differences{};
+        net::Millis at = 0;
     };
     [[nodiscard]] const std::vector<Refused>& refused() const noexcept { return refused_; }
     // The host's room now. During a turn only the lines change, the players come from before the turn.
@@ -200,6 +205,12 @@ private:
         bool silent = false;  // he let a question run out: not asked again before he has come back
     };
     std::map<sim::PlayerId, InTurn> in_turn_{};
+    // The same for the person at this computer; it counts only while a guest is on the line.
+    struct Here {
+        bool open = false, council = false;
+        net::Millis window = 0, turn = 0;  // used by the open window, and by all of the turn
+    };
+    Here here_{};
     // What may be sent to one person now.
     struct Room {
         int left = kMostAtOnce;

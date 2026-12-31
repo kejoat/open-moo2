@@ -1480,13 +1480,14 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     return err;
 }
 
-Expected<fs::path, std::string> keep_before_rules(const Session& session) {
+// `name`: of the save, in UTF-8.
+static Expected<fs::path, std::string> keep_game(const Session& session, std::string_view name) {
     if (!session.save) {
         return Unexpected<std::string>{"no game is running"};
     }
     const bool german = session.language == Language::german;
     const auto not_kept = [&session](const std::string& problem, const fs::path& place) {
-        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: {}", problem);
+        OPENMOO2_LOG_ERROR("app", "the running game is not kept: {}", problem);
         return Unexpected<std::string>{file_not_saved_text(session, place)};
     };
     const fs::path any = session.save_dir.empty() ? fs::path{} : session.save_dir / kKeptName;
@@ -1505,13 +1506,12 @@ Expected<fs::path, std::string> keep_before_rules(const Session& session) {
         return not_kept(problem, any);
     }
     save::SaveFile copy = *game_to_save(session);
-    copy.header.description =
-        render::utf8_to_font_text(german ? "Vor der Änderung der Regeln" : "Before the rules were changed");
+    copy.header.description = render::utf8_to_font_text(name);
     const FolderLock lock(session.save_dir);  // as in write_over_file
     Keeping keeping(session, SaveWriter::automatic, copy);
     const fs::path place = next_kept_file(session.save_dir);
     if (place.empty()) {
-        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: no free number");
+        OPENMOO2_LOG_ERROR("app", "the running game is not kept: no free number");
         return Unexpected<std::string>{all_taken()};
     }
     std::string problem;
@@ -1521,6 +1521,15 @@ Expected<fs::path, std::string> keep_before_rules(const Session& session) {
     }
     keeping.written();
     return file;
+}
+
+Expected<fs::path, std::string> keep_before_rules(const Session& session) {
+    return keep_game(session, session.language == Language::german ? "Vor der Änderung der Regeln"
+                                                                   : "Before the rules were changed");
+}
+
+Expected<fs::path, std::string> keep_before_removal(const Session& session) {
+    return keep_game(session, session.language == Language::german ? "Bevor jemand ging" : "Before somebody left");
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,

@@ -682,6 +682,24 @@ inline fs::path data_with_boxes(const std::string& name) {
     return dir;
 }
 
+// The same with the metal box and the button of the room of a network game, whose pictures are cut to size.
+inline fs::path data_with_room(const std::string& name) {
+    fs::path dir = data_with_boxes(name);
+    const auto plate = [](std::uint16_t w, std::uint16_t h) {
+        test::RleFrame face(0);
+        for (int y = 0; y < h; ++y) {
+            face.run(0, std::vector<std::uint8_t>(w, 3));
+            face.down(1);
+        }
+        return test::make_picture(w, h, {face.done(), face.done()});
+    };
+    std::vector<formats::Bytes> parts(200, test::square_picture(1, 3));
+    parts[11] = plate(408, 245);
+    parts[13] = plate(152, 26);
+    test::write_galaxy_file(dir / "MULTIGM.LBX", test::make_lbx(parts));
+    return dir;
+}
+
 // The recording of a game plays from its start to its end and gives that game. To be asked after an order or a turn:
 // the mark that somebody has ended his turn is recorded only with the next of them.
 inline void plays_again(const app::Session& s) {

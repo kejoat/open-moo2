@@ -81,6 +81,8 @@ struct Options {
     std::uint16_t net_port = 0;
     std::vector<std::uint16_t> net_seats{};
     std::string net_place{};
+    // Hidden, too: NETWORK in the multi-player set-up opens games on 127.0.0.1 at this port (--network PORT, #2766).
+    std::uint16_t network_port = 0;
     int test_busy_fails = 0;  // tests only, no option: so often the picture with the sign does not reach the window
     Presentation presentation = Presentation::modern;
     bool mode_given = false;  // --classic or --modern was on the command line: over the configuration file
@@ -101,15 +103,16 @@ struct Options {
     std::string monitor{};  // the configuration file's monitor and resolution (#601); empty = as remembered
     render::Size resolution{};
     bool vsync = true;
-    bool pointer_from_config = false;     // `pointer` comes from the configuration file
-    bool vsync_given = false;             // --vsync or --no-vsync, as above
-    std::string log_levels{};             // e.g. "info,platform=debug"
-    std::string log_file{};               // empty = none
-    bool at_one_computer = false;         // not a switch: `load` comes from the list for several people (#605)
-    std::string load{};                   // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
-    std::string data_dir{};               // imported data; empty = the importer's default folder
-    bool data_dir_from_config = false;    // data_dir comes from the configuration file, not from --data
-    std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
+    bool pointer_from_config = false;   // `pointer` comes from the configuration file
+    bool vsync_given = false;           // --vsync or --no-vsync, as above
+    std::string log_levels{};           // e.g. "info,platform=debug"
+    std::string log_file{};             // empty = none
+    bool at_one_computer = false;       // not a switch: `load` comes from the list for several people (#605)
+    bool into_room = false;             // nor this: the game that is loaded opens for people at other computers (#2766)
+    std::string load{};                 // save to show (SAVEn.GAM); empty = the test picture (no main menu yet)
+    std::string data_dir{};             // imported data; empty = the importer's default folder
+    bool data_dir_from_config = false;  // data_dir comes from the configuration file, not from --data
+    std::string rules_dir{};            // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
     std::int64_t empires = 0;             // --empires: a new game has 9 to 13 empires (tests; 0 = as chosen)
     std::int64_t colony = -1;           // >= 0: open the colony screen of this colony slot over the map (needs --load)

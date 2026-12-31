@@ -85,7 +85,7 @@ STARTED = {
     ("src/first_start.cpp", "first_start_warning"): (1, "the words about the data folder in the import screen, before any session"),
     ("src/first_start.cpp", "run_first_start"): (1, "Ctrl with a click in the import screen, before any session"),
     ("src/main_entry.cpp", "mode_name"): (1, "the log of the start"),
-    ("src/options.cpp", "option_conflict"): (8, "options that do not go together"),
+    ("src/options.cpp", "option_conflict"): (9, "options that do not go together"),
     ("src/options.cpp", "pointer_style"): (1, "the pointer of the window"),
     ("src/wide_stage.cpp", "run_scaling"): (1, "the picture in the window"),
     ("src/wide_stage.cpp", "uses_wide_stage"): (1, "the picture in the window"),
