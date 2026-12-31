@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q163",
-			"when": "now",
-			"issue": 2766,
-			"title": "Network game: what becomes of an empire when the host removes its player?",
-			"asked": "2026-12-31",
-			"about": "The next step of network play is the room, where the host opens a game and sees who is there. The host can remove somebody from a running game, for example because that person does not come back. The game goes on with the empire, but somebody has to play it.",
-			"options": [
-				{ "key": "A", "name": "The seat is free again", "means": "The empire waits for somebody new, who can take it over. Until then the host may play for it, after the question decided in S186 (the host then sees that empire's secrets)." },
-				{ "key": "B", "name": "A computer player takes over", "means": "The empire is played by the computer for good. Nobody can take it over later. This needs a later step of the plan, so until then removing would not be possible in a running game." },
-				{ "key": "C", "name": "The host is asked each time", "means": "Free seat or computer player, chosen when somebody is removed. The computer part comes later, as in B." }
-			],
-			"recommend": "A",
-			"why": "Nobody loses an empire for good because of a broken line or a mistake, and it can be built now. The computer player can be added later as a second choice."
-		},
-		{
 			"id": "Q160",
 			"when": "now",
 			"issue": 2641,
@@ -64,6 +49,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S206", "issue": 2766, "date": "2026-12-31", "title": "When the host of a network game removes a player, the host chooses what becomes of the empire", "decision": "The host is asked each time: the seat is free for somebody new, a computer player takes over, or the empire leaves the game.", "effect": "Before that the game is saved, so a mistake can be undone. While a seat is free, the host may play for it after a question." },
 		{ "id": "S205", "issue": 2626, "date": "2026-12-31", "title": "The bottom bar gets the lettering B3, \"Deck\"", "decision": "B3, Deck.", "effect": "All nine words of the bar below the map get new letters in the Remake, evenly spaced and with a slant that fits the bar. Classic keeps the original's." },
 		{ "id": "S204", "issue": 2766, "date": "2026-12-31", "title": "The host of a network game may go on alone with a saved game", "decision": "Yes, after a question.", "effect": "Before a saved network game opens as a game at one computer, a box says that you will see the other empires, and asks. So a game is not lost when the others have no time any more." },
 		{ "id": "S203", "issue": 2583, "date": "2026-12-31", "title": "Computer players keep their plans of revenge, and they declare no war over a planet you lost", "decision": "Both repairs are on in new games of the Remake.", "effect": "If you anger a computer player again and again, it really sends a fleet within 20 turns. A planned war is dropped when the planet has changed hands. Games already begun keep their rules, and Classic stays as the original." },
