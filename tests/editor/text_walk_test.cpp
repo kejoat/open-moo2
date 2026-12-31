@@ -28,7 +28,11 @@ TEST_CASE("text walk: an author does anything at random, and no text is lost", "
         }
     }
     // Every kind of step was there, so the walk does not pass over anything.
-    CHECK(done.size() >= 17);
+    CHECK(done.size() >= 20);
+    for (const auto* what : {"ships come along", "a leader is reserved", "a leader of the story"}) {
+        INFO(what);
+        CHECK(done[what] > 0);
+    }
 }
 
 // Many of them: OPENMOO2_WALK="FIRST COUNT STEPS", else 1 300 150. Each kind of loss is told once, with its first seed.

@@ -161,6 +161,22 @@ TEST_CASE("show me: what comes along into a map before which there is none is sw
     CHECK(file.line > 0);
 }
 
+TEST_CASE("show me: ships without a reserve and a reserved leader are changed at the map (#2525, #2543)",
+          "[editor][showme]") {
+    const auto base = new_work();
+    const auto ships = by_hand(*base, {set_value(node_at(*base, "map", {std::string{"bring"}}),
+                                                 json(R"({ "ships": { "at_least": 0, "reserve": "nobody" } })"))});
+    const Target reserve = target(*ships, "nobody");
+    CHECK(reserve.where == Where::station);
+    CHECK(reserve.station == "map");
+    const auto twice =
+        by_hand(*base, {set_value(node_at(*base, "map", {std::string{"reserved_leaders"}}), json("[3, 3]"))});
+    const Target leader = target(*twice, "twice");
+    CHECK(leader.where == Where::station);
+    CHECK(leader.station == "map");
+    REQUIRE(twice->change_chart("off", [](const ChartEdit& e) { return e.toggle_leader("map", 3); }).fault.empty());
+}
+
 TEST_CASE("show me: the name of the campaign, the start, a station nobody comes to", "[editor][showme]") {
     const auto base = new_work();
     // The first map has the title of the campaign until it gets one of its own: the campaign is meant.

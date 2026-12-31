@@ -131,11 +131,12 @@ Target in_station(const Document& document, const ChartStation& s, bool guided, 
     if (member == "title") {
         return {.where = Where::title};
     }
-    // Lists that are changed on the station as a whole, and the switch for what comes along into a map (#2488), which
-    // a first map does not have.
-    const bool has_switch = s.behind_map || s.brings;
-    if (at.size() == kNode + 1 &&
-        (member == "options" || member == "steps" || member == "epilogue" || (member == "bring" && has_switch))) {
+    // Lists that are changed on the station as a whole, and the switches for what comes along into a map (#2488,
+    // #2525), which a first map does not have. The row of a map also takes a leader out of its list (#2543).
+    const bool has_switch = s.behind_map || s.brings || s.brings_ships || s.brings_designs;
+    if ((at.size() == kNode + 1 &&
+         (member == "options" || member == "steps" || member == "epilogue" || (member == "bring" && has_switch))) ||
+        (member == "reserved_leaders" && s.kind == StationKind::map)) {
         return {.where = Where::station};
     }
     switch (s.kind) {
