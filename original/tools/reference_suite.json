@@ -2104,7 +2104,8 @@
    "why": "the turn of a network game with the real windows of the computer that decides: a battle of both people opens at both, once, also after saving while the turn waits for somebody, and the council meets where the last person sits (#2455); the windows of a guest's program, clicked as at one computer (#2493)",
    "tests": [
     "network turn with windows:*",
-    "network windows:*"
+    "network windows:*",
+    "network room window: both looks*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

@@ -115,7 +115,7 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
         }
         out.seats.push_back(std::move(line));
     }
-    out.players = room.computers == 0 ? words("No computer players", "Keine Computerspieler")
+    out.players = room.computers == 0 ? words("Without computer players", "Ohne Computerspieler")
                   : room.computers == 1
                       ? words("1 computer player", "1 Computerspieler")
                       : std::to_string(room.computers) + words(" computer players", " Computerspieler");
