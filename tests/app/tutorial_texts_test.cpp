@@ -10,9 +10,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
 
 using namespace openmoo2;
 using Button = campaign::GuideButton;
@@ -28,8 +30,7 @@ struct ButtonWord {
 
 // The painted buttons: the German data shows the same English words (looked at in the running program with the data of
 // both languages, 2026-12-24 and 2026-12-27).
-constexpr std::array<ButtonWord, 24> kPainted{{
-    {"new-game-options", Button::accept, "ACCEPT", "ACCEPT"},
+constexpr std::array<ButtonWord, 23> kPainted{{
     {"ruler-name", Button::accept, "ACCEPT", "ACCEPT"},
     {"home-star-prompt", Button::accept, "ACCEPT", "ACCEPT"},
     {"landing", Button::accept, "ACCEPT", "ACCEPT"},
@@ -71,7 +72,8 @@ std::string capitals(std::string_view word) {
 
 // The word of a button on a screen; empty = the table does not know it.
 std::string word_of(std::string_view screen, Button button, Language language) {
-    if (screen == "rules" && button == Button::accept) {  // the program draws it (RulesScreen::draw)
+    // The program draws these two itself, in the player's language (#2682).
+    if ((screen == "rules" || screen == "new-game-options") && button == Button::accept) {
         return capitals(ui::page_button_word(ui::PageButton::accept).in(language));
     }
     const auto row =
@@ -82,7 +84,104 @@ std::string word_of(std::string_view screen, Button button, Language language) {
     return std::string{language == Language::german ? row->german : row->english};
 }
 
+// The words of a text that stand in capitals, those beside each other as one: they name buttons.
+std::vector<std::string> names_in(std::string_view text) {
+    std::vector<std::string> out;
+    std::string words, word;
+    bool capital = true;
+    const auto end_word = [&] {
+        if (word.size() > 1 && capital) {
+            words += (words.empty() ? "" : " ") + word;
+        } else if (!word.empty() && !words.empty()) {
+            out.push_back(std::exchange(words, {}));
+        }
+        word.clear();
+        capital = true;
+    };
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        const bool small = c >= 'a' && c <= 'z', large = c >= 'A' && c <= 'Z';
+        if (small || large) {
+            word += text[i];
+            capital = capital && large;
+        } else if (c == 0xC3U && i + 1 < text.size()) {  // an umlaut
+            word += text.substr(i, 2);
+            capital = capital && static_cast<unsigned char>(text[++i]) < 0xA0U;
+        } else {
+            end_word();
+            if (c != ' ' && !words.empty()) {
+                out.push_back(std::exchange(words, {}));
+            }
+        }
+    }
+    end_word();
+    if (!words.empty()) {
+        out.push_back(words);
+    }
+    return out;
+}
+
 }  // namespace
+
+TEST_CASE("tutorial: a word in capitals stands on a button of its screen, in both languages (#2682)",
+          "[campaign][tutorial]") {
+    CHECK(names_in("Press SEND COLONY SHIP, then \xC3\x9C"
+                   "BERNEHMEN. A x.") == std::vector<std::string>{"SEND COLONY SHIP",
+                                                                  "\xC3\x9C"
+                                                                  "BERNEHMEN"});
+    auto files = campaign::read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+    REQUIRE(files.has_value());
+    const auto package = campaign::open_package(std::move(*files));
+    REQUIRE(package.has_value());
+    const campaign::Texts& texts = (*package)->texts;
+    int looked_at = 0;
+    for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
+        const std::string_view code = german ? "de" : "en";
+        // The buttons of the guide's own box.
+        std::set<std::string, std::less<>> always{german ? "WEITER" : "NEXT"};
+        for (const std::string& label : ui::tutorial_button_labels(german)) {
+            always.insert(capitals(label));
+        }
+        // A text and its second one for the light name only buttons of the screens they are shown on.
+        const auto look = [&](std::string_view key, const std::set<std::string, std::less<>>& words) {
+            for (const std::string& text : {std::string{key}, std::string{texts.with_light(key, code)}}) {
+                const std::string said = texts.find(text, code);
+                for (const std::string& name : names_in(said)) {
+                    INFO(code << ", text " << text << ": \"" << said << "\" names \"" << name << "\"");
+                    CHECK((words.contains(name) || always.contains(name)));
+                    ++looked_at;
+                }
+            }
+        };
+        const auto add_words = [&](std::string_view screen, std::set<std::string, std::less<>>& words) {
+            for (const ButtonWord& w : kPainted) {
+                if (w.screen == screen) {
+                    words.emplace(german ? w.german : w.english);
+                }
+            }
+            words.insert(word_of(screen, Button::accept, language));
+        };
+        for (const campaign::Station& station : (*package)->campaign.stations) {
+            for (const campaign::GuideStep& step : station.map.guide.steps) {
+                std::set<std::string, std::less<>> of_step;
+                for (const campaign::GuidePlace& place : step.way) {
+                    std::set<std::string, std::less<>> here;
+                    add_words(place.screen, here);
+                    if (place.text.empty()) {
+                        of_step.merge(here);
+                    } else {
+                        look(place.text, here);
+                    }
+                }
+                for (const std::string& page : step.pages) {
+                    look(page, of_step);
+                }
+            }
+        }
+    }
+    CHECK(looked_at > 60);
+}
 
 TEST_CASE("tutorial: every sentence names the button its step marks, in both languages (#1704)",
           "[campaign][tutorial]") {
@@ -136,15 +235,17 @@ TEST_CASE("tutorial: a sentence that names the white corners has a second one fo
     const auto package = campaign::open_package(std::move(*files));
     REQUIRE(package.has_value());
     const campaign::Texts& texts = (*package)->texts;
-    for (const auto& [code, word] : {std::pair{"en", "corner"}, std::pair{"de", "Ecke"}}) {
+    for (const auto& [code, corner] : {std::pair{"en", "corner"}, std::pair{"de", "Ecke"}}) {
         int named = 0;
         for (const std::string_view key : texts.keys(code)) {
             const std::string light = texts.with_light(key, code);
             INFO(code << ", text " << key << ", with light " << light);
-            CHECK(texts.find(light, code).find(word) == std::string::npos);
-            if (texts.find(key, code).find(word) != std::string::npos) {
+            CHECK(texts.find(light, code).find(corner) == std::string::npos);
+            if (texts.find(key, code).find(corner) != std::string::npos) {
                 CHECK(light != key);
-                CHECK(texts.find(light, code).find("ACCEPT") != std::string::npos);
+                const std::string word = word_of("new-game-options", Button::accept,
+                                                 std::string_view{code} == "de" ? Language::german : Language::english);
+                CHECK(texts.find(light, code).find(word) != std::string::npos);
                 ++named;
             }
         }
