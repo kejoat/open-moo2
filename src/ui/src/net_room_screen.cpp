@@ -12,7 +12,6 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/lettering.hpp"
-#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -210,27 +209,28 @@ Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(Asset
 
 std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8) {
     constexpr std::size_t kLines = 2;  // both versions named need two
-    const render::TextStyle style = style_of({.font = 2});
-    const auto wrapped = [&](const std::string& text) { return wrap_text(fonts, style, text, kWide); };
-    const auto words = [](const WrappedLine& line) {
-        std::string out;
-        for (const std::string& word : line.words) {
-            out += (out.empty() ? "" : " ") + word;
-        }
-        return out;
+    const std::string text = render::utf8_to_font_text(utf8);
+    const auto fits = [&fonts, style = style_of({.font = 2})](const std::string& line) {
+        return render::text_width(fonts, style, line) <= kWide;
     };
     std::vector<std::string> out;
-    const std::vector<WrappedLine> lines = wrapped(render::utf8_to_font_text(utf8));
-    for (std::size_t n = 0; n < lines.size() && n < kLines; ++n) {
-        out.push_back(words(lines[n]));
-    }
-    if (lines.size() > kLines) {  // whole words give way to the dots
-        std::string& last = out.back();
-        while (!last.empty() && wrapped(last + "...").size() > 1) {
-            const std::size_t blank = last.find_last_of(' ');
-            last.erase(blank == std::string::npos ? 0 : blank);
+    for (std::size_t from = 0; from < text.size();) {
+        const std::size_t end = std::min(text.find(' ', from), text.size());
+        const std::string word = text.substr(from, end - from);
+        from = end + 1;
+        if (!out.empty() && fits(out.back() + " " + word)) {
+            out.back() += " " + word;
+        } else if (out.size() < kLines) {
+            out.push_back(word);
+        } else {  // no room for the rest: whole words give way to the dots
+            std::string& last = out.back();
+            while (!last.empty() && !fits(last + "...")) {
+                const std::size_t blank = last.find_last_of(' ');
+                last.erase(blank == std::string::npos ? 0 : blank);
+            }
+            last += "...";
+            break;
         }
-        last += "...";
     }
     return out;
 }
@@ -444,8 +444,7 @@ void NetRoomScreen::draw(Surface& surface) {
     std::int32_t y = plan.refused;
     for (const std::string& line : net_room_lines(fonts, view_.refused)) {
         constexpr std::int32_t kLinePitch = 12;
-        draw_wrapped_text(surface, fonts, style_of({.font = 2}), {kMiddle - kWide / 2, y}, kWide, kLinePitch, line,
-                          TextAlign::centred);
+        middle(2, y, line);
         y += kLinePitch;
     }
     for (const Place& place : places()) {
