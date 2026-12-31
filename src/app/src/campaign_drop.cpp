@@ -163,8 +163,8 @@ std::string install(Session& session, const fs::path& folder, const campaign::Pa
                     const std::vector<std::uint8_t>& bytes, const Installed& old, bool replace) {
     const auto& number = incoming.files.file_sha256;
     std::error_code ec;
-    fs::create_directory(folder, ec);
-    const FolderLock lock(folder);  // no other OpenMOO2 adds or replaces one between the look and the copy
+    fs::create_directories(folder, ec);  // whoever plays from a folder named by hand may have none above it (#2830)
+    const FolderLock lock(folder);       // no other OpenMOO2 adds or replaces one between the look and the copy
     if (lock.busy() || session.program_is_classic() || installed(folder, incoming.campaign, number) != old) {
         return campaign_words(session, "The campaigns have changed. Drop the file again.",
                               "Die Kampagnen haben sich geändert. Zieh die Datei noch einmal ins Fenster.");
@@ -201,13 +201,42 @@ std::string install(Session& session, const fs::path& folder, const campaign::Pa
     return {};
 }
 
-// Release the archive before inspecting other files. Only the original bytes and the playable texts stay.
-Expected<campaign::PackageFiles, std::string> dropped_files(const std::vector<std::uint8_t>& bytes, Language language) {
+// Whoever got a damaged file can do nothing with names of files and numbers of bytes: these are for the log (#2836).
+std::string cannot_be_read(const Session& session, std::string_view why) {
+    OPENMOO2_LOG_ERROR("app", "a dropped campaign cannot be read: {}", log::untrusted(why, 400));
+    return campaign_words(
+        session,
+        "This file is damaged, or it is no campaign. Get it once more from where you found it. The log file of the "
+        "program says what exactly is wrong.",
+        "Diese Datei ist beschädigt, oder sie ist keine Kampagne. Hol sie dir noch einmal dort, wo du sie gefunden "
+        "hast. Was genau nicht stimmt, steht in der Protokolldatei des Programms.");
+}
+// A whole archive with a campaign the game refuses. One for a newer OpenMOO2 has no mistake and says so.
+std::string cannot_be_played(const Session& session, const std::vector<campaign::Problem>& problems) {
+    OPENMOO2_LOG_ERROR("app", "a dropped campaign cannot be played: {}",
+                       log::untrusted(campaign::sentences_of(problems), 4000));
+    const auto newer = std::ranges::find_if(problems, [](const campaign::Problem& p) {
+        return p.fault == campaign::Fault::other_format || p.fault == campaign::Fault::not_playable_yet;
+    });
+    if (newer != problems.end()) {
+        return session.language == Language::german && !newer->text_de.empty() ? newer->text_de : newer->text;
+    }
+    return campaign_words(
+        session,
+        "This campaign has mistakes in it and cannot be played. Only its author can repair it. The log file of the "
+        "program says what exactly is wrong.",
+        "In dieser Kampagne stecken Fehler, man kann sie nicht spielen. Nur ihr Autor kann sie berichtigen. Was genau "
+        "nicht stimmt, steht in der Protokolldatei des Programms.");
+}
+
+// Release the archive before inspecting other files. Only the original bytes and the playable texts stay. The error is
+// one for the log.
+Expected<campaign::PackageFiles, std::string> dropped_files(const std::vector<std::uint8_t>& bytes) {
     const auto archive = package::Archive::read_bytes(campaign::campaign_format(), bytes, "drop");
     if (!archive) {
-        return Unexpected{archive.error().sentence(language)};
+        return Unexpected{archive.error().sentence(Language::english)};
     }
-    return campaign::files_of(**archive, language == Language::german);
+    return campaign::files_of(**archive);
 }
 
 // Keep the author's words in their own fields, above the numbers and the question.
@@ -273,15 +302,17 @@ CampaignDrop review_campaign_drop(const Options& options, Session& session, cons
     const bool de = session.language == Language::german;
     auto bytes = read_file_bytes(file, package::kMostPackageBytes, kPatience);
     if (!bytes) {
-        return {de ? bytes.error().text_de() : bytes.error().text()};
+        return {std::format("{}: {}.",
+                            campaign_words(session, "The file cannot be used", "Die Datei lässt sich nicht verwenden"),
+                            de ? bytes.error().text_de() : bytes.error().text())};
     }
-    auto files = dropped_files(*bytes, session.language);
+    auto files = dropped_files(*bytes);
     if (!files) {
-        return {files.error()};
+        return {cannot_be_read(session, files.error())};
     }
     auto incoming = campaign::open_package(std::move(*files));
     if (!incoming) {
-        return {campaign::sentences_of(incoming.error(), de)};
+        return {cannot_be_played(session, incoming.error())};
     }
     if (session.assets) {
         if (auto fault = without_room(session, **incoming); !fault.empty()) {
@@ -303,6 +334,11 @@ CampaignDrop review_campaign_drop(const Options& options, Session& session, cons
                         data = std::make_shared<std::vector<std::uint8_t>>(std::move(*bytes))](bool replace) {
                 return install(session, folder, *package, *data, old, replace);
             }};
+}
+
+void DroppedFiles::add_early(std::string file) {
+    add(std::move(file));
+    waited_ = waited_ || waiting();
 }
 
 void DroppedFiles::add(std::string file) {
@@ -349,10 +385,12 @@ void DroppedFiles::take_up(const Options& options, Session& session, ui::ScreenS
     const auto file = content::from_utf8(std::exchange(file_, {}));
     waited_ = false;
     others_ = 0;
-    stack.request(drop_campaign(options, session, file, before));
+    const bool in_list = stack.top()->name() == "campaign-list";  // it shows the new one at once
+    stack.request(drop_campaign(options, session, file, before, in_list));
 }
 
-ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file, std::string_view before) {
+ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file, std::string_view before,
+                             bool in_list) {
     auto drop = review_campaign_drop(options, session, file);
     if (drop.text.empty() || !session.assets) {
         return ui::Transition::stay();
@@ -382,12 +420,20 @@ ui::Transition drop_campaign(const Options& options, Session& session, const fs:
     }
     const auto cancel = answers.size();
     answers.push_back({.text = words("CANCEL", "ABBRECHEN")});
-    const auto choose = [tell, cancel, save = std::move(drop.install)](std::size_t option) {
+    // Nothing else on the screen says that it worked (#2837).
+    const auto copied = campaign_words(session, "The campaign was copied and stands in the list of campaigns now.",
+                                       "Die Kampagne wurde kopiert und steht jetzt in der Liste der Kampagnen.");
+    const auto replaced = campaign_words(session, "The campaign was replaced by the new one.",
+                                         "Die Kampagne wurde durch die neue ersetzt.");
+    const auto choose = [tell, cancel, in_list, copied, replaced, save = std::move(drop.install)](std::size_t option) {
         if (option == cancel) {
             return ui::Transition::pop();
         }
         const auto error = save(option == 1);
-        return error.empty() ? ui::Transition::pop() : tell(error);
+        if (error.empty() && in_list) {
+            return ui::Transition::pop();
+        }
+        return tell(!error.empty() ? error : option == 1 ? replaced : copied);
     };
     return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
         *art, *fonts,

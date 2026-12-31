@@ -505,7 +505,7 @@ openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
 
 macht aus dem Ordner **eine Datei**. Zieh sie ins Fenster des Remakes. Das Programm prüft sie und zeigt Name, Autor,
 Version, Beschreibung, Sprachen und Prüfzahl. Wenn du zustimmst, legt es eine Kopie in den Ordner `campaigns` neben
-den Spielständen. Du kannst sie auch selbst dort ablegen. Endet die Datei noch auf `.zip`, ändere die Endung in
+den Spielständen und sagt das. Du kannst sie auch selbst dort ablegen. Endet die Datei noch auf `.zip`, ändere die Endung in
 `.omcampaign`, ohne sie zu entpacken.
 
 Bei gleicher Prüfzahl hast du die Datei schon. Bei einer anderen Datei mit derselben ID kannst du **Ersetzen** oder

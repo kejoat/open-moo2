@@ -9,6 +9,7 @@
 #include <iostream>
 #include <thread>
 
+#include "campaign_drop.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/file_notices.hpp"
@@ -173,7 +174,8 @@ std::string first_start_warning(const Options& options, const std::filesystem::p
 }
 
 // Runs the import screen until the player imports or leaves.
-FirstStart run_first_start(const Options& options, Language language, AccessSettings* access, DataLanguage* texts) {
+FirstStart run_first_start(const Options& options, Language language, AccessSettings* access, DataLanguage* texts,
+                           DroppedFiles* dropped) {
     const DataLanguage chosen_texts = texts != nullptr ? *texts : DataLanguage::automatic;
     std::filesystem::path data_dir;
     try {
@@ -308,13 +310,16 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     };
     // Input, ticks at 60 a second, picture; a scripted run drives it by frame numbers.
     while (running && (frame_limit == 0 || frame < frame_limit)) {
-        for (const platform::Event& e : window.poll_events()) {
+        for (const platform::Event& e : window.poll_events(dropped != nullptr)) {
             switch (e.type) {
                 case platform::EventType::quit:
                     running = false;
                     break;
                 case platform::EventType::key_down:
                     deliver(translate_key(e.key, e.modifiers));
+                    break;
+                case platform::EventType::drop_file:  // only when somebody takes them
+                    dropped->add_early(e.file);
                     break;
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
@@ -346,7 +351,6 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                 case platform::EventType::mouse_leave:
                 case platform::EventType::arrow_up:
                 case platform::EventType::text:  // never asked for here
-                case platform::EventType::drop_file:
                 case platform::EventType::resized:
                 case platform::EventType::sound_device:
                 case platform::EventType::sound_device_gone:
