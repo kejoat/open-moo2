@@ -1189,6 +1189,10 @@ std::optional<int> Research::ai_choose_target_app(int p) {
         if (rp == 0) {
             rp = 1;
         }
+        // opt.research.keep_surplus: what the empire has kept pays a part of the next field, so one that is nearly paid
+        // weighs more. The limit below stays with the whole price: with the kept points in it dearer fields come within
+        // reach, win nearly always, and the empire falls back (#2585, measured in docs/design/balance.md).
+        const std::int64_t kept = r_.keep_surplus ? std::max<std::int64_t>(accumulated(p), 0) : 0;
         // Only apps finishable within `limit` turns get a weight; the limit grows by half until one has.
         std::int64_t limit = 15;
         core::LoopGuard passes{"research.ai_pick_limit", 80};
@@ -1220,6 +1224,10 @@ std::optional<int> Research::ai_choose_target_app(int p) {
                 if (limit < static_cast<std::int64_t>(turns)) {
                     weights[k] = 0;
                     continue;
+                }
+                if (kept > 0) {
+                    turns = static_cast<std::uint64_t>(std::max<std::int64_t>(price - kept, 0)) / rp;
+                    turns = std::max<std::uint64_t>(turns, 1);
                 }
                 const std::uint64_t v = ((base[k] * static_cast<std::uint64_t>(limit)) & kMask) / turns;
                 best = std::max(best, v);
