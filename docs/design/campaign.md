@@ -1164,9 +1164,9 @@ An occupied name gets a suffix such as `-2`. The sender's file stays where it is
 
 **The question waits** (`DroppedFiles`, #2776) while a network game is on at either end, while a turn's battles, a battle by hand, a ground battle, a run of turns or an import is
 open, and while the top window asks something binding. It then begins with the sentence that the file had to wait. One file is taken at a time; of others dropped with it or meanwhile
-the question says that they have to be dropped again. The import page of the first start has nothing it could ask with: a file dropped there waits for the main menu (`DroppedFiles::add_early`, #2829).
+the question says that they have to be dropped again. The import page of the first start has nothing it could ask with: a file dropped there waits for the main menu (`DroppedFiles::add_early`, #2829). An import from the settings begins the program anew; what waits goes along into that round (`run_rounds`).
 
-**What the player is told.** After COPY and REPLACE one line says that it worked, unless the list of campaigns lies below and shows the new one itself (#2837). The folder is made with all those above it (#2830).
+**What the player is told.** After COPY and REPLACE one line says that it worked, also over the list of campaigns, where the new one can stand on another page (#2837). The folder is made with all those above it (#2830).
 A file that cannot be read or played is explained in plain sentences; which file, line or byte is wrong stands in the log only, as an error, so that the small log has it, too (#2836). A campaign for a newer
 version says that instead. The list and `campaign check` keep the exact words: an author needs them.
 

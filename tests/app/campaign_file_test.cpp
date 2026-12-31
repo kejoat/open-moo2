@@ -28,6 +28,7 @@
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/formats/zip.hpp"
+#include "openmoo2/package/archive.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -476,9 +477,28 @@ TEST_CASE("campaign drop: a file waits for a network game, a battle, a question 
     CHECK(both.find("had to wait") == std::string::npos);
 }
 
-// A question that is answered closes; without the list below nothing else would show that it worked.
-TEST_CASE("campaign drop: one line says that COPY and REPLACE worked, the list shows it itself (#2837)",
-          "[app][campaign]") {
+TEST_CASE("campaign drop: a file that is too large is refused in plain words (#2836)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-large");
+    fs::create_directories(root);
+    const auto file = root / "large.omcampaign";
+    std::ofstream(file, std::ios::binary) << "PK";
+    fs::resize_file(file, package::kMostPackageBytes + 1);
+    app::Options options;
+    options.campaign_dir = content::to_utf8(root / "campaigns");
+    for (const auto language : {Language::english, Language::german}) {
+        app::Session session;
+        session.language = language;
+        session.program_mode = save::SidecarMode::modern;
+        const auto drop = app::review_campaign_drop(options, session, file);
+        CHECK_FALSE(drop.install);
+        CHECK(drop.text == (language == Language::german ? "Diese Datei ist zu groß für eine Kampagne."
+                                                         : "This file is too large for a campaign."));
+    }
+    fs::remove(file);
+}
+
+// A question that is answered closes; nothing else would show that it worked.
+TEST_CASE("campaign drop: one line says that COPY and REPLACE worked, also over the list (#2837)", "[app][campaign]") {
     const auto root = test::unique_root("campaign-drop-told");
     app::Options options;
     options.data_dir = content::to_utf8(data_with_box("openmoo2-drop-told"));
@@ -529,7 +549,8 @@ TEST_CASE("campaign drop: one line says that COPY and REPLACE worked, the list s
         CAPTURE(replaced);
         CHECK(replaced.find(de ? "neue ersetzt" : "was replaced") != std::string::npos);
         (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.2")));
-        CHECK(told_over("campaign-list", '1') == "campaign-list");
+        // Among many campaigns the new one can stand on another page of the list.
+        CHECK(told_over("campaign-list", '1').find(de ? "wurde kopiert" : "was copied") != std::string::npos);
         CHECK(app::campaigns_in(app::campaign_folder(options)).size() == 2);
     }
 }
@@ -575,7 +596,7 @@ TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a l
         plain("no campaign", "keine Kampagne");
     }
     fs::resize_file(file, package::kMostPackageBytes + 1);
-    CHECK(refused(file).find(std::to_string(package::kMostPackageBytes)) != std::string::npos);
+    CHECK(refused(file).find("too large") != std::string::npos);
     (void)pack(file, test::small_files(test::with(test::small_campaign(), "test.small", "../outside")));
     plain("This campaign has mistakes in it", "In dieser Kampagne stecken Fehler");
     // Made for a newer version, and it says so.
@@ -627,9 +648,7 @@ TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during p
     REQUIRE(before->rows().size() == 1);
     CHECK_FALSE(before->rows().front().playable);
     CHECK(before->rows().front().summary == app::review_campaign_drop(p.options, p.session, zip).text);
-    const auto drop = [&](const fs::path& path) {
-        p.stack.request(app::drop_campaign(p.options, p.session, path, {}, p.top() == "campaign-list"));
-    };
+    const auto drop = [&](const fs::path& path) { p.stack.request(app::drop_campaign(p.options, p.session, path)); };
     drop(zip);
     CHECK(p.box().find(".omcampaign") != std::string::npos);
     for (int n = 0; n < 3 && p.top() == "titled-box"; ++n) {
@@ -643,6 +662,10 @@ TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during p
     CHECK(app::campaigns_in(folder).size() == 1);
     drop(file);
     p.choose(0);
+    CHECK(p.box().find("was copied") != std::string::npos);  // over the list
+    for (int n = 0; n < 3 && p.top() == "titled-box"; ++n) {
+        p.press(ui::Key::enter);
+    }
     p.stack.tick();
     const auto* after = dynamic_cast<const ui::CampaignListScreen*>(p.stack.top());
     REQUIRE(after != nullptr);
