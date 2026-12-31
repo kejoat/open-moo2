@@ -314,6 +314,47 @@ TEST_CASE("text rule: nothing is written for a text that has just gone, and no s
     CHECK(b.work->document().files().files == before);
 }
 
+TEST_CASE("text rule: a new ending is switched between victory and defeat, and its page follows (#2760)",
+          "[editor][texts][rule]") {
+    Bench b;
+    const auto& ways = b.work->chart().find("map")->ways;
+    const auto lost = std::ranges::find(ways, WayKind::lost, &ChartWay::kind);
+    REQUIRE(lost != ways.end());
+    const auto added =
+        b.work->add_station("add", StationKind::ending, WayRef{"map", static_cast<std::size_t>(lost - ways.begin())});
+    INFO(added.fault.en);
+    REQUIRE(added.fault.empty());
+    CHECK_FALSE(b.work->chart().find(added.station)->victory);
+    const auto page = [&](const std::string& station) {
+        return page_of(b.work->document(), *b.work->chart().find(station));
+    };
+    const auto turn = [&](const std::string& station) {
+        const bool now = b.work->chart().find(station)->victory;
+        const Work::Did did =
+            b.work->change_chart("turn", [&](const ChartEdit& e) { return e.set_victory(station, !now); });
+        INFO(did.fault.en);
+        CHECK(did.fault.empty());
+        CHECK(b.work->chart().find(station)->victory != now);
+        return own_page(StationKind::ending, !now).en;
+    };
+    for (int n = 0; n < 3; ++n) {
+        const std::string wanted = turn(added.station);
+        CHECK(page(added.station).words == wanted);
+    }
+    // Words of the author stay, whichever way it is switched.
+    REQUIRE(b.work->type_text("t", page(added.station).named, "Mine", {}).empty());
+    (void)turn(added.station);
+    CHECK(page(added.station).words == "Mine");
+    // Another page that shares the program's words by hand keeps them.
+    (void)turn(added.station);
+    const std::string own = own_page(StationKind::ending, b.work->chart().find(added.station)->victory).en;
+    const std::string shared = b.key(page(added.station).named);
+    b.by_hand({words(kEn, shared, own), set_value(b.begin(), text_value(shared))});
+    const std::string wanted = turn(added.station);
+    CHECK(page(added.station).words == wanted);
+    CHECK(b.said(b.begin(), kEn) == own);
+}
+
 TEST_CASE("text rule: a repair that was pressed while its text was typed writes over nothing (#2738)",
           "[editor][texts][rule]") {
     Bench b;
