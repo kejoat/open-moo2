@@ -5,6 +5,7 @@
 // with data in which every room is missing or damaged. Needs MOO2_LBX_DIR.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -149,11 +150,12 @@ struct Program {
             stack.handle(e);
             return;
         }
+        const std::uint64_t window = stack.window_number();
         for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
             ui::InputEvent e;
             e.type = type;
             e.pos = {320, 240};
-            if (stack.top() == before) {
+            if (stack.window_number() == window) {
                 stack.handle(e);
             }
         }
@@ -184,20 +186,21 @@ struct Program {
     }
     // Waits for the map's windows, then listens until nobody speaks any more, or until the window `stop` opens.
     void listen(std::string_view stop = {}) {
-        const ui::Screen* last = nullptr;
+        // By the stack's own number: a new window can get the address of the one that has just closed.
+        std::uint64_t last = 0;
         int quiet = 0;
         for (int guard = 0; guard < 300 && quiet < 3; ++guard) {
             wait();  // as somebody who looks first; a film goes on, and black behind it ends
             const std::string name = top();
             if (!speaks(name)) {
-                last = nullptr;
+                last = 0;
                 ++quiet;
                 continue;
             }
             quiet = 0;
-            if (stack.top() != last) {
+            if (stack.window_number() != last) {
                 seen.push_back(name);
-                last = stack.top();
+                last = stack.window_number();
             }
             if (name == stop) {
                 return;
