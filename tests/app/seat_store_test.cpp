@@ -72,9 +72,18 @@ TEST_CASE("seat store: the seats of a game and those at other computers come bac
     REQUIRE(store.keep_seats(kGame, {}));
     CHECK(again.seats_of(kGame).empty());
     CHECK(again.seats_of(kOther).size() == 1);
-    // What could break the lines of the file, or is no secret.
-    CHECK_FALSE(store.keep_seat_at("two words", secret(7)));
-    CHECK_FALSE(store.keep_seat_at("line\nbreak", secret(7)));
+    // Whatever somebody types is a place of its own, and none breaks the lines of the file.
+    const std::vector<std::string> typed{"192.168.1.20 : 47624", "192.168.1.20%20:%2047624", "a\nhost b", "\xC3\xBC",
+                                         "%"};
+    for (std::size_t n = 0; n < typed.size(); ++n) {
+        REQUIRE(store.keep_seat_at(typed[n], secret(static_cast<std::uint8_t>(20 + n))));
+    }
+    for (std::size_t n = 0; n < typed.size(); ++n) {
+        CHECK(again.seat_at(typed[n]) == secret(static_cast<std::uint8_t>(20 + n)));
+    }
+    CHECK(again.seats_of(kOther).size() == 1);
+    // What is no place or no secret.
+    CHECK_FALSE(store.keep_seat_at(std::string(261, 'x'), secret(7)));
     CHECK_FALSE(store.keep_seat_at("", secret(7)));
     CHECK_FALSE(store.keep_seat_at("somewhere", {}));
     CHECK_FALSE(store.keep_seats("no number", {{1, secret(1)}}));

@@ -794,7 +794,8 @@ TEST_CASE("network program: after a load at the host nobody is called who sits e
 
 namespace {
 void goes_on_alone(Programs& p);
-}
+void click_line(Program& program);
+}  // namespace
 
 TEST_CASE("network program: a seat that is played here now is called here (#2482)", "[app][net]") {
     Programs p("openmoo2-net-program-here", {1}, {.least = 1, .most = 10}, true);
@@ -822,14 +823,9 @@ TEST_CASE("network program: a seat that is played here now is called here (#2482
         CHECK(app::human_at_computer(host) == std::uint16_t{1});
         REQUIRE(p.game().host()->play_here(1));
     }
-    until(p, "the call", [&] { return p.host.shown() == "hand-over" && !called(p.host).empty(); });
-    for (int n = 0; n < 200 && p.host.shown() != "galaxy-map"; ++n) {
-        p.round();
-        if (n % 60 == 59) {
-            p.host.click();
-        }
-    }
-    CHECK(p.host.shown() == "galaxy-map");
+    until(p, "the list", [&] { return p.host.shown() == "next-player" && !p.host.screens->fading(); });
+    click_line(p.host);
+    until(p, "the map here", [&] { return p.host.shown() == "galaxy-map"; });
     CHECK(host.viewer == 1);
 }
 
@@ -2800,7 +2796,6 @@ TEST_CASE("network seats: the game a guest has come back to is the one used last
     }
     p.joined(1).keep_seat_in(store, true);  // his program has it from there
     p.round();
-    REQUIRE(store->keep_seat_at("one more", his) == false);  // two words are no place
     REQUIRE(store->keep_seat_at("one-more", his));
     CHECK(store->seat_at(p.place) == his);
     CHECK_FALSE(store->seat_at("place0"));
@@ -3484,7 +3479,9 @@ TEST_CASE("network program: a game for several people that a guest loads asks wh
         g.p.round();
     }
     CHECK_FALSE(guest.session->net_game);
-    REQUIRE(guest.shown() == "next-player");
+    REQUIRE(guest.shown() == "choice-box");  // the others are missing: he is asked as everybody is (S204)
+    answers_alone(*guest.screens);
+    until(g.p, "the list", [&] { return guest.shown() == "next-player" && !guest.screens->fading(); });
     const auto* const list = dynamic_cast<const ui::NextPlayerScreen*>(guest.screens->top());
     REQUIRE(list != nullptr);
     CHECK(list->held_buttons().size() == 4);  // both may choose
