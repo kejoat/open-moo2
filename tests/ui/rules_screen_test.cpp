@@ -155,6 +155,18 @@ TEST_CASE("rules screen: Space switches only a rule that is lit (#2558)", "[ui][
     CHECK(f.screen->state().enabled != before);
 }
 
+TEST_CASE("rules screen: Classic's Space switches the line of the cursor, wherever the pointer is (#2689)",
+          "[ui][rules][classic]") {
+    Fixture f(RuleMode::classic);
+    f.screen->handle(key(ui::Key::down));
+    REQUIRE(f.screen->state().cursor == 0);
+    ui::InputEvent e = click(ui::rules_preset_rect(1, RuleMode::classic));
+    e.type = ui::InputEvent::Type::mouse_move;
+    f.screen->handle(e);
+    f.screen->handle(key(ui::Key::space));
+    CHECK(f.screen->state().enabled == std::vector<std::string>{"fix.area.a"});
+}
+
 TEST_CASE("rules screen: Shift + Enter on a preset neither accepts nor closes the window (#2557)",
           "[ui][rules][mark]") {
     Fixture f(RuleMode::remake);

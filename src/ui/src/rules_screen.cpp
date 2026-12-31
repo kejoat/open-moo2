@@ -1288,7 +1288,8 @@ Transition RulesScreen::key(const InputEvent& e) {
             to_other_column(e.key == Key::right);
             break;
         case Key::space:
-            if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {  // only what is lit (#2558)
+            // The Remake switches only what is lit (#2558), Classic the cursor's line in any case (#2689).
+            if ((!whole_height() || !at_choice()) && state_.cursor && *state_.cursor < rows_.size()) {
                 toggle(*rows_[*state_.cursor]);
             }
             break;
