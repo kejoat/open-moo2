@@ -37,7 +37,8 @@ In short:
 | What research may do: endless or not, a highest cost, locked technologies, `knows` and `lacks`, `allow` and `forbid` | built (#2502, S192) |
 | The file of a run, going on and beginning again between two maps | built (step 2, #2103) |
 | A campaign as one file: read, listed, started, `campaign pack` and `info`, its number in the run | built (first half of step 8, #465) |
-| Dropping a file on the window, official campaigns, a new difficulty between maps, medals on a card, a best list | not there |
+| Dropping a campaign on the window, checking for duplicates, replacing a file or keeping both, the hint for .zip | built (#2526) |
+| Official campaigns, a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
 **Found while reading, not written down before:**
@@ -475,14 +476,20 @@ able to check itself. The run gets a second line, `file <sha256>`. A folder (an 
 
 ### 6.3 The folder
 
-A file comes in by hand, by dropping it on the window, or by a link, and always goes the same way: read, check, show, ask, then one move into the folder under a name made by us from id, version and the
-first eight digits of the number. The name the sender gave it is never used.
+The list still reads files put into the folder by hand. Drop a file on the Remake window (#2526) and the program checks it,
+shows name, author, version, description, languages and check number, then asks. Only after a yes does it copy the checked
+bytes into the folder under a name made from id, version and the first eight digits of the number. The sender's name is
+never used for the copy. A file ending in `.zip` gets the same hint here and in the list. Classic takes no files.
+Loading from a link is still planned (6.4).
 
 | Already there | What happens |
 |---|---|
 | the same number | "you have it already" |
 | the same id and version, another number | both numbers are shown, with a sentence that somebody has changed the file; REPLACE or KEEP BOTH |
 | the same id, another version | KEEP BOTH or REPLACE; running games hold their own copy and are not touched |
+
+If there are several matches, the same number comes first, then the same version, then the first in list order.
+REPLACE applies only to the file shown. The program checks it again and removes it only after the new copy is safe.
 
 ### 6.4 From a link
 

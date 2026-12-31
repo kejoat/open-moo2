@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// A campaign as one file in the program (#465): which files of the folder count, what --campaign says about a bad one,
-// and, with the player's data, the list, a start, a save and going on.
+// Campaign files (#465, #2526): the list, drops, conflicts, --campaign and, with the player's data, playing on.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -9,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/campaign_drop.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
@@ -44,7 +44,7 @@ TEST_CASE("campaign file: the folder of the campaigns has files and folders, by 
     const fs::path all = test::unique_root("campaign-file-list") / "campaigns";
     (void)pack(all / "b.omcampaign", test::small_files());
     (void)pack(all / "C.OMCAMPAIGN", test::small_files());
-    (void)pack(all / "d.zip", test::small_files());  // C5 will tell its sender; it is no campaign by its name
+    (void)pack(all / "d.zip", test::small_files());  // shown with the hint about its ending
     (void)pack(all / ".omcampaign", test::small_files());
     fs::create_directories(all / "a" / "text");
     std::ofstream(all / "a" / "campaign.json") << "{}";
@@ -53,7 +53,246 @@ TEST_CASE("campaign file: the folder of the campaigns has files and folders, by 
         names.push_back(content::to_utf8(path.filename()));
     }
     std::ranges::sort(names);
-    CHECK(names == std::vector<std::string>{"C.OMCAMPAIGN", "a", "b.omcampaign"});
+    CHECK(names == std::vector<std::string>{"C.OMCAMPAIGN", "a", "b.omcampaign", "d.zip"});
+}
+
+TEST_CASE("campaign drop: only the Remake asks, and copies just the bytes it showed (#2526)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop");
+    const auto folder = root / "campaigns";
+    const auto file = root / "a name from somebody else.OMCAMPAIGN";
+    auto files =
+        test::small_files(test::with(test::small_campaign(), R"("authors":)", R"("summary":"about","authors":)"));
+    files.files.back().second = test::with(test::small_texts(), "{", R"({"about":"A small story",)");
+    const auto number = pack(file, files);
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::classic;
+    CHECK(app::review_campaign_drop(options, session, file).text.empty());
+    CHECK(app::review_campaign_drop(options, session, root / "wrong.zip").text.empty());
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    INFO(drop.text);
+    REQUIRE(drop.install);
+    CHECK_FALSE(drop.conflict);
+    CHECK(drop.text.find("Small") != std::string::npos);
+    CHECK(drop.text.find("By: A") != std::string::npos);
+    CHECK(drop.text.find("1.0.0") != std::string::npos);
+    CHECK(drop.text.find("A small story") != std::string::npos);
+    CHECK(drop.text.find("en, de") != std::string::npos);
+    CHECK(drop.text.find(ui::grouped_check_number(number, 16)) != std::string::npos);
+    CHECK(drop.text.find("somebody else") == std::string::npos);
+    CHECK_FALSE(fs::exists(folder));
+    std::ofstream(file, std::ios::binary) << "changed after the question";
+    REQUIRE(drop.install(false).empty());
+    const auto target = folder / ("test.small-1.0.0-" + number.substr(0, 8) + ".omcampaign");
+    CHECK(app::campaigns_in(folder) == std::vector<fs::path>{target});
+    const auto copied = campaign::read_files(target);
+    REQUIRE(copied.has_value());
+    CHECK(copied->file_sha256 == number);
+    CHECK(fs::exists(file));
+}
+
+TEST_CASE("campaign drop: an exact match wins, a changed file and a new version have a choice (#2526)",
+          "[app][campaign]") {
+    const auto root = test::unique_root("campaign-conflicts");
+    const auto folder = root / "campaigns";
+    const auto first = folder / "by-hand.omcampaign";
+    const auto file = root / "incoming.omcampaign";
+    const auto original = pack(first, test::small_files());
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto review = [&] { return app::review_campaign_drop(options, session, file); };
+    // Same playable content, different archive.
+    auto files = test::small_files();
+    files.files.emplace_back("readme.txt", "a note");
+    const auto other = pack(file, files);
+    const auto changed = review();
+    INFO(changed.text);
+    REQUIRE(changed.install);
+    REQUIRE(changed.conflict);
+    CHECK(changed.text.find("Somebody has changed") != std::string::npos);
+    for (const auto& n : {original, other}) {
+        CHECK(changed.text.find(ui::grouped_check_number(n, 16)) != std::string::npos);
+    }
+    REQUIRE(changed.install(false).empty());
+    CHECK(fs::exists(first));
+    CHECK(app::campaigns_in(folder).size() == 2);
+    const auto same = review();
+    CHECK_FALSE(same.install);
+    CHECK(same.text.find("already") != std::string::npos);
+
+    session.language = Language::german;
+    const auto next = pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "2.0.0")));
+    const auto newer = review();
+    INFO(newer.text);
+    REQUIRE(newer.install);
+    REQUIRE(newer.conflict);
+    CHECK(newer.text.find("Version: 2.0.0") != std::string::npos);
+    CHECK(newer.text.find("Version 1.0.0") != std::string::npos);
+    CHECK(newer.text.find("geändert") == std::string::npos);
+    {
+        DiskFullAfter full{0};
+        CHECK_FALSE(newer.install(true).empty());
+        CHECK(fs::exists(first));
+    }
+    REQUIRE(newer.install(true).empty());
+    CHECK_FALSE(fs::exists(first));
+    CHECK(app::campaigns_in(folder).size() == 2);
+    CHECK(fs::exists(folder / ("test.small-2.0.0-" + next.substr(0, 8) + ".omcampaign")));
+    CHECK_FALSE(review().install);
+
+    // The matching version comes after the other one in the list. Its three numbers count.
+    (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "02.0.0")));
+    const auto same_version = review();
+    REQUIRE(same_version.conflict);
+    CHECK(same_version.text.find("Jemand hat die Datei geändert") != std::string::npos);
+    CHECK(same_version.text.find(ui::grouped_check_number(next, 16)) != std::string::npos);
+    CHECK(same_version.text.find(ui::grouped_check_number(other, 16)) == std::string::npos);
+}
+
+TEST_CASE("campaign drop: no silent overwrite, also when the folder changes during the question (#2526)",
+          "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-change");
+    const auto folder = root / "campaigns";
+    const auto old = folder / "old.omcampaign";
+    const auto file = root / "other.omcampaign";
+    (void)pack(old, test::small_files());
+    const auto number = pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.1")));
+    const auto occupied = folder / ("test.small-1.0.1-" + number.substr(0, 8) + ".omcampaign");
+    std::ofstream(occupied) << "keep me";
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto drop = app::review_campaign_drop(options, session, file);
+    REQUIRE(drop.install);
+    REQUIRE(drop.conflict);
+    std::ofstream(old) << "changed";
+    CHECK_FALSE(drop.install(true).empty());
+    CHECK(fs::file_size(old) == 7);
+    const auto again = app::review_campaign_drop(options, session, file);
+    REQUIRE(again.install);
+    REQUIRE(again.install(false).empty());
+    CHECK(fs::file_size(occupied) == 7);
+    CHECK(app::campaigns_in(folder).size() == 3);
+}
+
+TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a link (#2526)", "[app][campaign]") {
+    const auto root = test::unique_root("campaign-drop-bad");
+    const auto folder = root / "campaigns";
+    const auto file = root / "file.omcampaign";
+    app::Options options;
+    options.campaign_dir = content::to_utf8(folder);
+    app::Session session;
+    session.program_mode = save::SidecarMode::modern;
+    const auto refused = [&](const fs::path& path) {
+        const auto drop = app::review_campaign_drop(options, session, path);
+        CHECK_FALSE(drop.install);
+        CHECK_FALSE(drop.text.empty());
+        return drop.text;
+    };
+    fs::create_directories(root);
+    std::ofstream(file) << "not a campaign";
+    CHECK(refused(file).find("archive") != std::string::npos);
+    fs::resize_file(file, package::kMostPackageBytes + 1);
+    CHECK(refused(file).find(std::to_string(package::kMostPackageBytes)) != std::string::npos);
+    (void)pack(file, test::small_files(test::with(test::small_campaign(), "test.small", "../outside")));
+    CHECK(refused(file).find("id") != std::string::npos);
+    CHECK(refused(root / "file.ZIP").find(".omcampaign") != std::string::npos);
+    session.language = Language::german;
+    CHECK(refused(root / "file.zip").find("Endung") != std::string::npos);
+    CHECK_FALSE(fs::exists(folder));
+    const auto number = pack(file, test::small_files(test::with(test::small_campaign(), "test.small", "nul.small")));
+    options.campaign_dir = content::to_utf8(root / "devices");
+    const auto device = app::review_campaign_drop(options, session, file);
+    REQUIRE(device.install);
+    REQUIRE(device.install(false).empty());
+    CHECK(fs::exists(root / "devices" / ("-nul.small-1.0.0-" + number.substr(0, 8) + ".omcampaign")));
+    options.campaign_dir = content::to_utf8(folder);
+    const auto drop = app::review_campaign_drop(options, session, file);
+    REQUIRE(drop.install);
+    fs::create_directory(root / "outside");
+    std::error_code ec;
+    fs::create_directory_symlink(root / "outside", folder, ec);
+    if (!ec) {
+        CHECK_FALSE(drop.install(false).empty());
+        (void)refused(file);
+        CHECK(fs::is_empty(root / "outside"));
+    }
+}
+
+TEST_CASE("campaign drop: zip hint, cancel, add to the list and replace during play (#2526, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto root = test::unique_root("campaign-drop-play");
+    const auto folder = root / "campaigns";
+    const auto zip = folder / "story.ZIP";
+    const auto file = root / "story.omcampaign";
+    auto files = test::sample_campaign()->files;
+    (void)pack(zip, files);
+    const auto first = pack(file, files);
+    test::StoryProgram p{dir, root / "saves"};
+    auto list = app::open_campaign_list(p.options, p.session);
+    REQUIRE(list.has_value());
+    p.stack.request(ui::Transition::push(std::move(*list)));
+    const auto* before = dynamic_cast<const ui::CampaignListScreen*>(p.stack.top());
+    REQUIRE(before != nullptr);
+    REQUIRE(before->rows().size() == 1);
+    CHECK_FALSE(before->rows().front().playable);
+    CHECK(before->rows().front().summary == app::review_campaign_drop(p.options, p.session, zip).text);
+    const auto drop = [&](const fs::path& path) {
+        p.stack.request(app::drop_campaign(p.options, p.session, path));
+    };
+    drop(zip);
+    CHECK(p.box().find(".omcampaign") != std::string::npos);
+    for (int n = 0; n < 3 && p.top() == "titled-box"; ++n) {
+        p.press(ui::Key::enter);  // the first key of all may only show the mark
+    }
+    REQUIRE(p.top() == "campaign-list");
+    drop(file);
+    REQUIRE(p.top() == "choice-box");
+    p.press(ui::Key::escape);
+    CHECK(p.top() == "campaign-list");
+    CHECK(app::campaigns_in(folder).size() == 1);
+    drop(file);
+    p.choose(0);
+    p.stack.tick();
+    const auto* after = dynamic_cast<const ui::CampaignListScreen*>(p.stack.top());
+    REQUIRE(after != nullptr);
+    REQUIRE(after->rows().size() == 2);
+    REQUIRE(after->rows().front().check == first);
+    for (int n = 0; n < 3 && p.top() == "campaign-list"; ++n) {
+        p.press(ui::Key::enter);
+    }
+    p.read();
+    REQUIRE(p.top() == "galaxy-map");
+    REQUIRE(p.session.campaign);
+    const auto playing = p.session.campaign;
+    files.files.emplace_back("readme.txt", "a change");
+    const auto second = pack(file, files);
+    drop(file);
+    const auto* question = dynamic_cast<const ui::ChoiceBoxScreen*>(p.stack.top());
+    REQUIRE(question != nullptr);
+    REQUIRE(question->options().size() == 3);
+    CHECK(question->options()[0].text == "KEEP BOTH");
+    CHECK(question->options()[1].text == "REPLACE");
+    p.choose(1);
+    REQUIRE(p.top() == "galaxy-map");
+    CHECK(p.session.campaign == playing);
+    CHECK(playing->run.file_sha256 == first);
+    const auto paths = app::campaigns_in(folder);
+    REQUIRE(paths.size() == 2);
+    const auto replacement = campaign::read_files(paths.front());
+    REQUIRE(replacement.has_value());
+    CHECK(replacement->file_sha256 == second);
+    CHECK(fs::exists(zip));
 }
 
 TEST_CASE("campaign file: --campaign says what is wrong with a file, in the language of the game (#465)",

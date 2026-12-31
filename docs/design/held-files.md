@@ -68,7 +68,8 @@ data only stands in the log (`cannot_open`, `game_inputs.hpp`): such a reason wo
 | saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE` | named as held, not as damaged; never loaded without the companion file | the old game stays; an automatic save goes to `CLOSED` ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
 | `KEPT1` and so on, `.backup` of older versions | named as held in the load list | never written over; a kept game that has to go goes the next time ([`kept-games.md`](kept-games.md)) |
 | `RUN-....omrun`, the runs through campaigns | waited for; named in the list of campaigns and by Continue | waited for, too; then the state of before stays, and it is written again at the next turn or station. The save of the map has the way as well ([`campaign.md`](campaign.md) section 24) |
-| own pictures, own music and sounds, campaigns, mods | left out, asked again the next time; the table above says what the player reads ([`own-pictures.md`](own-pictures.md)) | never written |
+| own pictures, own music and sounds, mods | left out, asked again the next time; the table above says what the player reads ([`own-pictures.md`](own-pictures.md)) | never written |
+| campaigns | as in the list above | a drop (#2526) makes a new copy after confirmation. REPLACE removes only the checked old file, after the new one has been written and read back |
 | rule tables | waited for as every file; then the program does not start, for no game can be played without them | never written |
 | logs and reports of a crash | never read by the game | the game goes on without them |
 

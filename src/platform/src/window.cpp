@@ -869,12 +869,12 @@ void Window::answer_system() {
 }
 
 // SDL's events as the program's own.
-std::vector<Event> Window::poll_events() {
+std::vector<Event> Window::poll_events(bool take_files) {
     std::vector<Event> events;
     if (impl_->side.aside()) {
         impl_->side.call(
             [&] {
-                events = poll_events();
+                events = poll_events(take_files);
                 note_state();
             },
             true);
@@ -888,6 +888,12 @@ std::vector<Event> Window::poll_events() {
             impl_->last_input = std::chrono::steady_clock::now();
         }
         switch (e.type) {
+            case SDL_EVENT_DROP_FILE:
+                // SDL owns the path only until the next poll.
+                if (take_files && e.drop.data != nullptr && *e.drop.data != '\0') {
+                    events.push_back({.type = EventType::drop_file, .file = e.drop.data});
+                }
+                break;
             case SDL_EVENT_QUIT:
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 events.push_back({.type = EventType::quit, .by_system = e.type == SDL_EVENT_QUIT});

@@ -485,7 +485,7 @@ what a long story needs from the format; the numbers below stay as names.
 | 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
 | 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
 | 7 | **The bag**: money, technologies, leaders, ships, choice by the player, lower bounds | a fleet that makes the whole way | M | 5 |
-| 8 (the file, the tool and the fuzzer built, #465; the rest of the list open) | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
+| 8 (file, tool and fuzzer #465, drops and conflicts #2526) | **Packages**: `.omcampaign`, campaign list, limits, checks as a tool, fuzzing | campaigns of other people | M | 1, shares code with #158 |
 | 9 | **Editor, first part**: chart, texts, checks, undo, backups, play from here, guided start, pack | anybody can build a story from generated maps; goals as a list | L | 3, 8, the owner's choice of the look |
 | 10 | **Editor, second part**: goals and events as sentences | the same without reading a manual | M | 6, 9 |
 | 11 | **Editor, third part**: sequence page with preview, languages side by side, own pictures and sound | finished looking campaigns | M | 4, 9 |
@@ -1028,7 +1028,7 @@ there the "..." of a branch has the sign when locks alone hold it (`held_by_lock
 
 ## 28. A campaign as one file (#465)
 
-Step 8 of [`campaign-next.md`](campaign-next.md), its first half; what was decided stands there in section 6. For authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 15.
+Step 8 of [`campaign-next.md`](campaign-next.md), section 6. For authors see [`../campaign-start-guide.md`](../campaign-start-guide.md) section 15.
 
 **The file.** `name.omcampaign` is a zip archive. `src/package` reads it, the same code as for mods: never unpacked to the disk, every limit looked at before memory is taken, every name compared with a short list. `campaign_format()` is that list:
 
@@ -1050,4 +1050,14 @@ What was begun from a folder is written byte for byte as before.
 
 **Tests:** `tests/campaign/packed_file_test.cpp` (the bad archives of the mods' tests, limits, the run), `tests/save/remake_save_campaign_test.cpp`, `tests/cli/campaign_tool_test.cpp`, `tests/app/campaign_file_test.cpp`; the fuzzer `fuzz_campaign_file`.
 
-**Not built (the second half):** dropping a file on the window, official campaigns, "you have it already", REPLACE or KEEP BOTH, the name the program gives a file, a sentence for a file `.zip`, comparing the numbers in a network game, opening a file in the editor.
+**Dropping a file (#2526).** Only the Remake takes drops. A file ending in `.zip` gets a hint to change the ending
+without unpacking it, also in the list. For `.omcampaign` the window shows the checked campaign and asks before writing.
+The copy is named `<id>-<version>-<first eight digits>.omcampaign`. A leading dash protects against DOS device names.
+An occupied name gets a suffix such as `-2`. The sender's file stays where it is.
+
+The full file number decides whether the player already has it. For another file with the same id the player sees both
+versions and numbers and can REPLACE the one shown or KEEP BOTH. Equal versions with different numbers get a warning.
+The check is repeated before writing. A failure to make the new copy leaves the old one in place. Runs and saves keep
+their own files. See `tests/platform/window_test.cpp` and `tests/app/campaign_file_test.cpp`.
+
+**Still open** are official campaigns, copying the full number, comparing numbers in a network game and opening a file in the editor.

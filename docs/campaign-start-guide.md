@@ -462,7 +462,13 @@ The numbers: `openmoo2-tool campaign numbers technology`. The check warns when a
 openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
 ```
 
-makes **one file** of the folder. Whoever gets it puts it into the folder `campaigns` beside the saves, as it is: nothing is unpacked. Then it stands in the list of campaigns.
+makes **one file** of the folder. Drop it on the Remake window. The program checks it and shows the name, author,
+version, description, languages and check number. If you agree, it puts a copy in `campaigns` beside the saves.
+You can also put it there by hand. If the file still ends in `.zip`, change that ending to `.omcampaign` without unpacking it.
+
+The same check number means you already have the file. For another file with the same id, choose **Replace** or
+**Keep both**. If the version is the same but someone has changed the file, compare the two numbers before you decide.
+Games already begun keep their own copy.
 
 - **Raise the version** (`"version"` in `package`) with every file you give away, and never change the `id`: two files with one `id` are versions of one campaign.
 - **A `readme.txt` and a `licence.txt`** beside `campaign.json` go into the file for whoever looks into it. The game does not read them. Everything else in the folder stays out, and the tool names it.

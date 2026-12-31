@@ -80,6 +80,9 @@ public:
     // in "..." over a line that says so; a click on it, or R, opens the box.
     using Read = std::function<Transition(const std::string& title, const std::string& text)>;
     void offer_read(Read read) { read_ = std::move(read); }
+    // Look again when a file was added while the list was covered.
+    void on_return(std::function<Transition()> refresh) { refresh_ = std::move(refresh); }
+    Transition tick() override { return refresh_ ? refresh_() : Transition::stay(); }
     [[nodiscard]] bool cut() const noexcept { return cut_; }  // the description shown does not fit (known once drawn)
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-list"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -121,6 +124,7 @@ private:
     Runs runs_{};
     Details details_{};
     Read read_{};
+    std::function<Transition()> refresh_{};
     bool cut_ = false;
     std::optional<std::size_t> tab_button_{};  // Tab is at this button: it has the light, and Enter presses it
     ListScroller scroller_;

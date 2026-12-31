@@ -346,6 +346,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                 case platform::EventType::mouse_leave:
                 case platform::EventType::arrow_up:
                 case platform::EventType::text:  // never asked for here
+                case platform::EventType::drop_file:
                 case platform::EventType::resized:
                 case platform::EventType::sound_device:
                 case platform::EventType::sound_device_gone:

@@ -67,6 +67,7 @@ enum class EventType : std::uint8_t {
     key_down,
     arrow_up,  // an arrow of the keyboard or of its number pad was let go
     text,      // a character for the open text field (Window::take_text), as the system's keyboard makes it
+    drop_file,
     resized,
     mouse_move,
     mouse_down,
@@ -102,6 +103,7 @@ struct Event {
     std::int32_t wheel = 0;
     std::int32_t wheel_part = 0;  // what this event alone scrolled, in 120ths of a row
     bool by_system = false;       // quit: the system ends the program (a signal), so nobody can answer a question
+    std::string file{};           // drop_file: a copy of the path, in UTF-8
 };
 
 // SDL's codes of the keys the program names.
@@ -170,7 +172,8 @@ public:
 
     // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels). F11
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
-    [[nodiscard]] std::vector<Event> poll_events();
+    // Only the Remake asks for paths of files dropped on the window.
+    [[nodiscard]] std::vector<Event> poll_events(bool take_files = false);
 
     // While the program works on something longer: tells the system that it lives. What the player does meanwhile waits
     // for the next poll_events(); only the end of the Windows session is told at once (on_session_end).

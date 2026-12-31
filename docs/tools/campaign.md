@@ -32,7 +32,7 @@ With `--json`, `data` of a campaign that can be played is `id`, `version`, `titl
 
 ## `campaign pack`
 
-Makes the one file you give away (#465). It ends in `.omcampaign`, and whoever gets it puts it into the folder `campaigns` as it is.
+Makes the one file you give away (#465). Drop the `.omcampaign` file on the Remake window to check and copy it, or put it into the folder `campaigns` as it is.
 
 ```
 usage: openmoo2-tool [--json] campaign pack FOLDER FILE.omcampaign [--force] [--language en|de]

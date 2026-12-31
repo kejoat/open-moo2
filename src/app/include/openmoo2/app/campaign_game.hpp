@@ -56,7 +56,7 @@ struct CampaignStart {
 // The folders the list looks into: --campaign-dir, else `campaigns` in the player's folder; a run by a machine has
 // none without the option.
 [[nodiscard]] std::filesystem::path campaign_folder(const Options& options);
-// The campaigns in it, folders and files `.omcampaign`, by name; one whose name is no text is passed over (#1044).
+// The campaigns in it, folders and files `.omcampaign`, and .zip files for a hint, by name (#1044, #2526).
 // `unread`: whether the folder is there and cannot be read to its end.
 [[nodiscard]] std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder,
                                                               bool* unread = nullptr);
