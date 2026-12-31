@@ -323,7 +323,7 @@ FontSet with_plain_letters(FontSet fonts) {
 FontSet with_free_letter_codes(FontSet fonts) {
     for (FontFace& face : fonts.faces) {
         for (unsigned code = 0x80; code <= 0xFF; ++code) {
-            if (letter_of_code(static_cast<std::uint8_t>(code)) != 0) {
+            if (code == 0) {
                 face.glyphs[code].clear();
                 face.advance[code] = 0;
             }
@@ -441,17 +441,13 @@ std::string utf8_to_font_text(std::string_view utf8) {
 }
 
 std::string font_text_with(std::string_view utf8, std::span<const std::string> values) {
-    constexpr std::string_view kPlace = "{}";
-    std::string out;
+    std::string out = utf8_to_font_text(utf8);
     for (const std::string& value : values) {
-        const std::size_t at = utf8.find(kPlace);
-        if (at == std::string_view::npos) {
-            break;
+        if (const std::size_t at = out.find("{}"); at != std::string::npos) {
+            out.replace(at, 2, value);
         }
-        out += utf8_to_font_text(utf8.substr(0, at)) + value;
-        utf8.remove_prefix(at + kPlace.size());
     }
-    return out + utf8_to_font_text(utf8);
+    return out;
 }
 
 std::string font_text_with(std::string_view utf8, std::initializer_list<std::string> values) {

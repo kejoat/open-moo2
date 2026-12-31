@@ -5211,7 +5211,7 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
     view->real_build_time = rule_option_on(session, "fix.ui.build_time");
     view->blackout = view->blackout && view->real_build_time;
     // Never in Classic, also not for a game of the Remake that has the switch on.
-    if (session.program_is_remake() && rule_option_on(session, "opt.ui.refit_price_shown")) {
+    if (rule_option_on(session, "opt.ui.refit_price_shown")) {
         view->refit_price_words = {"The refit costs {} production", "Umrüsten kostet {} Produktion"};
     }
     return std::move(*view);

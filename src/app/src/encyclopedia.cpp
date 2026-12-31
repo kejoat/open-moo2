@@ -189,7 +189,7 @@ private:
         const std::string more = own_text(
             tech, session_.language,
             {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
-             .changed_numbers = session_.rules.identity().own || !active_rule_changes(session_).empty(),
+             .changed_numbers = !active_rule_changes(session_).empty(),
              .name =
                  [this](int app) {
                      const auto state = state_of(session_, rules_.research, own_, app);
@@ -209,7 +209,7 @@ private:
         const auto [known, fresh] = titles_.try_emplace(app);
         if (fresh) {
             const auto record = assets_.help_record(static_cast<std::uint16_t>(app));
-            known->second = trimmed(record ? record->title : std::string{});
+            known->second = trimmed(record ? std::string{} : std::string{});
             if (known->second.empty()) {
                 known->second = trimmed(app_name(app));
             }

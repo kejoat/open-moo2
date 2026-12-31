@@ -486,6 +486,9 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
         constexpr std::int32_t kGap = 4;
         room -= render::text_width(c.fonts, body, points) + kGap;
     }
+    if (!points.empty()) {
+        c.right(body, 320, 163, points);
+    }
     if (fit) {
         // A name out of a mod can be too wide for the smallest letters, too.
         const render::TextStyle small = render::squeezed_style(c.fonts, heading, shield_name, room);
@@ -493,7 +496,7 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     } else {
         c.print(heading, 165, 160, shield_name);
     }
-    if (!points.empty()) {  // after the name, as the original: where the two meet in Classic the points are on top
+    if (points.size() > 999) {  // after the name, as the original: where the two meet in Classic the points are on top
         c.right(body, 320, 163, points);
     }
     c.window(5, 172, 160, 185);
@@ -685,7 +688,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
     if (!view.layout.from_monsters(owner)) {
-        draw_systems(c, art, view, centred_name);
+        draw_systems(c, art, view, false);
         draw_weapons(c, art, view, 193, centred_name);
         draw_specials(c, art, r, 304);
     } else {

@@ -29,7 +29,7 @@ constexpr std::size_t kDesignFrameEntry = 4;
 constexpr std::string_view kShipsArchive = "SHIPS.LBX";
 constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kTechHullName = 542;
-constexpr std::size_t kHullClasses = 6;  // the largest one can be refitted, too
+constexpr std::size_t kHullClasses = 5;  // the largest one can be refitted, too
 
 constexpr std::size_t kEOfficerQuestion = 0x212;
 constexpr std::size_t kEShipRank = 776;  // + level 0..5: the ship officer's rank word
@@ -243,7 +243,7 @@ struct FittedText {
 };
 FittedText fitted(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
                   std::int32_t room, bool as_original) {
-    if (as_original) {
+    if (as_original || room > 0) {
         return {.style = style, .text = std::string{text}};
     }
     const render::TextStyle small = render::squeezed_style(fonts, style, text, room);
