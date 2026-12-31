@@ -212,3 +212,34 @@ TEST_CASE("rules pages: an empire as strong as you may answer the end of a tribu
     CHECK(wars(kEndTribute, 130) == 0);  // more than a quarter stronger than the player
     CHECK(wars(kEndPact, 50) > kSeeds / 4);
 }
+
+// The encyclopedia and the website (#2817): a computer empire refuses to talk for some turns after a declaration of
+// war, on the highest levels, too; then peace can be proposed. The levels differ in the kind of war.
+TEST_CASE("rules pages: an empire at war talks again after some turns, on every level", "[diplomacy]") {
+    constexpr int kHuman = 0, kAi = 1, kPeace = 3, kTalks = -99;
+    const DipRules rules = classic_diplomacy_rules();
+    for (const int level : {0, 2, 3, 4}) {
+        CAPTURE(level);
+        DiplomacyState s;
+        s.core.num_players = 2;
+        s.core.options.difficulty = level;
+        s.core.rng.set_seed(20817);
+        s.core.players.w8(kHuman, 0x28, 100);
+        s.core.players.w8_of(kHuman, dip::kContact, kAi, 1);
+        s.core.players.w8_of(kAi, dip::kContact, kHuman, 1);
+        Diplomacy d(s, rules.dip, rules.research);
+        d.declare_war(kHuman, kAi);
+        CHECK(s.core.players.u8_of(kAi, 0x627, kHuman) == (level < 3 ? 5 : 6));
+        CHECK(d.worst_relation(kAi, kHuman) < kTalks);
+        int turns = 0;
+        while (turns < 100 && d.worst_relation(kAi, kHuman) < kTalks) {
+            d.turn_begin();
+            d.attitude_drift();
+            d.turn_start();
+            ++turns;
+        }
+        CHECK(turns >= 5);
+        CHECK(turns <= 11);
+        CHECK(d.can_change_treaty(kAi, kHuman, kPeace) == 1);
+    }
+}

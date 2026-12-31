@@ -39,8 +39,9 @@ when the end-of-game suppression byte 0x1A4E74 is 0 (mode 1 and the multiplayer 
    refreshed for every star by `ship_icons_update` 0x8A4C4, *oracle*, section 9a) is the empire that has **colonies** on the planets of the star:
    the current empire (0x19199C) when it has one there, else the empire with the most colonies there (lowest number on a tie), else 0xFF. Only
    empires the current empire can see count: the current empire itself and those it has contact with (player byte +0x584 + empire), or everybody
-   when the player bytes +0xE75 or +0x8BA of the current empire are set (a debug switch, 0 in normal games). Fleets and outposts without a colony
-   do not mark a star. So the meeting needs a game where colonies of the human and of empires he knows cover half of the stars.
+   when the player bytes +0xE75 or +0x8BA of the current empire are set (a debug switch, 0 in normal games). Fleets do not mark a star,
+   outposts do: an outpost is a colony record with byte +6 set, and the count does not ask for that byte (corrected 2027-01-01, #2817; read in our port, whose mark equals the original's in the oracle, 9b; on the map such
+   a star has its owner's colour, [`galaxy-map.md`](galaxy-map.md)). So the meeting needs a game where colonies and outposts of the human and of empires he knows cover half of the stars.
    In the original's galaxies that is 10, 18, 27 or 35 stars. The Remake has larger ones and a rule that keeps these numbers (`opt.council.as_early_as_usual`, #1430).
 
 When it convenes `next_turn` becomes turn + 25 (stored after the meeting returns; *live*: 55 for a meeting at turn 30).
