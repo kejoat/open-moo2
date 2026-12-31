@@ -1056,7 +1056,9 @@ texts and no archive. A folder has only the second one, so the same campaign as 
 **The run** has a second line `file <sha256>` when it was started from a file. In a save it stands in a part of its own (`FILE`, [`remake-save.md`](remake-save.md)); a file `.omrun` with it has the minor version 1. So a program from before says that a newer one wrote them, not that they are damaged.
 What was begun from a folder is written byte for byte as before.
 
-**In the program** the list and `--campaign PATH` take a file where they take a folder (`read_files()`). A file that cannot be used stands in the list with the reason. **A script in a file is asked for even with `--campaign`:** who types the name of a folder is mostly its author, but a file comes from somebody else.
+**In the program** the list and `--campaign PATH` take a file where they take a folder (`read_files()`). A file that cannot be used stands in the list with the reason.
+With `--campaign FILE.omcampaign` the question about a new script opens over the main menu. N leaves the player there.
+Naming a folder still counts as consent because its author usually starts it that way.
 
 **The tool:** `campaign pack` makes the file from a folder that can be played, reads it back like a stranger's and compares the content before it writes; the same folder always gives the same bytes. `campaign info` and `campaign check` take both ([`../tools/campaign.md`](../tools/campaign.md)).
 
