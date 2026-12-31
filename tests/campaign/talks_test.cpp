@@ -431,6 +431,30 @@ TEST_CASE("campaign talks: what the briefing was told with has lines of its own 
     CHECK(parse_briefing(many, run).empty());
 }
 
+TEST_CASE("campaign briefing: keep opening messages in order for this attempt only", "[campaign]") {
+    Run run{.station = "first", .attempts = 2};
+    sim::MissionState state;
+    state.briefed = {3};
+    std::vector<sim::MissionNews> news;
+    CHECK_FALSE(parse_opening(briefing_lines(run, state), run).has_value());
+    CHECK(parse_opening(briefing_lines(run, state, &news), run) == news);
+    news = {{.who = 1, .text = "first.title"},
+            {.text = "hello", .script = true},
+            {.kind = sim::MissionNews::Kind::script_stopped},
+            {.who = 0, .text = "hello"}};
+    auto lines = briefing_lines(run, state, &news);
+    CHECK(parse_briefing(lines, run) == state.briefed);
+    CHECK(parse_opening(lines, run) == news);
+    ++run.attempts;
+    CHECK_FALSE(parse_opening(lines, run).has_value());
+    --run.attempts;
+    for (const char* line : {"message", "message -2 hello", "script 0 two words", "opening"}) {
+        lines.back() = line;
+        CHECK_FALSE(parse_opening(lines, run).has_value());
+        CHECK(parse_briefing(lines, run) == state.briefed);
+    }
+}
+
 TEST_CASE("campaign talks: what the race decides about an answer is decided at the start", "[campaign]") {
     const std::string five = R"({ "is": "chosen", "option": "race", "one_of": [5] })";
     std::string json = with(talks(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");

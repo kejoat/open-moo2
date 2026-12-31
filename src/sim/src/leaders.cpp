@@ -447,6 +447,7 @@ void Leaders::commit(int lid, int player, bool hire) {
         s_.leaders.w8(lid, lLevelChanged, 0);  // a level gained in the service of somebody else is no news here
     }
     if (hire) {
+        note_hired(s_.players, player, lid);
         gift_techs(player, lid);
     }
     if (kind(lid) == 1) {

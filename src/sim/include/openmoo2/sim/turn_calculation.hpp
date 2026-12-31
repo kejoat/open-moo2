@@ -103,6 +103,9 @@
 //     room (fix.colony.spy_without_room, #2667).
 //     Without a switch, only in the Remake and for an empire without a home world: an officer needs 5 turns to a ship
 //     between the stars (#2665), and every colony can build the capitol (#2666).
+//     Without a switch, only in games of a campaign: under a locked war no star is given up (#2590), under a locked
+//     peace no planned attack leaves (#2591), a race that draws its technologies has one offer in a field (#2696), and
+//     the guardian's officer who came along does not join again (#2704).
 #include <cstdint>
 
 namespace openmoo2::sim {

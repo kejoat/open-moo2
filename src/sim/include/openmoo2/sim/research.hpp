@@ -35,6 +35,12 @@ struct ResearchState;
 // Whether this empire is never offered the app: the settings of the game leave it out, or its race has no use for it.
 [[nodiscard]] bool never_offered(const ResearchState& state, const ResearchRules& rules, int player, int app);
 
+// Whether a hidden technology can be drawn when the current offer goes away.
+[[nodiscard]] bool can_reveal(const RecordTable& players, const ResearchOptions& options, const ResearchRules& rules,
+                              int player, int field, int app);
+// Keep the project or the first offer in each ordinary field of a campaign save. True if any duplicates were hidden.
+[[nodiscard]] bool tidy_campaign_offers(RecordTable& players, int player, const ResearchRules& rules);
+
 // Side effects of gaining techs that are not changes of the player record (the callers that own the colonies and the
 // ship design lists handle them). `value` is the app or field id (0 when the kind has none).
 enum class ResearchEffectKind : std::uint8_t {

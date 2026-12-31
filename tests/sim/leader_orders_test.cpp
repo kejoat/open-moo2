@@ -369,6 +369,7 @@ TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][com
     const auto r = apply_command(yes, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}});
     REQUIRE(r.ok());
     CHECK(yes.leaders.u8(15, 0x39) == 0);
+    CHECK(yes.players.marks().empty());
     CHECK(yes.players.u8(0, 0x5A1) == 0xFF);
     CHECK(yes.players.u32(0, 0x32) == 1000U - static_cast<unsigned>(r.bc));
 

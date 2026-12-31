@@ -391,6 +391,9 @@ TEST_CASE("campaign script in the program: saved and loaded, the same game comes
     // Before the first turn the texts of the start stand in the save.
     load();
     CHECK(b.session.campaign->script.first_texts == std::vector<std::string>{"hello"});
+    REQUIRE(b.session.campaign->opening.size() == 1);
+    CHECK(b.session.campaign->opening == a.session.campaign->opening);
+    CHECK(b.session.campaign->opening.front().script);
     for (int n = 1; n <= 5; ++n) {
         INFO("turn " << n);
         a.session.pending_reports.clear();

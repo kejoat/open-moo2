@@ -13,6 +13,7 @@
 #include <tuple>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/battle_film.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/leaders.hpp"
@@ -29,7 +30,7 @@ constexpr int kTreasury = 0x32, kFieldState = 0xC4, kTechState = 0x117, kFieldLe
               kOpen = 2;
 constexpr int kLeaderExperience = 0x24, kLeaderGeneral = 0x26, kLeaderSpecial = 0x2A, kLeaderStatus = 0x39,
               kLeaderEmployer = 0x3A;
-constexpr int kGetsAll = 0x8B5, kOnOffer = 1;  // of an empire: every technology of a field is his; of a technology
+constexpr int kRandom = 0x8B4, kGetsAll = 0x8B5, kOnOffer = 1;
 constexpr int kLastServing = 3, kDead = 0xFE;  // states of a leader
 
 constexpr int kHighestExperience = 30'000;  // the original's limit
@@ -132,11 +133,18 @@ void bring_fields(const sim::TurnState& game, int who, const sim::ResearchRules&
             // Those that give everything are finished as soon as their technologies come, whatever the author says.
             // Whoever gets all of a field has it finished only when all of it comes: this map may have a technology the
             // one before left out of the game, and with the field finished nobody could research it any more.
-            const bool gets_all = game.players.u8(who, kGetsAll) != 0 || sim::field_gives_all(field);
+            const bool gets_all =
+                rules.repeat_each_tech || game.players.u8(who, kGetsAll) != 0 || sim::field_gives_all(field);
+            const bool draws = rules.repeat_each_tech && game.players.u8(who, kRandom) != 0 &&
+                               game.players.u8(who, kGetsAll) == 0 && !sim::field_gives_all(field);
             const bool whole =
                 !gets_all || std::ranges::all_of(rules.field_apps[static_cast<std::size_t>(field)], [&](int t) {
-                    return t <= 0 || game.players.u8(who, kTechState + t) != kOnOffer ||
-                           std::ranges::binary_search(bag.technologies, t);
+                    if (t <= 0 || std::ranges::binary_search(bag.technologies, t)) {
+                        return true;
+                    }
+                    const int status = game.players.u8(who, kTechState + t);
+                    return status != kOnOffer &&
+                           !(draws && status == 0 && sim::can_reveal(game.players, game.options, rules, who, field, t));
                 });
             const bool wanted = something && whole && std::ranges::binary_search(bag.fields, field) &&
                                 rules.cost_of(field) <= limit && (progress || sim::field_gives_all(field));
@@ -186,12 +194,14 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
         const std::int64_t share = bag.money * bring.money->percent / 100;
         const std::int64_t amount =
             std::max(std::min(share, bring.money->max.at(level)), bring.money->at_least.at(level));
+        const auto treasury = [&] { return static_cast<std::int32_t>(game.players.u32(who, kTreasury)); };
+        const std::int64_t start = treasury();
         if (amount > 0 && order(CampaignOrderKind::give_money, -1, amount)) {
-            along.money = amount;
+            along.money = treasury() - start;
         }
     }
+    const std::vector<int> before = known_technologies(game, who);
     if (bring.technologies) {
-        const std::vector<int> before = known_technologies(game, who);
         std::vector<std::tuple<std::int64_t, int>> wanted;
         const std::int64_t limit = bring.technologies->max_cost ? bring.technologies->max_cost->at(level) : kNoLimit;
         for (const int t : bag.technologies) {
@@ -224,11 +234,6 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
                 (void)order(CampaignOrderKind::give_technology, t, 0);
             }
         }
-        for (const int t : bag.technologies) {
-            if (knows(game, who, t) && !std::ranges::binary_search(before, t)) {
-                along.technologies.push_back(t);
-            }
-        }
     }
     if (bring.leaders) {
         std::vector<BagLeader> wanted = bag.leaders;
@@ -241,6 +246,12 @@ Bag bring_along(sim::TurnState& game, const sim::TurnRules& rules, const sim::Mi
             }
         }
         std::ranges::sort(along.leaders, {}, &BagLeader::number);
+    }
+    // Include gifts from leaders and technologies learned with another one.
+    for (const int t : known_technologies(game, who)) {
+        if (!std::ranges::binary_search(before, t)) {
+            along.technologies.push_back(t);
+        }
     }
     OPENMOO2_LOG_INFO("campaign",
                       "along come {} BC, {} technologies, {} fields, {} leaders; in the bag were {}, {}, {} and {}",
@@ -262,11 +273,21 @@ void drop_lost(const sim::TurnState& game, int empire, Bag& along) {
 }
 
 void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& along) {
+    if (std::ranges::find(along.leaders, sim::kGuardianOfficer, &BagLeader::number) != along.leaders.end()) {
+        game.players.set_mark(sim::kGuardianAlong, 1);
+    }
     const auto waits = [&along](const BagLeader& l) {
         return std::ranges::find(along.leaders, l.number, &BagLeader::number) == along.leaders.end();
     };
     if (empire >= 0 && empire < game.num_players && std::ranges::any_of(bag.leaders, waits)) {
         sim::watch_service(game.players, empire);
+        // An older save can still tell us who is serving now.
+        for (const BagLeader& l : bag.leaders) {
+            if (waits(l) && game.leaders.u8(l.number, kLeaderStatus) <= kLastServing &&
+                game.leaders.i8(l.number, kLeaderEmployer) == empire) {
+                sim::note_hired(game.players, empire, l.number);
+            }
+        }
     }
 }
 
@@ -309,7 +330,7 @@ Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int 
         }
         const auto stayed = std::ranges::find(out.leaders, l, &BagLeader::number);
         const int before = stayed == out.leaders.end() ? 0 : stayed->experience;
-        if (serves || status == kDead) {
+        if (serves || (status == kDead && sim::was_hired(game.players, l))) {
             drop(l);
         }
         if (serves) {
