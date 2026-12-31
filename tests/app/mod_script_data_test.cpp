@@ -19,7 +19,9 @@
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
@@ -93,11 +95,13 @@ TEST_CASE("game with the script of a mod: from the window to another PC (needs M
         SKIP("MOO2_LBX_DIR is not set");
     }
     const fs::path root = test::unique_root("openmoo2-mod-script-game");
-    test::write_mod(root / "mods" / "gifts.ommod",
-                    scripted("on('turn_start', function() act.add('count', 100) end)\n"
-                             "on('turn_end', function() act.add('count', 1) act.give_money(1, 5)"
-                             " act.tell(1, 'hello') end)",
-                             "Small Gifts"));
+    test::write_mod(
+        root / "mods" / "gifts.ommod",
+        scripted("on('turn_start', function(e) act.add('count', 100) if e.turn == 1 then act.tell(1, 'hello') end "
+                 "end)\n"
+                 "on('turn_end', function() act.add('count', 1) act.give_money(1, 5)"
+                 " act.tell(1, 'hello') end)",
+                 "Small Gifts"));
     const fs::path file = root / "SAVE1.omsave";
     std::string at_the_end;
     {
@@ -145,6 +149,25 @@ TEST_CASE("game with the script of a mod: from the window to another PC (needs M
         click(game.stack, kBanner);
         REQUIRE(s.save != nullptr);
         CHECK(count_of(s) == 100);
+        // What the script tells at the start comes first, then the name of the home star. A save made while the box is
+        // open has it, too.
+        REQUIRE(game.stack.top()->name() == "notice-box");
+        picture(game.stack, "mod-script-start");
+        REQUIRE(app::write_game_save(s, *s.save, root / "START.omsave").empty());
+        press(game.stack, ui::Key::enter);
+        CHECK(game.stack.top()->name() == "home-star-prompt");
+        {
+            Menu again(dir, save::SidecarMode::modern);
+            again.options.load = (root / "START.omsave").string();
+            again.session.scripts_allowed = s.scripts_allowed;
+            auto map = app::open_galaxy_map(again.options, again.session);
+            REQUIRE(map.has_value());
+            again.stack.push(std::move(*map));
+            settle(again.stack);
+            REQUIRE(again.stack.top()->name() == "notice-box");
+            press(again.stack, ui::Key::enter);
+            CHECK(again.stack.top()->name() == "home-star-prompt");
+        }
         end_turns(s, 2);
         CHECK(count_of(s) == 302);
         CHECK(std::ranges::any_of(s.pending_reports, [](const std::string& r) {
@@ -219,8 +242,24 @@ TEST_CASE("the scripts of mods: every box fits the screen (needs MOO2_LBX_DIR)",
         save::SaveFile unused;
         const auto several = app::begin_mod_scripts(s, unused, false);
         REQUIRE(several.has_value());
-        const std::vector<std::string> texts{app::mod_script_question(s, title),
-                                             app::mod_script_report(scripts, {.script = 0, .stopped = true}, language),
+        // The two questions stand in the box with YES and NO, which has less room and squeezes what does not fit: its
+        // letters must stay those of a notice at least.
+        const std::string quoted = std::format("\"{}\"", shortened(title, 40));
+        for (const std::string& question :
+             {app::mod_script_question(s, title),
+              app::mod_load_question(s, std::format("{}, {} and more: 6", quoted, quoted)),
+              app::mod_script_question(s, "A Loan for Everybody"),
+              app::mod_load_question(s, "\"A Loan for Everybody\"")}) {
+            INFO(question);
+            render::ParagraphStyle style;
+            style.font = 4;
+            style.outline_style = 0;
+            const auto layout = render::squeeze_paragraph(**fonts, style, render::utf8_to_font_text(question),
+                                                          ui::kConfirmTextWidth, ui::kConfirmTextMaxHeight);
+            CHECK(layout.height() <= ui::kConfirmTextMaxHeight);
+            CHECK(layout.style.font >= 2);
+        }
+        const std::vector<std::string> texts{app::mod_script_report(scripts, {.script = 0, .stopped = true}, language),
                                              app::mod_script_report(scripts, {.script = 0, .text = "hello"}, language),
                                              several->told.at(static_cast<std::size_t>(language))};
         for (std::size_t n = 0; n < texts.size(); ++n) {

@@ -24,14 +24,15 @@ namespace {
 static_assert(mods::kMostScriptFiles <= save::kRemakeMaxCampaign, "a save has no room for the scripts of its mods");
 
 constexpr std::size_t kLongestText = 600;  // letters of a message, so that its box fits the screen
-constexpr std::size_t kMostNamed = 3;      // titles in one sentence
+constexpr std::size_t kMostNamed = 2;      // titles in one sentence
+constexpr std::size_t kLongestName = 40;   // letters of a title in a box
 constexpr std::array<Language, 2> kLanguages{Language::english, Language::german};  // in the order of BothTexts
 
 // The title of a mod as one line, in quotation marks.
 std::string title_of(const mods::Mod& mod, Language language) {
     std::string title = mod.title(language == Language::german ? "de" : "en");
     std::ranges::replace(title, '\n', ' ');
-    return std::format("\"{}\"", title);
+    return std::format("\"{}\"", shortened(title, kLongestName));
 }
 
 // "\"A\", \"B\" and 2 more".
@@ -58,10 +59,15 @@ GameMode mode_of(const Session& session) {
     return session.program_is_classic() ? GameMode::classic : GameMode::remake;
 }
 
-// No script that the player has not allowed gets as far as the room, whatever door has forgotten to ask.
+bool is_unknown(const Session& session, const mods::GameScript& script) {
+    return script.runs() && !script_mark_allowed(session, mods::script_mark(*script.mod));
+}
+
+// The scripts the player has not allowed do not run in this game: he has said no, or a new game got them by a way that
+// did not ask.
 void decline_unknown(const Session& session, mods::GameScripts& scripts) {
     for (mods::GameScript& s : scripts) {
-        if (s.runs() && !script_mark_allowed(session, mods::script_mark(*s.mod))) {
+        if (is_unknown(session, s)) {
             OPENMOO2_LOG_WARN("app", "the script of the mod {} is not allowed: the game goes on without it",
                               log::untrusted(s.mod->head.id));
             s.end = mods::ScriptEnd::declined;
@@ -95,15 +101,27 @@ void add(BothTexts& texts, const BothTexts& more) {
 std::string mod_script_question(const Session& session, const std::string& title) {
     return session.language == Language::german
                ? std::format(
-                     "Der Mod \"{}\" enthält ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel "
-                     "verändern und sonst nichts: Es kommt an keine Dateien, kein Netzwerk und kein anderes "
-                     "Programm. Möchtest du ihn einschalten?",
-                     title)
+                     "Der Mod \"{}\" hat ein Skript, ein kleines Programm seines Autors. Es kann dein Spiel ändern "
+                     "und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Einschalten?",
+                     shortened(title, kLongestName))
                : std::format(
-                     "The mod \"{}\" contains a script, a small program its author has written. It can change "
-                     "your game and nothing else: it reaches no files, no network and no other program. Do you "
-                     "want to switch it on?",
-                     title);
+                     "The mod \"{}\" has a script, a small program by its author. It can change your game and "
+                     "nothing else: no files, no network, no other program. Switch it on?",
+                     shortened(title, kLongestName));
+}
+
+std::string mod_load_question(const Session& session, const std::string& titles) {
+    return session.language == Language::german
+               ? std::format(
+                     "Dieses Spiel hat Skripte von Mods, die hier neu sind: {}. Ein Skript kann dieses Spiel "
+                     "ändern und sonst nichts: keine Dateien, kein Netzwerk, kein anderes Programm. Mit ihnen "
+                     "spielen? Bei Nein geht es ohne sie weiter.",
+                     titles)
+               : std::format(
+                     "This game has scripts of mods that are new here: {}. A script can change this game and "
+                     "nothing else: no files, no network, no other program. Play with them? With No the game "
+                     "goes on without them.",
+                     titles);
 }
 
 std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news, Language language) {
@@ -177,8 +195,7 @@ Expected<NewModScripts, std::string> begin_mod_scripts(const Session& session, s
         }
     }
     for (const mods::ScriptNews& news : step.news) {
-        add(out.told,
-            {mod_script_report(scripts, news, Language::english), mod_script_report(scripts, news, Language::german)});
+        out.reports.push_back(render::utf8_to_font_text(mod_script_report(scripts, news, session.language)));
     }
     out.journal = std::move(step.journal);
     out.scripts = std::make_shared<const mods::GameScripts>(std::move(scripts));
@@ -196,7 +213,6 @@ std::optional<ModScriptsTurn> mod_scripts_turn(Session& session, sim::TurnState&
         return std::nullopt;
     }
     mods::GameScripts scripts = *session.mod_scripts;
-    decline_unknown(session, scripts);
     if (std::ranges::none_of(scripts, &mods::GameScript::runs)) {
         return std::nullopt;
     }
@@ -289,37 +305,32 @@ LoadedModScripts take_mod_scripts(const Session& session, save::Sidecar& sidecar
     return out;
 }
 
+bool mod_question_waits(const Session& session) {
+    return session.mod_scripts && std::ranges::any_of(*session.mod_scripts, [&session](const mods::GameScript& s) {
+               return is_unknown(session, s);
+           });
+}
+
+std::string mod_question_waits_text(const Session& session) {
+    return session.language == Language::german
+               ? "die Frage nach den Skripten der Mods dieses Spiels ist noch nicht beantwortet. Lade das Spiel noch "
+                 "einmal und beantworte sie."
+               : "the question about the scripts of the mods of this game is not answered yet. Load the game again and "
+                 "answer it.";
+}
+
 std::unique_ptr<ui::Screen> behind_mod_question(Session& session, std::unique_ptr<ui::Screen> first) {
-    if (!session.mod_scripts) {
+    if (!mod_question_waits(session)) {
         return first;
     }
-    const auto unknown = [&session](const mods::GameScript& s) {
-        return s.runs() && !script_mark_allowed(session, mods::script_mark(*s.mod));
-    };
+    const auto unknown = [&session](const mods::GameScript& s) { return is_unknown(session, s); };
     std::vector<std::string> marks;
     for (const mods::GameScript& s : *session.mod_scripts) {
         if (unknown(s)) {
             marks.push_back(mods::script_mark(*s.mod));
         }
     }
-    if (marks.empty()) {
-        return first;
-    }
-    const std::string titles = titles_of(*session.mod_scripts, session.language, unknown);
-    std::string text =
-        session.language == Language::german
-            ? std::format(
-                  "Dieses Spiel wurde mit Skripten von Mods begonnen, die du noch nicht erlaubt hast: {}. Ein "
-                  "Skript ist ein kleines Programm eines Autors. Es kann dieses Spiel verändern und sonst "
-                  "nichts: Es kommt an keine Dateien, kein Netzwerk und kein anderes Programm. Möchtest du damit "
-                  "spielen? Bei Nein geht das Spiel ohne sie weiter.",
-                  titles)
-            : std::format(
-                  "This game was begun with scripts of mods that you have not allowed yet: {}. A script is a "
-                  "small program an author has written. It can change this game and nothing else: it reaches no "
-                  "files, no network and no other program. Do you want to play with them? With No the game goes "
-                  "on without them.",
-                  titles);
+    std::string text = mod_load_question(session, titles_of(*session.mod_scripts, session.language, unknown));
     return script_question_screen(session, std::move(first), std::move(text), std::move(marks), [&session] {
         auto without = std::make_shared<mods::GameScripts>(*session.mod_scripts);
         decline_unknown(session, *without);

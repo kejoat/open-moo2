@@ -10,6 +10,8 @@
 
 #include "door_seat.hpp"
 #include "job_memory.hpp"
+#include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/save.hpp"
@@ -96,6 +98,30 @@ bool name_home_star(Session& session, const std::string& name) {
 }
 
 // The same prompt for a loaded game.
+void ask_behind_reports(Session& session, ui::GalaxyMapScreen& map, std::function<void(ui::GalaxyMapScreen&)> then) {
+    if (session.pending_reports.empty()) {
+        then(map);
+        return;
+    }
+    map.set_start_prompt([&session, then = std::move(then)](ui::GalaxyMapScreen& self) {
+        session.open_window.reset();  // the one before is closed: read
+        if (session.pending_reports.empty()) {
+            return ui::Transition::stay();
+        }
+        self.set_turn_picture(false);
+        OpenWindow before = before_window(session);
+        ui::Transition report = next_turn_report(session);
+        window_opened(session, std::move(before));
+        const auto again = [&session, then](ui::GalaxyMapScreen& map_again) {
+            session.open_window.reset();
+            ask_behind_reports(session, map_again, then);
+            return ui::Transition::stay();
+        };
+        self.set_start_prompt(again);
+        return report;
+    });
+}
+
 void ask_loaded_home_star_name(Session& session, ui::GalaxyMapScreen& map) {
     const auto star = capital_star(session);
     if (star && session.assets) {
