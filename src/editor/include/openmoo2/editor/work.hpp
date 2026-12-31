@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -107,7 +106,7 @@ public:
     };
     Did change_chart(std::string step, const std::function<ChartResult(const ChartEdit&)>& make);
     // The switches for ships and designs of a map (#2525). What the author has written about the ships by hand comes
-    // back with the switch, as long as the campaign is open.
+    // back with the switch until something else changes (ChartStation::ships_off); undo brings it back at any time.
     Did toggle_fleet(std::string step, const std::string& station, bool designs);
     // A new station inside this way, behind the station, or before it when that is an ending.
     Did add_station(std::string step, StationKind kind, const WayRef& way, std::optional<Cell> cell = std::nullopt);
@@ -201,7 +200,6 @@ public:
     }
 
 private:
-    std::map<std::string, JsonValue> ships_off_{};  // by the map: its "ships" as they were when they were switched off
     Work(Document document, std::filesystem::path campaigns, Look look)
         : document_(std::move(document)), campaigns_(std::move(campaigns)), look_(std::move(look)) {}
     // Reads chart and plan again after the document has changed.

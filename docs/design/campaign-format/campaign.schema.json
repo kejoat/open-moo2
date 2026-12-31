@@ -511,12 +511,12 @@
     "leaderLimit": { "type": "integer", "minimum": 0, "maximum": 67 },
     "fleetSize": {
       "oneOf": [
-        { "type": "integer", "minimum": 0, "maximum": 2000 },
+        { "type": "integer", "minimum": 0, "maximum": 500 },
         {
           "type": "object",
           "required": ["easy", "normal", "hard"],
           "propertyNames": { "enum": ["easy", "normal", "hard"] },
-          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 2000 }
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 500 }
         }
       ]
     },

@@ -127,7 +127,7 @@ class CampaignSchema(unittest.TestCase):
                       {"at_least": 2, "reserve": "escort"}, {"at_least": {"easy": 0, "normal": 0, "hard": 0}}):
             with self.subTest(str(right)):
                 self.assertEqual(faults({"ships": right, "designs": True}, bring), [])
-        for wrong in ({"at_least": 2}, {"choose": 2001}, {"max_hull": 6}, {"at_least": {"easy": 1, "normal": 0, "hard": 0}}):
+        for wrong in ({"at_least": 2}, {"choose": 501}, {"max_hull": 6}, {"at_least": {"easy": 1, "normal": 0, "hard": 0}}):
             with self.subTest(str(wrong)):
                 self.assertNotEqual(faults({"ships": wrong}, bring), [])
 

@@ -1073,9 +1073,14 @@ After the officer, optional `captured`, `refit` and `extra <bits>` qualify the d
 zero-based index of an earlier ship without an officer, crew level, XP and optionally a replacement name. It copies
 the equipment, never the identity. In a run file, each `keep <first> <count>` copies an ordered, disjoint range
 of the preceding entrance's ships before the new rows. Indices in twins refer to new rows. The reader bounds the
-ranges, expansion and final fleet and checks officers again. After four million copied rows the writer uses
-explicit rows. A file with ships or designs has the minor version 2, so a program from before says that a newer one
-wrote it. The run and each fleet section retain their 16 MiB limits. No entrance drops ships to save space.
+ranges, expansion and final fleet and checks officers again. A file with ships or designs has the minor version 2, so a
+program from before says that a newer one wrote it. The run and each fleet section retain their 16 MiB limits.
+
+**Limits that no real campaign reaches.** At most 500 ships come along (`kShipLimit`, the author's check says so) and
+1000 wait (`kMostWaiting`). Of more, those without an officer, the support ships and the small ones go first, and the
+next report tells how many (`bag given_up`). So a save always has room. A run file that still gets too large forgets its
+oldest stations, never the one it stands at (`write_fitting_run_file()`). The places that `create_ships` in `at_start`
+needs are kept free before anything comes along (`arrival_room()`).
 
 `MISN` keeps the original design of each pending refit in a `refit` line. Old saves and runs load without these
 extensions. A refit already underway in such a save has only the design in the ship record. Its earlier equipment

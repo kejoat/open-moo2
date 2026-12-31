@@ -117,7 +117,7 @@ TEST_CASE("remake save: a long campaign keeps repeated designs under the section
     sim::FleetShip ship{.design = {.name = "Veteran"}, .drive = 3, .captured = true};
     ship.design.weapons.fill({.weapon = 14, .count = 11, .arc = 16, .mods = 15360, .ammo = 10});
     campaign::Bag bag;
-    bag.ships.assign(120000, ship);
+    bag.ships.assign(static_cast<std::size_t>(campaign::kMostWaiting), ship);
     bag.ships.back().design.name = "Last";
     bag.ships.back().experience = 300;
     save.campaign_run = campaign::bag_lines(campaign::kBagWord, bag);

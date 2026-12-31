@@ -879,6 +879,20 @@ TEST_CASE("editor, chart: the lamp for what comes along stands on a map behind a
         }
         CHECK(t.has(kMapPlayOn));
         CHECK_FALSE(t.has(kMapBring));
+        // Ships that a hand has written into the first map: switched off, the lamp stays as long as it can bring them
+        // back (#2525).
+        CHECK_FALSE(t.has(kBringShips));
+        REQUIRE(t.work().toggle_fleet("by hand", first, false).fault.empty());
+        t.click(kBringShips);
+        REQUIRE(t.has(kBringShips));
+        CHECK_FALSE(t.spot(kBringShips).on);
+        t.press(kBringShips);
+        CHECK(t.spot(kBringShips).on);
+        t.press(kBringShips);
+        REQUIRE(t.work()
+                    .change_chart("else", [&](const editor::ChartEdit& e) { return e.set_play_on(first, false); })
+                    .fault.empty());
+        CHECK_FALSE(t.has(kBringShips));
         t.desk->place.chart.station = second;
         CHECK_FALSE(t.spot(kMapBring).on);
         CHECK_FALSE(t.spot(kBringShips).on);

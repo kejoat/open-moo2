@@ -27,6 +27,7 @@ enum class ShipPass { ready, unsupported, locked, size, officer, space, left, un
 
 // Check the portable numbers first, then the parts against this map's rules.
 [[nodiscard]] FleetShip fleet_record(const RecordTable& records, int row, int slot = -1);
+void write_parts(DesignRecordBytes& bytes, const FleetShip& ship);
 [[nodiscard]] std::optional<DesignRecordBytes> fixed_design(const FleetShip& ship, const DesignRules* rules);
 [[nodiscard]] bool fleet_numbers(const FleetShip& ship);
 [[nodiscard]] ShipPass ship_pass(const TurnState& game, const TurnRules& rules, int who, const FleetShip& ship);

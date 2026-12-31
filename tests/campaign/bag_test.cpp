@@ -29,13 +29,12 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(
-        json, "{ \"id\": \"good\"",
-        R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(json, "{ \"id\": \"good\"",
+                      R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -114,7 +113,7 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
              {R"({ "technologies": true })", "must stand in brackets", "muss in Klammern"},
              {R"({ "leaders": { "choose": 68 } })", "from 0 to 67", "von 0 bis 67"},
              {R"({ "leaders": { "max": 2 } })", "does not know \"max\"", "kennt \"max\" nicht"},
-             {R"({ "ships": { "choose": 2001 } })", "from 0 to 2000", "von 0 bis 2000"},
+             {R"({ "ships": { "choose": 501 } })", "from 0 to 500", "von 0 bis 500"},
              {R"({ "ships": { "max_hull": 6 } })", "from 0 to 5", "von 0 bis 5"},
              {R"({ "ships": { "at_least": 1 } })", "reserve", "reserve"},
              {R"({ "ships": { "choose": 0, "at_least": 1 } })", "choose", "choose"},
@@ -136,7 +135,7 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
 }
 
 TEST_CASE("campaign fleet: the reserve is a design on this map and arrivals form a group", "[campaign][bag]") {
-    const auto json = test::with(two_maps(R"({"ships":{"choose":{"easy":2000,"normal":3,"hard":1},
+    const auto json = test::with(two_maps(R"({"ships":{"choose":{"easy":500,"normal":3,"hard":1},
         "at_least":1,"reserve":"escort","max_hull":1,"group":"veterans"},"designs":true})"),
                                  R"("id": "second",)", R"("id": "second", "designs":[{"id":"escort","hull":1}],
         "at_start":[{"do":"remove_group","group":"veterans"}],)");
@@ -147,7 +146,7 @@ TEST_CASE("campaign fleet: the reserve is a design on this map and arrivals form
     REQUIRE(map.bring.ships);
     CHECK(map.bring.designs);
     CHECK(map.bring.ships->choose.at(Level::hard) == 1);
-    CHECK(map.bring.ships->choose.at(Level::easy) == 2000);
+    CHECK(map.bring.ships->choose.at(Level::easy) == 500);
     CHECK(ship_groups(map) == std::vector<std::string>{"veterans"});
     const auto mission = make_mission(*read.campaign, map, Level::normal);
     CHECK(mission.reserve_design == 0);
@@ -190,8 +189,65 @@ TEST_CASE("campaign fleet: the other way cannot tie an officer to a ship", "[cam
     CHECK(after_fork(story, run, 1).bag == run.bag);
 }
 
-TEST_CASE("campaign fleet: as many maps as a campaign can have each add a hundred survivors", "[campaign][bag][runs]") {
-    constexpr int kMaps = static_cast<int>(kMaxStations) - 1, kEach = 100;
+TEST_CASE("campaign fleet: more than 500 ships cannot be asked for (#2525)", "[campaign][bag]") {
+    const auto with_ships = [](std::string_view ships) {
+        return read_campaign(two_maps(R"({"ships":)" + std::string{ships} + "}"));
+    };
+    CHECK(with_ships(R"({"choose":500})").campaign);
+    CHECK_FALSE(with_ships(R"({"choose":501})").campaign);
+    CHECK_FALSE(with_ships(R"({"choose":{"easy":501,"normal":5,"hard":5}})").campaign);
+    // The longest line that tells of them has room in a save (4096 signs a line, remake_save.cpp).
+    Bag along;
+    for (int i = 0; i < kShipLimit; ++i) {
+        along.ships.push_back({.design = {.name = "R"}});
+        along.gone.push_back(i + 1);
+    }
+    const auto lines = bag_lines(kAlongWord, along);
+    CHECK(std::ranges::all_of(lines, [](const std::string& line) { return line.size() <= 4096; }));
+    REQUIRE(parse_along(lines));
+    CHECK(*parse_along(lines) == along);
+}
+
+TEST_CASE("campaign fleet: a run file that is too large forgets its oldest stations (#2525)", "[campaign][bag][runs]") {
+    // Every map gives a thousand ships that are all different and lets the ones before go: no campaign does that.
+    const auto package = package_of(two_maps(R"({"ships":{}})"));
+    Run run = start_run(*package, Level::normal, 7);
+    RunFile file{.ruler = "R", .files = pack_files(package->files)};
+    for (int map = 0; map < 120; ++map) {
+        run.bag.ships.clear();
+        for (int n = 0; n < kMostWaiting; ++n) {
+            sim::FleetShip ship{
+                .design = {.name = std::string(12, '\xF4') + std::to_string(n % 1000), .hull = 4, .picture = 32}};
+            for (std::size_t w = 0; w < 8; ++w) {
+                ship.design.weapons[w] = {.weapon = static_cast<std::uint8_t>(1 + (map + n) % 39),
+                                          .count = static_cast<std::uint8_t>(1 + n % 99),
+                                          .arc = 16,
+                                          .mods = static_cast<std::uint16_t>((n * 31 + map * 7 + 1000) & 0x7FFF),
+                                          .ammo = 20};
+            }
+            run.bag.ships.push_back(std::move(ship));
+        }
+        run.attempts = map + 1;
+        file.entrances.push_back({.run = run});
+    }
+    file.current = file.entrances.size() - 1;
+    REQUIRE(write_run_file(file).size() > kMaxRunFile);
+    const auto bytes = write_fitting_run_file(file);
+    CHECK(bytes.size() <= kMaxRunFile);
+    const auto read = read_run_file(bytes);
+    REQUIRE(read);
+    CHECK(read->entrances.size() > 10);
+    CHECK(read->last() == file.last());
+    CHECK(read->entrances.front().run != file.entrances.front().run);
+    // Standing at the oldest one, that one stays.
+    file.current = 0;
+    const auto first = read_run_file(write_fitting_run_file(file));
+    REQUIRE(first);
+    CHECK(first->last() == file.last());
+}
+
+TEST_CASE("campaign fleet: every map of the longest campaign adds three hundred survivors", "[campaign][bag][runs]") {
+    constexpr int kMaps = static_cast<int>(kMaxStations) - 1, kEach = 300;
     const auto package = package_of(two_maps(R"({"ships":{}})"));
     Run run = start_run(*package, Level::normal, 7);
     const auto survivor = [](int n) {
@@ -201,9 +257,13 @@ TEST_CASE("campaign fleet: as many maps as a campaign can have each add a hundre
                               .refitting = n % kEach == 3};
     };
     std::vector<std::uint8_t> bytes;
-    {  // two million ships: the file is gone before it is read again
+    // What waits: the newest thousand, as when the ones before are given up.
+    const auto oldest = [](int map) { return std::max((map + 1) * kEach - kMostWaiting, 0); };
+    {
         RunFile file{.ruler = "R", .files = pack_files(package->files)};
         for (int map = 0; map < kMaps; ++map) {
+            const auto gone = oldest(map) - (map > 0 ? oldest(map - 1) : 0);
+            run.bag.ships.erase(run.bag.ships.begin(), run.bag.ships.begin() + gone);
             for (int ship = 0; ship < kEach; ++ship) {
                 run.bag.ships.push_back(survivor(map * kEach + ship));
             }
@@ -219,9 +279,9 @@ TEST_CASE("campaign fleet: as many maps as a campaign can have each add a hundre
     REQUIRE(read->entrances.size() == static_cast<std::size_t>(kMaps) + 1);
     for (int map = 0; map < kMaps; ++map) {
         const auto& ships = read->entrances[static_cast<std::size_t>(map)].run.bag.ships;
-        bool same = ships.size() == static_cast<std::size_t>((map + 1) * kEach);
+        bool same = ships.size() == static_cast<std::size_t>(std::min((map + 1) * kEach, kMostWaiting));
         for (std::size_t i = 0; same && i < ships.size(); ++i) {
-            same = ships[i] == survivor(static_cast<int>(i));
+            same = ships[i] == survivor(oldest(map) + static_cast<int>(i));
         }
         CAPTURE(map);
         CHECK(same);
@@ -286,7 +346,7 @@ TEST_CASE("campaign fleet: a run and a first-turn save keep ships, parts and dec
     stranger.bag.ships.clear();
     CHECK(has(check_run(*old, stranger), "no designs"));
     CHECK(pick_lines(run, along).back() == "ship 0");
-    along.ship_results.assign(5000, sim::ShipPass::space);
+    along.ship_results.assign(kMostWaiting, sim::ShipPass::space);
     const auto many = parse_along(bag_lines(kAlongWord, along));
     REQUIRE(many);
     CHECK(many->ship_results == along.ship_results);
