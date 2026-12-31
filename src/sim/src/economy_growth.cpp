@@ -8,32 +8,10 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/rule_numbers.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
-
-namespace {
-
-// The original's integer square root (binary search; unsigned input, result capped at 0xFFFF).
-int int_sqrt(std::int64_t value) {
-    const auto x = static_cast<std::uint32_t>(value);
-    if (x >= 0xFFFE0001U) {
-        return 0xFFFF;
-    }
-    std::uint32_t lo = x <= 0xFFFFU ? 0U : 0x100U;
-    std::uint32_t hi = x <= 0xFFFFU ? 0x100U : 0xFFFFU;
-    while (lo + 1 < hi) {
-        const std::uint32_t mid = (lo + hi) / 2;
-        if (static_cast<std::uint64_t>(mid) * mid <= x) {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    return static_cast<int>(lo);
-}
-
-}  // namespace
 
 // Max population of `race` by planet size and type: pollution_proof races get +25 % climate, water_dweller races see
 // tundra and swamp as terran and ocean and terran as gaia, underground races add (size + 1) x 2.
@@ -279,7 +257,7 @@ void Economy::population_growth(int c) {
             } else if (is_ai(own)) {
                 pct += s_.difficulty;
             }
-            const int root = int_sqrt(tdiv(static_cast<std::int64_t>(limit - pop) * n * 2000, limit));
+            const int root = natural_growth(limit, pop, n);
             grow = extra + td(static_cast<std::int64_t>(root) * pct, 100);
         }
         col.w16_of(c, cGrowth, r, col.i16_of(c, cGrowth, r) + grow);

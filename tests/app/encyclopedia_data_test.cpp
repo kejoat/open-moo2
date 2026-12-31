@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "../../src/app/src/book_texts.hpp"
+#include "../../src/app/src/encyclopedia_rules.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
@@ -407,11 +408,12 @@ TEST_CASE("encyclopedia: the page about the council follows the rule for galaxie
         };
         const std::vector<std::string> begun = session.sidecar->options;
         has(page(Language::english), wide ? "108 of 217|" : "35 of 71|");
-        has(page(Language::english), "at half of all stars.");
+        has(page(Language::english), "At half of all stars there must be");
         has(page(Language::german), "An der ");
         session.sidecar->options.insert(session.sidecar->options.begin(), "opt.council.as_early_as_usual");
         has(page(Language::english), wide ? "35 of 217|" : "35 of 71|");
-        has(page(Language::english), wide ? "at 35 stars. That is half" : "at half of all stars. Outposts");
+        has(page(Language::english), wide ? "At 35 stars there must be" : "At half of all stars there must be");
+        CHECK((page(Language::english).find("That is half of the stars") != std::string::npos) == wide);
         has(page(Language::german), wide ? "An 35 Sternen" : "An der ");
         session.sidecar->options = begun;
     }
@@ -556,7 +558,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(b.in_area(ui::BookArea::races).size() == 13);
         CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
         CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
-        CHECK(b.in_area(ui::BookArea::rules).size() == 7);
+        CHECK(b.in_area(ui::BookArea::rules).size() == 44);
         if (language == Language::german) {  // our own pages are found by their umlauts too
             CHECK(std::ranges::any_of(b.pages, [](const ui::BookPage& p) {
                 return ui::text_matches(p.key,
@@ -619,15 +621,28 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK_FALSE((at + 1 < p.text.size() && p.text[at + 1] >= '0' && p.text[at + 1] <= '9'));
             }
         }
+        // The picks: the price of the data's text is gone, that of the running rules stands above it (#2815). The page
+        // about gravity has a line for each class (#2813).
+        for (const std::size_t i : b.in_area(ui::BookArea::abilities)) {
+            CAPTURE(b.pages[i].name, b.pages[i].text);
+            CHECK(b.pages[i].text.size() > 40);
+            CHECK(b.pages[i].text == app::without_pick_prices(b.pages[i].text));
+            CHECK(b.pages[i].text.find("]:") == std::string::npos);
+            CHECK(b.pages[i].text.find("):") == std::string::npos);
+        }
+        const auto gravity = b.page_of_record(340);
+        REQUIRE(gravity);
+        CHECK(b.pages[*gravity].facts.size() == 3);
         CHECK(with_sentences[0] > 200);  // technologies
         CHECK(with_sentences[1] > 35);   // buildings
         CHECK(with_sentences[2] > 60);   // parts of ships
         // Every technology, building and part stands in a category with a name (#2469).
         for (const ui::BookPage& p : b.pages) {
             INFO(p.name);
-            const bool sorted = ui::book_area_sorted(p.area);
-            CHECK(sorted == (p.group >= 0));
-            CHECK((!sorted || !b.groups.at(static_cast<std::size_t>(p.group)).empty()));
+            const bool grouped =
+                ui::book_area_sorted(p.area) || p.area == ui::BookArea::rules;  // the rules, too (#2817)
+            CHECK(grouped == (p.group >= 0));
+            CHECK((!grouped || !b.groups.at(static_cast<std::size_t>(p.group)).empty()));
         }
         std::size_t costs = 0;  // the tree writes the same unit (#876)
         for (const ui::TreeBranch& branch : app::tree_branches(session, b)) {

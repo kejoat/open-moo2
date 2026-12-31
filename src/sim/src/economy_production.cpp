@@ -19,6 +19,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/rule_numbers.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -213,20 +214,7 @@ int Economy::cost_to_buy(int c, int q_in, int progress) const {
     if (!(q >= 0 || q <= -39 || (q >= -36 && q <= -4))) {
         return 0;
     }
-    const int cost = s16(product_cost(c, q));
-    if (progress >= cost) {
-        return 0;
-    }
-    const int half = td(cost, 2);
-    const int tenth = td(cost, 10);
-    if (progress >= half) {
-        return (cost - progress) * r_.buy_rate[0];
-    }
-    const int total = (cost - half) * r_.buy_rate[0];
-    if (progress < tenth) {
-        return total + (half - tenth) * r_.buy_rate[1] + (tenth - progress) * r_.buy_rate[2];
-    }
-    return total + (half - progress) * r_.buy_rate[1];
+    return price_to_buy(r_, s16(product_cost(c, q)), progress);
 }
 
 // The same for the first item of the queue.

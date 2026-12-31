@@ -95,11 +95,11 @@ to 1; the signs stay. There the line under the pointer keeps its soft band, beca
 | Technologies | help records, names, pictures; the applications the original's help lists by category; the short line of the design screen for weapons and systems | research field, cost; what it gives: the building with cost and upkeep, the ship part with its figures (#2470) |
 | Buildings | help records, names, the technology's picture | cost, upkeep, the technology |
 | Ship parts | names and records of the technologies, records of the weapon modifications | space, cost, damage, speed, range |
-| Planets | help records of climate, gravity, minerals, size, the globes | food, population share, industry, size base |
+| Planets | help records of climate, gravity, minerals, size, the globes | food, population share, what the gravity takes (also for the two races used to another one, #2813), industry, size base |
 | Races | help records, the stock picks, the portraits | - |
-| Abilities | help records of the race design's picks | pick costs and amounts |
+| Abilities | help records of the race design's picks, without the prices the data writes into them (#2815) | pick costs and amounts |
 | Game functions | help records | - |
-| Rules | own short texts (English, German) | upkeep surcharges, settled stars the council needs |
+| Rules | own short texts (English, German), see below | nearly all: see below |
 
 A word that no line can hold and that has no mark of the data is divided at a joint with a linking s, else at a syllable, with at least three letters on each side (`ui/src/word_division`, #2601).
 Numbers are those of the running game's rule set, so fixes and options are included. Ship values are the base values
@@ -108,6 +108,14 @@ money; the few buildings whose price changes (in place of a smaller one, or buil
 "cannot be researched"; one that the choices of the running game leave out (battles by hand off, no attacks of the invaders) cannot be "in this game". What
 only the own race or government cannot have is not said there. The own texts say only what [`docs/re`](../re) marks as verified. Names, texts and pictures of
 the game always come from the player's data; none are stored in the repository.
+
+**Pages about the rules (#2817):** 44 short pages under seven headings, from food to the score. `rule_pages()` (`src/app/src/encyclopedia_rules*.cpp`) puts them together, `rule_writer.hpp` names the marks of the texts.
+- **True for the running game:** a number that stands in a rule table is read from the rules of the game (mods and a campaign's own rules included), examples are worked out from it. A sentence that depends on a rule option asks for it (`w.on`). What only the
+  code knows (a building gives 2 food) stands in the text. Who changes a rule looks for its page. Formulas that both the rules and a page need are in `sim/rule_numbers.hpp`, so they cannot differ.
+- **A sentence that names a technology hidden from the reader is left out**, with it the line of the table. So these pages grow with the game; without any technology each still says something (a test).
+- **The search** finds a page also by other words a player would type: `also`, in both languages.
+- Written for players: the answer first, short sentences, one example with numbers where it helps. No names of our switches; "as the rules of this game say" where an option made it so.
+- Tests without the player's data: `tests/app/encyclopedia_rules_test.cpp`, every number with three sets of rules, many of them against the calculation of the rules themselves.
 
 **What is hidden (#2418):** the setting `encyclopedia_hides` (page Gameplay, always "nothing" in Classic) with three choices:
 
