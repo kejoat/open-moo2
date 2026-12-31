@@ -141,7 +141,7 @@ TEST_CASE("rules: the table has every condition and effect of the format this ve
         return out;
     };
     // Of the start of the campaign, or not played yet: these stay as somebody has written them.
-    const std::set<std::string> later{"chosen", "race_pick", "fleet_strength", "chance",
+    const std::set<std::string> later{"chosen",         "race_pick",     "fleet_strength", "chance",
                                       "hand_over_star", "spawn_monster", "game_event"};
     std::set<std::string> conditions, effects;
     for (const Form& f : condition_forms()) {
@@ -209,7 +209,8 @@ TEST_CASE("rules: the fleet group and ship fields are available to authors", "[e
     for (const auto* key : {"choose", "at_least", "reserve", "group"}) {
         REQUIRE(fields->find(key));
         CHECK(fields->find(key)->find("$ref")->string ==
-              (std::string_view{key} == "choose" || std::string_view{key} == "at_least" ? "#/$defs/fleetSize" : "#/$defs/id"));
+              (std::string_view{key} == "choose" || std::string_view{key} == "at_least" ? "#/$defs/fleetSize"
+                                                                                        : "#/$defs/id"));
     }
     CHECK(bring->find("designs")->find("type")->string == "boolean");
 }
@@ -969,7 +970,7 @@ TEST_CASE("rules: changing a strong rival keeps the reserve design", "[editor][r
     to.rivals.front().strength = Strength::strong;
     REQUIRE(base->change("strong", to).empty());
     const auto work = by_hand(*base, {insert_value(in_file(*base, {std::string{"bring"}}),
-                                                 json(R"({"ships":{"at_least":1,"reserve":"settlers"}})"))});
+                                                   json(R"({"ships":{"at_least":1,"reserve":"settlers"}})"))});
     to = work->plan();
     to.rivals.front().strength = Strength::equal;
     REQUIRE(work->change("equal", to).empty());

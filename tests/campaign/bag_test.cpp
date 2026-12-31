@@ -29,12 +29,13 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(json, "{ \"id\": \"good\"",
-                      R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(
+        json, "{ \"id\": \"good\"",
+        R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -137,7 +138,7 @@ TEST_CASE("campaign bag: every mistake in \"bring\" is a sentence with its line 
 TEST_CASE("campaign fleet: the reserve is a design on this map and arrivals form a group", "[campaign][bag]") {
     const auto json = test::with(two_maps(R"({"ships":{"choose":{"easy":2000,"normal":3,"hard":1},
         "at_least":1,"reserve":"escort","max_hull":1,"group":"veterans"},"designs":true})"),
-        R"("id": "second",)", R"("id": "second", "designs":[{"id":"escort","hull":1}],
+                                 R"("id": "second",)", R"("id": "second", "designs":[{"id":"escort","hull":1}],
         "at_start":[{"do":"remove_group","group":"veterans"}],)");
     const auto read = read_campaign(json);
     INFO(sentences_of(read.problems));
@@ -189,7 +190,9 @@ TEST_CASE("campaign fleet: a hundred maps each add a hundred survivors", "[campa
     for (int map = 0; map < 100; ++map) {
         for (int ship = 0; ship < 100; ++ship) {
             run.bag.ships.push_back({.design = {.name = "Ship" + std::to_string(map * 100 + ship)},
-                                     .experience = ship, .captured = ship == 2, .refitting = ship == 3});
+                                     .experience = ship,
+                                     .captured = ship == 2,
+                                     .refitting = ship == 3});
         }
         file.entrances.push_back({.run = run});
     }
@@ -214,7 +217,11 @@ TEST_CASE("campaign fleet: a run and a first-turn save keep ships, parts and dec
     Run run = start_run(*package, Level::normal, 7);
     run.bag.leaders = {{12, 340}};
     sim::FleetShip ship{.design = {.name = "A %/B", .hull = 1, .picture = 8, .shield = 2, .computer = 1},
-                        .drive = 3, .armour = 1, .level = 4, .experience = 281, .officer = 12};
+                        .drive = 3,
+                        .armour = 1,
+                        .level = 4,
+                        .experience = 281,
+                        .officer = 12};
     ship.design.weapons[1] = {.weapon = 2, .count = 3, .arc = 1, .mods = 2};
     ship.design.specials[0] = 9;
     run.bag.ships.push_back(ship);
@@ -268,20 +275,20 @@ TEST_CASE("campaign fleet: strangers cannot put unchecked parts into a run or sa
     CHECK_FALSE(read_bag_line("bag twin 0 0 32768", twins));
     CHECK_FALSE(read_bag_line("bag twin 0 0 5 Bad%00", twins));
     CHECK_FALSE(read_bag_line("bag ship -1 0 1 1 0 0 -1 extra 1 0:0:0:0///A", twins));
-    for (const auto* bad : {"ship -1 3 0 0 0 0 -1 0:0:0:0///A", "ship -1 0 7 0 0 0 -1 0:0:0:0///A",
-                            "ship -1 0 1 7 0 0 -1 0:0:0:0///A", "ship -1 0 1 1 6 0 -1 0:0:0:0///A",
-                            "ship -1 0 1 1 0 32768 -1 0:0:0:0///A", "ship -1 0 1 1 0 0 67 0:0:0:0///A",
-                            "ship -1 0 1 1 0 0 12 0:0:0:0///A", "design 5 0 1 1 0 0 -1 0:0:0:0///A",
-                            "design 1 2 1 1 0 0 -1 0:0:0:0///A"}) {
+    for (const auto* bad :
+         {"ship -1 3 0 0 0 0 -1 0:0:0:0///A", "ship -1 0 7 0 0 0 -1 0:0:0:0///A", "ship -1 0 1 7 0 0 -1 0:0:0:0///A",
+          "ship -1 0 1 1 6 0 -1 0:0:0:0///A", "ship -1 0 1 1 0 32768 -1 0:0:0:0///A",
+          "ship -1 0 1 1 0 0 67 0:0:0:0///A", "ship -1 0 1 1 0 0 12 0:0:0:0///A", "design 5 0 1 1 0 0 -1 0:0:0:0///A",
+          "design 1 2 1 1 0 0 -1 0:0:0:0///A"}) {
         CAPTURE(bad);
         Bag bag;
         CHECK_FALSE(read_bag_line(std::string{"bag "} + bad, bag));
         CHECK_FALSE(parse_along(std::vector<std::string>{std::string{"along "} + bad}));
     }
-    for (const auto* bad : {"6:0:0:0///A", "0:8:0:0///A", "0:0:6:0///A", "0:0:0:6///A", "0:0:0:0///A%00",
-                            "0:0:0:0//39/A", "0:0:0:0//1,1/A", "0:0:0:0/40,1,1,0,0//A",
-                            "0:0:0:0/1,100,1,0,0//A", "0:0:0:0/1,1,3,0,0//A", "0:0:0:0/1,1,1,32768,0//A",
-                            "0:0:0:0/1,1,1,0,21//A", "0:0:0:0/0,1,1,0,0//A", "0:0:0:0///0123456789abcdef"}) {
+    for (const auto* bad :
+         {"6:0:0:0///A", "0:8:0:0///A", "0:0:6:0///A", "0:0:0:6///A", "0:0:0:0///A%00", "0:0:0:0//39/A",
+          "0:0:0:0//1,1/A", "0:0:0:0/40,1,1,0,0//A", "0:0:0:0/1,100,1,0,0//A", "0:0:0:0/1,1,3,0,0//A",
+          "0:0:0:0/1,1,1,32768,0//A", "0:0:0:0/1,1,1,0,21//A", "0:0:0:0/0,1,1,0,0//A", "0:0:0:0///0123456789abcdef"}) {
         CAPTURE(bad);
         Bag bag;
         CHECK_FALSE(read_bag_line(std::string{"bag ship -1 0 1 1 0 0 -1 "} + bad, bag));
@@ -322,15 +329,16 @@ TEST_CASE("campaign: reserve leaders for the story, with hints on the ways to th
     }
     const auto extra = test::with(second("1"), R"("number": 66)", R"("number": 66, "amount": 1)");
     CHECK_FALSE(read_campaign(extra).campaign);
-    CHECK_FALSE(read_campaign(test::with(extra, R"("do": "give_leader", "who": "player")",
-                                         R"("do": "allow", "kind": "leader")")).campaign);
-    CHECK_FALSE(read_campaign(test::with(second("1"), R"("do": "give_leader")",
-                                         R"("do": "allow", "kind": "leader")")).campaign);
+    CHECK_FALSE(read_campaign(
+                    test::with(extra, R"("do": "give_leader", "who": "player")", R"("do": "allow", "kind": "leader")"))
+                    .campaign);
+    CHECK_FALSE(read_campaign(test::with(second("1"), R"("do": "give_leader")", R"("do": "allow", "kind": "leader")"))
+                    .campaign);
 }
 
 TEST_CASE("campaign: a leader in an answer is checked only along paths to its map (#2543)", "[campaign]") {
-    const auto maps = test::with(two_maps(""), R"("id": "second",)",
-                                 R"("id": "second", "briefing": { "scene": "offer" },)");
+    const auto maps =
+        test::with(two_maps(""), R"("id": "second",)", R"("id": "second", "briefing": { "scene": "offer" },)");
     const auto talk = test::with(maps, R"("nodes": [)", R"("scenes": [
         { "id": "offer", "talk": [{ "text": "first.title" }], "answers": [
           { "id": "yes", "text": "good.title", "then": [{ "do": "give_leader", "who": "player", "number": 12 }] },
@@ -338,8 +346,8 @@ TEST_CASE("campaign: a leader in an answer is checked only along paths to its ma
     const auto behind = read_campaign(talk);
     REQUIRE(behind.campaign);
     CHECK(std::ranges::count(behind.problems, Fault::leader_earlier, &Problem::fault) == 1);
-    const auto fork = test::with(test::with(talk, R"("start": "first")", R"("start": "fork")"),
-                                 R"("to": "second")", R"("to": "good")");
+    const auto fork = test::with(test::with(talk, R"("start": "first")", R"("start": "fork")"), R"("to": "second")",
+                                 R"("to": "good")");
     const auto beside = read_campaign(test::with(fork, R"("nodes": [)", R"("nodes": [
         { "id": "fork", "kind": "choice", "title": "first.title", "text": "first.title", "options": [
           { "id": "one", "text": "first.title", "to": "first" },
@@ -356,8 +364,8 @@ TEST_CASE("campaign: old marks have no reservations and bad reservation bits are
     REQUIRE(gift);
     CHECK(mark_lines(*gift) == std::vector<std::string>{"guardian 2"});
     CHECK_FALSE(parse_marks(std::vector<std::string>{"guardian 2", "guardian 2"}, 0));
-    for (const auto* bad : {"guardian 1", "guardian 3", "reserved 1 0 1", "reserved 0 3 1", "reserved 0 2 8",
-                            "reserved 0 1 -1"}) {
+    for (const auto* bad :
+         {"guardian 1", "guardian 3", "reserved 1 0 1", "reserved 0 3 1", "reserved 0 2 8", "reserved 0 1 -1"}) {
         CHECK_FALSE(parse_marks(std::vector<std::string>{bad}, 0));
     }
 }

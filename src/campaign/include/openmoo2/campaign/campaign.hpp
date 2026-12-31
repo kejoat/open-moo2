@@ -261,9 +261,9 @@ struct Map {
     int others = 0;  // nameless empires up to this number in all; kOthersAsChosen = up to the chosen number
     std::vector<Place> places{};
     std::vector<Design> designs{};
-    ResearchLimits research{};  // done first of all
+    ResearchLimits research{};            // done first of all
     std::vector<int> reserved_leaders{};  // for the story on this map
-    Bring bring{};              // carried out before at_start
+    Bring bring{};                        // carried out before at_start
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};
     std::string first_scene{};  // told before the briefing; empty = none

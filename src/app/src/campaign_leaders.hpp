@@ -30,13 +30,17 @@ public:
     LeaderBox(const Session& session, std::shared_ptr<const ui::NoticeBoxArt> art,
               std::shared_ptr<const render::FontSet> fonts, const ui::LeadersTexts& texts,
               campaign::LeaderChoice choice, sim::EconomyState state, int who, ui::BoxPlace place,
-              std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave);
+              std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave,
+              const std::vector<std::string>& hulls = {});  // the game's names of the hull classes
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-leaders"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
     [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return shown_page(); }
 
+    void pointer_left() override { pointer_.reset(); }
+    void first_look(render::Point pointer) override { pointer_ = pointer; }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override;
     ui::Transition handle(const ui::InputEvent& e) override;
     void draw(ui::Surface& surface) override;
     [[nodiscard]] const std::vector<ui::ChoicePage>& pages() const noexcept { return pages_; }
@@ -47,9 +51,16 @@ private:
         std::string title, skills;
     };
     std::string say(std::string_view en, std::string_view de) const;
+    // The lines above the list: the numbers, what happens to the others, an empty one.
+    int header() const { return choice_.ships.empty() ? 3 : 4; }
     int left() const;
     int top() const;
-    render::Rect button(int i) const;
+    // "Back", Start and "Next" in the last line; none for a page that is not there.
+    std::optional<render::Rect> button(int i) const;
+    std::optional<render::Rect> close_field() const;
+    // The lines of a leader or ship on the page that is shown.
+    std::optional<render::Rect> row_field(std::size_t row) const;
+    ui::Transition click(render::Point at);
     // A famous leader can lower everyone's upkeep.
     void refresh();
     void reveal();
@@ -67,10 +78,13 @@ private:
     std::function<ui::Transition(std::vector<int>)> accept_;
     std::function<ui::Transition()> leave_;
     int pitch_ = 0;
+    ui::BoxPlace place_ = ui::BoxPlace::screen;
+    int lines_ = 0;  // of the box: as many as its longest page has needed so far
     ui::NoticeLayout box_{};
     std::vector<Card> cards_;
     std::vector<ui::ChoicePage> pages_;
     std::size_t page_ = 0, focus_ = 0;
+    std::optional<render::Point> pointer_{};
     bool blocked_ = false;
 };
 
@@ -78,7 +92,6 @@ private:
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> choose_leaders(
     const Session& session, const save::SaveFile& game, const sim::Mission& mission, const campaign::Bag& bag,
     const campaign::Map& map, campaign::Level level, const campaign::ResearchLimits& limits, ui::BoxPlace place,
-    std::function<ui::Transition(std::vector<int>)> accept,
-    std::function<ui::Transition()> leave);
+    std::function<ui::Transition(std::vector<int>)> accept, std::function<ui::Transition()> leave);
 
 }  // namespace openmoo2::app

@@ -850,8 +850,7 @@ TEST_CASE("editor, chart: reserve two leaders and release each separately (#2543
     }
 }
 
-TEST_CASE("editor, chart: the help for bringing leaders explains the player's limit (#2524)",
-          "[ui][editor][chart]") {
+TEST_CASE("editor, chart: the help for bringing leaders explains the player's limit (#2524)", "[ui][editor][chart]") {
     for (const Language language : {Language::english, Language::german}) {
         Table t({640, 480}, language);
         const auto help = t.chart().help_of(kMapBring);

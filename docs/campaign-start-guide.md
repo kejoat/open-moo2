@@ -401,14 +401,14 @@ Nothing, as long as you say nothing: every map begins like a new game. `bring` i
 |---|---|---|
 | `money` | `percent` (0 to 100, else 100), `max`, `at_least` | so much of the money, but not more than `max` and not less than `at_least`, even when nothing is left. It comes on top of what every new game gives |
 | `technologies` | `max_cost`, `progress` | those whose research costs at most so many points; without `max_cost` all. With them the progress of the research, unless you write `"progress": "reset"` |
-| `leaders` | `choose` (0 to 67) | the player may choose up to this many, with their experience and level. Omit `choose` to take everyone who fits automatically |
+| `leaders` | `choose` (0 to 67) | the player may choose up to this many, with their experience and level. Omit `choose` to take everyone who fits |
 
 An empty `{}` behind a name means: all of it. A name that is not there: nothing of it.
 
 - **The bag** holds money, known technologies and serving leaders when a map ends. What the next map leaves behind waits for a later one, including money above the treasury limit. In the Caravan on Hard, 200 of 500 BC cross the pass. The other 300 BC return at the coast.
 - **A second try** at a map begins with the same bag.
 - **Choosing leaders.** In the editor, turn on *He keeps what he has*. To set a limit, edit `bring` in the receiving map as above. You can also give `choose` a number for each difficulty, like `max`. Zero leaves everyone behind.
-  When the limit forces a choice, the page before the briefing lists kind, level, skills and upkeep. The most experienced start marked, up to four ship officers and four colony leaders. The player can unmark any of them, even all. The rest wait in the bag. A retry asks again with the same bag. A first-turn save keeps the choice.
+  When not everybody may come, because of your limit or because there are only four places of each kind, the page before the briefing lists kind, level, skills and upkeep. The most experienced start marked, up to four ship officers and four colony leaders. The player can unmark any of them, even all. The rest wait in the bag. A retry asks again with the same bag. A first-turn save keeps the choice.
 - **Leaders** keep their experience. Arrivals leave the offers and finds of the new map. If the Guardian's officer came along, the prize ship comes without him. A waiting leader you hire again keeps the higher experience. Death in your service or dismissal removes that leader. Refusing an offer or losing the leader in a rival's service leaves the waiting record intact.
 - **Technologies** that nobody can research, because they only come from finds or from others, have no cost and come only without `max_cost`. What the settings of the new map leave out of the game waits in the bag for a later one: the way to the invaders on a map without them, what only battles by hand need on a map without those.
 - **Research goes on where it stood:** a field that was finished on the map before is finished on this one, too, as far as `max_cost` allows, and so are the endless levels behind the last field of a branch, each with its own price. Points for a field that is not finished do not come along.
@@ -438,7 +438,7 @@ On the destination map, the **Ships** and **Designs** lamps in the chart work in
 - An unfinished refit brings the ship as it was before the order. Captured ships stay captured. If a branch has no more maps taking ships, officers can come on their own. The report counts each outcome. **D** or right-click shows individual ships. **Escape** continues to the briefing.
 - Plans wait on maps with tactical combat off. Automatic hull slots stay local. On tactical maps, `knows` and `lacks` apply before the plans are checked.
 - Allow leaders for ships with officers. One mark selects both and uses a place of each kind. If either cannot come, both wait, including when the story reserves the officer. Ship numbers distinguish identical ships. A retry starts with the same bag.
-- Unknown equipment on a ship gives no research. A locked or unsupported part keeps the ship behind. `"designs": true` brings buildable plans into the player's five design slots. BUILD uses the new empire's drive, armour and fuel. If plans compete for a slot, the oldest buildable one goes first. Other plans wait. Use a group to keep these ships when `remove_ships` clears the starting fleet. The report lists arrivals, reasons for waiting, missing reserves and the cost per turn of exceeding command points.
+- Unknown equipment on a ship gives no research. A locked or unsupported part keeps the ship behind. `"designs": true` brings buildable plans into the player's five design slots. BUILD uses the new empire's drive, armour and fuel. If plans compete for a slot, the oldest buildable one goes first. Other plans wait. `remove_ships` in `at_start` clears only the fleet every new game gives, never the ships that came along. In a later event it takes every ship without a group. The report lists arrivals, reasons for waiting, missing reserves and the cost per turn of exceeding command points.
 
 ### Save a leader for the story
 

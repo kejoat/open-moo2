@@ -5,6 +5,7 @@
 // to six options to take. One that is closed is dim, has no number and says why. What does not fit into one box goes on
 // a further page of it. Mouse alone: click an option, "Next" and "Back", CLOSE to leave; keyboard alone:
 // arrows and Enter, or the number, Escape to leave.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -43,6 +44,12 @@ using ChoicePage = std::vector<ChoiceLine>;
 [[nodiscard]] std::vector<ChoicePage> choice_pages(const render::FontSet& fonts, std::string_view text,
                                                    const std::vector<ChoiceOption>& options,
                                                    std::size_t lines = kTitledBoxLines);
+
+// The colours of the box's letters, brighter or darker (percent), as near as the screen has them: bright is the line
+// under the pointer, dim what cannot be taken.
+using LetterRamp = std::array<std::uint8_t, formats::kFontColourSlots>;
+inline constexpr int kBrightLetters = 150, kDimLetters = 68;
+[[nodiscard]] LetterRamp shaded(const Surface& surface, const LetterRamp& ramp, int percent);
 
 class ChoiceBoxScreen final : public Screen {
 public:

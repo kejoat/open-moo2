@@ -23,8 +23,8 @@ constexpr Tag kMeta{'M', 'E', 'T', 'A'}, kCamp{'C', 'A', 'M', 'P'}, kFiles{'C', 
 constexpr std::size_t kHead = kRunMagic.size() + 4, kSectionHead = 8;
 constexpr std::size_t kMostEntrances = 1000;  // a campaign has 200 stations at most; the rest is for other ways
 // Bound the extra memory a short file can request. Further ships are written in full.
-constexpr std::size_t kMostCopied = 4'000'000;
-constexpr std::size_t kMostName = 100;        // characters of one name
+constexpr std::size_t kMostCopied = 1'000'000;
+constexpr std::size_t kMostName = 100;  // characters of one name
 constexpr int kHighestBanner = 255;
 
 void append(Bytes& out, std::uint32_t value, int bytes) {
@@ -308,7 +308,9 @@ std::vector<std::uint8_t> write_run_file(const RunFile& file) {
     append(out, kRunFormatMajor, 2);
     const bool later = std::ranges::any_of(
         file.entrances, [](const Entrance& e) { return !e.run.bag.empty() || !e.run.file_sha256.empty(); });
-    append(out, later ? kRunFormatMinor : 0U, 2);
+    const bool fleet = std::ranges::any_of(
+        file.entrances, [](const Entrance& e) { return !e.run.bag.ships.empty() || !e.run.bag.designs.empty(); });
+    append(out, fleet ? kRunFormatMinor : later ? 1U : 0U, 2);
     append_section(
         out, kMeta,
         text_bytes(std::format("ruler {}\nbanner {}\nrace {}\nfinished {}\nunread {}\nplayed {}\ncurrent {}\n",

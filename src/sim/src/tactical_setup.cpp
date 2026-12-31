@@ -768,8 +768,8 @@ void Setup::load_home_ship(int row) {
     S.w8(i, sf::computer, 5);
     S.w8(i, sf::armour_type, 6);
     S.w8(i, sf::crew_level, 3);
-    const bool held = leader_reserved(t_.players, kHomeLeader) ||
-                      (c_.story_map && leader_serves(t_.leaders, kHomeLeader));
+    const bool held =
+        leader_reserved(t_.players, kHomeLeader) || (c_.story_map && leader_serves(t_.leaders, kHomeLeader));
     S.w16(i, sf::leader, fortress && !held ? kHomeLeader : -1);
     S.w8(i, sf::marines, values[0]);
     S.w16(i, sf::armour, values[1]);

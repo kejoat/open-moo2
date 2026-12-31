@@ -19,7 +19,7 @@ struct FleetShip {
     int level = 0, experience = 0, officer = -1;
     bool captured = false, refitting = false;
     std::uint64_t extra = 0;  // AI ships can have more devices than the eight BUILD slots
-    int source = -1;  // position in the bag for an arrival, design slot for a blueprint
+    int source = -1;          // position in the bag for an arrival, design slot for a blueprint
     friend bool operator==(const FleetShip&, const FleetShip&) = default;
 };
 

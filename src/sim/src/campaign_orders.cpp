@@ -117,6 +117,7 @@ public:
     Orders(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state)
         : g_(game), r_(rules), m_(mission), s_(state) {}
 
+    // One ship out of the bag, or one of the reserve design, at the home star of the human. The slot, -1 = it stays.
     int land(const FleetShip* ship) {
         const int who = m_.human;
         if (!plays(g_, who)) {
@@ -144,7 +145,12 @@ public:
                 return -1;
             }
         }
-        return create_ships(o, ship, &slot).empty() ? slot : -1;
+        if (const std::string why = create_ships(o, ship, &slot); !why.empty()) {
+            OPENMOO2_LOG_WARN("campaign", "a ship does not come along: {}", why);
+            return -1;
+        }
+        s_.arrivals.push_back(slot);
+        return slot;
     }
 
     std::string apply(const CampaignOrder& o) {
@@ -296,9 +302,16 @@ private:
         CampaignDesign carried;
         if (ship) {
             const auto& d = ship->design;
-            carried = {.kind = static_cast<CampaignDesign::Kind>(ship->kind), .name = d.name, .hull = d.hull,
-                       .picture = d.picture % 8, .drive = ship->drive, .armour = ship->armour, .shield = d.shield,
-                       .computer = d.computer, .weapons = d.weapons, .specials = d.specials};
+            carried = {.kind = static_cast<CampaignDesign::Kind>(ship->kind),
+                       .name = d.name,
+                       .hull = d.hull,
+                       .picture = d.picture % 8,
+                       .drive = ship->drive,
+                       .armour = ship->armour,
+                       .shield = d.shield,
+                       .computer = d.computer,
+                       .weapons = d.weapons,
+                       .specials = d.specials};
         }
         const auto& parts = ship ? carried : m_.designs[static_cast<std::size_t>(o.number)];
         const auto fixed = ship ? fixed_design(*ship, &r_.design) : std::nullopt;
@@ -399,7 +412,7 @@ private:
         std::vector<int> ships;
         for (int s = g_.num_ships - 1; s >= 0; --s) {
             if (g_.ships.i8(s, kShipOwner) == o.who && g_.ships.u8(s, kShipMode) < kModeFree &&
-                ship_group(g_.ships, s) < 0) {
+                ship_group(g_.ships, s) < 0 && std::ranges::find(s_.arrivals, s) == s_.arrivals.end()) {
                 ships.push_back(s);
             }
         }

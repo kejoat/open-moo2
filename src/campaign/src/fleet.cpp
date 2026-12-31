@@ -19,8 +19,7 @@ constexpr int kOwner = 0x63, kMode = 0x64, kOfficer = 0x74;
 constexpr int kDesigns = 0x326, kCommandCost = 0xBC;
 
 bool serves(const sim::TurnState& game, int who, int id) {
-    return id >= 0 && id < game.leaders.count() && game.leaders.i8(id, 0x3A) == who &&
-           game.leaders.u8(id, 0x39) <= 3;
+    return id >= 0 && id < game.leaders.count() && game.leaders.i8(id, 0x3A) == who && game.leaders.u8(id, 0x39) <= 3;
 }
 }  // namespace
 
@@ -37,8 +36,9 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
         for (std::size_t i = 0; i < came.size(); ++i) {
             if (!came[i]) {
                 auto& s = out.ships[i];
-                if (s.officer >= 0 && (serves(game, who, s.officer) ||
-                    std::ranges::find(out.leaders, s.officer, &BagLeader::number) == out.leaders.end())) {
+                if (s.officer >= 0 &&
+                    (serves(game, who, s.officer) ||
+                     std::ranges::find(out.leaders, s.officer, &BagLeader::number) == out.leaders.end())) {
                     s.officer = -1;
                 }
                 next.push_back(std::move(s));
@@ -88,7 +88,8 @@ void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who,
 }
 
 void land_fleet(Bag& along, const Bag& bag, const Bring& bring, Level level, const LeaderChoice& choice,
-                sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission, sim::MissionState& state) {
+                sim::TurnState& game, const sim::TurnRules& rules, const sim::Mission& mission,
+                sim::MissionState& state) {
     const int who = mission.human;
     const int room = sim::fleet_room(game);
     const bool full = bring.ships && room < bring.ships->choose.at(level) && choice.ship_count() == room;
@@ -130,14 +131,14 @@ void land_fleet(Bag& along, const Bag& bag, const Bring& bring, Level level, con
     }
 }
 
-void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game,
-                 const sim::TurnRules& rules, int who, sim::MissionStep& step) {
+void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game, const sim::TurnRules& rules,
+                 int who, sim::MissionStep& step) {
     if (bring.designs) {
         std::array<bool, sim::kDesignScratchSlot> taken{};
         for (const auto& d : bag.designs) {
             const auto slot = static_cast<std::size_t>(d.source);
-            const auto pass = slot >= taken.size() || taken[slot] ? ShipPass::space :
-                              sim::install_design(game, rules, who, d);
+            const auto pass =
+                slot >= taken.size() || taken[slot] ? ShipPass::space : sim::install_design(game, rules, who, d);
             along.design_results.push_back(pass);
             if (pass == ShipPass::ready) {
                 taken[slot] = true;

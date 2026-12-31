@@ -10,6 +10,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <system_error>
 #include <tuple>
@@ -264,8 +265,9 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
               const Bring& bring, Level level, const std::vector<int>* marked = nullptr) {
     Plan plan;
     auto& out = plan.choice;
-    const bool limited = bring.leaders && bring.leaders->choose.has_value();
-    out.limit = !bring.leaders ? 0 : limited ? static_cast<int>(bring.leaders->choose->at(level)) : sim::kLeaderSlotCount;
+    out.limit = !bring.leaders          ? 0
+                : bring.leaders->choose ? static_cast<int>(bring.leaders->choose->at(level))
+                                        : sim::kLeaderSlotCount;
     const int room = sim::fleet_room(game);
     out.ship_limit = bring.ships ? std::min(room, static_cast<int>(bring.ships->choose.at(level))) : 0;
     out.ships = bag.ships;
@@ -274,7 +276,8 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
     const auto kind = [&](int id) -> std::size_t { return game.leaders.u8(id, kKind) == 0 ? 0 : 1; };
     out.places.fill(rules.leaders.max_per_kind);
     for (int id = 0; id < game.leaders.count(); ++id) {
-        if (game.leaders.i8(id, kLeaderEmployer) == mission.human && game.leaders.u8(id, kLeaderStatus) <= kLastServing) {
+        if (game.leaders.i8(id, kLeaderEmployer) == mission.human &&
+            game.leaders.u8(id, kLeaderStatus) <= kLastServing) {
             int& left = out.places[kind(id)];
             left = std::max(0, left - 1);
         }
@@ -283,22 +286,35 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
         if (!bring.leaders || leader.number < 0 || leader.number >= game.leaders.count()) {
             continue;
         }
-        const CampaignOrder order{.kind = CampaignOrderKind::bring_leader, .who = mission.human,
-                                  .number = leader.number, .amount = leader.experience, .skills = leader.skills};
+        const CampaignOrder order{.kind = CampaignOrderKind::bring_leader,
+                                  .who = mission.human,
+                                  .number = leader.number,
+                                  .amount = leader.experience,
+                                  .skills = leader.skills};
         const bool free = sim::campaign_order_fault(game, mission, {}, order).empty();
         out.rows.push_back({leader, kind(leader.number), free});
     }
     std::ranges::stable_sort(out.rows, std::ranges::greater{}, [](const auto& row) { return row.leader.experience; });
-    for (std::size_t i = 0; i < bag.ships.size(); ++i) {
+    // The best ships first, as the most experienced leaders: warships, the larger hull, the better crew.
+    std::vector<std::size_t> order(bag.ships.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::size_t i) {
         const auto& ship = bag.ships[i];
-        auto why = !bring.ships ? ShipPass::absent : ship.design.hull > bring.ships->max_hull ? ShipPass::size
-                                                        : sim::ship_pass(game, rules, mission.human, ship);
+        return std::tuple{ship.kind == 0, ship.design.hull, ship.experience};
+    });
+    plan.reasons.resize(bag.ships.size());
+    for (const std::size_t i : order) {
+        const auto& ship = bag.ships[i];
+        auto why = !bring.ships || bring.ships->choose.at(level) == 0 ? ShipPass::absent
+                   : ship.design.hull > bring.ships->max_hull         ? ShipPass::size
+                                                              : sim::ship_pass(game, rules, mission.human, ship);
         if (why == ShipPass::ready && room == 0) {
             why = ShipPass::space;
         }
-        auto row = ship.officer < 0 ? out.rows.end() : std::ranges::find_if(out.rows, [&](const auto& r) {
-            return r.leader.number == ship.officer && r.ship < 0;
-        });
+        auto row = ship.officer < 0
+                       ? out.rows.end()
+                       : std::ranges::find_if(
+                             out.rows, [&](const auto& r) { return r.leader.number == ship.officer && r.ship < 0; });
         if (row == out.rows.end()) {
             out.rows.push_back({.leader = {.number = -1}, .available = true});
             row = out.rows.end() - 1;
@@ -309,7 +325,7 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
         }
         row->ship = static_cast<int>(i);
         row->available = why == ShipPass::ready && out.ship_limit > 0;
-        plan.reasons.push_back(why);
+        plan.reasons[i] = why;
     }
     std::set<int> selected;
     if (marked) {
@@ -327,7 +343,7 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
         }
         if ((row.ship >= 0 && ships >= out.ship_limit) ||
             (row.leader.number >= 0 && (used[0] + used[1] >= out.limit || used[row.kind] >= out.places[row.kind]))) {
-            waiting |= row.ship >= 0 || limited || (ships > 0 && row.kind == 0);
+            waiting = true;
             continue;
         }
         row.marked = true;
@@ -341,7 +357,8 @@ Plan plan_for(const sim::TurnState& game, const sim::TurnRules& rules, const sim
 }  // namespace
 
 std::optional<LeaderChoice> leader_choice(const sim::TurnState& game, const sim::TurnRules& rules,
-                                          const sim::Mission& mission, const Bag& bag, const Bring& bring, Level level) {
+                                          const sim::Mission& mission, const Bag& bag, const Bring& bring,
+                                          Level level) {
     auto plan = plan_for(game, rules, mission, bag, bring, level);
     if (plan.ask) {
         return std::move(plan.choice);
@@ -547,8 +564,8 @@ bool read_ship_line(std::string_view line, Bag& bag, bool blueprint, bool arriva
         return false;
     }
     sim::FleetShip ship;
-    for (int* field : {&ship.source, &ship.kind, &ship.drive, &ship.armour, &ship.level, &ship.experience,
-                       &ship.officer}) {
+    for (int* field :
+         {&ship.source, &ship.kind, &ship.drive, &ship.armour, &ship.level, &ship.experience, &ship.officer}) {
         std::int64_t n = 0;
         if (!read_number(cut(line, ' '), -1, static_cast<std::int64_t>(kMaxFleet), n)) {
             return false;
@@ -587,7 +604,8 @@ bool read_ship_line(std::string_view line, Bag& bag, bool blueprint, bool arriva
             return false;
         }
     } else if ((!arrival && ship.source != -1) ||
-               (ship.officer >= 0 && (std::ranges::find(list, ship.officer, &sim::FleetShip::officer) != list.end() ||
+               (ship.officer >= 0 &&
+                (std::ranges::find(list, ship.officer, &sim::FleetShip::officer) != list.end() ||
                  std::ranges::find(bag.leaders, ship.officer, &BagLeader::number) == bag.leaders.end()))) {
         return false;
     }
@@ -627,8 +645,8 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
             const auto& s = records[i];
             const auto text = (s.extra ? std::format("extra {} ", s.extra) : "") + sim::design_to_text(s.design);
             if (word == kBagWord && key == "ship" && s.officer == -1 && s.source == -1) {
-                const auto type = std::format("{} {} {} {} {} {}", s.kind, s.drive, s.armour, s.captured,
-                                              s.refitting, text.substr(0, text.rfind('/')));
+                const auto type = std::format("{} {} {} {} {} {}", s.kind, s.drive, s.armour, s.captured, s.refitting,
+                                              text.substr(0, text.rfind('/')));
                 const auto [it, fresh] = first.emplace(type, i);
                 if (!fresh) {
                     const auto& name = s.design.name;
@@ -637,9 +655,9 @@ std::vector<std::string> bag_lines(std::string_view word, const Bag& bag) {
                     continue;
                 }
             }
-            out.push_back(std::format("{} {} {} {} {} {} {} {} {} {}", word, key, s.source, s.kind, s.drive,
-                                      s.armour, s.level, s.experience, s.officer,
-                                      std::string{s.captured ? "captured " : ""} + (s.refitting ? "refit " : "") + text));
+            out.push_back(std::format(
+                "{} {} {} {} {} {} {} {} {} {}", word, key, s.source, s.kind, s.drive, s.armour, s.level, s.experience,
+                s.officer, std::string{s.captured ? "captured " : ""} + (s.refitting ? "refit " : "") + text));
         }
     };
     fleet("ship", bag.ships);

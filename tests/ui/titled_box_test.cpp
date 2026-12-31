@@ -82,9 +82,18 @@ TEST_CASE("titled box: what follows it may be another box or a new start", "[ui]
 TEST_CASE("titled box: optional details by key or mouse, Escape skips the remaining pages", "[ui][box]") {
     ui::TitledBoxScreen box(nullptr, nullptr, "T", "X");
     int details = 0, left = 0, next = 0;
-    box.set_details([&] { ++details; return ui::Transition::stay(); });
-    box.set_leave([&] { ++left; return ui::Transition::stay(); });
-    box.set_follow_up([&] { ++next; return ui::Transition::stay(); });
+    box.set_details([&] {
+        ++details;
+        return ui::Transition::stay();
+    });
+    box.set_leave([&] {
+        ++left;
+        return ui::Transition::stay();
+    });
+    box.set_follow_up([&] {
+        ++next;
+        return ui::Transition::stay();
+    });
     auto event = enter();
     event.key = ui::Key::character;
     event.character = 'd';

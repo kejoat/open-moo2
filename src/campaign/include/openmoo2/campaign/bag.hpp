@@ -59,7 +59,9 @@ struct LeaderChoice {
         bool available = false, marked = false;
         int ship = -1;  // a ship and its officer share one mark
     };
-    std::vector<Row> rows{};  // most experience first, then record number
+    // The leaders, those with the most experience first, then the ships without an officer: warships, larger ones and
+    // better crews first.
+    std::vector<Row> rows{};
     int limit = 0;
     std::array<int, 2> places{};
     std::vector<sim::FleetShip> ships{};
@@ -85,8 +87,8 @@ struct LeaderChoice {
                               sim::MissionStep& step, const std::vector<int>* marked = nullptr);
 
 // Install plans after the starting technologies have settled.
-void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game,
-                 const sim::TurnRules& rules, int who, sim::MissionStep& step);
+void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game, const sim::TurnRules& rules,
+                 int who, sim::MissionStep& step);
 [[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, bool designs = false);
 
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
@@ -98,8 +100,8 @@ void watch_leaders(sim::TurnState& game, int empire, const Bag& bag, const Bag& 
 
 // The end of a map: what stayed in the bag when it began, and what the empire has now. A leader who was hired anew
 // keeps the higher experience of the two. One who died in our service or was let go is gone.
-[[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire,
-                            bool ships = true, bool designs = true);
+[[nodiscard]] Bag bag_after(const Bag& bag, const Bag& along, const sim::TurnState& game, int empire, bool ships = true,
+                            bool designs = true);
 
 // ---- lines of the save ----
 

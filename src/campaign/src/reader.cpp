@@ -192,11 +192,10 @@ constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "ch
 constexpr std::array<std::string_view, 3> kLaterEffects{"hand_over_star", "spawn_monster", "game_event"};
 // The names of the effects, for the one that is misspelt.
 constexpr std::array<std::string_view, 24> kEffects{
-    "message",     "scene",           "show_goal",     "end_goal",      "set_flag",     "add",
-    "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group", "remove_ships",
-    "order",       "give_technology", "give_building", "create_colony", "set_treaty",   "declare_war",
-    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet",
-    "give_leader"};
+    "message",     "scene",           "show_goal",     "end_goal",      "set_flag",      "add",
+    "end_map",     "give_money",      "reveal_star",   "create_ships",  "remove_group",  "remove_ships",
+    "order",       "give_technology", "give_building", "create_colony", "set_treaty",    "declare_war",
+    "lock_treaty", "change_relation", "allow",         "forbid",        "change_planet", "give_leader"};
 // What the sentences are about, in both languages.
 constexpr What kCondition{"a condition", "eine Bedingung"};
 constexpr What kFile{"the file", "die Datei"};
@@ -1967,7 +1966,8 @@ private:
                     break;
                 }
                 if (ships.at_least.values[i] > 0 && ships.reserve.empty()) {
-                    both(m->line, "ships: at_least needs a reserve design", "Schiffe: at_least braucht einen Entwurf unter reserve");
+                    both(m->line, "ships: at_least needs a reserve design",
+                         "Schiffe: at_least braucht einen Entwurf unter reserve");
                     break;
                 }
             }
@@ -1986,10 +1986,10 @@ private:
         if (const JsonValue* m = v.find("map_of")) {
             later(m->line, {"\"map_of\" of a map", "\"map_of\" einer Karte"});
         }
-        only(v, kMap, {"date",    "id",       "kind",     "map_of",  "title",         "at",      "galaxy",   "game",
-                       "empires", "others",   "places",   "designs", "research",      "bring",   "at_start", "briefing",
-                       "goals",   "failures", "triggers", "guide",   "usual_victory", "play_on", "medals",   "links",
-                       "reserved_leaders"});
+        only(v, kMap, {"date",     "id",       "kind",   "map_of",          "title",    "at",       "galaxy",
+                       "game",     "empires",  "others", "places",          "designs",  "research", "bring",
+                       "at_start", "briefing", "goals",  "failures",        "triggers", "guide",    "usual_victory",
+                       "play_on",  "medals",   "links",  "reserved_leaders"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             others(v, map);

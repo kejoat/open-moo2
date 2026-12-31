@@ -300,7 +300,7 @@ struct TurnState {
     // ships and lost colonies in effects of the source kMapCountEffect, too. Not in a save, no effect on the game.
     bool counts_for_campaign = false;
     bool story_map = false;  // A campaign can use the fortress officer elsewhere.
-    int step = 0;  // the step that runs (set by run_turn; hooks may read it)
+    int step = 0;            // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
     PerEmpire<std::uint8_t> interesting{};
