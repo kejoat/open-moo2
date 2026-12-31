@@ -205,7 +205,7 @@ void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences) {
         for (const std::size_t p : pages) {
             all = name(page, p) && all;
         }
-        if (all) {
+        if (all || s.before.empty()) {
             continue;
         }
         more += (more.empty() ? "" : " ") + s.before;

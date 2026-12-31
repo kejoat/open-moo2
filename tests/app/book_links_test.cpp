@@ -113,6 +113,11 @@ TEST_CASE("encyclopedia links: what a text does not name stands in a sentence be
     linker.page(4, Sentences{{"It gives a ship part: ", ".", {5}}});
     CHECK(book.pages[4].text == "It shoots.\n\nIt gives a ship part: Beam.");
     CHECK(links_of(book.pages[4]) == Links{"Beam>5"});
+    // Without words of its own nothing is said: only what the text names is linked.
+    book.pages[5].text = "Goes with a clever one.";
+    linker.page(5, Sentences{{"", ".", {1, 2}}});
+    CHECK(book.pages[5].text == "Goes with a clever one.");
+    CHECK(links_of(book.pages[5]) == Links{"clever>1"});
     // Without a text the sentence is the text.
     linker.page(6, Sentences{{"Traits: ", ".", {2}}});
     CHECK(book.pages[6].text == "Traits: Rich.");

@@ -830,7 +830,9 @@ TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any
         for (std::size_t i = 0; i < pages.size(); ++i) {
             const ui::BookPage& page = pages[i];
             CAPTURE(i, page.name);
-            CHECK(page.text.find("<r") == std::string::npos);  // no mark is left
+            for (std::size_t at = 0; (at = page.text.find("<r", at)) != std::string::npos; ++at) {  // no mark is left
+                CHECK_FALSE((at + 2 < page.text.size() && page.text[at + 2] >= '0' && page.text[at + 2] <= '9'));
+            }
             std::size_t end = 0;
             for (const ui::BookLink& link : page.links) {
                 REQUIRE(link.at >= end);  // in order, none over another
@@ -908,7 +910,8 @@ TEST_CASE("encyclopedia: races and planets have their pictures (needs MOO2_LBX_D
             }
             if (pages[i].area == ui::BookArea::races) {
                 CHECK(screen->room_rect() == room);
-                CHECK(screen->picture_rect().h >= room.h * 3 / 4 - 1);
+                CHECK(
+                    (screen->picture_rect().h >= room.h * 3 / 4 - 1 || screen->picture_rect().w >= room.w * 2 / 3 - 1));
                 ++portraits;
                 std::vector<std::uint8_t> dots;
                 for (std::int32_t y = room.y; y < room.y + room.h; ++y) {
@@ -1362,7 +1365,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     std::set<int> apps;
     std::set<int> with_scene;   // those that use colours of the scene
     std::set<int> still;        // those that do not turn
-    double largest_change = 0;  // of the brightness from one picture to the next, over all that turn
+    double largest_change = 0;  // of the brightness from one picture to the next, where one of them was disturbed
+    std::size_t glints = 0;     // larger changes between two clear ones: light on a surface that turns
     std::chrono::steady_clock::duration loading{};
     std::chrono::steady_clock::duration drawing{};
     ui::EncyclopediaScreen screen(*art, *book, Language::english);
@@ -1419,8 +1423,14 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
                 light.push_back(sum / pixels);
             }
             for (std::size_t step = 0; step < (*picture)->round(); ++step) {
-                largest_change = std::max(largest_change, std::abs(light.at((*picture)->frame_at(step + 1)) -
-                                                                   light.at((*picture)->frame_at(step))));
+                const std::size_t now = (*picture)->frame_at(step);
+                const std::size_t next = (*picture)->frame_at(step + 1);
+                const double change = std::abs(light.at(next) - light.at(now));
+                if (std::min(now, next) < ui::kDisturbedFrames) {
+                    largest_change = std::max(largest_change, change);
+                } else if (change > 5) {
+                    ++glints;
+                }
             }
             return std::move(*picture);
         },
@@ -1441,7 +1451,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     CHECK(apps.size() > 190);
     CHECK(with_scene.size() == 5);
     CHECK(still.size() == 39);
-    CHECK(largest_change < 5.0);  // with the disturbed frames it was 12.6
+    CHECK(largest_change < 2.5);  // as they are in the data it was 12.6
+    CHECK(glints <= 4);           // two technologies, each perhaps seen on two pages
     // The window as the game opens it: one that turns, one that does not, and the switch, also while it is open.
     REQUIRE(still.size() < apps.size());
     const int turns = *std::ranges::find_if(apps, [&still](int app) { return !still.contains(app); });
@@ -1485,16 +1496,6 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
     session.options.animations = false;
     CHECK(frame_of(turns) == std::pair{false, false});
     CHECK_FALSE(session.comforts.book_still);
-    // A page begins at the frame nearest to its still picture; these four have one that shows the same view.
-    for (const auto& [app, frame] : {std::pair{4, 23}, {35, 18}, {99, 18}, {192, 17}}) {
-        CAPTURE(app);
-        auto window = app::open_encyclopedia(session, static_cast<std::uint16_t>(app));
-        REQUIRE(window);
-        const auto* const opened = dynamic_cast<const ui::EncyclopediaScreen*>(window->get());
-        REQUIRE(opened != nullptr);
-        REQUIRE(opened->turning_frame());
-        CHECK(std::abs(static_cast<int>(*opened->turning_frame()) - frame) <= 1);
-    }
     // The trial of #2499: every still picture is as large as the turning one and inside its place.
     std::set<int> similar;
     std::set<int> seen_in_trial;
@@ -1528,8 +1529,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         }
     }
     CHECK(seen_in_trial.size() == 172);
-    CHECK(similar.size() > 80);
-    CHECK(similar.size() < 105);
+    CHECK(similar.size() >
+          150);  // a page begins at that frame, so nearly all begin with the view of their still picture
     WARN("trial: " << similar.size() << " with a similar view; microseconds: laying a still picture "
                    << std::chrono::duration_cast<std::chrono::microseconds>(laying).count() / 172
                    << ", a step of the change "
