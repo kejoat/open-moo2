@@ -82,7 +82,7 @@ Points 1 to 3 are solved (#936, #158); 4 in part (step 3); 5 to 8 still hold.
 | **Sounds and music** | WAV, FLAC or OGG in place of a sound or a track of the game | at once | 5 |
 | **Pictures** | own PNG in the size and colours of the picture it replaces | at once | 6 |
 | **Values of races and leaders** | traits of a premade race, skills and price of a leader | next new game | 8 |
-| **Scripts** | a small event, a present, a message; perhaps a report page | next new game; fixed for that game | 12 |
+| **Scripts** | a small event, a present, a message; windows are planned | next new game; fixed for that game | 12 |
 
 A campaign is no part of a mod; it is a file of its own that may **name** the mods it needs (section 9).
 
@@ -296,7 +296,7 @@ objects of `campaign-next.md` 3.5; a missing one is named with id, version and n
 - **things as numbers, not words**, in everything that is sent: names differ by language and by mod;
 - a folder cannot be used in a network game, only a file.
 
-**Scripts** (step 12, #2801 to #2806; what they may do, when they are called and their limits: [`scripting.md`](scripting.md) section 12). What concerns the file, the window and the save:
+**Scripts** (step 12, #2801 to #2806 and #2845 to #2847; what they may do, when they are called and their limits: [`scripting.md`](scripting.md) section 12). What concerns the file, the window and the save:
 
 - **The file:** one text, `script/main.lua`, and in `mod.json` the flags and counters it remembers something in, written as in `campaign.json`: `"variables": [{ "id": "debt", "type": "counter", "min": 0, "max": 1000 }]`.
   With `"each_empire": true` there is one for every empire, `debt_1`, `debt_2` and so on. Texts it shows are keys of `text/<language>.json`. A script without `variables` is allowed, `variables` without a script are a mistake.
@@ -369,7 +369,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 9 | Campaigns that need mods | a story with its own rules | S | 2, 4 |
 | 10 | From a link | one click less | S | step 14 of `campaign-next.md` |
 | 11 | Network: compare, `RULE` at the start | S51 is kept | S | #23 |
-| 12 **begun** (#2801 to #2806) | **Scripts in mods**, second sample mod, list of functions as a page | small events, perhaps a report page | six pieces, S to M each | [`scripting.md`](scripting.md) section 12 |
+| 12 **begun** (#2801) | **Scripts in mods**, second sample mod, list of functions as a page | small events, windows (S208) | nine pieces, S to M each | [`scripting.md`](scripting.md) sections 12 and 13 |
 | 13 | Vortex extension, page on the mod site | S18 is complete | S | 5, and the first good mods |
 
 There is no step 7: it was the recipes, which are dropped (Q66). The other numbers stay as they are.
