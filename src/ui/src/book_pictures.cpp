@@ -22,7 +22,8 @@ struct Shade {
     formats::Vga6 colour{};
     std::size_t dots = 0;
 };
-constexpr std::array<std::uint8_t formats::Vga6::*, 3> kParts{&formats::Vga6::r, &formats::Vga6::g, &formats::Vga6::b};
+using ColourPart = std::uint8_t formats::Vga6::*;  // MSVC does not read it inside the angle brackets
+constexpr std::array<ColourPart, 3> kParts{&formats::Vga6::r, &formats::Vga6::g, &formats::Vga6::b};
 
 // How far a group of shades reaches in its widest part, and which that is.
 std::pair<int, std::size_t> widest(std::span<const Shade> group) {
