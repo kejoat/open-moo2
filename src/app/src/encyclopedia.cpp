@@ -59,7 +59,8 @@ constexpr std::size_t kCategoryNames = 660;  // E string of the first category
 constexpr std::size_t kHelpCategories = 14;  // the category lists of the help archive that hold technologies
 constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
-constexpr std::size_t kBranchNameMessage = 64;  // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
+constexpr std::size_t kModificationNameBase = 466;  // + weapon modification 1..14, the long names
+constexpr std::size_t kBranchNameMessage = 64;      // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
 constexpr int kKnownFromStart = 0;
 // Buildings that cost less in place of a smaller one, and the one that costs more each time it is built on a planet
 // (Economy::product_cost).
@@ -185,19 +186,35 @@ private:
     // Below the text of the data: what the rules of this game do and that text does not say (#2470). A sentence that
     // names a technology the player has hidden (#2418) stays out: so the book is made for one choice of what is hidden.
     void add_own_text(BookPage& page, int tech) {
-        const std::string more =
-            own_text(tech, session_.language,
-                     {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
-                      .changed_numbers = !active_rule_changes(session_).empty(),
-                      .name =
-                          [this](int app) {
-                              const auto state = state_of(session_, rules_.research, own_, app);
-                              return ui::book_hidden(state, session_.comforts.book_hide) ? std::string{}
-                                                                                         : trimmed(app_name(app));
-                          }});
+        const std::string more = own_text(
+            tech, session_.language,
+            {.option_on = [this](std::string_view id) { return rule_option_on(session_, id); },
+             .changed_numbers = !active_rule_changes(session_).empty(),
+             .name =
+                 [this](int app) {
+                     const auto state = state_of(session_, rules_.research, own_, app);
+                     return ui::book_hidden(state, session_.comforts.book_hide) ? std::string{} : title_of(app);
+                 },
+             .modification =
+                 [this](int number) {
+                     return trimmed(name_at(kModificationNameBase + static_cast<std::size_t>(number)));
+                 }});
         if (!more.empty()) {
             page.text += "\n\n" + more;
         }
+    }
+    // What the page of a technology is called: the title of its help record, which the list of names often writes
+    // otherwise (#2678).
+    [[nodiscard]] std::string title_of(int app) {
+        const auto [known, fresh] = titles_.try_emplace(app);
+        if (fresh) {
+            const auto record = assets_.help_record(static_cast<std::uint16_t>(app));
+            known->second = trimmed(record ? record->title : std::string{});
+            if (known->second.empty()) {
+                known->second = trimmed(app_name(app));
+            }
+        }
+        return known->second;
     }
     // Some names of the data begin or end with a blank (#1841).
     [[nodiscard]] static std::string trimmed(std::string name) {
@@ -819,7 +836,8 @@ private:
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::optional<sim::ResearchState> own_{};  // of whoever sits at the computer
     std::map<int, std::size_t> tech_page_{};
-    std::map<int, int> app_group_{};  // technology -> its category
+    std::map<int, std::string> titles_{};  // title_of()
+    std::map<int, int> app_group_{};       // technology -> its category
     int other_ = -1;
     std::set<int> branch_fields_{};  // fields a research branch leads to, filled at the first question
     ui::Book book_{};
