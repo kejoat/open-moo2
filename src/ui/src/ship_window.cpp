@@ -445,8 +445,9 @@ void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTa
     }
 }
 
-// Drive, hull, computer and shield of everything but the monsters.
-void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v) {
+// Drive, hull, computer and shield of everything but the monsters. `fit`: the shield's name is squeezed when it would
+// run into its points (Remake, #2680), as the original lets it with French data.
+void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, bool fit) {
     const TacticalTexts& t = art.texts;
     const sim::RecordTable& r = v.record;
     const render::TextStyle heading = c.heading();
@@ -475,10 +476,19 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     c.right(body, 160, 163, hits(r.i16(0, sf::computer_hp), r.i16(0, sf::computer_max)));
     const int shield = r.u8(0, sf::shield_type);
     constexpr int kLastShipShield = 6;
-    c.print(heading, 165, 160,
-            t.name((shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield)));
+    const std::string shield_name =
+        t.name((shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield));
+    std::int32_t room = 320 + 1 - 165;
     if (shield != 0 && shield <= kLastShipShield) {
-        c.right(body, 320, 163, hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max)));
+        const std::string points = hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max));
+        constexpr std::int32_t kGap = 4;
+        room -= render::text_width(c.fonts, body, points) + kGap;
+        c.right(body, 320, 163, points);
+    }
+    if (fit) {
+        c.fitted(heading, 165, 160, shield_name, room);
+    } else {
+        c.print(heading, 165, 160, shield_name);
     }
     c.window(5, 172, 160, 185);
     c.window(165, 172, 320, 185);
@@ -669,7 +679,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
         c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
     if (!view.layout.from_monsters(owner)) {
-        draw_systems(c, art, view);
+        draw_systems(c, art, view, centred_name);
         draw_weapons(c, art, view, 193, centred_name);
         draw_specials(c, art, r, 304);
     } else {
