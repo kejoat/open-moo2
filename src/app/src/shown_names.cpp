@@ -228,11 +228,11 @@ std::vector<std::string> ShownTexts::with(const std::vector<std::string>& typed)
 }
 
 std::string ShownTexts::text(std::string_view text, const std::vector<std::string>& typed) const {
-    const std::string own_names = own(text, typed);
-    if (!natural_names(*session_)) {
-        return own_names;
+    if (!session_->assets) {
+        return std::string{text};
     }
-    return typed.empty() ? natural_text(own_names, keep_) : natural_text(own_names, with(typed));
+    return typed.empty() ? session_->assets->shown_text(text, keep_, utf8_)
+                         : session_->assets->shown_text(text, with(typed), utf8_);
 }
 
 std::string ShownTexts::own(std::string_view text, const std::vector<std::string>& typed) const {

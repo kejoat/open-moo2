@@ -232,6 +232,59 @@ TEST_CASE("own names: a list of saves changes the race and never the ruler (#250
     CHECK(app::shown_owner(s, app::SaveSlot{}).empty());
 }
 
+TEST_CASE("own names: German grammar stops at a mod name in help, news and the saved log", "[app][mods][names]") {
+    Data d(true);
+    auto& s = d.session;
+    auto& a = *s.assets;
+    const auto original = std::string{*(*a.data_e_strings())->at(kRaceName + 9)};
+    const std::string technology = "Rad mit " + kNatural9;
+    const std::string story = "Folk7: Wheel, mit " + original + ".";
+    MessageLog log;
+    log.add({.kind = EventKind::fleet, .turn = 1, .text = story});
+    const auto lines = log.to_lines();
+    const auto saved = MessageLog::from_lines(lines, kLogLimitDefault);
+    REQUIRE(saved.events().size() == 1);
+    for (const bool natural : {true, false}) {
+        (void)a.set_natural_names(natural);
+        for (const bool mod : {true, false}) {
+            CAPTURE(natural, mod);
+            ui::Assets::OwnNames names;
+            if (mod) {
+                names.races = {{7, original}, {9, "Folk7"}};
+                names.things = {{kTechnology40, technology}};
+            }
+            a.set_own_names(std::move(names));
+            const std::string first = mod ? original : "Folk7";
+            const std::string last = mod ? "Folk7" : natural ? kNatural9 + "n" : original;
+            const std::string wheel = mod ? technology : "Wheel";
+            CHECK(app::shown_people(s, 7) == first);
+            CHECK(d.e(kRaceName + 7) == first);
+            CHECK(d.e(kRaceName + 9) == (mod ? "Folk7" : natural ? kNatural9 : original));
+            CHECK((**a.shown_tech_names())[kTechnology40] == wheel);
+            const auto page = a.help_record(40);
+            REQUIRE(page);
+            CHECK(page->title == (mod ? technology : "Whele"));
+            CHECK(page->text == "The " + wheel + " drives a Mill.");
+            const auto expected = first + ": " + wheel + ", mit " + last + ".";
+            CHECK(app::shown_text(s, story, false) == expected);  // news in the game's codes
+            const app::ShownTexts shown(s);
+            CHECK(shown.text(saved.events().front().text) == expected);
+            CHECK(shown.text(story, {"Folk7"}) == "Folk7: " + wheel + ", mit " + last + ".");
+            CHECK(saved.to_lines() == lines);
+        }
+    }
+    (void)a.set_natural_names(true);
+    a.set_own_names({.things = {{kTechnology40, technology}}, .races = {{7, kNatural9}}});
+    CHECK(app::data_names_of(s).race_dative(7) == kNatural9);
+    CHECK(app::shown_text(s, "Wheel, mit " + kNatural9) == technology + ", mit " + kNatural9 + "n");
+    a.set_own_names({.things = {}, .races = {{9, kNatural9}}});
+    CHECK(app::shown_text(s, "mit " + kNatural9) == "mit " + kNatural9);
+    CHECK(app::shown_text(s, "mit " + original) == "mit " + kNatural9);
+    ui::Assets classic(*s.files, true);
+    classic.set_own_names(a.own_names());
+    CHECK(classic.shown_text(story) == story);
+}
+
 TEST_CASE("own names: a campaign's box that waited names the people of the mod, also in the German dative (#2503)",
           "[app][mods][names][campaign]") {
     Data d(true);

@@ -20,6 +20,7 @@ choice beside its name, 16 dots high at most (the original's and the arrow half 
 
 `pointer_size` counts for every kind. `pointer_moves` (on at first) switches the movements of the races' sets off: every kind then shows the first picture of its rest.
 They stand still as well while "Calm pictures" or "Epilepsy friendly" is on ([`accessibility.md`](accessibility.md)), whatever `pointer_moves` says.
+All three settings stop a click in progress immediately, even when the waiting pointer takes over.
 
 ## The kinds
 
