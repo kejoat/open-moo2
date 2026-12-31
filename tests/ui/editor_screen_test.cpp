@@ -403,6 +403,22 @@ TEST_CASE("editor: another galaxy comes as fast as the keys, NEXT and PLAY IT wa
     CHECK(d.seed == before + 1);
 }
 
+TEST_CASE("editor: SHOW ME opens the page of the peoples at the one that is meant", "[ui][editor][review]") {
+    Desk d;
+    editor::Plan two = d.plan();
+    two.rivals.push_back({.id = "rival_2", .race = 3});
+    REQUIRE(d.desk->work->change("two", two).empty());
+    for (const std::size_t seat : {std::size_t{0}, std::size_t{1}, std::size_t{2}}) {
+        INFO("seat " << seat);
+        d.desk->place = {.page = EditorPage::who};
+        d.desk->place.aim =
+            editor::Target{.where = editor::Target::Where::who, .station = d.plan().map, .number = seat};
+        const EditorScreen page(nullptr, nullptr, d.desk, Language::english, {});
+        CHECK(page.focus() == kSeat + static_cast<int>(seat));
+        CHECK(d.desk->place.seat == seat);
+    }
+}
+
 TEST_CASE("editor: a button held when the window loses the focus is forgotten (#1507)", "[ui][editor][lost-press]") {
     Desk d;
     d.press(kNext);  // the page with buttons, lamps and lists

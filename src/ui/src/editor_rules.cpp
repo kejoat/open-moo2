@@ -1299,10 +1299,11 @@ Transition MapRulesScreen::press(int id) {
                 return Transition::stay();
             }
             return after_step(say({"Taken over:", "Übernommen:"}), work().plan().title);
+        case kKeepMine:
+            tell(said(desk.keep_mine()));
+            return Transition::stay();
         case kRepair:
-            if (desk.lamp() == Lamp::outside) {
-                tell(said(desk.keep_mine()));
-            } else if (const std::vector<Point> all = points(); !all.empty()) {
+            if (const std::vector<Point> all = points(); !all.empty()) {
                 const auto did =
                     desk.repair(say({"a repair", "eine Reparatur"}), all[std::min(point_, all.size() - 1)]);
                 tell(said(did.fault));
