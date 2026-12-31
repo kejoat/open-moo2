@@ -631,7 +631,7 @@ private:
     std::array<render::Sprite, kBarButtons.size()> bar_pressed_{};
     BarButtons bar_buttons_{};
     std::shared_ptr<const BarParts> bar_parts_{};
-    void mend_frame();  // a whole Z in ZOOM (#2421, Remake)
+    void mend_frame();  // art_ from given_, with our words in the bar (#2626, Remake)
     // The buttons of the bar as they are painted, for the light; worked out anew for another layout.
     mutable std::vector<MapLayout::BarShape> bar_shapes_{};
     mutable MapLayout shapes_of_{};
@@ -720,7 +720,9 @@ private:
     HeldCounters held_{};
     std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
-    render::SmoothPainter painter_{};  // for the pictures of art_
+    std::shared_ptr<const GalaxyMapArt> given_{};   // the art as loaded
+    std::shared_ptr<const GalaxyMapArt> plates_{};  // the same without the bar's words (mend_frame)
+    render::SmoothPainter painter_{};               // for the pictures of art_
     std::shared_ptr<AreaPainter> area_painter_{};
 };
 

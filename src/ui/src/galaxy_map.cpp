@@ -1288,6 +1288,7 @@ static bool on_icon(const render::Rect& icon, render::Point at) noexcept {
 // See the header.
 GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std::shared_ptr<const GalaxyMapArt> art)
     : view_(std::move(view)), viewport_(viewport), saved_scale_(viewport.whole_scale), art_(std::move(art)) {
+    given_ = art_;
     // The icon rectangles of the fleets (#108) stop a click from picking the star below (#117).
     icon_hit_ = [this](render::Point at) {
         return art_ && std::any_of(view_.fleets.begin(), view_.fleets.end(), [&](const sim::FleetSight& f) {
@@ -1304,19 +1305,42 @@ bool GalaxyMapScreen::lacks_icons(const sim::GalaxyView& view) const noexcept {
            });
 }
 
-// This map draws the frame with a whole Z in ZOOM (#2421); the art itself is shared and stays.
+// Where the pressed pictures of the six painted buttons are among those of kMapButtonFields.
+constexpr std::array<std::size_t, kPaintedBar> kBarPictures{2, 3, 4, 7, 8, 9};
+
+// This map writes the bar's words in our own letters (#2626, Remake at every size): the frame and the pictures of the
+// buttons held down get clean plates and our words. The art as loaded stays, and Classic draws it as it is.
 void GalaxyMapScreen::mend_frame() {
-    if (!art_ || !art_->frame || !bar_buttons_.shown) {
+    art_ = given_;
+    plates_.reset();
+    wide_frame_.reset();
+    if (!art_ || !art_->frame || !(art_->frame->size == kScreenSize) || !bar_buttons_.shown) {
         return;
     }
-    auto mended = std::make_shared<GalaxyMapArt>(*art_);
-    mended->frame = std::make_shared<const render::Sprite>(with_whole_z(*art_->frame));
-    art_ = std::move(mended);
-    wide_frame_.reset();
+    auto plates = std::make_shared<GalaxyMapArt>(*art_);
+    plates->frame = std::make_shared<const render::Sprite>(without_bar_words(*art_->frame, {0, 0}));
+    const auto written = [](const render::Sprite& clean, render::Point corner, std::optional<std::size_t> held) {
+        auto out = std::make_shared<render::Sprite>(clean);
+        write_bar_words(dots_of(*out, corner), held);
+        return out;
+    };
+    auto art = std::make_shared<GalaxyMapArt>(*plates);
+    art->frame = written(*plates->frame, {0, 0}, std::nullopt);
+    for (std::size_t k = 0; k < kPaintedBar; ++k) {
+        const std::size_t n = kBarPictures.at(k);
+        if (art_->pressed.at(n)) {
+            const render::Point at = kMapButtonPictureAt.at(n);
+            plates->pressed.at(n) =
+                std::make_shared<const render::Sprite>(without_bar_words(*art_->pressed.at(n), at, k));
+            art->pressed.at(n) = written(*plates->pressed.at(n), at, k);
+        }
+    }
+    art_ = std::move(art);
+    plates_ = std::move(plates);
 }
 
 void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
-    art_ = std::move(art);
+    given_ = std::move(art);
     mend_frame();
     painter_ = {};
     star_most_old_ = true;
@@ -1611,16 +1635,17 @@ bool GalaxyMapScreen::in_window(std::size_t star) const {
 void GalaxyMapScreen::set_bar_buttons(BarButtons buttons) {
     bar_buttons_ = std::move(buttons);
     bar_parts_.reset();
+    mend_frame();
     if (art_ && bar_buttons_.shown) {
-        mend_frame();
-        constexpr std::array<std::size_t, kPaintedBar> kPainted{2, 3, 4, 7, 8, 9};  // of kMapButtonFields
+        // The long bar is made of the clean plates: our wider words reach columns it lays its metal from.
+        const GalaxyMapArt& clean = plates_ ? *plates_ : *art_;
         std::array<std::shared_ptr<const render::Sprite>, kPaintedBar> pressed;
         std::array<render::Point, kPaintedBar> at;
         for (std::size_t k = 0; k < kPaintedBar; ++k) {
-            pressed.at(k) = art_->pressed.at(kPainted.at(k));
-            at.at(k) = kMapButtonPictureAt.at(kPainted.at(k));
+            pressed.at(k) = clean.pressed.at(kBarPictures.at(k));
+            at.at(k) = kMapButtonPictureAt.at(kBarPictures.at(k));
         }
-        bar_parts_ = BarParts::from(art_->frame.get(), pressed, at);
+        bar_parts_ = BarParts::from(clean.frame.get(), pressed, at);
     }
     look_at_bar();
 }
@@ -1647,11 +1672,40 @@ std::optional<BarButton> GalaxyMapScreen::bar_button_at(render::Point at) const 
     return std::nullopt;
 }
 
+// How many columns each word of the original's bar has moved right in a widened picture; `held`: the button that is
+// down in it, whose word stands lower.
+std::array<std::int32_t, kPaintedBar> bar_word_moves(const MapLayout& layout, std::optional<std::size_t> held) {
+    constexpr std::int32_t kWordMiddle = 446, kSunk = 7;
+    std::array<std::int32_t, kPaintedBar> out{};
+    for (std::size_t k = 0; k < kPaintedBar; ++k) {
+        const std::int32_t row = kWordMiddle + (held == k ? kSunk : 0);
+        const BarSpan plate = painted_span(k, kWordMiddle);
+        const std::int32_t middle = (plate.from + plate.to) / 2;
+        const std::vector<std::int32_t> columns = layout.columns(row, held);
+        const auto now = std::ranges::find(columns, middle);
+        out.at(k) = static_cast<std::int32_t>(now - columns.begin()) - middle;
+    }
+    return out;
+}
+
 // The frame picture and the pressed buttons at the size of the canvas.
 void GalaxyMapScreen::make_frame() {
     const bool long_one = map_layout_.long_bar && bar_parts_;
-    wide_frame_ = long_one ? make_wide_frame(*art_->frame, map_layout_, bar_parts_->bar(map_layout_.width))
-                           : make_wide_frame(*art_->frame, map_layout_);
+    // With the original's six buttons our words are written after widening: the columns that widen a plate lie beside
+    // the painted words, which are narrower than some of ours.
+    const bool words = !long_one && plates_ != nullptr;
+    const GalaxyMapArt& art = words ? *plates_ : *art_;
+    wide_frame_ = long_one ? make_wide_frame(*art.frame, map_layout_, bar_parts_->bar(map_layout_.width))
+                           : make_wide_frame(*art.frame, map_layout_);
+    if (words) {
+        render::Framebuffer8& pixels = wide_frame_->pixels;
+        const std::int32_t lower = map_layout_.extra_rows();
+        write_bar_words(
+            [&pixels, lower](std::int32_t x, std::int32_t y) -> std::uint8_t* {
+                return x >= 0 && x < pixels.size().w ? &pixels.row(y + lower)[static_cast<std::size_t>(x)] : nullptr;
+            },
+            std::nullopt, bar_word_moves(map_layout_, std::nullopt));
+    }
     const auto held = [this](std::size_t place) {
         return make_bar_part(bar_parts_->bar(map_layout_.width, place), map_layout_, place >= kBarSide);
     };
@@ -1660,9 +1714,13 @@ void GalaxyMapScreen::make_frame() {
     for (std::size_t k = 0; k < kMapButtons; ++k) {
         if (long_one && kInBar[k]) {
             wide_pressed_[k] = held(long_bar_place(*kInBar[k]));
-        } else if (art_->pressed[k]) {
+        } else if (art.pressed[k]) {
             wide_pressed_[k] =
-                make_wide_part(*art_->pressed[k], map_layout_, kMapButtonPictureAt[k], kMapButtonFields[k]);
+                make_wide_part(*art.pressed[k], map_layout_, kMapButtonPictureAt[k], kMapButtonFields[k]);
+            if (words && kInBar[k]) {
+                write_bar_words(dots_of(wide_pressed_[k], {0, -map_layout_.extra_rows()}), kInBar[k],
+                                bar_word_moves(map_layout_, kInBar[k]));
+            }
         }
     }
     for (std::size_t k = 0; long_one && k < kBarButtons.size(); ++k) {

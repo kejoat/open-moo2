@@ -4,10 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <string_view>
-#include <vector>
 
+#include "bar_words.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -27,7 +26,7 @@ constexpr std::array<PaintedButton, kPaintedBar> kPainted{{{4, 82, 17, 80},
                                                            {384, 460, 394, 449},
                                                            {460, 537, 478, 517}}};
 constexpr std::int32_t kWordRow = 441, kWordRows = 11;  // the rows of a plate that a word may touch
-constexpr std::int32_t kInkRow = 442, kInkRows = 9;     // the letters among them
+constexpr std::int32_t kInkRow = 442;                   // the first row of the letters among them
 constexpr std::int32_t kSunk = 7;                       // a button that is down has its word so much lower
 
 // The metal and the letters are the even greys at the beginning of the palette: their numbers are their brightness.
@@ -230,180 +229,28 @@ std::int32_t edge_at(const Edge& edge, std::int32_t row) noexcept {
 
 // ---- the letters ----
 
-// All eight words are written in one set of capitals, our own drawing after the painted ones: the painted words stand
-// so close that no cut leaves every letter whole, and each has a slant of its own (#2421). Measures are tenths of a
-// column and of a row; a letter is 90 high.
-struct Spot {
-    double x, y;
-};
-// A straight stroke between two rows, its ends level.
-struct Beam {
-    double top, foot;
-    double left_top, right_top, left_foot, right_foot;
-};
-// A bent stroke along its middle.
-struct Bend {
-    double thick;
-    std::vector<Spot> along;
-};
-struct Glyph {
-    char letter;
-    std::int32_t width;
-    std::vector<Beam> beams;
-    std::vector<Bend> bends;
-};
-constexpr double kHigh = 10.0 * kInkRows;
+// The words are our own letters, stored dot by dot (bar_words.hpp, #2626): the game draws what the owner chose by its
+// looks, on the long bar and on the original's six buttons of the Remake.
+constexpr std::int32_t kStrengths = 25;  // of the ink in the tables
+constexpr std::int32_t kRowZoom = 445;   // the first row of ZOOM
+constexpr std::int32_t kZoomLeft = 249;  // its columns on the original's screen
+constexpr std::int32_t kZoomColumns = 44;
+// The metal under ZOOM, row by row: its plate, and the first column of it, which lies in the shade.
+constexpr std::array<std::int32_t, 8> kZoomMetal{12, 12, 12, 13, 13, 13, 12, 11};
+constexpr std::array<std::int32_t, 8> kZoomShade{9, 10, 11, 11, 11, 11, 11, 9};
 
-// An oval of the full height, from one angle to another, clockwise from the right.
-Bend oval(double wide, double from, double to) {
-    constexpr double kThick = 20, kSquare = 0.85;
-    constexpr int kParts = 24;
-    const double rx = (wide - kThick) / 2;
-    const double ry = (kHigh - kThick * 0.9) / 2;
-    Bend out{kThick, {}};
-    for (int i = 0; i <= kParts; ++i) {
-        const double angle = (from + (to - from) * i / kParts) * std::numbers::pi / 180;
-        const double c = std::cos(angle);
-        const double s = std::sin(angle);
-        out.along.push_back({wide / 2 + rx * std::copysign(std::pow(std::abs(c), kSquare), c),
-                             kHigh / 2 + ry * std::copysign(std::pow(std::abs(s), kSquare), s)});
-    }
-    return out;
+// The ink of one dot of a table, 0..kFull.
+std::int32_t ink_of(char dot) noexcept {
+    return dot == '.' ? 0 : (dot - 'a' + 1) * kFull / kStrengths;
 }
 
-std::vector<Glyph> make_glyphs() {
-    constexpr double t = 24, h = 14.5;  // upright strokes, and level ones at the top
-    const auto level = [](double top, double foot, double from, double to) {
-        return Beam{top, foot, from, to, from, to};
-    };
-    const Beam stem = level(0, kHigh, 0, t);
-    return {
-        {'I', 24, {stem}, {}},
-        {'L', 66, {stem, level(73, 90, 0, 66)}, {}},
-        {'E', 70, {stem, level(0, h, 0, 68), level(34, 48, 0, 63), level(73, 90, 0, 70)}, {}},
-        {'F', 66, {stem, level(0, h, 0, 66), level(35, 49, 0, 58)}, {}},
-        {'T', 72, {level(0, h, 0, 72), level(0, 90, 25, 47)}, {}},
-        {'N', 77, {stem, level(0, 90, 55, 77), {0, 90, 0, 25, 52, 77}}, {}},
-        {'A', 86, {{0, 90, 31, 55, 0, 23}, {0, 90, 31, 55, 63, 86}, level(54, 69, 20, 66)}, {}},
-        {'X', 84, {{0, 90, 0, 27, 57, 84}, {0, 90, 57, 84, 0, 27}}, {}},
-        {'O', 84, {}, {oval(84, 0, 360)}},
-        {'C', 80, {}, {oval(84, 42, 318)}},
-        {'G',
-         82,
-         {level(44, 60, 44, 82), level(44, 90, 66, 82)},
-         {oval(84, 90, 318), {20, {{42, 81}, {56, 79}, {66, 72}, {72, 60}}}}},
-        {'D',
-         78,
-         {stem},
-         {{18, {{15, 9}, {40, 9}, {55, 14}, {65, 26}, {68, 45}, {65, 64}, {55, 76}, {40, 81}, {15, 81}}}}},
-        {'P', 72, {stem}, {{17, {{15, 8.5}, {45, 8.5}, {56, 12}, {62, 20}, {62, 34}, {56, 43}, {45, 47}, {15, 47}}}}},
-        {'R',
-         78,
-         {stem, {46, 90, 38, 60, 54, 78}},
-         {{17, {{15, 8.5}, {47, 8.5}, {59, 12}, {65, 20}, {65, 31}, {59, 40}, {47, 44}, {15, 44}}}}},
-        {'S',
-         74,
-         {},
-         {{18,
-           {{64, 24},
-            {59, 13},
-            {47, 8.5},
-            {28, 8.5},
-            {15, 13},
-            {10, 23},
-            {14, 34},
-            {28, 41},
-            {47, 47},
-            {60, 55},
-            {65, 66},
-            {59, 77},
-            {46, 81.5},
-            {27, 81.5},
-            {14, 77},
-            {8, 65}}}}},
-    };
-}
-
-bool covers(const Glyph& glyph, Spot p) {
-    for (const Beam& b : glyph.beams) {
-        const double part = (p.y - b.top) / (b.foot - b.top);
-        if (part >= 0 && part < 1 && p.x >= b.left_top + (b.left_foot - b.left_top) * part &&
-            p.x < b.right_top + (b.right_foot - b.right_top) * part) {
-            return true;
-        }
-    }
-    for (const Bend& b : glyph.bends) {
-        for (std::size_t i = 0; i + 1 < b.along.size(); ++i) {
-            const Spot from = b.along[i];
-            const Spot by{b.along[i + 1].x - from.x, b.along[i + 1].y - from.y};
-            const double part =
-                std::clamp(((p.x - from.x) * by.x + (p.y - from.y) * by.y) / (by.x * by.x + by.y * by.y), 0.0, 1.0);
-            const double dx = p.x - from.x - part * by.x;
-            const double dy = p.y - from.y - part * by.y;
-            if (dx * dx + dy * dy <= b.thick * b.thick / 4) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-// The painter's letters begin in the middle of their first row, so that row is never at full ink; without it the words
-// look harder and blacker than the game's own (#2421).
-constexpr double kSoftTop = 4.5;
-constexpr std::int32_t kPad = 3;  // columns beside a letter for its slant
-
-// The words from left to right. Each leans as the joints beside it do, the right side as the left one in a mirror.
-// `wide`: how wide the letters are, in percent; `at`: the column each letter begins at. They give each word the width
-// it has in the game's own picture, on every button (#2421), and the letters gaps that look even: the painter set short
-// words wider and the longest one narrower. The two new words have the space of their neighbours.
-struct Word {
-    std::string_view letters;
-    std::int32_t lean, wide;
-    std::array<std::int32_t, 8> at;
-};
-constexpr std::array<Word, kLongBar> kWords{{{"COLONIES", 24, 90, {0, 8, 18, 24, 34, 44, 49, 56}},
-                                             {"PLANETS", 18, 100, {0, 9, 17, 27, 38, 46, 54}},
-                                             {"FLEETS", 12, 100, {0, 8, 16, 25, 33, 41}},
-                                             {"DESIGN", 6, 100, {0, 9, 17, 26, 30, 40}},
-                                             {"LEADERS", 0, 100, {0, 8, 16, 26, 36, 45, 54}},
-                                             {"RACES", -7, 100, {0, 11, 22, 34, 45}},
-                                             {"INFO", -13, 100, {0, 7, 19, 28}},
-                                             {"CODEX", -19, 100, {0, 10, 22, 33, 43}}}};
-
-// How much of each pixel the letter covers, 0..kFull; its top stands `lean` tenths of a column right of its foot.
-PixelImage drawn(const Glyph& glyph, const Word& word) {
-    constexpr int kFine = 5;  // points a pixel is asked at, each way
-    PixelImage out({(glyph.width + 9) / 10 + 2 * kPad, kInkRows}, 0);
+// How strong the ink of a word is, dot by dot.
+PixelImage written(std::span<const std::string_view> rows) {
+    PixelImage out({static_cast<std::int32_t>(rows.front().size()), static_cast<std::int32_t>(rows.size())}, 0);
     for (std::int32_t y = 0; y < out.size.h; ++y) {
         for (std::int32_t x = 0; x < out.size.w; ++x) {
-            int hit = 0;
-            for (int i = 0; i < kFine * kFine; ++i) {
-                const double down = (y + (i / kFine + 0.5) / kFine) * 10;
-                const double right = (x - kPad + (i % kFine + 0.5) / kFine) * 10;
-                const Spot spot{(right - word.lean * (kHigh / 2 - down) / kHigh) * 100 / word.wide,
-                                (down - kSoftTop) * kHigh / (kHigh - kSoftTop)};
-                hit += covers(glyph, spot) ? 1 : 0;
-            }
-            out.set(x, y, static_cast<std::int16_t>(hit * kFull / (kFine * kFine)));
-        }
-    }
-    return out;
-}
-
-// The ink of a word; kPad columns at both ends are for the slant.
-PixelImage written(const std::vector<Glyph>& glyphs, const Word& word) {
-    std::vector<PixelImage> letters;
-    for (const char c : word.letters) {
-        letters.push_back(drawn(*std::ranges::find(glyphs, c, &Glyph::letter), word));
-    }
-    PixelImage out({word.at.at(letters.size() - 1) + letters.back().size.w, kInkRows}, 0);
-    for (std::size_t i = 0; i < letters.size(); ++i) {
-        for (std::int32_t y = 0; y < kInkRows; ++y) {
-            for (std::int32_t x = 0; x < letters[i].size.w; ++x) {
-                const std::int32_t to = word.at.at(i) + x;
-                out.set(to, y, std::max(out.at(to, y), letters[i].at(x, y)));
-            }
+            const char dot = rows[static_cast<std::size_t>(y)].at(static_cast<std::size_t>(x));
+            out.set(x, y, static_cast<std::int16_t>(ink_of(dot)));
         }
     }
     return out;
@@ -412,6 +259,18 @@ PixelImage written(const std::vector<Glyph>& glyphs, const Word& word) {
 // The metal under ink of this strength (0..kFull).
 std::int32_t inked(std::int32_t metal, std::int32_t ink) noexcept {
     return metal > kInk ? metal - ((metal - kInk) * ink + kFull / 2) / kFull : metal;
+}
+
+// A word of the tables with its corner at `at`.
+void write_word(const BarDots& dots, std::span<const std::string_view> rows, render::Point at) {
+    for (std::size_t y = 0; y < rows.size(); ++y) {
+        for (std::size_t x = 0; x < rows[y].size(); ++x) {
+            std::uint8_t* const to = dots(at.x + static_cast<std::int32_t>(x), at.y + static_cast<std::int32_t>(y));
+            if (to != nullptr) {
+                *to = static_cast<std::uint8_t>(inked(*to, ink_of(rows[y][x])));
+            }
+        }
+    }
 }
 
 // ---- the metal between two joints ----
@@ -517,14 +376,6 @@ void lay_plain(PixelImage& out, std::int32_t y, const PixelImage& left, std::int
     }
 }
 
-// The Z of the painted ZOOM: its foot is only a grey line in the original's picture, though the other letters have a
-// full one. Ours is whole, in ninths of the ink, with an empty column where the grey line began; the column behind it
-// shows the metal of each row.
-constexpr std::array<std::string_view, 8> kWholeZ{"066666666", "099999999", "000004994", "000049940",
-                                                  "000499400", "004994000", "099999999", "066666666"};
-constexpr render::Point kZAt{249, 445};
-constexpr std::int32_t kZMetal = 258;
-
 }  // namespace
 
 bool long_bar_fits(render::Size canvas) noexcept {
@@ -590,34 +441,81 @@ render::Rect LongBar::field(BarButton button) const noexcept {
     return {left(k) + 2, 435, right(k) - left(k) - 12, 37};
 }
 
-render::Sprite with_whole_z(render::Sprite frame) {
-    // Where the picture keeps a pixel; none for a transparent one.
-    const auto byte = [&frame](std::int32_t x, std::int32_t y) -> std::uint8_t* {
-        std::size_t at = frame.bytes.size();
-        if (frame.coding == render::Sprite::Coding::raw) {
-            at = static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.size.w) + static_cast<std::size_t>(x);
+BarDots dots_of(render::Sprite& picture, render::Point corner) {
+    return [&picture, corner](std::int32_t screen_x, std::int32_t screen_y) -> std::uint8_t* {
+        const std::int32_t x = screen_x - corner.x;
+        const std::int32_t y = screen_y - corner.y;
+        std::size_t at = picture.bytes.size();
+        if (picture.coding == render::Sprite::Coding::raw) {
+            if (x >= 0 && x < picture.size.w && y >= 0 && y < picture.size.h) {
+                at = static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.size.w) +
+                     static_cast<std::size_t>(x);
+            }
         } else {
-            for (const render::SpriteRun& run : frame.runs) {
+            for (const render::SpriteRun& run : picture.runs) {
                 if (run.row == y && x >= run.column && x - run.column < static_cast<std::int32_t>(run.count)) {
                     at = run.offset + static_cast<std::size_t>(x - run.column);
                 }
             }
         }
-        return at < frame.bytes.size() ? &frame.bytes[at] : nullptr;
+        return at < picture.bytes.size() ? &picture.bytes[at] : nullptr;
     };
-    if (!(frame.size == kScreenSize)) {
-        return frame;
-    }
-    for (std::size_t row = 0; row < kWholeZ.size(); ++row) {
-        const std::int32_t y = kZAt.y + static_cast<std::int32_t>(row);
-        const std::uint8_t* const metal = byte(kZMetal, y);
-        for (std::size_t x = 0; metal != nullptr && x < kWholeZ.at(row).size(); ++x) {
-            if (std::uint8_t* const to = byte(kZAt.x + static_cast<std::int32_t>(x), y); to != nullptr) {
-                *to = static_cast<std::uint8_t>(inked(*metal, (kWholeZ.at(row)[x] - '0') * kFull / 9));
+}
+
+render::Sprite without_bar_words(render::Sprite picture, render::Point corner, std::optional<std::size_t> held) {
+    const BarDots dots = dots_of(picture, corner);
+    // Each plate goes evenly from the column left of its word to the one right of it, as on the long bar.
+    for (std::size_t k = 0; k < kPaintedBar; ++k) {
+        const PaintedButton& b = kPainted.at(k);
+        for (std::int32_t row = kWordRow; row < kWordRow + kWordRows; ++row) {
+            const std::int32_t y = row + (held == k ? kSunk : 0);
+            const std::uint8_t* const left = dots(b.word_from - 1, y);
+            const std::uint8_t* const right = dots(b.word_to, y);
+            if (left == nullptr || right == nullptr) {
+                continue;
+            }
+            const double a = *left;
+            const double z = *right;
+            for (std::int32_t x = b.word_from; x < b.word_to; ++x) {
+                if (std::uint8_t* const to = dots(x, y); to != nullptr) {
+                    const double way = static_cast<double>(x - b.word_from + 1) / (b.word_to - b.word_from + 1);
+                    *to = static_cast<std::uint8_t>(grey(a + (z - a) * way));
+                }
             }
         }
     }
-    return frame;
+    // ZOOM, on its plate of its own; the pictures of its pressed halves do not reach these rows.
+    for (std::size_t row = 0; row < kZoomMetal.size(); ++row) {
+        for (std::int32_t x = 0; x < kZoomColumns; ++x) {
+            std::uint8_t* const to = dots(kZoomLeft + x, kRowZoom + static_cast<std::int32_t>(row));
+            if (to == nullptr) {
+                continue;
+            }
+            std::int32_t metal = kZoomMetal.at(row);
+            if (x == 0) {
+                metal = kZoomShade.at(row);
+            } else if (x == kZoomColumns - 1) {
+                metal -= 2;
+            } else if (x == 1 || x == kZoomColumns - 2) {
+                metal -= 1;
+            }
+            *to = static_cast<std::uint8_t>(metal);
+        }
+    }
+    const auto width = static_cast<std::int32_t>(bar_words::kZoom.front().size());
+    write_word(dots, bar_words::kZoom, {kZoomLeft + (kZoomColumns - width + 1) / 2, kRowZoom});
+    return picture;
+}
+
+void write_bar_words(const BarDots& dots, std::optional<std::size_t> held,
+                     const std::array<std::int32_t, kPaintedBar>& moved) {
+    for (std::size_t k = 0; k < kPaintedBar; ++k) {
+        const bar_words::WordRows& word = bar_words::kPainted.at(k);
+        const BarSpan plate = painted_span(k, kWordMiddle);
+        const auto width = static_cast<std::int32_t>(word.front().size());
+        const std::int32_t x = plate.from + (plate.to - plate.from - width + 1) / 2;
+        write_word(dots, word, {x + moved.at(k), kInkRow + (held == k ? kSunk : 0)});
+    }
 }
 
 std::shared_ptr<const BarParts> BarParts::from(
@@ -643,9 +541,8 @@ std::shared_ptr<const BarParts> BarParts::from(
         }
         out->down_.at(k) = std::move(down);
     }
-    const std::vector<Glyph> glyphs = make_glyphs();
     for (std::size_t k = 0; k < kLongBar; ++k) {
-        out->words_.at(k) = written(glyphs, kWords.at(k));
+        out->words_.at(k) = written(bar_words::kLong.at(k));
     }
     return out;
 }
