@@ -57,6 +57,8 @@ public:
     [[nodiscard]] virtual std::optional<ui::Transition> calls() { return std::nullopt; }
     // Whether the other computer has loaded or begun another game since the person of this program sat down last.
     [[nodiscard]] virtual bool another_state() const { return false; }
+    // The end of the game is shown now; it is still in the session.
+    virtual void game_ended() {}
     // This program is no part of it any more.
     [[nodiscard]] virtual bool over() const = 0;
 };
@@ -77,6 +79,7 @@ using NetClock = std::function<net::Millis()>;
 class HostedGame final : public NetGame {
 public:
     static constexpr net::Millis kTurnAgain = 5000;  // a turn out of a save that waits for a file is tried again
+    static constexpr net::Millis kKeepAgain = 5000;  // seats that could not be written
 
     // `session` has to outlive it; it goes with Session::net_game at the latest.
     HostedGame(Session& session, std::shared_ptr<net::Connector> connector, NetClock clock = steady_millis,
@@ -92,9 +95,12 @@ public:
     // Everybody hears that the game is over here. The session goes on alone.
     void close();
     [[nodiscard]] NetHost* host() noexcept { return host_.get(); }  // null before open()
+    // NetHost::waiting_room(), and whether the seats are kept for the next start. Empty before open().
+    [[nodiscard]] NetRoom waiting_room() const;
 
     void frame() override;
     void game_changed() override;
+    void game_ended() override;  // nobody comes back to it: its secrets go
     // Also after a load, which has forgotten who sits elsewhere.
     void begins_waiting() override;
     // When everybody is through, the turn: the last one may have been somebody elsewhere. And another choice when
@@ -116,8 +122,11 @@ private:
     std::shared_ptr<NetHost> host_{};
     std::shared_ptr<SeatStore> store_{};
     std::pair<std::string, SeatStore::Seats> kept_{};  // what the store has got last: the number of the game, its seats
+    bool unkept_ = false;                              // the last try has failed ...
+    net::Millis keep_again_ = 0;                       // ... and the next one waits until then
     crash::StacksOnly no_secret_in_a_report_{};
-    void keep_seats();
+    // `now`: also when the last try has just failed.
+    void keep_seats(bool now = false);
     [[nodiscard]] SeatStore::Seats stored_seats() const;
     [[nodiscard]] std::optional<sim::PlayerId> next_here() const;
     std::set<std::uint16_t> shown_{};            // who sat elsewhere when the screen that waits was made ...
@@ -190,7 +199,9 @@ private:
     std::string place_;
     std::unique_ptr<NetGuest> guest_;
     std::shared_ptr<SeatStore> store_{};
-    SeatSecret kept_{};              // what the store has got last
+    SeatSecret kept_{};              // what the store has got last in this run
+    net::Millis keep_again_ = 0;     // the next try after one that failed
+    bool told_unkept_ = false;       // he has read that his seat is not kept
     bool secret_of_before_ = false;  // from an earlier run, and nobody has said yet that it counts
     crash::StacksOnly no_secret_in_a_report_{};
     std::string fault_{};

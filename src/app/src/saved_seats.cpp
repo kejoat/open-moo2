@@ -169,8 +169,19 @@ void tell_kept_news(Session& session, std::uint16_t empire) {
     }
     const std::shared_ptr<const SeatNews> news = kept->second;
     session.far_news.erase(kept);
-    if (!news || !session.pending_news.empty() || session.pending_invaders) {
+    if (!news) {
         return;
+    }
+    for (const std::string& report : news->reports) {
+        if (is_lost_planet_box(report)) {
+            session.pending_reports.push_back(lost_planet_words(session, report));
+        }
+    }
+    if (!news->new_ships.leaving.empty()) {
+        session.new_ships_unread = news->new_ships;  // they have left when he sat down first, unheard
+    }
+    if (!session.pending_news.empty() || session.pending_invaders) {
+        return;  // the turn has brought its own
     }
     const auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {

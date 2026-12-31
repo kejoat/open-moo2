@@ -46,6 +46,7 @@ struct NetRoom {
     int computers = 0;
     Block begin = Block::no_game;
     std::vector<Refusal> refused{};  // newest first
+    bool unkept = false;             // the seats cannot be written for the next start (HostedGame::waiting_room)
     friend bool operator==(const NetRoom&, const NetRoom&) = default;
 };
 

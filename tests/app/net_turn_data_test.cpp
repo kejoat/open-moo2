@@ -37,7 +37,8 @@ namespace {
 // The program of the host with its windows, person 1 (or `far`) at another computer.
 struct Host {
     Host(const fs::path& save, const std::string& data, const fs::path& folder, sim::PlayerId far, Net::Thinks thinks)
-        : game(test::open(save, data, save::SidecarMode::modern, raw_tables(), folder)), table(game->session) {
+        : game(test::open(save, data, save::SidecarMode::modern, raw_tables(), folder, DataLanguage::automatic, true)),
+          table(game->session) {
         // The recorded saves go by the original's rules, which no network game may have: only the windows count here.
         net.open(table, game->session, {}, recommended_rules());
         net.host->give_away(far);
@@ -48,7 +49,7 @@ struct Host {
         net.guests[far] = net.make_guest(far, own, std::move(thinks));
         REQUIRE(net.guests[far]->join());
         guest->door = std::make_shared<app::Door>(net.guests[far]->line(), far);
-        if (game->shown() == "hand-over") {  // a saved network game asks first (S204); now the others can come
+        if (game->shown() == "hand-over") {  // a saved network game shows nothing before the others can come
             app::show_net_game(game->session, game->stack, "network game");
         }
     }
@@ -173,9 +174,10 @@ TEST_CASE(
         // And one that loads it before anybody can join, then gives the seat to somebody elsewhere (--load with
         // --host): the turn goes on with its record, once. The guest does not come, so his time for the question runs
         // out.
-        const auto game = test::open(file, data_folder(), save::SidecarMode::modern, raw_tables(), folder);
+        const auto game = test::open(file, data_folder(), save::SidecarMode::modern, raw_tables(), folder,
+                                     DataLanguage::automatic, true);
         app::Session& host = game->session;
-        REQUIRE(game->shown() == "hand-over");  // the turn waits behind the question (S204)
+        REQUIRE(game->shown() == "hand-over");  // nothing of the turn is seen before the game is open
         Millis now = 0;
         const auto line = std::make_shared<bad_line::Connector>(now, bad_line::Weather{}, 1);
         const auto hosted = std::make_shared<app::HostedGame>(host, line, [&now] { return now; });

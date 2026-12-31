@@ -119,8 +119,11 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
                   : room.computers == 1
                       ? words("1 computer player", "1 Computerspieler")
                       : std::to_string(room.computers) + words(" computer players", " Computerspieler");
-    out.battles =
-        words("Battles are calculated without the battle screen.", "Kämpfe werden ohne den Kampfbildschirm berechnet.");
+    // What the people have to know goes before what is only good to know.
+    out.battles = room.unkept ? words("Seats not remembered: after a new start everybody needs a new code.",
+                                      "Plätze nicht gemerkt: Nach einem Neustart braucht jeder einen neuen Code.")
+                              : words("Battles with players at other computers are calculated.",
+                                      "Kämpfe mit Spielern an anderen Computern werden berechnet.");
     for (const NetRoom::Refusal& refusal : room.refused) {  // the newest one that says something
         out.refused = refusal_text(refusal, language);
         if (!out.refused.empty()) {

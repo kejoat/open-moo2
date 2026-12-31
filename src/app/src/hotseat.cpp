@@ -370,6 +370,9 @@ std::optional<std::uint16_t> human_at_computer(const Session& session) {
         return std::nullopt;
     }
     if (!played_by_seats(session) && human_empires(session) <= 1) {
+        if (others_missing(session)) {
+            return std::nullopt;  // the only person sits at another computer, and the game is not open yet
+        }
         return session.viewer;
     }
     const SeatMemory* seats = session.seats.get();
@@ -741,6 +744,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     if (others_missing(session)) {
         // The network game was closed, or a loaded one goes on without it: nothing of the others is shown unasked.
         leave_seat(session);
+        if (session.before_load) {
+            session.before_load();  // as before another game is loaded: what was played is saved first
+        }
         return alone_console(session, [&session, name] {
             auto next = open_next_player(session, name);
             return next ? ui::Transition::restart(std::move(*next)) : cannot_open(session, next.error());

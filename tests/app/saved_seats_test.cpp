@@ -14,10 +14,14 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/alone_question.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/net_messages.hpp"
+#include "openmoo2/app/net_play.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/start_screens.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -54,16 +58,23 @@ bool has_news(const std::vector<std::string>& lines) {
     return std::ranges::any_of(lines, [](const std::string& line) { return line.find(" news ") != std::string::npos; });
 }
 
-// A program that starts and loads this game.
+// A program that starts and loads this game to open it for the others at once (--load with --host): no question.
 std::unique_ptr<app::Session> started_anew(const fs::path& data, const fs::path& file) {
     auto session = program(data, std::nullopt);
     app::Options options;
     options.data_dir = content::to_utf8(data);
     options.load = content::to_utf8(file);
+    options.net_port = 47624;
     const auto screen = app::open_galaxy_map(options, *session);
     INFO((screen ? std::string{} : screen.error()));
     REQUIRE(screen.has_value());
+    CHECK((*screen)->name() == "hand-over");
+    REQUIRE(session->save);
     return session;
+}
+
+std::unique_ptr<app::Session> loaded_for_others(const fs::path& data, const fs::path& file, bool none) {
+    return none ? program(data, std::nullopt) : started_anew(data, file);
 }
 
 // Person 1 sits at another computer and has just sat down for a turn with news. The person here is done.
@@ -126,14 +137,34 @@ TEST_CASE("saved seats: news that somebody elsewhere has got and not read come a
 TEST_CASE("saved seats: whoever sits down here in the middle of that turn hears the news, once (#2766)",
           "[app][net][save]") {
     NewsUnread g("openmoo2-saved-news-here");
-    g.t.table.take_back(1);  // the line is gone, somebody here plays for them
-    CHECK(g.t.host->seats_elsewhere.contains(1));
-    REQUIRE(app::take_seat(*g.t.host, 1, "saved seats").has_value());
-    CHECK(stories(*g.t.host) == g.told);
-    app::leave_computer(*g.t.host);
-    g.t.host->pending_news.clear();
-    REQUIRE(app::take_seat(*g.t.host, 1, "saved seats").has_value());
-    CHECK(g.t.host->pending_news.empty());
+    app::Session& session = *g.t.host;
+    // The way of the program: the host has the seat of somebody whose line is gone, and plays for them (S186).
+    const auto host = std::make_shared<app::NetHost>(
+        g.t.table, app::GameList{}, app::NetWait{}, [] { return net::Millis{0}; }, [] { return app::SeatSecret{1}; });
+    host->give_away(1, app::SeatSecret{5});
+    session.guests = host;
+    REQUIRE(host->play_here(1));
+    CHECK(session.seats_elsewhere.contains(1));
+    // What else he had got and not read: a box about a lost planet and the ships that have left.
+    auto unread = std::make_shared<app::SeatNews>(*session.far_news.at(1));
+    unread->reports = {std::string{app::kLostPlanetMark} + "0|3|Somewhere_Somebody"};
+    REQUIRE(app::is_lost_planet_box(unread->reports.front()));
+    unread->new_ships.leaving = {{.ship = 3, .star = 2, .order = 1}};
+    unread->new_ships.command_points = 77;
+    session.far_news[1] = unread;
+    REQUIRE(app::take_seat(session, 1, "saved seats").has_value());
+    CHECK(stories(session) == g.told);
+    REQUIRE(session.pending_reports.size() == 1);
+    CHECK_FALSE(app::is_lost_planet_box(session.pending_reports.front()));  // a sentence of this program
+    REQUIRE(session.new_ships_unread.leaving.size() == 1);
+    CHECK(session.new_ships_unread.command_points == 77);
+    app::leave_computer(session);
+    session.pending_news.clear();
+    session.pending_reports.clear();
+    REQUIRE(app::take_seat(session, 1, "saved seats").has_value());
+    CHECK(session.pending_news.empty());
+    CHECK(session.pending_reports.empty());
+    session.guests.reset();
 }
 
 TEST_CASE("saved seats: lines of another turn, another form or of nobody do not count (#2766)", "[app][net][save]") {
@@ -150,8 +181,10 @@ TEST_CASE("saved seats: lines of another turn, another form or of nobody do not 
         app::restore_saved_seats(host, lines);
         return host.far_news.size();
     };
+    const auto original = app::write_news(*host.far_news.at(1));
+    REQUIRE(original.has_value());
     CHECK(read({*news}) == 1);
-    CHECK(*app::write_news(*host.far_news.at(1)) == *app::write_news(*g.t.host->far_news.at(1)));
+    CHECK(*app::write_news(*host.far_news.at(1)) == *original);
     CHECK(read({"1 news 1 " + std::to_string(app::kNetForm) + " " + bytes}) == 0);
     CHECK(read({"1 news " + date + " 9999 " + bytes}) == 0);
     CHECK(read({head + bytes.substr(1)}) == 0);
@@ -178,6 +211,27 @@ TEST_CASE("saved seats: a game at one computer has nothing of it, and a guest is
 
 // S204: whoever opens a game of several computers without the others is told that he will see their empires, before
 // anything of the game is shown: neither the list of the players, nor the only person's map, nor a waiting turn.
+namespace {
+
+class Menu final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
+void clicks(ui::ScreenStack& screens, const render::Rect& on) {
+    ui::InputEvent e;
+    e.button = ui::MouseButton::left;
+    e.pos = {on.x + on.w / 2, on.y + on.h / 2};
+    for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+        e.type = type;
+        screens.handle(e);
+    }
+}
+
+}  // namespace
+
 TEST_CASE("saved seats: nothing of a loaded network game is seen before the question is answered (S204, #2766)",
           "[app][net][save]") {
     enum class Saved { several, only, turn, here, classic };
@@ -196,6 +250,9 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
         host->turn->kept = true;
     }
     const fs::path file = saved(*host, "ALONE");
+    // What the same game has when it is loaded for the others: the answer gives all of it back.
+    const bool recorded =
+        loaded_for_others(data, file, how == Saved::here || how == Saved::classic)->replay.recording();
     const auto session = program(data, std::nullopt);
     session->language = language;
     if (how == Saved::classic) {
@@ -204,7 +261,7 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
     int menus = 0;
     session->main_menu = [&menus] {
         ++menus;
-        return ui::Transition::pop();
+        return ui::Transition::restart(std::make_unique<Menu>());
     };
     app::Options options;
     options.data_dir = content::to_utf8(data);
@@ -228,11 +285,21 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
         return;
     }
     CHECK(seen == std::set<std::string>{"hand-over", "choice-box"});
+    // The program has no game until then: no menu, key, replay or save finds one, and a start option is refused.
+    CHECK_FALSE(session->save);
+    CHECK_FALSE(session->in_game);
+    CHECK_FALSE(session->turn);
+    CHECK_FALSE(session->replay.recording());
     CHECK_FALSE(app::human_at_computer(*session).has_value());
+    options.turns = 1;
+    for (const bool headless : {false, true}) {
+        options.headless = headless;
+        CHECK(app::start_needs_player(options, *session).starts_with("--turns does not work with this save"));
+    }
     const auto box = [&] { return dynamic_cast<const ui::ChoiceBoxScreen*>(screens.top()); };
     REQUIRE(box() != nullptr);
-    CHECK(box()->words().text.find(session->save->players[1].leader) != std::string::npos);
-    CHECK(box()->words().text.find(session->save->players[0].leader) == std::string::npos);
+    CHECK(box()->words().text.find(host->save->players[1].leader) != std::string::npos);
+    CHECK(box()->words().text.find(host->save->players[0].leader) == std::string::npos);
     // Neither Escape nor a click beside it is an answer.
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
@@ -244,13 +311,7 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
     CAPTURE(alone);
     const auto place = box()->option_rect(alone ? 0 : 1);
     REQUIRE(place.has_value());
-    e = {};
-    e.button = ui::MouseButton::left;
-    e.pos = {place->x + place->w / 2, place->y + place->h / 2};
-    for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
-        e.type = type;
-        screens.handle(e);
-    }
+    clicks(screens, *place);
     CHECK(menus == (alone ? 0 : 1));
     CHECK(session->seats_elsewhere.empty());
     CHECK((session->save != nullptr) == alone);
@@ -260,9 +321,45 @@ TEST_CASE("saved seats: nothing of a loaded network game is seen before the ques
         CHECK_FALSE(seen.contains("choice-box"));  // asked once
         CHECK(app::saved_seat_lines(*session).empty());
         CHECK(seen.contains("turn-battles") == (how == Saved::turn));
+        CHECK(session->in_game);
+        CHECK(session->replay.recording() == recorded);
+    } else {
+        CHECK(screens.top()->name() == "main-menu");
     }
     // What was answered changes nothing in the file.
     CHECK(std::ranges::count(lines_in(file), "1 elsewhere") == 1);
+}
+
+TEST_CASE("saved seats: a game that cannot be shown after the answer ends in the main menu (S204, #2766)",
+          "[app][net][save]") {
+    const auto session = program(data_with_boxes("openmoo2-saved-no-map"), game_of(2));
+    session->seats_elsewhere = {1};
+    int menus = 0, tries = 0;
+    session->main_menu = [&menus] {
+        ++menus;
+        return ui::Transition::restart(std::make_unique<Menu>());
+    };
+    auto console = app::alone_console(*session, [&] {
+        ++tries;
+        CHECK(session->save);  // it has the game again
+        session->data_notice = "a picture is missing";
+        return ui::Transition::stay();  // cannot_open()
+    });
+    REQUIRE(console.has_value());
+    ui::ScreenStack screens;
+    screens.set_fade_speed(0);
+    screens.push(std::move(*console));
+    for (int n = 0; n < 200; ++n) {
+        screens.tick();
+    }
+    const auto* const box = dynamic_cast<const ui::ChoiceBoxScreen*>(screens.top());
+    REQUIRE(box != nullptr);
+    clicks(screens, *box->option_rect(0));
+    CHECK(tries == 1);
+    CHECK(menus == 1);
+    CHECK(screens.top()->name() == "main-menu");
+    CHECK_FALSE(session->save);
+    CHECK(session->data_notice == "a picture is missing");  // he reads why
 }
 
 // Row 8 of network-steps.md: the election somebody has accepted stands in no save. It needs no place there: the check

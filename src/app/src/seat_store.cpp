@@ -151,6 +151,11 @@ Content content_of(const std::filesystem::path& file) {
 // Takes the entries of `key` out, puts the new ones at the end, and lets the games go that are too many.
 bool write(const std::filesystem::path& file, bool host, const std::string& key, const std::vector<Entry>& now) {
     const FolderLock alone(file.parent_path(), std::chrono::milliseconds{500});
+    if (alone.busy()) {  // another run of the program reads and writes there: its seats would be lost
+        OPENMOO2_LOG_WARN("app", "'{}': another program is busy there, the seats are not kept now",
+                          log::path_str(file));
+        return false;
+    }
     Content there = content_of(file);
     if (there.foreign) {
         return false;
