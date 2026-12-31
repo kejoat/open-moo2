@@ -783,3 +783,15 @@ TEST_CASE("campaign script: a map that the script ends on another one only is to
     CHECK(one.problems[0].station == "second");
     CHECK(tried("on('turn_end', function() act.end_map('won') end)").problems.empty());
 }
+
+// The count stands in every save and decides where a script ends. What the list of functions gets for mods (#2801) must
+// not make a campaign's script dearer: 11,356 is what the program needed before.
+TEST_CASE("campaign script: what a script needs does not change by what mods get", "[campaign][script]") {
+    const auto files =
+        read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs" / "design" / "campaign-format" / "the-ledger");
+    REQUIRE(files.has_value());
+    const ScriptReport report = try_script(*opened(*files));
+    CHECK(report.problems.empty());
+    CHECK(report.trials == 96);
+    CHECK(report.instructions == 11'356);
+}

@@ -1,0 +1,1 @@
+son('turn_end', function(e) act.give_money(1, 5) if e.turn == 3 then game.treasury(9) end end)

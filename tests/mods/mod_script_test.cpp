@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The scripts of mods (#2801) without a program around them: the file, what they may ask and order, several at once,
 // their limits, faults, the lines of a save, and the trial of the tool. A new game from made-up names, the real rules.
-#include "openmoo2/mods/script.hpp"
-
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -17,6 +15,7 @@
 #include "../new_game_input.hpp"
 #include "mod_support.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/mods/script.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -169,7 +168,8 @@ TEST_CASE("mod script: what is wrong in the file is said with its place", "[mods
     CHECK_THAT(with(R"([{"id": "debt", "type": "counter", "max": 1000000001}])"),
                ContainsSubstring("from -1000000000 to 1000000000"));
     CHECK_THAT(with(R"([{"id": "debt", "type": "counter", "max": 5, "start": 6}])"), ContainsSubstring("from 0 to 5"));
-    CHECK_THAT(with(R"([{"id": "a", "type": "flag"}, {"id": "a", "type": "flag"}])"), ContainsSubstring("stands twice"));
+    CHECK_THAT(with(R"([{"id": "a", "type": "flag"}, {"id": "a", "type": "flag"}])"),
+               ContainsSubstring("stands twice"));
     // A name of its own that looks like one for each empire.
     CHECK_THAT(with(R"([{"id": "a_2", "type": "flag"}, {"id": "a", "type": "flag", "each_empire": true}])"),
                ContainsSubstring("\"a_2\" stands twice"));
@@ -222,8 +222,9 @@ TEST_CASE("mod script: what every save would hold has a limit", "[mods][script][
 // ---- moments, questions, orders ----
 
 TEST_CASE("mod script: it hears of the start and the end of a turn", "[mods][script]") {
-    Played p("on('turn_start', function(e) act.add('count', 10 * e.turn) end)\n"
-             "on('turn_end', function(e) act.add('count', e.turn) if game.turn() ~= e.turn then error('x') end end)");
+    Played p(
+        "on('turn_start', function(e) act.add('count', 10 * e.turn) end)\n"
+        "on('turn_end', function(e) act.add('count', e.turn) if game.turn() ~= e.turn then error('x') end end)");
     CHECK(p.begin().news.empty());
     CHECK(p.value("count") == 3 + 10);
     (void)p.turn();
@@ -285,12 +286,17 @@ act.change_relation(1, 2, 20) act.set_flag('seen', true) act.add('count', 2000) 
 
 TEST_CASE("mod script: a wrong name or number never reaches the game", "[mods][script][security]") {
     // A question ends the script, an order says no and it goes on.
-    for (const char* wrong : {"game.treasury(0)", "game.treasury(4)", "game.treasury(-1)", "game.treasury(99)",
-                              "game.treasury(100)", "game.treasury(1.0)", "game.treasury('1')", "game.treasury()",
-                              "game.person(4)", "game.at_war(1, 1)", "game.treaty(1, 4)", "game.buildings(1, 0)",
-                              "game.buildings(1, 49)", "game.has_technology(1, 212)", "game.flag('count')",
-                              "game.counter('seen')", "game.counter('debt')", "game.counter('debt_14')",
-                              "game.flag('none')", "act.give_money(1, 1000001)", "act.tell(1, 'No')"}) {
+    for (const char* wrong : {"game.treasury(0)",      "game.treasury(4)",
+                              "game.treasury(-1)",     "game.treasury(99)",
+                              "game.treasury(100)",    "game.treasury(1.0)",
+                              "game.treasury('1')",    "game.treasury()",
+                              "game.person(4)",        "game.at_war(1, 1)",
+                              "game.treaty(1, 4)",     "game.buildings(1, 0)",
+                              "game.buildings(1, 49)", "game.has_technology(1, 212)",
+                              "game.flag('count')",    "game.counter('seen')",
+                              "game.counter('debt')",  "game.counter('debt_14')",
+                              "game.flag('none')",     "act.give_money(1, 1000001)",
+                              "act.tell(1, 'No')"}) {
         INFO(wrong);
         Played p(on_end("act.give_money(1, 5) local x = " + std::string{wrong}));
         const auto before = p.game;
@@ -345,9 +351,10 @@ act.set_flag('seen', true))"));
 
 TEST_CASE("mod script: one after the other, each sees what those before it have done", "[mods][script]") {
     const auto adds = [](const std::string& id) {
-        return mod_of("on('turn_end', function() act.add('count', game.treasury(1)) act.give_money(1, 100) end)\n"
-                      "on('turn_start', function() act.add('count', game.treasury(1)) act.tell(1, 'hello') end)",
-                      id);
+        return mod_of(
+            "on('turn_end', function() act.add('count', game.treasury(1)) act.give_money(1, 100) end)\n"
+            "on('turn_start', function() act.add('count', game.treasury(1)) act.tell(1, 'hello') end)",
+            id);
     };
     Played p({adds("test.a"), adds("test.b")});
     p.set_money(0, 0);
@@ -415,8 +422,9 @@ TEST_CASE("mod script: the limits count for each mod", "[mods][script][security]
                   scripting::Limits{}.instructions_per_turn);
 
     // One message in an event and two in a turn: more is no fault, the game says no.
-    Played p("local function tell(e) for i = 1, 3 do if act.tell(1, 'hello') then act.add('count', 1) end end end\n"
-             "on('turn_end', tell) on('turn_start', tell)");
+    Played p(
+        "local function tell(e) for i = 1, 3 do if act.tell(1, 'hello') then act.add('count', 1) end end end\n"
+        "on('turn_end', tell) on('turn_start', tell)");
     CHECK(p.turn().news.size() == 2);
     CHECK_FALSE(p.stopped());
     CHECK(p.value("count") == 5);
@@ -520,7 +528,7 @@ TEST_CASE("mod script: whatever stands in a save, it is read, and the script end
     };
     REQUIRE(read(files, good).scripts[0].runs());
     const std::string mark = mods::script_mark(*p.scripts[0].mod);
-    CHECK(ends(0, std::format("script {} 2 runs 1 2 0 1", mark)));           // other prices and limits
+    CHECK(ends(0, std::format("script {} 2 runs 1 2 0 1", mark)));             // other prices and limits
     CHECK(ends(0, std::format("script {} 1 runs 1 2 0 1", sha256_hex("x"))));  // another text
     CHECK(ends(0, std::format("script {} 1 walks 1 2 0 1", mark)));
     CHECK(ends(0, std::format("script {} 1 runs 1 2 0", mark)));

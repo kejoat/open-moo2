@@ -37,8 +37,7 @@ namespace {
 constexpr int kTreasury = 0x32;
 
 test::ModFiles scripted(const std::string& script, const std::string& id = "test.script") {
-    test::ModFiles files =
-        test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}])");
+    test::ModFiles files = test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}])");
     std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
     for (auto& [name, text] : files) {
         if (name == "text/en.json") {
@@ -317,8 +316,8 @@ TEST_CASE("mod scripts in the program: why one stopped, in both languages", "[ap
     g.turn();
     const std::string told =
         "The script of the mod \"Title of test.script\" was stopped at the end of turn 1: it did too much work.";
-    CHECK(std::ranges::count_if(g.session.pending_reports,
-                                [&](const std::string& r) { return r.starts_with(told); }) == 1);
+    CHECK(std::ranges::count_if(g.session.pending_reports, [&](const std::string& r) { return r.starts_with(told); }) ==
+          1);
     CHECK(app::mod_script_report(*g.session.mod_scripts, {.script = 0, .stopped = true}, Language::german)
               .starts_with("Das Skript des Mods \"Titel von test.script\" wurde am Ende von Spielzug 1 angehalten: Es "
                            "hat zu viel gerechnet."));

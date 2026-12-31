@@ -1,0 +1,11 @@
+son('turn_start', function(e)
+  local sum = 0
+  for who = 1, game.empires() do
+    sum = sum + game.treasury(who) + game.income(who) + game.colonies(who) + game.population(who)
+      + game.systems(who) + game.fleet_strength(who) + game.buildings(who, 35)
+    if game.eliminated(who) or game.person(who) or game.has_technology(who, 40) then sum = sum + 1 end
+  end
+  if game.in_contact(1, 2) or game.at_war(2, 3) or game.treaty(1, 3) ~= 'none' or game.flag('met') then sum = -sum end
+  act.add('trust', math.max(-1000, math.min(1000, sum)))
+  if game.turn() ~= e.turn then error('x') end
+end)

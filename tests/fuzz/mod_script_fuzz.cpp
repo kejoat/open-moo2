@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// libFuzzer target for the scripts of mods (#2801). The first byte says what the others are:
+//   's' or anything else: the script of a mod, played beside a second mod for four turns on a new game from made-up
+//       names and the real rules. No script may crash the game or draw from its random numbers, and the same game must
+//       come out when it is saved and loaded before every turn and every turn is run once and dropped before it counts.
+//       What Classic makes of it is nothing at all.
+//   'l': the lines of a save about two scripts. Whatever they say, they are read; what runs on has values inside its
+//       limits, and what is written again is read as the same.
+//   'f': the archive of a save with the scripts in it.
+// Seeds: small texts of our own (tests/fuzz/mod-script-seeds).
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+// The made-up game checks itself with the words of the unit tests, which there are none of here.
+#undef REQUIRE
+#define REQUIRE(what) \
+    if (!(what))      \
+    __builtin_trap()
+
+#include "../new_game_input.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/zip.hpp"
+#include "openmoo2/mods/script.hpp"
+#include "openmoo2/package/archive.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+namespace {
+
+using namespace openmoo2;
+
+[[noreturn]] void wrong() {
+    __builtin_trap();
+}
+
+constexpr std::string_view kMod = R"({
+"format": "openmoo2-mod", "format_version": "1.0",
+"package": { "id": "test.fuzz", "version": "1.0.0", "title": "title", "authors": [{ "name": "A" }], "licence": "CC0", "languages": ["en"], "default_language": "en" },
+"variables": [{ "id": "met", "type": "flag" }, { "id": "trust", "type": "counter", "min": -5, "max": 50, "start": 5 },
+{ "id": "debt", "type": "counter", "max": 9, "each_empire": true }] })";
+constexpr std::string_view kOther =
+    "on('turn_end', function() act.add('trust', 1) act.give_money(1, game.counter('trust')) end)";
+
+const sim::RuleLimits& limits() {
+    static const sim::RuleLimits all = content::rule_limits(*test::rules().numbers);
+    return all;
+}
+
+// The game every input begins with, and the rules it is played by; made once.
+struct World {
+    sim::TurnState game{};
+    sim::TurnRules rules{};
+};
+const World& world() {
+    static const World made = [] {
+        World out;
+        auto rules = sim::TurnRules::from_rule_file(*test::rules().numbers);
+        auto save = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
+        if (!rules || !save) {
+            wrong();
+        }
+        out.rules = std::move(*rules);
+        auto state = save::to_turn_state(*save, "new");
+        if (!state) {
+            wrong();
+        }
+        out.game = std::move(*state);
+        return out;
+    }();
+    return made;
+}
+
+std::span<const std::uint8_t> bytes_of(std::string_view text) {
+    return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+}
+
+// A mod with this script; null = no text a script may have.
+std::shared_ptr<const mods::Mod> mod_of(std::string_view script) {
+    const std::vector<formats::ZipFile> files{
+        {.name = "mod.json", .bytes = bytes_of(kMod)},
+        {.name = "script/main.lua", .bytes = bytes_of(script)},
+        {.name = "text/en.json", .bytes = bytes_of(R"({ "title": "T", "hello": "H" })")}};
+    const auto archive =
+        package::Archive::read_bytes(mods::mod_format(), formats::write_stored_zip(files), "fuzz");
+    if (!archive) {
+        return nullptr;
+    }
+    return mods::read_mod(**archive, *test::rules().numbers, limits()).mod;
+}
+
+mods::ReadScripts read_again(std::span<const std::uint8_t> files, std::span<const std::string> lines) {
+    return mods::read_scripts(files, lines, *test::rules().numbers, limits());
+}
+
+bool same_game(const sim::TurnState& a, const sim::TurnState& b) {
+    const auto same = [](const sim::RecordTable& x, const sim::RecordTable& y) {
+        return std::ranges::equal(x.bytes(), y.bytes()) && x.marks() == y.marks();
+    };
+    return same(a.players, b.players) && same(a.colonies, b.colonies) && same(a.planets, b.planets) &&
+           same(a.stars, b.stars) && same(a.leaders, b.leaders) && same(a.ships, b.ships) &&
+           a.rng.seed() == b.rng.seed();
+}
+
+struct Played {
+    mods::GameScripts scripts{};
+    sim::TurnState game{};
+    std::vector<mods::ScriptNews> news{};
+};
+
+void turn(Played& p, bool begins) {
+    p.game.stardate += begins ? 0 : 1;
+    const mods::ScriptsStep step = mods::run_scripts(p.scripts, p.game, world().rules, GameMode::remake, begins);
+    if (!step.machine_fault.empty()) {
+        wrong();
+    }
+    p.news.insert(p.news.end(), step.news.begin(), step.news.end());
+}
+
+// Four turns; `pieces`: saved and loaded before every turn, and every turn run once for nothing.
+Played play(const mods::GameScripts& scripts, bool pieces) {
+    Played p{.scripts = scripts, .game = world().game};
+    turn(p, true);
+    for (int n = 0; n < 4; ++n) {
+        if (pieces) {
+            Played for_nothing = p;
+            turn(for_nothing, false);
+            mods::ReadScripts read = read_again(mods::script_files(p.scripts), mods::script_lines(p.scripts));
+            if (read.lost != 0 || read.scripts.size() != p.scripts.size() ||
+                mods::script_lines(read.scripts) != mods::script_lines(p.scripts)) {
+                wrong();
+            }
+            p.scripts = std::move(read.scripts);
+        }
+        turn(p, false);
+    }
+    return p;
+}
+
+void play_script(std::string_view text) {
+    const auto mod = mod_of(text);
+    static const std::shared_ptr<const mods::Mod> other = mod_of(kOther);
+    if (!mod) {
+        return;
+    }
+    const mods::GameScripts scripts = mods::scripts_of(std::vector{mod, other});
+    const Played whole = play(scripts, false);
+    const Played pieces = play(scripts, true);
+    if (!same_game(whole.game, pieces.game) || whole.news != pieces.news ||
+        mods::script_lines(whole.scripts) != mods::script_lines(pieces.scripts)) {
+        wrong();
+    }
+    if (whole.game.rng.seed() != world().game.rng.seed()) {
+        wrong();  // no order draws from the random stream of the game
+    }
+    if (!whole.scripts[1].runs()) {
+        wrong();  // a mod never ends the script of another one
+    }
+    mods::GameScripts classic = scripts;
+    sim::TurnState game = world().game;
+    (void)mods::run_scripts(classic, game, world().rules, GameMode::classic);
+    if (!same_game(game, world().game) || !classic[0].runs()) {
+        wrong();
+    }
+    (void)mods::try_script(*mod);
+}
+
+// What was read out of a save can be played and written, and is then read as the same.
+void use(mods::ReadScripts read) {
+    for (const mods::GameScript& s : read.scripts) {
+        if (!s.mod || s.values.size() != s.mod->variables.size()) {
+            wrong();
+        }
+        for (std::size_t i = 0; i < s.values.size(); ++i) {
+            const sim::MissionVariable& limit = s.mod->variables[i].limits;
+            if (s.values[i] < limit.min || s.values[i] > limit.max) {
+                wrong();
+            }
+        }
+    }
+    const auto lines = mods::script_lines(read.scripts);
+    if (mods::script_lines(read_again(mods::script_files(read.scripts), lines).scripts) != lines) {
+        wrong();
+    }
+    sim::TurnState game = world().game;
+    (void)mods::run_scripts(read.scripts, game, world().rules, GameMode::remake);
+}
+
+}  // namespace
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    if (size == 0) {
+        return 0;
+    }
+    const std::string_view rest(reinterpret_cast<const char*>(data) + 1, size - 1);
+    static const mods::GameScripts two = mods::scripts_of(std::vector{mod_of(kOther), mod_of(kOther)});
+    if (data[0] == 'l') {
+        // "MARK" stands for the number of the text, which nobody would guess.
+        std::vector<std::string> lines;
+        for (std::size_t at = 0; at < rest.size() && lines.size() < 1000;) {
+            const std::size_t end = std::min(rest.find('\n', at), rest.size());
+            std::string line{rest.substr(at, end - at)};
+            if (const std::size_t mark = line.find("MARK"); mark != std::string::npos) {
+                line.replace(mark, 4, mods::script_mark(*two[0].mod));
+            }
+            lines.push_back(std::move(line));
+            at = end + 1;
+        }
+        use(read_again(mods::script_files(two), lines));
+    } else if (data[0] == 'f') {
+        use(read_again({data + 1, size - 1}, mods::script_lines(two)));
+    } else {
+        play_script(rest);
+    }
+    return 0;
+}
