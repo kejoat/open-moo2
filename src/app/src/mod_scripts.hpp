@@ -68,8 +68,8 @@ struct LoadedModScripts {
 
 // The question before a mod with a script is switched on; the title is a stranger's.
 [[nodiscard]] std::string mod_script_question(const Session& session, const std::string& title);
-// The question before a loaded game; `titles` as in quotation marks, at most two and a number.
-[[nodiscard]] std::string mod_load_question(const Session& session, const std::string& titles);
+// The question before a loaded game: it names the running scripts that he has not allowed, at most two and a number.
+[[nodiscard]] std::string mod_load_question(const Session& session, const mods::GameScripts& scripts);
 // One piece of news as a text for the player.
 [[nodiscard]] std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news,
                                             Language language);
