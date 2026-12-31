@@ -868,8 +868,10 @@ TEST_CASE("encyclopedia: the tree of a real game and another language in open wi
                         break;
                     }
                     const std::size_t close = rest.find('}', open);
-                    names_hidden =
-                        names_hidden || hidden.contains(std::stoi(std::string{rest.substr(open + 1, close)}));
+                    if (rest[open + 1] != 'm') {  // the name of a modification is never hidden (#2677)
+                        names_hidden =
+                            names_hidden || hidden.contains(std::stoi(std::string{rest.substr(open + 1, close)}));
+                    }
                     rest.remove_prefix(close + 1);
                 }
                 if (s->of_tables || !s->untrue_with.empty()) {
