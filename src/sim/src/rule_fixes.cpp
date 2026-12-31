@@ -115,6 +115,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     rules.fix_exchange_is_yes = on("fix.diplomacy.exchange_is_yes");
     rules.fix_right_names = on("fix.diplomacy.right_names");
     rules.fix_person_anywhere = on("fix.diplomacy.person_after_computer");
+    rules.fix_promised_war = on("fix.diplomacy.promised_war");
     rules.small_technologies_less = on("opt.diplomacy.small_technologies_less");
     rules.fix_only_own_goods = on("fix.diplomacy.only_own_goods");
     rules.fix_growth_after_350 = on("fix.diplomacy.growth_after_350");

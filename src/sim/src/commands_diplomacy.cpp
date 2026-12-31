@@ -837,9 +837,16 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             switch (o.kind) {
                 case 0:
                 case 1:
-                case 2:
-                    ts.diplomacy.core.players.w8_of(other, dip::kPending, third, o.kind);
+                case 2: {
+                    RecordTable& players = ts.diplomacy.core.players;
+                    // A promised war already ends the alliance with that empire.
+                    if (rules.diplomacy.fix_promised_war && o.kind == 2 &&
+                        players.u8_of(other, dip::kPending, third) == 0) {
+                        break;
+                    }
+                    players.w8_of(other, dip::kPending, third, o.kind);
                     break;
+                }
                 case 3:
                 case 4:
                     dip.set_tribute(other, h, o.kind == 3 ? 1 : 2);
@@ -1436,8 +1443,9 @@ bool request_fits(TurnState& ts, const TurnRules& rules, int player, int empire,
 // Whether `giver` still has something of what is written down for `taker`; money is cut to what is left of it.
 bool goods_left(TurnState& ts, const TurnRules& rules, int giver, int taker) {
     RecordTable& pl = ts.players;
-    if (pl.u8_of(giver, 0x75F, taker) != 0) {
-        return true;  // a tribute
+    if (const int tribute = pl.u8_of(giver, 0x75F, taker); tribute != 0) {
+        // Not while the taker pays the giver, and only for more than runs already: the new one replaces it (#2661).
+        return pl.i16_of(taker, dip::kTribute, giver) <= 0 && tribute > pl.i16_of(giver, dip::kTribute, taker);
     }
     if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
         return may_still_take(ts, rules, giver, taker, tech);

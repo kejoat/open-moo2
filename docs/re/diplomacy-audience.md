@@ -148,7 +148,12 @@ another entry: "Text entries" below.
 **In an audience** the answers go through the same decoder (*verified* 2026-12-29, 1.31): the refusal 0x92 names the star of +0x67F, one wording of the agreement to peace (0x87) the stardate. In all five languages the only
 messages with a star are those of kind 5 (0x17, 0x20, 0x2B, 0x34, 0x3D, 0x92) and kind 10 (0x50, 0x97); those of the kinds 6, 7, 11 and 15 name none. The star is the one
 the word holds at that moment, and any event since the quarrel may have written over it (R251). In the remake the answer carries the star (`CommandResult::offer_star`, #2401), so a person at another computer
-learns it with the answer only.
+learns it with the answer only. **All marks of the answers 0x82 to 0xAF** in the
+five languages of 1.31 (*verified* in the data files, 2026-12-31, #2662): besides the names of the two empires and their leaders only the star (0x92, 0x97), the date (one wording of 0x87), the
+offer (0xAA), the word for a gift (0x89, which nobody ever says, #831) and, in English only, the article before the speaker's race (one of 16 wordings of 0x82). No refusal names a treaty, a third
+empire or a building, and the offer of a joint war (0x7D) names nobody. `ambassador_terms_data_test.cpp` checks it. The Remake shows a refusal for an unanswered demand and
+keeps repeated acceptances. Classic repeats the previous message for the former and shows a refusal for the latter
+([details](diplomacy-actions.md), #2659, #2660).
 
 ## Before an attack planned in secret (#870, *verified* 2026-12-24 in the running original, 1.31 English)
 

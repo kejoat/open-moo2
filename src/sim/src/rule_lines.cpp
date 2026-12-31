@@ -196,6 +196,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.diplomacy.person_after_computer",
      "Treaties please a computer empire wherever it stands in the list of empires.",
      "Verträge erfreuen ein Computerreich, wo immer es in der Liste der Reiche steht."},
+    {"fix.diplomacy.promised_war", "An empire that promises war still declares it if asked to end the alliance too.",
+     "Ein Reich erklärt wie versprochen Krieg, auch wenn es noch das Bündnis lösen soll."},
     {"fix.diplomacy.relation_overflow", "An empire you attack gets angry and no longer jumps back to friendship.",
      "Ein angegriffenes Reich wird wütend und springt nicht mehr zurück zur Freundschaft."},
     {"fix.diplomacy.right_names", "An ambassador names the empire and the system that are really meant.",

@@ -237,8 +237,8 @@ private:
     // Whether `giver` has something of what is written down for `taker`.
     bool has_goods(sim::TurnState& s, int giver, int taker) {
         const sim::RecordTable& pl = s.players;
-        if (pl.u8_of(giver, 0x75F, taker) != 0) {
-            return true;
+        if (const int tribute = pl.u8_of(giver, 0x75F, taker); tribute != 0) {
+            return pl.i16_of(taker, dip::kTribute, giver) <= 0 && tribute > pl.i16_of(giver, dip::kTribute, taker);
         }
         if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
             // Nobody is asked for what the other one has by now (#2047).

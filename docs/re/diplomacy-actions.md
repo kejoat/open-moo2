@@ -56,7 +56,8 @@ Usable only when `diplomacy_can_change` (kind) allows it (the submenu shows the 
 The reply message: class 0 or 3 keep the answer's message; after a counter-offer 0xAA is shown with the question, then the
 treaty's message when the human agreed (0x83 pact, 0x84 alliance, 0x87 peace, 0x85 trade, 0x86 research) and the plain refusal
 0x8A when not. A reply equal to the message already on screen becomes 0x8A (the original compares with the last message:
-the UI does it, `CommandResult::reply` 0 means "no new message").
+the UI does it, `CommandResult::reply` 0 means "no new message"). Classic keeps this comparison. The Remake shows
+the acceptance again when the second treaty was signed too, for example when an ally answers both trade and research with 0x88 (#2660).
 
 **Signing a trade or research treaty** (*verified*, the whole player table equal): both empires' `bond` (+0x72F) grows by the
 personality's unit, the flag (+0x62F trade, +0x637 research) is set on both sides, and the value words are written for
@@ -128,6 +129,10 @@ component), then **one more** refusal penalty by the handler (so -60 even when a
 | 5 | none in the handler; the answer itself writes a counter `10 + rnd(50) + rnd(50)` into `+0x806` of the partner, indexed by empire **0** (the handler passes 0, not the asker: kept) |
 | 6 | the human gains the technology (`gain_tech`) |
 | 8 | the partner's counter for the human (+0x80E + human) = `10 + rnd(50) + rnd(50)` |
+
+The original keeps only the last promise for each pair. With `fix.diplomacy.promised_war` (#2663, on in new Remake games)
+an accepted demand of kind 2 leaves a pending 0 in place. Declaring war also ends the alliance. The lists only show
+current treaties, so nobody learns what another player has already asked for.
 
 **The answer** (`Diplomacy::demand_answer`): `score = rnd(200) + (power_trend + pop_gap + tech_gap) / 3 + worst_relation +
 2 x bias` (`bias` = the temper table at the partner's personality, 6 while the partner is personality 4 and the **human** has the
@@ -278,8 +283,10 @@ steps, the saved game right after the audience and the saved game after the next
 - **A refused proposal can become the grumpy answer:** the proposal handler (0x19997) sends every reply through
   `diplomacy_grumpy_reply` (0x2755F), as the exchange does: a refusal (0x8A..0x98) of an empire whose gift memory about the player is below
   -3 becomes 0xAF and the memory is drawn anew.
-- **A demand can stay without an answer:** when the empire's score is exactly 0 the message word keeps its old number, so the last message
-  (usually the greeting) comes again in a newly drawn wording.
+- **A demand can stay without an answer.** Without a pact or alliance a score of exactly 0 can leave the message word
+  unchanged. This happens for a demand to make peace with a human unless the empire reacts with war. Classic repeats
+  the last message in a newly drawn wording, even a previous acceptance. The Remake uses the same draw for the refusal
+  0xA8 (#2659). Both keep the demand on the list and apply all six penalties.
 - **Last words:** when a proposal, a break, a demand, a gift or an exchange leaves the pair with a relation component below -99, the
   empire ends the audience with message 0x82 (one more draw).
 - **Wars and peaces agreed for the next turn** (+0x897) stay in memory until that turn, but a *load* clears them: save, load and TURN gives no
@@ -337,7 +344,8 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
   know it, and money comes in full although the giver's treasury holds less (it stops at 0). The Remake looks again before each window (`settle_requests`): switches
   `fix.diplomacy.outdated_requests` (#1715) and `fix.diplomacy.only_own_goods` (#1714). With the second one (#2040) the terms are also
   settled before the audience is shown (also for a save older than the treasury), a technology changes hands only when the taker can
-  get it (`Research::may_get`) and a system only while the giver has a colony there.
+  get it (`Research::may_get`) and a system only while the giver has a colony there. A demand for a
+  tribute is dropped when it is no higher than the one that runs or when the taker pays the giver; a peace offer with such a tribute becomes plain peace (#2661).
 
 ## Verification
 

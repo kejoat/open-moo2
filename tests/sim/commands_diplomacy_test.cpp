@@ -699,6 +699,57 @@ TEST_CASE("diplomacy commands: nobody can be asked for a war or a peace that the
     }
 }
 
+TEST_CASE("diplomacy commands: peace with a person scores zero without a pact (#2659)", "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = diplomacy_state();
+    s.players.w8(kThird, dip::kCtl, 100);
+    for (const auto& [a, b] : {std::pair{kAi, kThird}, std::pair{kThird, kAi}}) {
+        s.players.w8_of(a, dip::kContact, b, 1);
+        s.players.w8_of(a, dip::kTreaty, b, 5);  // at war
+    }
+    const auto r = apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 1, .target = kThird}));
+    REQUIRE(r.ok());
+    CHECK(r.answer == 0);
+    CHECK(r.reply == 0);
+    CHECK(s.players.u8_of(kAi, dip::kPending, kThird) == 0xFF);
+    CHECK(s.players.i16_of(kHuman, dip::kRel0, kAi) == -60);
+}
+
+TEST_CASE("diplomacy commands: a promised war also ends the alliance (#2663)", "[commands][diplomacy][fixes]") {
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        TurnRules rules = classic_rules();
+        if (fixed) {
+            apply_rule_fixes(rules, std::vector<std::string>{"fix.diplomacy.promised_war"});
+        }
+        TurnState s = diplomacy_state();
+        for (const auto& [a, b] : {std::pair{kAi, kThird}, std::pair{kThird, kAi}}) {
+            s.players.w8_of(a, dip::kContact, b, 1);
+            s.players.w8_of(a, dip::kTreaty, b, 2);  // allied
+        }
+        // Make both demands succeed even on the lowest draw.
+        s.players.w8(kAi, dip::kPers, 5);
+        s.players.w32_of(kHuman, dip::kPower, kAi, 10);
+        for (int j = 0; j < 4; ++j) {
+            s.players.w16_of(kHuman, dip::kRel0 + j * dip::kRelStep, kAi, 100);
+        }
+        for (const int kind : {0, 2}) {
+            const auto r = apply_command(
+                s, rules, cmd(Demand{.other = kAi, .kind = static_cast<std::uint8_t>(kind), .target = kThird}));
+            REQUIRE(r.ok());
+            REQUIRE(r.answer == 1);
+        }
+        auto& core = s.diplomacy.core;
+        core.num_players = s.num_players;
+        core.players = std::move(s.players);
+        Diplomacy diplo(s.diplomacy, rules.diplomacy, rules.research);
+        diplo.pending_actions();
+        CHECK(core.players.u8_of(kAi, dip::kTreaty, kThird) == (fixed ? 4 : 0));
+        CHECK(core.players.u8_of(kThird, dip::kTreaty, kAi) == (fixed ? 4 : 0));
+        CHECK(core.players.u8_of(kAi, dip::kPending, kThird) == 0xFF);
+    }
+}
+
 TEST_CASE("diplomacy commands: a dear technology is not given to whom the empire hates, with the repair (#1226)",
           "[commands][diplomacy][fixes]") {
     // The value grows with the difficulty: from 1 on the price of some technologies does not even fit 32 bits.
@@ -811,6 +862,45 @@ TEST_CASE("diplomacy commands: a system gift marks the star for the hand-over", 
     // the star is marked now: it cannot be handed over a second time
     CHECK(apply_command(s, rules, cmd(OfferGift{.other = kAi, .kind = 3, .amount = 1})).refusal ==
           CommandRefusal::not_possible);
+}
+
+TEST_CASE("diplomacy commands: an empire asks for no tribute that runs already (#2661)",
+          "[commands][diplomacy][fixes]") {
+    constexpr int kOffer = 0x75F, kDemand = 0x69, kThreat = 0x6A, kUltimatum = 0x1C;
+    constexpr int kPeace = 0x53, kPeaceForTribute = 0x54, kPeaceWithTribute = 0x55;
+    for (const bool fixed : {false, true}) {
+        TurnRules rules = classic_rules();
+        if (fixed) {
+            apply_rule_fixes(rules, std::vector<std::string>{"fix.diplomacy.only_own_goods"});
+        }
+        struct Running {
+            int payer;    // -1: no tribute runs
+            int percent;  // as the level: 1 = 5, 2 = 10
+            int asked;
+        };
+        for (const auto& [payer, percent, asked] : {Running{-1, 0, 1}, Running{kHuman, 2, 1}, Running{kHuman, 1, 1},
+                                                    Running{kHuman, 1, 2}, Running{kAi, 2, 1}, Running{kAi, 1, 2}}) {
+            for (const int message : {kDemand, kThreat, kUltimatum, kPeaceForTribute, kPeaceWithTribute}) {
+                CAPTURE(fixed, payer, percent, asked, message);
+                TurnState s = diplomacy_state();
+                const bool peace = message == kPeaceForTribute || message == kPeaceWithTribute;
+                for (const auto& [a, b] : {std::pair{kAi, kHuman}, std::pair{kHuman, kAi}}) {
+                    s.players.w8_of(a, kOffer, b, asked);
+                    s.players.w16_of(a, dip::kTribute, b, payer == a ? percent : 0);
+                    s.players.w8_of(a, dip::kTreaty, b, peace ? 5 : 0);
+                }
+                s.players.w8_of(kAi, dip::kEvPool, kHuman, message);
+                settle_requests(s, rules);
+                const int without_tribute = peace ? kPeace : 0;
+                // A demand for more than the one who shall pay does already stays, as in the original.
+                const bool more = payer == (message == kPeaceWithTribute ? kAi : kHuman) && asked > percent;
+                const bool dropped = fixed && payer >= 0 && !more;
+                CHECK(s.players.u8_of(kAi, dip::kEvPool, kHuman) == (dropped ? without_tribute : message));
+                CHECK(s.players.i16_of(kHuman, dip::kTribute, kAi) == (payer == kHuman ? percent : 0));
+                CHECK(s.players.i16_of(kAi, dip::kTribute, kHuman) == (payer == kAi ? percent : 0));
+            }
+        }
+    }
 }
 
 TEST_CASE("diplomacy commands: a promised system the giver has lost is not handed over (#2040)",

@@ -52,6 +52,7 @@ struct DiplomacyRules {
     bool fix_exchange_is_yes = false;    // fix.diplomacy.exchange_is_yes: every line of the list is a yes (#2278)
     bool fix_right_names = false;        // fix.diplomacy.right_names: messages name the right empire and star (#2398)
     bool fix_person_anywhere = false;    // fix.diplomacy.person_after_computer: people behind a computer empire (#2400)
+    bool fix_promised_war = false;       // fix.diplomacy.promised_war: keep war when asked to end an alliance (#2663)
     bool small_technologies_less =
         false;  // opt.diplomacy.small_technologies_less: see Diplomacy::small_technology (#2433)
 
