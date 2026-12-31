@@ -64,9 +64,15 @@ struct OwnLines {
     friend bool operator==(const OwnLines&, const OwnLines&) = default;
 };
 
+// The turn somebody means who wants to sit down. Over a line he names it by the last word he has (TurnWord): the
+// request can be so long on its way that another one has begun, whose windows he has not read.
+struct TurnMeant {
+    std::uint32_t game = 0, stardate = 0;
+};
+
 struct Request {
-    struct Sit {};  // he sits down for this turn, or comes back to it
-    struct Order {  // the text form of an order (sim::to_text), with his numbers
+    using Sit = TurnMeant;  // he sits down for this turn, or comes back to it
+    struct Order {          // the text form of an order (sim::to_text), with his numbers
         std::string text{};
     };
     struct Preview {  // what the answer to an order would be; nothing changes
@@ -236,6 +242,9 @@ public:
     // The answer to a request that came from the program of `empire`; who it is, the connection says, never the
     // request.
     [[nodiscard]] Answer answer(sim::PlayerId empire, const Request& request);
+    // While a turn runs: the same without a look into the game, which is the turn's then. What was carried out before
+    // is said again, and whoever wants to sit down hears "not now". Nothing = it has to wait for the end of the turn.
+    [[nodiscard]] std::optional<Answer> answer_in_turn(sim::PlayerId empire, const Request& request);
 
     // The hooks of a turn that runs without windows: questions for a person at another computer go to him, all others
     // to `here`. A turn with windows asks TurnGuests (turn_run.cpp).

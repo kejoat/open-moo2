@@ -424,7 +424,7 @@ public:
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map.has_value());
         if (const auto guest = guests.find(e); guest != guests.end()) {
-            const std::string error = app::sit_down_far(*guest->second);
+            const std::string error = far_one_sits(e);
             INFO(error);
             REQUIRE(error.empty());
             same_news(*guest->second);
@@ -464,6 +464,18 @@ public:
     [[nodiscard]] app::Session& player(std::uint16_t e) {
         const auto guest = guests.find(e);
         return guest != guests.end() ? *guest->second : *host;
+    }
+
+    // Over a line: lets the time pass until his program knows that he may sit down, as every program waits for it.
+    std::function<void(std::uint16_t)> until_his_turn{};
+    // Returns the error, "" when he sits. His word can still be the one from before the turn: "not now", he asks again.
+    std::string far_one_sits(std::uint16_t e) {
+        std::string error = app::sit_down_far(player(e));
+        for (int n = 0; n < 100 && !error.empty() && until_his_turn; ++n) {
+            until_his_turn(e);
+            error = app::sit_down_far(player(e));
+        }
+        return error;
     }
 
     // One order, made from what he sees at his own computer, at both tables.

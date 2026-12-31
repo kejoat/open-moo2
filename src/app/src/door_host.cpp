@@ -336,6 +336,28 @@ Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
     return out;
 }
 
+std::optional<Answer> HostTable::answer_in_turn(sim::PlayerId empire, const Request& request) {
+    Answer out{.number = request.number, .code = Code::not_now};
+    const auto it = chairs_.find(empire);
+    if (it == chairs_.end()) {
+        return out;  // somebody here plays for him
+    }
+    Chair& chair = it->second;
+    const bool again = request.number == chair.last && chair.last != 0;
+    if (!std::holds_alternative<Request::Sit>(request.what)) {
+        return again ? std::optional{chair.last_answer} : std::nullopt;
+    }
+    // By an old word he thinks that it is his turn. Held until the turn is over, his map would open before the windows
+    // of that turn; so he asks once more when "turn" says so.
+    if (!again && request.number != 1 && request.number != chair.last + 1) {
+        out.code = Code::out_of_step;
+        return out;
+    }
+    chair.last = request.number;
+    chair.last_answer = out;
+    return out;
+}
+
 Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& request) {
     if (std::holds_alternative<Request::Sit>(request.what)) {
         chair.points.clear();
