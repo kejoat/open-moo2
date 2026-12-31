@@ -18,7 +18,7 @@
 namespace openmoo2::campaign {
 struct Bag;
 struct Run;
-}
+}  // namespace openmoo2::campaign
 
 namespace openmoo2::app {
 

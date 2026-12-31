@@ -117,8 +117,9 @@
         "money": { "percent": 50, "max": 300 },
         "technologies": { "max_cost": 400 },
         "leaders": { "choose": 2 },
-        "ships": { "choose": 4, "max_hull": 1, "at_least": 1 }
+        "ships": { "choose": 4, "max_hull": 1, "at_least": 1, "reserve": "escort" }
       },
+      "designs": [{ "id": "escort", "hull": 1 }],
       "briefing": { "pages": [{ "text": "second.briefing" }] },
       "goals": [
         {

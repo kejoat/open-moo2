@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../new_game_input.hpp"
@@ -493,18 +494,24 @@ TEST_CASE("campaign fleet: generated ships and all weapon options cross maps (#2
             }
             CAPTURE(id, bit);
             sim::DesignSpec spec{.name = "Test", .hull = 5, .picture = 43};
-            spec.weapons[0] = {.weapon = static_cast<std::uint8_t>(id), .count = 1, .arc = 16,
+            spec.weapons[0] = {.weapon = static_cast<std::uint8_t>(id),
+                               .count = 1,
+                               .arc = 16,
                                .mods = static_cast<std::uint16_t>(bit ? 1 << bit : 0),
                                .ammo = static_cast<std::uint8_t>(missile ? 5 : 0)};
             sim::store_design(rules, ds, 0, 0, spec);
             put(sd.slot_copy(0, 0), false);
         }
     }
+    std::size_t there = 0;  // the table has free slots in between; the experience says the place in the bag
     for (int i = 0; i < game.num_ships; ++i) {
-        game.ships.w16(i, 0x72, i);
+        if (game.ships.u8(i, 0x64) == 0) {
+            game.ships.w16(i, 0x72, static_cast<std::int64_t>(there++));
+        }
     }
     const Bag bag = campaign::bag_after({}, {}, game, 0, true, false);
-    REQUIRE(bag.ships.size() == static_cast<std::size_t>(game.num_ships));
+    REQUIRE(bag.ships.size() == there);
+    REQUIRE(there > 200);
     auto forged = bag.ships.front();
     ++forged.design.weapons[0].count;
     CHECK_FALSE(sim::fleet_numbers(forged));
@@ -580,8 +587,8 @@ TEST_CASE("campaign fleet: strategic slots stay automatic and BUILD fits local e
     NewMap strategic(false);
     auto& game = *strategic.game;
     const auto prior = sim::fleet_record(game.players, 0, 0);
-    const Bag bag{.designs = {{.design = {.name = "Custom", .hull = 2, .picture = 16},
-                               .drive = 6, .armour = 6, .source = 0}}};
+    const Bag bag{
+        .designs = {{.design = {.name = "Custom", .hull = 2, .picture = 16}, .drive = 6, .armour = 6, .source = 0}}};
     Bring plans;
     plans.designs = true;
     const auto waiting = strategic.bring(bag, plans);
@@ -712,8 +719,8 @@ TEST_CASE("campaign fleet: one mark takes both places and a reservation holds bo
     CHECK(ids == std::vector<int>{2, -2});
     CHECK(pick()->marked() == std::vector<int>{1, -1});  // another attempt
     SECTION("one twin waits and the other is lost") {
-        const auto along = campaign::bring_along(g, all_rules(), map.mission, map.state, bag, take, Level::normal,
-                                                  map.step, &ids);
+        const auto along =
+            campaign::bring_along(g, all_rules(), map.mission, map.state, bag, take, Level::normal, map.step, &ids);
         REQUIRE(along.ships.size() == 1);
         CHECK(along.ships[0].source == 1);
         CHECK(map.serving() == std::vector<int>{2});
@@ -885,7 +892,8 @@ TEST_CASE("campaign bag: mark leaders within both limits, without changing the b
         return campaign::leader_choice(*map.game, all_rules(), map.mission, bag, bring, level);
     };
     CHECK_FALSE(pick({}));
-    CHECK_FALSE(pick(leaders(std::nullopt)));  // no question even when a kind is full
+    REQUIRE(pick(leaders(std::nullopt)));  // five officers for four places, also without a limit of the author
+    CHECK(pick(leaders(std::nullopt))->marked() == std::vector<int>{1, 2, 3, 4, 6, 7});
     CHECK_FALSE(pick(what, Level::hard));
     const auto easy = pick(what, Level::easy);
     REQUIRE(easy);
@@ -904,8 +912,8 @@ TEST_CASE("campaign bag: mark leaders within both limits, without changing the b
     CHECK(choice->counts() == std::array<int, 2>{4, 1});
     CHECK(map.serving().empty());
     const auto ids = choice->marked();
-    const auto along = campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, what,
-                                              Level::normal, map.step, &ids);
+    const auto along =
+        campaign::bring_along(*map.game, all_rules(), map.mission, map.state, bag, what, Level::normal, map.step, &ids);
     CHECK(map.serving() == std::vector<int>{2, 3, 4, 5, 7});
     CHECK(numbers(along) == map.serving());
     CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders == bag.leaders);
@@ -984,6 +992,54 @@ TEST_CASE("campaign bag: leaders come along with their experience, the most expe
     CHECK(map.game->leaders.u16(5, kExperience) == all_rules().leaders.max_experience);
 }
 
+TEST_CASE("campaign: in 300 turns nobody meets a leader the story reserves (#2543)", "[save][campaign]") {
+    // On in the Remake by default: without them a lucky event can stop a long game (campaign_research_test.cpp).
+    auto rules = std::make_unique<sim::TurnRules>(all_rules());
+    rules->events.fix_no_research_field = true;
+    rules->research.fix_chain_self_loop = true;
+    // Who was offered to somebody, served, waited at a star or died, in the whole game.
+    const auto met = [&rules](std::uint32_t seed, const std::vector<int>& reserved) {
+        NewMap map;
+        auto& game = *map.game;
+        game.colony_ship_name = "Settler";
+        game.transport_name = "Troops";
+        game.rng.set_seed(seed);
+        sim::reserve_map_leaders(game, reserved);
+        std::vector<bool> out(static_cast<std::size_t>(game.leaders.count()));
+        for (int turn = 0; turn < 300; ++turn) {
+            const auto report = sim::run_turn(game, *rules);
+            INFO("turn " << turn << ": " << report.error);
+            REQUIRE(report.ok);
+            game.effects.clear();
+            game.notes.clear();
+            for (int l = 0; l < game.leaders.count(); ++l) {
+                if (game.leaders.u8(l, kStatus) != kFree || game.leaders.i8(l, kEmployer) != -1) {
+                    out[static_cast<std::size_t>(l)] = true;
+                }
+            }
+        }
+        return out;
+    };
+    for (const std::uint32_t seed : {11U, 12U}) {
+        CAPTURE(seed);
+        const auto free = met(seed, {});
+        std::vector<int> story;  // every second one of those who turn up when nobody keeps them out
+        bool take = true;
+        for (std::size_t l = 0; l < free.size(); ++l) {
+            if (free[l] && std::exchange(take, !take)) {
+                story.push_back(static_cast<int>(l));
+            }
+        }
+        REQUIRE(story.size() >= 3);
+        const auto held = met(seed, story);
+        for (const int l : story) {
+            CAPTURE(l);
+            CHECK_FALSE(held[static_cast<std::size_t>(l)]);
+        }
+        CHECK(std::ranges::count(held, true) >= 3);  // the others still come
+    }
+}
+
 TEST_CASE("campaign: a reservation removes offers and finds before choosing leaders (#2543)", "[save][campaign]") {
     NewMap map;
     auto& game = *map.game;
@@ -1014,8 +1070,7 @@ TEST_CASE("campaign: a reservation removes offers and finds before choosing lead
     CHECK(numbers(campaign::bag_after(bag, along, game, 0)) == std::vector<int>{1, 4, 5});
 }
 
-TEST_CASE("campaign: a gift needs room, never takes an employed leader and costs nothing (#2543)",
-          "[save][campaign]") {
+TEST_CASE("campaign: a gift needs room, never takes an employed leader and costs nothing (#2543)", "[save][campaign]") {
     NewMap map;
     auto& game = *map.game;
     const auto order = [&](sim::CampaignOrderKind kind, int who) {
@@ -1060,7 +1115,8 @@ TEST_CASE("campaign: a gift withdraws only an offer that no longer fits (#2543)"
             game.players.w32(empire, kTreasury, 10000);
             REQUIRE(sim::carry_out_order(game, map.mission, map.state,
                                          {.kind = sim::CampaignOrderKind::give_leader, .who = empire, .number = 4},
-                                         map.step, &all_rules()).empty());
+                                         map.step, &all_rules())
+                        .empty());
             CHECK(map.serving(empire) == std::vector<int>{1, 2, 3, 4});
             CHECK(game.players.i8(empire, kPendingOffer) == (kind == 0 ? -1 : 5));
             CHECK(game.leaders.i8(5, kEmployer) == (kind == 0 ? -1 : empire));

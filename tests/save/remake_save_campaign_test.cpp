@@ -85,7 +85,7 @@ TEST_CASE("remake save: the choice of leaders has its own optional section (#252
     RemakeSave save = game(true);
     const auto old = serialize_remake_save(save, "c.omsave");
     REQUIRE(old);
-    CHECK_FALSE(has_tag(*old, "pick"));
+    CHECK(parse_remake_save(*old, "c.omsave")->campaign_pick.empty());
     save.campaign_pick = {"map first 2 0", "leader 12"};
     const auto bytes = serialize_remake_save(save, "c.omsave");
     REQUIRE(bytes);

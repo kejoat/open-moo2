@@ -406,10 +406,16 @@ void ChartScreen::station_spots(std::vector<Spot>& out, const Places& at) const 
         }
         if (const auto& f = at.map_fleet; f.w > 0) {
             const int half = f.w / 2;
-            out.push_back({.id = kBringShips, .kind = Spot::Kind::lamp, .rect = {f.x, f.y, half - 2, f.h},
-                           .label = say({"Ships", "Schiffe"}), .on = s->brings_ships});
-            out.push_back({.id = kBringDesigns, .kind = Spot::Kind::lamp, .rect = {f.x + half, f.y, half, f.h},
-                           .label = say({"Designs", "Entwürfe"}), .on = s->brings_designs});
+            out.push_back({.id = kBringShips,
+                           .kind = Spot::Kind::lamp,
+                           .rect = {f.x, f.y, half - 2, f.h},
+                           .label = say({"Ships", "Schiffe"}),
+                           .on = s->brings_ships});
+            out.push_back({.id = kBringDesigns,
+                           .kind = Spot::Kind::lamp,
+                           .rect = {f.x + half, f.y, half, f.h},
+                           .label = say({"Designs", "Entwürfe"}),
+                           .on = s->brings_designs});
         }
         const int id = place_->chart.leader;
         const auto i = static_cast<std::size_t>(id);

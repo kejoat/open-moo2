@@ -998,13 +998,13 @@ such a campaign with a sentence.
 
 **Ships and designs (#2525, S201).** The destination map can say
 `"bring": {"ships": {"choose": 4, "max_hull": 3, "at_least": 1, "reserve": "escort", "group": "veterans"}, "leaders": {}, "designs": true}`.
-An empty ship object admits every size and number. The two counts may vary by difficulty. A positive minimum needs a named design of this map within the hull limit. It fills the shortfall after selection, even on the first map. Reserves and arrivals count together for the optional group, before starting orders. Use a group when `remove_ships` should clear only the starting fleet. An unavailable reserve leaves a shortfall in the report.
+An empty ship object admits every size and number. The two counts may vary by difficulty. A positive minimum needs a named design of this map within the hull limit. It fills the shortfall after selection, even on the first map. Reserves and arrivals count together for the optional group, before starting orders. `remove_ships` in `at_start` spares them with or without a group (`MissionState::arrivals`, empty once the start is over): what a player brought must not be cleared away with the fleet of the new game. A later event takes every ship without a group. An unavailable reserve leaves a shortfall in the report.
 
 - Only the mission's human empire supplies and receives the fleet, regardless of whose turn or seat is current. Campaigns have one human. Ordinary hot-seat games never use the bag.
 - Ships in orbit, travelling, ordered to move or being refitted arrive repaired at the new home star with their existing design, name, crew level and experience. Movement, damage, unfinished work and old destinations stay behind. Colony ships, outpost ships and troop transports travel as ships too. A hull still on the production list, a scrapped ship or a loss is no survivor.
 - The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A locked part or an unsupported design leaves the ship waiting. The five player design slots travel separately when `designs` is true. The oldest buildable plan for each slot replaces the corresponding starting design. BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
 - A serving officer and ship travel together or wait together. Both limits apply. Without permission to take leaders, or with a reservation or no officer place, the ship waits. A leader without a ship follows the usual rule. With no ship transfer on the campaign route the old leader rules remain unchanged.
-- One page lets the player mark ships and leaders when places are contested. A ship with an officer uses both places. The bag keeps each unmarked ship, even an identical sister ship. A retry uses the original bag. After play only survivors of the current fleet join those still waiting.
+- One page lets the player mark ships and leaders when places are contested. Marked at the start are the most experienced leaders, and of the ships without an officer the warships, the larger hulls and the better crews first (`plan_for()`), so whoever only presses Enter gets a good fleet. A ship with an officer uses both places. The bag keeps each unmarked ship, even an identical sister ship. A retry uses the original bag. After play only survivors of the current fleet join those still waiting.
 - Free fleet slots are a hard limit. Excess ships wait. Command points are a soft limit. The report before the briefing lists arrivals, reserves, waiting ships and their reasons, missing reserves and the actual excess command cost per turn. The cost includes starting orders. A first-turn load uses the saved report and never creates ships again.
 
 The report counts ships and designs by outcome, including each reason for waiting. **D** or a right click opens
@@ -1056,7 +1056,7 @@ The current locks live in player marks and in `MISN` as `reserved 0 <word> <bits
 
 **Choosing leaders (#2524).** With a positive `bring.leaders.choose` and more eligible leaders than places, `app/campaign_leaders` shows the bag before any starting orders. Reserved leaders, other unavailable leaders and kinds with no free place do not count towards opening the page. It reads the new map's leader records, including the kind, and previews saved skills and experience with the same rules as the leaders screen.
 The initial marks follow experience, breaking ties by record number. The total limit depends on difficulty. Each kind has four places under the usual rules. The player can take fewer, even none.
-Only the marked leaders get orders. A retry asks again with the same bag. Without a limit, with zero places or when all fit, there is no question.
+Only the marked leaders get orders. A retry asks again with the same bag. With zero places or when all fit, there is no question. Four places of each kind are a limit, too, also without `choose`.
 
 A first-turn save records confirmation in the optional `pick` section. It names this attempt and the leaders who came, even if the list is empty. Loading checks it against `along` and ignores a mismatch. Older saves still have the actual arrivals in `MISN`. Loading never repeats the choice or the orders.
 
@@ -1071,8 +1071,9 @@ After the officer, optional `captured`, `refit` and `extra <bits>` qualify the d
 zero-based index of an earlier ship without an officer, crew level, XP and optionally a replacement name. It copies
 the equipment, never the identity. In a run file, each `keep <first> <count>` copies an ordered, disjoint range
 of the preceding entrance's ships before the new rows. Indices in twins refer to new rows. The reader bounds the
-ranges, expansion and final fleet and checks officers again. After four million copied rows the writer uses
-explicit rows. The run and each fleet section retain their 16 MiB limits. No entrance drops ships to save space.
+ranges, expansion and final fleet and checks officers again. After one million copied rows the writer uses
+explicit rows. A file with ships or designs has the minor version 2, so a program from before says that a newer one
+wrote it. The run and each fleet section retain their 16 MiB limits. No entrance drops ships to save space.
 
 `MISN` keeps the original design of each pending refit in a `refit` line. Old saves and runs load without these
 extensions. A refit already underway in such a save has only the design in the ship record. Its earlier equipment

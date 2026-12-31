@@ -143,6 +143,20 @@ TEST_CASE("run file: a newer one is called newer, a damaged one never", "[campai
     CHECK_FALSE(damaged.error().newer);
 }
 
+TEST_CASE("run file: its minor version says what it holds, so an older program knows (#2525)", "[campaign][runs]") {
+    constexpr std::size_t kMinor = 18;
+    RunFile file = three();
+    CHECK(write_run_file(file)[kMinor] == 0);
+    file.entrances.front().run.bag.money = 5;
+    CHECK(write_run_file(file)[kMinor] == 1);
+    RunFile planned = file;
+    planned.entrances.back().run.bag.designs.push_back({.design = {.name = "Plan"}, .source = 0});
+    CHECK(write_run_file(planned)[kMinor] == 2);
+    file.entrances.back().run.bag.ships.push_back({.design = {.name = "Ship"}});
+    CHECK(write_run_file(file)[kMinor] == 2);
+    CHECK(read_run_file(write_run_file(file)).has_value());
+}
+
 TEST_CASE("run file: stations of two runs, and a place nobody has, are refused", "[campaign][runs]") {
     RunFile file = three();
     file.entrances[1].run.seed = 8;

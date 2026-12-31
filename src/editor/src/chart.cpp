@@ -43,9 +43,8 @@ std::pair<bool, bool> bring_in(const JsonValue& v) {
         const JsonValue* part = bring->find(name);
         return part != nullptr && part->is_object() && part->members.empty();
     });
-    const auto parts = std::ranges::count_if(bring->members, [](const auto& member) {
-        return member.key != "ships" && member.key != "designs";
-    });
+    const auto parts = std::ranges::count_if(
+        bring->members, [](const auto& member) { return member.key != "ships" && member.key != "designs"; });
     return {parts != 0, parts != 0 && (!all || parts != static_cast<int>(kComesAlong.size()))};
 }
 

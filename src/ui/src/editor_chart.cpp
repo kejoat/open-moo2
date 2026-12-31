@@ -1124,9 +1124,10 @@ Transition ChartScreen::press(int id) {
         int& leader = place_->chart.leader;
         leader = (leader + (id == kLeaderAfter ? 1 : kCount - 1)) % kCount;
     } else if (id == kMapReserve) {
-        after(desk.change_chart(say({"a leader for the story", "ein Anführer für die Geschichte"}),
-                                [&](const ChartEdit& edit) { return edit.toggle_leader(station, place_->chart.leader); }),
-              false);
+        after(
+            desk.change_chart(say({"a leader for the story", "ein Anführer für die Geschichte"}),
+                              [&](const ChartEdit& edit) { return edit.toggle_leader(station, place_->chart.leader); }),
+            false);
     } else if (id == kBringShips || id == kBringDesigns) {
         after(desk.change_chart(say({"ships and designs", "Schiffe und Entwürfe"}),
                                 [&](const ChartEdit& edit) { return edit.toggle_fleet(station, id == kBringDesigns); }),
@@ -1828,7 +1829,8 @@ std::optional<std::pair<std::string, std::string>> ChartScreen::help_of(int id) 
              "Das Geld, die Technologien und die Anführer, die der Spieler am Ende einer Karte hat, kommen in diese "
              "mit. Schreibe in der Datei unter bring etwa \"leaders\": { \"choose\": 2 }. Dann darf der Spieler bis "
              "zu zwei Anführer wählen. Die übrigen warten auf eine spätere Karte."}},
-        Help{kBringShips, kBringDesigns,
+        Help{kBringShips,
+             kBringDesigns,
              {"Ships and designs", "Schiffe und Entwürfe"},
              {"Ships keep their crew and officers. Allow leaders too for ships with officers. Designs brings the "
               "player's plans. In bring.ships set choose, max_hull, group and at_least with a reserve design.",

@@ -673,9 +673,8 @@ std::string check_run(const Package& package, const Run& run, const StationsOfSt
         })) {
         return "the campaign takes no ships along";
     }
-    if (!run.bag.designs.empty() && std::ranges::none_of(package.campaign.stations, [](const Station& s) {
-            return s.map.bring.designs;
-        })) {
+    if (!run.bag.designs.empty() &&
+        std::ranges::none_of(package.campaign.stations, [](const Station& s) { return s.map.bring.designs; })) {
         return "the campaign takes no designs along";
     }
     for (const Decision& d : run.decisions) {

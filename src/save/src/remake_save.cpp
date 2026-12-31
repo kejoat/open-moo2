@@ -1800,8 +1800,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             text += line;
             text += '\n';
         }
-        const auto limit = lines == &campaign_run || lines == &save.campaign_map ? kRemakeMaxFleetSection
-                                                                                : kRemakeMaxTextSection;
+        const auto limit =
+            lines == &campaign_run || lines == &save.campaign_map ? kRemakeMaxFleetSection : kRemakeMaxTextSection;
         if (text.size() > limit) {
             return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
                                          std::format("section {} of {} bytes, at most {}", tag, text.size(), limit))};

@@ -430,7 +430,11 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         order.kept.clear();
         order.refits = {{.ship = kOld, .design_slot = 0, .kept = cheap}};
         const auto old = s.ships.u32(kOld, 0x10);
-        s.players.set_mark(kWatchRefits, 1);
+        TurnState other = s;
+        other.players.set_mark(kWatchRefits, static_cast<std::uint32_t>(kPlayer + 2));  // another empire's fleet
+        REQUIRE(apply_command(other, rules, {.player = kPlayer, .order = order}).ok());
+        CHECK(other.players.mark(refit_mark(kOld) + kRefitWords - 1) == 0);
+        s.players.set_mark(kWatchRefits, static_cast<std::uint32_t>(kPlayer + 1));
         REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = order}).ok());
         CHECK(s.players.mark(refit_mark(kOld) + 4) == old);
         CHECK(s.players.mark(refit_mark(kOld) + kRefitWords - 1) != 0);
