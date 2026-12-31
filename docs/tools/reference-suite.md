@@ -24,12 +24,17 @@ py -3 -I original/tools/reference_suite.py --write-counts                       
 The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 the group `same-view` (2 minutes with `windows-checked`) sets the time of the whole suite.
 
 **Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` or `--slow-only` is given: once a day, not before every merge. Today these are recorded games
-(`recorded-game-*`, #1827, #1934, #2102; seven games, two of them not slow, take 4 minutes together with two jobs, the four long ones of `parity-player` about 25; the two of `player-rest-G`, the prepared events, finds and orders come on top) and the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen.
+(`recorded-game-*`, #1827, #1934, #2102; seven games, two of them not slow, take 4 minutes together with two jobs, the four long ones of `parity-player` about 25; the two of `player-rest-G`, the prepared events, finds and orders come on top), the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen, and the three `campaign-*-long` (below).
 **The daily run takes every one of them**, not a chosen part: until 2026-12-29 it took only `same-view-whole-*`, and a recorded game differed for a day before anybody saw it (#2349).
 
 ```
 py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow-only --jobs 4
 ```
+
+**The campaigns with French, Spanish and Italian data** (#2849): `campaign-fr`, `campaign-es`, `campaign-it` run before every merge (104 tests, about 2 minutes each with `windows-checked`,
+measured 2026-12-31, six groups side by side); `campaign-fr-long`, `campaign-es-long`, `campaign-it-long` are slow runs with the other 44 (the tutorial, every crash, every branch; about 7.5 minutes each).
+They have `"if_installed"` in the table: on a place without these data the report says `skipped`, the missing folder and why, and stays green. With the data the line of the run
+says how many of its tests ran, and it is red when none did; a test that skips itself there passes in the run with English data, so nobody would see it otherwise.
 
 **Runs that measure real time** (`"alone"` in the table, with the reason: `beside-run`, `pointer-clock`, `turn-line`, `turn-line-de`) start when all others are done, one after the other, so that their limits can stay strict: beside ten
 others `beside-run` got 384 of the more than 400 pictures it wants, alone about 480. Red all the same, because somebody else keeps the PC busy: that run starts once more, alone, the second result counts, and `RAN TWICE` names what came out both times.
@@ -58,6 +63,7 @@ error (no test program, a reference missing, bad arguments). `--json`: keys `ran
   `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
   `slow`: only with `--slow` or `--slow-only`; `timeout`: seconds for this run instead of `--timeout`. A run that is stopped for its time shows what it has written to the standard error until then.
   `alone`: why this run measures real time and must have the PC for itself (above).
+  `if_installed`: the run needs game data that not every place has, with the reason that the report shows (above).
   Several runs may use the same variable with different case folders; one test may run in several runs.
   A run with `recorded` in place of `tests` and `env` plays a recorded game with the game program of the same build: `tool` (`human_cmp.py` or `series_cmp.py` in [`turncmp`](../../original/tools/turncmp/README.md)), `series` (`refs:PATH`), `args`
   (`--known 6:orders,11:turn` names the differences that are explained; any other turns the run red). Most of them are slow runs.

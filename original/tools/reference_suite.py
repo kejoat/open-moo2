@@ -13,6 +13,8 @@ skip is how a broken match with the original went unnoticed. So does a list of c
 `reference_cases.json` holds the number of cases of every reference, written by `--write-counts`, never by hand.
 Runs with "alone" in the table measure real time: they start one after the other when all others are done. One that is
 red all the same (somebody else keeps the PC busy) runs once more, and the report names what came out both times.
+Runs with "if_installed" need game data that not every place has (#2849): without them the report says "skipped" and
+why; with them it says how many tests ran, and the run is red when none did.
 
 Examples:
     py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
@@ -98,6 +100,11 @@ class RunResult:
     problem: str = ""  # the whole run failed: crash, nothing matched, no report
     first_try: RunResult | None = None  # of a run with "alone" that was red at first: that result, this one is the second
     finds: list[str] = field(default_factory=list)  # red checks of a run that has no result of its tests
+    counted: bool = False  # a run with "if_installed": the report says how many of its tests ran
+    absent: str = ""  # such a run on a place without its data: why it did not start
+
+    def ran(self) -> int:
+        return sum(1 for t in self.tests if t.status != "skipped")
 
 
 def load_table(path: Path = TABLE) -> dict:
@@ -438,6 +445,25 @@ def run_one(run: dict, exe: Path, refs: Path, game: Path, scratch: Path, timeout
     return result
 
 
+def not_installed(run: dict, refs: Path, game: Path, scratch: Path) -> str:
+    """Why a run with "if_installed" cannot start here: the installs that are missing, and the reason of the table; else ''."""
+    if "if_installed" not in run:
+        return ""
+    paths = [resolve_value(part, refs, game, scratch, run["id"])[1][0] for spec in run["env"].values()
+             for part in spec.split(";") if part.startswith("install:")]
+    missing = [str(p) for p in paths if not p.is_dir()]
+    return f"no game data in {', '.join(missing)} ({run['if_installed']})" if missing else ""
+
+
+def count_ran(run: dict, result: RunResult) -> None:
+    """A run with "if_installed" tells how many tests ran. None = red: the same tests pass in another run with other
+    data, so nobody would notice."""
+    result.counted = "if_installed" in run
+    if result.counted and not result.problem and result.ran() == 0:
+        why = result.tests[0].detail if result.tests else "nothing matched"
+        result.problem = f"none of its {len(result.tests)} tests ran, the first says: {why}"
+
+
 def is_red(result: RunResult) -> bool:
     return bool(result.problem) or any(t.status == "failed" for t in result.tests)
 
@@ -527,7 +553,8 @@ def build_report(results: list[RunResult], combined: dict, table: dict, seconds:
         "unexpected_skips": len(combined["unexpected"]),
         "assertions": sum(r.assertions for r in results),
         "seconds": round(seconds, 1),
-        "runs": [{"id": r.run_id, "seconds": round(r.seconds, 1), "tests": len(r.tests), "problem": r.problem}
+        "runs": [{"id": r.run_id, "seconds": round(r.seconds, 1), "tests": len(r.tests), "problem": r.problem,
+                  **({"ran": r.ran()} if r.counted else {}), **({"absent": r.absent} if r.absent else {})}
                  for r in results],
         "failures": [{"test": t.name, "run": t.run, "runs": combined["failed_runs"][t.name], "detail": t.detail,
                       "finds": combined["finds"][t.name]} for t in combined["failed"]],
@@ -547,7 +574,10 @@ def print_report(rep: dict, out=None) -> None:
     emit(f"reference suite: ran {rep['ran']}, passed {rep['passed']}, failed {rep['failed']}, skipped {rep['skipped']} "
           f"({rep['assertions']} assertions, {rep['seconds']} s)")
     for run in rep["runs"]:
-        emit(f"  run {run['id']}: {run['tests']} tests, {run['seconds']} s")
+        if run.get("absent"):
+            emit(f"  run {run['id']}: skipped, {run['absent']}")
+            continue
+        emit(f"  run {run['id']}: {run['tests']} tests, {run['seconds']} s" + (f", {run['ran']} of them ran" if "ran" in run else ""))
     for p in rep["problems"]:
         emit(f"PROBLEM in run {p['run']}: {p['problem']}")
         for line in p["finds"]:
@@ -620,7 +650,8 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK
         if args.write_counts:
             with tempfile.TemporaryDirectory() as empty:
-                check_references(table["runs"], args.refs.resolve(), args.game.resolve(), Path(empty))
+                where = args.refs.resolve(), args.game.resolve(), Path(empty)
+                check_references([r for r in table["runs"] if not not_installed(r, *where)], *where)
             changes = write_counts(table["runs"], args.refs.resolve(), args.fewer)
             print("\n".join(changes) or "every number stands already")
             return EXIT_OK
@@ -645,6 +676,8 @@ def main(argv: list[str] | None = None) -> int:
         temp.mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
         try:
+            absent = {r["id"]: why for r in runs if (why := not_installed(r, refs, game, scratch))}
+            chosen, runs = runs, [r for r in runs if r["id"] not in absent]
             check_references(runs, refs, game, scratch)
             if any("recorded" in r for r in runs):
                 find_game_program(exe)  # a build without it is told before anything runs
@@ -652,7 +685,10 @@ def main(argv: list[str] | None = None) -> int:
             for line in more:
                 log.warning("more cases than noted, note them with --write-counts: %s", line)
             started = time.monotonic()
-            results = run_all(runs, exe, refs, game, scratch, args.timeout, args.jobs)
+            done = {r.run_id: r for r in run_all(runs, exe, refs, game, scratch, args.timeout, args.jobs)}
+            for run in runs:
+                count_ran(run, done[run["id"]])
+            results = [done[r["id"]] if r["id"] in done else RunResult(r["id"], absent=absent[r["id"]]) for r in chosen]
             for r in results:  # after the run, so that the other cases are compared all the same
                 r.problem = "; ".join(t for t in (wrong.get(r.run_id, ""), r.problem) if t)
             rep_table = table if not args.only else {**table, "allowed_skips": table["allowed_skips"]}
