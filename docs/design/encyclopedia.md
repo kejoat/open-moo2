@@ -44,13 +44,13 @@ on those of their buildings and ship parts). Facts only: each rests on the code 
 `Builder::link()` resolves the marks when all pages exist, so the order of the pages does not matter. A mark without a page, or to a page that is hidden, leaves its words as plain text.
 Values (`BookFact`) take no marks. Nobody fills `BookPage::links` for a sentence: the pass does it (`app/src/book_links`). What belongs together (technologies of one field, what a technology gives, the traits of a race and the
 races with a trait, the pages about planets) is handed to it with a short sentence: where the text names all of them, in small or capital letters, it links those words, else the sentence stands below the text and names all.
-There is no list "See also" any more. Tab leads to the links, the arrows from one to the next in the order of the text.
+The modifications of a weapon are linked where its text names them. There is no list "See also" any more. Tab leads to the links, the arrows from one to the next in the order of the text.
 
 **Known (#2415, #2808):** the button `known` (German `erforscht`) beside the search leaves out what the empire lacks: the list the original's technology review has. Its ground is green while it is on.
 A search always finds everything, and some lists hold nothing the empire can lack: there it is dim, does nothing and stands where it stood. A book without anything of that kind (no game) has no button, and the search takes its room.
 
 **The room of the pictures (#2810, #2632, `ui/src/book_room`):** every picture stands in front of the same black room of green lines in perspective, two walls and a floor, as in the original's technology review. It has one size and
-one place on all pages, whatever stands in it or how long the name is. In the third column it goes from wall to wall with 8 pixels round it, as high as it is wide where the window has so many rows; it stays there while the text scrolls.
+one place on all pages, whatever stands in it or how long the name is. In the third column it goes from wall to wall and down to the end with 8 pixels round it, but at most a quarter higher than wide; it stays there while the text scrolls.
 On the page it is 180 x 139 as the original's, or a little narrower so that 150 pixels are left for the numbers, and moves with the rows. The lines are our own, seen by a camera fitted to the original's picture; only the width says how
 large the squares are, so they are never distorted. The picture stands in the middle and covers at most two thirds of the width and three quarters of the height (`ui/src/picture_fit`): so pictures of 37 to 194 dots have about the
 same size, a tower is higher and a flat thing wider. Every dot is the mean of what it covers, in the picture's own colours; none is enlarged more than three times.
@@ -66,7 +66,7 @@ It is the switch `encyclopedia_still` (page Interface, off at first), so it coun
 then a click does nothing, as on pictures that do not turn. A page begins at the frame that is nearest to the view of its still picture (`nearest_frame`). What a held page shows is decided in one place, `EncyclopediaScreen::find_turning`.
 
 **Other pictures (`ui/book_pictures`):** the page of a race has its portrait from the race selection (#2814). The page about climates has a globe for each of the ten, that about sizes the same planet in all five, in their true
-proportions, each with its name below it (#2812); they are the globes of the battles. As many rows as let them be largest, the longer rows in the middle. Portraits and globes have palettes of their own; the window has 64 colours free
+proportions on one line, each with its name below it (#2812); they are the globes of the battles. As many rows as let them be largest without names that touch, the longer rows in the middle. Portraits and globes have palettes of their own; the window has 64 colours free
 for the picture, so their shades are brought into the 64 that serve them best. The data has no picture for gravity and minerals.
 
 **A trial for the owner (Q155):** `encyclopedia_stop_still`, off at first, shows the still picture after stop (`ui/stop_picture`): scaled to the size of the turning one and laid on its place. Where the turn has a

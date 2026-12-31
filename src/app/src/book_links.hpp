@@ -16,7 +16,8 @@
 
 namespace openmoo2::app {
 
-// A sentence that names pages: "before A, B and C after".
+// A sentence that names pages: "before A, B and C after". With an empty `before` it is never said: only the pages the
+// text names are linked.
 struct LinkSentence {
     std::string before{};  // font codes
     std::string after{};

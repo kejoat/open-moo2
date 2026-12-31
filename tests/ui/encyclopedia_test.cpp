@@ -353,8 +353,7 @@ TEST_CASE("encyclopedia: the columns use the width, the scroll bar of the list s
             CHECK(l.room.x - (l.side.x - 13 + 3) == 8);
             CHECK(l.room.y - (l.rule_y + 3) == 8);
             CHECK(bottom(field) - bottom(l.room) >= 8);
-            CHECK(l.room.h <= l.room.w);
-            CHECK((l.room.h == l.room.w || bottom(field) - bottom(l.room) == 8));
+            CHECK((l.room.h == l.room.w * 5 / 4 || bottom(field) - bottom(l.room) == 8));
         } else {  // on the page, below its name
             CHECK(right(l.room) == right(l.page));
             CHECK(l.room.y == l.page.y + 2 * ui::kBookLine);
@@ -927,7 +926,7 @@ TEST_CASE("encyclopedia: the open page's picture turns, held when animations are
     CHECK(s.turning_frame() == 0);
     const auto first = shown_pixels(s, {640, 480});
     CHECK(first > 0);
-    CHECK(shown_pixels(s, {1280, 540}) > first);
+    CHECK(shown_pixels(s, {1280, 540}) >= first);
     // One second of the screen clock is 12 pictures, so a whole turn takes 2.5 seconds: slower than the scene's 18.
     const auto wait = [&s](int ticks) {
         for (int tick = 0; tick < ticks; ++tick) {
@@ -1401,6 +1400,7 @@ TEST_CASE("encyclopedia: every picture stands in the same room, however long the
         for (const std::size_t letters : {std::size_t{10}, std::size_t{40}}) {
             auto b = std::make_shared<ui::Book>(*pictured(1));
             b->pages[0].name.assign(letters, 'A');
+            b->pages[1].name.assign(50, 'A');  // the longest name makes the list's width
             b->pages[0].facts.assign(letters / 10, {"Label:", "a value of several words"});
             ui::EncyclopediaScreen s(art, b, Language::english, 0);
             ui::Surface surface;

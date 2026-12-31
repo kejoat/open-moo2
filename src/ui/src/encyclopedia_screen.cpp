@@ -296,12 +296,12 @@ EncyclopediaLayout encyclopedia_layout(render::Size canvas, const BookMeasures& 
     const bool third = text >= kLeastText;
     l.page = {page_x, top, third ? text : width, page_h};
     l.page_bar = {l.page.x + l.page.w + 8, top, kScrollBarWidth, page_h};
-    if (third) {  // from wall to wall of the column, as high as it is wide where there is room
+    if (third) {  // from wall to wall of the column and down to its end, unless that made it much higher than wide
         l.side = {l.page_bar.x + kScrollBarWidth + 3 + kGutter / 2 + 1, top, 0, page_h};
         l.side.w = right - l.side.x;
         const render::Point at_room{divider_of(l.side) + kRule + kRoomEdge, l.rule_y + kRule + kRoomEdge};
         const std::int32_t w = right - kRoomEdge - at_room.x;
-        l.room = {at_room.x, at_room.y, w, std::min(w, bottom - kRoomEdge - at_room.y)};
+        l.room = {at_room.x, at_room.y, w, std::min(w * 5 / 4, bottom - kRoomEdge - at_room.y)};
     } else {  // below the name, which keeps the whole width
         const std::int32_t w = std::clamp(width - kValueGap - kLeastFacts, 120, kRoomSize.w);
         l.room = {l.page.x + width - w, top + kRoomFromRow * kBookLine, w, w * kRoomSize.h / kRoomSize.w};
@@ -1141,8 +1141,8 @@ void EncyclopediaScreen::layout_picture(const NativePainter& painter, const Book
     }
 }
 
-// Several things in rows, all in one scale so that they keep their proportions, each with its name below it. There are
-// as many rows as let them be largest.
+// Several things in rows, all in one scale so that they keep their proportions; those of a row stand on one line, each
+// with its name below it. There are as many rows as let them be largest without a name that touches another.
 void EncyclopediaScreen::layout_several(const NativePainter& painter) {
     const std::vector<BookPicture::Part>& parts = shows_->parts;
     render::Size largest{};
@@ -1150,53 +1150,68 @@ void EncyclopediaScreen::layout_several(const NativePainter& painter) {
         largest = {std::max(largest.w, part.image.size.w), std::max(largest.h, part.image.size.h)};
     }
     constexpr std::int32_t kNameGap = 3;
-    const auto widest_name = [&](std::size_t font) {
-        std::int32_t out = 0;
-        for (const BookPicture::Part& part : parts) {
-            out = std::max(out, painter.line_width(name_look(font), part.name));
-        }
-        return out;
-    };
-    std::vector<std::size_t> rows;
-    render::Size cell{};
-    std::size_t font = 0;
-    std::int32_t side = 0;  // of the square the largest thing may fill
+    constexpr std::int32_t kBetweenNames = 5;
+    constexpr std::size_t kLetters = 3;  // the fonts of the names: the usual one, then two smaller ones
+    const render::Size inside{layout_.room.w - 2 * kRoomEdge, layout_.room.h - 2 * kRoomEdge};
+    struct Way {
+        std::int32_t side = 0;  // of the square the largest thing may fill
+        std::size_t font = 0;
+        std::int32_t height = 0;            // of a row
+        std::vector<std::size_t> rows{};    // things in each
+        std::vector<std::int32_t> steps{};  // from thing to thing in each
+    } best;
     for (std::size_t count = 1; count <= parts.size(); ++count) {
-        const std::vector<std::size_t> now = even_rows(parts.size(), count);
-        const render::Size room{(layout_.room.w - 2 * kRoomEdge) / static_cast<std::int32_t>(std::ranges::max(now)),
-                                (layout_.room.h - 2 * kRoomEdge) / static_cast<std::int32_t>(count)};
-        std::size_t letters = 2;  // smaller letters where the names would touch each other
-        while (letters > 0 && widest_name(letters) + 4 > room.w) {
-            --letters;
-        }
-        const std::int32_t name_height = art_->fonts->faces.at(letters).height + kNameGap;
-        const std::int32_t free = std::min(room.w * 7 / 8, room.h * 7 / 8 - name_height);
-        if (free > side) {
-            side = free;
-            rows = now;
-            cell = room;
-            font = letters;
+        for (std::size_t font = kLetters; font-- > 0;) {
+            Way way{.font = font, .height = inside.h / static_cast<std::int32_t>(count)};
+            way.rows = even_rows(parts.size(), count);
+            const std::int32_t usual = inside.w / static_cast<std::int32_t>(std::ranges::max(way.rows));
+            bool fits = true;
+            std::size_t next = 0;
+            for (const std::size_t things : way.rows) {
+                // The names decide how far apart they stand, where the usual distance is too little.
+                std::int32_t step = usual;
+                std::int32_t outer = 0;  // of the first and the last one
+                std::int32_t before = 0;
+                for (std::size_t i = 0; i < things; ++i, ++next) {
+                    const std::int32_t w = painter.line_width(name_look(font), parts[next].name);
+                    step = i > 0 ? std::max(step, (before + w + 1) / 2 + kBetweenNames) : step;
+                    outer = i == 0 || i + 1 == things ? std::max(outer, w) : outer;
+                    before = w;
+                }
+                way.steps.push_back(step);
+                const std::int32_t wide = step * static_cast<std::int32_t>(things - 1) + std::max(outer, usual);
+                fits = fits && wide <= inside.w;
+            }
+            const std::int32_t name = art_->fonts->faces.at(font).height + kNameGap;
+            way.side = std::min(usual * 7 / 8, way.height * 7 / 8 - name);
+            if (fits && way.side > best.side) {
+                best = std::move(way);
+            }
+            if (fits) {
+                break;  // smaller letters are for names that do not fit
+            }
         }
     }
-    if (side <= 0 || largest.w <= 0) {
+    if (best.side <= 0 || largest.w <= 0) {
         return;
     }
-    const render::Size most = fitted(largest, {side, side});
+    const render::Size most = fitted(largest, {best.side, best.side});
     PictureFit fit(shows_->palette);
     picture_.image = PixelImage({layout_.room.w, layout_.room.h});
-    const std::int32_t name_height = art_->fonts->faces.at(font).height;
+    const std::int32_t letters = art_->fonts->faces.at(best.font).height;
     std::size_t next = 0;
-    for (std::size_t row = 0; row < rows.size(); ++row) {
-        const std::int32_t left = (layout_.room.w - cell.w * static_cast<std::int32_t>(rows[row])) / 2;
-        const std::int32_t top = kRoomEdge + cell.h * static_cast<std::int32_t>(row);
-        for (std::size_t column = 0; column < rows[row]; ++column, ++next) {
+    for (std::size_t row = 0; row < best.rows.size(); ++row) {
+        const std::int32_t step = best.steps[row];
+        const std::int32_t first = (layout_.room.w - step * static_cast<std::int32_t>(best.rows[row] - 1)) / 2;
+        const std::int32_t line = kRoomEdge + best.height * static_cast<std::int32_t>(row) +
+                                  (best.height + most.h - kNameGap - letters) / 2;  // they stand on it
+        for (std::size_t column = 0; column < best.rows[row]; ++column, ++next) {
             const BookPicture::Part& part = parts[next];
             const render::Size size{std::max(part.image.size.w * most.w / largest.w, 1),
                                     std::max(part.image.size.h * most.w / largest.w, 1)};
             const PixelImage thing = fit.resized(part.image, size);
-            const std::int32_t middle = left + cell.w * static_cast<std::int32_t>(column) + cell.w / 2;
-            const std::int32_t high = side + kNameGap + name_height;
-            const render::Point at{middle - size.w / 2, top + (cell.h - high) / 2 + (side - size.h) / 2};
+            const std::int32_t middle = first + step * static_cast<std::int32_t>(column);
+            const render::Point at{middle - size.w / 2, line - size.h};
             for (std::int32_t y = 0; y < size.h; ++y) {
                 for (std::int32_t x = 0; x < size.w; ++x) {
                     if (const std::int16_t value = thing.at(x, y); value != PixelImage::kClear) {
@@ -1204,11 +1219,10 @@ void EncyclopediaScreen::layout_several(const NativePainter& painter) {
                     }
                 }
             }
-            const std::int32_t w = painter.line_width(name_look(font), part.name);
+            const std::int32_t w = painter.line_width(name_look(best.font), part.name);
             picture_.names.push_back({part.name,
-                                      font,
-                                      {layout_.room.x + middle - w / 2,
-                                       layout_.room.y + top + (cell.h - high) / 2 + side + kNameGap, w, name_height}});
+                                      best.font,
+                                      {layout_.room.x + middle - w / 2, layout_.room.y + line + kNameGap, w, letters}});
         }
     }
 }

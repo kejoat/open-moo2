@@ -417,7 +417,8 @@ private:
         sentence(page, "The technology for it: ", "Die Technologie dafür: ", {found->second});
     }
 
-    // Names other pages below the text of `page`, unless the text does it already (#2816).
+    // Names other pages below the text of `page`, unless the text does it already (#2816). Without words of its own it
+    // only links those that the text names.
     void sentence(std::size_t page, std::string_view english, std::string_view german, std::vector<std::size_t> to) {
         if (!to.empty()) {
             sentences_[page].push_back({.before = tr(english, german), .after = ".", .pages = std::move(to)});
@@ -560,12 +561,23 @@ private:
                                                                  : std::format("{} ", f[1]) + tr("parsecs", "Parsec")}},
                  fuels);
         }
+        std::vector<std::size_t> changes;
         for (std::uint16_t record = kModFirst; record <= kModLast; ++record) {
             BookPage page{.area = BookArea::ship_parts};
             if (record_page(page, record)) {
                 page.facts.push_back({tr("Kind:", "Art:"), tr("weapon modification", "Waffenumbau")});
                 page.group = modifications;
-                add(std::move(page));
+                changes.push_back(add(std::move(page)));
+            }
+        }
+        // The data's text of a weapon names its modifications, in English in small letters.
+        for (std::size_t page = 0; page < book_.pages.size(); ++page) {
+            if (std::ranges::find(weapons, book_.pages[page].group) == weapons.end()) {
+                continue;
+            }
+            sentence(page, {}, {}, changes);
+            if (const auto tech = tech_page_.find(book_.pages[page].turns); tech != tech_page_.end()) {
+                sentence(tech->second, {}, {}, changes);
             }
         }
     }
