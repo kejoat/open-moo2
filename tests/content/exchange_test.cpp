@@ -23,6 +23,7 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/importer.hpp"
+#include "openmoo2/content/message_text.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -590,6 +591,35 @@ TEST_CASE("exchange: a new file that is empty or gone at the next start (#2544)"
         const bool holds = held.holds();
         CHECK(c::finish_staged_import(w.data()) == !holds);
         CHECK(w.settled(holds ? kA : kB));
+    }
+    SECTION("a checked copy changes before the list takes its place") {
+        for (const bool installed : {false, true}) {
+            for (const bool empty : {false, true}) {
+                CAPTURE(installed, empty);
+                w.begin();
+                const c::ExchangeSteps steps([&](const fs::path& from, const fs::path& to) {
+                    if (installed ? from == w.stage() / "SECOND.LBX" : to == w.stage() / c::kManifestName) {
+                        const auto file = (installed ? w.data() : w.stage()) / "FIRST.LBX";
+                        if (empty) {
+                            fs::resize_file(file, 0);
+                        } else {
+                            write(file, std::string(kB.at("FIRST.LBX").size(), 'x'));
+                        }
+                    }
+                    return true;
+                });
+                try {
+                    w.import("b");
+                    FAIL("damaged archive accepted");
+                } catch (const c::ImportError& e) {
+                    CHECK(e.code() == "verify-failed");
+                    CHECK(e.key() == "imported-file-damaged");
+                    CHECK(c::localized_text(e.message(), c::UiLanguage::de) ==
+                          "Die importierte Datei " + c::to_utf8(w.data() / "FIRST.LBX") + " ist beschädigt.");
+                }
+                CHECK(w.settled(kA));
+            }
+        }
     }
     SECTION("a virus scanner takes it away while the import is still running") {
         const openmoo2::InsteadOfWaiting never([] { return false; });

@@ -50,6 +50,7 @@ constexpr std::array kGerman{
              "vielleicht ein installiertes Spiel. Es wurde nichts geschrieben. Nenne einen leeren oder neuen Ordner: "
              "data_dir in openmoo2.ini, --data oder OPENMOO2_DATA_DIR."},
     Template{"cannot-create-data", "Der Datenordner {0} kann nicht angelegt werden: {1}"},
+    Template{"imported-file-damaged", "Die importierte Datei {0} ist beschädigt."},
     Template{"copy-differs",
              "Die Kopie {0} stimmt nicht mit der Quelle {1} überein (die Quelle hat sich geändert oder das Schreiben "
              "ist fehlgeschlagen): erwartet {2}, zurückgelesen {3}."},

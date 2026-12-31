@@ -151,7 +151,7 @@ struct ImportResult {
 // places. While another program holds a file or changes the folder it waits for the next call (earlier_files_wait).
 bool finish_staged_import(const std::filesystem::path& data_dir);
 
-// Files of the game imported earlier are not in their places: what the folder holds is a mixture of two games. Nothing
+// Earlier files are out of place or new files still lie beside them. The folder may hold a mixture of two games. Nothing
 // is lost; the next start or import goes on. False in a folder where nothing was exchanged.
 [[nodiscard]] bool earlier_files_wait(const std::filesystem::path& data_dir);
 

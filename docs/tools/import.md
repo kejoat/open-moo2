@@ -46,6 +46,8 @@ files back, those that another program holds with the next start or import (#254
 ends it, or puts the old files back when a new one is damaged or missing (a power failure, a virus scanner). For that time the folder needs room for the changed files twice. Replaced files that could not be removed from
 `import-old` go with the next start or import (#1530). While another program holds the manifest or a file that has to go back,
 nothing is imported and nothing moves (`manifest-held`, `cannot-rename`, #1529); while another OpenMOO2 changes the folder, neither (`data-folder-busy`).
+Before replacing the manifest, the importer checks the installed archives against the new list. A wrong size or checksum
+causes `verify-failed` and starts rollback. The folder counts as unfinished even if only one new archive is still held beside the earlier files.
 The states of the folder: [`first-start.md`](../design/first-start.md#an-import-over-an-earlier-one).
 
 ## Finding the game (`detect`, `run` without `--source`)
