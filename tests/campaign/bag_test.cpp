@@ -175,37 +175,58 @@ TEST_CASE("campaign fleet: the other way cannot tie an officer to a ship", "[cam
     run.station = "fork";
     run.bag.leaders = {{12, 340}};
     run.bag.ships = {{.design = {.name = "Ship"}, .officer = 12}};
-    CHECK(fleet_ahead(story, "fork"));
-    CHECK_FALSE(fleet_ahead(story, "leaders"));
+    CHECK(fleet_ahead(story, "fork", Level::normal));
+    CHECK_FALSE(fleet_ahead(story, "leaders", Level::normal));
+    // A map that takes none at this level is no way for ships either: the officer goes on alone.
+    story.stations[2].map.bring.ships->choose = Number{{5, 5, 0}};
+    CHECK(fleet_ahead(story, "ships", Level::normal));
+    CHECK_FALSE(fleet_ahead(story, "ships", Level::hard));
+    Run hard = run;
+    hard.level = Level::hard;
+    CHECK(after_fork(story, hard, 1).bag.ships.front().officer == -1);
     const Run left = after_fork(story, run, 0);
     CHECK(left.bag.leaders == run.bag.leaders);
     CHECK(left.bag.ships.front().officer == -1);
     CHECK(after_fork(story, run, 1).bag == run.bag);
 }
 
-TEST_CASE("campaign fleet: a hundred maps each add a hundred survivors", "[campaign][bag][runs]") {
+TEST_CASE("campaign fleet: as many maps as a campaign can have each add a hundred survivors", "[campaign][bag][runs]") {
+    constexpr int kMaps = static_cast<int>(kMaxStations) - 1, kEach = 100;
     const auto package = package_of(two_maps(R"({"ships":{}})"));
     Run run = start_run(*package, Level::normal, 7);
-    RunFile file{.ruler = "R", .files = pack_files(package->files)};
-    for (int map = 0; map < 100; ++map) {
-        for (int ship = 0; ship < 100; ++ship) {
-            run.bag.ships.push_back({.design = {.name = "Ship" + std::to_string(map * 100 + ship)},
-                                     .experience = ship,
-                                     .captured = ship == 2,
-                                     .refitting = ship == 3});
+    const auto survivor = [](int n) {
+        return sim::FleetShip{.design = {.name = "Ship" + std::to_string(n)},
+                              .experience = n % kEach,
+                              .captured = n % kEach == 2,
+                              .refitting = n % kEach == 3};
+    };
+    std::vector<std::uint8_t> bytes;
+    {  // two million ships: the file is gone before it is read again
+        RunFile file{.ruler = "R", .files = pack_files(package->files)};
+        for (int map = 0; map < kMaps; ++map) {
+            for (int ship = 0; ship < kEach; ++ship) {
+                run.bag.ships.push_back(survivor(map * kEach + ship));
+            }
+            file.entrances.push_back({.run = run});
         }
+        run.bag.ships.erase(run.bag.ships.begin() + 17);
         file.entrances.push_back({.run = run});
+        bytes = write_run_file(file);
     }
-    run.bag.ships.erase(run.bag.ships.begin() + 17);
-    file.entrances.push_back({.run = run});
-    const auto bytes = write_run_file(file);
     CHECK(bytes.size() < kMaxRunFile);
     const auto read = read_run_file(bytes);
     REQUIRE(read);
-    REQUIRE(read->entrances.size() == file.entrances.size());
-    for (std::size_t i = 0; i < file.entrances.size(); ++i) {
-        CHECK(read->entrances[i].run.bag == file.entrances[i].run.bag);
+    REQUIRE(read->entrances.size() == static_cast<std::size_t>(kMaps) + 1);
+    for (int map = 0; map < kMaps; ++map) {
+        const auto& ships = read->entrances[static_cast<std::size_t>(map)].run.bag.ships;
+        bool same = ships.size() == static_cast<std::size_t>((map + 1) * kEach);
+        for (std::size_t i = 0; same && i < ships.size(); ++i) {
+            same = ships[i] == survivor(static_cast<int>(i));
+        }
+        CAPTURE(map);
+        CHECK(same);
     }
+    CHECK(read->entrances.back().run.bag == run.bag);
     const auto saved = run_lines(run);
     const auto back = parse_run(saved);
     REQUIRE(back);
@@ -248,6 +269,11 @@ TEST_CASE("campaign fleet: a run and a first-turn save keep ships, parts and dec
     changed.designs.clear();
     CHECK_FALSE(parse_along(lines, &changed));
     Bag forged = along;
+    forged.gone = {1};
+    CHECK(*parse_along(bag_lines(kAlongWord, forged), &run.bag) == forged);
+    forged.gone = {2};
+    CHECK_FALSE(parse_along(bag_lines(kAlongWord, forged), &run.bag));
+    forged = along;
     forged.ships.front().source = 1;
     CHECK_FALSE(parse_along(bag_lines(kAlongWord, forged), &run.bag));
     forged = along;
@@ -287,7 +313,7 @@ TEST_CASE("campaign fleet: strangers cannot put unchecked parts into a run or sa
     }
     for (const auto* bad :
          {"6:0:0:0///A", "0:8:0:0///A", "0:0:6:0///A", "0:0:0:6///A", "0:0:0:0///A%00", "0:0:0:0//39/A",
-          "0:0:0:0//1,1/A", "0:0:0:0/40,1,1,0,0//A", "0:0:0:0/1,100,1,0,0//A", "0:0:0:0/1,1,3,0,0//A",
+          "0:0:0:0//1,1/A", "0:0:0:0/40,1,1,0,0//A", "0:0:0:0/1,128,1,0,0//A", "0:0:0:0/1,1,3,0,0//A",
           "0:0:0:0/1,1,1,32768,0//A", "0:0:0:0/1,1,1,0,21//A", "0:0:0:0/0,1,1,0,0//A", "0:0:0:0///0123456789abcdef"}) {
         CAPTURE(bad);
         Bag bag;

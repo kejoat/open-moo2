@@ -22,8 +22,9 @@ constexpr Tag kMeta{'M', 'E', 'T', 'A'}, kCamp{'C', 'A', 'M', 'P'}, kFiles{'C', 
     kSums{'S', 'U', 'M', 'S'};
 constexpr std::size_t kHead = kRunMagic.size() + 4, kSectionHead = 8;
 constexpr std::size_t kMostEntrances = 1000;  // a campaign has 200 stations at most; the rest is for other ways
-// Bound the extra memory a short file can request. Further ships are written in full.
-constexpr std::size_t kMostCopied = 1'000'000;
+// Bound the extra memory a short file can request. Further ships are written in full, and then the file is soon too
+// large to be written: 200 maps with 100 more survivors on each of them need 2 million.
+constexpr std::size_t kMostCopied = 4'000'000;
 constexpr std::size_t kMostName = 100;  // characters of one name
 constexpr int kHighestBanner = 255;
 

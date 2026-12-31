@@ -547,6 +547,97 @@ TEST_CASE("campaign fleet: generated ships and all weapon options cross maps (#2
     }
 }
 
+TEST_CASE("campaign fleet: whatever an author may build crosses maps with its officer (#2525)", "[save][campaign]") {
+    // Designs by lot from all that the reader of a campaign allows (reader.cpp, warship()), and the largest stack a
+    // rule table can give the computer's designs.
+    std::uint32_t luck = 77;
+    const auto pick = [&luck](std::uint32_t low, std::uint32_t high) {
+        luck = luck * 1664525U + 1013904223U;
+        return low + (luck >> 12) % (high - low + 1);
+    };
+    const auto byte = [&pick](std::uint32_t low, std::uint32_t high) {
+        return static_cast<std::uint8_t>(pick(low, high));
+    };
+    NewMap first;
+    auto& game = *first.game;
+    constexpr int kShips = 120, kOfficer = 3;
+    first.mission.designs.push_back({.name = "Odd", .hull = 1});
+    first.mission.designs.back().weapons[0] = {.weapon = 14, .count = 1, .arc = 1, .mods = 0, .ammo = 3};
+    while (first.mission.designs.size() < kShips) {
+        sim::CampaignDesign d{.name = "D" + std::to_string(first.mission.designs.size()),
+                              .hull = static_cast<int>(pick(0, 5)),
+                              .picture = static_cast<int>(pick(0, 7)),
+                              .drive = static_cast<int>(pick(0, 6)),
+                              .armour = static_cast<int>(pick(1, 6)),
+                              .shield = static_cast<int>(pick(0, 5)),
+                              .computer = static_cast<int>(pick(0, 5))};
+        for (std::size_t i = 0, n = pick(0, 8); i < n; ++i) {
+            d.weapons[i] = {.weapon = byte(1, 39),
+                            .count = byte(1, 99),
+                            .arc = static_cast<std::uint8_t>(1U << pick(0, 4)),
+                            .mods = static_cast<std::uint16_t>(pick(0, 0x7FFF)),
+                            .ammo = byte(0, 20)};
+        }
+        for (std::size_t i = 0, n = pick(0, 8); i < n; ++i) {
+            d.specials[i] = byte(1, 38);
+        }
+        first.mission.designs.push_back(std::move(d));
+    }
+    game.num_ships = 0;
+    for (int i = 0; i < kShips; ++i) {
+        const auto why = sim::carry_out_order(
+            game, first.mission, first.state,
+            {.kind = sim::CampaignOrderKind::create_ships, .who = 0, .star = 3, .number = i, .amount = 1}, first.step,
+            &all_rules());
+        INFO(why);
+        REQUIRE(why.empty());
+    }
+    int odd = -1;
+    for (int i = 0; i < game.num_ships; ++i) {
+        if (game.ships.u8(i, 0x64) == 0 && game.ships.u8(i, 0) == 'O') {
+            odd = i;
+        }
+    }
+    REQUIRE(odd >= 0);
+    first.put(kOfficer, 1, 0);
+    game.leaders.w8(kOfficer, kKind, 0);
+    game.leaders.w16(kOfficer, kAssigned, odd);
+    game.ships.w16(odd, 0x74, kOfficer);
+    // A stack above what BUILD allows, as with a rule table of more beams.
+    game.ships.w8(odd, 0x1C + 8, 1);
+    game.ships.w8(odd, 0x1C + 10, 127);
+    game.ships.w8(odd, 0x1C + 11, 127);
+    game.ships.w8(odd, 0x1C + 12, 16);
+
+    const Bag bag = campaign::bag_after({}, {}, game, 0, true, false);
+    REQUIRE(bag.ships.size() == kShips);
+    CHECK(std::ranges::none_of(bag.ships, [](const auto& s) { return s.kind != 0; }));
+    CHECK(std::ranges::count(bag.ships, kOfficer, &sim::FleetShip::officer) == 1);
+    const auto lines = campaign::bag_lines(campaign::kBagWord, bag);
+    Bag read;
+    CHECK(std::ranges::all_of(lines, [&read](const auto& line) { return campaign::read_bag_line(line, read); }));
+    CHECK(read == bag);
+    for (const bool tactical : {true, false}) {
+        CAPTURE(tactical);
+        NewMap next(tactical);
+        next.game->num_ships = 0;
+        next.game->leaders.w8(kOfficer, kKind, 0);
+        auto take = leaders(std::nullopt);
+        take.ships.emplace();
+        const Bag along = next.bring(bag, take);
+        CHECK(along.ships.size() == bag.ships.size());
+        CHECK(next.serving() == std::vector<int>{kOfficer});
+        CHECK(campaign::bag_after(bag, along, *next.game, 0, true, false).ships.size() == bag.ships.size());
+    }
+    // Only a record nobody understands stays behind, and then without its officer.
+    game.ships.w8(odd, 0x10, 77);
+    const Bag strange = campaign::bag_after({}, {}, game, 0, true, false);
+    const auto unknown = std::ranges::find(strange.ships, -1, &sim::FleetShip::kind);
+    REQUIRE(unknown != strange.ships.end());
+    CHECK(unknown->officer == -1);
+    CHECK(numbers(strange) == std::vector<int>{kOfficer});
+}
+
 TEST_CASE("campaign fleet: refit snapshots survive saves and stop at completion", "[save][campaign]") {
     NewMap map;
     auto& g = *map.game;
@@ -849,7 +940,8 @@ TEST_CASE("campaign fleet: build slots, locked parts and designs the game cannot
     const auto scratch = g.players.u8(0, 0x326 + 5 * 99);
     sim::FleetShip conflict{.design = {.name = "Damper", .shield = 2}};
     conflict.design.specials[0] = 7;
-    CHECK(sim::ship_pass(g, all_rules(), 0, conflict) == sim::ShipPass::unsupported);
+    // BUILD would not offer these three, but they fly already: an author or a computer empire made them so.
+    CHECK(sim::ship_pass(g, all_rules(), 0, conflict) == sim::ShipPass::ready);
     sim::FleetShip transport{.design = {.name = "Ferry"}, .kind = 2};
     constexpr int kTransport = 0xBD;
     g.players.set_mark(sim::research_mark(0, kTransport / 32), 1U << (kTransport % 32));
@@ -858,7 +950,8 @@ TEST_CASE("campaign fleet: build slots, locked parts and designs the game cannot
     rules->design.weapon_flags[1][2] = 0;
     sim::FleetShip modified{.design = {.name = "Modified"}};
     modified.design.weapons.front() = {.weapon = 1, .count = 1, .arc = 1, .mods = 2};
-    CHECK(sim::ship_pass(g, *rules, 0, modified) == sim::ShipPass::unsupported);
+    CHECK(sim::ship_pass(g, *rules, 0, modified) == sim::ShipPass::ready);
+    CHECK(sim::ship_pass(g, all_rules(), 0, {.design = {.name = "?"}, .kind = -1}) == sim::ShipPass::unsupported);
     sim::FleetShip veteran{.design = {.name = "Veteran"}, .experience = all_rules().small.crew_xp_cap + 1};
     CHECK(sim::ship_pass(g, all_rules(), 0, veteran) == sim::ShipPass::ready);
     sim::FleetShip titan{.design = {.name = "Large", .hull = 4, .picture = 32}, .source = 0};
@@ -869,8 +962,7 @@ TEST_CASE("campaign fleet: build slots, locked parts and designs the game cannot
     what.ships.emplace();
     what.designs = true;
     const auto along = map.bring(bag, what);
-    CHECK(along.ships.empty());
-    CHECK(along.ship_results == std::vector<sim::ShipPass>{sim::ShipPass::locked, sim::ShipPass::unsupported});
+    CHECK(along.ship_results == std::vector<sim::ShipPass>{sim::ShipPass::locked, sim::ShipPass::ready});
     CHECK(along.design_results == std::vector<sim::ShipPass>{sim::ShipPass::locked, sim::ShipPass::ready});
     CHECK(g.players.u8(0, 0x326) == original);
     CHECK(g.players.u8(0, 0x326 + 99) == 'Y');
@@ -917,6 +1009,18 @@ TEST_CASE("campaign bag: mark leaders within both limits, without changing the b
     CHECK(map.serving() == std::vector<int>{2, 3, 4, 5, 7});
     CHECK(numbers(along) == map.serving());
     CHECK(campaign::bag_after(bag, along, *map.game, 0).leaders == bag.leaders);
+}
+
+TEST_CASE("campaign bag: nobody can be marked where no leader may come (#2524)", "[save][campaign]") {
+    NewMap map;
+    const Bag bag{.leaders = {{1, 90}}, .ships = {{.design = {.name = "One"}}, {.design = {.name = "Two"}}}};
+    Bring take = leaders(0);
+    take.ships.emplace().choose = same_number(1);
+    auto choice = campaign::leader_choice(*map.game, all_rules(), map.mission, bag, take, Level::normal);
+    REQUIRE(choice);
+    REQUIRE(choice->rows.front().leader.number == 1);
+    CHECK_FALSE(choice->rows.front().available);
+    CHECK_FALSE(choice->toggle(0));
 }
 
 TEST_CASE("campaign bag: only a real choice opens a page, offers give way (#2524)", "[save][campaign]") {

@@ -384,6 +384,20 @@ TEST_CASE("campaign fleet: the command bill reflects the starting orders", "[app
     CHECK(s.campaign->along.ships.size() == 10);
     CHECK(s.campaign->along.command_cost == state_of(s).players.u16(0, 0xBC));
     CHECK(s.campaign->along.command_cost == 0);
+    // The page must not say that they are here, also after a load.
+    CHECK(s.campaign->along.gone.size() == 10);
+    save_and_load(g);
+    CHECK(s.campaign->along.gone.size() == 10);
+    for (const Language language : {Language::english, Language::german}) {
+        s.language = language;
+        const bool de = language == Language::german;
+        const auto page = app::briefing_boxes(s, *s.campaign).front();
+        INFO(page.text << "\n" << page.details);
+        CHECK(page.text.find(de ? "10 Schiffe kamen mit, wurden aber" : "10 ships came along and were taken away") !=
+              std::string::npos);
+        CHECK(page.text.find(de ? "der Reserve" : "of the reserve") == std::string::npos);
+        CHECK(page.details.find(de ? "ist hier" : "is here") == std::string::npos);
+    }
 }
 
 TEST_CASE("campaign fleet: clearing the fleet of the new game spares the ships that came along (#2525)",

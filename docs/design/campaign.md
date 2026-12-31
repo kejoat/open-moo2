@@ -1002,14 +1002,16 @@ An empty ship object admits every size and number. The two counts may vary by di
 
 - Only the mission's human empire supplies and receives the fleet, regardless of whose turn or seat is current. Campaigns have one human. Ordinary hot-seat games never use the bag.
 - Ships in orbit, travelling, ordered to move or being refitted arrive repaired at the new home star with their existing design, name, crew level and experience. Movement, damage, unfinished work and old destinations stay behind. Colony ships, outpost ships and troop transports travel as ships too. A hull still on the production list, a scrapped ship or a loss is no survivor.
-- The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A locked part or an unsupported design leaves the ship waiting. The five player design slots travel separately when `designs` is true. The oldest buildable plan for each slot replaces the corresponding starting design. BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
+- The game rebuilds each record from checked parts. A working ship can use unknown equipment without teaching the empire how to make it. A ship that flies on one map flies on the next: a mix of parts that BUILD would not offer comes along, because an author, a computer empire or the guarded system made it so (`ship_pass()`). A locked part keeps the ship waiting. A record whose numbers no program understands waits for good under its name, and its officer goes free. The five player design slots travel separately when `designs` is true. The oldest buildable plan for each slot replaces the corresponding starting design. BUILD fits the new empire's drive, armour and fuel. Other plans wait. The scratch slot never travels.
 - A serving officer and ship travel together or wait together. Both limits apply. Without permission to take leaders, or with a reservation or no officer place, the ship waits. A leader without a ship follows the usual rule. With no ship transfer on the campaign route the old leader rules remain unchanged.
 - One page lets the player mark ships and leaders when places are contested. Marked at the start are the most experienced leaders, and of the ships without an officer the warships, the larger hulls and the better crews first (`plan_for()`), so whoever only presses Enter gets a good fleet. A ship with an officer uses both places. The bag keeps each unmarked ship, even an identical sister ship. A retry uses the original bag. After play only survivors of the current fleet join those still waiting.
 - Free fleet slots are a hard limit. Excess ships wait. Command points are a soft limit. The report before the briefing lists arrivals, reserves, waiting ships and their reasons, missing reserves and the actual excess command cost per turn. The cost includes starting orders. A first-turn load uses the saved report and never creates ships again.
 
 The report counts ships and designs by outcome, including each reason for waiting. **D** or a right click opens
 the list with individual names, numbers, experience, officers and reasons. **Escape** goes straight to the briefing
-from either view. The report identifies ships received as they were before an unfinished refit.
+from either view. When a starting order of the map takes arrivals away again, the report says so (`along gone`, their
+places in the list of arrivals, from 1), and they do not wait anywhere any more. The run stands at the new map as soon
+as the page of the choice opens, so closing the program there costs only the marks. The report identifies ships received as they were before an unfinished refit.
 
 The route means the current station and those reachable through its links and forks. A decision that closes the last
 route with ships releases waiting officers for selection on their own. Earlier entrances keep the original pair.
@@ -1071,7 +1073,7 @@ After the officer, optional `captured`, `refit` and `extra <bits>` qualify the d
 zero-based index of an earlier ship without an officer, crew level, XP and optionally a replacement name. It copies
 the equipment, never the identity. In a run file, each `keep <first> <count>` copies an ordered, disjoint range
 of the preceding entrance's ships before the new rows. Indices in twins refer to new rows. The reader bounds the
-ranges, expansion and final fleet and checks officers again. After one million copied rows the writer uses
+ranges, expansion and final fleet and checks officers again. After four million copied rows the writer uses
 explicit rows. A file with ships or designs has the minor version 2, so a program from before says that a newer one
 wrote it. The run and each fleet section retain their 16 MiB limits. No entrance drops ships to save space.
 

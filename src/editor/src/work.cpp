@@ -752,6 +752,16 @@ Work::Did Work::change_chart(std::string step, const std::function<ChartResult(c
     return done(make(ChartEdit{document_, chart_}), std::move(step));
 }
 
+Work::Did Work::toggle_fleet(std::string step, const std::string& station, bool designs) {
+    return change_chart(std::move(step), [&](const ChartEdit& edit) {
+        if (const JsonValue* now = edit.ships_of(station); !designs && now != nullptr) {
+            ships_off_[station] = *now;
+        }
+        const auto kept = ships_off_.find(station);
+        return edit.toggle_fleet(station, designs, kept != ships_off_.end() ? &kept->second : nullptr);
+    });
+}
+
 // A campaign with a new map: the people of the player, and an opponent the maps before did not have.
 Expected<Document, Words> Work::new_map(Card card) {
     const JsonValue* player = document_.find({std::string{parts::kMain}, std::string{"player"}, std::string{"race"}});

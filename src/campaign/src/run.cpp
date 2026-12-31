@@ -197,7 +197,7 @@ void change_story(const Campaign& campaign, const std::vector<Effect>& effects, 
 }  // namespace
 
 void release_officers(const Campaign& campaign, Run& run) {
-    if (!run.bag.ships.empty() && !fleet_ahead(campaign, run.station)) {
+    if (!run.bag.ships.empty() && !fleet_ahead(campaign, run.station, run.level)) {
         for (auto& ship : run.bag.ships) {
             ship.officer = -1;
         }

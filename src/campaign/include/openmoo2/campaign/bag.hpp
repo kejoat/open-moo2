@@ -43,6 +43,8 @@ struct Bag {
     std::vector<sim::FleetShip> ships{}, designs{};
     // On the map only, in the order of the bag.
     std::vector<sim::ShipPass> ship_results{}, design_results{};
+    // Places in `ships` + 1, ascending: those that the starting orders of the map took away again at once.
+    std::vector<int> gone{};
     int missing = 0, command_cost = 0;
     [[nodiscard]] bool empty() const noexcept { return *this == Bag{}; }
     friend bool operator==(const Bag&, const Bag&) = default;
@@ -89,7 +91,8 @@ struct LeaderChoice {
 // Install plans after the starting technologies have settled.
 void bring_plans(Bag& along, const Bag& bag, const Bring& bring, sim::TurnState& game, const sim::TurnRules& rules,
                  int who, sim::MissionStep& step);
-[[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, bool designs = false);
+// Whether a map on some way from this station on takes ships at this level, or designs.
+[[nodiscard]] bool fleet_ahead(const Campaign& campaign, std::string_view station, Level level, bool designs = false);
 
 // Behind set_knowledge(): a technology that the map takes away again at once (`lacks`, #2502) has not come along, nor
 // has its field, which is open again. The bag of the run still has both for a later map.

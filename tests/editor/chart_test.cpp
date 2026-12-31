@@ -630,6 +630,32 @@ TEST_CASE("chart: what comes along into a map is switched on and off, limits by 
     CHECK(set(false).fault.en.empty());
     CHECK(work->document().file_text("campaign.json") == before);
 
+    // What was written about the ships by hand comes back with the switch, also behind other steps (#2525).
+    {
+        const std::string ours = R"({"choose":4,"max_hull":2,"at_least":0,"group":"veterans"})";
+        const auto by_hand = parse_json(ours).value;
+        REQUIRE(by_hand.has_value());
+        REQUIRE(work->change_chart("hand", [&](const ChartEdit& e) { return e.toggle_fleet(second, false, &*by_hand); })
+                    .fault.en.empty());
+        const auto written = [&] {
+            const auto now = campaign::open_package(work->document().files());
+            REQUIRE(now.has_value());
+            return (*now)->campaign.station(second)->map.bring.ships;
+        };
+        REQUIRE(written());
+        REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
+        CHECK_FALSE(written());
+        REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
+        REQUIRE(work->toggle_fleet("plans", second, true).fault.en.empty());
+        REQUIRE(work->toggle_fleet("on", second, false).fault.en.empty());
+        REQUIRE(written());
+        CHECK(written()->max_hull == 2);
+        CHECK(written()->group == "veterans");
+        CHECK(written()->choose.at(campaign::Level::normal) == 4);
+        REQUIRE(work->toggle_fleet("off", second, false).fault.en.empty());
+        CHECK(work->document().file_text("campaign.json") == before);
+    }
+
     // Written by hand: shown as it is, and another change leaves it alone.
     CHECK(set(true).fault.en.empty());
     campaign::PackageFiles files = work->document().files();

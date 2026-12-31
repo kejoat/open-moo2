@@ -497,8 +497,8 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
             pages->push_back({render::utf8_to_font_text(box.title), std::move(text)});
         }
         if (!box.details.empty()) {
-            (*pages)[first].details = box.details;
-            for (auto i = first; i < pages->size(); ++i) {
+            for (auto i = first; i < pages->size(); ++i) {  // each page of it opens the list
+                (*pages)[i].details = box.details;
                 (*pages)[i].skip = pages->size();
             }
         }
@@ -598,6 +598,19 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
                           const campaign::NameSource& names) {
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     const std::string here = say("is here", "ist hier");
+    // Those the story took away again at once.
+    std::vector<bool> gone(bag.ships.size()), reserve_gone(along.ships.size());
+    for (const int place : along.gone) {
+        const auto at = static_cast<std::size_t>(place) - 1;
+        if (at < along.ships.size()) {
+            reserve_gone[at] = true;
+            if (const int source = along.ships[at].source; source >= 0) {
+                gone.at(static_cast<std::size_t>(source)) = true;
+            }
+        }
+    }
+    const std::string taken =
+        say("came and was taken away by the story", "kam und wurde von der Geschichte weggenommen");
     std::string out;
     const auto state = [&](sim::ShipPass pass, bool design) {
         return pass == sim::ShipPass::ready ? here : say("waits: ", "wartet: ") + why_it_waits(session, pass, design);
@@ -608,14 +621,15 @@ std::string fleet_details(const Session& session, const campaign::Bag& along, co
         if (ship.officer >= 0) {
             out += std::format(", {}", names.leader(ship.officer));
         }
-        out += std::format(" ({} XP) {}", ship.experience, state(along.ship_results[i], false));
+        out += std::format(" ({} XP) {}", ship.experience, gone[i] ? taken : state(along.ship_results[i], false));
         if (ship.refitting) {
             out += say(", as before the refit", ", wie vor dem Umbau");
         }
     }
-    for (const auto& ship : along.ships) {
-        if (ship.source < 0) {
-            out += std::format("\n- {} ({}) {}", data_name(session, ship.design.name), say("reserve", "Reserve"), here);
+    for (std::size_t i = 0; i < along.ships.size(); ++i) {
+        if (along.ships[i].source < 0) {
+            out += std::format("\n- {} ({}) {}", data_name(session, along.ships[i].design.name),
+                               say("reserve", "Reserve"), reserve_gone[i] ? taken : here);
         }
     }
     for (std::size_t i = 0; i < along.design_results.size() && i < bag.designs.size(); ++i) {
@@ -675,8 +689,11 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
                       designs = say("designs", "Entwürfe");
     const auto name_of = [&](const sim::FleetShip& s) { return data_name(session, s.design.name); };
     std::vector<sim::FleetShip> came, reserve;
-    for (const auto& s : along.ships) {
-        (s.source < 0 ? reserve : came).push_back(s);
+    for (std::size_t i = 0; i < along.ships.size(); ++i) {
+        if (!std::ranges::binary_search(along.gone, static_cast<int>(i) + 1)) {
+            const auto& s = along.ships[i];
+            (s.source < 0 ? reserve : came).push_back(s);
+        }
     }
     if (!came.empty()) {
         count(got, came.size(), ship, ships);
@@ -727,6 +744,13 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
     }
     if (!waits.empty()) {
         parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
+    }
+    if (const auto n = along.gone.size(); n > 0) {
+        parts.push_back(say(
+            std::format("{} came along and {} taken away by the story at once.",
+                        n == 1 ? "1 ship" : std::format("{} ships", n), n == 1 ? "was" : "were"),
+            std::format("{} mit, {} aber von der Geschichte gleich wieder weggenommen.",
+                        n == 1 ? "1 Schiff kam" : std::format("{} Schiffe kamen", n), n == 1 ? "wurde" : "wurden")));
     }
     if (along.missing > 0) {
         parts.push_back(
