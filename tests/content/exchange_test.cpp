@@ -427,9 +427,24 @@ TEST_CASE("exchange: what older versions and a late end have left", "[content][i
         const auto first = files + std::string_view{"\"files\": [\n"}.size();
         const auto last = whole.rfind("  ]");
         REQUIRE(last != std::string::npos);
-        for (const std::string& list : {whole.substr(0, first), whole.substr(0, last), whole.substr(0, last + 4),
-                                        whole.substr(0, first) + whole.substr(last)}) {
-            INFO(list);
+        // Cut off at three places, without a row, with a row that cannot be read, and without one row.
+        std::string spoiled = whole;
+        spoiled.replace(spoiled.find("\"name\"", first), 6, "\"nAme\"");
+        const auto second = whole.find('\n', first) + 1;
+        const std::vector<std::string> lists{whole.substr(0, first),
+                                             whole.substr(0, last),
+                                             whole.substr(0, last + 4),
+                                             whole.substr(0, first) + whole.substr(last),
+                                             spoiled,
+                                             whole.substr(0, first) + whole.substr(second)};
+        for (std::size_t n = 0; n < 2 * lists.size(); ++n) {
+            const std::string& list = lists.at(n / 2);
+            const bool old_journal =
+                n % 2 == 1;  // of a version that wrote no sum: a whole row that is gone is not found
+            if (old_journal && n / 2 + 1 == lists.size()) {
+                continue;
+            }
+            INFO(list << old_journal);
             w.begin();
             // Killed right after the new list has its name: nothing has moved yet.
             const auto published = [&] {
@@ -448,6 +463,11 @@ TEST_CASE("exchange: what older versions and a late end have left", "[content][i
             };
             REQUIRE(published());
             write(w.stage() / c::kManifestName, list);
+            if (old_journal) {
+                const std::string journal = read(w.stage() / c::kExchangeName);
+                REQUIRE(journal.find("list: ") != std::string::npos);
+                write(w.stage() / c::kExchangeName, journal.substr(0, journal.find("list: ")));
+            }
             CHECK_FALSE(c::finish_staged_import(w.data()));
             CHECK(w.settled(kA));
         }

@@ -20,6 +20,7 @@
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2::content {
 namespace fs = std::filesystem;
@@ -104,11 +105,16 @@ void remove_folder(const fs::path& folder) {
 
 // The new files that no earlier one makes room for: written down before the first file moves.
 constexpr std::string_view kNewFile = "new: ";
-void write_journal(const Places& at, const std::set<std::string>& only_new) {
+// `list`: the new list as it is written next; its sum stands here, so that a list changed since is found (#2714).
+constexpr std::string_view kListSum = "list: ";
+void write_journal(const Places& at, const std::set<std::string>& only_new, std::string_view list = {}) {
     std::string text =
         "OpenMOO2 exchanges the game data beside this folder. These files are new, the game before had none:\n";
     for (const std::string& name : only_new) {
         text += std::format("{}{}\n", kNewFile, name);
+    }
+    if (!list.empty()) {
+        text += std::format("{}{}\n", kListSum, sha256_hex(list));
     }
     write_atomically(at.journal, text);
 }
@@ -210,13 +216,33 @@ std::optional<Manifest> list_of(const Places& at) {
     }
 }
 
+// Whether the list is the one whose sum the journal has. A journal of a version before says nothing about it.
+bool sum_fits(const fs::path& journal, const fs::path& list) {
+    constexpr std::uint64_t kMostBytes = 1ULL * 1024 * 1024;
+    const auto text = read_file_text(journal, kMostBytes, kPatience);
+    if (!text) {
+        return true;  // held: whoever reads it next says so
+    }
+    std::istringstream lines(*text);
+    for (std::string line; std::getline(lines, line);) {
+        if (line.starts_with(kListSum)) {
+            return hash_file(list) == line.substr(kListSum.size());
+        }
+    }
+    return true;
+}
+
 // The list of the waiting game. One that names nothing is none: with it every file of the earlier game would be one too
 // many (#2714).
 Manifest waiting_list(const Places& at) {
     Manifest list = read_manifest(at.stage);
+    const std::string path = to_utf8(at.new_list);
     if (listed_files(list).empty()) {
-        const std::string path = to_utf8(at.new_list);
         throw ImportError("bad-manifest", std::format("'{}' names no file of the game", path), "bad-manifest", {path});
+    }
+    if (is_file(at.journal) && !sum_fits(at.journal, at.new_list)) {
+        throw ImportError("bad-manifest", std::format("'{}' is not the list that was written", path), "bad-manifest",
+                          {path});
     }
     return list;
 }
@@ -537,7 +563,7 @@ std::size_t exchange_data(const fs::path& dir, const std::string& list, const st
             only_new.insert(name);
         }
     }
-    write_journal(at, only_new);
+    write_journal(at, only_new, list);
     write_atomically(at.new_list, list);  // from here on it goes forward
     try {
         return go_forward(at, staged);

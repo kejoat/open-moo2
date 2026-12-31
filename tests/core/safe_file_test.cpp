@@ -196,6 +196,23 @@ TEST_CASE("safe file: what is left under the temporary name is never written int
     CHECK(text_of(file) == "the new content");
 }
 
+TEST_CASE("safe file: another name is taken only when nobody has it (#2526)", "[core][files]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-name");
+    fs::create_directories(dir);
+    REQUIRE_FALSE(create_file(dir / "one", bytes_of("one")).has_value());
+    REQUIRE_FALSE(create_file(dir / "two", bytes_of("two")).has_value());
+    std::error_code ec;
+    CHECK_FALSE(move_to_free_name(dir / "one", dir / "two", ec));
+    CHECK_FALSE(ec);  // taken, no fault
+    CHECK(text_of(dir / "one") == "one");
+    CHECK(text_of(dir / "two") == "two");
+    CHECK(move_to_free_name(dir / "one", dir / "three", ec));
+    CHECK_FALSE(fs::exists(dir / "one"));
+    CHECK(text_of(dir / "three") == "one");
+    CHECK_FALSE(move_to_free_name(dir / "nothing", dir / "four", ec));
+    CHECK(ec);
+}
+
 TEST_CASE("safe file: whoever makes a file first has it, the others leave it (#1313)", "[core][files]") {
     const fs::path dir = test::unique_root("openmoo2-safe-file-create");
     fs::create_directories(dir);

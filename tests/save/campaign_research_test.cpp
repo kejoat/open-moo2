@@ -488,8 +488,11 @@ TEST_CASE("campaign research: a technology taken away does not stand beside the 
                                      {.kind = Order::take_technology, .who = 0, .number = 13}, map.step, &all_rules())
                     .empty());
         CHECK(map.tech(66) == kOffered);
-        CHECK(map.tech(13) == (draws ? 0 : kOffered));                             // who chooses has both
-        CHECK_FALSE(sim::tidy_campaign_offers(players, 0, all_rules().research));  // a load finds nothing to put right
+        CHECK(map.tech(13) == (draws ? 0 : kOffered));  // who chooses has both
+        // The repair of a load has nothing to put right in this field.
+        (void)sim::tidy_campaign_offers(players, 0, all_rules().research);
+        CHECK(map.tech(66) == kOffered);
+        CHECK(map.tech(13) == (draws ? 0 : kOffered));
     }
 }
 

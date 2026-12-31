@@ -56,6 +56,11 @@ void drop_beside(const std::filesystem::path& file) noexcept;
                                                      std::span<const std::uint8_t> bytes,
                                                      std::chrono::milliseconds patience = kPatience);
 
+// Gives a file another name in the same folder, and never over a file that has it. False = not done; `ec` empty: the
+// name is taken. (On a disk without second names, outside of Windows, somebody can take it in the very same moment.)
+[[nodiscard]] bool move_to_free_name(const std::filesystem::path& from, const std::filesystem::path& to,
+                                     std::error_code& ec);
+
 // Keeps `bytes`, what `file` holds now, beside it as `<name>-old<ending>`, then `-old-2` and so on. A copy that has
 // these very bytes already is enough. The error text when none can be kept.
 struct OldCopy {
