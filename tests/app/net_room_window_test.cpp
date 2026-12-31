@@ -282,6 +282,9 @@ TEST_CASE("network room window: the refusal keeps every word that has room (#276
         text += (text.empty() ? "" : " ") + std::string(static_cast<std::size_t>(1 + n % 7), 'A');
         const auto lines = ui::net_room_lines(**fonts, text);
         REQUIRE(lines.size() <= 2);
+        for (const std::string& line : lines) {
+            CHECK(render::text_width(**fonts, {.font = 2}, line) <= 520);  // as it is drawn, so nothing is cut there
+        }
         const std::string shown = lines.size() == 1 ? lines[0] : lines[0] + " " + lines[1];
         if (shown == text) {
             CHECK_FALSE(cut);
