@@ -202,6 +202,16 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"opt.research.keep_surplus", [](app::Session& g) { return app::surplus_kept(g); }}});
 }
 
+// Classic loads a game of the Remake with its switches; the price of a refit is no part of the rules (#2674).
+TEST_CASE("switches of screens: Classic never names the price of a refit", "[app][rules][classic]") {
+    app::Session s = made_up_game();
+    choose(s, {"opt.ui.refit_price_shown"});
+    CHECK_FALSE(build_view(s).refit_price_words[0].empty());
+    s.program_mode = save::SidecarMode::classic;
+    CHECK(build_view(s).refit_price_words[0].empty());
+    CHECK(build_view(s).refit_price_words[1].empty());
+}
+
 TEST_CASE("switches of screens: the notice about a full colony table names the build list that waits (#2474)",
           "[app][rules]") {
     constexpr std::size_t kQueue = 0x115, kBaseReady = 0x136 + sim::kColonyBaseBuilding;

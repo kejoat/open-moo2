@@ -781,8 +781,8 @@ TEST_CASE("refit popup 2: long names stay in their places in the Remake (#2679)"
         const std::int32_t row = 2 * 179 / 8 + 49 - 22;  // of the first design
         const auto title = ink(view, 15, 45);
         CHECK((title.first >= 160 && title.second <= 480) == !classic);
-        view.refit_designs[0].hull = 5;  // no class name
-        view.refit_ships[0].hull = 5;
+        view.refit_designs[0].hull = 6;  // no class name
+        view.refit_ships[0].hull = 6;
         const auto name = ink(view, row, row + 20);
         CHECK(name.first == ui::kRefitDesignNameX);
         CHECK((name.second < ui::kRefitDesignColonX - 2) == !classic);
@@ -792,6 +792,9 @@ TEST_CASE("refit popup 2: long names stay in their places in the Remake (#2679)"
         const auto hull = ink(view, row, row + 20);
         CHECK(hull.second <= ui::kRefitDesignHullX);
         CHECK((hull.first > ui::kRefitDesignColonX + 2) == !classic);
+        art.hull_names[0] = std::string(60, 'C');  // out of a mod: too wide for the smallest letters
+        CHECK((ink(view, row, row + 20).first > ui::kRefitDesignColonX + 2) == !classic);
+        art.hull_names[0] = std::string(15, 'C');
     }
 }
 

@@ -65,7 +65,7 @@ struct RefitPopupArt {
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry, colours remapped
     std::shared_ptr<const render::FontSet> fonts{};
     BuildScreenTexts texts{};
-    std::vector<std::string> hull_names{};  // the five hull class names (player data)
+    std::vector<std::string> hull_names{};  // the six hull class names (player data)
     std::shared_ptr<const ConfirmBoxArt> confirm{};
     std::shared_ptr<const NoticeBoxArt> notice{};
 };

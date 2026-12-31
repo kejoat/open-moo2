@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -28,6 +29,7 @@ constexpr std::size_t kDesignFrameEntry = 4;
 constexpr std::string_view kShipsArchive = "SHIPS.LBX";
 constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kTechHullName = 542;
+constexpr std::size_t kHullClasses = 6;  // the largest one can be refitted, too
 
 constexpr std::size_t kEOfficerQuestion = 0x212;
 constexpr std::size_t kEShipRank = 776;  // + level 0..5: the ship officer's rank word
@@ -134,7 +136,7 @@ Expected<std::shared_ptr<const RefitPopupArt>, std::string> load_refit_popup_art
     }
     if (auto t = assets.shown_tech_names()) {
         art->texts.tech = *t;
-        for (std::size_t k = 0; k < 5; ++k) {
+        for (std::size_t k = 0; k < kHullClasses; ++k) {
             art->hull_names.push_back(kTechHullName + k < (*t)->size() ? (**t)[kTechHullName + k] : std::string{});
         }
     } else if (error.empty()) {
@@ -236,15 +238,18 @@ void put_right(Surface& surface, const render::FontSet& fonts, const render::Tex
 // lets it run over what stands beside it (#2679).
 struct FittedText {
     render::TextStyle style;
+    std::string text;  // shortened when the smallest letters are too wide (a name out of a mod)
     std::int32_t down = 0;
 };
 FittedText fitted(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
                   std::int32_t room, bool as_original) {
     if (as_original) {
-        return {style};
+        return {.style = style, .text = std::string{text}};
     }
     const render::TextStyle small = render::squeezed_style(fonts, style, text, room);
-    return {small, (fonts.faces[style.font].height - fonts.faces[small.font].height) / 2};
+    return {.style = small,
+            .text = shortened_line(fonts, small, text, room),
+            .down = (fonts.faces[style.font].height - fonts.faces[small.font].height) / 2};
 }
 constexpr std::int32_t kTitleRoom = 308;  // inside the frame, around the colon's column
 constexpr std::int32_t kNameRoom = 131;   // from a design's name to the colon
@@ -387,7 +392,7 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
         const std::string title =
             format_game_text(art.texts.e_string(kEPickDesign), std::array<FormatArg, 1>{std::string_view{ship->name}});
         const FittedText fit = fitted(fonts, style_of(4, kSetNormal), title, kTitleRoom, view.as_original);
-        put_centred(surface, fonts, fit.style, kRefitDesignColonX, 20 + fit.down, title);
+        put_centred(surface, fonts, fit.style, kRefitDesignColonX, 20 + fit.down, fit.text);
     }
     // The five design slots.
     for (int row = 0; row < 5; ++row) {
@@ -398,11 +403,11 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
         const render::TextStyle ts = style_of(4, set_of(row));
         const std::int32_t y = ((row + 1) * 179) / 8 + 49;
         const FittedText name = fitted(fonts, ts, d.name, kNameRoom, view.as_original);
-        put(surface, fonts, name.style, {kRefitDesignNameX, y + name.down}, d.name);
+        put(surface, fonts, name.style, {kRefitDesignNameX, y + name.down}, name.text);
         put_centred(surface, fonts, ts, kRefitDesignColonX, y, ":");
         const std::string hull = d.hull < art.hull_names.size() ? art.hull_names[d.hull] : std::string{};
         const FittedText kind = fitted(fonts, ts, hull, kHullRoom, view.as_original);
-        put_right(surface, fonts, kind.style, kRefitDesignHullX, y + kind.down, hull);
+        put_right(surface, fonts, kind.style, kRefitDesignHullX, y + kind.down, kind.text);
     }
     // The line that leads to the design screen.
     {
