@@ -341,7 +341,8 @@ void EditorScreen::draw_words(NativePainter& painter) {
     }
     if (all.size() > kEditorLines) {
         const std::string more = std::format("{} / {}", std::min(first_line_ + kEditorLines, all.size()), all.size());
-        painter.text(kDim, {kRight, kShowButton.y + 6}, more, TextPlace::right);
+        painter.text(kDim, {kWordsCount.x + kWordsCount.w, kWordsCount.y}, more, TextPlace::right);
+        heard(painter, kDim, more, kWordsCount.w);
     }
 }
 

@@ -85,6 +85,8 @@ public:
     [[nodiscard]] const std::optional<editor::WayRef>& picking() const noexcept { return place_->chart.pick; }
     // Where the card (or line of the list) of a station is, and the word on a way; none = not in sight.
     [[nodiscard]] std::optional<render::Rect> card(std::string_view station) const;
+    // Where the words of a station are drawn that is carried from its button onto the chart; none = there is no such.
+    [[nodiscard]] std::optional<render::Point> carried() const;
     [[nodiscard]] std::optional<render::Rect> plate(const editor::WayRef& way) const;
     // Where the line of a way is taken hold of.
     [[nodiscard]] std::optional<render::Point> socket(const editor::WayRef& way) const;

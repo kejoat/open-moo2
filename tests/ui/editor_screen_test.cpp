@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/ui/src/editor_places.hpp"
 #include "../editor/made_up_galaxy.hpp"
 #include "../test_tmp.hpp"
 #include "editor_desk.hpp"
@@ -401,6 +402,20 @@ TEST_CASE("editor: another galaxy comes as fast as the keys, NEXT and PLAY IT wa
     again.key = Key::enter;
     d.fields.stack.handle(again);
     CHECK(d.seed == before + 1);
+}
+
+TEST_CASE("editor: the counter of the lines on the last page of the guide lies under no button (#2572)",
+          "[ui][editor]") {
+    Desk d;
+    while (d.screen->page() != EditorPage::words) {
+        d.press(kNext);
+    }
+    const render::Rect count = editor_places::kWordsCount;
+    for (const EditorScreen::Spot& s : d.screen->spots()) {
+        INFO("spot " << s.id);
+        CHECK((s.rect.x + s.rect.w <= count.x || count.x + count.w <= s.rect.x || s.rect.y + s.rect.h <= count.y ||
+               count.y + count.h <= s.rect.y));
+    }
 }
 
 TEST_CASE("editor: SHOW ME opens the page of the peoples at the one that is meant", "[ui][editor][review]") {

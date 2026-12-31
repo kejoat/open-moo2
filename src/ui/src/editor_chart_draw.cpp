@@ -840,9 +840,9 @@ void ChartScreen::draw(Surface& surface) {
             draw_field_mark(surface, *r);
         }
     }
-    if (held_ && *held_ >= kAdd && *held_ < kOverview && at.chart.contains(pointer_)) {  // carried onto the chart
+    if (const auto here = carried()) {
         const auto under = std::ranges::find(all, *held_, &Spot::id);
-        painter.text(kNameLit, {pointer_.x + 12, pointer_.y - 4}, std::format("+ {}", under->label));
+        painter.text(kNameLit, {here->x + 12, here->y - 4}, std::format("+ {}", under->label));
     }
 }
 

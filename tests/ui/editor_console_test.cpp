@@ -456,6 +456,47 @@ TEST_CASE("editor, large page: a text with room for all of its lines begins with
     CHECK(d.plan().begin.ends_with("lineZ"));
 }
 
+TEST_CASE("editor: a click into a long text stays at its line, in the guide and on the large page (#2571)",
+          "[ui][editor][console]") {
+    for (const bool large : {false, true}) {
+        INFO("large page " << large);
+        Desk d;
+        if (large) {
+            d.fields.stack.set_canvas({1280, 720}, {.now = true});
+        }
+        editor::Plan plan = d.plan();
+        plan.begin = "line 0";
+        for (int line = 1; line < 40; ++line) {
+            plan.begin += "\nline " + std::to_string(line);
+        }
+        REQUIRE(d.desk->work->change("long", plan).empty());
+        while (d.screen->page() != EditorPage::words) {
+            d.press(kNext);
+        }
+        if (large) {
+            d.press(kConsole);
+            d.screen = dynamic_cast<EditorScreen*>(d.fields.stack.top());
+            REQUIRE(d.screen != nullptr);
+        }
+        d.tab_to(kUndo);  // the keys are somewhere else, and the text shows its first lines
+        const render::Rect area = d.spot(kArea).rect;
+        for (int n = 0; n < 60; ++n) {
+            ui::InputEvent wheel;
+            wheel.type = ui::InputEvent::Type::mouse_wheel;
+            wheel.pos = {area.x + 8, area.y + 8};
+            wheel.wheel = 1;
+            d.fields.stack.handle(wheel);
+        }
+        d.fields.click({area.x + 4, area.y + 6});
+        d.fields.type("X");
+        CHECK(d.plan().begin.starts_with("Xline 0\n"));
+        d.tab_to(kUndo);
+        d.tab_to(kArea);
+        d.fields.type("Y");
+        CHECK(d.plan().begin.ends_with("line 39Y"));
+    }
+}
+
 TEST_CASE("editor, large page: larger boxes keep the line at the end of a long text in sight (#1920)",
           "[ui][editor][console]") {
     Desk d;
