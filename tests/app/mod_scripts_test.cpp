@@ -221,6 +221,7 @@ TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[a
     fs::remove_all(g.root / "mods");
     g.session.mods.clear();
     const auto path = app::game_save_path(g.session, g.session.save_dir, "SAVE3");
+    CHECK(app::read_save_slot(path, 3).mods);  // the list of saves marks it, also without a changed number
     auto map = app::load_into_session(g.options, g.session, path);
     REQUIRE(map.has_value());
     CHECK((*map)->name() != "campaign-script");  // he knows this text

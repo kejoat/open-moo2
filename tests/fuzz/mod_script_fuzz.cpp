@@ -90,8 +90,7 @@ std::shared_ptr<const mods::Mod> mod_of(std::string_view script) {
         {.name = "mod.json", .bytes = bytes_of(kMod)},
         {.name = "script/main.lua", .bytes = bytes_of(script)},
         {.name = "text/en.json", .bytes = bytes_of(R"({ "title": "T", "hello": "H" })")}};
-    const auto archive =
-        package::Archive::read_bytes(mods::mod_format(), formats::write_stored_zip(files), "fuzz");
+    const auto archive = package::Archive::read_bytes(mods::mod_format(), formats::write_stored_zip(files), "fuzz");
     if (!archive) {
         return nullptr;
     }
