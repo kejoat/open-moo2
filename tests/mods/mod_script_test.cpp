@@ -430,6 +430,42 @@ TEST_CASE("mod script: the limits count for each mod", "[mods][script][security]
     CHECK(p.value("count") == 5);
 }
 
+// Each message is a box to click away: all mods together have eight at the end of a turn, whoever comes first.
+TEST_CASE("mod script: a person gets at most eight messages at the end of a turn", "[mods][script]") {
+    const std::string talks =
+        "local function tell() if act.tell(1, 'hello') then act.add('count', 1) else act.add('count', 100) end end\n"
+        "on('turn_end', tell) on('turn_start', tell)";
+    std::vector<std::shared_ptr<const mods::Mod>> five;
+    for (int n = 0; n < 5; ++n) {
+        five.push_back(mod_of(talks, std::format("test.m{}", n)));
+    }
+    Played p(five);
+    CHECK(p.begin().news.size() == 5);
+    const mods::ScriptsStep step = p.turn();
+    CHECK(step.news.size() == static_cast<std::size_t>(mods::kMostMessages));
+    // Five ends and three starts are heard; the last two are told no, and that is no fault of theirs.
+    CHECK(p.value("count", 2) == 3 + 1 + 1 + 1);
+    CHECK(p.value("count", 3) == 3 + 1 + 1 + 100);
+    CHECK(p.value("count", 4) == 3 + 1 + 1 + 100);
+    CHECK_FALSE(p.stopped(4));
+    CHECK(p.turn().news.size() == static_cast<std::size_t>(mods::kMostMessages));  // each turn anew
+}
+
+// 5
+TEST_CASE("mod script: one that does not start is told at the right turn", "[mods][script]") {
+    Played p("this is no Lua");
+    CHECK(p.begin().news.size() == 1);
+    REQUIRE(p.scripts[0].state.stop);
+    CHECK(p.scripts[0].state.stop->turn == 1);  // there is no turn 0
+    CHECK(p.scripts[0].state.stop->event == scripting::Event::turn_start);
+    Played later("this is no Lua");
+    later.game.stardate += 6;
+    CHECK(later.turn().news.size() == 1);
+    REQUIRE(later.scripts[0].state.stop);
+    CHECK(later.scripts[0].state.stop->turn == 7);
+    CHECK(later.scripts[0].state.stop->event == scripting::Event::turn_end);
+}
+
 TEST_CASE("mod script: Classic runs none and does not look at the text", "[mods][script][classic]") {
     Played p({mod_of("this is no Lua", "test.broken"), mod_of(on_end("act.give_money(1, 5)"), "test.good")});
     const auto before = p.game;
@@ -600,4 +636,8 @@ TEST_CASE("mod script: the trial of the tool finds what is reached", "[mods][scr
     CHECK(late.warning);
     CHECK_THAT(late.text.en, ContainsSubstring("in turn 37"));
     CHECK(tried(on_end("while true do end")).problems.size() == 1);
+    // As in the game a message to a computer empire is told no, and a script may count on it.
+    CHECK(
+        tried(on_end("if not game.person(2) and act.tell(2, 'hello') then error('unexpected') end")).problems.empty());
+    CHECK(tried(on_end("if not act.tell(1, 'hello') then error('unexpected') end")).problems.empty());
 }

@@ -66,6 +66,9 @@ public:
             wrong.push_back(order.error());
             return order.error();
         }
+        if (order->kind == sim::CampaignOrderKind::message && order->who != 0) {
+            return "no person plays this empire";  // as the game says it; no mistake of the script
+        }
         return {};
     }
     std::string apply(const scripting::Command& /*command*/) override { return {}; }

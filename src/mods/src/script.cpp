@@ -260,9 +260,10 @@ public:
         } else if (host_.start_fault() == scripting::Fault::machine) {
             step_.machine_fault = host_.detail().empty() ? why : host_.detail();
         } else if (host_.start_fault() != scripting::Fault::none) {  // none: Classic
+            const std::int64_t turn = std::max<std::int64_t>(sim::mission_turn(game), 0);
             script_.state.stop = {.fault = host_.start_fault(),
-                                  .event = Event::turn_start,
-                                  .turn = std::max<std::int64_t>(sim::mission_turn(game), 0)};
+                                  .event = turn == 0 ? Event::turn_start : Event::turn_end,
+                                  .turn = std::max<std::int64_t>(turn, 1)};
             ended();
         }
     }
@@ -332,6 +333,11 @@ public:
         }
         if (order->kind == sim::CampaignOrderKind::message && !person(order->who)) {
             return std::format("no person plays empire {}", order->who + 1);
+        }
+        const auto told = [&order](const ScriptNews& n) { return !n.stopped && n.empire == order->who; };
+        if (order->kind == sim::CampaignOrderKind::message &&
+            std::ranges::count_if(step_.news, told) >= kMostMessages) {
+            return std::format("empire {} has had {} messages", order->who + 1, kMostMessages);
         }
         return sim::campaign_order_fault(game_, map_, state_, *order);
     }
