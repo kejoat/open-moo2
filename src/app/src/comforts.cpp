@@ -999,7 +999,11 @@ void Comforts::show_run_note() {
             return;
         }
         message("why the run of turns ended", run.note_english, run.note_german);
+        if (run.call_owed) {  // a key, a click or a question ended it: one call, as when it ends by itself (#2832)
+            session_.pending_effects.push_back({.effect = audio::Effect::new_turn});
+        }
     }
+    run.call_owed = false;
     run.note_english.clear();
     run.note_german.clear();
 }

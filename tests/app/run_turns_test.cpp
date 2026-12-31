@@ -290,6 +290,54 @@ TEST_CASE("run turns: only the turn that reaches the limit or an event sounds (#
     }
 }
 
+TEST_CASE("run turns: a run that a key stops sounds once at its end (#2832)", "[app][run][audio]") {
+    // Pressed on the map between two turns, or while the next turn is worked out: that turn brings its own call.
+    for (const bool classic : {false, true}) {
+        for (const bool in_turn : {false, true}) {
+            CAPTURE(classic, in_turn);
+            Game g;
+            setup(g, std::string{"openmoo2-run-key-sound"} + (classic ? "-c" : "") + (in_turn ? "-t" : ""));
+            auto& session = g.session;
+            session.program_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+            session.run.active = true;
+            session.run.limit = 5;
+            auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+            REQUIRE(map != nullptr);
+            const auto calls = [&session] {
+                return std::ranges::count(session.pending_effects, audio::Effect::new_turn,
+                                          &audio::EffectOrder::effect);
+            };
+            const auto turn = [&](int number) {
+                session.run.done = number;
+                const auto error = app::end_turn(session);
+                INFO(error);
+                REQUIRE(error.empty());
+                session.game_end.reset();  // the made-up game ends with every turn
+                session.run.pending.clear();
+                return app::run_after_turn(session, true);
+            };
+            session.pending_effects.clear();
+            REQUIRE(turn(1));
+            REQUIRE(turn(2));
+            CHECK(calls() == 0);  // quiet as long as it goes on
+            if (in_turn) {
+                app::stop_run(session, "a key or a click", "Run stopped.", "Durchlauf angehalten.");
+                CHECK_FALSE(turn(3));
+            } else {
+                ui::InputEvent press;
+                press.key = ui::Key::escape;
+                REQUIRE(g.comforts->key(press));
+            }
+            REQUIRE_FALSE(session.run.active);
+            map->set_start_prompt(nullptr);
+            g.comforts->tick();
+            CHECK(calls() == (classic ? 0 : 1));
+            g.comforts->tick();
+            CHECK(calls() == (classic ? 0 : 1));
+        }
+    }
+}
+
 TEST_CASE("run turns: the limit ends a run and says so", "[app][run]") {
     Game g;
     setup(g, "openmoo2-run-limit");

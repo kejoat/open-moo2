@@ -125,6 +125,7 @@ ui::Transition begin_run(Session& session, ui::GalaxyMapScreen& map, int turns_o
     session.run.test = turns_of_test > 0;
     session.run.limit = session.run.test ? turns_of_test : session.comforts.run_limit;
     session.run.done = 0;
+    session.run.call_owed = false;
     session.run.note_english.clear();
     session.run.note_german.clear();
     OPENMOO2_LOG_INFO("app", "run of turns starts (at most {})", session.run.limit);
@@ -224,6 +225,9 @@ ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
 
 bool run_after_turn(Session& session, bool turn_ok) {
     RunState& run = session.run;
+    if (turn_ok) {
+        run.call_owed = false;  // this turn has brought its own
+    }
     if (!run.active) {
         return false;
     }
@@ -263,10 +267,11 @@ bool run_after_turn(Session& session, bool turn_ok) {
                      count));
         return false;
     }
-    // The next turn follows at once. Keep the call only for the turn that stops the run.
-    std::erase_if(session.pending_effects, [](const audio::EffectOrder& order) {
+    // The next turn follows at once. The call of this one is only heard when the run is stopped before that.
+    const auto held = std::erase_if(session.pending_effects, [](const audio::EffectOrder& order) {
         return order.effect == audio::Effect::new_turn && order.kind == audio::EffectOrder::Kind::play;
     });
+    run.call_owed = held > 0;
     read_windows(session);
     return true;
 }
