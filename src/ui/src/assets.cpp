@@ -178,6 +178,9 @@ static Expected<FontsOnHeap, std::string> read_fonts(const formats::FontFile& fi
     }
     return std::make_unique<render::FontSet>(std::move(*set));
 }
+static void free_letter_codes(render::FontSet& fonts) {
+    fonts = render::with_free_letter_codes(std::move(fonts));
+}
 static void add_own_signs(render::FontSet& fonts, const render::FontSet& english, bool only_free) {
     fonts = render::with_own_signs(std::move(fonts), english, only_free);
 }
@@ -208,6 +211,9 @@ Expected<std::shared_ptr<const render::FontSet>, std::string> Assets::fonts() {
     auto set = read_fonts(*file, name);
     if (!set) {
         return Unexpected<std::string>{set.error()};
+    }
+    if (!classic_) {
+        free_letter_codes(**set);
     }
     // Also German ones in the Remake: a name may come from a game with other data (#2149).
     if (archive != kFontArchive && (!classic_ || lacks_signs(files_->language()))) {

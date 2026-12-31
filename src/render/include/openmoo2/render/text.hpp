@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -57,6 +58,11 @@ struct FontSet {
 // codes show those instead. ui::Assets::fonts() gives every screen fonts that went through this.
 [[nodiscard]] FontSet with_composed_umlauts(FontSet fonts, bool german = false);
 
+// For the Remake, before all others here: the smallest font has a meaningless picture on every code from 0x80 on, also
+// on those of the letters above and of names from other data. This takes them away, so that the letters come there, too
+// (#2675). Classic keeps the original's pictures.
+[[nodiscard]] FontSet with_free_letter_codes(FontSet fonts);
+
 // The fonts of a language show letters of its own in the place of ASCII signs (docs/re/formats/lbx-text.md "Letters
 // beyond ASCII"): which sign shows which letter, as a Latin-1 code. English: none.
 struct FontLetter {
@@ -94,6 +100,12 @@ void use_data_letters(DataLanguage language) noexcept;
 // 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, a letter of the open data's fonts their sign, another accented
 // letter the plain one (e for an e with an accent), any other non-ASCII character '?'.
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
+
+// The same for a text of ours with places for values: every "{}" takes the next value as it is, in the codes of the
+// fonts already (a number, or a name out of the data or a save). Always use this and never look for "{}" in a finished
+// font text: with French, Spanish and Italian data the brackets have other codes there (#2674).
+[[nodiscard]] std::string font_text_with(std::string_view utf8, std::span<const std::string> values);
+[[nodiscard]] std::string font_text_with(std::string_view utf8, std::initializer_list<std::string> values);
 
 // The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with the
 // letters that the fonts of this language of the data keep on ASCII signs. A code that is no letter becomes '?', a
