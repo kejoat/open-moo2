@@ -558,6 +558,13 @@ TEST_CASE("rules screen: the note above the mods says that new rules are off, Cl
                            Language::german);
     german.set_newer({"fix.area.a", "opt.area.c"});
     CHECK(german.newer_note() == "2 neue Einträge sind aus (\"neu\" in der Liste). \"Empfohlen\" schaltet alle ein.");
+    // What a campaign has locked cannot be switched on by "Recommended": it is not promised.
+    Fixture locked(RuleMode::remake, {"fix.area.b"});
+    locked.screen->set_open([](std::string_view id) { return id != "fix.area.a"; });
+    locked.screen->set_newer({"fix.area.a"});
+    CHECK(locked.screen->newer_note().empty());
+    locked.screen->set_newer({"fix.area.a", "opt.area.c"});
+    CHECK(locked.screen->newer_note().starts_with("1 new entry is off"));
     Fixture classic(RuleMode::classic, {});
     classic.screen->set_newer({"fix.area.a"});
     CHECK(classic.screen->newer_note() == "1 entry is new since your last choice. \"Recommended\" switches it on.");
