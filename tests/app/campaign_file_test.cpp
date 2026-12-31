@@ -32,6 +32,7 @@
 #include "openmoo2/ui/choice_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/surface.hpp"
 #include "story_program.hpp"
 
 using namespace openmoo2;
@@ -656,9 +657,47 @@ TEST_CASE("campaign file: its script is asked for, also by its name on the comma
         auto started = app::start_campaign_folder(p.options, p.session);
         INFO((started ? std::string{} : started.error()));
         REQUIRE(started.has_value());
+        if (packed) {
+            // The command line builds a fresh stack from these two screens.
+            REQUIRE(started->next);
+            REQUIRE(started->above);
+            CHECK(started->next->name() == "main-menu");
+            CHECK(started->above->name() == "confirm-box");
+        }
         p.stack.request(std::move(*started));
         INFO("on top: " << p.top());
         CHECK(static_cast<bool>(p.session.campaign) != packed);  // nothing has begun before the answer
+        if (packed) {
+            ui::Surface surface;
+            p.stack.draw(surface);
+            p.press(ui::Key::character, 'n');
+            REQUIRE_FALSE(p.stack.empty());
+            CHECK(p.top() == "main-menu");
+            // The question itself was seen: most of its middle is not the menu, and its words are bright.
+            ui::Surface menu;
+            p.stack.draw(menu);
+            const auto colours = surface.rgb_palette();
+            constexpr render::Rect kText{206, 152, 224, 126};
+            std::int32_t other = 0, bright = 0;
+            for (std::int32_t y = kText.y; y < kText.y + kText.h; ++y) {
+                for (std::int32_t x = kText.x; x < kText.x + kText.w; ++x) {
+                    const auto index = surface.pixels().at({x, y});
+                    const bool same = index == menu.pixels().at({x, y});
+                    const auto& c = colours.colors[index];
+                    other += same ? 0 : 1;
+                    bright += !same && c.r > 100 ? 1 : 0;
+                }
+            }
+            CHECK(other > kText.w * kText.h / 2);
+            CHECK(bright > 500);
+            CHECK_FALSE(p.session.campaign);
+            auto again = app::start_campaign_folder(p.options, p.session);
+            REQUIRE(again);
+            p.stack.request(std::move(*again));
+            REQUIRE(p.top() == "confirm-box");
+            p.press(ui::Key::character, 'y');
+            REQUIRE(p.session.campaign);
+        }
     }
     std::error_code ec;
     fs::remove_all(root, ec);

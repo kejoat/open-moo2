@@ -1575,8 +1575,17 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
 
 Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
     // The answers belong to this one start: the list and the tutorial ask again.
-    return start_folder(options, session, content::from_utf8(options.campaign), "--campaign " + options.campaign,
-                        options.campaign_choices, true);
+    auto started = start_folder(options, session, content::from_utf8(options.campaign),
+                                "--campaign " + options.campaign, options.campaign_choices, true);
+    if (!started || started->kind != ui::Transition::Kind::push) {
+        return started;
+    }
+    // At startup the script question needs a menu for its colours and for a No.
+    auto menu = open_main_menu(options, session);
+    if (!menu) {
+        return Unexpected<std::string>{menu.error()};
+    }
+    return ui::Transition::restart(std::move(*menu), std::move(started->next));
 }
 
 std::filesystem::path tutorial_folder(const Options& options) {
