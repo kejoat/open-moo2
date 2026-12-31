@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The room of a network game at the computer that opens it (#2766, docs/design/network-step-5.md section 1; Remake
+// only): a line for each seat with its person, what is known of them and what can be done, and below it the buttons of
+// the game. The screen knows no lines and no game: it draws what it is given, asks for it again in every tick, and says
+// which button was pressed.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// The two looks the owner chooses from: the green console of the game at one computer, or the metal box in which its
+// people are collected. The other one goes after the answer.
+enum class NetRoomLook : std::uint8_t { console, box };
+
+// The buttons below the seats, then those of a seat.
+enum class NetRoomAction : std::uint8_t { begin, settings, close, remove, new_code, mine };
+
+// What the room shows. The names out of the game are in the codes of its fonts, all other words in UTF-8.
+struct NetRoomView {
+    struct Button {
+        NetRoomAction action = NetRoomAction::begin;
+        std::string word{};
+        bool enabled = true;
+        friend bool operator==(const Button&, const Button&) = default;
+    };
+    struct Seat {
+        std::uint16_t empire = 0;
+        std::uint8_t race = 0;    // the number of its picture
+        std::uint8_t banner = 0;  // the colour
+        std::string name{};
+        std::string race_name{};
+        std::string state{};            // free, here, gone ...
+        std::string more{};             // below it: the code, since when, a warning
+        bool there = false;             // somebody plays it now: a bright line
+        std::vector<Button> buttons{};  // two at most
+        friend bool operator==(const Seat&, const Seat&) = default;
+    };
+    std::string title{};
+    std::string place{};  // what the others need
+    std::vector<Seat> seats{};
+    std::string players{};            // how many computer players there are
+    std::string battles{};            // how battles are fought
+    std::string refused{};            // why somebody was sent away, "" = nobody was
+    std::array<Button, 3> buttons{};  // begin, settings, close
+    friend bool operator==(const NetRoomView&, const NetRoomView&) = default;
+};
+
+// Its pictures, all out of the player's data.
+struct NetRoomArt {
+    MultiplayerArt base{};
+    ButtonArt button{};
+    PixelImage box{};  // NetRoomLook::box: the whole metal box without words; empty with the console
+    // By race picture and colour, for the seats it was loaded with.
+    std::vector<std::pair<std::pair<std::uint8_t, std::uint8_t>, std::shared_ptr<const render::Sprite>>> banners{};
+    [[nodiscard]] const render::Sprite* banner(std::uint8_t race, std::uint8_t colour) const noexcept;
+};
+[[nodiscard]] Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
+    Assets& assets, const std::vector<NetRoomView::Seat>& seats, NetRoomLook look);
+
+class NetRoomScreen final : public Screen {
+public:
+    using Look = std::function<NetRoomView()>;
+    // `empire`: whose seat the button belongs to; none for those below.
+    using Act = std::function<Transition(NetRoomAction action, std::optional<std::uint16_t> empire)>;
+    NetRoomScreen(std::shared_ptr<const NetRoomArt> art, NetRoomLook skin, Look look, Act act);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "net-room"; }
+    // The people in it come and go in real time.
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void press_lost() override { pressed_.reset(); }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The buttons that can be pressed, those of the seats first.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+
+    [[nodiscard]] const NetRoomView& view() const noexcept { return view_; }
+    // Where a button is: `empire` as in Act. None when it is not there, or its seat is scrolled out of sight.
+    [[nodiscard]] std::optional<render::Rect> place_of(NetRoomAction action,
+                                                       std::optional<std::uint16_t> empire = {}) const;
+    // The seats in sight begin with this one; the wheel moves them when there are more than have room.
+    [[nodiscard]] std::size_t first_seat() const noexcept { return first_; }
+    [[nodiscard]] std::size_t seats_in_sight() const noexcept;
+
+private:
+    // One button as it stands on the screen now.
+    struct Place {
+        NetRoomAction action = NetRoomAction::begin;
+        std::optional<std::uint16_t> empire{};
+        render::Rect rect{};
+        const NetRoomView::Button* button = nullptr;
+    };
+    struct Pressed {
+        NetRoomAction action = NetRoomAction::begin;
+        std::optional<std::uint16_t> empire{};
+        bool inside = true;
+        friend bool operator==(const Pressed&, const Pressed&) = default;
+    };
+    [[nodiscard]] std::vector<Place> places() const;
+    [[nodiscard]] std::optional<Place> at(render::Point p) const;
+    [[nodiscard]] std::int32_t pitch() const noexcept;
+    void draw_seat(NativePainter& painter, const NetRoomView::Seat& seat, std::int32_t top) const;
+
+    std::shared_ptr<const NetRoomArt> art_;
+    NetRoomLook skin_;
+    Look look_;
+    Act act_;
+    NetRoomView view_;
+    std::size_t first_ = 0;
+    std::optional<Pressed> pressed_{};
+    FrameSides sides_;
+};
+
+}  // namespace openmoo2::ui
