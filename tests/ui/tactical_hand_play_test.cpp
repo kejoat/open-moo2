@@ -144,6 +144,59 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     CHECK((screen->ended() || s.current != first || s.round > 0));
 }
 
+TEST_CASE("tactical screen: a human jump fades before the next order in the Remake (#2670)", "[ui][tactical]") {
+    using Kind = audio::EffectOrder::Kind;
+    for (const bool classic : {false, true}) {
+        INFO("Classic " << classic);
+        auto run = human_run();
+        run->fade_after_animation = !classic;
+        auto& ships = run->state.combat.ships;
+        constexpr int kTeleporter = 0x21, kByte = sf::specials + kTeleporter / 8;
+        for (int i = 1; i < run->state.combat.count; ++i) {
+            if (ships.u8(i, sf::owner) == run->state.combat.attacker_player) {
+                ships.w8(i, kByte, ships.u8(i, kByte) | (1 << (kTeleporter % 8)));
+                ships.w8(i, sf::drive, 2);
+                ships.w8(i, sf::base_speed, 10);
+                ships.w16(i, sf::speed, 10);
+                ships.w16(i, sf::drive_hp, 10);
+                ships.w16(i, sf::drive_max, 10);
+            }
+        }
+        std::vector<Kind> heard;
+        run->sound = [&](const audio::EffectOrder& order) {
+            if (order.effect == audio::Effect::teleport) {
+                heard.push_back(order.kind);
+            }
+        };
+        auto screen = open_screen(std::move(run));
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        const auto& s = screen->run()->state;
+        const int ship = s.current;
+        const int x = ships.u8(ship, sf::grid_x), y = ships.u8(ship, sf::grid_y);
+        std::optional<render::Point> cell;
+        for (int i = std::max(0, x - 5); i <= std::min(sim::kTacticalGridW - 1, x + 5) && !cell; ++i) {
+            for (int j = std::max(0, y - 5); j <= std::min(sim::kTacticalGridH - 1, y + 5); ++j) {
+                if (s.grid[static_cast<std::size_t>(i * sim::kTacticalGridH + j)] == sim::kGridLegal) {
+                    cell = render::Point{i, j};
+                    break;
+                }
+            }
+        }
+        REQUIRE(cell);
+        heard.clear();
+        screen->order({sim::TacticalOrder::Kind::move, cell->x, cell->y});
+        REQUIRE(screen->animating());
+        screen->tick();
+        REQUIRE(heard == std::vector{Kind::play});
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        CHECK(s.current == ship);
+        CHECK(ships.i16(ship, sf::moves_left) > 0);
+        CHECK(heard == (classic ? std::vector{Kind::play} : std::vector{Kind::play, Kind::fade}));
+    }
+}
+
 TEST_CASE("tactical screen: letters with Ctrl or Alt are no keys of a battle, in both modes (#1199)",
           "[ui][tactical]") {
     for (const bool classic : {false, true}) {

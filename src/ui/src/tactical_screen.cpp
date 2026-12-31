@@ -1144,6 +1144,11 @@ void TacticalScreen::show_next_frame() {
         frame_shown_ = false;
     }
     if (player_->empty()) {
+        if (run_->fade_after_animation && run_->sound) {
+            for (const auto& fade : player_->take_fades()) {
+                run_->sound(fade);
+            }
+        }
         setup_.tick = player_->tick();
         look_at_light_ = true;  // what was shown may have moved the view
         update();

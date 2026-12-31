@@ -1284,6 +1284,7 @@ private:
         run->super_fast_rules = session_.game_is_classic();   // how the battle is calculated
         run->fast_key_waits = session_.program_is_classic();  // when the key is taken
         run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };
+        run->fade_after_animation = session_.program_is_remake();
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;
         run->on_end = [w = worker_](const ui::TacticalRun& r, int result, int rounds, std::string_view unsupported) {
             if (!unsupported.empty() || result == 0) {

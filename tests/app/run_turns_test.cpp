@@ -256,6 +256,40 @@ TEST_CASE("TURN that comes again before the next picture lets the windows of the
     }
 }
 
+TEST_CASE("run turns: only the turn that reaches the limit or an event sounds (#2671)", "[app][run][audio]") {
+    for (const bool event : {false, true}) {
+        INFO("event " << event);
+        Game g;
+        setup(g, event ? "openmoo2-run-event-sound" : "openmoo2-run-limit-sound");
+        auto& session = g.session;
+        session.program_mode = save::SidecarMode::modern;
+        session.comforts.stop_events = true;
+        session.run.active = true;
+        session.run.limit = 3;
+        const int last = event ? 2 : 3;
+        for (int turn = 1; turn <= last; ++turn) {
+            INFO("turn " << turn);
+            session.run.done = turn;
+            session.pending_effects.clear();
+            const auto error = app::end_turn(session);
+            INFO(error);
+            REQUIRE(error.empty());
+            session.pending_effects.push_back({.effect = audio::Effect::click});
+            // Give the synthetic turn just the stop reason under test.
+            session.game_end.reset();
+            session.run.pending.clear();
+            if (event && turn == last) {
+                session.run.pending.push_back({app::StopCause::event, "an event"});
+            }
+            REQUIRE(app::run_after_turn(session, true) == (turn < last));
+            const auto& orders = session.pending_effects;
+            CHECK(std::ranges::count(orders, audio::Effect::new_turn, &audio::EffectOrder::effect) ==
+                  (turn == last ? 1 : 0));
+            CHECK(std::ranges::count(orders, audio::Effect::click, &audio::EffectOrder::effect) == 1);
+        }
+    }
+}
+
 TEST_CASE("run turns: the limit ends a run and says so", "[app][run]") {
     Game g;
     setup(g, "openmoo2-run-limit");

@@ -5,7 +5,9 @@
 #include "openmoo2/app/click_sounds.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,7 +29,16 @@ class Window final : public ui::Screen {
 public:
     explicit Window(std::string name, bool closes = false) : name_(std::move(name)), closes_(closes) {}
     [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        if (name_ == "question") {
+            return 1;
+        }
+        return std::nullopt;
+    }
     ui::Transition handle(const ui::InputEvent& event) override {
+        if (name_ == "ask" && event.type == Type::mouse_down) {
+            return ui::Transition::push(std::make_unique<Window>("question"));
+        }
         return closes_ && event.type == Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
     }
     void draw(ui::Surface& /*surface*/) override {}
@@ -49,11 +60,12 @@ struct Play {
         stack.push(std::make_unique<Window>(name));
     }
     // One event as the program sends it: first its sound, then the screens.
-    ClickSound send(Type type, render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+    ClickSound send(Type type, render::Point at, ui::MouseButton button = ui::MouseButton::left, int clicks = 1) {
         ui::InputEvent e;
         e.type = type;
         e.pos = at;
         e.button = button;
+        e.clicks = clicks;
         const ClickSound heard = sounds.heard(e, stack, classic);
         stack.handle(e);
         return heard;
@@ -78,6 +90,36 @@ TEST_CASE("click sounds: Classic sounds when the button is let go, the Remake at
     CHECK(remake.send(Type::mouse_up, kOnButton) == ClickSound::none);
     CHECK(remake.send(Type::mouse_down, kBeside) == ClickSound::none);
     CHECK(remake.send(Type::mouse_up, kOnButton) == ClickSound::none);
+}
+
+TEST_CASE("click sounds: an unread window is silent only in the Remake (#2673)", "[app][audio]") {
+    for (const bool classic : {false, true}) {
+        INFO("Classic " << classic);
+        Play play(classic);
+        play.stack.set_original_keys([classic] { return classic; });
+        play.stack.rest_window();
+        CHECK(play.send(Type::mouse_down, kOnButton) == ClickSound::none);
+        CHECK(play.send(Type::mouse_up, kOnButton) == (classic ? ClickSound::button : ClickSound::none));
+        for (int tick = 0; tick < ui::kMarkRestTicks; ++tick) {
+            play.stack.tick();
+        }
+        CHECK(play.send(Type::mouse_down, kOnButton) == (classic ? ClickSound::none : ClickSound::button));
+        CHECK(play.send(Type::mouse_up, kOnButton) == (classic ? ClickSound::button : ClickSound::none));
+    }
+}
+
+TEST_CASE("click sounds: the second click on a question the first opened (#2673)", "[app][audio]") {
+    for (const bool classic : {false, true}) {
+        INFO("Classic " << classic);
+        Play play(classic, "ask");
+        play.stack.set_original_keys([classic] { return classic; });
+        CHECK(play.send(Type::mouse_down, kOnButton) == (classic ? ClickSound::none : ClickSound::button));
+        CHECK(play.send(Type::mouse_up, kOnButton) == (classic ? ClickSound::button : ClickSound::none));
+        REQUIRE(play.stack.top()->name() == "question");
+        CHECK(play.send(Type::mouse_down, kOnButton, ui::MouseButton::left, 2) == ClickSound::none);
+        CHECK(play.send(Type::mouse_up, kOnButton, ui::MouseButton::left, 2) ==
+              (classic ? ClickSound::button : ClickSound::none));
+    }
 }
 
 TEST_CASE("click sounds: a click that has closed a box sounds as the box, not as what lies below (#1827)",
