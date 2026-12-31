@@ -526,6 +526,26 @@ TEST_CASE("own pages: the table of the wars stays in its box with every number o
                 below += static_cast<int>(canvas.w - std::ranges::count(std::as_const(surface).pixels().row(y), 0));
             }
             CHECK(below == 0);
+            // Every row of every name is seen: no other row and no line runs through it (#2690).
+            const auto drawn_with = [&](const char* name) {
+                own->wars.assign(wars, ui::OwnWar{.name = name, .won = 1});
+                auto drawn = std::make_unique<ui::Surface>();
+                drawn->set_size(canvas);
+                ui::info::draw_game_page(*drawn, *art, state);
+                return drawn;
+            };
+            const auto named = drawn_with("mm");
+            const auto nameless = drawn_with("");
+            int rows = 0;
+            for (std::int32_t y = 0; y < canvas.h; ++y) {
+                rows +=
+                    std::ranges::equal(std::as_const(*named).pixels().row(y), std::as_const(*nameless).pixels().row(y))
+                        ? 0
+                        : 1;
+            }
+            const auto lines = static_cast<int>(wars);
+            CAPTURE(rows);
+            CHECK((rows == lines * 9 || rows == lines * 12 || rows == lines * 13));
         }
     }
 }

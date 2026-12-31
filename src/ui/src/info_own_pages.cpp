@@ -305,7 +305,10 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
     info::line(surface, {left, first - 4}, {edge(count - 1), first - 4}, info::kGreenLine);
     const auto rows = static_cast<std::int32_t>(pages.wars.size()) + 1;
     const std::int32_t pitch = std::clamp((box.y + box.h - 6 - first) / rows, kClosestWars, large ? 20 : 16);
-    const std::size_t font = pitch < line_height ? std::size_t{2} : normal;  // 16 rows still fit
+    std::size_t font = pitch < line_height ? std::size_t{2} : normal;
+    if (fonts.faces[font].height > pitch) {  // many opponents in a low window: no row reaches into the next (#2690)
+        font = 1;
+    }
     std::int32_t y = first;
     const auto row = [&](const OwnWar& war, const info::Colours& ink) {
         const std::int32_t sign = kSignBox + 3;
@@ -330,7 +333,9 @@ void draw_wars(Surface& surface, const InfoArt& art, const OwnPages& pages, cons
             all.*value += war.*value;
         }
     }
-    info::line(surface, {left, y - 2}, {edge(count - 1), y - 2}, info::kGreenLine);
+    // Two rows above the sum, or right below the last name where the rows stand closer.
+    const std::int32_t under = std::max(y - 2, y - pitch + fonts.faces[font].height);
+    info::line(surface, {left, under}, {edge(count - 1), under}, info::kGreenLine);
     y += 1;
     row(all, info::kChosen);
 }
