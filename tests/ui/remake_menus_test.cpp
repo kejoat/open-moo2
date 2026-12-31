@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "click_parts.hpp"
 #include "key_walk.hpp"
 #include "letter_holes.hpp"
 #include "lost_press.hpp"
@@ -845,6 +846,14 @@ TEST_CASE("game menu and options screen: Shift + Enter explains the lit button a
         CHECK_FALSE(walk.stack.top()->lit_point());
         walk.explain();
         walk.press({Key::enter});
+        CHECK(calls.empty());
+        // While a mouse button is held on the lit one the key neither explains nor presses (#2687).
+        openmoo2::test::KeyWalk held(menu ? game() : options());
+        held.press({menu ? Key::up : Key::down});
+        const render::Point lit = held.stack.top()->lit_point().value();
+        openmoo2::test::mouse_part(held.stack, openmoo2::test::MouseType::mouse_down, lit);
+        held.wait(ui::kMarkRestTicks);
+        held.explain();
         CHECK(calls.empty());
     }
 }

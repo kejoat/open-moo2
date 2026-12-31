@@ -1820,7 +1820,7 @@ TEST_CASE("screen stack: every Enter and Space stops a run of turns, but for the
           "[ui][screens][mark]") {
     constexpr int kTurn = 7;  // ticks from one box to the next
     // How many runs the key stops that comes so many ticks after the start.
-    const auto stopped = [](ui::Key pressed, bool began_by_enter, int at) {
+    const auto stopped = [](ui::Key pressed, bool began_by_enter, int at, bool shift = false) {
         int stops = 0;
         ui::ScreenStack stack;
         stack.push(std::make_unique<test::Ground>());
@@ -1846,14 +1846,18 @@ TEST_CASE("screen stack: every Enter and Space stops a run of turns, but for the
             }
         }
         e.key = pressed;
+        e.shift = shift;
         stack.handle(e);
         return stops;
     };
     for (const ui::Key pressed : {ui::Key::enter, ui::Key::space}) {
         for (int at = 0; at < 4 * ui::kMarkRestTicks; ++at) {
             CAPTURE(at);
-            CHECK(stopped(pressed, false, at) == 1);
-            CHECK(stopped(pressed, true, at) == (at >= ui::kMarkRestTicks ? 1 : 0));
+            for (const bool shift : {false, true}) {  // Shift + Enter has nothing to explain here (#2685)
+                CAPTURE(shift);
+                CHECK(stopped(pressed, false, at, shift) == 1);
+                CHECK(stopped(pressed, true, at, shift) == (at >= ui::kMarkRestTicks ? 1 : 0));
+            }
         }
     }
 }
