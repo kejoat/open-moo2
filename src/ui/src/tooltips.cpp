@@ -208,9 +208,18 @@ std::string bar_button_tooltip(BarButton button, const std::string& key, Languag
 std::string book_motion_tooltip(bool moving, Language language) {
     const bool de = language == Language::german;
     if (moving) {
-        return de ? "Bilder anhalten, auf allen Seiten" : "Hold the pictures, on all pages";
+        return de ? "Klick: Bilder anhalten, auf allen Seiten" : "Click: hold the pictures, on all pages";
     }
-    return de ? "Bilder drehen lassen, auf allen Seiten" : "Let the pictures turn, on all pages";
+    return de ? "Klick: Bilder drehen lassen, auf allen Seiten" : "Click: let the pictures turn, on all pages";
+}
+
+std::string book_known_tooltip(bool on, Language language) {
+    const bool de = language == Language::german;
+    if (on) {
+        return de ? "Zeigt nur, was dein Reich hat. Klick: alles zeigen"
+                  : "Shows only what your empire has. Click: show everything";
+    }
+    return de ? "Klick: nur zeigen, was dein Reich hat" : "Click: show only what your empire has";
 }
 
 // What CODEX does, without its key.

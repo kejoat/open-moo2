@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "book_links.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <optional>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr char kColourCode = 27;
+constexpr char kAlignCode = 26;
+
+// Small letters for a comparison; the letters beyond A to Z have to be the same.
+std::string small(std::string_view text) {
+    std::string out{text};
+    std::ranges::transform(out, out.begin(),
+                           [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    return out;
+}
+
+std::string_view first_word(std::string_view text) {
+    return text.substr(0, text.find(' '));
+}
+
+}  // namespace
+
+BookLinker::BookLinker(ui::Book& book, DataLanguage data, std::function<bool(std::size_t page)> hidden,
+                       std::string and_word)
+    : book_(book), data_(data), hidden_(std::move(hidden)), and_(std::move(and_word)) {
+    for (std::size_t i = 0; i < book_.pages.size(); ++i) {
+        const ui::BookPage& p = book_.pages[i];
+        if (p.area == ui::BookArea::technologies || p.area == ui::BookArea::buildings ||
+            p.area == ui::BookArea::ship_parts || p.area == ui::BookArea::races) {
+            if (std::string title = plain(p.name).letters; title.size() > 2) {
+                titles_[std::move(title)].push_back(i);
+            }
+        }
+    }
+    for (const auto& [title, pages] : titles_) {
+        by_word_[std::string{first_word(title)}].push_back(title);
+    }
+    for (auto& [word, titles] : by_word_) {
+        std::ranges::sort(titles, std::greater{}, &std::string::size);
+    }
+}
+
+BookLinker::Plain BookLinker::plain(std::string_view text) {
+    Plain out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == kColourCode || c == kAlignCode) {
+            ++i;  // the digit belongs to it
+        } else if (static_cast<unsigned char>(c) >= ' ' || c == '\n' || c == '\r') {
+            out.letters += static_cast<unsigned char>(c) >= ' ' ? c : ' ';
+            out.at.push_back(i);
+        }
+    }
+    return out;
+}
+
+// A code of the fonts that belongs to a word: some languages keep letters on the codes of signs.
+bool BookLinker::letter(char c) const noexcept {
+    if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+        static_cast<unsigned char>(c) > 126) {
+        return true;
+    }
+    if (c == ' ') {
+        return false;
+    }
+    const std::string shown = render::font_text_to_utf8({&c, 1}, data_);
+    return !shown.empty() && static_cast<unsigned char>(shown.front()) >= 0x80;
+}
+
+bool BookLinker::linked(const ui::BookPage& page, std::size_t to) {
+    return std::ranges::any_of(page.links, [to](const ui::BookLink& link) { return link.page == to; });
+}
+
+// Keeps the order of the text; a place that is taken already stays with its link.
+void BookLinker::add(ui::BookPage& page, ui::BookLink link) {
+    const auto after = std::ranges::find_if(page.links, [&](const ui::BookLink& l) { return l.at + l.size > link.at; });
+    if (after == page.links.end() || link.at + link.size <= after->at) {
+        page.links.insert(after, link);
+    }
+}
+
+// <r339>, <r339|words>, <rule:ID>, <rule:ID|words>
+void BookLinker::marks(ui::BookPage& page) const {
+    for (std::size_t at = 0; (at = page.text.find('<', at)) != std::string::npos;) {
+        const std::string_view rest = std::string_view{page.text}.substr(at + 1);
+        const std::size_t end = rest.find('>');
+        if (end == std::string_view::npos) {
+            return;
+        }
+        const std::string_view inside = rest.substr(0, end);
+        const std::size_t bar = std::min(inside.find('|'), inside.size());
+        const std::string_view target = inside.substr(0, bar);
+        std::optional<std::size_t> to;
+        bool mark = false;
+        if (constexpr std::string_view kRule = "rule:"; target.starts_with(kRule)) {
+            mark = true;
+            const auto found = std::ranges::find(book_.pages, target.substr(kRule.size()), &ui::BookPage::id);
+            if (found != book_.pages.end() && !found->id.empty()) {
+                to = static_cast<std::size_t>(found - book_.pages.begin());
+            }
+        } else if (target.starts_with('r')) {
+            std::uint16_t record = 0;
+            const auto read = std::from_chars(target.data() + 1, target.data() + target.size(), record);
+            mark = read.ec == std::errc{} && read.ptr == target.data() + target.size();
+            to = mark ? book_.page_of_record(record) : std::nullopt;
+        }
+        if (!mark) {
+            ++at;
+            continue;
+        }
+        if (!to) {
+            OPENMOO2_LOG_WARN("app", "encyclopedia: a sentence leads to {}, which has no page", target);
+        }
+        const std::string words = bar < inside.size() ? std::string{inside.substr(bar + 1)}
+                                  : to                ? book_.pages[*to].name
+                                                      : std::string{};
+        page.text.replace(at, end + 2, words);
+        if (to && !hidden_(*to) && &book_.pages[*to] != &page) {
+            add(page, {.page = *to, .at = at, .size = words.size()});
+        }
+        at += words.size();
+    }
+}
+
+// Links page `to` where the text names it, in small or capital letters.
+bool BookLinker::name(ui::BookPage& page, std::size_t to) const {
+    const std::string title = small(plain(book_.pages[to].name).letters);
+    if (linked(page, to)) {
+        return true;
+    }
+    if (title.empty() || title == small(plain(page.name).letters)) {
+        return false;
+    }
+    const Plain text = plain(page.text);
+    const std::string letters = small(text.letters);
+    for (std::size_t at = 0; (at = letters.find(title, at)) != std::string::npos; ++at) {
+        const std::size_t end = at + title.size();
+        if ((at == 0 || !letter(letters[at - 1])) && (end == letters.size() || !letter(letters[end]))) {
+            add(page, {.page = to, .at = text.at[at], .size = text.at[end - 1] + 1 - text.at[at]});
+            if (linked(page, to)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Of pages with the same title: one of the same area, else the technology before what it gives.
+std::size_t BookLinker::best(std::span<const std::size_t> pages, ui::BookArea area) const {
+    const auto same = std::ranges::find_if(pages, [&](std::size_t p) { return book_.pages[p].area == area; });
+    return same != pages.end() ? *same : pages.front();
+}
+
+// Every title that stands in the text, the longest one at each place, each page once.
+void BookLinker::names(ui::BookPage& page, std::size_t at) const {
+    const Plain text = plain(page.text);
+    const std::string_view letters = text.letters;
+    for (std::size_t i = 0; i < letters.size(); ++i) {
+        if (!letter(letters[i]) || (i > 0 && letter(letters[i - 1]))) {
+            continue;
+        }
+        // The first word of a title may hold a sign, so the shorter beginnings are looked up, too.
+        for (std::size_t end = std::min(letters.find(' ', i), letters.size()); end > i; --end) {
+            const auto found = by_word_.find(letters.substr(i, end - i));
+            if (found == by_word_.end()) {
+                continue;
+            }
+            const auto title = std::ranges::find_if(found->second, [&](const std::string& t) {
+                return letters.substr(i).starts_with(t) &&
+                       (i + t.size() == letters.size() || !letter(letters[i + t.size()]));
+            });
+            if (title == found->second.end()) {
+                continue;
+            }
+            const std::size_t to = best(titles_.at(*title), page.area);
+            const std::size_t last = i + title->size() - 1;
+            if (to != at && *title != plain(page.name).letters && !hidden_(to) && !linked(page, to)) {
+                add(page, {.page = to, .at = text.at[i], .size = text.at[last] + 1 - text.at[i]});
+            }
+            i = last;
+            break;
+        }
+    }
+}
+
+void BookLinker::page(std::size_t at, std::span<const LinkSentence> sentences) {
+    ui::BookPage& page = book_.pages[at];
+    marks(page);
+    std::string more;
+    std::vector<ui::BookLink> in_more;
+    for (const LinkSentence& s : sentences) {
+        std::vector<std::size_t> pages;
+        std::ranges::copy_if(s.pages, std::back_inserter(pages), [this](std::size_t p) { return !hidden_(p); });
+        bool all = true;
+        for (const std::size_t p : pages) {
+            all = name(page, p) && all;
+        }
+        if (all) {
+            continue;
+        }
+        more += (more.empty() ? "" : " ") + s.before;
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            more += i == 0 ? "" : i + 1 < pages.size() ? ", " : and_;
+            in_more.push_back({.page = pages[i], .at = more.size(), .size = book_.pages[pages[i]].name.size()});
+            more += book_.pages[pages[i]].name;
+        }
+        more += s.after;
+    }
+    names(page, at);
+    if (!more.empty()) {
+        page.text += page.text.empty() ? "" : "\n\n";
+        for (ui::BookLink& link : in_more) {
+            link.at += page.text.size();
+            page.links.push_back(link);
+        }
+        page.text += more;
+    }
+}
+
+}  // namespace openmoo2::app

@@ -797,7 +797,8 @@ TEST_CASE("encyclopedia: with other rule tables the sentences about their values
 }
 
 // The sign before a link is ours: with French, Spanish and Italian data the fonts have a letter on the code of ">".
-TEST_CASE("encyclopedia: the sign before a link is no letter with any data (#2539, needs MOO2_LBX_DIR)",
+// OPENMOO2_PICTURES_DIR: a folder for a list of all links, for reading them.
+TEST_CASE("encyclopedia: the links are the names of pages in the texts, with any data (#2816, needs MOO2_LBX_DIR)",
           "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -809,26 +810,119 @@ TEST_CASE("encyclopedia: the sign before a link is no letter with any data (#253
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     session.rules = std::make_shared<content::GameRules>(std::move(*rules));
-    const auto data = static_cast<DataLanguage>(session.assets->language());
+    session.comforts.book_hide = BookHide::nothing;
     CAPTURE(session.assets->language());
-    auto book = app::make_book(session);
-    REQUIRE(book.has_value());
-    auto art = ui::load_metal_art(*session.assets);
-    REQUIRE(art.has_value());
-    ui::EncyclopediaScreen screen(*art, *book, session.language);
-    ui::Surface surface;
-    const auto& pages = (*book)->pages;
-    const auto linked = std::ranges::find_if(pages, [](const ui::BookPage& p) { return !p.links.empty(); });
-    REQUIRE(linked != pages.end());
-    screen.open(static_cast<std::size_t>(linked - pages.begin()));
-    screen.draw(surface);
-    const std::vector<std::string> marks = screen.link_marks();
-    REQUIRE_FALSE(marks.empty());
-    for (const std::string& mark : marks) {
-        CHECK(render::font_text_to_utf8(mark, data) == ">");
-        for (const render::FontFace& face : (*art)->fonts->faces) {
-            CHECK((face.advance['A'] == 0 || face.advance[static_cast<std::uint8_t>(mark.front())] != 0));
+    const std::string folder = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        auto window = app::open_encyclopedia(session, 1);
+        REQUIRE(window);
+        auto* const screen = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+        REQUIRE(screen != nullptr);
+        const auto& pages = screen->book().pages;
+        std::ofstream list;
+        if (!folder.empty()) {
+            list.open(content::from_utf8(folder) / (language == Language::german ? "links-de.txt" : "links-en.txt"));
         }
+        ui::Surface surface;
+        std::size_t in_texts = 0;
+        std::set<ui::BookArea> from;
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            const ui::BookPage& page = pages[i];
+            CAPTURE(i, page.name);
+            CHECK(page.text.find("<r") == std::string::npos);  // no mark is left
+            std::size_t end = 0;
+            for (const ui::BookLink& link : page.links) {
+                REQUIRE(link.at >= end);  // in order, none over another
+                REQUIRE(link.size > 0);
+                end = link.at + link.size;
+                REQUIRE(end <= page.text.size());
+                CHECK(link.page != i);
+                const std::size_t before = std::min<std::size_t>(link.at, 25);
+                std::string round = page.text.substr(link.at - before, before + link.size + 25);
+                std::ranges::replace(round, '\n', '/');
+                list << static_cast<int>(page.area) << " " << page.name << " -> " << pages.at(link.page).name << " ("
+                     << static_cast<int>(pages.at(link.page).area) << "): " << round << "\n";
+                from.insert(page.area);
+            }
+            in_texts += page.links.size();
+            screen->open(i);
+            screen->draw(surface);
+            const auto words = screen->link_words();
+            REQUIRE(words.size() == page.links.size());
+            for (std::size_t n = 0; n < words.size(); ++n) {
+                const auto letters = [](std::string text) {
+                    std::erase_if(text, [](char c) { return static_cast<unsigned char>(c) <= ' ' || c == '-'; });
+                    return text;
+                };
+                const ui::BookLink& link = page.links[n];
+                CHECK(letters(words[n]) == letters(page.text.substr(link.at, link.size)));
+            }
+        }
+        CHECK(in_texts > 900);
+        for (const ui::BookArea area : {ui::BookArea::technologies, ui::BookArea::buildings, ui::BookArea::ship_parts,
+                                        ui::BookArea::planets, ui::BookArea::races, ui::BookArea::abilities}) {
+            CHECK(from.contains(area));
+        }
+    }
+}
+
+// The portraits of the race selection and the globes of the battles (#2812, #2814).
+TEST_CASE("encyclopedia: races and planets have their pictures (needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto window = app::open_encyclopedia(session, 630);
+    REQUIRE(window);
+    auto* const screen = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+    REQUIRE(screen != nullptr);
+    const auto& pages = screen->book().pages;
+    for (const render::Size canvas : {render::Size{640, 480}, {960, 720}, {1280, 540}}) {
+        CAPTURE(canvas.w, canvas.h);
+        screen->set_canvas(canvas);
+        ui::Surface surface;
+        surface.set_size(canvas);
+        std::size_t portraits = 0;
+        std::map<std::uint16_t, std::size_t> names;
+        std::set<std::vector<std::uint8_t>> different;
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            if (pages[i].area != ui::BookArea::races && pages[i].area != ui::BookArea::planets) {
+                continue;
+            }
+            CAPTURE(pages[i].name);
+            screen->open(i);
+            screen->draw(surface);
+            const render::Rect room = screen->layout().room;
+            names[pages[i].record] = screen->picture_names().size();
+            for (const auto& name : screen->picture_names()) {
+                CHECK_FALSE(name.words.empty());
+                CHECK(name.at.x > room.x);
+                CHECK(name.at.x + name.at.w < room.x + room.w);
+            }
+            if (pages[i].area == ui::BookArea::races) {
+                CHECK(screen->room_rect() == room);
+                CHECK(screen->picture_rect().h >= room.h * 3 / 4 - 1);
+                ++portraits;
+                std::vector<std::uint8_t> dots;
+                for (std::int32_t y = room.y; y < room.y + room.h; ++y) {
+                    for (std::int32_t x = room.x; x < room.x + room.w; ++x) {
+                        dots.push_back(surface.pixels().at({x, y}));
+                    }
+                }
+                different.insert(std::move(dots));
+            }
+        }
+        CHECK(portraits == 13);
+        CHECK(different.size() == 13);
+        CHECK(names[339] == 10);  // climates
+        CHECK(names[342] == 5);   // sizes
     }
 }
 
@@ -1282,7 +1376,8 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
             loading += std::chrono::steady_clock::now() - start;
             INFO("technology " << app << ": " << (picture ? std::string{} : picture.error()));
             REQUIRE(picture);
-            CHECK((*picture)->frames.size() == 15);
+            CHECK((*picture)->frames.size() == 30);
+            CHECK((*picture)->whole);
             // Every dot has a colour of the picture or of its scene, never one of the window.
             const formats::PalettePart& own = (*picture)->palette;
             const int end = own.start + static_cast<int>(own.colours.size());
@@ -1358,7 +1453,7 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         opened->draw(surface);
         REQUIRE(opened->page());
         CHECK(opened->book().pages[*opened->page()].turns == app);
-        // Whether time changes the frame; first as it is, then after a press on the button beside the picture.
+        // Whether time changes the frame; first as it is, then after a click on the picture.
         const auto turns_now = [&] {
             const auto first = opened->turning_frame();
             for (int tick = 0; tick < 10; ++tick) {
@@ -1398,7 +1493,7 @@ TEST_CASE("encyclopedia: the picture of every technology turns (needs MOO2_LBX_D
         const auto* const opened = dynamic_cast<const ui::EncyclopediaScreen*>(window->get());
         REQUIRE(opened != nullptr);
         REQUIRE(opened->turning_frame());
-        CHECK(std::abs(static_cast<int>(*opened->turning_frame()) + 15 - frame) <= 1);
+        CHECK(std::abs(static_cast<int>(*opened->turning_frame()) - frame) <= 1);
     }
     // The trial of #2499: every still picture is as large as the turning one and inside its place.
     std::set<int> similar;

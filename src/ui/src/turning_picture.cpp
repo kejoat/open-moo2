@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/sprite.hpp"
+#include "picture_fit.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -37,13 +38,14 @@ void for_each_run(const render::Sprite& sprite, const Use& use) {
     }
 }
 
-// Whether next to nothing changes from frame to frame. Of the original's 211 pictures 39, all of buildings, change at
-// most 7 percent of their dots and the others at least 31, so the line between them is safe.
-bool stands_still(const std::vector<PixelImage>& frames) {
+// Whether next to nothing changes from frame to frame, from the first clear one on. Of the original's 211 pictures 39,
+// all of buildings, change at most 7 percent of their dots and the others at least 31, so the line between them is
+// safe.
+bool stands_still(const std::vector<PixelImage>& frames, std::size_t clear) {
     constexpr std::size_t kPercent = 20;
     std::size_t seen = 0;
     std::size_t other = 0;
-    for (std::size_t f = 1; f < frames.size(); ++f) {
+    for (std::size_t f = clear + 1; f < frames.size(); ++f) {
         for (std::size_t i = 0; i < frames[f].pixels.size(); ++i) {
             seen += frames[f].pixels[i] != PixelImage::kClear ? std::size_t{1} : std::size_t{0};
             other += frames[f].pixels[i] != frames[f - 1].pixels[i] ? std::size_t{1} : std::size_t{0};
@@ -140,9 +142,6 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
             std::format("a turning picture needs frames and 1 to {} colours, it has {} and {}", room, frames.size(),
                         palette.colours.size())};
     }
-    if (frames.size() > kDisturbedFrames) {
-        frames = frames.subspan(kDisturbedFrames);
-    }
     // The part that shows something in any of them. The frames are as large as the original's screen, so they are read
     // from their runs and never unpacked whole.
     render::Point first{INT32_MAX, INT32_MAX};
@@ -186,7 +185,12 @@ Expected<std::shared_ptr<const TurningPicture>, std::string> make_turning_pictur
         });
         out->frames.push_back(std::move(part));
     }
-    out->turns = !stands_still(out->frames);
+    out->whole = frames.size() > kDisturbedFrames;
+    const std::size_t disturbed = out->whole ? kDisturbedFrames : 0;
+    out->turns = !stands_still(out->frames, disturbed);
+    if (out->turns) {  // one that stands still is not shown
+        PictureFit(out->palette).calm(out->frames, disturbed);
+    }
     return std::shared_ptr<const TurningPicture>{std::move(out)};
 }
 

@@ -5,12 +5,18 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "../../src/ui/src/book_look.hpp"
+#include "../../src/ui/src/book_room.hpp"
+#include "book_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/stop_picture.hpp"
@@ -25,6 +31,7 @@ namespace {
 
 // Places in the palette: the greens and whites of the window, two shades of the room's lines, a picture.
 constexpr std::uint8_t kShade = 5, kLacks = 6, kPlain = 7, kHas = 8, kBright = 9, kWhite = 10, kBrightWhite = 11;
+constexpr std::uint8_t kTreeLacks = 13, kTreeBright = 14;
 constexpr std::uint8_t kBand = 12, kFaintLine = 20, kLine = 21, kPictureColour = 77;
 
 // Every letter is two pixels, one of its body and one of its shade.
@@ -44,10 +51,12 @@ std::shared_ptr<ui::MetalArt> letter_art() {
     }
     art->palette[kShade] = {11, 11, 13};
     art->palette[kBand] = {1, 14, 1};
-    art->palette[kLacks] = {18, 36, 14};
+    art->palette[kLacks] = {15, 33, 12};
     art->palette[kPlain] = {25, 42, 19};
     art->palette[kHas] = {34, 50, 24};
-    art->palette[kBright] = {46, 57, 34};
+    art->palette[kBright] = {37, 63, 29};
+    art->palette[kTreeLacks] = {18, 36, 14};
+    art->palette[kTreeBright] = {46, 57, 34};
     art->palette[kWhite] = {52, 52, 55};
     art->palette[kBrightWhite] = {60, 60, 62};
     art->palette[kFaintLine] = {0, 5, 0};
@@ -118,7 +127,10 @@ TEST_CASE("encyclopedia: the line under the pointer is bright, and only that one
     constexpr render::Size kCanvas{1280, 540};
     auto made = std::make_shared<ui::Book>();
     made->pages = {page_named("Alpha"), page_named("Beta")};
-    made->pages[0].links.assign(3, ui::BookLink{.label = "Link", .page = 1});
+    made->pages[0].text = "Some words before";
+    for (int n = 0; n < 3; ++n) {
+        test::add_link(made->pages[0], "Link", 1);
+    }
     ui::EncyclopediaScreen s(letter_art(), made, Language::english, 0);
     ui::Surface surface;
     s.set_canvas(kCanvas);
@@ -154,7 +166,7 @@ TEST_CASE("encyclopedia: the line under the pointer is bright, and only that one
         point_at(s, {place.x + 5, place.y + 4});
         CHECK(bright(place));
     }
-    // Text, the empty part of the list and the title are nothing to click.
+    // The text round the links, the empty part of the list and the title are nothing to click.
     const auto lit_dots = [&] {
         s.draw(surface);
         return colours_in(surface, {0, 0, kCanvas.w, kCanvas.h}).at(kBright);
@@ -176,7 +188,7 @@ TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only,
     made->pages = {page_named("T0"), page_named("T1", State::have), page_named("T2", State::reachable),
                    page_named("T3")};
     for (std::size_t i = 1; i < made->pages.size(); ++i) {
-        made->pages[0].links.push_back({"Link", i});
+        test::add_link(made->pages[0], "Link", i);
     }
     for (const render::Size canvas : {render::Size{640, 480}, {1280, 540}}) {
         CAPTURE(canvas.w);
@@ -193,7 +205,7 @@ TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only,
         s.draw(surface);
         // The two letters of a name are two pixels of the body and two of the shade. Nothing else is in the line.
         const auto letters = [](int colour) { return std::map<int, int>{{kShade, 2}, {colour, 2}}; };
-        constexpr std::array<std::uint8_t, 4> kResting{kBright, kHas, kLacks, kPlain};  // the first page is open
+        constexpr std::array<std::uint8_t, 4> kResting{kBright, kHas, kLacks, kHas};  // the first page is open
         for (std::size_t i = 0; i < kResting.size(); ++i) {
             CAPTURE(i);
             REQUIRE(s.entry_rect(i));
@@ -201,7 +213,7 @@ TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only,
             CHECK(seen(elsewhere, line) == letters(kResting.at(i)));
             CHECK(seen({line.x + 5, line.y + 5}, line) == letters(kBright));
         }
-        // The same for a link, for the switch above the list and for an area.
+        // The same for a link, for the button beside the search and for an area.
         REQUIRE(s.link_rect(0));
         REQUIRE(s.mine_rect());
         for (const render::Rect& place : {*s.link_rect(0), *s.mine_rect(), s.layout().areas[3]}) {
@@ -212,6 +224,51 @@ TEST_CASE("encyclopedia: a line is plain letters that differ in brightness only,
             CHECK_FALSE(resting.contains(kBright));
             CHECK(pointed.contains(kBright));
         }
+    }
+}
+
+// What is known has to be told from what is not at a glance, and the chosen line from both (#2809).
+TEST_CASE("encyclopedia: the three greens of the list are far apart, and all are there in the picture (#2809)",
+          "[ui][book]") {
+    // How much light a colour has for the eye (WCAG 2), and the contrast to the ground of the field.
+    const auto light = [](const formats::Vga6& c) {
+        const auto part = [](std::uint8_t v) {
+            const double s = v / 63.0;
+            return s <= 0.03928 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * part(c.r) + 0.7152 * part(c.g) + 0.0722 * part(c.b);
+    };
+    const auto contrast = [&](const formats::Vga6& a, const formats::Vga6& b) {
+        return (std::max(light(a), light(b)) + 0.05) / (std::min(light(a), light(b)) + 0.05);
+    };
+    constexpr formats::Vga6 kGround{9, 9, 10};  // the lighter of its two rows
+    const formats::Vga6 lacks = ui::book_look::kNotYet.body;
+    const formats::Vga6 has = ui::book_look::kHave.body;
+    const formats::Vga6 open = ui::book_look::kOpen.body;
+    CHECK(contrast(lacks, kGround) > 3);
+    CHECK(contrast(has, lacks) > 2);
+    CHECK(contrast(open, has) > 1.45);
+    CHECK(open.g - std::max(open.r, open.b) > has.g - std::max(has.r, has.b));  // greener, not only brighter
+    CHECK(ui::book_look::kEntry.body == has);
+    // A palette without these greens has a colour twice: there they find a place, and no other colour is lost.
+    auto art = letter_art();
+    std::uint8_t next = 0;
+    for (std::size_t i = 1; i < art->palette.size(); ++i) {  // every colour once
+        art->palette[i] = {next, static_cast<std::uint8_t>(i / 64), 7};
+        next = static_cast<std::uint8_t>((next + 1) % 64);
+    }
+    art->palette[150] = art->palette[30];
+    art->palette[90] = art->palette[31];
+    auto made = std::make_shared<ui::Book>();
+    made->pages = {page_named("T0"), page_named("T1", ui::BookState::have), page_named("T2", ui::BookState::reachable)};
+    ui::EncyclopediaScreen s(art, made, Language::english, 0);
+    ui::Surface surface;
+    s.draw(surface);
+    for (const formats::Vga6& green : ui::book_look::kOwnGreens) {
+        CHECK(std::ranges::count(surface.palette(), green) == 1);
+    }
+    for (std::size_t i = 0; i < art->palette.size(); ++i) {
+        CHECK(std::ranges::find(surface.palette(), art->palette[i]) != surface.palette().end());
     }
 }
 
@@ -427,24 +484,21 @@ TEST_CASE("encyclopedia: a room in perspective stands behind a picture and stays
             CHECK(std::ranges::count(before, kLine) > 1000);
             const render::Rect room = edges(before, kFaintLine, kLine);
             const render::Rect picture = edges(before, kPictureColour, kPictureColour);
-            // It has the original's size, twice that where the third column is wide enough, and at most a little less
-            // on the page; it stays inside its column, and the picture stands in it.
-            const render::Rect column = s.layout().side.w > 0 ? s.layout().side : s.layout().page;
-            const std::int32_t times = s.layout().side.w >= 2 * 180 + 19 ? 2 : 1;
-            CHECK(room.w <= 180 * times);
-            CHECK(room.w > 145 * times);
-            CHECK(room.h <= 139 * times);
-            CHECK(room.h > 130 * times);
-            CHECK(room.x >= column.x);
-            CHECK(room.x + room.w <= column.x + column.w);
-            CHECK(picture.x > room.x);
-            CHECK(picture.x + picture.w < room.x + room.w);
-            CHECK(picture.y > room.y);
-            CHECK(picture.y + picture.h < room.y + room.h);
+            // It fills the place it has on every page (#2810), and the picture stands in its middle with a clear
+            // margin.
+            const render::Rect all = s.room_rect();
+            CHECK(all == s.layout().room);
+            CHECK(room.x >= all.x);
+            CHECK(room.x + room.w <= all.x + all.w);
+            CHECK(room.w >= all.w - 4);
+            CHECK(room.y >= all.y);
+            CHECK(room.y + room.h <= all.y + all.h);
+            CHECK(room.h >= all.h * 9 / 10);
+            CHECK(picture.x - all.x >= all.w / 8);
+            CHECK(all.x + all.w - picture.x - picture.w >= all.w / 8);
+            CHECK(picture.y - all.y >= all.h / 10);
+            CHECK(all.y + all.h - picture.y - picture.h >= all.h / 10);
             CHECK(s.motion_rect().has_value() == turns);
-            if (const auto button = s.motion_rect()) {  // beside the room
-                CHECK((button->x + button->w <= room.x || button->x >= room.x + room.w));
-            }
             // Time passes, then the picture is held: nothing in the room but the picture changes.
             const auto same_room = [&](const std::vector<std::uint8_t>& now) {
                 for (std::size_t i = 0; i < now.size(); ++i) {
@@ -472,58 +526,183 @@ TEST_CASE("encyclopedia: a room in perspective stands behind a picture and stays
     }
 }
 
-TEST_CASE("encyclopedia: the room grows with a larger picture and never leaves its column (#2632)", "[ui][book]") {
-    // Where the room and its picture are together, and only the picture.
-    struct Seen {
-        render::Rect all{};
-        render::Rect picture{};
-        render::Rect column{};
+TEST_CASE("encyclopedia: pictures of every shape have about the same size in the same room (#2810)", "[ui][book]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {960, 720}, {1280, 540}, {1280, 720}}) {
+        CAPTURE(canvas.w, canvas.h);
+        std::optional<render::Rect> room;
+        const auto look = [&](std::shared_ptr<const render::Sprite> picture) {
+            auto book = std::make_shared<ui::Book>();
+            book->pages = {page_named("Alpha")};
+            book->pages[0].picture = std::move(picture);
+            ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
+            s.set_canvas(canvas);
+            ui::Surface surface;
+            surface.set_size(canvas);
+            s.draw(surface);
+            if (!room) {
+                room = s.room_rect();
+            }
+            CHECK(s.room_rect() == room);
+            const render::Rect at = s.picture_rect();
+            // In the middle, to the dot, and all of it is drawn there.
+            CHECK(std::abs(2 * at.x + at.w - 2 * room->x - room->w) <= 1);
+            CHECK(std::abs(2 * at.y + at.h - 2 * room->y - room->h) <= 1);
+            CHECK(std::ranges::count(surface.pixels().pixels(), kPictureColour) == std::ptrdiff_t{at.w} * at.h);
+            return at;
+        };
+        // The sizes of the data: a building, a flat one, a turning thing, the largest, a tower.
+        const render::Rect usual = look(still_picture({110, 100}));
+        const render::Rect flat = look(still_picture({157, 73}));
+        const render::Rect turning = look(still_picture({150, 150}));
+        const render::Rect high = look(still_picture({194, 268}));
+        const render::Rect tower = look(still_picture({66, 222}));
+        for (const render::Rect& one : {usual, flat, turning, high, tower}) {
+            CHECK(one.w <= room->w * 2 / 3);
+            CHECK(one.h <= room->h * 3 / 4);
+            CHECK((one.w >= room->w * 2 / 3 - 1 || one.h >= room->h * 3 / 4 - 1));  // as large as the margin allows
+        }
+        CHECK(tower.h > flat.h);
+        // Pictures of changed data: what is clear at an edge does not count, and nothing leaves the room.
+        const render::Rect wide = look(still_picture({480, 139}, 380));
+        CHECK(wide.h > wide.w);
+        CHECK(look(still_picture({900, 100})).w == room->w * 2 / 3);
+        CHECK(look(still_picture({4, 4})).w == 12);  // never coarser than three times its size
+    }
+}
+
+TEST_CASE("encyclopedia: the squares of the room keep their shape in every size (#2810)", "[ui][book]") {
+    // The distance of the lines that cross the lowest row, as a part of the width: the same squares, only larger.
+    const auto distance = [](render::Size size) {
+        const std::vector<std::uint8_t> lines = ui::room_lines(size);
+        REQUIRE(lines.size() == static_cast<std::size_t>(size.w) * static_cast<std::size_t>(size.h));
+        const auto lit = [&](std::int32_t x) { return lines[static_cast<std::size_t>((size.h - 1) * size.w + x)] > 1; };
+        std::vector<std::int32_t> found;
+        for (std::int32_t x = 1; x < size.w; ++x) {
+            if (lit(x) && !lit(x - 1)) {
+                found.push_back(x);
+            }
+        }
+        REQUIRE(found.size() > 3);
+        return static_cast<double>(found.back() - found.front()) / static_cast<double>(found.size() - 1) / size.w;
     };
-    const auto look = [](render::Size canvas, std::shared_ptr<const render::Sprite> picture) {
-        auto book = std::make_shared<ui::Book>();
-        book->pages = {page_named("Alpha")};
-        book->pages[0].picture = std::move(picture);
-        ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
-        s.set_canvas(canvas);
-        ui::Surface surface;
-        surface.set_size(canvas);
-        s.draw(surface);
-        const auto edges = [&](const std::vector<int>& colours) {
-            render::Point first{canvas.w, canvas.h};
-            render::Point last{-1, -1};
-            for (std::int32_t y = 0; y < canvas.h; ++y) {
-                for (std::int32_t x = 0; x < canvas.w; ++x) {
-                    if (std::ranges::find(colours, int{surface.pixels().at({x, y})}) != colours.end()) {
-                        first = {std::min(first.x, x), std::min(first.y, y)};
-                        last = {std::max(last.x, x), std::max(last.y, y)};
-                    }
+    const double original = distance({180, 139});
+    for (const render::Size size : {render::Size{169, 130}, {270, 270}, {426, 406}, {426, 426}}) {
+        CAPTURE(size.w, size.h);
+        CHECK(std::abs(distance(size) - original) < original / 6);
+    }
+}
+
+namespace {
+
+// So many squares of one colour with a name each, every one larger than the one before by `growing`.
+std::shared_ptr<const ui::BookPicture> things(std::size_t count, std::int32_t growing) {
+    auto out = std::make_shared<ui::BookPicture>();
+    out->palette = {.start = 192, .colours = {formats::Vga6{50, 10, 40}}};
+    for (std::size_t n = 0; n < count; ++n) {
+        const std::int32_t side = 40 + growing * static_cast<std::int32_t>(n);
+        out->parts.push_back({ui::PixelImage({side, side}, 192), "Name" + std::to_string(n)});
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("encyclopedia: the kinds of planets stand in the room in even rows, each above its name (#2812)",
+          "[ui][book]") {
+    CHECK(ui::even_rows(10, 3) == std::vector<std::size_t>{3, 4, 3});
+    CHECK(ui::even_rows(10, 2) == std::vector<std::size_t>{5, 5});
+    CHECK(ui::even_rows(5, 2) == std::vector<std::size_t>{3, 2});
+    CHECK(ui::even_rows(3, 1) == std::vector<std::size_t>{3});
+    CHECK(ui::even_rows(3, 0).empty());
+    struct Case {
+        std::size_t count = 0;
+        std::int32_t growing = 0;
+    };
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {960, 720}, {1280, 540}, {1280, 720}}) {
+        for (const Case one : {Case{10, 0}, Case{5, 20}, Case{1, 0}}) {
+            CAPTURE(canvas.w, canvas.h, one.count);
+            auto book = std::make_shared<ui::Book>();
+            book->pages = {page_named("Alpha"), page_named("Beta")};
+            book->pages[0].shows = ui::BookShows::climates;
+            int asked = 0;
+            ui::EncyclopediaScreen s(letter_art(), book, Language::english, 0);
+            s.set_pictures([&asked, one](const ui::BookPage&) {
+                ++asked;
+                return things(one.count, one.growing);
+            });
+            s.set_canvas(canvas);
+            ui::Surface surface;
+            surface.set_size(canvas);
+            s.draw(surface);
+            s.draw(surface);
+            CHECK(asked == 1);
+            CHECK(std::ranges::count(surface.pixels().pixels(), 192) > 100);
+            const render::Rect room = s.room_rect();
+            CHECK(room == s.layout().room);
+            if (one.count == 1) {  // one thing alone, as a portrait, has no name below it
+                CHECK(s.picture_names().empty());
+                continue;
+            }
+            REQUIRE(s.picture_names().size() == one.count);
+            for (std::size_t n = 0; n < one.count; ++n) {
+                const render::Rect& name = s.picture_names()[n].at;
+                CHECK(s.picture_names()[n].words == "Name" + std::to_string(n));
+                CHECK(name.x > room.x);
+                CHECK(name.x + name.w < room.x + room.w);
+                CHECK(name.y > room.y);
+                CHECK(name.y + name.h < room.y + room.h);
+                // Above the middle of its name stands its thing; no name touches another one.
+                CHECK(surface.pixels().at({name.x + name.w / 2, name.y - 9}) == 192);
+                for (std::size_t k = n + 1; k < one.count; ++k) {
+                    const render::Rect& other = s.picture_names()[k].at;
+                    CHECK((other.y >= name.y + name.h || other.x > name.x + name.w));
                 }
             }
-            return render::Rect{first.x, first.y, last.x - first.x + 1, last.y - first.y + 1};
-        };
-        return Seen{.all = edges({kFaintLine, kLine, kPictureColour}),
-                    .picture = edges({kPictureColour}),
-                    .column = s.layout().side.w > 0 ? s.layout().side : s.layout().page};
-    };
-    const auto bottom = [](const render::Rect& r) { return r.y + r.h; };
-    // Twice as large it is wider and higher than the room would be: the room is as wide, with the floor below it.
-    const Seen grown = look({854, 480}, still_picture({100, 100}));
-    CHECK(grown.picture.w == 200);
-    CHECK(grown.picture.h == 200);
-    CHECK(grown.all.w == 200);
-    CHECK(grown.all.h > 210);
-    CHECK(grown.all.h <= 222);
-    CHECK(bottom(grown.all) > bottom(grown.picture) + 10);
-    // Pictures of changed data that are wider than the page: with much that is clear at the left, and full.
-    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}}) {
-        for (const std::int32_t clear : {380, 0}) {
-            CAPTURE(canvas.w, clear);
-            const Seen wide = look(canvas, still_picture({480, 139}, clear));
-            CHECK(wide.all.x >= wide.column.x);
-            CHECK(wide.all.x + wide.all.w <= wide.column.x + wide.column.w);
-            CHECK(wide.picture.h >= 139);
+            // On a page without them neither the things nor their names stay.
+            s.open(1);
+            s.draw(surface);
+            CHECK(std::ranges::count(surface.pixels().pixels(), 192) == 0);
+            CHECK(s.picture_names().empty());
         }
     }
+}
+
+TEST_CASE("encyclopedia: pictures with colours of their own share the few a window has free (#2812, #2814)",
+          "[ui][book]") {
+    // Two pictures of 200 shades each, in other palettes.
+    std::vector<ui::ColouredPicture> pictures(2);
+    for (std::size_t p = 0; p < 2; ++p) {
+        pictures[p].image = ui::PixelImage({20, 10});
+        for (std::int32_t i = 0; i < 200; ++i) {
+            pictures[p].image.set(i % 20, i / 20, static_cast<std::int16_t>(i));
+            const auto v = static_cast<std::uint8_t>(i * 63 / 199);
+            pictures[p].colours.at(static_cast<std::size_t>(i)) =
+                p == 0 ? formats::Vga6{v, 10, 5} : formats::Vga6{5, 10, v};
+        }
+        pictures[p].name = p == 0 ? "One" : "Two";
+    }
+    pictures[1].image.set(3, 3, ui::PixelImage::kClear);
+    const ui::BookPicture made = ui::in_shared_colours(pictures);
+    REQUIRE(made.parts.size() == 2);
+    CHECK(made.parts[1].name == "Two");
+    CHECK(made.palette.start == 192);
+    CHECK(made.palette.colours.size() <= 64);
+    CHECK(made.palette.colours.size() > 50);
+    CHECK(made.parts[1].image.at(3, 3) == ui::PixelImage::kClear);
+    int farthest = 0;
+    for (std::size_t p = 0; p < 2; ++p) {
+        for (std::size_t i = 0; i < 200; ++i) {
+            const std::int16_t now = made.parts[p].image.pixels[i];
+            if (now == ui::PixelImage::kClear) {
+                continue;
+            }
+            const formats::Vga6 was = pictures[p].colours.at(i);
+            const formats::Vga6 is = made.palette.colours.at(static_cast<std::size_t>(now - 192));
+            farthest = std::max({farthest, std::abs(was.r - is.r), std::abs(was.g - is.g), std::abs(was.b - is.b)});
+        }
+    }
+    CHECK(farthest <= 3);
+    CHECK(ui::in_shared_colours({}).parts.empty());
 }
 
 TEST_CASE("encyclopedia, trial: one picture changes into the other in front of the room (#2632, #2499)", "[ui][book]") {
@@ -582,15 +761,13 @@ TEST_CASE("encyclopedia, trial: one picture changes into the other in front of t
         s.set_canvas(canvas);
         ui::Surface surface;
         surface.set_size(canvas);
-        const auto look = [&] {  // the page without the button, in real colours
+        const auto look = [&] {  // the room with what stands in it, in real colours
             s.draw(surface);
-            const render::Rect column = s.layout().side.w > 0 ? s.layout().side : s.layout().page;
-            const render::Rect button = s.motion_rect().value();
+            const render::Rect place = s.room_rect();
             std::vector<formats::Vga6> out;
-            for (std::int32_t y = column.y; y < column.y + column.h; ++y) {
-                for (std::int32_t x = column.x; x < column.x + column.w; ++x) {
-                    out.push_back(button.contains({x, y}) ? formats::Vga6{}
-                                                          : surface.palette()[surface.pixels().at({x, y})]);
+            for (std::int32_t y = place.y; y < place.y + place.h; ++y) {
+                for (std::int32_t x = place.x; x < place.x + place.w; ++x) {
+                    out.push_back(surface.palette()[surface.pixels().at({x, y})]);
                 }
             }
             return out;
@@ -630,11 +807,11 @@ TEST_CASE("technology tree: the letters under the pointer have no green edge, th
     tree.draw(surface);
     const render::Rect body = tree.layout().body;
     const render::Rect line{body.x, body.y + ui::kTreeLine, tree.layout().column_width - 4, ui::kTreeLine - 1};
-    CHECK(colours_in(surface, line).contains(kLacks));  // open: the dark green
+    CHECK(colours_in(surface, line).contains(kTreeLacks));  // open: the dark green
     point_at(tree, {line.x + 20, line.y + 4});
     tree.draw(surface);
     const auto found = colours_in(surface, line);
-    CHECK(found.contains(kBright));
-    CHECK_FALSE(found.contains(kLacks));
+    CHECK(found.contains(kTreeBright));
+    CHECK_FALSE(found.contains(kTreeLacks));
     CHECK(found.at(kBand) > 500);
 }

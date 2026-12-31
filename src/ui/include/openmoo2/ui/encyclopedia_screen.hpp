@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The encyclopedia (#305, docs/design/encyclopedia.md) in the look of the original's dialogs: the areas in a row at the
-// top, below it at the left a search line and the pages of the chosen area, then the page with its numbers and text. A
-// wide canvas has a third column with the picture and the links, a narrow one shows them on the page (#2411). It uses
-// the whole canvas. It knows neither the game nor the player: the app hands in the book.
+// top, below it at the left a search field and the pages of the chosen area, then the page with its numbers and text. A
+// wide canvas has a third column with the picture, a narrow one shows it on the page (#2411); it always stands in the
+// same room (#2810). Links are words of the text (#2816). The window uses the whole canvas. It knows neither the game
+// nor the player: the app hands in the book.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/book_pictures.hpp"
 #include "openmoo2/ui/encyclopedia_book.hpp"
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -26,12 +28,14 @@
 
 namespace openmoo2::ui {
 
+struct FieldPlace;
 inline constexpr render::Size kBookLargest{1280, 720};
 
 // Pixels the words of the open book need. The numbers here stand for a book without letters.
 struct BookMeasures {
     std::int32_t name = 170;  // the longest name of all areas, so the list is as wide in each of them
     std::array<std::int32_t, kBookAreaCount> areas{70, 50, 60, 48, 36, 104, 64, 38};
+    std::int32_t known = 0;  // the word of the button beside the search; 0 = the book has nothing it could leave out
 };
 
 // Where the parts stand on a canvas: more rows give longer lists and pages.
@@ -39,12 +43,18 @@ struct EncyclopediaLayout {
     MetalPanel panel{};
     std::array<render::Rect, kBookAreaCount> areas{};  // each word with half of the space beside it
     std::int32_t rule_y = 0;                           // the line below them
-    render::Rect search{};
-    render::Rect entry_bar{};  // of the list, at its right
-    render::Rect list{};       // the rows of the pages
-    render::Rect page{};       // the page's rows
-    render::Rect side{};       // the picture and the links beside it, in the same rows; no width = on the page
-    render::Rect page_bar{};
+    render::Rect search{};                             // the box to type into (#2807)
+    render::Rect known{};                              // the button beside it (#2808); no width = there is none
+    std::int32_t list_rule = 0;                        // the line between them and the list
+    render::Rect entry_bar{};                          // of the list, at its right
+    render::Rect list{};                               // the rows of the pages
+    render::Rect page{};                               // the page's rows
+    render::Rect page_bar{};                           // at the right of the page
+    // The third column; no width = the picture stands on the page.
+    render::Rect side{};
+    // The room of every picture: the same place on all pages (#2810). In the third column it stays where it is, on the
+    // page it moves with the rows.
+    render::Rect room{};
     render::Rect back{};
     render::Rect tree{};
     render::Rect close{};
@@ -88,17 +98,17 @@ public:
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         std::vector<HeldButton> out = held_list(buttons_, list_scroll_, page_scroll_);
-        out.insert(out.begin(), HeldButton{.field = search_field(), .own = true});
+        out.insert(out.begin(), HeldButton{.field = layout_.search, .own = true});
         return out;
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return list_scroll_.track().contains(press) || page_scroll_.track().contains(press) ||
-               search_field().contains(press);
+               layout_.search.contains(press);
     }
     [[nodiscard]] MarkFields mark_fields() const override;  // what its keys stand on
     // The parts of the window: Tab goes from one to the next, the arrows stay inside, Enter presses. Letters search in
     // each of them.
-    // `motion` = the button beside a turning picture, `mine` = the switch "only what you have" above a list.
+    // `motion` = a turning picture, `mine` = the button "known" beside the search.
     enum class BookPart : std::uint8_t { list, links, motion, chapters, mine, buttons };
     [[nodiscard]] BookPart part() const noexcept { return part_; }
     void draw(Surface& surface) override;
@@ -116,20 +126,24 @@ public:
     // one. `moves` is asked at every look: false = the picture is held where it is, as with the calm pictures.
     using TurningSource = std::function<std::shared_ptr<const TurningPicture>(int app)>;
     void set_turning(TurningSource source, std::function<bool()> moves);
-    // The button that holds the turning pictures and lets them go on (#2499). `there`: false = it would do nothing now,
-    // because the animations are off.
+    // Where the pictures of a page that `shows` something come from, asked when it is opened (#2812, #2814).
+    using PictureSource = std::function<std::shared_ptr<const BookPicture>(const BookPage& page)>;
+    void set_pictures(PictureSource source);
+    // What a click on a turning picture does: it holds the pictures or lets them go on (#2499, #2839). `there`: false =
+    // it would do nothing now, because the animations are off.
     struct MotionSwitch {
         std::function<bool()> there{};
         std::function<void()> press{};
     };
-    void set_motion_switch(MotionSwitch button) { motion_switch_ = std::move(button); }
+    void set_motion_switch(MotionSwitch click) { motion_switch_ = std::move(click); }
     // The trial of #2499 (stop_picture.hpp): true = stop shows the still picture, asked at every look.
     void set_trial(std::function<bool()> stop_shows_still);
     // What the picture does now: it turns, runs on to the nearest frame, changes into the still one or back, is still
     // or is held.
     enum class Motion : std::uint8_t { turns, runs_on, fades_out, still, fades_in, held };
     [[nodiscard]] Motion motion() const noexcept { return motion_; }
-    // Its place beside the picture, none on a page without a turning one or while that is out of sight.
+    // Where a click holds the picture or lets it go on: the part of its room that is in sight. None on a page without a
+    // turning picture, or while a click would do nothing.
     [[nodiscard]] std::optional<render::Rect> motion_rect() const;
     [[nodiscard]] bool moving() const noexcept { return moving_; }
     // The frame that is drawn now, none while the page has a still picture.
@@ -145,20 +159,33 @@ public:
     // Where an entry of the list or the heading of a group stands, when it is in sight.
     [[nodiscard]] std::optional<render::Rect> entry_rect(std::size_t entry) const;
     [[nodiscard]] std::optional<render::Rect> heading_rect(int group) const;
-    // The switch "only what you have" (#2415): the list the original's technology review has. It is there where a list
-    // holds things the empire lacks.
+    // The button "known" (#2415, #2808): the list the original's technology review has. It can be pressed where a list
+    // holds things the empire lacks; elsewhere it is dim, and mine_rect() is empty.
     [[nodiscard]] bool only_mine() const noexcept { return mine_; }
     [[nodiscard]] std::optional<render::Rect> mine_rect() const;
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }
     [[nodiscard]] const EncyclopediaLayout& layout() const noexcept { return layout_; }
-    // How many times as large as in the data the shown picture is (known after a draw).
-    [[nodiscard]] std::int32_t picture_factor() const noexcept { return picture_.factor; }
-    // The place of the link `n` of the shown page, when it is in sight (known after a draw).
+    // Where the shown picture and its room stand with the page at its top (known after a draw); no picture = empty.
+    [[nodiscard]] render::Rect picture_rect() const noexcept {
+        return {picture_.at.x, picture_.at.y, picture_.image.size.w, picture_.image.size.h};
+    }
+    [[nodiscard]] render::Rect room_rect() const noexcept {
+        return picture_.image.empty() ? render::Rect{} : layout_.room;
+    }
+    // The place of the link `n` of the shown page, when it is in sight (known after a draw); of one that goes on in the
+    // next line, the first part.
     [[nodiscard]] std::optional<render::Rect> link_rect(std::size_t n) const;
+    // The names below the things in the room, font codes, with the place of their letters (known after a draw).
+    struct PictureName {
+        std::string words{};
+        std::size_t font = 2;
+        render::Rect at{};
+    };
+    [[nodiscard]] const std::vector<PictureName>& picture_names() const noexcept { return picture_.names; }
+    // The words of every link as they are drawn (known after a draw).
+    [[nodiscard]] std::vector<std::string> link_words() const;
     // The lines of the shown page's text as they are drawn (known after a draw).
     [[nodiscard]] std::vector<std::string> text_lines() const;
-    // The sign before each link of the shown page, in the codes of the fonts (known after a draw).
-    [[nodiscard]] std::vector<std::string> link_marks() const;
     // The lines of each value in the head of the shown page (known after a draw).
     [[nodiscard]] std::vector<std::vector<std::string>> fact_lines() const;
     void open(std::size_t page);  // as a link does: the shown page goes into the history
@@ -167,25 +194,30 @@ protected:
     void canvas_changed() override;
 
 private:
+    // A piece of a line of text, `link` = the number of the link it belongs to.
+    struct Piece {
+        std::string words{};
+        std::int32_t x = 0;  // from the left edge of the page
+        std::int32_t w = 0;
+        std::optional<std::size_t> link{};
+    };
     struct Row {
-        enum class Kind : std::uint8_t { title, fact, text, heading, link, gap };
+        enum class Kind : std::uint8_t { title, fact, text, gap };
         Kind kind = Kind::gap;
         std::string first{};   // label of a fact, else the line
         std::string second{};  // value of a fact
-        std::size_t link = 0;
+        std::vector<Piece> pieces{};
     };
-    // The page's picture as it is drawn: every pixel `factor` times as large.
+    // The page's picture in the size in which it stands in its room.
     struct Picture {
         PixelImage image{};
-        std::int32_t factor = 1;
-        render::Point at{};   // with the page at its top
-        render::Rect room{};  // the one it stands in
+        render::Point at{};  // with the page at its top
+        std::vector<PictureName> names{};
     };
-    // The line of the search, empty before the first draw.
-    [[nodiscard]] render::Rect search_field() const noexcept {
-        return query_at_.x > 0 ? render::Rect{query_at_.x - 4, query_at_.y - 4,
-                                              layout_.search.x + layout_.search.w - query_at_.x + 8, 16}
-                               : render::Rect{};
+    [[nodiscard]] FieldPlace query_place() const noexcept;
+    // How far the picture has moved up with the page: only where it stands on the page.
+    [[nodiscard]] std::int32_t picture_up() const noexcept {
+        return beside() ? 0 : static_cast<std::int32_t>(page_scroll_.first()) * kBookLine;
     }
     void refilter();
     void switch_mine();
@@ -200,7 +232,6 @@ private:
     [[nodiscard]] bool trial_on() const;
     StopPicture& trial_picture();
     const StopPicture::Shown* trial_shown();  // what the trial shows in place of a frame now, if anything
-    void draw_motion(NativePainter& painter) const;
     void find_turning();
     void find_links();            // those of the shown page that lead to a page one may see
     void show(std::size_t page);  // without history
@@ -216,18 +247,18 @@ private:
     void measure();                                             // what the words of the book need
     void place_parts();                                         // every part anew, the lists stay where they are
     void layout_rows(const NativePainter& painter);
-    std::int32_t layout_picture(const BookPage& page, std::size_t below);  // gives the rows it covers
-    void place_in_room(const render::Rect& room);
+    void fit_turning();
+    void layout_picture(const NativePainter& painter, const BookPage& page);
+    void layout_several(const NativePainter& painter);
+    void layout_text(const NativePainter& painter, const BookPage& page);
     void draw_room(NativePainter& painter) const;
     void draw_picture(Surface& surface, const StopPicture::Shown* shown) const;
     void draw_list(NativePainter& painter);
-    void draw_mine(NativePainter& painter, const render::Rect& line) const;
+    void draw_search(NativePainter& painter) const;
+    void draw_mine(NativePainter& painter) const;
     void draw_arrow(NativePainter& painter, std::size_t entry, bool chosen) const;
-    void draw_row(NativePainter& painter, const Row& row, const render::Rect& place, bool glowing) const;
+    void draw_row(NativePainter& painter, const Row& row, render::Point at, std::optional<std::size_t> glowing) const;
     [[nodiscard]] bool beside() const noexcept { return layout_.side.w > 0; }
-    // The links stand in the third column when there is one.
-    [[nodiscard]] const std::vector<Row>& link_rows() const noexcept { return beside() ? side_ : rows_; }
-    [[nodiscard]] const render::Rect& link_column() const noexcept { return beside() ? layout_.side : layout_.page; }
     struct ListRow;
     [[nodiscard]] const ListRow* list_line_at(render::Point at) const noexcept;  // a heading as well
     [[nodiscard]] std::optional<std::size_t> list_row_at(render::Point at) const noexcept;
@@ -237,6 +268,7 @@ private:
     [[nodiscard]] render::Rect list_line(std::size_t visible) const noexcept;
     [[nodiscard]] std::optional<BookArea> area_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> link_at(render::Point at) const noexcept;
+    [[nodiscard]] bool lacks(std::size_t page) const noexcept;  // a page about something the empire does not have
 
     std::shared_ptr<const MetalArt> art_;
     std::shared_ptr<const Book> book_;
@@ -254,16 +286,15 @@ private:
     BookArea area_ = BookArea::technologies;
     std::string query_{};
     TextEdit edit_{};
-    render::Point query_at_{};  // where its letters begin (known after a draw)
     std::vector<std::size_t> shown_{};
     // A row of the list: a heading, or an entry with its place in `shown_`.
     struct ListRow {
         std::optional<std::size_t> entry{};
         int group = -1;
-        bool mine = false;  // the switch
     };
     std::vector<ListRow> list_{};
-    bool mine_ = false;
+    bool mine_ = false;                  // only what the empire has
+    bool mine_can_ = false;              // the button would change this list
     std::vector<std::size_t> row_of_{};  // of every entry
     std::size_t focus_ = 0;
     bool untouched_ = true;  // no entry of the list has been the open page since it was made
@@ -284,22 +315,26 @@ private:
     std::function<BookHide()> hides_{};
     BookHide hide_ = BookHide::nothing;  // at the last look
     std::vector<Row> rows_{};
-    std::vector<Row> side_{};  // the third column
     Picture picture_{};
     render::Size room_size_{};
     std::vector<std::uint8_t> room_lines_{};  // of the room, made when its size changes
     TurningSource turning_source_{};
     std::function<bool()> moves_{};
-    std::shared_ptr<const TurningPicture> turning_{};  // of the open page
+    std::shared_ptr<const TurningPicture> turning_{};    // of the open page
+    std::shared_ptr<const TurningPicture> fitted_{};     // the same in the size of its room, known after a draw
+    std::shared_ptr<const TurningPicture> fitted_of_{};  // which one, and
+    render::Size fitted_for_{};                          // for which room
     MotionSwitch motion_switch_{};
-    bool clicked_here_ = false;  // since the window opened
+    PictureSource picture_source_{};
+    std::shared_ptr<const BookPicture> shows_{};  // what the open page has from there
+    bool clicked_here_ = false;                   // since the window opened
     std::function<bool()> trial_{};
     std::optional<StopPicture> trial_picture_{};  // made when it is needed
     Motion motion_ = Motion::held;
     int faded_ = 0;         // how far the still picture has come, of StopPicture::kFadeTicks
     bool moving_ = false;   // at the last look: pictures may move
     std::size_t step_ = 0;  // of its round
-    OriginalClock clock_{};
+    TurningPace pace_{};
     bool stale_ = true;  // the rows need laying out again
 };
 

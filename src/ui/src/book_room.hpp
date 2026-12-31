@@ -12,7 +12,6 @@
 namespace openmoo2::ui {
 
 inline constexpr render::Size kRoomSize{180, 139};  // the original's, for its still pictures
-inline constexpr std::int32_t kRoomFloor = 11;      // the things on them mostly end so far above its lower edge
 
 // How bright each dot of a room of this size is, row by row: 0 = ground, 3 = the middle of a line. The width says how
 // large its squares are; a higher room shows more of the walls.
