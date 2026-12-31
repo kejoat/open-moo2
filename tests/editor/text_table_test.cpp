@@ -48,7 +48,7 @@ JsonValue made(JsonValue::Type type) {
 }
 
 struct Bench {
-    fs::path root = test::unique_root("text-table");
+    fs::path root = test::own_root("text-table");
     std::unique_ptr<Work> work{};
     Bench() {
         auto made = Work::begin("en", root, 100, test::made_up_look());
