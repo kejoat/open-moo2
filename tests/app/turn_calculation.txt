@@ -9,6 +9,8 @@ recommended fix.ai.colony_worth_flags
 recommended fix.ai.design_rival
 recommended fix.ai.fighter_space
 recommended fix.ai.heavy_mount
+recommended fix.ai.plan_owner
+recommended fix.ai.revenge_plan
 recommended fix.ai.secret_attacks
 recommended fix.ai.settlers_when_behind
 recommended fix.ai.shortage_as_wealth
@@ -202,6 +204,8 @@ none -fix.ai.colony_worth_flags
 none -fix.ai.design_rival
 none -fix.ai.fighter_space
 none -fix.ai.heavy_mount
+none -fix.ai.plan_owner
+none -fix.ai.revenge_plan
 none -fix.ai.secret_attacks
 none -fix.ai.settlers_when_behind
 none -fix.ai.shortage_as_wealth
