@@ -290,11 +290,10 @@ TEST_CASE("text rule: a step of the plan takes no text that is just being typed"
 TEST_CASE("text rule: nothing is written for a text that has just gone, and no slip is written over (#2738)",
           "[editor][texts][rule]") {
     Bench b;
-    const Path places = b.in_map({std::string{"places"}}), end_title = [&] {
-        Path out{b.end().begin(), b.end().begin() + 3};
-        out.emplace_back(std::string{"title"});
-        return out;
-    }();
+    const Path places = b.in_map({std::string{"places"}});
+    Path end_title = b.end();
+    end_title.resize(3);  // campaign.json, nodes, its number
+    end_title.emplace_back(std::string{"title"});
     b.by_hand({set_value(places, json(R"([{ "id": "sun", "star": 3, "name": "sun" }])")), words(kEn, "sun", "Sol"),
                words(kDe, "sun", "Sonne"),
                // Two parts show a list that stands there by a slip.
