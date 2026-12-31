@@ -578,6 +578,42 @@ TEST_CASE("editor, list of mistakes: a button held when the window loses the foc
     lost_press::check<CheckScreen>(make, more);
 }
 
+TEST_CASE("editor, list of mistakes review: a held repair does not become KEEP MINE", "[ui][editor][showme][review]") {
+    for (const EditorPage page : {EditorPage::check, EditorPage::chart, EditorPage::console, EditorPage::rules}) {
+        INFO("page " << static_cast<int>(page));
+        Hands h([](editor::Work& work) {  // nobody can win: a mistake with a repair, on every page
+            return std::vector<editor::Command>{
+                editor::set_value(node(work, "map", {std::string{"goals"}}), json("[]"))};
+        });
+        REQUIRE(h.work().show_map("map"));
+        h.desk->place = {.page = page};
+        h.desk->place.rules.station = "map";
+        h.desk->place.chart.station = "map";
+        h.fields.stack.push(open_editor_page(nullptr, nullptr, h.desk, Language::english, {}));
+        h.fields.stack.tick();
+        const auto all = h.spots();
+        const auto button = std::ranges::find(all, kRepair, &EditorScreen::Spot::id);
+        REQUIRE(button != all.end());
+        InputEvent e;
+        e.pos = {button->rect.x + button->rect.w / 2, button->rect.y + button->rect.h / 2};
+        e.button = MouseButton::left;
+        e.type = InputEvent::Type::mouse_down;
+        h.fields.stack.handle(e);
+        // Another program saves while the button is held.
+        const fs::path file = h.work().folder() / "text" / "en.json";
+        std::ofstream(file, std::ios::binary | std::ios::app) << "\n";
+        h.work().look_outside();
+        REQUIRE(h.work().lamp() == editor::Work::Lamp::outside);
+        CHECK(h.has(editor_spot::kKeepMine));
+        CHECK_FALSE(h.has(kRepair));
+        e.type = InputEvent::Type::mouse_up;
+        h.fields.stack.handle(e);
+        CHECK(h.work().lamp() == editor::Work::Lamp::outside);  // the author still has to choose
+        h.click(editor_spot::kKeepMine);
+        CHECK(h.work().lamp() != editor::Work::Lamp::outside);
+    }
+}
+
 TEST_CASE("editor, chart: SHOW ME in the line at the bottom leads to the field, too", "[ui][editor][chart][showme]") {
     Hands h([](editor::Work& work) {
         const std::string choice = added(work, StationKind::choice, "map");

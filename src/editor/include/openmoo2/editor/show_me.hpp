@@ -25,7 +25,7 @@ struct Target {
         page,    // `number` of a scene or an ending, or the question of a choice
         answer,  // the words of the answer `number`
         words,   // what the player reads before a map
-        who,     // who plays on a map
+        who,     // who plays on a map: `number` = the player (0) or one of the opponents
         galaxy,
         texts,  // the texts of the language `member` beside those of the main one; `text_key` = one of them
         rule,   // the part of a map's goals and events at `at`, empty = all of them; `member` = its field

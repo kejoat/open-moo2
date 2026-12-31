@@ -113,7 +113,11 @@ Target in_map(const Document& document, const ChartStation& s, bool guided, cons
         return {.where = Where::galaxy};
     }
     const std::string_view of_empire = word_at(at, kNode + 2);
-    return member == "empires" && (of_empire.empty() || of_empire == "race") ? Target{.where = Where::who} : Target{};
+    if (member != "empires" || (!of_empire.empty() && of_empire != "race")) {
+        return {};
+    }
+    // The player is the first of them; the list as a whole leads to the first opponent, as the page begins.
+    return {.where = Where::who, .number = at.size() > kNode + 1 ? number_at(at, kNode + 1) : std::size_t{1}};
 }
 
 Target in_station(const Document& document, const ChartStation& s, bool guided, const Path& at) {
