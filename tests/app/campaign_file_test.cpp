@@ -3,24 +3,34 @@
 // Campaign files (#465, #2526): the list, drops, conflicts, --campaign and, with the player's data, playing on.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../../src/app/src/campaign_drop.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/net_game.hpp"
 #include "openmoo2/campaign/script.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/formats/zip.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "story_program.hpp"
 
 using namespace openmoo2;
@@ -273,6 +283,153 @@ TEST_CASE("campaign drop: a full list can replace, but takes no more (#2526)", "
     CHECK(more);
     (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.2")));
     CHECK_FALSE(app::review_campaign_drop(options, session, file).install);
+}
+
+// The old file changes behind the last look at it, so it is not the one of the question any more and stays.
+TEST_CASE("campaign drop: in a full list REPLACE takes the new file back when the old one stays (#2777)",
+          "[app][campaign]") {
+    for (const bool full : {true, false}) {
+        CAPTURE(full);
+        const auto root = test::unique_root("campaign-drop-full-stays");
+        const auto folder = root / "campaigns";
+        const auto file = root / "new.omcampaign";
+        const auto first = folder / "000.omcampaign";
+        (void)pack(first, test::small_files());
+        const auto others = folder / "001.omcampaign";
+        (void)pack(others, test::small_files(test::with(test::small_campaign(), "test.small", "test.other")));
+        const std::size_t count = full ? app::kMostListed : 5;
+        for (std::size_t n = 2; n < count; ++n) {
+            fs::copy_file(others, folder / (std::to_string(1000 + n) + ".omcampaign"));
+        }
+        (void)pack(file, test::small_files(test::with(test::small_campaign(), "1.0.0", "1.0.1")));
+        app::Options options;
+        options.campaign_dir = content::to_utf8(folder);
+        app::Session session;
+        session.program_mode = save::SidecarMode::modern;
+        const auto drop = app::review_campaign_drop(options, session, file);
+        REQUIRE(drop.conflict);
+        std::string said;
+        {
+            const InsteadOfFlush changed([&](const fs::path& p) {
+                if (p == folder) {
+                    std::ofstream(first, std::ios::binary | std::ios::app) << "somebody else";
+                }
+                return true;
+            });
+            said = drop.install(true);
+        }
+        CHECK((said.find("Nothing was changed") != std::string::npos) == full);
+        CHECK((said.find("was copied") != std::string::npos) != full);
+        CHECK(fs::exists(first));
+        bool more = true;
+        CHECK(app::campaigns_in(folder, nullptr, &more).size() == (full ? count : count + 1));
+        CHECK_FALSE(more);
+    }
+}
+
+namespace {
+
+// A network game that only is there.
+class StillGame final : public app::NetGame {
+public:
+    void frame() override {}
+    void begins_waiting() override {}
+    ui::Transition goes_on(const std::string& /*name*/) override { return ui::Transition::stay(); }
+    [[nodiscard]] bool may_sit(sim::PlayerId /*empire*/) const override { return false; }
+    [[nodiscard]] ui::OthersView others() const override { return {}; }
+    [[nodiscard]] bool over() const override { return false; }
+};
+
+// A screen with this name, and perhaps with a question that a click answers for good.
+class Stand final : public ui::Screen {
+public:
+    explicit Stand(std::string name, bool asks = false) : name_(std::move(name)), asks_(asks) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return asks_ ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+
+private:
+    std::string name_;
+    bool asks_;
+};
+
+}  // namespace
+
+// Whoever plays on elsewhere never waits for this question, and it reads no folder that an import is changing.
+TEST_CASE("campaign drop: a file waits for a network game, a battle, a question and an import (#2776)",
+          "[app][campaign][net]") {
+    const auto root = test::unique_root("campaign-drop-waits");
+    const auto file = root / "new.omcampaign";
+    const auto other = root / "other.omcampaign";
+    (void)pack(file, test::small_files());
+    (void)pack(other, test::small_files(test::with(test::small_campaign(), "test.small", "test.other")));
+    app::Options options;
+    options.data_dir = content::to_utf8(test::make_galaxy_data("openmoo2-drop-waits"));
+    options.campaign_dir = content::to_utf8(root / "campaigns");
+    app::Session session;
+    session.program_mode = session.game_mode = save::SidecarMode::modern;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(options.data_dir));
+    app::open_assets(session);
+    REQUIRE(session.assets);
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    app::DroppedFiles dropped;
+    const auto taken = [&] {
+        dropped.take_up(options, session, stack);
+        return !dropped.waiting();
+    };
+    const auto words = [&]() -> std::string {
+        const auto* box = dynamic_cast<const ui::ChoiceBoxScreen*>(stack.top());
+        REQUIRE(box != nullptr);
+        std::string out = box->words().text;
+        stack.request(ui::Transition::pop());
+        return out;
+    };
+    stack.reset(std::make_unique<Stand>("main-menu"));
+    dropped.add(content::to_utf8(root / "picture.png"));
+    CHECK_FALSE(dropped.waiting());  // nothing for this program
+
+    // Nobody waits: at once, and no word about waiting.
+    dropped.add(content::to_utf8(file));
+    REQUIRE(taken());
+    CHECK(words().find("had to wait") == std::string::npos);
+
+    const auto waits_until = [&](std::string_view what, const auto& over) {
+        CAPTURE(what);
+        dropped.add(content::to_utf8(file));
+        CHECK_FALSE(taken());
+        CHECK_FALSE(taken());
+        over();
+        REQUIRE(taken());
+        CHECK(words().find("had to wait") != std::string::npos);
+    };
+    session.net_game = std::make_shared<StillGame>();
+    waits_until("a network game", [&] { session.net_game.reset(); });
+    for (const char* const name : {"turn-battles", "tactical", "ground-combat", "import", "choice-box"}) {
+        // Also with a harmless page over it.
+        stack.push(std::make_unique<Stand>(name));
+        stack.push(std::make_unique<Stand>("help-box"));
+        waits_until(name, [&] { stack.reset(std::make_unique<Stand>("main-menu")); });
+    }
+    stack.push(std::make_unique<Stand>("council", true));
+    waits_until("a question", [&] { stack.request(ui::Transition::pop()); });
+    session.run.active = true;
+    waits_until("a run of turns", [&] { session.run.active = false; });
+
+    // One file at a time; the same one twice is no other file.
+    dropped.add(content::to_utf8(file));
+    dropped.add(content::to_utf8(file));
+    REQUIRE(taken());
+    CHECK(words().find("drop the others again") == std::string::npos);
+    dropped.add(content::to_utf8(file));
+    dropped.add(content::to_utf8(other));
+    REQUIRE(taken());
+    const std::string both = words();
+    CHECK(both.find("drop the others again") != std::string::npos);
+    CHECK(both.find("had to wait") == std::string::npos);
 }
 
 TEST_CASE("campaign drop: no copy of a bad archive, a bad campaign, a zip or a link (#2526)", "[app][campaign]") {

@@ -4,10 +4,12 @@
 #include "campaign_drop.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -25,6 +27,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -182,6 +185,15 @@ std::string install(Session& session, const fs::path& folder, const campaign::Pa
     }
     session.campaign_files_changed = true;
     if (replace && !old.file.empty() && (!safe_folder(folder) || !retire(folder, old))) {
+        // With both a full list would hide one, and nothing could be added any more. The new one is still the player's.
+        if (campaigns >= static_cast<std::ptrdiff_t>(kMostListed) && still_there(file, number) &&
+            fs::remove(file, ec)) {
+            OPENMOO2_LOG_WARN("app", "campaign {} stays, so {} is taken back: the list is full", old.number, number);
+            return campaign_words(
+                session, "The old file could not be removed, and the list is full. Nothing was changed.",
+                "Die alte Datei ließ sich nicht entfernen, und die Liste ist voll. Es hat sich nichts "
+                "geändert.");
+        }
         return campaign_words(session, "The new campaign was copied. The old file could not be removed.",
                               "Die neue Kampagne wurde kopiert. Die alte Datei ließ sich nicht entfernen.");
     }
@@ -293,11 +305,59 @@ CampaignDrop review_campaign_drop(const Options& options, Session& session, cons
             }};
 }
 
-ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file) {
+void DroppedFiles::add(std::string file) {
+    const auto ending = campaign_ending(content::from_utf8(file));
+    if (ending != campaign::campaign_format().ending && ending != ".zip") {
+        return;  // nothing for this program
+    }
+    if (file_.empty()) {
+        file_ = std::move(file);
+    } else if (file != file_) {
+        ++others_;
+    }
+}
+
+bool DroppedFiles::may_ask(const Session& session, ui::ScreenStack& stack) {
+    // Nobody at another computer waits for this question, no battle and no answer of the turn, and a folder that is
+    // changing right now has no use for it.
+    // A choice whose first page is only text asks nothing binding yet, but it is one question all the same.
+    constexpr std::array<std::string_view, 5> kBusy{"turn-battles", "tactical", "ground-combat", "import",
+                                                    "choice-box"};
+    return !session.net_game && !session.run.active && !stack.top()->binding_question() &&
+           std::ranges::none_of(kBusy, [&](std::string_view name) { return stack.has(name); });
+}
+
+void DroppedFiles::take_up(const Options& options, Session& session, ui::ScreenStack& stack) {
+    if (file_.empty() || !session.assets || stack.empty() || stack.fading() || ui::is_film(stack.top()->name())) {
+        return;  // a film or a fade is over soon: no word about that
+    }
+    if (!may_ask(session, stack)) {
+        if (!std::exchange(waited_, true)) {
+            OPENMOO2_LOG_INFO("app", "a dropped campaign waits: {} is open", stack.top()->name());
+        }
+        return;
+    }
+    std::string before;
+    if (waited_) {
+        before = campaign_words(session, "You dropped this file a while ago. It had to wait until now.\n",
+                                "Du hast diese Datei vorhin ins Fenster gezogen. Sie musste bis jetzt warten.\n");
+    }
+    if (others_ != 0) {
+        before += campaign_words(session, "Only one file at a time: drop the others again.\n",
+                                 "Immer nur eine Datei: Zieh die anderen noch einmal ins Fenster.\n");
+    }
+    const auto file = content::from_utf8(std::exchange(file_, {}));
+    waited_ = false;
+    others_ = 0;
+    stack.request(drop_campaign(options, session, file, before));
+}
+
+ui::Transition drop_campaign(const Options& options, Session& session, const fs::path& file, std::string_view before) {
     auto drop = review_campaign_drop(options, session, file);
     if (drop.text.empty() || !session.assets) {
         return ui::Transition::stay();
     }
+    drop.text.insert(0, before);
     const auto tell = [&session](const std::string& text) {
         return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}}, {},
                                    ui::BoxPlace::screen);

@@ -1067,12 +1067,16 @@ without unpacking it, also in the list. For `.omcampaign` the window shows the c
 The copy is named `<id>-<version>-<first eight digits>.omcampaign`. A leading dash protects against DOS device names.
 An occupied name gets a suffix such as `-2`. The sender's file stays where it is.
 
+**The question waits** (`DroppedFiles`, #2776) while a network game is on at either end, while a turn's battles, a battle by hand, a ground battle, a run of turns or an import is
+open, and while the top window asks something binding. It then begins with the sentence that the file had to wait. One file is taken at a time; of others dropped with it or meanwhile
+the question says that they have to be dropped again.
+
 The full file number decides whether the player already has it. For another file with the same id the player sees both
 versions and numbers and can REPLACE the one shown or KEEP BOTH. Equal versions with different numbers get a warning.
 The check is repeated before writing. A failure to make the new copy leaves the old one in place. The old file first gets a name of its own (`<name>-old-1`)
 and is looked at once more: a file that another program has put there meanwhile comes back. A name that is taken is never written over, and one OpenMOO2 at a time works in the folder
 (`FolderLock`). **What stays open:** another program that does not know this lock can change the old file between the last look and its removal, a few milliseconds. The list has room for 200 campaigns; a full one takes no
-new file but can replace one, and `.zip` files take no place. Runs and saves keep
+new file but can replace one, and `.zip` files take no place. When the old file cannot go from a full list, the new one is taken back (#2777): with 201 one would be hidden. Runs and saves keep
 their own files. See `tests/platform/window_test.cpp` and `tests/app/campaign_file_test.cpp`.
 
 **Still open** are official campaigns, copying the full number, comparing numbers in a network game and opening a file in the editor.
