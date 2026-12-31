@@ -115,6 +115,7 @@ struct ImportFlow::Room : std::enable_shared_from_this<Room> {
     struct Task {
         std::function<void()> run{};
         bool writes = false;  // the import
+        bool search = false;  // the first search for installed copies
     };
 
     explicit Room(FlowConfig given) : config(std::move(given)) {}
@@ -187,6 +188,7 @@ void ImportFlow::Room::work(unsigned number) {
             return;
         }
         writing = false;
+        state.search_open = state.search_open && !task.search;
         clear_progress();
         if (tasks.empty()) {
             state.searching = false;  // also when the task has failed
@@ -490,10 +492,11 @@ void ImportFlow::search() {
     {
         const std::scoped_lock lock(room_->mutex);
         room_->state.searching = true;
+        room_->state.search_open = true;
         began = room_->stops;
     }
     // A task names the room by its address: it stands in it, and whoever does it holds the room.
-    room_->post({.run = [room = room_.get(), began] {
+    const auto look = [room = room_.get(), began] {
         std::vector<content::Candidate> found = room->places(false, began);
         if (std::optional<content::Candidate> earlier =
                 content::earlier_import(room->config.data_dir, *room->config.table)) {
@@ -501,7 +504,8 @@ void ImportFlow::search() {
         }
         OPENMOO2_LOG_DEBUG("app", "import: the search found {} places", found.size());
         room->check_all(found, began);
-    }});
+    };
+    room_->post({.run = look, .search = true});
 }
 
 // Checks one path the player chose.

@@ -29,8 +29,9 @@ Developers who build OpenMOO2 from source (instructions in
 - **`openmoo2-tool import run`** finds your copy of the game, recognises its version and copies the data files
   OpenMOO2 needs into its own data folder. Every copy is checked after it is written. Only the game's data archives
   are copied, never programs, saves or settings, and your installation is only read, never changed.
-- **`openmoo2`** is the game. At the first start it opens a window that does the same import without a command line. A
-  whole game can be played with the development build, from the new game to the end; testing and repairs go on. How to
+- **`openmoo2`** is the game. At the first start it opens a window that does the same import without a command line.
+  If you press **Esc** during the search, the empty list tells you the search stopped. You can still add a folder or disc.
+  A whole game can be played with the development build, from the new game to the end; testing and repairs go on. How to
   begin: [Your first game](/open-moo2/start/first-game/).
 - **`openmoo2-viewer`** shows archives, pictures and fonts of your own copy in a window: [Fan
   tools](/open-moo2/tools/fan-tools/).

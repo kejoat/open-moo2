@@ -93,7 +93,8 @@ struct FlowConfig {
 // A copy of the flow's state for the screen to draw.
 struct FlowSnapshot {
     FlowPhase phase = FlowPhase::choose;
-    bool searching = true;  // the program looks for copies: the first search, or in the drives
+    bool searching = true;     // the program looks for copies: the first search, or in the drives
+    bool search_open = false;  // the first search has not run to its end: it runs, or the player has stopped it
     std::vector<content::SourceCheck> entries{};
     std::size_t selected = 0;                       // index into entries (the main source of the import)
     std::string busy{};                             // what the worker checks right now (empty = idle)

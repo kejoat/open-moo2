@@ -43,6 +43,7 @@ struct ImportLabels {
     char patch_key;
     char texts_key;
     std::string_view empty_searching;  // the list while the program looks for installed copies
+    std::string_view empty_stopped;    // the player has stopped that search
     std::string_view empty_none;       // nothing found and nothing added yet
     std::string_view hint_keys;        // one line of keys at the bottom
     std::string_view importing_title;

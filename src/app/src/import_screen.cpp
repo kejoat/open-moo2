@@ -526,7 +526,9 @@ void ImportScreen::draw(ui::Surface& surface) {
         frame(surface, kList, kPanel, kBorder);
         const Rect inner{kList.x + 2, kList.y + 2, kList.w - 4, kList.h - 4};
         if (view_.entries.empty()) {
-            const std::string_view line = view_.searching || !view_.busy.empty() ? t.empty_searching : t.empty_none;
+            const std::string_view line = view_.searching || !view_.busy.empty() ? t.empty_searching
+                                          : view_.search_open                    ? t.empty_stopped
+                                                                                 : t.empty_none;
             const std::vector<std::string> lines = render::plain_wrap(line, inner.w - 16, kBodyScale);
             for (std::size_t i = 0; i < lines.size(); ++i) {
                 text({inner.x + 8, inner.y + 8 + static_cast<std::int32_t>(i) * kBodyLine}, lines[i], kBodyScale, kDim,

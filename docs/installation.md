@@ -84,6 +84,7 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    it means. While a copy is being looked at, a bar and the name of the file in work show the progress and **Stop
    checking** (Esc) drops that check at once, also the search in a large folder or a drive that does not answer; the
    window never freezes, and closing it waits only for an import that is writing files (#2527, #2536).
+   If you stop the search before any copy appears, the empty list says that the search was stopped.
 2. Not found, or you have another one? **Folder...** (the folder of an installed game), **Disc image...** (ISO, BIN/CUE,
    IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open
    (on Linux they need xdg-desktop-portal or zenity; without them name the copy at the start:
