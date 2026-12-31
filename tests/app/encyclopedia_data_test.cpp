@@ -71,9 +71,12 @@ void write_picture(const ui::Surface& surface, const std::string& name) {
         .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
 }
 
-// Whether the lines are the value again and no word is cut without a hyphen (#889).
+// Whether the lines are the value again and no word is cut without a hyphen (#889). Between two words the lines have
+// one blank where the data has more (a Spanish text, #2731).
 bool cut_well(const std::vector<std::string>& lines, std::string value) {
     std::erase(value, '\b');
+    const auto more = std::ranges::unique(value, [](char a, char b) { return a == ' ' && b == ' '; });
+    value.erase(more.begin(), more.end());
     std::string_view left = value;
     for (const std::string& line : lines) {
         std::string_view text = line;
