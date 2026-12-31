@@ -160,8 +160,9 @@ def read_by_the_tests() -> dict[str, list[str]]:
 
 
 def on_the_list(path: str, entries: list[str]) -> list[str]:
-    """The lines of the list that hold all of this path."""
-    return [x for x in entries if (path + "/").startswith(x) or path == x]
+    """The lines of the list that hold all of this path. Only a line with a slash at its end is a folder: ci.yml, the landing and documents.py
+    compare the others as a whole, so a name that merely begins like one is not on the list."""
+    return [x for x in entries if path == x or x.endswith("/") and (path + "/").startswith(x)]
 
 
 def readers_of(name: str, found: dict[str, list[str]]) -> list[str]:
@@ -193,6 +194,15 @@ class List(unittest.TestCase):
         self.assertEqual([], [x for x in entries if x not in used], "no test names these any more: take them out of the list and of ci.yml")
         for x in entries:
             self.assertTrue((ROOT / x).is_dir() if x.endswith("/") else (ROOT / x).is_file(), x)
+
+    def test_a_name_that_only_begins_like_a_line_is_not_on_the_list(self):
+        entries = ["docs/configuration.md", "docs/tools/", "!docs/tools/balance.json"]
+        for path, want in (("docs/configuration.md", ["docs/configuration.md"]), ("docs/configuration.md.example", []), ("docs/configuration.md/x", []),
+                           ("docs/tools", ["docs/tools/"]), ("docs/tools/replay.md", ["docs/tools/"]), ("docs/tools-old/x.md", [])):
+            with self.subTest(path):
+                self.assertEqual(want, on_the_list(path, entries))
+                if path != "docs/tools":  # a folder; for files: what the landing and ci.yml make of the same name
+                    self.assertEqual(bool(want), not documents.is_document(path, entries))
 
     def test_no_test_reads_a_file_that_is_taken_out(self):
         for name in (x[1:] for x in documents.tested() if x.startswith("!")):
