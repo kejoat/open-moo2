@@ -62,6 +62,13 @@ Known known(const NetRoom::Seat& seat, net::Millis now, bool german) {
 
 }  // namespace
 
+std::array<std::string, ui::kConsoleButtons> console_words(Language language) {
+    if (language == Language::german) {
+        return {"Speichern", "Raum", "Vertreten", "Nicht warten"};
+    }
+    return {"Save", "Room", "Play for", "Do not wait"};
+}
+
 std::string refusal_text(const NetRoom::Refusal& refusal, Language language) {
     const bool german = language == Language::german;
     std::string why;
@@ -130,7 +137,11 @@ ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net
             break;
         }
     }
-    out.buttons = {{{.action = Action::begin, .word = words("Begin", "Beginnen"), .enabled = room.begin == Block::none},
+    // Over the console of a game that runs the first button leads back, and so does Escape.
+    out.escape = room.begun ? Action::begin : Action::close;
+    out.buttons = {{{.action = Action::begin,
+                     .word = room.begun ? words("Back", "Zurück") : words("Begin", "Beginnen"),
+                     .enabled = room.begun || room.begin == Block::none},
                     {.action = Action::settings, .word = words("Settings", "Einstellungen"), .enabled = true},
                     {.action = Action::close, .word = words("Close the game", "Spiel schließen"), .enabled = true}}};
     return out;

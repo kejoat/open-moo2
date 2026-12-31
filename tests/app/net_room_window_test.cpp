@@ -25,6 +25,7 @@
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/net_room_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -394,5 +395,46 @@ TEST_CASE("network room window: the metal box with the player's data (#2766, nee
         stack.set_fade_speed(0);
         stack.push(open(full));
         keep(stack, std::format("room-{}-eight", end), 1);
+
+        // The console with the buttons of this computer, two of them dark. Every word stands on its button.
+        auto art = ui::load_multiplayer_art(assets);
+        REQUIRE(art.has_value());
+        auto face = ui::load_net_button_art(assets, art->palette);
+        REQUIRE(face.has_value());
+        auto drawn = std::make_shared<ui::ButtonArt>(**face);
+        std::size_t words = 0;
+        drawn->drawn = [&words](std::string_view /*label*/, render::Rect button, std::int32_t width) {
+            ++words;
+            CHECK(width <= button.w - 8);
+        };
+        auto console = std::make_unique<ui::HandOverScreen>(std::move(*art), std::string{}, std::uint8_t{0}, "");
+        const bool german = language == Language::german;
+        console->tell([german] {
+            ui::OthersView view{.title = german ? "Sternzeit 3503.4" : "Stardate 3503.4",
+                                .line = german ? "Ben spielt" : "Ben is playing"};
+            view.rows = {{.banner = 0, .name = "Anna", .state = german ? "fertig" : "done"},
+                         {.banner = 1, .name = "Ben", .state = german ? "spielt" : "is playing", .strong = true},
+                         {.banner = 2, .name = "Cleopatra", .state = german ? "nicht da" : "gone"},
+                         {.banner = 3, .name = "Dorothea-Marie", .state = german ? "wartet" : "waits"}};
+            return view;
+        });
+        console->offer(
+            drawn,
+            [language] {
+                std::vector<ui::ConsoleButton> buttons;
+                for (const std::string& word : app::console_words(language)) {
+                    buttons.push_back({.word = word, .enabled = buttons.size() < 3});
+                }
+                return buttons;
+            },
+            [](std::size_t) { return ui::Transition::stay(); });
+        ui::ScreenStack playing;
+        playing.set_fade_speed(0);
+        playing.set_canvas({960, 540});
+        playing.push(std::move(console));
+        keep(playing, std::format("console-{}-1920x1080", end), 2);
+        ui::Surface surface;
+        playing.draw(surface);
+        CHECK(words >= ui::kConsoleButtons);
     }
 }

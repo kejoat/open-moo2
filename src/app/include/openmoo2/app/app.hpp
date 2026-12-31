@@ -166,6 +166,7 @@ class Door;            // the computer that decides, for a person at another one
 struct SeatNews;       // what waits for a person at another computer (app/door.hpp)
 class TurnGuests;      // the people at other computers, for a turn that runs here (app/door.hpp)
 class NetGame;         // a network game in the running program (app/net_game.hpp)
+class HostedGame;      // the same at the computer that decides
 
 // How the turn's thread stands when somebody has waited for it (Session::while_turn_runs).
 enum class TurnStands : std::uint8_t {
@@ -357,6 +358,12 @@ struct Session {
     std::shared_ptr<std::int32_t> panel_width = std::make_shared<std::int32_t>(200);
     // What follows the end of the game: the main menu (set by run(); empty = the end screens just close).
     std::function<ui::Transition()> main_menu{};
+    // Saves the running game as every way out of it does, and asks when that fails; `then` follows (set by run(),
+    // leave_saved in game_menu.hpp). Unset: `then` at once.
+    std::function<ui::Transition(const std::function<ui::Transition()>& then)> leave_saved{};
+    // Makes this computer's end of a new network game (Remake, net_room_flow.hpp). Unset = there are none: until piece
+    // 6 only a hidden start option and the tests set it (docs/design/network-step-5.md).
+    std::function<std::shared_ptr<HostedGame>()> new_net_game{};
     std::uint16_t viewer = 0;  // the player the screens show the game for
     // The colony without a project whose screen opened last among the windows after a turn.
     std::optional<std::uint16_t> idle_colony_shown{};

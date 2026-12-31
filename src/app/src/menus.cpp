@@ -99,6 +99,10 @@ bool only_map_open(const ui::ScreenStack& stack) {
 }
 
 ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
+    return open_menu_of_settings(session, top.name() == "galaxy-map");
+}
+
+ui::Transition open_menu_of_settings(Session& session, bool over_map) {
     if (!menu_language(session)) {
         return ui::Transition::stay();
     }
@@ -106,7 +110,7 @@ ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
         ui::Transition menu = session.game_menu();
         if (auto* screen = dynamic_cast<ui::GameMenuScreen*>(menu.next.get());
             screen != nullptr && screen->has_pages()) {
-            screen->set_only_pages(top.name() != "galaxy-map");
+            screen->set_only_pages(!over_map);
             return menu;
         }
     }

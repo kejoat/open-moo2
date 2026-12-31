@@ -279,6 +279,8 @@ bool shift_auto_saves(const Session& session, const std::filesystem::path& dir, 
 // The running game as a kept one (kept_games.hpp), before its rules change (#1094): its file, or a sentence for the
 // player why there is none; the log has the technical reason (#2239). Nothing of the player is written over.
 [[nodiscard]] Expected<std::filesystem::path, std::string> keep_before_rules(const Session& session);
+// The same before a player of a network game is removed (S206).
+[[nodiscard]] Expected<std::filesystem::path, std::string> keep_before_removal(const Session& session);
 // Loads `path` as the session's game and returns its galaxy map: nothing of the running game goes on (journal,
 // notices, council, end of game). `at_one_computer`: from the list for several people, so a network game goes on with
 // everybody at this computer. When that fails the running game is unchanged and the error names the file.

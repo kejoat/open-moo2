@@ -100,6 +100,12 @@ struct Transition {
     }
 };
 
+// What a screen does while others lie over it (Screen::goes_on_covered).
+struct Covered {
+    Transition next{};    // push: right above it, below the others; replace: in its own place; restart: everything goes
+    bool closes = false;  // the screens above it go first, whoever opened them
+};
+
 // The picture of a film that fills the window (#520): the app shows it with the window's own pixels instead of the
 // canvas.
 struct FilmFrame {
@@ -404,6 +410,9 @@ public:
     // Network play: it goes on by itself when people at other computers have done something. A box over it would stop
     // them, because only the top screen has a clock, so what the program has to say waits or stands on this screen.
     [[nodiscard]] virtual bool waits_for_others() const { return false; }
+    // A step of the clock while other screens lie over it, for people at other computers who must not wait until those
+    // are closed (ScreenStack::go_on_covered).
+    [[nodiscard]] virtual Covered goes_on_covered() { return {}; }
     // A box over which the screen below goes on moving and sees the pointer outside of the box (the star box and the
     // fleet panel over the galaxy map; under every other box the original's map stands still).
     struct LiveBox {

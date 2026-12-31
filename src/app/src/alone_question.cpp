@@ -28,15 +28,7 @@ bool others_missing(const Session& session) {
            });
 }
 
-namespace {
-
-// The game while nobody has answered: out of the session, so nothing in the program can show, play, save or repeat it.
-struct Held {
-    explicit Held(const Session& session) : game(session) {}
-    RunningGame game;
-};
-
-// The save stays as it is: nothing was played. What the program has to say (a file that is missing) is still said.
+// What the program has to say (a file that is missing) is still said.
 ui::Transition to_main_menu(Session& session) {
     const std::string notice = session.data_notice, missing = session.data_missing;
     session.forget_game();
@@ -46,6 +38,14 @@ ui::Transition to_main_menu(Session& session) {
     session.data_missing = missing;
     return session.main_menu ? session.main_menu() : ui::Transition::quit();
 }
+
+namespace {
+
+// The game while nobody has answered: out of the session, so nothing in the program can show, play, save or repeat it.
+struct Held {
+    explicit Held(const Session& session) : game(session) {}
+    RunningGame game;
+};
 
 // Everybody is played here from now on, and a save made after this says so.
 ui::Transition goes_on_alone(Session& session, const std::shared_ptr<Held>& held,

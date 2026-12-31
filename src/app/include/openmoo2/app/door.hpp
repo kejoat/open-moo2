@@ -368,6 +368,12 @@ public:
     [[nodiscard]] virtual const std::string& fault() const = 0;
     // The turn waits for a person at this computer; the others are told for whom. Until it goes on.
     virtual void waits_here(std::optional<sim::PlayerId> person) = 0;
+    // A window of the turn, or the call to it, opens for the person at this computer, and closes again. Their time runs
+    // like that of the others, but only while somebody waits for them. here_is_over(): it is used up, so the turn goes
+    // on with "nothing".
+    virtual void opens_here(bool /*council*/) {}
+    virtual void closes_here() {}
+    [[nodiscard]] virtual bool here_is_over() const { return false; }
     // The answer to the question taken last, as the turn goes on with it; nothing = the turn still waits.
     [[nodiscard]] virtual std::optional<std::pair<int, int>> said() = 0;
     // False: nobody is asked any more, because his seat was taken back. The question is to be put anew.

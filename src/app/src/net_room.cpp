@@ -19,7 +19,7 @@ NetRoom::Buttons buttons(Who who, bool running) {
     }
     switch (who) {
         case Who::free:
-            return {.remove = Block::free, .new_code = Block::free, .mine = Block::none, .play_for = Block::free};
+            return {.remove = Block::free, .new_code = Block::free, .mine = Block::none, .play_for = Block::none};
         case Who::here:
             return {.remove = Block::none, .new_code = Block::here, .mine = Block::here, .play_for = Block::here};
         case Who::gone:
@@ -79,7 +79,7 @@ NetRoom NetHost::waiting_room() const {
     }
 
     for (auto it = refused_.rbegin(); it != refused_.rend() && out.refused.size() < NetRoom::kMostRefusals; ++it) {
-        NetRoom::Refusal refusal{.why = it->why};
+        NetRoom::Refusal refusal{.why = it->why, .at = it->at};
         for (const ListDifference& difference : it->differences) {
             auto& kinds = refusal.differences;
             if (difference.refuses() &&

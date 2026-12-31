@@ -17,6 +17,9 @@ namespace openmoo2::app {
 // As long as it is true nobody sits down here for them, and no window of theirs opens.
 [[nodiscard]] bool others_missing(const Session& session);
 
+// Out of the running game without a save: nothing of it stays in the session but what the program has to say.
+[[nodiscard]] ui::Transition to_main_menu(Session& session);
+
 // The question as a box over the empty console: "Go on alone" makes all seats those of this computer and goes on with
 // `then`, the other answer leads to the main menu, where the save is as it was. There is no way around it. Until it is
 // answered the session holds no game: the question has it, so whatever the program can do meanwhile finds none (the

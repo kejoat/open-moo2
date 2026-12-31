@@ -320,7 +320,8 @@ void count_gone_ships(SaveFile& next, const sim::TurnState& state, const sim::Tu
 }  // namespace
 
 void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command) {
-    if (std::holds_alternative<sim::ColoniseShip>(command.order) ||
+    if (std::holds_alternative<sim::LeaveGame>(command.order) ||  // everybody sees at once that the empire is gone
+        std::holds_alternative<sim::ColoniseShip>(command.order) ||
         std::holds_alternative<sim::SettleStar>(command.order) ||
         std::holds_alternative<sim::FoundByShip>(command.order)) {
         return;

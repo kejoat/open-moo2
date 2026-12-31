@@ -1,13 +1,13 @@
 # Network play, step 5: open a game and join it in the home network (issue #2455)
 
-Status 2026-12-31: **pieces 1 to 3 of section 6 are built. Of piece 4 (#2766) there are the room as data, its screen in two looks for the owner's choice, the people in the save and the secrets for the next start.** Nothing opens the room yet, so no player meets it. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
+Status 2026-12-31: **pieces 1 to 4 of section 6 are built** (piece 4: #2766). Only the hidden start option `--network PORT` and the tests lead to the room, so no player meets it before piece 6. Remake only. Classic keeps the notice it shows today and refuses the start options. What is decided stands in [`network-play.md`](network-play.md), the order of
 the steps in [`network-steps.md`](network-steps.md), the parts this step puts together in [`one-door.md`](one-door.md) and [`network-messages.md`](network-messages.md).
 
 In short:
 
 - One computer opens a game and calculates it. The others join it by its address and play one after the other, each with their own screens, language and settings.
 - **Only the thread of the window touches the lines.** The thread of the turn never does. So the lines are looked after at every moment, also while a turn is calculated.
-- No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person can hold up the others themselves until piece 4 is built (section 2, "The person at the deciding computer"); the others see that they wait for them.
+- No guest can hold up the others for longer than a fixed time, and the person at the deciding computer can end every wait for them with a click. That person has the same time as a guest (section 2, "The person at the deciding computer").
 - **The library is in the build** (S189, #2483), with libsodium. Until piece 6 a line only goes from one program to another **inside one computer**, for tests.
   Pieces 1 and 3 to 5 need no library, and for the two programs of piece 2 we take its line at once instead of one of our own that would be thrown away. Piece 6 opens the home network.
 
@@ -41,6 +41,16 @@ English and German words and stands the larger letters. Words are examples.
 - The code stays the same until its person is in; then it disappears. From twenty wrong tries on, the row says that somebody is guessing. Whoever comes back needs none, their program has kept a secret. NEW CODE is for somebody who has lost it; it ends the old secret.
 - A free seat without a code can also be **closed**: 2000 wrong codes in all. The row then says "closed after many wrong codes" and has a button OFFER AGAIN. The page must not mix that up with a seat whose person has been in and may come back.
 - Until piece 5 the races are chosen at the deciding computer. From then on everybody chooses race, name and banner at their own one, with the pages the program has.
+
+**How it looks** (S207): the metal box in which the people of a game at one computer are collected, made larger. With up to seven seats a row has large letters, with eight the second line of each gets smaller ones; more rows scroll with the wheel.
+
+**What the buttons do** (`app/src/net_room_flow.*`):
+
+- **Behind START** the pages are those of HOTSEAT, for two people at least; "Tactical Combat" is off. The first person sits at the deciding computer, all others elsewhere, until MINE says something else. **Behind LOAD** whoever sat elsewhere has the seat again. A save of a hotseat game opens like a new one. When this computer cannot listen, one sentence says so, and nothing of the game stays open.
+- **Until BEGIN nobody plays,** neither here nor there: "turn" says that the people gather, a request to sit down gets "not now", and the consoles say that the game begins when everybody is here.
+- **REMOVE** asks each time (S206) and names the save that is made before: the seat waits for somebody new, a computer player goes on with the empire, or the empire leaves the game. Without that save nobody is removed. What the last two do to the game is the order `LeaveGame` in [`commands.md`](commands.md); its treaties, colonies, ships, leaders and spies stay with an empire that a computer player takes, and it votes in the council like the others of its kind.
+- **CLOSE THE GAME** asks, saves as every way out of a game does, tells the others and leads to the main menu.
+- **ROOM** on the console opens the same room over the game that runs. BEGIN is BACK there, and Escape leads back, too.
 
 **Join.** NETWORK, JOIN:
 
@@ -82,6 +92,8 @@ Then the same room without the buttons of the other side. When it does not work,
  +-----------------------------------+
 ```
 
+SAVE opens the game menu with its saves. PLAY FOR asks whose empire when several people are gone, then the question of S186; a free seat can be played in the same way until somebody new has it (S206).
+
 The order is that of the rows; whoever is gone is passed over and comes at the end (`next_in_row`). At the deciding computer nobody sits down for a guest or while somebody plays, and the turn begins by itself when the last person is through, wherever they sit. When a person's turn comes, their map opens by itself. While the turn runs, the line under the title says "The turn is calculated" or "Ben decides about a battle".
 
 **A question of a turn** opens at the computer of the person it is for, as at one computer. Windows that only tell something come one after the other and hold up nobody: the turn goes on. One thing can look different: the fleets at a star may stand in another order, because the copy of a guest numbers the ships anew, so that the numbers tell nobody how many the others have built.
@@ -104,7 +116,7 @@ The table gives the reason each button is dark. A dash means it is available (`B
 | What the host knows | Row | BEGIN | REMOVE | NEW CODE | MINE | PLAY FOR |
 |---|---|---|---|---|---|---|
 | At this computer | `mine` | – | mine | mine | mine | mine |
-| Offered, nobody on it | `free` | free | free | free | – | free |
+| Offered, nobody on it | `free` | free | free | free | – | – |
 | First seat sent, confirmation on the way | `joining` | joining | joining | joining | joining | joining |
 | Guest on the line with a confirmed seat | `here` | – | – | here | here | here |
 | Guest gone, seat still theirs | `gone` | – | – | – | gone | – |
@@ -114,10 +126,10 @@ The table gives the reason each button is dark. A dash means it is available (`B
 | Closed, game over or no living person | No rows | no_game | | | | |
 
 - BEGIN waits for all free living seats, then for any first confirmations still missing. A broken line before confirmation leaves a free seat. Returning with its secret confirms it at once. Afterwards the host records the reason and the moment it noticed the loss on its own clock, also while somebody plays for the guest. Both clear on return.
-- PLAY FOR needs the question of S186. A returning guest gets `here` as soon as the host hands the seat back under section 2. These values describe choices only. REMOVE in a running game asks each time what becomes of the empire (S206), also for a guest who is gone.
+- PLAY FOR stands on the console alone and needs the question of S186. A returning guest gets `here` as soon as the host hands the seat back under section 2. These values describe choices only. REMOVE in a running game asks each time what becomes of the empire (S206), also for a guest who is gone.
 - Before the turn's thread starts, the host keeps the public list and count from `HostTable::roster()`. During calculation the room uses that copy and the current lines. It reads no game or table.
 - A difference in the game data gives a warning on the connected guest's row. Every code place stays empty until piece 6, which also brings warnings about wrong codes.
-- The last four lines that ended without a seat appear newest first. Each has the reason and what prevented play, the first difference of each kind. Room and console show them as the sentences of `difference_text()` and nothing else from the line. No new message goes over the line.
+- The last four lines that ended without a seat appear newest first. Each has the reason and what prevented play, the first difference of each kind. Room and console show the newest that says something, the console for a minute, as the sentences of `difference_text()` and nothing else from the line. No new message goes over the line.
 
 `tests/app/net_program_test.cpp` uses the programs, their own clock and a made-up line for these states, including a return before a click, a return while somebody plays for the guest, and a return while the save is out of reach during a turn.
 
@@ -172,13 +184,14 @@ The question for every window: who else waits while it is open? A person who has
 |---|---|---|---|---|
 | **Host, somebody plays here:** their map or a window over it | stays | - | - | stays |
 | **Host, the list of the players:** somebody here is next. It lights the line of that person only, the others are dark as whoever is through; while somebody elsewhere plays, the console stands there | stays, over the list; when nobody here has to play any more, because whoever was played for is back, its words go onto the console | - | - | stays |
-| **Host, the console:** whoever sits here is through or comes later, or is called while the others play | its words go onto the console | its words go onto the console (what is left of a turn) | - | stays, and stops the others until piece 4 |
-| **Host, the turn runs** | waits until the turn is over | stays: it opens only for somebody who sits here | stays | - |
-| **Host, nobody plays here:** the console, or a map or a turn that is over by mistake | its words go onto the console, and that takes the place of the map or the turn | goes to the others; what is left goes onto the console | goes to the others | stays, and stops the others until piece 4 |
+| **Host, the console:** whoever sits here is through or comes later, or is called while the others play | its words go onto the console | its words go onto the console (what is left of a turn) | - | stays, and the game goes on below it; the room goes when somebody here has to play |
+| **Host, the turn runs** | waits until the turn is over | stays, as long as the time for it lasts: it opens only for somebody who sits here | the same | stays, and the turn goes on below it |
+| **Host, nobody plays here:** the console, or a map or a turn that is over by mistake | its words go onto the console, and that takes the place of the map or the turn | goes to the others; what is left goes onto the console | goes to the others | stays, and the game goes on below it |
 | **Guest, their map or a window of the turn** | stays | stays, the turn goes on | stays, as long as the time for it lasts | stays |
 | **Guest, the console, or between two windows of the turn** | waits until their map is there | opens | opens | stays |
 
 - One step of the main loop does all of it (`windows_of_the_round()`): it opens what the program has to say where the table says "stays", and looks at the end what lies on top (`nobody_clicks()`). The tests call the same step.
+- Only the top screen of the program has a clock. So the main loop gives a moment to what waits below a menu, too (`ScreenStack::go_on_covered()`): the console, the list of the players or the turn does its next step at its own place, and what lies over it stays.
 - Words on the console stay there, each sentence once, and come as a box when somebody sits down at the host again.
 - `Screen::waits_for_others()` says that a screen goes on by itself when others have done something: the console, the running turn, the windows of a turn at a guest. The list of the players does not: it waits for a person here.
 
@@ -229,17 +242,16 @@ While a network game is open, the memory picture of a crash on Windows holds the
 
 **The person at the deciding computer** is a person like the others, and must not hold them up either.
 
-| What holds up the turn today | How it ends | Piece |
-|---|---|---|
-| windows there that only tell something | they come after the turn, as for a guest: the same row, the same windows made from a copy. A window then has one way to open, wherever the person sits | 3 |
-| a question of a battle there | the same 2 and 5 minutes as for a guest; then "nothing", and the window closes | 4 |
-| a menu or box that is open over it | the time goes on behind it, because the lines and the clock are looked after in every frame | 4 |
-| a battle on the screen there | a new network game calculates all battles. In a loaded game only local battles can use the battle screen | 4 |
-| their own orders between two turns | no limit before the time of the group (step 7), as for everybody | |
+| What could hold up the turn | How it ends |
+|---|---|
+| a question or any other window of the turn there, and the call to it | 2 minutes for each, 5 for all of a turn, 15 for the council; then "nothing", everything over it closes, and the console says that the game went on without the answer. The time runs only while a guest is on the line, and not while the computer sleeps |
+| a menu or box that is open over it | the game goes on below it |
+| a battle on the screen there | a new network game calculates all battles. In a loaded game a battle of the people there alone can use the battle screen; it has no limit before the time of the group (step 7) |
+| their own orders between two turns | no limit before the time of the group (step 7), as for everybody |
 
 Built already: "turn" names whoever the turn waits for, also when it is the person at the deciding computer. So the console of the others can say "Anna reads about a battle".
 
-**Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. The last person of a game gets it when the turn begins to run that somebody plays for them (section 2, "Who plays here"). "turn" names the empires that are
+**Playing for somebody who is gone** (S186, built in `NetHost::play_here`) keeps the seat for them, unlike REMOVE, which ends the secret. A free seat stays free meanwhile: somebody new gets it in the same way and hears of no turns that were played. They come back as always and get the seat as soon as nobody sits at the game for them and no turn runs; until then their console says who plays. The last person of a game gets it when the turn begins to run that somebody plays for them (section 2, "Who plays here"). "turn" names the empires that are
 played for others, so everybody sees it, and the one who comes back hears the turns.
 
 **Battles are calculated** by the short calculation of the original. AUTO on the battle screen can end differently. A new network game has "Tactical Combat" off for everybody. A saved game keeps its rule. Before setting up each battle the turn checks both sides. If either sits at another computer, even with a broken line, the turn takes the short calculation and sends the ordinary report.
@@ -279,10 +291,13 @@ The waiting room says "Battles with players at other computers are calculated." 
 **Waits for later steps:** all at the same time (6); a time for the turn, the computer plays for somebody who is gone, the game moves to another computer (7); letters (8); battles by hand and bombs one by one (9); other homes, short codes for them, passing data on (10); a program that need not stay open (11);
 campaigns (13). Finding games in the home network without an address is not planned yet; it fits behind `Finder`.
 
-## 4. Decided by the owner on 2026-12-29
+## 4. Decided by the owner on 2026-12-29 and 2026-12-31
 
 1. **The deciding computer shows only its own battles** (S187): a window opens there only when a person who sits there takes part. Built with piece 1.
-2. **The person at the deciding computer may play for somebody who is gone** (S186), after a question that says that the other empire will be seen. The button appears only when somebody is gone. Whoever comes back gets the seat again and reads in which turns somebody played for them. Piece 4.
+2. **The person at the deciding computer may play for somebody who is gone** (S186), after a question that says that the other empire will be seen. The button appears only when somebody is gone. Whoever comes back gets the seat again and reads in which turns somebody played for them.
+3. **A saved network game may go on without the others** (S204), after a question that says that their empires will be seen.
+4. **REMOVE asks each time** what becomes of the empire (S206): a free seat, a computer player, or the empire leaves the game. The game is saved before.
+5. **The room has the look of the metal box** of the hot-seat set-up (S207).
 
 Everything else on this page is a default of this plan, not a decision of the owner.
 
@@ -306,7 +321,7 @@ Each is one hand-in, joined before the next begins. Until piece 6 the entry NETW
 | 1, built | **The deciding computer at every moment:** lines looked after while the turn's thread works, questions put instead of waited for, one time for each person, "turn" by itself, windows that only tell; the guest's side of it | whatever carries the lines later, a long turn throws nobody out and nobody can hold up the others. Useful alone: it closes the open points of steps 2 and 3 | one program, a clock of its own: a turn of 60 s with two guests; a question answered, late, never, over a cut; a bombing, the council, windows that only tell; the same bytes as the hotseat game; a save while the turn waits for a guest, also as a file with real windows; the memory checks. **Not tried:** the other kinds of question one by one through the turn's screen (their form is tested in steps 2 and 3). The tool that looks for races between threads ran over the network tests with pieces 2 and 3 (#2489): none found |
 | 2, built | **The network game in the running program:** the main loop, whose map opens when, the turn that begins by itself, the start options, two programs on one computer over the line of the library (#2482) | two real programs play a whole game | two whole programs with their screens in one test, a bad line between them, the same bytes as at one computer; then two `--headless` programs; other addresses refused |
 | 3, built | **The guest's program:** console, windows of the questions, no connection, coming back | a guest can play everything in it | each window once from an English to a German program; the pictures of a guest against those of the same person at one computer; numbers that do not fit. **Not tried:** the pictures, and through two whole programs every window but those of a battle and the talk before it (#2493) |
-| 4 | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close, and why somebody was sent away, with both versions (`NetHost::refused()`); seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
+| 4, built | **The room, for a game that exists** (started or loaded): seats with a place for their codes, gone, play for them, close, and why somebody was sent away, with both versions (`NetHost::refused()`); seats in the save, secrets beside the settings | the person at the deciding computer has everything in hand | each state and button; crash and load; keyboard light, larger letters, 21:9; Classic unchanged |
 | 5 | **The page to join, reasons, own race** in the room | complete but for the home network | each reason; two who want the same banner or race; what a guest chooses is checked like a new game's |
 | 6 | **The home network** (#2595): the library of step 4 behind `Connector`, a code for each seat that proves both ends, limits by address, the hint | people play in the home network | loss and delay of the library; wrong codes; two real programs with a code between them (the right one, a wrong one, the end after too many tries); addresses from outside; a check by somebody else |
 

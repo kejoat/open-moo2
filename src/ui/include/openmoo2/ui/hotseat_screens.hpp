@@ -20,6 +20,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -218,6 +219,14 @@ struct OthersView {
     friend bool operator==(const OthersView&, const OthersView&) = default;
 };
 
+// A button below that list, for the computer that decides; its word in UTF-8.
+struct ConsoleButton {
+    std::string word{};
+    bool enabled = true;
+    friend bool operator==(const ConsoleButton&, const ConsoleButton&) = default;
+};
+inline constexpr std::size_t kConsoleButtons = 4;  // as many have room
+
 // So many ticks the call to the next human takes no input: what comes then was meant for the screen before it. Every
 // press in that time starts them again.
 inline constexpr int kCallDeafTicks = 45;  // three quarters of a second
@@ -239,8 +248,14 @@ public:
     // Its moment without input is for the people, not a picture that moves.
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
-    void press_lost() override { pressed_ = false; }
+    void press_lost() override {
+        pressed_ = false;
+        held_.reset();
+    }
     Transition tick() override;
+    [[nodiscard]] Covered goes_on_covered() override { return {.next = watch_ ? watch_() : Transition::stay()}; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // its buttons, when it has some
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
@@ -260,10 +275,29 @@ public:
         others_ = tell_();
     }
     [[nodiscard]] const OthersView& others() const noexcept { return others_; }
+    // Buttons under that list, asked for in every tick; `press` hears which one it was. Without `face` nobody sees or
+    // presses them.
+    void offer(std::shared_ptr<const ButtonArt> face, std::function<std::vector<ConsoleButton>()> buttons,
+               std::function<Transition(std::size_t)> press) {
+        face_ = std::move(face);
+        ask_buttons_ = std::move(buttons);
+        press_ = std::move(press);
+        buttons_ = ask_buttons_();
+    }
+    [[nodiscard]] const std::vector<ConsoleButton>& buttons() const noexcept { return buttons_; }
+    [[nodiscard]] static render::Rect button_rect(std::size_t button) noexcept;
 
 private:
     void draw_others(Surface& surface) const;
+    void draw_buttons(Surface& surface) const;
+    [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
     MultiplayerArt art_;
+    std::shared_ptr<const ButtonArt> face_{};
+    std::function<std::vector<ConsoleButton>()> ask_buttons_{};
+    std::function<Transition(std::size_t)> press_{};
+    std::vector<ConsoleButton> buttons_{};
+    std::optional<std::size_t> held_{};  // the button pressed now ...
+    bool inside_ = false;                // ... and whether the pointer is still on it
     std::function<Transition()> follow_;
     std::function<Transition()> watch_{};
     std::function<std::string()> notice_{};
@@ -304,6 +338,7 @@ public:
     // As HandOverScreen. But it stands only where somebody here still has to play, for whom the others wait anyway: so
     // it does not count as waiting for others, and boxes open over it.
     void watch(std::function<Transition()> watch) { watch_ = std::move(watch); }
+    [[nodiscard]] Covered goes_on_covered() override { return {.next = watch_ ? watch_() : Transition::stay()}; }
     // One place for every human whose turn is open.
     [[nodiscard]] MarkFields mark_fields() const override;
 

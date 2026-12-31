@@ -388,6 +388,17 @@ struct TreatConquered {
     friend bool operator==(const TreatConquered&, const TreatConquered&) = default;
 };
 
+// The person of this empire leaves a game of several computers (Remake, S206). Only the computer that decides gives
+// this order (person_leaves in turn.hpp): a computer player goes on with the empire, by the character given here, or
+// the empire leaves the game as one without a colony does.
+struct LeaveGame {
+    bool to_computer = false;
+    // As ai_init (new_game.hpp) draws them; 0 when the empire leaves the game.
+    std::uint8_t personality = 0, objective = 0, class_mix = 0, theme = 0;
+    friend bool operator==(const LeaveGame&, const LeaveGame&) = default;
+};
+inline constexpr int kMostPersonality = 5, kMostObjective = 5, kMostClassMix = 3, kMostTheme = 6;
+
 // One order of one player.
 struct Command {
     PlayerId player = 0;  // the empire that gives the order
@@ -396,7 +407,7 @@ struct Command {
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
                  UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene,
-                 SendSpies, OpenBuildScreen, SeeColoniesList>
+                 SendSpies, OpenBuildScreen, SeeColoniesList, LeaveGame>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
@@ -611,6 +622,7 @@ struct MovePlan {
 //   spy-mode <player> <empire> <0 espionage, 1 sabotage, 2 hide>
 //   build-screen <player> <colony shown before>     (the screen opens in simple battles, #1031)
 //   colonies-list <player>                          (the list was opened, #2049)
+//   leave-game <player> [<personality> <objective> <class mix> <theme>]     (with them a computer player goes on)
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.

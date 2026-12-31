@@ -105,6 +105,14 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 o.net_port = static_cast<std::uint16_t>(n);
             }
+        } else if (a == "--network") {
+            const std::string_view v = value();
+            std::int64_t n = 0;
+            if (result.error.empty() && (!parse_int(v, n) || n < 1024 || n > 65535)) {
+                result.error = std::format("--network needs a port from 1024 to 65535, got '{}'", v);
+            } else if (result.error.empty()) {
+                o.network_port = static_cast<std::uint16_t>(n);
+            }
         } else if (a == "--net-seats") {
             std::string_view v = value();
             while (result.error.empty() && !v.empty()) {
@@ -532,6 +540,14 @@ std::string option_conflict(const Options& o) {
     }
     if (o.real_time && (!o.headless || !o.snap_at.empty() || !o.window_shot.empty())) {
         return "--real-time is a test feature, needs --headless and takes no pictures at a tick";
+    }
+    if (o.network_port != 0) {
+        if (!o.headless) {
+            return "--network is a test feature and needs --headless";
+        }
+        if (o.presentation == Presentation::classic || o.net_port != 0 || !o.net_place.empty()) {
+            return "--network does not work with --classic, --host or --join";
+        }
     }
     if (o.net_port != 0 || !o.net_place.empty() || !o.net_seats.empty()) {
         if (!o.headless) {

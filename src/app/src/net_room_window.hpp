@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The room of a network game in words (#2766): what its screen shows of NetRoom, in the player's language.
+#include <array>
 #include <string>
 
 #include "openmoo2/app/net_room.hpp"
@@ -14,6 +15,9 @@ namespace openmoo2::app {
 // `place`: where the others find this computer. `now`: the host's clock, for how long somebody has been gone.
 [[nodiscard]] ui::NetRoomView net_room_view(const NetRoom& room, const std::string& place, net::Millis now,
                                             Language language);
+
+// The words of the console's buttons at the computer that decides: save, room, play for somebody, do not wait.
+[[nodiscard]] std::array<std::string, ui::kConsoleButtons> console_words(Language language);
 
 // Why somebody was sent away, one or two sentences (UTF-8); "" = the line of somebody unknown ended by itself, which
 // tells the host nothing.

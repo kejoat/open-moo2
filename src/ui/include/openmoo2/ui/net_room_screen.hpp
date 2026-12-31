@@ -52,10 +52,11 @@ struct NetRoomView {
     std::string title{};
     std::string place{};  // what the others need
     std::vector<Seat> seats{};
-    std::string players{};            // how many computer players there are
-    std::string battles{};            // how battles are fought
-    std::string refused{};            // why somebody was sent away, "" = nobody was
-    std::array<Button, 3> buttons{};  // begin, settings, close
+    std::string players{};                        // how many computer players there are
+    std::string battles{};                        // how battles are fought
+    std::string refused{};                        // why somebody was sent away, "" = nobody was
+    NetRoomAction escape = NetRoomAction::close;  // what Escape does
+    std::array<Button, 3> buttons{};              // begin, settings, close
     friend bool operator==(const NetRoomView&, const NetRoomView&) = default;
 };
 
@@ -71,6 +72,10 @@ struct NetRoomArt {
 };
 [[nodiscard]] Expected<std::shared_ptr<const NetRoomArt>, std::string> load_net_room_art(
     Assets& assets, const std::vector<NetRoomView::Seat>& seats);
+
+// Its button alone, for the console (HandOverScreen::offer).
+[[nodiscard]] Expected<std::shared_ptr<const ButtonArt>, std::string> load_net_button_art(
+    Assets& assets, const formats::Vga6Palette& palette);
 
 // The sentence about the last refusal as the room prints it: two lines at most, "..." where it is longer.
 [[nodiscard]] std::vector<std::string> net_room_lines(const render::FontSet& fonts, std::string_view utf8);

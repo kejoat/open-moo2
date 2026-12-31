@@ -48,6 +48,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -200,6 +201,10 @@ public:
     [[nodiscard]] const std::shared_ptr<ConfirmedAttacks>& confirmed() const noexcept { return confirmed_; }
     // The waiting council and its rules (valid while wait() says `council`).
     [[nodiscard]] const sim::CouncilState& meeting() const { return *meeting_; }
+    [[nodiscard]] bool waits_at_council() {
+        const std::lock_guard lock(m_);
+        return state_ == State::council;
+    }
     [[nodiscard]] const sim::CouncilRules& council_rules() const { return *council_rules_; }
     // The screen's side of a pause.
     // The screen's answer: the winner check and the end state, or nothing (not ended, a path that is not ported).
@@ -929,11 +934,95 @@ public:
     }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
-    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
-    [[nodiscard]] bool only_works() const override { return true; }
+    ui::Transition handle(const ui::InputEvent& event) override {
+        ui::HandOverScreen* const console = asking_console();
+        return console != nullptr ? console->handle(event) : ui::Transition::stay();
+    }
+    void press_lost() override {
+        if (ui::HandOverScreen* const console = asking_console()) {
+            console->press_lost();
+        }
+    }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        const ui::HandOverScreen* const console = asking_console();
+        return console != nullptr ? console->held_buttons() : std::vector<ui::HeldButton>{};
+    }
+    [[nodiscard]] ui::MarkFields mark_fields() const override {
+        const ui::HandOverScreen* const console = asking_console();
+        return console != nullptr ? console->mark_fields() : ui::MarkFields{};
+    }
+    [[nodiscard]] bool only_works() const override { return asking_console() == nullptr; }
     [[nodiscard]] bool waits_for_others() const override { return worker_ && person_elsewhere(session_); }
+    // Under a window for the person here only its time counts; under anything else the turn goes on.
+    ui::Covered goes_on_covered() override {
+        if (!waits_for_others() || !session_.guests) {
+            return {};
+        }
+        if (!window_here_) {
+            return {.next = tick()};
+        }
+        if (!session_.guests->here_is_over()) {
+            return {};
+        }
+        OPENMOO2_LOG_INFO("app", "the person at this computer has not answered within the time: nothing");
+        worker_->reply(kNoBattleAnswer);  // only the one that the turn waits with counts
+        worker_->vote(sim::kCouncilNobody);
+        worker_->answer(std::nullopt, nullptr);  // the call to a battle: the auto-resolve fights it
+        keep_notices(session_, {render::utf8_to_font_text(session_.language == Language::german
+                                                              ? "Das Spiel ging ohne deine Antwort weiter."
+                                                              : "The game went on without your answer.")});
+        return {.closes = true};
+    }
     // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
+        if (std::exchange(window_here_, false) && session_.guests) {
+            session_.guests->closes_here();
+        }
+        if (ui::HandOverScreen* const console = asking_console()) {
+            (void)console->tick();
+        }
+        ui::Transition next = step();
+        if (next.kind == ui::Transition::Kind::push && worker_) {  // a window for somebody here, or the call to it
+            window_here_ = true;
+            if (session_.guests && next.next->name() != "tactical") {  // a battle by hand has no end of its time
+                session_.guests->opens_here(worker_->waits_at_council());
+            }
+        }
+        return next;
+    }
+    // The map behind a dialog follows the size of the canvas, like the map of the turn.
+    [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override {
+        return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
+    }
+    [[nodiscard]] const ui::MapLayout* shown_map() const noexcept override {
+        return backdrop_ ? backdrop_->shown_map() : nullptr;
+    }
+    // Without a map (for a moment) it keeps the size of the map before and after it.
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
+        return !backdrop_ || backdrop_->shows_more(canvas, than);
+    }
+    void draw(ui::Surface& surface) override {
+        if (backdrop_) {
+            share_canvas(*backdrop_);
+            backdrop_->draw(surface);
+        } else {
+            surface.fill(0);
+        }
+    }
+    // Classic is black there, and several people at one computer: nobody may see the other's map.
+    [[nodiscard]] bool shows_nothing() const noexcept override {
+        return !backdrop_ && !private_seats_ && session_.program_is_remake();
+    }
+
+private:
+    // The console while somebody at another computer decides: it has the buttons of the computer that decides.
+    [[nodiscard]] ui::HandOverScreen* asking_console() const {
+        return worker_ && session_.guests && session_.guests->waits()
+                   ? dynamic_cast<ui::HandOverScreen*>(backdrop_.get())
+                   : nullptr;
+    }
+    ui::Transition step() {
         if (!worker_) {  // the turn is over, its map could not be shown: the next try follows when the notice is read
             if (!session_.data_notice.empty()) {
                 return ui::Transition::stay();
@@ -1008,32 +1097,6 @@ public:
         }
         return leave();
     }
-    // The map behind a dialog follows the size of the canvas, like the map of the turn.
-    [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
-    [[nodiscard]] render::Size largest_canvas() const noexcept override {
-        return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
-    }
-    [[nodiscard]] const ui::MapLayout* shown_map() const noexcept override {
-        return backdrop_ ? backdrop_->shown_map() : nullptr;
-    }
-    // Without a map (for a moment) it keeps the size of the map before and after it.
-    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
-        return !backdrop_ || backdrop_->shows_more(canvas, than);
-    }
-    void draw(ui::Surface& surface) override {
-        if (backdrop_) {
-            share_canvas(*backdrop_);
-            backdrop_->draw(surface);
-        } else {
-            surface.fill(0);
-        }
-    }
-    // Classic is black there, and several people at one computer: nobody may see the other's map.
-    [[nodiscard]] bool shows_nothing() const noexcept override {
-        return !backdrop_ && !private_seats_ && session_.program_is_remake();
-    }
-
-private:
     // The turn is over, with `failed_` it did not happen: what comes after it takes this screen's place.
     ui::Transition leave() {
         if (!failed_.empty() && session_.far_people.contains(session_.viewer)) {
@@ -1089,7 +1152,7 @@ private:
                 return true;  // as at one computer (#541)
             }
             window_for(-1);
-            backdrop_ = hand_over_screen(session_, -1);  // nobody's map while they decide
+            backdrop_ = asking_screen(session_, name_);  // nobody's map while they decide
         }
         if (const auto said = guests->said()) {
             answers(*said);
@@ -1380,9 +1443,10 @@ private:
     std::string failed_{};             // why the turn did not happen
     std::vector<LeftOut> left_out_{};  // windows of this turn that could not be shown, told after it
     std::shared_ptr<TurnWorker> worker_;
-    int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
-    bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
-    ui::MapCamera camera_{};  // of the map in `backdrop_` when its human does not sit in the session
+    int at_computer_ = -1;      // the human who answered last, -1 = nobody has sat down
+    bool window_here_ = false;  // a window for somebody at this computer, or the call to it, lies over this screen
+    bool private_seats_;        // nothing of one human's game may be seen by another (Remake)
+    ui::MapCamera camera_{};    // of the map in `backdrop_` when its human does not sit in the session
     std::unique_ptr<ui::Screen> backdrop_{};
 };
 

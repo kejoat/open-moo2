@@ -48,6 +48,7 @@
 #include "job_memory.hpp"
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
+#include "net_room_flow.hpp"
 #include "net_start.hpp"
 #include "net_windows.hpp"
 #include "openmoo2/app/build_lists.hpp"
@@ -1639,6 +1640,10 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
                           session.turn->steps.size());
     }
     take_over_settings(session);
+    if (options.into_room) {
+        remember_loaded_state(session, load_path);
+        return open_net_room(session, options.load);
+    }
     if (others_missing(session)) {  // S204: asked before anything of the game is seen, also its waiting turn
         remember_loaded_state(session, load_path);
         if (options.net_port != 0) {
@@ -2270,7 +2275,8 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         return no_data(error);
     }
     if (std::holds_alternative<sim::AnswerEmpire>(command.order) ||
-        std::holds_alternative<sim::ReadReport>(command.order) || sim::is_diplomacy_order(command)) {
+        std::holds_alternative<sim::ReadReport>(command.order) ||
+        std::holds_alternative<sim::LeaveGame>(command.order) || sim::is_diplomacy_order(command)) {
         // An empire that gains a technology designs ships (AI: draws), named from the player's own data.
         if (const std::string error = fill_ship_names(session, *state); !error.empty()) {
             return no_data(error);
@@ -6060,6 +6066,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return ui::Transition::quit();
         }
         return ui::Transition::restart(std::move(*menu));
+    };
+    session.leave_saved = [&options, &session](const std::function<ui::Transition()>& then) {
+        return leave_saved(options, session, then);
     };
     session.game_mode =
         options.presentation == Presentation::classic ? save::SidecarMode::classic : save::SidecarMode::modern;

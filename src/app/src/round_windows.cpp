@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "fleet_handlers.hpp"
+#include "net_room_flow.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -57,6 +58,10 @@ bool say(Session& session, ui::ScreenStack& screens, const std::function<std::st
 
 void windows_of_the_round(Session& session, ui::ScreenStack& screens, ProgramWords& words) {
     look_after_net_game(session, &screens);  // a turn that is calculated looks after the lines itself
+    if (session.guests) {                    // a menu or box at the computer that decides stops nobody
+        screens.go_on_covered();
+        room_gives_way(session, screens);
+    }
     // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
     show_data_notice(session, screens);
     if (!session.tables_limited.empty()) {

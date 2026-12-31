@@ -522,6 +522,12 @@ void apply_tech_gain_effects(TurnState& state, const TurnRules& rules, const std
 // runs this itself after the absorb pass and the council session; it is public for the tests.
 void apply_council_bodies(TurnState& state, const TurnRules& rules, const std::vector<CouncilEffect>& effects);
 
+struct LeaveGame;  // commands.hpp
+// The order LeaveGame, checked already: `empire` is a person's and in the game. Its treaties, colonies, ships, leaders,
+// spies and research stay with it when a computer player goes on. An empire that leaves the game ends like one without
+// a colony (docs/re/council.md section 9b), nobody gets points for it, and the news of the next turn name it.
+void person_leaves(TurnState& state, const TurnRules& rules, int empire, const LeaveGame& order);
+
 // The two colony bodies of the council's hand-over and absorption alone (0xE481F: the colony passes to `owner` with
 // the recalculations; 0xDCDAC: the colony is destroyed without a message), for the comparison with the original.
 void apply_colony_hand_over(TurnState& state, const TurnRules& rules, int colony, int owner);
