@@ -302,10 +302,6 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // selectable.
     std::erase(remake_recommended, "fix.colony.garrison_limit");
     std::erase(remake_recommended, "fix.ai.ships_on_order");
-    std::erase(remake_recommended, "fix.ai.plan_owner");  // fewer wars (#2668)
-    CHECK(held_back("fix.ai.plan_owner"));
-    std::erase(remake_recommended, "fix.ai.revenge_plan");  // more attacks on people (#2583)
-    CHECK(held_back("fix.ai.revenge_plan"));
     // So is this one: it changes the game, the owner wants it off (#1062). Classic "Recommended" does not have it
     // either.
     std::erase(remake_recommended, "fix.colony.foreign_outpost_safe");
@@ -323,8 +319,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.invaders.home_fighters"));
     CHECK_FALSE(find_rule_option(reg, "fix.invaders.home_fighters")->recommended);
     CHECK(validate_rule_options(reg, RuleMode::classic, {"fix.invaders.home_fighters"}));
-    // The owner wants these two on in new games of the Remake, and Classic as the original (S177, S178).
-    for (const char* id : {"fix.diplomacy.council_memory", "fix.invaders.waves_go_on"}) {
+    // The owner wants these on in new games of the Remake, and Classic as the original (S177, S178, S203).
+    for (const char* id :
+         {"fix.ai.plan_owner", "fix.ai.revenge_plan", "fix.diplomacy.council_memory", "fix.invaders.waves_go_on"}) {
         CAPTURE(id);
         CHECK_FALSE(held_back(id));
         CHECK_FALSE(find_rule_option(reg, id)->recommended);

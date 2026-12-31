@@ -346,7 +346,7 @@ start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](dip
    The original keeps the plan and can declare war even if the colony is gone or belongs to someone else (Q43).
 
 `fix.ai.plan_owner` drops the plan before steps 2 and 3 if the recorded empire no longer owns
-the colony. Ships already on their way keep their orders. The switch is off pending a difficulty measurement.
+the colony. Ships already on their way keep their orders. The switch is on in new games of the Remake (S203) and off in Classic.
 
 **Transports** (0xDA99C), the empire's ships last first:
 - warships (kind 0) with mission 1 (attack) or 6 (invasion) fill two per-star arrays: 1 for a fleet in orbit, else the
