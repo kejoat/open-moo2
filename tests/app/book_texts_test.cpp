@@ -166,6 +166,14 @@ TEST_CASE("book texts: the pronoun fits the title of the page", "[app][book]") {
     }
 }
 
+TEST_CASE("book texts: overloaded torpedoes get farther only without the other modification (#2712)", "[app][book]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string text = app::own_text(139, language, kPlain);
+        CHECK(text.find("\"<m14>\"") != std::string::npos);
+        CHECK(text.find("\"<m5>\"") != std::string::npos);
+    }
+}
+
 TEST_CASE("book texts: both pages of slow fighters correct the speed of the game's text (#2676)", "[app][book]") {
     for (const auto& [tech, other] : {std::pair{31, 83}, std::pair{83, 31}}) {
         CAPTURE(tech);
