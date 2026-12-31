@@ -235,6 +235,11 @@ void NetHost::note_stand_in(Seat& seat, std::uint32_t stardate) {
     }
 }
 
+void NetHost::gather(bool on) {
+    gathers_ = on;
+    look_anew();
+}
+
 NetHost::Line* NetHost::line_of(sim::PlayerId empire) const {
     for (const auto& line : lines_) {
         if (line->empire == empire && line->channel->ended() == Ended::no && !line->channel->finishing()) {
@@ -485,7 +490,7 @@ void NetHost::answer_held(Line& line, Millis now) {
     }
     // The turn runs, for him until he has its last window: only what needs no look into the game is answered.
     std::optional<Answer> in_turn;
-    if (running_ || open_ || is_behind(*line.empire)) {
+    if (gathers_ || running_ || open_ || is_behind(*line.empire)) {
         in_turn = table_.answer_in_turn(*line.empire, *line.held);
         if (!in_turn) {
             return;
@@ -553,7 +558,7 @@ void NetHost::tell_stand(Millis now) {
         word.stardate = stand.stardate;
         word.missing = std::move(stand.missing);
         word.fallen = std::move(stand.fallen);
-        word.playing = stand.playing;
+        word.playing = gathers_ ? std::nullopt : stand.playing;  // the last person of a game always plays
         word.over = stand.over;
         for (auto& [empire, seat] : seats_) {
             if (!seat.stand_in) {
@@ -570,6 +575,7 @@ void NetHost::tell_stand(Millis now) {
         }
     }
     word.game = number_of_game();
+    word.gathers = gathers_;
     word.running = running_ || open_ != nullptr;
     const auto asked = open_ && open_->question.number != 0 ? std::optional{open_->empire} : waits_here_;
     word.asked = asked ? std::optional{static_cast<std::uint8_t>(*asked)} : std::nullopt;

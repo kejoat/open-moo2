@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -80,10 +79,10 @@ render::Point middle(const render::Rect& r) {
 
 // The room on a screen without pictures; what is pressed is noted.
 struct Shown {
-    explicit Shown(Room shown, ui::NetRoomLook skin = ui::NetRoomLook::console)
+    explicit Shown(Room shown)
         : room(std::move(shown)),
           screen(
-              std::make_shared<ui::NetRoomArt>(), skin,
+              std::make_shared<ui::NetRoomArt>(),
               [this] { return app::net_room_view(room, kPlace, kNow, Language::english); },
               [this](Action action, std::optional<std::uint16_t> empire) {
                   pressed.emplace_back(action, empire);
@@ -238,7 +237,7 @@ TEST_CASE("lost press: the room of a network game (#1507, #2766)", "[ui][lost-pr
     int acts = 0;
     const auto make = [&acts] {
         return std::make_unique<ui::NetRoomScreen>(
-            std::make_shared<ui::NetRoomArt>(), ui::NetRoomLook::console,
+            std::make_shared<ui::NetRoomArt>(),
             [] { return app::net_room_view(four_seats(), kPlace, kNow, Language::english); },
             [&acts](Action, std::optional<std::uint16_t>) {
                 ++acts;
@@ -253,13 +252,12 @@ TEST_CASE("lost press: the room of a network game (#1507, #2766)", "[ui][lost-pr
 }
 
 TEST_CASE("network room window: more seats than have room are scrolled by the wheel (#2766)", "[app][net]") {
-    const auto skin = GENERATE(ui::NetRoomLook::console, ui::NetRoomLook::box);
     Room room = four_seats();
     room.seats.clear();
     for (std::uint8_t e = 0; e < 13; ++e) {
         room.seats.push_back(seat(e, Who::here, {.remove = Block::none}));
     }
-    Shown s(std::move(room), skin);
+    Shown s(std::move(room));
     const std::size_t seen = s.screen.seats_in_sight();
     REQUIRE(seen >= 8);  // a new game has no more people
     REQUIRE(seen < 13);
@@ -335,7 +333,7 @@ void keep(ui::ScreenStack& stack, const std::string& name, std::int32_t times) {
 }  // namespace
 
 // The names are made up here, as long as a player may write them.
-TEST_CASE("network room window: both looks with the player's data (#2766, needs MOO2_LBX_DIR)", "[app][net][data]") {
+TEST_CASE("network room window: the metal box with the player's data (#2766, needs MOO2_LBX_DIR)", "[app][net][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
@@ -358,46 +356,43 @@ TEST_CASE("network room window: both looks with the player's data (#2766, needs 
             seat(e, e % 2 == 0 ? Who::here : Who::free,
                  e % 2 == 0 ? Room::Buttons{.remove = Block::none} : Room::Buttons{.mine = Block::none}));
     }
-    for (const auto& [skin, look] :
-         {std::pair{ui::NetRoomLook::console, "console"}, std::pair{ui::NetRoomLook::box, "box"}}) {
-        for (const Language language : {Language::english, Language::german}) {
-            const std::string end = std::format("{}-{}", look, language == Language::german ? "de" : "en");
-            const auto open = [&](const Room& shown) {
-                const auto view = app::net_room_view(shown, kPlace, kNow, language);
-                auto art = ui::load_net_room_art(assets, view.seats, skin);
-                INFO((art ? std::string{} : art.error()));
-                REQUIRE(art.has_value());
-                // Both versions stand there with every word.
-                const auto lines = ui::net_room_lines(*(*art)->base.fonts, view.refused);
-                REQUIRE(lines.size() == 2);
-                CHECK(lines[0] + " " + lines[1] == render::utf8_to_font_text(view.refused));
-                Room told = shown;
-                told.unkept = true;
-                CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
-                          .size() == 1);
-                return std::make_unique<ui::NetRoomScreen>(
-                    std::move(*art), skin, [view] { return view; },
-                    [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
-            };
-            // The window, the picture it gets, and how large a dot of it is.
-            struct Window {
-                const char* name;
-                render::Size canvas;
-                std::int32_t times;
-            };
-            for (const Window& window : {Window{"640x480", {640, 480}, 1}, Window{"1280x540", {1280, 540}, 1},
-                                         Window{"1920x1080", {960, 540}, 2}, Window{"5120x2160", {1280, 540}, 4}}) {
-                ui::ScreenStack stack;
-                stack.set_fade_speed(0);
-                stack.set_canvas(window.canvas);
-                stack.push(open(room));
-                CHECK(stack.picture_size() == window.canvas);
-                keep(stack, std::format("room-{}-{}", end, window.name), window.times);
-            }
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string end = language == Language::german ? "de" : "en";
+        const auto open = [&](const Room& shown) {
+            const auto view = app::net_room_view(shown, kPlace, kNow, language);
+            auto art = ui::load_net_room_art(assets, view.seats);
+            INFO((art ? std::string{} : art.error()));
+            REQUIRE(art.has_value());
+            // Both versions stand there with every word.
+            const auto lines = ui::net_room_lines(*(*art)->base.fonts, view.refused);
+            REQUIRE(lines.size() == 2);
+            CHECK(lines[0] + " " + lines[1] == render::utf8_to_font_text(view.refused));
+            Room told = shown;
+            told.unkept = true;
+            CHECK(ui::net_room_lines(*(*art)->base.fonts, app::net_room_view(told, kPlace, kNow, language).battles)
+                      .size() == 1);
+            return std::make_unique<ui::NetRoomScreen>(
+                std::move(*art), [view] { return view; },
+                [](Action, std::optional<std::uint16_t>) { return ui::Transition::stay(); });
+        };
+        // The window, the picture it gets, and how large a dot of it is.
+        struct Window {
+            const char* name;
+            render::Size canvas;
+            std::int32_t times;
+        };
+        for (const Window& window : {Window{"640x480", {640, 480}, 1}, Window{"1280x540", {1280, 540}, 1},
+                                     Window{"1920x1080", {960, 540}, 2}, Window{"5120x2160", {1280, 540}, 4}}) {
             ui::ScreenStack stack;
             stack.set_fade_speed(0);
-            stack.push(open(full));
-            keep(stack, std::format("room-{}-eight", end), 1);
+            stack.set_canvas(window.canvas);
+            stack.push(open(room));
+            CHECK(stack.picture_size() == window.canvas);
+            keep(stack, std::format("room-{}-{}", end, window.name), window.times);
         }
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.push(open(full));
+        keep(stack, std::format("room-{}-eight", end), 1);
     }
 }

@@ -250,6 +250,8 @@ ui::OthersView others_view(const Session& session, const TurnWord* turn, const s
         out.rows.clear();  // nobody plays or waits
     } else if (turn == nullptr) {
         out.line = words("Waiting for the other computer", "Warten auf den anderen Computer");
+    } else if (turn->gathers) {
+        out.line = words("The game begins when everybody is here", "Das Spiel beginnt, wenn alle da sind");
     } else if (turn->running && who.empty()) {
         out.line = words("The turn is calculated", "Die Runde wird berechnet");
     } else if (turn->running) {

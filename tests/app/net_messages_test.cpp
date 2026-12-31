@@ -348,7 +348,8 @@ TEST_CASE("network messages: what comes before the game comes back as it was (#1
                              .gone = {4},
                              .stand_in = {3},
                              .fallen = {5},
-                             .seconds = 90};
+                             .seconds = 90,
+                             .gathers = true};
     const auto told = app::read_turn(made(app::write_turn(turn)));
     REQUIRE(told.has_value());
     CHECK(*told == turn);

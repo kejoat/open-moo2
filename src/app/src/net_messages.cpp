@@ -158,6 +158,7 @@ void turn_fields(Wire& w, Ref<Wire, TurnWord> turn) {
     w.list(turn.fallen, sim::kMostEmpires, "fallen", one);
     w.maybe(turn.seconds, "seconds", [](Wire& in, Ref<Wire, std::uint32_t> s) { in.whole(s, "seconds"); });
     w.flag(turn.over, "over");
+    w.flag(turn.gathers, "gathers");
     w.whole(turn.heard, "question with his answer");
 }
 
@@ -729,7 +730,7 @@ NetRead<NetReply> read_reply(std::span<const std::uint8_t> bytes) {
     return read_plain<NetReply>(bytes, [](WireReader& r, NetReply& v) { reply_fields(r, v); });
 }
 std::optional<std::uint8_t> next_in_row(const TurnWord& turn) {
-    if (turn.running || turn.playing || turn.missing.empty()) {
+    if (turn.gathers || turn.running || turn.playing || turn.missing.empty()) {
         return std::nullopt;
     }
     const auto there = std::ranges::find_if(

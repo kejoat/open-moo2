@@ -64,7 +64,7 @@ A number has the size of its type. A text or a list has its length in front (4 b
 | answer (6) | host | number, code, result, news, talk, copy | 6 MiB |
 | question (7) | host | number, the fields its window shows, copy | 6 MiB |
 | reply (8) | guest | number of the question, two numbers | 1 KiB |
-| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, whose empire has fallen, seconds left, whether the game is over, and for him alone the number of the last question for which his answer counted | 1 KiB |
+| turn (9) | host | number of the game, date, whether the turn runs, who has not finished, who plays, whom the turn waits for, who has no line now, who is played for by somebody else, whose empire has fallen, seconds left, whether the game is over, whether the people still gather in the room, and for him alone the number of the last question for which his answer counted | 1 KiB |
 
 - **The copy** (at most 4 MiB) goes as the bytes that differ from the last copy over the same line, or from an empty one when that is less; its size and the first 8 bytes of its SHA-256 go with it. An order then costs a few hundred bytes instead of 200 to 300 KB. A new line begins with a whole copy.
 - **A question** is written field by field for each kind of window, once in `door_host.cpp` and once here. A new field stays at home until somebody adds it at both places.
