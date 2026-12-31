@@ -16492,7 +16492,7 @@
 			"play": "only_then",
 			"difficulty": "same",
 			"default": {
-				"remake": "off",
+				"remake": "on",
 				"classic": "off"
 			},
 			"evidence": {
@@ -16535,6 +16535,16 @@
 						"en": "Measured in 1000 pairs of games: 973 stayed the same to the end. Colonies lost by the person -0.1 % (±0.3), beaten as often, and the computer empires as strong as before.",
 						"de": "Gemessen in 1000 Spielpaaren: 973 blieben bis zum Ende gleich. Verlorene Kolonien des Spielers -0,1 % (±0,3), gleich oft besiegt, und die Computerreiche so stark wie vorher."
 					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "default",
+					"issue": 2668,
+					"decision": "S203",
+					"note": {
+						"en": "On in new games of the Remake, by the owner's decision. The test games got neither harder nor easier.",
+						"de": "In neuen Partien des Remakes an, so hat es der Besitzer entschieden. Die Testspiele wurden weder schwerer noch leichter."
+					}
 				}
 			]
 		},
@@ -16566,7 +16576,7 @@
 			"play": "only_then",
 			"difficulty": "shifts",
 			"default": {
-				"remake": "off",
+				"remake": "on",
 				"classic": "off"
 			},
 			"evidence": {
@@ -16600,6 +16610,16 @@
 					"note": {
 						"en": "Measured in 1000 pairs of games with a person who provokes everybody: without the repair 55 of 78 such plans were forgotten a turn later, with it 2 of 68. The person lost 0.9 % more colonies (±0.8) and was beaten as often. The computer empires do not get stronger. Off until the owner has decided.",
 						"de": "Gemessen in 1000 Spielpaaren mit einem Spieler, der alle reizt: Ohne die Reparatur waren 55 von 78 solchen Plänen einen Spielzug später vergessen, mit ihr 2 von 68. Der Spieler verlor 0,9 % mehr Kolonien (±0,8) und wurde gleich oft besiegt. Die Computerreiche werden nicht stärker. Aus, bis der Eigentümer entschieden hat."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "default",
+					"issue": 2583,
+					"decision": "S203",
+					"note": {
+						"en": "On in new games of the Remake, by the owner's decision: the computer players do what was meant, and the game stays as hard as it is.",
+						"de": "In neuen Partien des Remakes an, so hat es der Besitzer entschieden: Die Computergegner tun, was gemeint war, und das Spiel bleibt so schwer, wie es ist."
 					}
 				}
 			]
