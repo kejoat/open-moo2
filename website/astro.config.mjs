@@ -6,8 +6,13 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import data from './src/data/sections.json' with { type: 'json' };
+import register from './src/data/fixes.json' with { type: 'json' };
 
 const REPO = 'https://github.com/kejoat/open-moo2';
+
+// The entries of the page "Bug fixes" come from a component (Fixes.astro), whose anchors the link checker does not see.
+// Links to exactly these names are right; any other name still stops the build.
+const fixAnchors = register.fixes.flatMap((f) => ['', '/de'].map((lang) => `/open-moo2${lang}/remake/bug-fixes/#${f.id}`));
 
 // Sidebar: the home page, then one group per section that has pages, in map order (src/data/sections.json).
 // Sidebar.astro adds the ring headings and the planned sections; `collapsed` keeps only the current group open.
@@ -58,7 +63,7 @@ export default defineConfig({
 				MobileMenuFooter: './src/components/MobileMenuFooter.astro',
 			},
 			sidebar,
-			plugins: [starlightLinksValidator({ errorOnInconsistentLocale: true })],
+			plugins: [starlightLinksValidator({ errorOnInconsistentLocale: true, exclude: fixAnchors })],
 		}),
 	],
 });
