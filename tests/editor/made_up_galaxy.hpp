@@ -4,12 +4,23 @@
 // A galaxy for the tests of the campaign editor's guide (#1638): no game data, no generator. The stars stand on a grid,
 // and another plan (seed, size, races) gives another one.
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <string>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/editor/work.hpp"
 
 namespace openmoo2::test {
+
+// A folder for campaigns that no other call has: what one test has written by hand is no part of the next one's
+// campaign when both run in one program (#2796).
+inline std::filesystem::path own_root(const std::string& base) {
+    static int number = 0;
+    std::filesystem::path root = unique_root(base) / std::to_string(++number);
+    std::filesystem::create_directories(root);
+    return root;
+}
 
 // 5 stars in a row, 100 units (4 parsecs) apart; the player lives at the first one, the opponents at the last ones.
 inline editor::GalaxyFacts made_up_galaxy(const editor::Plan& plan) {
