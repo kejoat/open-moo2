@@ -67,7 +67,8 @@ shade slot.
 
 **Nothing here has a limit of width** (*verified* 2026-12-30, 1.31 French and Spanish, headless, prepared ships, #1871): a name of 14 wide letters runs over the right edge of its window (from the map's x 113), a long
 weapon with its arc up to and over the ammunition (99 of the longest Spanish one with an arc of 360 degrees: 173 pixels, the column has 147), and a list of modifications to the edge of the screen. The modifications a
-weapon can really have always fit (at most about 110 pixels in the five languages). Classic does the same; the Remake squeezes a name or a weapon that is too wide (`render::squeezed_style`).
+weapon can really have always fit (at most about 110 pixels in the five languages). Classic does the same. The Remake squeezes weapons, modifications, specials, armour and shield names
+to fit their columns, then clips any excess. The damage sign and the shield's hit points have their space reserved first.
 
 A torpedo tube that loads shows one square per round of its reload time, red for the rounds still to wait. Monsters have no systems
 below the bonuses but one line for the body and one for its strength, and the lists start 33 pixels higher (*static*). Outside a battle the colours

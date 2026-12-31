@@ -156,7 +156,10 @@ struct Canvas {
     // A row of a list in `room` columns: a wider one is squeezed (Remake, #1871).
     void fitted(const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text,
                 std::int32_t room) const {
-        render::draw_squeezed_text(surface.pixels(), fonts, s, {kX + x, kY + y}, text, room);
+        if (room > 0) {
+            const render::ClipRect clip{kX + x, kY, kX + x + room - 1, kY + 387};
+            render::draw_squeezed_text(surface.pixels(), fonts, s, {kX + x, kY + y}, text, room, &clip);
+        }
     }
     // A dark window, corners included: black rows and rows of the window colour in turn.
     void window(std::int32_t x1, std::int32_t y1, std::int32_t x2, std::int32_t y2) const {
@@ -364,7 +367,7 @@ void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
 }
 
 // The specials in two columns, damaged ones red.
-void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r, std::int32_t y) {
+void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordTable& r, std::int32_t y, bool fit) {
     c.print(c.heading(), 5, y, art.texts.message(msg::specials));
     c.window(5, y + 13, 320, y + 59);
     y += 16;
@@ -382,7 +385,12 @@ void draw_specials(const Canvas& c, const ShipWindowArt& art, const sim::RecordT
             draw_battle_mark(c.surface, {kX + x, kY + top + 1}, BattleMark::out, style.colours[1]);
             x += access_signs() ? kBattleMarkSize + 2 : 0;
         }
-        c.print(style, x, top, art.texts.name(kDesignNameSpecial + static_cast<std::size_t>(id)));
+        const auto name = art.texts.name(kDesignNameSpecial + static_cast<std::size_t>(id));
+        if (fit) {
+            c.fitted(style, x, top, name, (n % 2 == 0 ? 168 : 321) - x);
+        } else {
+            c.print(style, x, top, name);
+        }
         ++n;
     }
 }
@@ -446,8 +454,8 @@ void draw_bonuses(const Canvas& c, const ShipWindowArt& art, const sim::RecordTa
     }
 }
 
-// Drive, hull, computer and shield of everything but the monsters. `fit`: the shield's name is squeezed when it would
-// run into its points (Remake, #2680), as the original lets it with French data.
+// Drive, hull, computer and shield of everything but the monsters. `fit`: the names of armour and shield stay in their
+// columns and before the points (Remake, #2680, #2697), as the original does not with French data.
 void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWindowView& v, bool fit) {
     const TacticalTexts& t = art.texts;
     const sim::RecordTable& r = v.record;
@@ -457,7 +465,22 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     if (!v.planet && r.u8(0, sf::drive) != 0) {
         c.right(body, 160, 121, hits(r.i16(0, sf::drive_hp), r.i16(0, sf::drive_max)));
     }
-    c.print(heading, 165, 118, t.name(kDesignNameArmour + static_cast<std::size_t>(r.u8(0, sf::armour_type))));
+    const auto system_name = [&](int y, const std::string& name, std::string_view points) {
+        if (fit) {
+            constexpr std::int32_t kGap = 4;
+            const std::int32_t room =
+                321 - 165 - (points.empty() ? 0 : render::text_width(c.fonts, body, points) + kGap);
+            // A name out of a mod can be too wide for the smallest letters, too.
+            const render::TextStyle small = render::squeezed_style(c.fonts, heading, name, room);
+            c.fitted(heading, 165, y, shortened_line(c.fonts, small, name, room), room);
+        } else {
+            c.print(heading, 165, y, name);
+        }
+        if (!points.empty()) {  // after the name, as the original: where the two meet in Classic the points are on top
+            c.right(body, 320, y + 3, points);
+        }
+    };
+    system_name(118, t.name(kDesignNameArmour + static_cast<std::size_t>(r.u8(0, sf::armour_type))), {});
     c.window(5, 130, 160, 153);
     c.window(165, 130, 320, 153);
     constexpr std::string_view kBullet = "^ ";
@@ -477,25 +500,10 @@ void draw_systems(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
     c.right(body, 160, 163, hits(r.i16(0, sf::computer_hp), r.i16(0, sf::computer_max)));
     const int shield = r.u8(0, sf::shield_type);
     constexpr int kLastShipShield = 6;
-    const std::string shield_name =
-        t.name((shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield));
-    std::string points;
-    std::int32_t room = 320 + 1 - 165;
-    if (shield != 0 && shield <= kLastShipShield) {
-        points = hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max));
-        constexpr std::int32_t kGap = 4;
-        room -= render::text_width(c.fonts, body, points) + kGap;
-    }
-    if (fit) {
-        // A name out of a mod can be too wide for the smallest letters, too.
-        const render::TextStyle small = render::squeezed_style(c.fonts, heading, shield_name, room);
-        c.fitted(heading, 165, 160, shortened_line(c.fonts, small, shield_name, room), room);
-    } else {
-        c.print(heading, 165, 160, shield_name);
-    }
-    if (!points.empty()) {  // after the name, as the original: where the two meet in Classic the points are on top
-        c.right(body, 320, 163, points);
-    }
+    const auto name = (shield > kLastShipShield ? kNameBuilding : kDesignNameShield) + static_cast<std::size_t>(shield);
+    system_name(160, t.name(name),
+                shield != 0 && shield <= kLastShipShield ? hits(r.i16(0, sf::shield_hp), r.i16(0, sf::shield_hp_max))
+                                                         : std::string{});
     c.window(5, 172, 160, 185);
     c.window(165, 172, 320, 185);
     c.print(body, 8, 175,
@@ -687,11 +695,11 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (!view.layout.from_monsters(owner)) {
         draw_systems(c, art, view, centred_name);
         draw_weapons(c, art, view, 193, centred_name);
-        draw_specials(c, art, r, 304);
+        draw_specials(c, art, r, 304, centred_name);
     } else {
         draw_monster_systems(c, art, r);
         draw_weapons(c, art, view, 160, centred_name);
-        draw_specials(c, art, r, 271);
+        draw_specials(c, art, r, 271, centred_name);
     }
     if (art.box) {
         surface.draw(*art.box, {kX - 9, kY - 9});

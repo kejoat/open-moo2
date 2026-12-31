@@ -31,8 +31,9 @@ namespace openmoo2 {
 class OwnWords {
 public:
     struct Word {
-        std::string name{};   // as the data have it
-        std::string shown{};  // the same = it keeps it
+        std::string name{};    // as the data have it
+        std::string shown{};   // the same = it keeps it
+        bool literal = false;  // a mod can explicitly choose the same spelling as a German form
     };
     OwnWords() = default;
     // Every name of the data, also of things that keep theirs: a longer name is never taken for a shorter one in it. A
@@ -43,7 +44,9 @@ public:
     [[nodiscard]] bool empty() const noexcept { return !changes_; }
     // The names in it as whole words. One of `keep` (given names: rulers, ships, ...) stays; where a thing and a given
     // name begin at one place, the longer one is meant, of two equal ones the given one.
-    [[nodiscard]] std::string in_text(std::string_view text, std::span<const std::string> keep = {}) const;
+    // With natural German names, only the original words between replacements can change their form.
+    [[nodiscard]] std::string in_text(std::string_view text, std::span<const std::string> keep = {},
+                                      bool natural = false) const;
 
 private:
     std::vector<Word> words_{};  // each name once
