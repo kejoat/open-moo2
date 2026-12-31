@@ -37,7 +37,8 @@ std::vector<std::string> named(std::string_view text, std::string& rest) {
     return out;
 }
 
-const app::OwnTextGame kPlain{.name = [](int app) { return std::format("<{}>", app); }};
+const app::OwnTextGame kPlain{.name = [](int app) { return std::format("<{}>", app); },
+                              .modification = [](int number) { return std::format("<m{}>", number); }};
 
 }  // namespace
 
@@ -52,9 +53,10 @@ TEST_CASE("book texts: every sentence is in both languages, without a number of 
         const auto names = named(s.english, english);
         CHECK(names == named(s.german, german));
         for (const std::string& name : names) {
-            const int app = std::stoi(name);
-            CHECK(app > 0);
-            CHECK(app < sim::kResearchApps);
+            const bool modification = name.starts_with('m');
+            const int number = std::stoi(name.substr(modification ? 1 : 0));
+            CHECK(number > 0);
+            CHECK(number < (modification ? 15 : sim::kResearchApps));
         }
         for (const std::string& text : {english, german}) {
             CHECK(text.size() > 15);
@@ -123,4 +125,54 @@ TEST_CASE("book texts: a sentence is not said in a game where it is not true (#2
     CHECK(by_switch > 5);
     CHECK(by_numbers > 30);
     CHECK(by_name > 30);
+}
+
+// The German game often has another word for a modification of a weapon than one would expect, so its name comes out of
+// the player's data as that of a technology does (#2677).
+TEST_CASE("book texts: the modifications of weapons are named by the data", "[app][book]") {
+    int named_ones = 0;
+    for (const app::OwnSentence& s : app::own_sentences()) {
+        CAPTURE(s.german);
+        named_ones += s.german.find("{m") != std::string_view::npos ? 1 : 0;
+        for (const std::string_view word :
+             {"umhüllend", "anhaltend", "Lafette", "schwerer Ausführung", "durchdringende", "panzerbrechende Mod",
+              "Nahabwehr", "Überladen", "Reichweitenverlust", "Entershuttle"}) {
+            CHECK(s.german.find(word) == std::string_view::npos);
+        }
+    }
+    CHECK(named_ones >= 11);
+    const std::string text = app::own_text(127, Language::german, kPlain);
+    CHECK(text.find("\"<m6>\"") != std::string::npos);
+    CHECK(text.find("\"<81>\"") != std::string::npos);
+}
+
+// A sentence that begins with a pronoun means the title of its page (#2677).
+TEST_CASE("book texts: the pronoun fits the title of the page", "[app][book]") {
+    const auto begins = [](int tech, std::string_view word) {
+        return std::ranges::any_of(app::own_sentences_of(tech), [word](const app::OwnSentence* s) {
+            return s->german.starts_with(word) || s->german.find(std::format("repariert {}", word)) != s->german.npos;
+        });
+    };
+    for (const int tech : {3, 4, 200}) {  // a planning, a control, a psychology
+        CAPTURE(tech);
+        CHECK_FALSE(begins(tech, "Es "));
+        CHECK_FALSE(begins(tech, "es "));
+        CHECK_FALSE(begins(tech, "Er "));
+    }
+    CHECK_FALSE(begins(186, "Er "));             // "a ship of this size" stands before it
+    for (int tech = 204; tech <= 211; ++tech) {  // eight fields, some of them plural
+        CAPTURE(tech);
+        CHECK_FALSE(begins(tech, "Es "));
+    }
+}
+
+TEST_CASE("book texts: both pages of slow fighters correct the speed of the game's text (#2676)", "[app][book]") {
+    for (const auto& [tech, other] : {std::pair{31, 83}, std::pair{83, 31}}) {
+        CAPTURE(tech);
+        const std::string english = app::own_text(tech, Language::english, kPlain);
+        CHECK(english.find("basic speed is lower than the text above says") != std::string::npos);
+        CHECK(english.find(std::format("<{}>", other)) != std::string::npos);
+        const std::string german = app::own_text(tech, Language::german, kPlain);
+        CHECK(german.find("Ihr Grundtempo ist niedriger, als oben steht") != std::string::npos);
+    }
 }

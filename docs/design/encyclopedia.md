@@ -32,7 +32,7 @@ on those of their buildings and ship parts). Facts only: each rests on the code 
 - `src/app/src/book_texts.inc` holds them in both languages, `book_texts_pages.inc` which stand where, `book_texts.cpp` puts them together. A new one goes to the end of the first file, its number to its pages in the second.
 - **No numbers of the rules** (a test): mods and switches change them, and the facts above show those of the running game. A sentence that rests on a value of the rule tables is marked and left out as soon as the
   game has changed numbers; one that a rule option makes untrue names it and is left out while it is on. Who changes a rule looks for the sentences about it.
-- `{n}` in a sentence becomes the name of technology n in the player's own data, so no name of the game's tables is in the repository. A sentence that names a technology hidden by `encyclopedia_hides` is left out;
+- `{n}` in a sentence becomes the title of technology n's page in the player's own data (the list of names often writes it otherwise, #2678), and `{mN}` the name of weapon modification N (#2677), so no name of the game's tables is in the repository. A sentence that names a technology hidden by `encyclopedia_hides` is left out;
   the book is made anew when that choice changes, also while the window is open. Where a sentence says "the text above" it corrects the data's text.
 
 **Only what you have (#2415):** the first line of these lists switches off what the empire lacks. This is the list the original's technology review has. It is there
@@ -114,7 +114,7 @@ Backspace with nothing typed) goes back, one page for each press: held down they
 
 The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
 and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
-is finished without it), `-` open, `/` never offered to this empire (#1237). Three branches fit at 640 columns, more on the wide canvas;
+is finished without it), `-` open, `/` never offered to this empire (#1237), `*` locked by a campaign. Three branches fit at 640 columns, more on the wide canvas;
 Up / Down and the wheel scroll. A click on a technology opens its page, whose Back
 leads to the tree again. Back and Pages return to the encyclopedia, Close closes the whole window.
 

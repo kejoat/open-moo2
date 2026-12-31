@@ -27,7 +27,7 @@ constexpr auto kPages = std::to_array<Page>({
 });
 
 // The sentence with the names of the player's data in it.
-std::optional<std::string> with_names(std::string_view text, const std::function<std::string(int)>& name) {
+std::optional<std::string> with_names(std::string_view text, const OwnTextGame& game) {
     std::string out;
     while (true) {
         const std::size_t open = text.find('{');
@@ -36,9 +36,11 @@ std::optional<std::string> with_names(std::string_view text, const std::function
             return out;
         }
         const std::size_t close = text.find('}', open);
-        int app = 0;
-        std::from_chars(text.data() + open + 1, text.data() + close, app);
-        const std::string word = name ? name(app) : std::string{};
+        const bool modification = text[open + 1] == 'm';
+        int number = 0;
+        std::from_chars(text.data() + open + (modification ? 2 : 1), text.data() + close, number);
+        const auto& name = modification ? game.modification : game.name;
+        const std::string word = name ? name(number) : std::string{};
         if (word.empty()) {
             return std::nullopt;
         }
@@ -73,7 +75,7 @@ std::string own_text(int app, Language language, const OwnTextGame& game) {
             (!s->untrue_with.empty() && game.option_on && game.option_on(s->untrue_with))) {
             continue;
         }
-        if (const auto words = with_names(language == Language::german ? s->german : s->english, game.name)) {
+        if (const auto words = with_names(language == Language::german ? s->german : s->english, game)) {
             out += (out.empty() ? "" : " ") + *words;
         }
     }
