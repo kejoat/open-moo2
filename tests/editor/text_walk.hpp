@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// An author who does anything at random on a small campaign, and somebody beside him who knows every text (#2738): the
-// rule of docs/design/campaign-editor-steps.md section 3.17 from outside. What the walk knows it reads from the files
-// itself, not with the editor's own functions, and it knows a text by the place where the player reads it.
+// An author who does anything at random on a small campaign, and somebody beside him who knows every text (#2738,
+// #2750): the rule of docs/design/campaign-editor-steps.md section 3.17 from outside. What the walk knows stands in
+// text_model.hpp: it reads the files itself, not with the editor's own functions, and it knows a text by the place
+// where the player reads it.
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -16,8 +20,10 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -25,209 +31,30 @@
 #include "made_up_galaxy.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/script.hpp"
+#include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/core/json.hpp"
-#include "openmoo2/core/json_write.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/editor/advice.hpp"
 #include "openmoo2/editor/chart.hpp"
 #include "openmoo2/editor/chart_edit.hpp"
 #include "openmoo2/editor/copies.hpp"
+#include "openmoo2/editor/ids.hpp"
 #include "openmoo2/editor/plan.hpp"
 #include "openmoo2/editor/rule_edit.hpp"
 #include "openmoo2/editor/rule_forms.hpp"
 #include "openmoo2/editor/work.hpp"
+#include "text_model.hpp"
 
 namespace openmoo2::test {
-
-// ---- what the files say ---------------------------------------------------------------------------------------------
-
-// By language what stands there, as JSON: "\"Hello\"", "[\"a slip\"]"; a language that has nothing is not there.
-using Versions = std::map<std::string, std::string>;
-struct Seen {
-    std::map<std::string, Versions> parts{};     // by the place in the story: "nodes/map/briefing/pages/0/text"
-    std::map<std::string, Versions> left{};      // by its name: a text that no place shows
-    std::map<std::string, std::string> names{};  // of the text of each place
-    std::string main{};                          // the first language
-    friend bool operator==(const Seen& a, const Seen& b) { return a.parts == b.parts && a.left == b.left; }
-};
-
-// A value on one line, for the messages.
-inline std::string json_of(const JsonValue& v) {
-    std::string out = write_json(v);
-    while (out.ends_with('\n')) {
-        out.pop_back();
-    }
-    return out;
-}
-inline std::string id_in(const JsonValue& v) {
-    const JsonValue* id = v.is_object() ? v.find("id") : nullptr;
-    return id != nullptr && id->is_string() ? id->string : std::string{};
-}
-
-inline void places_in(const JsonValue& v, const std::string& at, std::map<std::string, std::string>& out) {
-    for (std::size_t i = 0; i < v.items.size(); ++i) {
-        const std::string id = id_in(v.items[i]);
-        places_in(v.items[i], std::format("{}/{}", at, id.empty() ? std::to_string(i) : id), out);
-    }
-    for (const JsonMember& m : v.members) {
-        constexpr std::array<std::string_view, 6> kTexts{"title", "summary", "ruler", "text", "name", "needs_text"};
-        const std::string here = at.empty() ? m.key : at + "/" + m.key;
-        if (here == "package/authors" || (here == "player/ruler" && m.value.string == "ask")) {
-            continue;
-        }
-        if (m.value.is_string() && std::ranges::find(kTexts, m.key) != kTexts.end()) {
-            out[here] = m.value.string;
-        } else {
-            places_in(m.value, here, out);
-        }
-    }
-}
-
-inline Seen seen_in(const campaign::PackageFiles& files) {
-    Seen out;
-    std::map<std::string, Versions> texts;  // by name
-    for (const auto& [name, text] : files.files) {
-        const JsonParseResult read = name.ends_with(".json") ? parse_json(text) : JsonParseResult{};
-        if (!read.value) {
-            continue;
-        }
-        if (name == "campaign.json") {
-            places_in(*read.value, "", out.names);
-            const JsonValue* package = read.value->find("package");
-            const JsonValue* main = package != nullptr ? package->find("default_language") : nullptr;
-            out.main = main != nullptr ? main->string : std::string{};
-        } else if (name.starts_with("text/")) {
-            for (const JsonMember& m : read.value->members) {
-                texts[m.key][name.substr(5, name.size() - 10)] = json_of(m.value);
-            }
-        }
-    }
-    std::set<std::string> shown;
-    // A page of a guide has a second text for a player who has the places marked with light.
-    std::map<std::string, std::string> light;
-    for (const auto& [place, name] : out.names) {
-        if (place.find("/guide/") != std::string::npos && texts.contains(name + ".light")) {
-            light[place + ".light"] = name + ".light";
-        }
-    }
-    out.names.merge(light);
-    for (const auto& [place, name] : out.names) {
-        out.parts[place] = texts.contains(name) ? texts[name] : Versions{};
-        shown.insert(name);
-    }
-    for (const auto& [name, versions] : texts) {
-        if (!shown.contains(name)) {
-            out.left[name] = versions;
-        }
-    }
-    return out;
-}
-
-inline std::string as_json(std::string_view words) {
-    return json_of(editor::text_value(words));
-}
-inline bool is_blank(const std::string& json) {
-    const JsonParseResult read = parse_json(json);
-    return read.value && read.value->is_string() && editor::trimmed(read.value->string).empty();
-}
-inline bool is_text(const std::string& json) {
-    return json.starts_with('"');
-}
-// Blanks at the ends are no part of a star's name.
-inline std::string without_blanks(const std::string& json) {
-    const JsonParseResult read = parse_json(json);
-    return read.value && read.value->is_string() ? as_json(editor::trimmed(read.value->string)) : json;
-}
-
-// ---- what a step may do ---------------------------------------------------------------------------------------------
-
-inline const std::string kNone{}, kWords{"*"}, kAnything{"?"};  // nothing stands there; some words; whatever
-
-struct Allowed {
-    std::map<std::pair<std::string, std::string>, std::string> becomes{};  // place and language: what stands there then
-    std::function<bool(const std::string& place)> goes = [](const std::string&) { return false; };
-    std::function<bool(const std::string& place)> loose = goes;  // its words in the first language are the program's
-    std::function<std::string(const std::string& place)> moves = [](const std::string& p) { return p; };
-    bool adds = false;
-};
-
-inline bool fits(const std::string& wanted, const std::string& now) {
-    return wanted == kAnything || (wanted == kWords ? is_text(now) && !is_blank(now) : wanted == now);
-}
-
-// Why the step from one state to the other has taken a text that nobody asked for; "" = it has not.
-inline std::string taken(const Seen& before, const Seen& now, const Allowed& allowed) {
-    const auto at = [](const Versions& v, const std::string& language) {
-        const auto found = v.find(language);
-        return found != v.end() ? found->second : kNone;
-    };
-    // Something else than a text that another part still shows is not lost when this one gets words of its own.
-    const auto still_shown = [&](const std::string& language, const std::string& words) {
-        return std::ranges::any_of(now.parts, [&](const auto& part) { return at(part.second, language) == words; });
-    };
-    std::set<std::string> known;
-    std::vector<Versions> gone;
-    for (const auto& [old, versions] : before.parts) {
-        const std::string place = allowed.moves(old);
-        const auto found = now.parts.find(place);
-        if (found == now.parts.end()) {
-            if (!allowed.goes(old)) {
-                return std::format("{} is gone", old);
-            }
-            gone.push_back(versions);
-            continue;
-        }
-        known.insert(place);
-        std::set<std::string> languages;
-        for (const Versions* v : {&versions, &found->second}) {
-            for (const auto& [language, words] : *v) {
-                languages.insert(language);
-            }
-        }
-        for (const std::string& language : languages) {
-            const std::string was = at(versions, language), is = at(found->second, language);
-            const auto wanted = allowed.becomes.find({old, language});
-            const bool right = wanted != allowed.becomes.end()
-                                   ? fits(wanted->second, is)
-                                   : was == is || (language == now.main && allowed.loose(old) && is_text(is) &&
-                                                   (is_text(was) || still_shown(language, was)));
-            if (!right) {
-                return std::format("{} in {}: {} became {}{}", old, language, was, is,
-                                   wanted != allowed.becomes.end() ? ", wanted " + wanted->second : std::string{});
-            }
-        }
-    }
-    for (const auto& [place, versions] : now.parts) {
-        if (known.contains(place)) {
-            continue;
-        }
-        if (!allowed.adds) {
-            return std::format("{} is new", place);
-        }
-        // What stands behind a part that went moves up in its list: it is no new one.
-        if (std::ranges::find(gone, versions) != gone.end()) {
-            continue;
-        }
-        for (const auto& [language, words] : versions) {
-            if (language != now.main) {
-                return std::format("the new {} speaks {}: {}", place, language, words);
-            }
-        }
-    }
-    for (const auto& [name, versions] : before.left) {
-        const auto found = now.left.find(name);
-        if (found == now.left.end() || found->second != versions) {
-            return std::format("the text {} that no place shows was {}", name,
-                               found == now.left.end() ? "taken" : "changed");
-        }
-    }
-    return {};
-}
 
 // ---- the walk -------------------------------------------------------------------------------------------------------
 
 class TextWalk {
 public:
-    explicit TextWalk(unsigned seed) : random_(seed), root_(unique_root(std::format("text-walk-{}", seed))) {
+    // Every twentieth campaign has a file of texts that is nearly as large as one may be; its steps take longer.
+    // `tell`: each step is said while it is done, for one that ends the program.
+    explicit TextWalk(unsigned seed, bool tell = false)
+        : random_(seed), root_(unique_root(std::format("text-walk-{}", seed))), large_(seed % 20 == 13), tell_(tell) {
         std::filesystem::remove_all(root_);
         begin();
     }
@@ -243,14 +70,16 @@ public:
 
     // The first text that was taken, with the way that led there; "" = none in so many steps.
     std::string go(int steps) {
-        for (int n = 0; n < steps && fault_.empty(); ++n) {
+        constexpr int kFew = 30;
+        for (int n = 0; n < (large_ ? std::min(steps, kFew) : steps) && fault_.empty(); ++n) {
             step();
+            say_step();
         }
         if (fault_.empty()) {
             return {};
         }
         std::string out = fault_ + "\n";
-        const std::size_t shown = std::min<std::size_t>(way_.size(), 12);
+        const std::size_t shown = std::min<std::size_t>(way_.size(), 30);
         for (std::size_t i = way_.size() - shown; i < way_.size(); ++i) {
             out += std::format("  {}. {}\n", i + 1, way_[i]);
         }
@@ -267,6 +96,16 @@ private:
         std::string language{}, back{};  // kNone = no version any more
         bool blank = false, name_goes = false;
         std::optional<std::string> trimmed{};  // of a star's name: without the blanks at its ends
+        Seen before{};                         // the first letter
+    };
+    // The texts after a step, and what may still become of them: a field that is left later belongs to the step.
+    struct State {
+        Seen seen{};
+        Allowed then{};
+        bool open = false;
+    };
+    struct Stopped : std::runtime_error {
+        Stopped() : std::runtime_error("the program ends here") {}
     };
 
     // ---- chance ----
@@ -275,6 +114,9 @@ private:
     std::string words() {
         constexpr std::array<std::string_view, 8> kSome{"Star", "Two words", "Three small words", "Umlaut \u00E4",
                                                         "a\nb", "=1+1",      "Go; stop, wait",    "\"quoted\""};
+        if (chance(40)) {  // about as long as one may be
+            return std::string(campaign::kMaxTextLength - 8 + pick(12), 'w') + std::to_string(++number_);
+        }
         return std::format("{} {}", kSome[pick(kSome.size())], ++number_);
     }
     std::string short_words() { return std::format("Sun {}", ++number_); }
@@ -297,7 +139,20 @@ private:
         plan.tasks.back().name = "Lantern";
         (void)w.change("s", plan);
         (void)w.begin_language("l", "de");
+        if (chance(2)) {
+            (void)w.change_rules("e", "map", [](const RuleEdit& e) { return e.add_event(EventCard::message); });
+        }
+        // Something the story remembers, and texts that name it: they follow when it is called otherwise.
+        if (chance(2)) {
+            (void)w.change_rules("f", "map", [](const RuleEdit& e) { return e.add_event(*effect_form("set_flag")); });
+        }
         Document document = w.document();
+        if (chance(8)) {
+            first_saving(w);
+            if (!fault_.empty()) {
+                return;
+            }
+        }
         const auto change = [&](std::vector<Command> commands) {
             (void)document.change("by hand", std::move(commands));
         };
@@ -321,12 +176,23 @@ private:
                 change({text("text/de.json", name, text_value("left over"))});
             }
         }
+        if (const Ids secrets = ids_of(document, IdKind::variable, "map"); !secrets.empty()) {
+            const std::string said = std::format("So many: {{counter:{}}}, {}", *secrets.begin(), ++number_);
+            change({text("text/en.json", "map.briefing", text_value(said))});
+            change({text("text/de.json", "scene.text", text_value("Nicht wenige: " + said))});
+        }
+        // Drafts that are called like a word of the file.
+        for (const char* name : {"sequence", "choice", "victory", "map", "required", "human"}) {
+            if (chance(4)) {
+                change({text(chance(2) ? "text/de.json" : "text/en.json", name, text_value("My draft"))});
+            }
+        }
         // Places that share a text.
         std::vector<Path> named;
         for (const NamedPath& p : named_paths(document)) {
             named.push_back(p.path);
         }
-        for (int n = 0; n < 3; ++n) {
+        for (int n = 0; n < 5; ++n) {
             const Path &from = named[pick(named.size())], &to = named[pick(named.size())];
             const JsonValue* name = document.find(from);
             const auto* member = std::get_if<std::string>(&to.back());
@@ -346,6 +212,12 @@ private:
                  text("text/en.json", "lead", text_value("Look")),
                  text("text/en.json", "lead.light", text_value("Light")),
                  text("text/de.json", "lead.light", text_value("Licht"))});
+            // And a page that shows the second one by its name.
+            const Path& page = named[pick(named.size())];
+            const auto* member = std::get_if<std::string>(&page.back());
+            if (chance(2) && member != nullptr && *member == "text") {
+                change({set_value(page, text_value("lead.light"))});
+            }
         }
         // A slip by hand: a list in the place of a text.
         for (const char* file : {"text/en.json", "text/de.json"}) {
@@ -363,11 +235,93 @@ private:
                                   text_value(campaign::kScriptFile))});
             }
         }
+        // A language without its file, a file that is no list of texts, one of a language the campaign does not offer.
+        if (chance(8)) {
+            change({erase_value({std::string{"text/de.json"}})});
+        } else if (chance(12)) {
+            change({set_value({std::string{"text/de.json"}}, slip)});
+        }
+        if (chance(8)) {
+            JsonValue french;
+            french.type = JsonValue::Type::object;
+            for (const auto& [place, name] : seen_in(document.files()).names) {
+                if (chance(3) && french.find(name) == nullptr) {
+                    french.members.push_back({name, text_value("Bonjour")});
+                }
+            }
+            french.members.push_back({"left.over", text_value("Au revoir")});
+            change({set_value({std::string{"text/fr.json"}}, std::move(french))});
+        }
+        if (large_) {
+            fill(document, chance(3) ? "text/de.json" : "text/en.json");
+        }
         folder_ = work_folder(root_) / "walk";
         write(document.files());
         made->reset();
         open();
         note();
+    }
+    // Puts drafts into a file until only a few letters more have room.
+    void fill(editor::Document& document, const std::string& file) {
+        const std::size_t end = campaign::kMaxTextFile - 1 - pick(120);
+        for (int n = 0;; ++n) {
+            const std::size_t now = document.file_text(file).size();
+            constexpr std::size_t kRound = 32;  // the name of the draft and what stands round it
+            if (now == 0 || now + kRound >= end) {
+                return;
+            }
+            const std::size_t room = std::min(end - now - kRound, campaign::kMaxTextLength);
+            if (!document
+                     .change("fill", {editor::set_value({file, std::format("draft.{}", n)},
+                                                        editor::text_value(std::string(room, 'd')))})
+                     .has_value()) {
+                return;
+            }
+        }
+    }
+    // A new campaign is saved for the first time, and another program writes there in the same moment.
+    void first_saving(editor::Work& w) {
+        way_.push_back("saves a new campaign for the first time");
+        const std::string noted = "\"noted\": \"By somebody else\"";
+        std::filesystem::path file;
+        {
+            const AfterEachWrite other{[&](const std::filesystem::path& written) {
+                if (written.filename() == "campaign.json" && file.empty()) {
+                    file = written.parent_path() / "text" / "en.json";
+                    add_to(file, noted);
+                }
+            }};
+            w.keep();
+            (void)w.save_now();
+            w.tick(60'000);
+        }
+        const std::string there = file.empty() ? noted : bytes_in(file);
+        if (there.find(noted) == std::string::npos) {
+            fault_ = "the first saving wrote over what somebody else has written";
+        }
+        std::error_code ignored;
+        std::filesystem::remove_all(editor::work_folder(root_), ignored);
+    }
+    static std::string bytes_in(const std::filesystem::path& file) {
+        std::ifstream in(file, std::ios::binary);
+        return {std::istreambuf_iterator<char>(in), {}};
+    }
+    // Somebody writes one more text into a file with a text program; false = there is no list of texts.
+    static bool add_to(const std::filesystem::path& file, const std::string& member) {
+        std::string text = bytes_in(file);
+        const std::size_t end = text.rfind('}');
+        if (end == std::string::npos || text.find('"') == std::string::npos) {
+            return false;
+        }
+        text.insert(end, "," + member);
+        // In a full file nobody could open the campaign any more, and rightly so; written tidily it is a little longer
+        // yet.
+        constexpr std::size_t kTidy = 64;
+        if (text.size() + kTidy > campaign::kMaxTextFile) {
+            return false;
+        }
+        std::ofstream(file, std::ios::binary | std::ios::trunc) << text;
+        return true;
     }
     struct NamedPath {
         editor::Path path{};
@@ -383,7 +337,7 @@ private:
                     out.push_back({at, place});
                 }
                 for (std::size_t i = 0; i < v.items.size(); ++i) {
-                    const std::string id = id_in(v.items[i]);
+                    const std::string id = word_of(v.items[i], "id");
                     at.emplace_back(i);
                     walk(v.items[i], at, std::format("{}/{}", place, id.empty() ? std::to_string(i) : id));
                     at.pop_back();
@@ -422,6 +376,7 @@ private:
         work_ = std::move(*opened);
         now_ = seen_in(work_->document().files());
         disk_ = now_;
+        pending_.reset();  // opening has finished it
         field_.reset();
         history_.clear();
     }
@@ -430,8 +385,11 @@ private:
         return files ? seen_in(*files) : Seen{};
     }
     void note() {
+        if (work_ == nullptr) {
+            return;
+        }
         history_.resize(work_->document().steps() + 1);
-        history_.back() = now_;
+        history_.back() = State{.seen = now_};
     }
 
     // ---- looking after a step ----
@@ -441,26 +399,39 @@ private:
             return;
         }
         const Field field = *std::exchange(field_, std::nullopt);
-        // What becomes of it belongs to the step of the typing, and nobody sees that state before the next one.
-        history_[std::min(work_->document().steps(), history_.size() - 1)].reset();
+        Allowed own;
         if (field.blank && field.name_goes) {
-            allowed.goes = [places = field.places, before = allowed.goes](const std::string& p) {
-                return std::ranges::find(places, p) != places.end() || before(p);
+            own.goes = [places = field.places](const std::string& p) {
+                return std::ranges::find(places, p) != places.end();
+            };
+            allowed.goes = [own = own.goes, before = allowed.goes](const std::string& p) {
+                return own(p) || before(p);
             };
         }
         for (const Place& p : field.places) {
             if (field.blank) {
-                allowed.becomes.emplace(std::pair{p, field.language}, field.back);
+                own.becomes.emplace(std::pair{p, field.language}, field.back);
             } else if (field.trimmed) {
-                allowed.becomes.emplace(std::pair{p, field.language}, as_json(*field.trimmed));
+                own.becomes.emplace(std::pair{p, field.language}, as_json(*field.trimmed));
             }
         }
+        allowed.becomes.insert(own.becomes.begin(), own.becomes.end());
+        // It belongs to the step of the typing: Undo and Redo lead to that, never to the field as it stood open. In a
+        // full file the words may have no room, and then the typing is taken back.
+        std::optional<State>& state = history_[std::min(work_->document().steps(), history_.size() - 1)];
+        state = large_ ? std::nullopt : std::optional{State{.seen = now_, .then = own, .open = true}};
+        before_typing_ = large_ && field.blank ? std::optional{field.before} : std::nullopt;
     }
     void look(const std::string& what, const Allowed& allowed, bool new_history = true) {
         const Seen before = std::move(now_);
         now_ = seen_in(work_->document().files());
+        const std::optional<Seen> back = std::exchange(before_typing_, std::nullopt);
         if (std::string fault = taken(before, now_, allowed); !fault.empty()) {
-            fault_ = std::format("{}: {}", what, fault);
+            Allowed without = allowed;
+            without.becomes.clear();
+            if (!back || !taken(*back, now_, without).empty()) {
+                fault_ = std::format("{}: {}", what, fault);
+            }
         }
         if (new_history) {
             note();
@@ -468,6 +439,10 @@ private:
         look_at_disk(what);
     }
     void look_at_disk(const std::string& what) {
+        // Somebody was stopped with a note of what was to come; whoever saves next finishes it, and only then it shows.
+        if (pending_ && fault_.empty() && work_->lamp() != editor::Work::Lamp::saved && on_disk() == *pending_) {
+            disk_ = *std::exchange(pending_, std::nullopt);
+        }
         if (work_->lamp() != editor::Work::Lamp::saved || !fault_.empty() || outside_) {
             return;
         }
@@ -478,16 +453,53 @@ private:
             fault_ = std::format("{}: the open field is empty, and that was saved", what);
         }
     }
-    // A step that is about something else than the open field.
-    void other(const std::string& what, Allowed allowed, const std::function<void()>& act) {
+    // Words of the program that nobody has touched: they speak of the goals as they are.
+    struct Automatic {
+        Place begin{}, end{};
+    };
+    [[nodiscard]] Automatic automatic() const {
+        if (!work_->has_map()) {
+            return {};
+        }
+        const editor::Plan& plan = work_->plan();
+        const editor::Path begin = editor::begin_named(work_->document(), plan.map),
+                           end = editor::end_named(work_->document(), plan.map);
+        return {!begin.empty() && plan.begin == editor::own_begin(plan) ? place_of(begin) : Place{},
+                !end.empty() && plan.ends && plan.end == editor::own_end(plan) ? place_of(end) : Place{}};
+    }
+    // The rule of the editor is its last net: a step that runs into it was made wrong.
+    void look_at_refusal(const std::string& what, const editor::Words& why) {
+        if (fault_.empty() && why.en.find("would have been lost") != std::string::npos) {
+            fault_ = std::format("{} ran into the rule: {}", what, why.en);
+        }
+    }
+    // A step that is about something else than the open field. `act` says why it was refused, empty = it was done.
+    // `goals`: it changes what is to be done on the map.
+    void other(const std::string& what, Allowed allowed, const std::function<editor::Words()>& act,
+               bool goals = false) {
         Allowed all = std::move(allowed);
-        const auto wanted = all.becomes;
+        const auto wanted = std::exchange(all.becomes, {});
         leave(all);
+        const auto of_field = all.becomes;
         for (const auto& [at, words] : wanted) {
             all.becomes[at] = words;
         }
-        act();
+        const Automatic own = goals ? automatic() : Automatic{};
+        const editor::Words fault = act();
+        refused_ = !fault.empty();
+        way_.back() += refused_ ? " (refused: " + fault.en + ")" : "";
+        if (refused_) {
+            all.becomes = of_field;  // then nothing of what it was to do has come
+        }
         look(what, all);
+        look_at_refusal(what, fault);
+        if (goals && !refused_ && fault_.empty()) {
+            const Automatic now = automatic();
+            const auto stays = [&](const Place& place) { return !place.empty() && now_.names.contains(place); };
+            if ((stays(own.begin) && now.begin.empty()) || (stays(own.end) && now.end.empty())) {
+                fault_ = std::format("{}: the program's words speak of the goals of before", what);
+            }
+        }
     }
 
     // ---- typing ----
@@ -550,7 +562,8 @@ private:
                         allowed.becomes[{p, language}] = kAnything;
                     }
                 }
-                field_ = Field{.places = places, .language = language, .back = back};
+                const Seen before = field_ ? std::move(field_->before) : now_;
+                field_ = Field{.places = places, .language = language, .back = back, .before = before};
                 field_->blank = editor::trimmed(now).empty();
                 field_->name_goes = name_goes;
                 if (star && editor::trimmed(now) != now) {
@@ -564,7 +577,8 @@ private:
             }
             look(std::format("{} = {}{}", what, as_json(now), fault.empty() ? "" : " (refused: " + fault.en + ")"),
                  allowed);
-            way_.back() += std::format(" = {}{}", as_json(now), fault.empty() ? "" : " (refused)");
+            look_at_refusal(what, fault);
+            way_.back() += std::format(" = {}{}", as_json(now), fault.empty() ? "" : " (refused: " + fault.en + ")");
             if (!fault.empty()) {
                 return;
             }
@@ -575,7 +589,12 @@ private:
         std::vector<Place> out;
         const auto name = now_.names.find(place);
         for (const Place& p : name != now_.names.end() ? sharing(name->second) : std::vector<Place>{}) {
-            if (p == place || (p.starts_with("nodes/") && p.ends_with("/title") && std::ranges::count(p, '/') == 2)) {
+            // "nodes/map_2/title": only a map has none of its own, an ending or a choice was named so by its author.
+            constexpr std::size_t kNodes = 6, kTitle = 6;
+            const bool of_station = p.starts_with("nodes/") && p.ends_with("/title") && std::ranges::count(p, '/') == 2;
+            const auto kind =
+                of_station ? now_.kinds.find(p.substr(kNodes, p.size() - kNodes - kTitle)) : now_.kinds.end();
+            if (p == place || (kind != now_.kinds.end() && kind->second == "map")) {
                 out.push_back(p);
             }
         }
@@ -672,7 +691,7 @@ private:
         if (places == nullptr || places->items.empty()) {
             return;
         }
-        const std::string id = id_in(places->items[pick(places->items.size())]);
+        const std::string id = word_of(places->items[pick(places->items.size())], "id");
         const std::string map = work_->chart().stations.front().id;
         const Place place = std::format("nodes/{}/places/{}/name", map, id);
         way_.back() += " " + place;
@@ -690,21 +709,23 @@ private:
         }
         const ChartStation s = stations[pick(stations.size())];
         const std::string here = "nodes/" + s.id + "/";
-        const std::size_t what = pick(8);
+        const std::size_t what = pick(10);
         way_.back() += std::format(" {} {}", what, s.id);
         Allowed allowed;
         if (what == 0 && stations.size() < 14) {
             allowed.adds = true;
             other("a new station", allowed,
-                  [&] { (void)work_->add_station("add", static_cast<StationKind>(pick(4)), s.id); });
+                  [&] { return work_->add_station("add", static_cast<StationKind>(pick(4)), s.id).fault; });
         } else if (what == 1 && stations.size() > 3) {
             allowed.goes = [here](const std::string& p) { return p.starts_with(here); };
-            other("a station goes", allowed,
-                  [&] { (void)work_->change_chart("remove", [&](const ChartEdit& e) { return e.remove(s.id); }); });
+            other("a station goes", allowed, [&] {
+                return work_->change_chart("remove", [&](const ChartEdit& e) { return e.remove(s.id); }).fault;
+            });
         } else if (what == 2) {
             allowed.adds = true;
-            other("a page more", allowed,
-                  [&] { (void)work_->change_chart("page", [&](const ChartEdit& e) { return e.add_page(s.id); }); });
+            other("a page more", allowed, [&] {
+                return work_->change_chart("page", [&](const ChartEdit& e) { return e.add_page(s.id); }).fault;
+            });
         } else if (what == 3 && s.pages > 1) {
             const std::size_t gone = pick(s.pages);
             const std::string list = here + (s.kind == StationKind::ending ? "epilogue/" : "steps/");
@@ -723,39 +744,78 @@ private:
                                        : std::format("{}{}{}", list, *n - 1, p.substr(p.find('/', list.size())));
             };
             other("a page goes", allowed, [&] {
-                const auto did =
-                    work_->change_chart("page", [&](const ChartEdit& e) { return e.remove_page(s.id, gone); });
-                refused_ = !did.fault.empty();
+                return work_->change_chart("page", [&](const ChartEdit& e) { return e.remove_page(s.id, gone); }).fault;
             });
         } else if (what == 4) {
             allowed.adds = true;
-            other("an answer more", allowed,
-                  [&] { (void)work_->change_chart("answer", [&](const ChartEdit& e) { return e.add_answer(s.id); }); });
+            other("an answer more", allowed, [&] {
+                return work_->change_chart("answer", [&](const ChartEdit& e) { return e.add_answer(s.id); }).fault;
+            });
         } else if (what == 5 && s.kind == StationKind::choice && s.ways.size() > 2) {
             allowed.goes = [here](const std::string& p) { return p.starts_with(here + "options/"); };
             const std::size_t gone = pick(s.ways.size());
             const std::size_t before = now_.names.size();
             other("an answer goes", allowed, [&] {
-                (void)work_->change_chart("answer", [&](const ChartEdit& e) { return e.remove_answer(s.id, gone); });
+                return work_->change_chart("answer", [&](const ChartEdit& e) { return e.remove_answer(s.id, gone); })
+                    .fault;
             });
             if (fault_.empty() && now_.names.size() + 2 < before) {
                 fault_ = "more than one answer is gone";
             }
-        } else if (what == 6 && s.kind == StationKind::map) {  // the lamps say nothing, so no text may move (#2525)
+        } else if (what == 6) {
+            other("the chart is put in order", allowed,
+                  [&] { return work_->change_chart("order", [](const ChartEdit& e) { return e.arrange(); }).fault; });
+        } else if (what == 7 && !s.ways.empty()) {
+            const std::string to = stations[pick(stations.size())].id;
+            const std::size_t way = pick(s.ways.size());
+            other("a way leads elsewhere", allowed, [&] {
+                return work_->change_chart("lead", [&](const ChartEdit& e) { return e.lead({s.id, way}, to); }).fault;
+            });
+        } else if (what == 8 && s.kind == StationKind::map) {  // the lamps say nothing, so no text may move (#2525)
             const bool designs = chance(2);
             ++done_["ships come along"];
-            other("ships come along", allowed, [&] { (void)work_->toggle_fleet("fleet", s.id, designs); });
-        } else if (what == 7 && s.kind == StationKind::map) {  // nor does a leader the story keeps (#2543)
+            other("ships come along", allowed, [&] { return work_->toggle_fleet("fleet", s.id, designs).fault; });
+        } else if (what == 9 && s.kind == StationKind::map) {  // nor does a leader the story keeps (#2543)
             const int leader = static_cast<int>(pick(4));
             ++done_["a leader is reserved"];
             other("a leader is reserved", allowed, [&] {
-                (void)work_->change_chart("leader", [&](const ChartEdit& e) { return e.toggle_leader(s.id, leader); });
+                return work_->change_chart("leader", [&](const ChartEdit& e) { return e.toggle_leader(s.id, leader); })
+                    .fault;
             });
         }
     }
+    // Victory or defeat: the words the program has put on the page follow, any other stay.
+    void switch_an_ending() {
+        using namespace editor;
+        if (!settled()) {
+            return;
+        }
+        std::vector<ChartStation> endings;
+        std::ranges::copy_if(work_->chart().stations, std::back_inserter(endings),
+                             [](const ChartStation& s) { return s.kind == StationKind::ending; });
+        if (endings.empty()) {
+            return;
+        }
+        const ChartStation s = endings[pick(endings.size())];
+        const ChartText page = page_of(work_->document(), s);
+        const Place place = page.named.empty() ? Place{} : place_of(page.named);
+        way_.back() += std::format(" {} ({})", s.id, place);
+        Allowed allowed;
+        if (!place.empty() && said(place, now_.main) == as_json(own_page(StationKind::ending, s.victory).en)) {
+            allowed.becomes[{place, now_.main}] = as_json(own_page(StationKind::ending, !s.victory).en);
+        }
+        other("an ending turns", allowed, [&] {
+            return work_->change_chart("turn", [&](const ChartEdit& e) { return e.set_victory(s.id, !s.victory); })
+                .fault;
+        });
+    }
+    editor::Words left() {
+        work_->finish_typing();
+        return {};
+    }
     // The open field is left, so that what follows is about itself only.
     bool settled() {
-        other("the field is left", {}, [this] { work_->finish_typing(); });
+        other("the field is left", {}, [this] { return left(); });
         return fault_.empty();
     }
     void change_an_event() {
@@ -764,21 +824,27 @@ private:
             return;
         }
         const std::string map = work_->chart().stations.front().id;
+        (void)work_->show_map(map);  // the page of goals and events does that when it is opened
         const JsonValue* events = work_->document().find(
             {std::string{"campaign.json"}, std::string{"nodes"}, std::size_t{0}, std::string{"triggers"}});
         Allowed allowed;
         if (events != nullptr && !events->items.empty() && chance(2)) {
             const std::size_t gone = pick(events->items.size());
-            const std::string here = std::format("nodes/{}/triggers/{}/", map, id_in(events->items[gone]));
+            const std::string here = std::format("nodes/{}/triggers/{}/", map, word_of(events->items[gone], "id"));
             way_.back() += " removes " + here;
             allowed.goes = [here, map](const std::string& p) {
                 return p.starts_with(here) || p.starts_with(std::format("nodes/{}/places/", map)) ||
                        p.starts_with(std::format("nodes/{}/designs/", map));
             };
-            other("an event goes", allowed, [&] {
-                (void)work_->change_rules("event", map,
-                                          [&](const RuleEdit& e) { return e.remove({std::string{"triggers"}, gone}); });
-            });
+            other(
+                "an event goes", allowed,
+                [&] {
+                    return work_
+                        ->change_rules("event", map,
+                                       [&](const RuleEdit& e) { return e.remove({std::string{"triggers"}, gone}); })
+                        .fault;
+                },
+                true);
             return;
         }
         allowed.adds = true;
@@ -788,14 +854,52 @@ private:
             const Form* form = effect_form(kLeader[pick(kLeader.size())]);
             ++done_["a leader of the story"];
             other("a leader of the story", allowed, [&] {
-                (void)work_->change_rules("event", map, [&](const RuleEdit& e) { return e.add_event(*form); });
+                return work_->change_rules("event", map, [&](const RuleEdit& e) { return e.add_event(*form); }).fault;
             });
             return;
         }
-        other("an event more", allowed, [&] {
-            (void)work_->change_rules("event", map,
-                                      [&](const RuleEdit& e) { return e.add_event(static_cast<EventCard>(pick(5))); });
-        });
+        const auto card = static_cast<EventCard>(pick(5));
+        other(
+            "an event more", allowed,
+            [&] {
+                return work_->change_rules("event", map, [&](const RuleEdit& e) { return e.add_event(card); }).fault;
+            },
+            true);
+    }
+    // The name of a group of ships, of something to remember or of a result, letter by letter: the texts that name it
+    // follow, and nothing else in them.
+    void rename_something() {
+        using namespace editor;
+        if (!settled()) {
+            return;
+        }
+        const std::string map = work_->chart().stations.front().id;
+        constexpr std::array<IdKind, 3> kKinds{IdKind::group, IdKind::variable, IdKind::result};
+        const IdKind kind = kKinds[pick(kKinds.size())];
+        const Ids ids = ids_of(work_->document(), kind, map);
+        if (ids.empty()) {
+            return;
+        }
+        std::string now = *std::next(ids.begin(), static_cast<std::ptrdiff_t>(pick(ids.size())));
+        way_.back() += " " + now;
+        Allowed allowed;
+        allowed.renames = true;
+        for (const char* said : {"The", "The blue", "The blue one", ""}) {
+            if (!fault_.empty() || chance(3)) {
+                continue;
+            }
+            const auto done = work_->type_id("a name", kind, map, now, said);
+            way_.back() += done ? " = " + *done : " (refused: " + done.error().en + ")";
+            look("a name", allowed);
+            look_at_refusal("a name", done ? Words{} : done.error());
+            now = done ? *done : now;
+        }
+        work_->finish_typing();
+    }
+    void begin_a_language() {
+        const std::string language = chance(2) ? "fr" : "it";
+        way_.back() += " " + language;
+        other("another language", {}, [&] { return work_->begin_language("a language", language).fault; });
     }
     // What nobody has touched in the words of a map goes along with its goals.
     void words_may_follow(Allowed& allowed) const {
@@ -853,10 +957,7 @@ private:
         } else if (what == 5) {
             plan.size = static_cast<int>(pick(3));
         }
-        other("the plan", allowed, [&] { refused_ = !work_->change("plan", plan).empty(); });
-        if (refused_) {
-            way_.back() += " (refused)";
-        }
+        other("the plan", allowed, [&] { return work_->change("plan", plan); }, true);
     }
     void repair() {
         std::vector<editor::Point> all;
@@ -884,7 +985,7 @@ private:
         if (field_ && field_->blank && field_->name_goes) {  // the repair may give the star a name again
             field_->back = kAnything;
         }
-        other("a repair", allowed, [&] { (void)work_->repair("repair", point); });
+        other("a repair", allowed, [&] { return work_->repair("repair", point).fault; });
     }
     void tell_a_story() {
         if (!settled()) {
@@ -904,6 +1005,10 @@ private:
         const auto did = work_->tell_story("story", static_cast<editor::Story>(pick(editor::kStories)));
         now_ = seen_in(work_->document().files());
         way_.back() += did.fault.empty() ? "" : " (refused: " + did.fault.en + ")";
+        look_at_refusal("a story", did.fault);
+        if (const std::string slip = slip_taken(before, now_); fault_.empty() && !slip.empty()) {
+            fault_ = "a story: " + slip;
+        }
         for (const auto& [place, versions] : before.parts) {
             const bool stays = !place.starts_with("nodes/") ||
                                (!map.empty() && place.starts_with("nodes/" + map + "/") && !place.ends_with("/title"));
@@ -932,20 +1037,26 @@ private:
         if (forth ? steps + 1 >= history_.size() : steps == 0) {
             return;
         }
-        if (std::exchange(field_, std::nullopt)) {  // whatever was open is finished in its own step
-            history_[steps].reset();
-        }
+        const std::string what = forth ? "redo" : "undo";
+        Allowed ignored;
+        leave(ignored);  // whatever was open is finished in its own step, and that is the state it leads back to
+        before_typing_.reset();
         if (!(forth ? work_->redo() : work_->undo())) {
+            fault_ = large_ ? "" : std::format("{} from step {} of {} does nothing", what, steps, history_.size() - 1);
+            now_ = seen_in(work_->document().files());
+            note();
             return;
         }
         now_ = seen_in(work_->document().files());
         const std::size_t now = work_->document().steps();
-        if (now < history_.size() && history_[now] && now_ != *history_[now]) {
-            Allowed nothing;
-            fault_ = std::format("{} does not lead to the state of step {}: {}", forth ? "redo" : "undo", now,
-                                 taken(*history_[now], now_, nothing));
+        if (now < history_.size() && history_[now]) {
+            const State& state = *history_[now];
+            const std::string fault = taken(state.seen, now_, state.then);
+            if (!fault.empty() || (!state.open && now_ != state.seen)) {
+                fault_ = std::format("{} does not lead to the state of step {}: {}", what, now, fault);
+            }
         }
-        look_at_disk(forth ? "redo" : "undo");
+        look_at_disk(what);
     }
 
     // ---- the disk, and somebody else on it ----
@@ -958,7 +1069,25 @@ private:
         }
     }
     void save() {
-        other("saved at once", {}, [&] { (void)work_->save_now(); });
+        other("saved at once", {}, [&] {
+            (void)work_->save_now();
+            return editor::Words{};
+        });
+    }
+    // Something that writes, and the program ends before one of its steps on the disk. False = it was through before.
+    bool cut_off(const std::function<void()>& act) {
+        std::size_t steps = 1 + pick(14);
+        try {
+            const editor::BeforeEachStep stop{[&steps] {
+                if (--steps == 0) {
+                    throw Stopped{};
+                }
+            }};
+            act();
+        } catch (const Stopped&) {
+            return true;
+        }
+        return false;
     }
     void the_program_ends() {
         // By a fault, without a word: what was saved last is there, and no text is empty that was only being typed.
@@ -967,9 +1096,30 @@ private:
             fault_ = "the program ended: the files are not what was saved last";
             return;
         }
+        const bool saving = chance(2);
+        const bool cut = saving && cut_off([this] { (void)work_->save_now(); });
+        const Seen meant = seen_in(work_->document().files());
+        const bool saved = saving && !cut && work_->lamp() == editor::Work::Lamp::saved;
+        way_.back() += cut ? ", in the middle of saving" : saved ? ", after it has saved" : "";
+        // Whoever opens the campaign finishes what was noted, also that of somebody else who was stopped before.
+        const auto pending = editor::Copies{editor::copies_folder(root_) / folder_.filename()}.unfinished();
+        const Seen noted = pending ? seen_in(pending->after) : pending_.value_or(there);
         work_.reset();
         open();
+        if (fault_.empty() && now_ != meant && now_ != there && now_ != noted) {
+            fault_ = "the program ended while it saved: neither the old state nor the new one is there";
+        } else if (fault_.empty() && saved && now_ != meant && now_ != noted) {
+            fault_ = "the program ended after it had saved: the new state is not there";
+        }
         note();
+    }
+    // Whether one of the copies has such a state.
+    [[nodiscard]] bool kept(const std::function<bool(const Seen&)>& is) const {
+        const editor::Copies copies{editor::copies_folder(root_) / folder_.filename()};
+        return std::ranges::any_of(copies.list(), [&](const editor::Copy& c) {
+            const auto files = editor::Copies::read(c);
+            return files.has_value() && is(seen_in(*files));
+        });
     }
     void somebody_else() {
         using namespace editor;
@@ -979,6 +1129,49 @@ private:
             return;
         }
         Work& theirs = **other_work;
+        write_something(theirs);
+        const Seen meant = seen_in(theirs.document().files());
+        if (chance(4)) {
+            both_close(theirs, meant);
+            return;
+        }
+        const bool cut = chance(3) && cut_off([&theirs] { (void)theirs.save_now(); });
+        if (cut) {
+            way_.back() += ", who is stopped while saving";
+            other_work->reset();
+            go_on_after_a_cut(meant);
+            return;
+        }
+        if (!theirs.save_now()) {
+            return;
+        }
+        other_work->reset();
+        const Seen there = on_disk();
+        if (there == disk_) {
+            return;
+        }
+        somebody_has_written(there);
+    }
+    // The files are those of somebody else now, whole.
+    void somebody_has_written(const Seen& there) {
+        using editor::Work;
+        pending_.reset();
+        const Seen before = std::exchange(disk_, there);
+        go_on_beside();
+        if (!fault_.empty()) {
+            return;
+        }
+        work_->look_outside();
+        if (work_->lamp() != Work::Lamp::outside) {
+            fault_ = "somebody else has written, and nobody notices: " + taken(before, there, {}) + " / " +
+                     taken(there, before, {});
+            return;
+        }
+        take_or_keep([&](const Seen& s) { return s == there; });
+    }
+    // One to three texts of somebody else.
+    void write_something(editor::Work& theirs) {
+        using namespace editor;
         const TextTable rows = theirs.text_table();
         for (std::size_t n = 0; n < 1 + pick(3); ++n) {
             const TextRow& row = rows.rows[pick(rows.rows.size())];
@@ -992,38 +1185,112 @@ private:
             }
             theirs.finish_typing();
         }
-        if (!theirs.save_now()) {
-            return;
-        }
-        const Seen there = on_disk();
-        other_work->reset();
-        if (there == disk_) {
-            return;
-        }
-        disk_ = there;
-        if (chance(2)) {  // the own one goes on before anybody notices
+    }
+    // The own one goes on before anybody has noticed, or not.
+    void go_on_beside() {
+        if (chance(2)) {
             outside_ = true;
             type_a_row();
             outside_ = false;
+        }
+    }
+    // Somebody was stopped while saving `meant`. Nobody may go on with half of it, and it must not get lost.
+    void go_on_after_a_cut(const Seen& meant) {
+        using Lamp = editor::Work::Lamp;
+        const Seen before = disk_;
+        // Before its first step on the campaign nothing of it was there, and nobody was told that it is saved.
+        const auto note = editor::Copies{editor::copies_folder(root_) / folder_.filename()}.unfinished();
+        const bool noted = note && seen_in(note->after) == meant;
+        const Seen found = on_disk();
+        if (!noted && pending_ && found == *pending_) {
+            // This one has finished what another one before it was stopped at, and got no further: that is there,
+            // whole.
+            somebody_has_written(found);
+            return;
+        }
+        if (meant == before || (found == before && !noted)) {
+            return;
+        }
+        go_on_beside();
+        if (!fault_.empty()) {
+            return;
+        }
+        work_->look_outside();
+        if (work_->lamp() != Lamp::outside) {  // nothing shows yet: the own one saves, if it has anything
+            if (work_->lamp() == Lamp::saved || work_->lamp() == Lamp::untouched) {
+                pending_ = meant;
+                return;
+            }
+            Allowed left;
+            leave(left);
+            (void)work_->save_now();
+            look("saved beside a saving that was cut off", left);
             if (!fault_.empty()) {
                 return;
             }
         }
-        work_->look_outside();
-        if (work_->lamp() != Work::Lamp::outside) {
-            fault_ = "somebody else has written, and nobody notices";
+        const auto is_meant = [&](const Seen& s) { return s == meant; };
+        if (work_->lamp() == Lamp::outside) {
+            take_or_keep([&](const Seen& s) { return s == meant || (s == before && kept(is_meant)); }, is_meant);
+        } else if (work_->lamp() == Lamp::saved && now_ != meant && !kept(is_meant)) {
+            fault_ = "what somebody was saving when the program was stopped is gone";
+        }
+    }
+    // Two programs with different versions close in the same second, after a third one has changed a file.
+    void both_close(editor::Work& theirs, const Seen& meant) {
+        way_.back() += ", and both close";
+        go_on_beside();
+        if (!fault_.empty() ||
+            !add_to(folder_ / "text" / "en.json", std::format("\"noted.{}\": \"Noted\"", ++number_))) {
             return;
         }
+        work_->look_outside();
+        theirs.look_outside();
+        work_->finish_typing();
+        const Seen own = seen_in(work_->document().files());
+        std::thread second;
+        std::atomic<bool> begun{false}, done{false};
+        std::size_t steps = 1 + pick(10);
+        const std::thread::id here = std::this_thread::get_id();
+        const auto close_theirs = [&] {
+            begun = true;
+            second = std::thread([&] {
+                (void)theirs.rescue();
+                done = true;
+            });
+        };
+        {
+            const editor::BeforeEachStep then{[&] {
+                if (std::this_thread::get_id() != here || begun || --steps != 0) {
+                    return;
+                }
+                close_theirs();
+                for (int n = 0; n < 60 && !done; ++n) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds{1});
+                }
+            }};
+            (void)work_->rescue();
+            if (!begun) {
+                close_theirs();
+            }
+            second.join();
+        }
+        if (!kept([&](const Seen& s) { return s == own; }) || !kept([&](const Seen& s) { return s == meant; })) {
+            fault_ = "two programs closed in the same second, and one of the versions is not among the copies";
+            return;
+        }
+        work_.reset();
+        open();
+        note();
+    }
+    // `there` = what may stand on the page after TAKE IT; `kept_of_them` = what has to be among the copies after KEEP
+    // MINE.
+    void take_or_keep(const std::function<bool(const Seen&)>& there,
+                      const std::function<bool(const Seen&)>& kept_of_them = {}) {
+        using namespace editor;
         const Seen own = now_;
         Allowed left;
         leave(left);
-        const auto kept = [&](const std::function<bool(const Seen&)>& is) {
-            const Copies copies{copies_folder(root_) / folder_.filename()};
-            return std::ranges::any_of(copies.list(), [&](const Copy& c) {
-                const auto files = Copies::read(c);
-                return files.has_value() && is(seen_in(*files));
-            });
-        };
         const bool take = chance(2);
         way_.back() += take ? " TAKE IT" : " KEEP MINE";
         if (const Words fault = take ? work_->take_outside() : work_->keep_mine(); !fault.empty()) {
@@ -1035,13 +1302,16 @@ private:
         now_ = seen_in(work_->document().files());
         const auto is_own = [&](const Seen& s) { return taken(own, s, left).empty(); };
         if (take) {
-            if (now_ != there) {
-                fault_ = "TAKE IT: the files say something else than the page";
+            disk_ = on_disk();
+            if (disk_ != now_) {
+                fault_ = "TAKE IT: the files are not what the page has taken";
+            } else if (!there(now_)) {
+                fault_ = "TAKE IT: the page has something else than the files of the other one";
             } else if (!kept(is_own)) {
                 fault_ = "TAKE IT: the own version is not among the copies";
             } else if (const std::size_t steps = work_->document().steps(); steps > 0 && work_->undo()) {
                 const Seen back = seen_in(work_->document().files());
-                if (work_->document().steps() + 1 == steps && !is_own(back) && back != there) {
+                if (work_->document().steps() + 1 == steps && !is_own(back) && !there(back)) {
                     fault_ = "TAKE IT and undo: " + taken(own, back, left);
                 }
                 (void)work_->redo();
@@ -1049,11 +1319,11 @@ private:
             }
         } else if (const std::string fault = taken(own, now_, left); !fault.empty()) {
             fault_ = "KEEP MINE: " + fault;
-        } else if (!kept([&](const Seen& s) { return s == there; })) {
+        } else if (!kept(kept_of_them ? kept_of_them : there)) {
             fault_ = "KEEP MINE: the other version is not among the copies";
         }
         history_.assign(work_->document().steps() + 1, std::nullopt);
-        history_.back() = now_;
+        history_.back() = State{.seen = now_};
         look_at_disk(take ? "TAKE IT" : "KEEP MINE");
     }
 
@@ -1098,11 +1368,9 @@ private:
         for (const bool again : {false, true}) {
             const bool over = again && chance(2);
             // In a file with something else than texts nothing is taken.
-            bool damaged = false;
-            for (const auto* list : {&now_.parts, &now_.left}) {
-                for (const auto& [place, versions] : *list) {
-                    damaged = damaged || (versions.contains("de") && !is_text(versions.at("de")));
-                }
+            bool damaged = now_.odd.contains("text/de.json");
+            for (const auto& [name, versions] : now_.texts) {
+                damaged = damaged || (versions.contains("de") && !is_text(versions.at("de")));
             }
             Allowed allowed;
             for (const auto& [name, fresh] : brings) {
@@ -1148,30 +1416,38 @@ private:
     }
 
     // ---- one step ----
+    void say_step() const {
+        if (tell_ && !way_.empty()) {
+            std::fprintf(stderr, "%zu. %s\n", way_.size(), way_.back().c_str());
+            std::fflush(stderr);
+        }
+    }
     void step() {
         struct Kind {
             const char* name;
             int weight;
             std::function<void()> act;
         };
-        const std::array<Kind, 17> kinds{
-            {{"types in the table", 10, [this] { type_a_row(); }},
-             {"translates", 10, [this] { type_a_translation(); }},
-             {"types in the guide", 6, [this] { type_in_the_guide(); }},
-             {"types on the chart", 6, [this] { type_on_the_chart(); }},
-             {"names a star", 5, [this] { type_the_name_of_a_star(); }},
-             {"leaves the field", 5, [this] { other("the field is left", {}, [this] { work_->finish_typing(); }); }},
-             {"changes the chart", 7, [this] { change_the_chart(); }},
-             {"changes an event", 5, [this] { change_an_event(); }},
-             {"changes the plan", 5, [this] { change_the_plan(); }},
-             {"repairs", 3, [this] { repair(); }},
-             {"undoes", 8, [this] { undo(false); }},
-             {"does again", 5, [this] { undo(true); }},
-             {"waits", 9, [this] { time_passes(); }},
-             {"saves", 4, [this] { save(); }},
-             {"loses the program", 2, [this] { the_program_ends(); }},
-             {"is not alone", 3, [this] { somebody_else(); }},
-             {"sends a table", 3, [this] { a_table(); }}}};
+        const std::array<Kind, 20> kinds{{{"types in the table", 10, [this] { type_a_row(); }},
+                                          {"translates", 10, [this] { type_a_translation(); }},
+                                          {"types in the guide", 6, [this] { type_in_the_guide(); }},
+                                          {"types on the chart", 6, [this] { type_on_the_chart(); }},
+                                          {"names a star", 5, [this] { type_the_name_of_a_star(); }},
+                                          {"leaves the field", 5, [this] { (void)settled(); }},
+                                          {"changes the chart", 7, [this] { change_the_chart(); }},
+                                          {"switches an ending", 3, [this] { switch_an_ending(); }},
+                                          {"changes an event", 5, [this] { change_an_event(); }},
+                                          {"renames something", 2, [this] { rename_something(); }},
+                                          {"begins a language", 1, [this] { begin_a_language(); }},
+                                          {"changes the plan", 5, [this] { change_the_plan(); }},
+                                          {"repairs", 3, [this] { repair(); }},
+                                          {"undoes", 8, [this] { undo(false); }},
+                                          {"does again", 5, [this] { undo(true); }},
+                                          {"waits", 9, [this] { time_passes(); }},
+                                          {"saves", 4, [this] { save(); }},
+                                          {"loses the program", 2, [this] { the_program_ends(); }},
+                                          {"is not alone", 4, [this] { somebody_else(); }},
+                                          {"sends a table", 3, [this] { a_table(); }}}};
         if (chance(150)) {
             way_.push_back("tells a story");
             ++done_["tells a story"];
@@ -1189,6 +1465,7 @@ private:
                 way_.push_back(k.name);
                 ++done_[k.name];
                 refused_ = false;
+                say_step();
                 k.act();
                 return;
             }
@@ -1197,10 +1474,13 @@ private:
 
     std::mt19937 random_;
     std::filesystem::path root_, folder_{};
+    bool large_ = false, tell_ = false;
     std::unique_ptr<editor::Work> work_{};
     Seen now_{}, disk_{};
-    std::vector<std::optional<Seen>> history_{};  // by the number of steps that can be undone; none = not known
+    std::optional<Seen> pending_{};  // noted by somebody who was stopped before the first file was changed
+    std::vector<std::optional<State>> history_{};  // by the number of steps that can be undone; none = not known
     std::optional<Field> field_{};
+    std::optional<Seen> before_typing_{};  // of a field that has just been left: its words may have had no room
     std::vector<std::string> way_{};
     std::map<std::string, int> done_{};
     std::string fault_{};
