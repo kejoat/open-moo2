@@ -15,12 +15,14 @@
 #include <vector>
 
 #include "first_start_fixture.hpp"
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
 
 namespace fs = std::filesystem;
 namespace app = openmoo2::app;
@@ -444,6 +446,26 @@ TEST_CASE("import flow: one held German archive keeps the exchange unfinished", 
         CHECK(c::earlier_files_wait(data));
         CHECK(c::data_state(data, true, cfg.data_language) == c::DataState::unfinished);
         CHECK(c::DataFiles(data).languages() == english);
+        // A start past the import page, with the folder or a save named, plays nothing either.
+        for (const auto language : {openmoo2::Language::english, openmoo2::Language::german}) {
+            app::Options o;
+            o.headless = o.mute = o.skip_intro = true;
+            o.data_dir = c::to_utf8(data);
+            o.load = c::to_utf8(root / "nothing.GAM");
+            o.turns = 1;
+            o.language = language;
+            o.settings_file = c::to_utf8(root / "settings.ini");
+            o.save_dir = c::to_utf8(root / "saves");
+            openmoo2::log::Config config;
+            config.read_env = false;
+            config.recent_capacity = 1024;
+            REQUIRE(openmoo2::log::init(config));
+            CHECK(app::run(o) == 1);
+            const std::string_view words =
+                language == openmoo2::Language::german ? "gerade nicht vollständig" : "not complete at the moment";
+            CHECK(std::ranges::any_of(openmoo2::log::recent_lines(),
+                                      [&](const std::string& l) { return l.find(words) != std::string::npos; }));
+        }
     }
     CHECK_FALSE(c::finish_staged_import(data));
     CHECK_FALSE(c::earlier_files_wait(data));

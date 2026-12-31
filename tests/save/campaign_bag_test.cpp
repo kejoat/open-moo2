@@ -555,7 +555,7 @@ TEST_CASE("campaign bag: who stayed behind, was hired anew and let go does not c
     REQUIRE(back.has_value());
     CHECK(back->players == marks.players);
     REQUIRE(campaign::parse_mission(lines).has_value());
-    for (const std::string bad : {"service 1 0 1", "service 0 7 1", "service 0 3 17", "service 0 0 0", "service 0 0"}) {
+    for (const std::string bad : {"service 1 0 1", "service 0 4 1", "service 0 3 17", "service 0 0 0", "service 0 0"}) {
         INFO(bad);
         CHECK_FALSE(campaign::parse_marks(std::vector<std::string>{bad}, 0).has_value());
     }

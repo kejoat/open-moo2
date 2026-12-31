@@ -548,13 +548,13 @@ TEST_CASE("campaign save: the opening messages are those of the first start", "[
         REQUIRE(s.campaign->state.triggers.at(0).times == 0);
         save::Sidecar parts;
         app::write_campaign(s, s.save.get(), parts);
-        REQUIRE(campaign::parse_opening(parts.campaign_briefing, second).has_value());
+        REQUIRE(campaign::parse_more(parts.campaign_more, second).opening.has_value());
         save_and_load(g);
         CHECK(pages(*s.campaign) == before);
         CHECK(s.campaign->opening == opening);
         CHECK(money(s) == 250);
         CHECK(s.campaign->state.triggers.at(0).times == 0);
-        parts.campaign_briefing.clear();  // an older save
+        parts.campaign_more.clear();  // an older save
         auto saved = *s.save;
         const auto old = app::read_campaign_game(s, parts, saved);
         REQUIRE(old.has_value());

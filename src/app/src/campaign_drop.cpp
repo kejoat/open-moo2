@@ -14,6 +14,7 @@
 
 #include "campaign_boxes.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -57,8 +58,8 @@ std::optional<Installed> installed(const fs::path& folder, const campaign::Campa
     if (!safe_folder(folder)) {
         return std::nullopt;
     }
-    bool unread = false;
-    const auto paths = campaigns_in(folder, &unread);
+    bool unread = false, more = false;
+    const auto paths = campaigns_in(folder, &unread, &more);
     const auto wanted = package::PackageVersion::read(incoming.version);
     const auto patience = std::make_shared<Patience>();
     Installed match;
@@ -87,7 +88,7 @@ std::optional<Installed> installed(const fs::path& folder, const campaign::Campa
             match = {path, (*current)->campaign.version, (*current)->files.file_sha256};
         }
     }
-    if (unread || paths.size() == kMostListed) {
+    if (unread || more) {
         return std::nullopt;  // the rest could hold this very file
     }
     return match;
@@ -126,6 +127,37 @@ fs::path free_name(const fs::path& folder, const campaign::Campaign& c, std::str
     return {};
 }
 
+// Takes the file away that the player agreed to replace, and no other: it first gets a name nobody else uses, and only
+// then its bytes are looked at. What another program has put into its place meanwhile comes back. That name is one the
+// list shows, so an end of the program in between loses nothing.
+bool retire(const fs::path& folder, const Installed& old) {
+    const auto stem = content::to_utf8(old.file.stem());
+    fs::path aside;
+    for (std::size_t n = 1; aside.empty() && n <= kMostListed + 1; ++n) {
+        auto path = folder / content::from_utf8(std::format("{}-old-{}.omcampaign", stem, n));
+        std::error_code ec;
+        if (fs::symlink_status(path, ec).type() == fs::file_type::not_found) {
+            aside = std::move(path);
+        }
+    }
+    if (aside.empty() || !still_there(old.file, old.number)) {
+        return false;
+    }
+    std::error_code ec;
+    fs::rename(old.file, aside, ec);
+    if (ec) {
+        return false;
+    }
+    if (still_there(aside, old.number) && fs::remove(aside, ec)) {
+        return true;
+    }
+    if (fs::symlink_status(old.file, ec).type() == fs::file_type::not_found) {
+        fs::rename(aside, old.file, ec);
+    }
+    OPENMOO2_LOG_WARN("app", "campaign {} changed while it was replaced: it stays", old.number);
+    return false;
+}
+
 // Never truncate a file. Only after the new copy is safe may the one in the question go.
 std::string install(Session& session, const fs::path& folder, const campaign::Package& incoming,
                     const std::vector<std::uint8_t>& bytes, const Installed& old, bool replace) {
@@ -133,6 +165,14 @@ std::string install(Session& session, const fs::path& folder, const campaign::Pa
     if (session.program_is_classic() || installed(folder, incoming.campaign, number) != old) {
         return campaign_words(session, "The campaigns have changed. Drop the file again.",
                               "Die Kampagnen haben sich geändert. Zieh die Datei noch einmal ins Fenster.");
+    }
+    // One more than the list shows would hide another one.
+    const auto listed = campaigns_in(folder);
+    const auto campaigns =
+        std::ranges::count_if(listed, [](const fs::path& p) { return campaign_ending(p) != ".zip"; });
+    if (!replace && campaigns >= static_cast<std::ptrdiff_t>(kMostListed)) {
+        return campaign_words(session, "The list has room for 200 campaigns. Remove one first, or replace one.",
+                              "Die Liste fasst 200 Kampagnen. Entferne erst eine oder ersetze eine.");
     }
     std::error_code ec;
     fs::create_directory(folder, ec);
@@ -143,8 +183,7 @@ std::string install(Session& session, const fs::path& folder, const campaign::Pa
                               "Die Kampagne ließ sich nicht kopieren. Prüfe den Ordner und den freien Platz.");
     }
     session.campaign_files_changed = true;
-    if (replace && !old.file.empty() &&
-        (!safe_folder(folder) || !still_there(old.file, old.number) || !fs::remove(old.file, ec))) {
+    if (replace && !old.file.empty() && (!safe_folder(folder) || !retire(folder, old))) {
         return campaign_words(session, "The new campaign was copied. The old file could not be removed.",
                               "Die neue Kampagne wurde kopiert. Die alte Datei ließ sich nicht entfernen.");
     }

@@ -58,9 +58,10 @@ struct CampaignStart {
 // none without the option.
 [[nodiscard]] std::filesystem::path campaign_folder(const Options& options);
 // The campaigns in it, folders and files `.omcampaign`, and .zip files for a hint, by name (#1044, #2526).
-// `unread`: whether the folder is there and cannot be read to its end.
+// `unread`: whether the folder is there and cannot be read to its end; `more`: whether it has more campaigns than the
+// list shows. The .zip files only take the places that campaigns leave.
 [[nodiscard]] std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder,
-                                                              bool* unread = nullptr);
+                                                              bool* unread = nullptr, bool* more = nullptr);
 // The list of the campaigns. Error: Classic, or no game data.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options,
                                                                                     Session& session);

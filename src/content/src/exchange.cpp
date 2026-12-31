@@ -210,6 +210,17 @@ std::optional<Manifest> list_of(const Places& at) {
     }
 }
 
+// The list of the waiting game. One that names nothing is none: with it every file of the earlier game would be one too
+// many (#2714).
+Manifest waiting_list(const Places& at) {
+    Manifest list = read_manifest(at.stage);
+    if (listed_files(list).empty()) {
+        const std::string path = to_utf8(at.new_list);
+        throw ImportError("bad-manifest", std::format("'{}' names no file of the game", path), "bad-manifest", {path});
+    }
+    return list;
+}
+
 // A version that wrote no journal has begun the exchange: what lies where says which files are new.
 void write_missing_journal(const Places& at) {
     if (is_file(at.journal)) {
@@ -218,7 +229,7 @@ void write_missing_journal(const Places& at) {
     const std::optional<Manifest> list = list_of(at);
     const std::set<std::string> before = list ? listed_files(*list) : std::set<std::string>{};
     std::set<std::string> only_new;
-    for (const std::string& name : listed_files(read_manifest(at.stage))) {
+    for (const std::string& name : listed_files(waiting_list(at))) {
         const bool waits = is_file(at.stage / name);
         if (!is_file(at.old / name) && waits != is_file(at.data / name) &&
             (waits || (list && !before.contains(name)))) {
@@ -248,7 +259,7 @@ void put_on_disk(const Places& at, const std::set<std::string>& names) {
 // The earlier files go only when the disk has the new ones: until then a power failure costs neither game. `staged` are
 // the names the import has just put into the waiting folder; one that is gone since ends the exchange.
 std::size_t go_forward(const Places& at, const std::set<std::string>& staged = {}) {
-    const Manifest incoming = read_manifest(at.stage);
+    const Manifest incoming = waiting_list(at);
     const std::set<std::string> now = listed_files(incoming);
     const std::optional<Manifest> list = list_of(at);  // held: nothing has moved in this call
     const std::set<std::string> before = list ? listed_files(*list) : std::set<std::string>{};
@@ -357,7 +368,7 @@ void drop_old_mark(const Places& at, const Manifest& list) {
 // them may have ended with a power failure, which can leave a name without its content, and a virus scanner may have
 // taken one away. Reads all of them, so only a broken-off exchange asks. What cannot be read is not proven either.
 bool new_game_there(const Places& at) {
-    const Manifest list = read_manifest(at.stage);
+    const Manifest list = waiting_list(at);
     const std::set<std::string> names = listed_files(list);
     const auto until = Clock::now() + 5 * kPatience;
     return std::ranges::all_of(list.files, [&](const ManifestFile& f) {
@@ -411,7 +422,7 @@ bool settle(const Places& at, bool make_room) {
                           log::path_str(at.data));
         put_back_waiting(at);
         try {
-            (void)read_manifest(at.stage);
+            (void)waiting_list(at);
             forward = true;
         } catch (const ImportError& e) {
             if (e.key() == "manifest-held") {

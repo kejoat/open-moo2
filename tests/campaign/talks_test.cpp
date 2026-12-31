@@ -3,6 +3,7 @@
 // Talks with answers, dates and playing on as an author writes them (#2101): what is read, each mistake with its line
 // in both languages, a file that wants to go round for ever, the lines of a save, and the points of who plays on.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <string>
@@ -431,27 +432,47 @@ TEST_CASE("campaign talks: what the briefing was told with has lines of its own 
     CHECK(parse_briefing(many, run).empty());
 }
 
-TEST_CASE("campaign briefing: keep opening messages in order for this attempt only", "[campaign]") {
+TEST_CASE("campaign map: who was hired and the messages of the start have lines of their own (#2702, #2703)",
+          "[campaign]") {
     Run run{.station = "first", .attempts = 2};
     sim::MissionState state;
     state.briefed = {3};
+    std::vector<std::uint32_t> players;
     std::vector<sim::MissionNews> news;
-    CHECK_FALSE(parse_opening(briefing_lines(run, state), run).has_value());
-    CHECK(parse_opening(briefing_lines(run, state, &news), run) == news);
+    CHECK(more_lines(run, players, nullptr).empty());
+    CHECK_FALSE(parse_more({}, run).opening.has_value());
+    CHECK(parse_more(more_lines(run, players, &news), run).opening == news);  // there were none
     news = {{.who = 1, .text = "first.title"},
             {.text = "hello", .script = true},
             {.kind = sim::MissionNews::Kind::script_stopped},
             {.who = 0, .text = "hello"}};
-    auto lines = briefing_lines(run, state, &news);
-    CHECK(parse_briefing(lines, run) == state.briefed);
-    CHECK(parse_opening(lines, run) == news);
-    ++run.attempts;
-    CHECK_FALSE(parse_opening(lines, run).has_value());
-    --run.attempts;
-    for (const char* line : {"message", "message -2 hello", "script 0 two words", "opening"}) {
-        lines.back() = line;
-        CHECK_FALSE(parse_opening(lines, run).has_value());
-        CHECK(parse_briefing(lines, run) == state.briefed);
+    players.resize(static_cast<std::size_t>(sim::kHiredMarks) + 3);
+    players[static_cast<std::size_t>(sim::kHiredMarks)] = 1U << 30U;
+    players[static_cast<std::size_t>(sim::kHiredMarks) + 2] = 2;
+    const auto lines = more_lines(run, players, &news);
+    REQUIRE(lines.size() == 8);
+    CHECK(lines[1] == "hired 0 1073741824");
+    const MapMore back = parse_more(lines, run);
+    CHECK(back.opening == news);
+    CHECK(back.hired == std::array<std::uint32_t, 3>{1U << 30U, 0, 2});
+    CHECK(parse_more(more_lines(run, players, nullptr), run).hired == back.hired);  // later than the first turn
+    // The program before this one refuses a map with a line it does not know, and forgets all values of a briefing.
+    CHECK(mark_lines({.ships = {}, .players = players}).empty());
+    CHECK(briefing_lines(run, state) == std::vector<std::string>{"map first 2 0", "value 3"});
+    // Of another attempt, or damaged: nothing of it counts.
+    Run other = run;
+    ++other.attempts;
+    CHECK_FALSE(parse_more(lines, other).opening.has_value());
+    for (const char* const line : {"message", "message -2 hello", "script 0 two words", "opening", "hired 0 1", "x"}) {
+        INFO(line);
+        auto wrong = lines;
+        wrong.back() = line;
+        CHECK_FALSE(parse_more(wrong, run).opening.has_value());
+        CHECK(parse_more(wrong, run).hired == MapMore{}.hired);
+    }
+    for (const char* const line : {"hired 3 1", "hired 0 0", "hired -1 1", "hired 0 4294967296", "stopped"}) {
+        INFO(line);
+        CHECK(parse_more(std::vector<std::string>{lines.front(), line}, run).hired == MapMore{}.hired);
     }
 }
 

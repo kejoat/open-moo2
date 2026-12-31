@@ -1191,18 +1191,28 @@ std::string campaign_ending(const std::filesystem::path& file) {
     return name;
 }
 
-std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder, bool* unread) {
-    std::vector<std::filesystem::path> found;
+std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder, bool* unread, bool* more) {
+    std::vector<std::filesystem::path> found, zips;
+    bool full = false;  // there is one more than the list has places for
+    const auto take = [&](const std::filesystem::path& path) {
+        if (found.size() < kMostListed) {
+            found.push_back(path);
+        } else {
+            full = true;
+        }
+    };
     std::error_code ec;
     if (!folder.empty()) {
         for (auto it = std::filesystem::directory_iterator(folder, ec);
-             !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
+             !ec && it != std::filesystem::directory_iterator() && !full; it.increment(ec)) {
             std::error_code one;
             const auto name = listed_name(it->path());
             if (name && it->is_regular_file(one) && !campaign::is_link(it->path())) {
                 const std::string ending = campaign_ending(it->path());
-                if (ending == campaign::campaign_format().ending || ending == ".zip") {
-                    found.push_back(it->path());
+                if (ending == campaign::campaign_format().ending) {
+                    take(it->path());
+                } else if (ending == ".zip" && zips.size() < kMostListed) {
+                    zips.push_back(it->path());
                 }
                 continue;
             }
@@ -1218,7 +1228,7 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
             const bool of_editor = it->path().filename() == editor::work_folder(folder).filename() ||
                                    it->path().filename() == editor::copies_folder(folder).filename();
             if (may_be_there(it->path() / "campaign.json") || (!of_editor && misplaced_in(it->path()))) {
-                found.push_back(it->path());
+                take(it->path());
             } else {
                 OPENMOO2_LOG_DEBUG("app", "campaigns: {} has no campaign.json", log::path_str(it->path()));
             }
@@ -1232,6 +1242,11 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
     if (unread != nullptr) {
         *unread = fault;
     }
+    if (more != nullptr) {
+        *more = full;
+    }
+    zips.resize(std::min(zips.size(), kMostListed - found.size()));
+    found.insert(found.end(), zips.begin(), zips.end());
     std::ranges::sort(found);
     return found;
 }
@@ -1840,8 +1855,10 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
         sidecar.campaign_map.push_back(std::move(line));
     }
     const bool start = game && save::full_stardate(*game) == kStartStardate;
-    sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state,
-                                                         start ? &session.campaign->opening : nullptr);
+    sidecar.campaign_briefing = campaign::briefing_lines(session.campaign->run, session.campaign->state);
+    sidecar.campaign_more = campaign::more_lines(
+        session.campaign->run, game != nullptr ? game->campaign_marks.players : std::vector<std::uint32_t>{},
+        start ? &session.campaign->opening : nullptr);
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
 
@@ -1971,6 +1988,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!marks) {
         return damaged(marks.error());
     }
+    campaign::MapMore more = campaign::parse_more(sidecar.campaign_more, *run);
+    for (std::size_t word = 0; word < more.hired.size(); ++word) {
+        const std::size_t at = static_cast<std::size_t>(sim::kHiredMarks) + word;
+        if (more.hired[word] != 0) {
+            marks->players.resize(std::max(marks->players.size(), at + 1));
+            marks->players[at] = more.hired[word];
+        }
+    }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
     // Without them, or when they do not fit, the pages of the briefing hang on the variables as they are now.
@@ -1994,8 +2019,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     out->package = std::move(*package);
     out->run = std::move(*run);
     if (save::full_stardate(game) == kStartStardate) {
-        if (auto messages = campaign::parse_opening(sidecar.campaign_briefing, out->run)) {
-            out->opening = std::move(*messages);
+        if (more.opening) {
+            out->opening = std::move(*more.opening);
         } else {
             old_opening(*out);
         }
