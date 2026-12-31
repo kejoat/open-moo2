@@ -3,12 +3,14 @@
 #pragma once
 // The script of a campaign in the program (#159, docs/design/scripting.md sections 7 and 9): the question to the player
 // before it runs for the first time, the length of one turn, and what is told when it has ended. What it asks and
-// orders is campaign/script.hpp. Remake only, as every campaign.
+// orders is campaign/script.hpp. Remake only, as every campaign. The question and the list of what the player has
+// allowed are those of the scripts of mods, too (mod_scripts.hpp).
 #include <array>
 #include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -19,10 +21,22 @@ namespace openmoo2::app {
 
 // ---- the player's yes ----
 
-// Whether the player has said yes to this very text of a script (its mark), now or in an earlier run of the program.
-// No script runs without that, whatever way led to it.
-[[nodiscard]] bool script_allowed(const Session& session, const campaign::Package& package);
+// Whether the player has said yes to this very text of a script (its mark, a SHA-256), now or in an earlier run of the
+// program. No script runs without that, whatever way led to it. No mark = no script.
+[[nodiscard]] bool script_mark_allowed(const Session& session, std::string_view mark);
 // `remember` = also for later runs of the program (the settings).
+void allow_script_mark(Session& session, std::string_view mark, bool remember);
+// A question about scripts with these marks, in the player's language (UTF-8); a yes is noted before `then` gets the
+// answer. An error without the pictures of the box.
+[[nodiscard]] Expected<ui::Transition, std::string> ask_for_marks(Session& session, const std::string& text,
+                                                                  std::vector<std::string> marks,
+                                                                  std::function<ui::Transition(bool yes)> then);
+// A black screen with that question over it; a yes puts `first` in its place, a no does it as well behind `without`.
+[[nodiscard]] std::unique_ptr<ui::Screen> script_question_screen(Session& session, std::unique_ptr<ui::Screen> first,
+                                                                 std::string text, std::vector<std::string> marks,
+                                                                 std::function<void()> without);
+// The same for a campaign.
+[[nodiscard]] bool script_allowed(const Session& session, const campaign::Package& package);
 void allow_script(Session& session, const campaign::Package& package, bool remember);
 // The remembered marks with one more, the oldest forgotten first.
 [[nodiscard]] std::string with_allowed_script(std::string_view remembered, std::string_view mark);
@@ -57,6 +71,11 @@ private:
 
 // ---- what is told ----
 
+// "at the end of turn 12" and "it did too much work", in fixed words (UTF-8).
+struct StopWords {
+    std::string when{}, why{};
+};
+[[nodiscard]] StopWords stop_words_of(const scripting::ScriptStop& stop, Language language);
 // That the script has stopped, when and why, in fixed words (UTF-8).
 [[nodiscard]] std::string script_stopped_text(const Session& session, const campaign::ScriptRun& script);
 // That a loaded game goes on without its script, in English and German.

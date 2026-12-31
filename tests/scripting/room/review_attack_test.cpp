@@ -404,7 +404,7 @@ TEST_CASE("script room review: variables are not closed after the end", "[script
 
 // #984: a function of the program that gets no memory is no error that a script can catch.
 TEST_CASE("script room review: no memory in the program ends the script", "[scripting][room][review]") {
-    class NoMemory final : public CampaignAccess {
+    class NoMemory final : public GameAccess {
     public:
         openmoo2::Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
             throw std::bad_alloc();

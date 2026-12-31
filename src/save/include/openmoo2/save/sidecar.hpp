@@ -155,6 +155,10 @@ struct Sidecar {
     std::vector<std::string> campaign_more{};
     std::vector<std::string> campaign_pick{};  // leaders marked for this map (#2524)
     std::vector<std::uint8_t> campaign_files{};
+    // The scripts of mods this game was begun with (#2801, mods/script.hpp): what each needs, and how it stands;
+    // sections `MDEF` and `MSCR`, as above.
+    std::vector<std::uint8_t> mod_files{};
+    std::vector<std::string> mod_scripts{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
     // fix option, whose tables the original does not save).
     std::string invader_prices{};

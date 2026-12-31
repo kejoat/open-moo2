@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The scripts of mods in a game: the lines of a save and the moments of a turn (script.hpp).
+#include "openmoo2/mods/script.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <format>
+#include <iterator>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/formats/disc.hpp"
+#include "openmoo2/formats/zip.hpp"
+#include "openmoo2/package/archive.hpp"
+#include "openmoo2/scripting/lua_engine.hpp"
+#include "script_names.hpp"
+
+namespace openmoo2::mods {
+namespace {
+
+using scripting::Command;
+using scripting::Event;
+using scripting::Function;
+using scripting::Value;
+
+std::vector<std::int64_t> first_values(const Mod& mod) {
+    std::vector<std::int64_t> out;
+    for (const ScriptVariable& v : mod.variables) {
+        out.push_back(v.start);
+    }
+    return out;
+}
+
+}  // namespace
+
+std::string script_mark(const Mod& mod) {
+    return mod.script.empty() ? std::string{} : sha256_hex(mod.script);
+}
+
+GameScripts scripts_of(std::span<const std::shared_ptr<const Mod>> mods) {
+    GameScripts out;
+    for (const std::shared_ptr<const Mod>& mod : mods) {
+        if (!mod->script.empty() && out.size() < kMostScripts) {
+            out.push_back({.mod = mod, .values = first_values(*mod)});
+        }
+    }
+    return out;
+}
+
+// ---- in a save ----
+
+namespace {
+
+constexpr std::array<std::string_view, 4> kEnds{"runs", "stopped", "ended", "declined"};  // in the order of ScriptEnd
+constexpr std::string_view kFirstWord = "script ";
+constexpr std::size_t kLongestReason = 200;
+
+std::vector<std::string_view> words_of(std::string_view line) {
+    constexpr std::size_t kMostWords = 10;
+    std::vector<std::string_view> out;
+    while (!line.empty() && out.size() < kMostWords) {
+        const std::size_t space = std::min(line.find(' '), line.size());
+        out.push_back(line.substr(0, space));
+        line.remove_prefix(std::min(space + 1, line.size()));
+    }
+    return out;
+}
+
+std::optional<std::int64_t> number_in(std::string_view s) {
+    std::int64_t out = 0;
+    const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), out);
+    return !s.empty() && error == std::errc{} && end == s.data() + s.size() ? std::optional{out} : std::nullopt;
+}
+
+// One small mod file of a save, read as the file of a stranger; null = it cannot be used here.
+std::shared_ptr<const Mod> carried_mod(std::vector<std::uint8_t> bytes, const RuleFile& base,
+                                       const sim::RuleLimits& limits) {
+    const auto archive = package::Archive::read_bytes(mod_format(), std::move(bytes), "script of the save");
+    if (!archive) {
+        OPENMOO2_LOG_WARN("mods", "a script of the save cannot be read: {}",
+                          log::untrusted(archive.error().sentence(Language::english), kLongestReason));
+        return nullptr;
+    }
+    ReadMod read = read_mod(**archive, base, limits);
+    if (read.mod && !read.mod->script.empty()) {
+        return read.mod;
+    }
+    OPENMOO2_LOG_WARN("mods", "a script of the save cannot be used: {}",
+                      read.problems.empty()
+                          ? std::string{"there is none in it"}
+                          : log::untrusted(read.problems.front().sentence(Language::english), kLongestReason));
+    return nullptr;
+}
+
+std::vector<std::shared_ptr<const Mod>> carried_mods(std::span<const std::uint8_t> files, const RuleFile& base,
+                                                     const sim::RuleLimits& limits) {
+    constexpr std::uint64_t kDirectory = std::uint64_t{4} << 10;
+    std::vector<std::shared_ptr<const Mod>> out;
+    if (files.empty() || files.size() > kMostScriptFiles) {
+        return out;
+    }
+    const auto zip = formats::ZipArchive::open(std::make_shared<formats::MemorySource>("scripts of the save", files),
+                                               {.entries = kMostScripts, .directory_bytes = kDirectory});
+    if (!zip || zip->check_layout()) {
+        return out;
+    }
+    for (const formats::ZipEntry& entry : zip->entries()) {
+        out.emplace_back();
+        if (entry.method != 0 || entry.size > files.size()) {
+            continue;  // this program writes them unpacked, always
+        }
+        if (auto bytes = zip->read(entry)) {
+            out.back() = carried_mod(std::move(*bytes), base, limits);
+        }
+    }
+    return out;
+}
+
+// The lines of one script, from "script" on. False = they are not those of this script, or not of this program.
+bool read_lines(GameScript& script, std::span<const std::string> lines) {
+    constexpr std::size_t kWords = 8, kState = 4, kStop = 4, kValue = 3;
+    const std::vector<std::string_view> first = words_of(lines.front());
+    if (first.size() != kWords || first[1] != script_mark(*script.mod) || number_in(first[2]) != kScriptRules) {
+        return false;
+    }
+    const auto end = std::ranges::find(kEnds, first[3]);
+    const auto state = scripting::read_state(std::span<const std::string_view>{first}.subspan(kState));
+    if (end == kEnds.end() || !state) {
+        return false;
+    }
+    script.end = static_cast<ScriptEnd>(end - kEnds.begin());
+    script.state = *state;
+    const std::vector<ScriptVariable>& known = script.mod->variables;
+    std::vector<bool> seen(known.size(), false);
+    for (const std::string& line : lines.subspan(1)) {
+        const std::vector<std::string_view> w = words_of(line);
+        if (w.size() == kStop && w[0] == "stop" && !script.state.stop) {
+            script.state.stop = scripting::read_stop(std::span<const std::string_view>{w}.subspan(1));
+            if (!script.state.stop) {
+                return false;
+            }
+            continue;
+        }
+        const auto value = w.size() == kValue && w[0] == "value" ? number_in(w[2]) : std::nullopt;
+        const auto at = value ? std::ranges::find(known, w[1], &ScriptVariable::id) : known.end();
+        if (at == known.end() || *value < at->limits.min || *value > at->limits.max) {
+            return false;
+        }
+        const auto place = static_cast<std::size_t>(at - known.begin());
+        if (seen[place]) {
+            return false;
+        }
+        seen[place] = true;
+        script.values[place] = *value;
+    }
+    return script.state.stop.has_value() == (script.end == ScriptEnd::fault);
+}
+
+}  // namespace
+
+std::vector<std::uint8_t> script_files(const GameScripts& scripts) {
+    if (scripts.empty()) {
+        return {};
+    }
+    std::vector<formats::ZipFile> files;
+    for (const GameScript& s : scripts) {
+        files.push_back({.name = std::format("{}.ommod", files.size() + 1), .bytes = s.mod->carried});
+    }
+    return formats::write_stored_zip(files);
+}
+
+std::vector<std::string> script_lines(const GameScripts& scripts) {
+    std::vector<std::string> out;
+    for (const GameScript& s : scripts) {
+        out.push_back(std::format("{}{} {} {} {}", kFirstWord, script_mark(*s.mod), kScriptRules,
+                                  kEnds.at(static_cast<std::size_t>(s.end)), scripting::state_words(s.state)));
+        if (s.end == ScriptEnd::fault && s.state.stop) {
+            out.push_back("stop " + scripting::stop_words(*s.state.stop));
+        }
+        for (std::size_t i = 0; i < s.values.size() && i < s.mod->variables.size(); ++i) {
+            if (s.values[i] != s.mod->variables[i].start) {
+                out.push_back(std::format("value {} {}", s.mod->variables[i].id, s.values[i]));
+            }
+        }
+    }
+    return out;
+}
+
+ReadScripts read_scripts(std::span<const std::uint8_t> files, std::span<const std::string> lines, const RuleFile& base,
+                         const sim::RuleLimits& limits) {
+    ReadScripts out;
+    if (files.empty() && lines.empty()) {
+        return out;
+    }
+    const std::vector<std::shared_ptr<const Mod>> mods = carried_mods(files, base, limits);
+    std::vector<std::span<const std::string>> groups;  // the lines of each script
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].starts_with(kFirstWord)) {
+            std::size_t end = i + 1;
+            while (end < lines.size() && !lines[end].starts_with(kFirstWord)) {
+                ++end;
+            }
+            groups.push_back(lines.subspan(i, end - i));
+        }
+    }
+    if (mods.empty()) {
+        out.lost = std::clamp<std::size_t>(groups.size(), 1, kMostScripts);
+        return out;
+    }
+    // Lines and files that do not belong together: nobody knows whose they are.
+    const bool fit = groups.size() == mods.size();
+    for (std::size_t i = 0; i < mods.size(); ++i) {
+        if (!mods[i]) {
+            ++out.lost;
+            continue;
+        }
+        GameScript script{.mod = mods[i], .values = first_values(*mods[i])};
+        if (!fit || !read_lines(script, groups[i])) {
+            OPENMOO2_LOG_WARN(
+                "mods",
+                "the script of the mod {} ends: its lines in the save are damaged, or of other rules than "
+                "number {}",
+                log::untrusted(mods[i]->head.id), kScriptRules);
+            script = {
+                .mod = mods[i], .end = ScriptEnd::other_program, .values = first_values(*mods[i]), .ended_now = true};
+        }
+        out.scripts.push_back(std::move(script));
+    }
+    return out;
+}
+
+// ---- a turn ----
+
+namespace {
+
+constexpr int kControl = 0x28;  // who plays the empire (save/seats.hpp)
+constexpr std::uint8_t kPerson = 100;
+
+// One script for the length of one turn: its answers, its orders and the room.
+class Running final : public scripting::GameAccess {
+public:
+    Running(GameScript& script, std::size_t place, sim::TurnState& game, const sim::TurnRules& rules, ScriptsStep& step,
+            scripting::ScriptEngine& engine, GameMode mode)
+        : script_(script), place_(place), game_(game), rules_(rules), step_(step) {
+        if (!script.runs()) {
+            return;
+        }
+        for (const ScriptVariable& v : script.mod->variables) {
+            map_.variables.push_back(v.limits);
+        }
+        state_.variables = script.values;
+        const std::string why = host_.start(mode, script.mod->script, engine, scripting::kModLimits);
+        if (why.empty()) {
+            host_.restore(script.state);
+        } else if (host_.start_fault() == scripting::Fault::machine) {
+            step_.machine_fault = host_.detail().empty() ? why : host_.detail();
+        } else if (host_.start_fault() != scripting::Fault::none) {  // none: Classic
+            script_.state.stop = {.fault = host_.start_fault(),
+                                  .event = Event::turn_start,
+                                  .turn = std::max<std::int64_t>(sim::mission_turn(game), 0)};
+            ended();
+        }
+    }
+
+    // Tells the script about a moment and takes over what it leaves.
+    void tell(Event event, std::int64_t turn) {
+        if (!step_.machine_fault.empty() || !script_.runs() || !host_.wants(event)) {
+            return;
+        }
+        turn_ = turn;
+        owners_.clear();
+        host_.notify({.event = event, .turn = turn}, *this);
+        if (host_.state().stop && host_.state().stop->fault == scripting::Fault::machine) {
+            step_.machine_fault = host_.detail().empty() ? "this PC cannot run it" : host_.detail();
+            return;
+        }
+        script_.state = host_.state();
+        script_.values = state_.variables;
+        if (script_.state.stop) {
+            ended();
+        }
+    }
+
+    Expected<Value, std::string> ask(Function question, std::span<const Value> args) const override {
+        if (question == Function::turn) {
+            return Value{turn_};
+        }
+        if (question == Function::empires) {
+            return Value{std::int64_t{game_.num_players}};
+        }
+        if (question == Function::person) {
+            const auto empire = empire_of(words(), args[0]);
+            if (!empire) {
+                return Unexpected{empire.error()};
+            }
+            return Value{person(*empire)};
+        }
+        const auto c = condition_of(words(), question, args);
+        if (!c) {
+            return Unexpected{c.error()};
+        }
+        if (question == Function::treaty) {
+            return Value{treaty(*c)};
+        }
+        std::int64_t value = 0;
+        if (question == Function::systems) {
+            if (owners_.empty()) {
+                owners_ = sim::star_owners(game_);
+            }
+            value = std::ranges::count(owners_, c->who);
+        } else if (question == Function::fleet_strength) {
+            value = sim::fleet_strength(game_, c->who);
+        } else {
+            value = sim::condition_value(game_, map_, state_, *c);
+        }
+        const scripting::Param& row = scripting::info(question).result;
+        if (row.kind == scripting::Kind::boolean) {
+            return Value{value != 0};
+        }
+        return Value{std::clamp(value, row.min, row.max)};  // the game can hold more than a script is told
+    }
+
+    std::string refusal(const Command& command) const override {
+        const auto order = order_of(words(), command);
+        if (!order) {
+            return order.error();
+        }
+        if (order->kind == sim::CampaignOrderKind::message && !person(order->who)) {
+            return std::format("no person plays empire {}", order->who + 1);
+        }
+        return sim::campaign_order_fault(game_, map_, state_, *order);
+    }
+
+    std::string apply(const Command& command) override {
+        if (std::string why = refusal(command); !why.empty()) {
+            return why;  // an order before it has changed what this one hangs on
+        }
+        owners_.clear();
+        sim::MissionStep step;
+        std::string why = sim::carry_out_order(game_, map_, state_, *order_of(words(), command), step, &rules_);
+        for (sim::MissionNews& news : step.news) {
+            step_.news.push_back({.script = place_, .empire = news.who, .text = std::move(news.text)});
+        }
+        std::ranges::move(step.journal, std::back_inserter(step_.journal));
+        step_.game_changed = step_.game_changed || step.game_changed;
+        return why;
+    }
+
+private:
+    [[nodiscard]] ScriptWords words() const { return {.mod = *script_.mod, .empires = game_.num_players}; }
+    [[nodiscard]] bool person(int empire) const {
+        return empire >= 0 && empire < game_.num_players && game_.players.u8(empire, kControl) == kPerson;
+    }
+    void ended() {
+        script_.end = ScriptEnd::fault;
+        step_.news.push_back({.script = place_, .stopped = true});
+    }
+    // The strongest that there is: a pact before the treaties that can stand beside it.
+    [[nodiscard]] std::string treaty(sim::MissionCondition c) const {
+        for (const auto& [kind, name] :
+             {std::pair{sim::TreatyKind::alliance, "alliance"},
+              std::pair{sim::TreatyKind::non_aggression, "non_aggression"}, std::pair{sim::TreatyKind::trade, "trade"},
+              std::pair{sim::TreatyKind::research, "research"}}) {
+            c.treaty = kind;
+            if (sim::condition_value(game_, map_, state_, c) != 0) {
+                return name;
+            }
+        }
+        return "none";
+    }
+
+    GameScript& script_;
+    std::size_t place_;
+    sim::TurnState& game_;
+    const sim::TurnRules& rules_;
+    ScriptsStep& step_;
+    sim::Mission map_{};  // nothing but the limits of the flags and counters
+    sim::MissionState state_{};
+    std::int64_t turn_ = 0;
+    mutable std::vector<int> owners_{};  // of this moment: a script may ask a thousand times
+    scripting::ScriptHost host_{};
+};
+
+}  // namespace
+
+ScriptsStep run_scripts(GameScripts& scripts, sim::TurnState& game, const sim::TurnRules& rules, GameMode mode,
+                        bool begins) {
+    ScriptsStep step;
+    if (mode == GameMode::classic || std::ranges::none_of(scripts, &GameScript::runs)) {
+        return step;
+    }
+    const auto engine = scripting::make_lua_engine();
+    std::vector<std::unique_ptr<Running>> all;
+    for (std::size_t i = 0; i < scripts.size(); ++i) {
+        all.push_back(std::make_unique<Running>(scripts[i], i, game, rules, step, *engine, mode));
+    }
+    const std::int64_t turn = std::max<std::int64_t>(sim::mission_turn(game), 0);
+    if (!begins) {
+        for (const auto& one : all) {
+            one->tell(Event::turn_end, turn);
+        }
+    }
+    for (const auto& one : all) {
+        one->tell(Event::turn_start, turn + 1);
+    }
+    return step;
+}
+
+}  // namespace openmoo2::mods

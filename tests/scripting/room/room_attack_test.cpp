@@ -181,7 +181,7 @@ TEST_CASE("script room: an exception of the game leaves the script and is not ca
     struct TurnLeft {
         std::string lost;
     };
-    class Throwing final : public CampaignAccess {
+    class Throwing final : public GameAccess {
     public:
         bool leaves = true;
         bool on_order = false;

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The scripts of mods in the program (#2801, docs/design/scripting.md section 12; Remake only): what a new game begins
+// with, the end of a turn, the save, the question before a loaded game, and what the player is told. What a script asks
+// and orders is mods/script.hpp. For now they run only in a game with one person (#2803).
+#include <array>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/mods/script.hpp"
+
+namespace openmoo2::app {
+
+// What a text for the player is called in both languages, UTF-8: English, German (Session::rules_notice).
+using BothTexts = std::array<std::string, 2>;
+
+// ---- a new game ----
+
+// Before its first turn: `turn_start` of turn 1. `game` changes when a script has ordered something. `alone` = one
+// person plays it; else the scripts do not count, and that is said. An error means that the game cannot begin.
+struct NewModScripts {
+    std::shared_ptr<const mods::GameScripts> scripts{};  // null = the game has none
+    std::vector<std::string> journal{};
+    BothTexts told{};
+};
+[[nodiscard]] Expected<NewModScripts, std::string> begin_mod_scripts(const Session& session, save::SaveFile& game,
+                                                                     bool alone);
+
+// ---- the end of a turn ----
+
+// Behind a finished turn that has not ended the game: worked out on a copy. Null of a game without a running script.
+struct ModScriptsTurn {
+    std::shared_ptr<const mods::GameScripts> after{};
+    mods::ScriptsStep step{};
+    std::string refusal{};  // why the turn must not count, in the player's language; empty = it does
+};
+[[nodiscard]] std::optional<ModScriptsTurn> mod_scripts_turn(Session& session, sim::TurnState& state,
+                                                             const sim::TurnRules& rules);
+// The turn counts: its scripts, the journal of its orders and the reports for the player.
+void store_mod_scripts_turn(Session& session, ModScriptsTurn turn);
+
+// ---- save and load ----
+
+void write_mod_scripts(const Session& session, save::Sidecar& sidecar);
+// Takes them out of the sidecar of a loaded game. `told` = what the player has to know about them.
+struct LoadedModScripts {
+    std::shared_ptr<const mods::GameScripts> scripts{};
+    BothTexts told{};
+};
+[[nodiscard]] LoadedModScripts take_mod_scripts(const Session& session, save::Sidecar& sidecar);
+// The first screen of a loaded game. When it was begun with scripts that the player does not know yet, the question
+// comes first; after a no the game goes on without them.
+[[nodiscard]] std::unique_ptr<ui::Screen> behind_mod_question(Session& session, std::unique_ptr<ui::Screen> first);
+
+// ---- words ----
+
+// The question before a mod with a script is switched on; the title is a stranger's.
+[[nodiscard]] std::string mod_script_question(const Session& session, const std::string& title);
+// One piece of news as a text for the player.
+[[nodiscard]] std::string mod_script_report(const mods::GameScripts& scripts, const mods::ScriptNews& news,
+                                            Language language);
+
+}  // namespace openmoo2::app

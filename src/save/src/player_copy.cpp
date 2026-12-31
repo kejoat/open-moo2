@@ -1071,14 +1071,15 @@ std::vector<std::string> lines_of(const std::vector<std::string>& lines, sim::Pl
 Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::PlayerId person) {
     // Every part by name, as above. Not told: the check number of the save (whoever guesses the rest could test his
     // guess with it), the orders of all, what they changed in this turn, a turn that stands in the middle, windows of
-    // others, who sits where and has not read his news, the recording, a campaign's files, the invaders' prices, and
-    // what this program does not understand and so cannot judge.
+    // others, who sits where and has not read his news, the recording, a campaign's files, the scripts of mods (they
+    // remember what they like about anybody), the invaders' prices, and what this program does not understand and so
+    // cannot judge.
     [[maybe_unused]] const auto& [format_version, remake_version, mode, ruleset, overlays, options, newer_options,
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
                                   map_notes, build_waits, scouts, statistics, person_numbers, net_seats, turn, windows,
                                   before_orders, replay, campaign_run, campaign_map, campaign_briefing, campaign_more,
-                                  campaign_pick, campaign_files, invader_prices, own_rules, turn_calculation,
-                                  names_language, names_unknown, kept, unknown, from_newer] = sidecar;
+                                  campaign_pick, campaign_files, mod_files, mod_scripts, invader_prices, own_rules,
+                                  turn_calculation, names_language, names_unknown, kept, unknown, from_newer] = sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;

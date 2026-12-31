@@ -30,6 +30,7 @@ struct RunningGame {
           far_news(s.far_news),
           net_game_id(s.net_game_id),
           campaign(s.campaign),
+          mod_scripts(s.mod_scripts),
           landing(s.pending_landing),
           reports(s.pending_reports),
           news(s.pending_news),
@@ -99,6 +100,7 @@ struct RunningGame {
         s.far_news = std::move(far_news);
         s.net_game_id = std::move(net_game_id);
         s.campaign = std::move(campaign);
+        s.mod_scripts = std::move(mod_scripts);
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
         s.pending_news = std::move(news);
@@ -169,6 +171,7 @@ struct RunningGame {
     decltype(Session::far_news) far_news;
     std::string net_game_id;
     decltype(Session::campaign) campaign;
+    decltype(Session::mod_scripts) mod_scripts;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
     decltype(Session::pending_news) news;

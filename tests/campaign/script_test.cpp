@@ -357,7 +357,7 @@ TEST_CASE("campaign script: every question is answered, every wrong name ends th
     // Every question of the list is in here.
     for (const scripting::FunctionInfo& row : scripting::functions()) {
         INFO(row.name);
-        CHECK((row.command || row.params.empty() ||
+        CHECK((row.command || row.params.empty() || !row.is_for(scripting::Owner::campaign) ||
                all.find("game." + std::string{row.name} + "(") != std::string::npos));
     }
 

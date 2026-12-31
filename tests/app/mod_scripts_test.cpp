@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The scripts of mods in the program (#2801) without the player's data: what a new game takes, the player's yes, whole
+// turns with the real rules, saves with and without the mod, the recording, several people, and Classic.
+#include "../../src/app/src/mod_scripts.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../../src/app/src/campaign_script.hpp"
+#include "../../src/app/src/game_inputs.hpp"
+#include "../mods/mod_support.hpp"
+#include "../new_game_input.hpp"
+#include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/mod_choice.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kTreasury = 0x32;
+
+test::ModFiles scripted(const std::string& script, const std::string& id = "test.script") {
+    test::ModFiles files = test::mod_files(id, "", R"("variables": [{"id": "count", "type": "counter", "max": 1000}])");
+    std::erase_if(files, [](const auto& f) { return f.first == "rules/numbers.json"; });
+    for (auto& [name, text] : files) {
+        if (name == "text/en.json") {
+            text = std::format(R"({{"title": "Title of {}", "hello": "Hello"}})", id);
+        } else if (name == "text/de.json") {
+            text = std::format(R"({{"title": "Titel von {}", "hello": "Hallo"}})", id);
+        }
+    }
+    files.emplace_back("script/main.lua", script);
+    return files;
+}
+
+// A new game of three empires from made-up names, whose turns can be played with the real rules, and a folder of mods.
+struct Game {
+    fs::path root;
+    app::Options options;
+    app::Session session;
+
+    explicit Game(const std::string& name) {
+        const fs::path data = test::make_galaxy_data(name + "-data");
+        root = test::unique_root(name);
+        fs::create_directories(root / "start");
+        auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(7), "s.gam");
+        REQUIRE(parsed.has_value());
+        parsed->header.header_u32_0 = save::kFormatVersion;
+        for (save::Colony& c : parsed->colonies) {
+            c.owner = save::kColonyFreeOwner;
+            c.raw[0] = save::kColonyFreeOwner;
+        }
+        parsed->header.colony_slot_high_water = 10;
+        parsed->header.raw[save::kGameModeOffset] = 0;
+        parsed->header.stardate_x10 = 35000;
+        parsed->header.raw[save::kStardateHighOffset] = 0;
+        parsed->header.raw[save::kStardateHighOffset + 1] = 0;
+        const fs::path start = root / "start" / "START.GAM";
+        REQUIRE(save::write_original_save_file(start, *parsed).has_value());
+        session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+        session.game_mode = session.program_mode.emplace(save::SidecarMode::modern);
+        session.save_dir = root / "saves";
+        options.data_dir = data.string();
+        options.load = start.string();
+        options.mods_dir = (root / "mods").string();
+        const auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        sim::NewGameSettings settings;
+        settings.players = 3;
+        settings.galaxy_size = 0;
+        settings.tech_level = 1;
+        auto built = save::build_new_game_save(test::make_input(settings, 1207, test::plain_picks()), "new");
+        REQUIRE(built.has_value());
+        session.save = std::make_shared<const save::SaveFile>(std::move(*built));
+        session.sidecar = save::Sidecar{.mode = save::SidecarMode::modern};
+    }
+
+    // Puts the mod into the folder and switches it on, as the window does behind a yes.
+    void add(const std::string& script, const std::string& id = "test.script") {
+        test::write_mod(root / "mods" / (id + ".ommod"), scripted(script, id));
+        for (const app::ModFile& f : app::look_at_mods(options, session).files) {
+            if (f.id() == id) {
+                session.mods.push_back(id + ":" + f.digits());
+                app::allow_script_mark(session, mods::script_mark(*f.read.mod), false);
+            }
+        }
+    }
+    // What a new game does with the switched-on mods.
+    app::NewModScripts begin(bool alone = true) {
+        CHECK(app::take_mods(options, session).empty());
+        save::SaveFile game = *session.save;
+        auto begun = app::begin_mod_scripts(session, game, alone);
+        INFO((begun ? std::string{} : begun.error()));
+        REQUIRE(begun.has_value());
+        session.save = std::make_shared<const save::SaveFile>(std::move(game));
+        session.mod_scripts = begun->scripts;
+        return std::move(*begun);
+    }
+    void turn() {
+        const std::string error = app::end_turn(session);
+        INFO(error);
+        REQUIRE(error.empty());
+    }
+    [[nodiscard]] std::int64_t count(std::size_t script = 0) const { return session.mod_scripts->at(script).values[0]; }
+    [[nodiscard]] std::int64_t money() const {
+        const auto state = save::to_turn_state(*session.save, "s");
+        REQUIRE(state.has_value());
+        return static_cast<std::int32_t>(state->players.u32(0, kTreasury));
+    }
+    [[nodiscard]] save::Bytes bytes() const {
+        auto out = save::serialize_save(*session.save, "state");
+        REQUIRE(out.has_value());
+        return *out;
+    }
+};
+
+constexpr const char* kCounts =
+    "on('turn_start', function() act.add('count', 100) end)\n"
+    "on('turn_end', function(e) act.add('count', 1) act.give_money(1, 10 + e.turn) act.tell(1, 'hello') end)";
+
+}  // namespace
+
+TEST_CASE("mod scripts in the program: a new game takes them, and the turns call them", "[app][mods][script]") {
+    Game g("mod-script-turns");
+    g.add(kCounts);
+    const app::NewModScripts begun = g.begin();
+    REQUIRE(begun.scripts);
+    CHECK(g.count() == 100);
+    CHECK(begun.told[0].empty());
+    Game plain("mod-script-turns-plain");
+    for (int n = 1; n <= 3; ++n) {
+        g.turn();
+        plain.turn();
+        CHECK(g.count() == 100 + 101 * n);
+        CHECK(std::ranges::count(g.session.pending_reports, "Mod \"Title of test.script\": Hello") == 1);
+        g.session.pending_reports.clear();
+    }
+    CHECK(g.money() == plain.money() + 11 + 12 + 13);
+    CHECK_FALSE(g.session.journal.empty());
+}
+
+TEST_CASE("mod scripts in the program: without one a game and its save are what they were", "[app][mods][script]") {
+    Game with("mod-script-none"), without("mod-script-none-2");
+    test::write_mod(with.root / "mods" / "off.ommod", scripted(kCounts));  // there, but not switched on
+    with.begin();
+    CHECK_FALSE(with.session.mod_scripts);
+    for (int n = 0; n < 2; ++n) {
+        with.turn();
+        without.turn();
+    }
+    CHECK(with.bytes() == without.bytes());
+    CHECK(with.session.pending_reports == without.session.pending_reports);
+    const save::Sidecar sidecar = app::make_sidecar(with.session, nullptr, false);
+    CHECK(sidecar.mod_files.empty());
+    CHECK(sidecar.mod_scripts.empty());
+}
+
+TEST_CASE("mod scripts in the program: nothing runs before the player has said yes", "[app][mods][script][security]") {
+    Game g("mod-script-yes");
+    g.add(kCounts);
+    g.session.scripts_allowed.clear();
+    // Switched on, but the text is another one than he has allowed (a folder of an author): said, and left out.
+    const std::string told = app::take_mods(g.options, g.session);
+    CHECK(told.find("You have not allowed the script of the mod Title of test.script yet") != std::string::npos);
+    CHECK(g.session.new_game_mods.scripted.empty());
+    // The window asks before it switches on, and only then.
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(g.options, g.session));
+    const auto actions = app::mod_actions(g.session, shelf);
+    REQUIRE(shelf->files.size() == 1);
+    bool switched = false;
+    CHECK(actions.ask(0, [&switched] { switched = true; }).has_value());
+    CHECK_FALSE(switched);
+    app::allow_script_mark(g.session, mods::script_mark(*shelf->files[0].read.mod), false);
+    CHECK_FALSE(actions.ask(0, [] {}).has_value());
+    // --mod counts as a yes, for this run only.
+    g.session.scripts_allowed.clear();
+    app::Options run = g.options;
+    run.mods = {(g.root / "mods" / "test.script.ommod").string()};
+    CHECK(app::take_mods(run, g.session).empty());
+    CHECK(g.session.new_game_mods.scripted.size() == 1);
+    CHECK(g.session.options.allowed_scripts.empty());
+
+    // A door that forgets to ask leads to a game without the script, never to a script.
+    g.session.scripts_allowed.clear();
+    save::SaveFile game = *g.session.save;
+    const auto begun = app::begin_mod_scripts(g.session, game, true);
+    REQUIRE(begun.has_value());
+    REQUIRE(begun->scripts);
+    CHECK(begun->scripts->front().end == mods::ScriptEnd::declined);
+    CHECK(begun->scripts->front().values[0] == 0);
+}
+
+TEST_CASE("mod scripts in the program: a save goes on when the mod is gone", "[app][mods][script][saves]") {
+    Game g("mod-script-saves");
+    g.add(kCounts);
+    g.begin();
+    g.turn();
+    REQUIRE(app::save_to_slot(g.session, 3, "script").empty());
+    g.turn();
+    const save::Bytes whole = g.bytes();
+    const auto lines = mods::script_lines(*g.session.mod_scripts);
+
+    fs::remove_all(g.root / "mods");
+    g.session.mods.clear();
+    const auto path = app::game_save_path(g.session, g.session.save_dir, "SAVE3");
+    auto map = app::load_into_session(g.options, g.session, path);
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() != "campaign-script");  // he knows this text
+    REQUIRE(g.session.mod_scripts);
+    g.turn();
+    CHECK(g.bytes() == whole);
+    CHECK(mods::script_lines(*g.session.mod_scripts) == lines);
+
+    // On another PC the question comes first. A door that forgets it: the game goes on without the script.
+    g.session.scripts_allowed.clear();
+    map = app::load_into_session(g.options, g.session, path);
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "campaign-script");
+    const std::int64_t before = g.count();
+    g.turn();
+    CHECK(g.count() == before);
+
+    // Classic refuses it.
+    g.session.program_mode = save::SidecarMode::classic;
+    const auto classic = app::load_into_session(g.options, g.session, path);
+    REQUIRE_FALSE(classic.has_value());
+    CHECK(classic.error().find("scripts of mods") != std::string::npos);
+}
+
+TEST_CASE("mod scripts in the program: a damaged state never keeps a game from being loaded",
+          "[app][mods][script][saves][security]") {
+    Game g("mod-script-damaged");
+    g.add(kCounts);
+    g.begin();
+    save::Sidecar good;
+    app::write_mod_scripts(g.session, good);
+    REQUIRE_FALSE(good.mod_files.empty());
+    {
+        save::Sidecar other = good;
+        other.mod_scripts[0].replace(other.mod_scripts[0].find(" 1 runs"), 7, " 2 runs");
+        const auto loaded = app::take_mod_scripts(g.session, other);
+        REQUIRE(loaded.scripts);
+        CHECK(loaded.scripts->front().end == mods::ScriptEnd::other_program);
+        CHECK(loaded.told[0].find("\"Title of test.script\"") != std::string::npos);
+        CHECK(loaded.told[1].find("\"Titel von test.script\"") != std::string::npos);
+        CHECK(other.mod_files.empty());  // the session holds them from here on
+    }
+    save::Sidecar lost = good;
+    lost.mod_files.resize(lost.mod_files.size() / 2);
+    const auto loaded = app::take_mod_scripts(g.session, lost);
+    CHECK_FALSE(loaded.scripts);
+    CHECK(loaded.told[0].find("cannot be read") != std::string::npos);
+}
+
+TEST_CASE("mod scripts in the program: the recording takes their turns as they were", "[app][mods][script][saves]") {
+    Game g("mod-script-replay");
+    g.session.comforts.replays = true;
+    g.add(kCounts);
+    g.begin();
+    for (int n = 0; n < 3; ++n) {
+        g.turn();
+    }
+    const app::ReplayBytes image = app::replay_image(*g.session.save);
+    auto player = app::ReplayPlayer::open(g.session);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    CHECK((*player)->problem().empty());
+    CHECK((*player)->at_end());
+    CHECK(app::replay_image(*(*player)->session().save) == image);
+}
+
+TEST_CASE("mod scripts in the program: with several people they do not count, and that is said",
+          "[app][mods][script]") {
+    Game g("mod-script-several");
+    g.add(kCounts);
+    const app::NewModScripts begun = g.begin(false);
+    CHECK_FALSE(begun.scripts);
+    CHECK(begun.told[0].find("only in a game with one person") != std::string::npos);
+    CHECK(begun.told[1].find("\"Titel von test.script\"") != std::string::npos);
+}
+
+TEST_CASE("mod scripts in the program: the ninth is left out, and that is said", "[app][mods][script]") {
+    Game g("mod-script-nine");
+    for (int n = 1; n <= 9; ++n) {
+        g.add(std::format("local n = {}", n), std::format("test.m{}", n));
+    }
+    const std::string told = app::take_mods(g.options, g.session);
+    CHECK(g.session.new_game_mods.scripted.size() == 8);
+    CHECK(told.find("the script of Title of test.m9 is left out") != std::string::npos);
+}
+
+TEST_CASE("mod scripts in the program: why one stopped, in both languages", "[app][mods][script]") {
+    Game g("mod-script-stop");
+    g.add("on('turn_end', function() while true do end end)");
+    g.begin();
+    g.turn();
+    const std::string told =
+        "The script of the mod \"Title of test.script\" was stopped at the end of turn 1: it did too much work.";
+    CHECK(std::ranges::count_if(g.session.pending_reports, [&](const std::string& r) { return r.starts_with(told); }) ==
+          1);
+    CHECK(app::mod_script_report(*g.session.mod_scripts, {.script = 0, .stopped = true}, Language::german)
+              .starts_with("Das Skript des Mods \"Titel von test.script\" wurde am Ende von Spielzug 1 angehalten: Es "
+                           "hat zu viel gerechnet."));
+    g.session.pending_reports.clear();
+    g.turn();  // told once
+    CHECK(std::ranges::none_of(g.session.pending_reports,
+                               [](const std::string& r) { return r.find("test.script") != std::string::npos; }));
+}

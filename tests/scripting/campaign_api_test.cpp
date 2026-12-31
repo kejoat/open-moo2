@@ -32,9 +32,16 @@ Value text(std::string value) {
     return Value{std::move(value)};
 }
 
+// Whose script may call the function; those for both are tried as a campaign's.
+Owner owner_of(const FunctionInfo& row) {
+    return row.is_for(Owner::campaign) ? Owner::campaign : Owner::mod;
+}
+
 // A valid value for a parameter, so that one argument at a time can be broken.
-Value valid(const Param& param) {
+Value valid(const Param& param, Owner owner) {
     switch (param.kind) {
+        case Kind::empire:
+            return owner == Owner::mod ? Value{std::int64_t{1}} : text("name");
         case Kind::boolean:
             return Value{true};
         case Kind::integer:
@@ -46,10 +53,19 @@ Value valid(const Param& param) {
     }
 }
 
-std::vector<Value> valid_args(const FunctionInfo& row) {
+std::vector<Value> valid_args(const FunctionInfo& row, Owner owner) {
     std::vector<Value> args;
-    std::ranges::transform(row.params, std::back_inserter(args), valid);
+    for (const Param& param : row.params) {
+        args.push_back(valid(param, owner));
+    }
     return args;
+}
+std::vector<Value> valid_args(const FunctionInfo& row) {
+    return valid_args(row, owner_of(row));
+}
+// A session of whoever may call the function.
+ApiSession session_for(const FunctionInfo& row, const GameAccess& game) {
+    return ApiSession(game, kMaxMessages, kMaxCommands, owner_of(row));
 }
 
 }  // namespace
@@ -99,7 +115,7 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
                     continue;
                 }
                 args[i] = wrong;
-                ApiSession session(campaign);
+                ApiSession session = session_for(row, campaign);
                 const auto answer = session.call(row.function, args);
                 REQUIRE_FALSE(answer);
                 CHECK_THAT(answer.error(), ContainsSubstring(std::string(row.name)));
@@ -111,7 +127,7 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
         // Too few and too many arguments.
         std::vector<Value> args = valid_args(row);
         args.push_back(Value{true});
-        ApiSession session(campaign);
+        ApiSession session = session_for(row, campaign);
         CHECK_FALSE(session.call(row.function, args));
         if (!row.params.empty()) {
             args.resize(row.params.size() - 1);
@@ -126,6 +142,38 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
     }
 }
 
+// #2801: a mod names empires by number and a campaign by id, and neither gets a function of the other.
+TEST_CASE("script functions: campaigns and mods have each their own", "[scripting][security]") {
+    FakeCampaign game;
+    std::size_t campaigns = 0, mods = 0;
+    for (const FunctionInfo& row : functions()) {
+        INFO(row.name);
+        campaigns += row.is_for(Owner::campaign) ? 1U : 0U;
+        mods += row.is_for(Owner::mod) ? 1U : 0U;
+        for (const Owner owner : {Owner::campaign, Owner::mod}) {
+            const Owner other = owner == Owner::mod ? Owner::campaign : Owner::mod;
+            const bool names_empire =
+                std::ranges::any_of(row.params, [](const Param& p) { return p.kind == Kind::empire; });
+            ApiSession session(game, kMaxMessages, kMaxCommands, owner);
+            if (row.command) {
+                CHECK(session.call(row.function, valid_args(row, owner)).has_value() == row.is_for(owner));
+            } else if (!row.is_for(owner)) {
+                CHECK(session.call(row.function, valid_args(row, owner)).error().find("not for such a script") !=
+                      std::string::npos);
+            }
+            if (names_empire && row.is_for(owner)) {
+                CHECK_FALSE(session.call(row.function, valid_args(row, other)).has_value());
+            }
+        }
+    }
+    CHECK(campaigns == 37);  // what a campaign's script has does not change by what mods get
+    CHECK(mods == 23);
+    for (std::size_t e = 0; e < kEventCount; ++e) {
+        CHECK(has_event(Owner::campaign, static_cast<Event>(e)));
+        CHECK(has_event(Owner::mod, static_cast<Event>(e)) == (e < 2));
+    }
+}
+
 TEST_CASE("script functions: numbers just outside their range are refused", "[scripting][security]") {
     FakeCampaign campaign;
     for (const FunctionInfo& row : functions()) {
@@ -137,7 +185,7 @@ TEST_CASE("script functions: numbers just outside their range are refused", "[sc
             for (const std::int64_t outside : {row.params[i].min - 1, row.params[i].max + 1}) {
                 std::vector<Value> args = valid_args(row);
                 args[i] = number(outside);
-                ApiSession session(campaign);
+                ApiSession session = session_for(row, campaign);
                 CHECK_FALSE(session.call(row.function, args));
             }
         }
@@ -177,7 +225,7 @@ TEST_CASE("script functions: a refused command says why and is not collected", "
 TEST_CASE("script functions: a script gets the same words whatever the game says", "[scripting][determinism]") {
     std::vector<std::string> heard;
     for (const char* words : {"the empire is out of the game", "Das Reich ist nicht mehr im Spiel", "C:/Users/x"}) {
-        class Speaking final : public CampaignAccess {
+        class Speaking final : public GameAccess {
         public:
             std::string said;
             bool wrong = false;
@@ -266,6 +314,8 @@ TEST_CASE("script functions: the list in the documentation is current", "[script
     std::erase(page, '\r');
     INFO(functions_markdown());
     CHECK(page.find(functions_markdown()) != std::string::npos);
+    INFO(functions_markdown(Owner::mod));
+    CHECK(page.find(functions_markdown(Owner::mod)) != std::string::npos);
     // What authors have to know about fractions; the room does it in the test "powers and fractions as the design
     // says".
     CHECK(page.find("NaN or infinity for `%a`, `%e`, `%f` and `%g`") != std::string::npos);
@@ -283,6 +333,9 @@ TEST_CASE("script functions: the pages for authors name every question, order an
                page.find("Das Ja gilt für genau diesen") != page.npos));
         CHECK(page.find("`campaigns`,**") != std::string::npos);
         for (const FunctionInfo& row : functions()) {
+            if (!row.is_for(Owner::campaign)) {
+                continue;
+            }
             std::string call = std::string(row.command ? "act." : "game.") + std::string(row.name) + "(";
             for (const Param& param : row.params) {
                 call += (call.ends_with('(') ? "" : ", ") + std::string(param.name);

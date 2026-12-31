@@ -29,6 +29,9 @@
 namespace openmoo2::content {
 struct GameRules;
 }
+namespace openmoo2::mods {
+struct Mod;
+}
 
 namespace openmoo2::app {
 struct Options;
@@ -58,7 +61,8 @@ struct RulesIdentity {
 // The numbers of the rules a new game begins with instead of the program's, and the mods they come from.
 struct NewGameMods {
     RuleChangeLines changes{};
-    std::vector<save::RemakeMod> mods{};  // those with a part in `changes`, in their order
+    std::vector<save::RemakeMod> mods{};                       // those with a part in `changes`, in their order
+    std::vector<std::shared_ptr<const mods::Mod>> scripted{};  // those with a script that may run (#2801), likewise
 };
 
 // The tables of the program as the session keeps them: they go in, and nobody gets them out again without the switches

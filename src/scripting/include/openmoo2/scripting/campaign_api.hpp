@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What a script of a campaign may ask and order (#159, docs/design/scripting.md): one table of functions with the
-// allowed values of every argument, and the one place that checks each call against it. No Lua in here: whatever runs
-// the script can only hand over plain values. CampaignAccess is the seam to the campaign, which fills it.
+// What a script of a campaign or of a mod may ask and order (#159, #2801, docs/design/scripting.md): one table of
+// functions with the allowed values of every argument, and the one place that checks each call against it. No Lua in
+// here: whatever runs the script can only hand over plain values. GameAccess is the seam to the game, which the
+// campaign and the mods fill.
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -20,6 +21,9 @@ namespace openmoo2::scripting {
 // meaning.
 inline constexpr int kApiVersion = 1;
 
+// Whose script it is. A campaign names empires and places by the ids of its map, a mod only empires, by their number.
+enum class Owner : std::uint8_t { campaign, mod };
+
 // A plain value on its way between script and game. There is no kind for fractions: the simulation has none.
 using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
 
@@ -27,6 +31,8 @@ using Value = std::variant<std::monostate, bool, std::int64_t, std::string>;
 enum class Event : std::uint8_t { turn_start, turn_end, battle_start, battle_round, goal_reached };
 inline constexpr std::size_t kEventCount = 5;
 [[nodiscard]] std::string_view to_string(Event event) noexcept;
+// Whether such a script can listen to the moment: a mod only to the start and the end of a turn.
+[[nodiscard]] bool has_event(Owner owner, Event event) noexcept;
 
 // What the script is told about a moment; fields that do not belong to the event stay empty and are not passed on.
 struct EventInfo {
@@ -63,6 +69,8 @@ enum class Function : std::uint8_t {
     in_contact,
     at_war,
     treaty,
+    empires,
+    person,
     message,
     show_goal,
     end_goal,
@@ -78,8 +86,9 @@ enum class Function : std::uint8_t {
     lock_treaty,
     declare_war,
     change_relation,
+    tell,
 };
-inline constexpr std::size_t kFunctionCount = 37;
+inline constexpr std::size_t kFunctionCount = 40;
 
 // Kinds of arguments and results.
 enum class Kind : std::uint8_t {
@@ -89,7 +98,10 @@ enum class Kind : std::uint8_t {
     id,        // name given by the author: a to z first, then also digits and _, at most 40 characters
     text_key,  // key of a text of the campaign: parts like an id, joined by dots, at most 120 characters
     choice,    // one of `choices`
+    empire,    // campaign: an id; mod: the number of an empire, from 1
 };
+// The largest number a script of a mod may write for an empire; whether the game has it is the game's answer.
+inline constexpr std::int64_t kMostEmpireNumber = 99;
 
 struct Param {
     std::string_view name{};
@@ -99,6 +111,9 @@ struct Param {
     std::span<const std::string_view> choices{};
 };
 
+// Who has a function.
+enum class For : std::uint8_t { campaigns, mods, both };
+
 struct FunctionInfo {
     Function function = Function::turn;
     std::string_view name{};
@@ -106,6 +121,10 @@ struct FunctionInfo {
     Param result{};
     std::span<const Param> params{};
     std::string_view help{};
+    For scripts = For::campaigns;
+    [[nodiscard]] constexpr bool is_for(Owner owner) const noexcept {
+        return scripts == For::both || (scripts == For::mods) == (owner == Owner::mod);
+    }
 };
 
 // The list, in the order of Function.
@@ -119,38 +138,42 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
-// The seam to the campaign (campaign/script.hpp fills it). It must be able to answer with every id a script invents.
-class CampaignAccess {
+// The seam to the game (campaign/script.hpp and mods/script.hpp fill it). It must be able to answer with every id and
+// every number a script invents.
+class GameAccess {
 public:
-    CampaignAccess() = default;
-    CampaignAccess(const CampaignAccess&) = delete;
-    CampaignAccess& operator=(const CampaignAccess&) = delete;
-    virtual ~CampaignAccess() = default;
+    GameAccess() = default;
+    GameAccess(const GameAccess&) = delete;
+    GameAccess& operator=(const GameAccess&) = delete;
+    virtual ~GameAccess() = default;
 
     // Answers a question; the error is a sentence for the author ("no empire 'x'"). It reaches the log, never the
     // script.
     [[nodiscard]] virtual Expected<Value, std::string> ask(Function question, std::span<const Value> args) const = 0;
     // Why the command would be refused now, empty if it would be accepted. For the log as well. Changes nothing.
     [[nodiscard]] virtual std::string refusal(const Command& command) const = 0;
-    // Carries the command out through the game's own checked commands (issuer: campaign). Returns like refusal().
+    // Carries the command out through the game's own checked commands. Returns like refusal().
     virtual std::string apply(const Command& command) = 0;
 };
 
 // Limits of one event, besides those of the room (room.hpp).
 inline constexpr std::size_t kMaxCommands = 64;
 inline constexpr std::size_t kMaxMessages = 4;
+inline constexpr std::size_t kMaxModMessages = 1;  // of a mod's script; one more is no error but `false`
 // As long as in the file of a campaign (campaign.hpp; a test compares them).
 inline constexpr std::size_t kMaxIdLength = 40;
 inline constexpr std::size_t kMaxTextKeyLength = 120;
+// Whether the text is a name as Kind::id allows it.
+[[nodiscard]] bool is_id(std::string_view text) noexcept;
 
 // The calls of one event: checks every call, answers questions at once and collects commands. Nothing is applied here,
 // so an event that ends with a fault changes nothing.
 class ApiSession {
 public:
     // `messages_left` and `commands_left`: what the events before it have left of the turn's number.
-    explicit ApiSession(const CampaignAccess& access, std::size_t messages_left = kMaxMessages,
-                        std::size_t commands_left = kMaxCommands)
-        : access_(access), messages_left_(messages_left), commands_left_(commands_left) {}
+    explicit ApiSession(const GameAccess& access, std::size_t messages_left = kMaxMessages,
+                        std::size_t commands_left = kMaxCommands, Owner owner = Owner::campaign)
+        : access_(access), messages_left_(messages_left), commands_left_(commands_left), owner_(owner) {}
 
     // One call of the script. A command returns true, or false when the campaign would refuse it now, the turn has had
     // too many or the map ends with an earlier one (`refused` says why). An error is a mistake of the script, as a
@@ -164,9 +187,10 @@ public:
     [[nodiscard]] std::size_t messages() const noexcept { return messages_; }
 
 private:
-    const CampaignAccess& access_;
+    const GameAccess& access_;
     std::size_t messages_left_;
     std::size_t commands_left_;
+    Owner owner_;
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
     bool map_ends_ = false;  // end_map is the last command of an event
@@ -176,7 +200,7 @@ private:
     bool noted_ = false;
 };
 
-// The table of functions as Markdown, for docs/design/scripting.md (a test compares them).
-[[nodiscard]] std::string functions_markdown();
+// The table of functions of such a script as Markdown, for docs/design/scripting.md (a test compares them).
+[[nodiscard]] std::string functions_markdown(Owner owner = Owner::campaign);
 
 }  // namespace openmoo2::scripting

@@ -14,7 +14,7 @@
 
 namespace openmoo2::scripting::test {
 
-class FakeCampaign final : public CampaignAccess {
+class FakeCampaign final : public GameAccess {
 public:
     std::vector<Command> applied;
     std::map<std::string, std::int64_t> counters;

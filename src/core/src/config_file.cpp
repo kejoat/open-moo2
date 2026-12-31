@@ -336,8 +336,8 @@ Key allowed_scripts_key() {
     return {
         .name = "campaign_scripts_allowed",
         .meaning =
-            "The scripts of campaigns that you have allowed to run, by the check number of their text; every other one "
-            "asks first.",
+            "The scripts of campaigns and mods that you have allowed to run, by the check number of their text; every "
+            "other one asks first.",
         .values = "written by the program, or empty",
         .example = "0123456789abcdef0123456789abcdef",
         .read =

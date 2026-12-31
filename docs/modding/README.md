@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md)
 
-A mod changes the game without a program of its own: it is one file with **numbers**, **names**, **music** and **sounds** that take the place of the game's. Mods belong to the Remake; Classic
+A mod changes the game: it is one file with **numbers**, **names**, **music** and **sounds** that take the place of the game's. Mods belong to the Remake; Classic
 is the original game and never opens their folder.
 
 | You want to | Page |
@@ -23,7 +23,8 @@ is the original game and never opens their folder.
   events, the galaxy, the council, the computer players.
 - **Music and sounds:** WAV, FLAC and OGG files in place of 28 pieces and 51 sounds.
 - **Names** of technologies, buildings, weapons and other parts, ship sizes and races, in one or more languages.
-- Not yet: pictures (such files may be in a mod already, in a folder of their own below `pictures/`; they are left out with a note) and scripts (such a mod is refused).
+- **A script** for small events between two turns, in a game with one person: [`package.md`](package.md) "Script".
+- Not yet: pictures (such files may be in a mod already, in a folder of their own below `pictures/`; they are left out with a note).
 - Not planned for 1.0: new races, technologies, buildings or ship sizes beside those of the original.
 
 ## What a player can count on
@@ -31,7 +32,7 @@ is the original game and never opens their folder.
 - The numbers of a mod count **from the next new game on**, its names and sounds at once. The game keeps the changed numbers in its save. It goes on when the mod is deleted, changed or
   replaced by a newer version, also on another computer.
 - A file with a mistake changes nothing at all, and the window says what is wrong, with file and line.
-- A mod holds no program. The game reads it without unpacking it to the disk.
+- A mod holds no program. A script is a text that runs in a closed room inside the game: it reaches no files, no network and no other program, and the player is asked first. The game reads a mod without unpacking it to the disk.
 
 The project hosts no mods of others and has no list of them. You pass on your file yourself. What you put into it, and whether you may, is your own
 matter. Your mod has whatever licence you choose. Our examples hold only our own work and have the licence of the project (AGPL-3.0-only): a mod that you

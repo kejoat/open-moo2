@@ -3,7 +3,6 @@
 // A script tried without a game, for its author (try_script in script.hpp).
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <format>
 #include <map>
 #include <optional>
@@ -114,7 +113,7 @@ struct WrongName {
 };
 
 // Answers without a game: everything small, or everything large. Names that the campaign does not have are noted.
-class Trial final : public scripting::CampaignAccess {
+class Trial final : public scripting::GameAccess {
 public:
     Trial(const Package& package, const Station& station, std::int64_t turn, bool large)
         : names_{package, station}, turn_(turn), large_(large) {}
@@ -358,24 +357,10 @@ private:
 }  // namespace
 
 Problem script_problem(std::string_view message, bool warning) {
-    Problem out{.warning = warning, .file = std::string{kScriptFile}};
-    // "main.lua:3: words" of Lua, "line 3: words" of the check of the characters.
-    for (const std::string_view head : {std::string_view{"main.lua:"}, std::string_view{"line "}}) {
-        if (!message.starts_with(head)) {
-            continue;
-        }
-        const std::string_view rest = message.substr(head.size());
-        std::uint32_t line = 0;
-        const auto [end, error] = std::from_chars(rest.data(), rest.data() + rest.size(), line);
-        const auto used = static_cast<std::size_t>(end - rest.data());
-        if (error == std::errc{} && rest.substr(used).starts_with(": ")) {
-            out.line = line;
-            message = rest.substr(used + 2);
-            break;
-        }
-    }
-    out.text = message;
-    out.text_de = message;  // the words of Lua: there is no German for them, but the line gets its German name
+    const scripting::ScriptPlace place = scripting::place_of(message);
+    Problem out{.warning = warning, .file = std::string{kScriptFile}, .line = place.line};
+    out.text = place.words;
+    out.text_de = place.words;  // the words of Lua: there is no German for them, but the line gets its German name
     return out;
 }
 

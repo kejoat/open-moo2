@@ -23,8 +23,8 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
   Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computergegner.
 - **Musik und Töne:** WAV-, FLAC- und OGG-Dateien an Stelle von 28 Musikstücken und 51 Tönen.
 - **Namen** von Technologien, Gebäuden, Waffen und anderen Bauteilen, Schiffsgrößen und Völkern, in einer oder mehreren Sprachen.
-- Noch nicht: Bilder (solche Dateien dürfen schon im Mod liegen, in einem eigenen Ordner unter `pictures/`; sie bleiben mit einem Hinweis weg) und Skripte (so ein Mod wird
-  abgelehnt).
+- **Ein Skript** für kleine Ereignisse zwischen zwei Spielzügen, in einem Spiel mit einer Person: [`package.md`](package.md) "Script" (englisch).
+- Noch nicht: Bilder (solche Dateien dürfen schon im Mod liegen, in einem eigenen Ordner unter `pictures/`; sie bleiben mit einem Hinweis weg).
 - Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.
 
 ## Worauf sich ein Spieler verlassen kann
@@ -32,7 +32,7 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 - Die Zahlen eines Mods zählen **ab dem nächsten neuen Spiel**, seine Namen und Töne sofort. Das Spiel behält die geänderten Zahlen in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
   geändert oder durch eine neuere Version ersetzt wird, auch auf einem anderen Computer.
 - Eine Datei mit einem Fehler ändert gar nichts, und das Fenster sagt mit Datei und Zeile, was falsch ist.
-- Ein Mod enthält kein Programm. Das Spiel liest ihn, ohne ihn auf die Festplatte zu entpacken.
+- Ein Mod enthält kein Programm. Ein Skript ist ein Text, der in einem geschlossenen Raum im Spiel läuft: Es kommt an keine Dateien, kein Netzwerk und kein anderes Programm, und der Spieler wird vorher gefragt. Das Spiel liest einen Mod, ohne ihn auf die Festplatte zu entpacken.
 
 Das Projekt bietet keine fremden Mods an und führt keine Liste. Du gibst deine Datei selbst weiter. Was du hineintust und ob du es darfst, ist deine
 Sache. Dein Mod hat die Lizenz, die du wählst. Unsere Beispiele enthalten nur eigene Arbeit und haben die Lizenz des Projekts (AGPL-3.0-only): Ein

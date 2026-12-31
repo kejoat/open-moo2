@@ -15,6 +15,8 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_script.hpp"
+#include "mod_scripts.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/own_sounds.hpp"
@@ -28,6 +30,7 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/zip.hpp"
+#include "openmoo2/mods/script.hpp"
 #include "openmoo2/package/archive.hpp"
 #include "openmoo2/ui/native_look.hpp"
 
@@ -538,6 +541,9 @@ void settle(ModShelf& shelf, const Session& session) {
         if (!lines.empty() && !mod.numbers.empty()) {
             shelf.game.mods.push_back({.id = mod.head.id, .version = mod.head.version.text(), .sha256 = mod.content});
         }
+        if (!mod.script.empty()) {
+            shelf.game.scripted.push_back(wish[m]);
+        }
     }
     shelf.game.changes = std::move(lines);
 }
@@ -639,6 +645,7 @@ std::string signs_of(const mods::Mod& mod, bool german) {
     sign(!mod.named_things().empty(), "Names", "Namen");
     sign(!mod.sounds.empty(), "Sounds", "Töne");
     sign(mod.pictures > 0, "Pictures", "Bilder");
+    sign(!mod.script.empty(), "Script", "Skript");
     return out;
 }
 
@@ -800,6 +807,32 @@ std::string take_mods(const Options& options, Session& session) {
             std::format("{} {}", title_of(shelf.files[i], language), shelf.files[i].read.head.version.text()));
     }
     session.new_game_mods = shelf.game;
+    // Whoever names a mod with --mod has decided about its script; mostly that is its author.
+    std::vector<std::shared_ptr<const mods::Mod>>& scripted = session.new_game_mods.scripted;
+    for (const auto& mod : scripted) {
+        if (shelf.fixed) {
+            allow_script_mark(session, mods::script_mark(*mod), false);
+        } else if (!script_mark_allowed(session, mods::script_mark(*mod))) {  // an author's folder has a new text
+            const std::string title = mod->title(language);
+            say(german
+                    ? std::format("Das Skript des Mods {} hast du noch nicht erlaubt: Schalte den Mod im Fenster Mods "
+                                  "aus und wieder ein.",
+                                  title)
+                    : std::format("You have not allowed the script of the mod {} yet: switch the mod off and on again "
+                                  "in the window Mods.",
+                                  title));
+        }
+    }
+    std::erase_if(scripted,
+                  [&session](const auto& mod) { return !script_mark_allowed(session, mods::script_mark(*mod)); });
+    for (; scripted.size() > mods::kMostScripts; scripted.pop_back()) {
+        const std::string title = scripted.back()->title(language);
+        say(german
+                ? std::format("Höchstens {} Mods mit einem Skript gelten in einem Spiel: Das Skript von {} bleibt weg.",
+                              mods::kMostScripts, title)
+                : std::format("At most {} mods with a script count in a game: the script of {} is left out.",
+                              mods::kMostScripts, title));
+    }
     // Those that are gone are told once: the window cannot show them, so nobody could switch them off there. Those the
     // box had no room for wait for the next new game.
     if (!shelf.gone.empty()) {
@@ -916,7 +949,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                  shelf.left_out[i].in(session.language) + ".");
         } else if (row.on && !shelf.fault.en.empty()) {
             line(shelf.fault.in(session.language));
-        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty()) {
+        } else if (mod.numbers.empty() && mod.sounds.empty() && names.empty() && mod.script.empty()) {
             line(mod.named_things().empty()
                      ? own("Changes nothing in this version of OpenMOO2.",
                            "Ändert in dieser Version von OpenMOO2 nichts.")
@@ -928,6 +961,13 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                                         "Gilt ab dem nächsten neuen Spiel; dieses Spiel geht mit seinen eigenen "
                                         "Regeln weiter.")
                                   : own("Applies from the next new game on.", "Gilt ab dem nächsten neuen Spiel.")));
+        }
+        if (!mod.script.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
+            line(
+                own("Brings a script that acts between the turns. It counts from the next new game on, in a game with "
+                    "one person.",
+                    "Bringt ein Skript mit, das zwischen den Spielzügen handelt. Es gilt ab dem nächsten neuen Spiel, "
+                    "in einem Spiel mit einer Person."));
         }
         if (!mod.sounds.empty() && shelf.left_out[i].en.empty() && (!row.on || shelf.fault.en.empty())) {
             line(sounds_text(mod, german) + " " +
@@ -989,6 +1029,10 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         detail(own("Licence: ", "Lizenz: ") + head.licence);
         if (!mod.numbers.empty()) {
             detail(own("Changes ", "Ändert ") + numbers_text(mod, german) + ".");
+        }
+        if (!mod.script.empty()) {
+            detail(german ? std::format("Bringt ein Skript mit ({} Bytes).", mod.script.size())
+                          : std::format("Brings a script ({} bytes).", mod.script.size()));
         }
         if (!mod.sounds.empty()) {
             detail(sounds_text(mod, german));
@@ -1060,6 +1104,25 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         OPENMOO2_LOG_INFO("app", "mod {} {} switched {}", file.id(), file.read.head.version.text(),
                           shelf->on[row] ? "on" : "off");
         return changed();
+    };
+    actions.ask = [&session, shelf](std::size_t row, std::function<void()> then) -> std::optional<ui::Transition> {
+        const ModFile& file = shelf->files[row];
+        const std::string mark = file.read.mod ? mods::script_mark(*file.read.mod) : std::string{};
+        if (shelf->fixed || script_mark_allowed(session, mark)) {
+            return std::nullopt;
+        }
+        auto question = ask_for_marks(session, mod_script_question(session, title_of(file, language_of(session))),
+                                      {mark}, [then = std::move(then)](bool yes) {
+                                          if (yes) {
+                                              then();
+                                          }
+                                          return ui::Transition::stay();
+                                      });
+        if (!question) {  // without the question the mod stays off
+            OPENMOO2_LOG_ERROR("app", "mods: the question about a script cannot be shown: {}", question.error());
+            return ui::Transition::stay();
+        }
+        return std::move(*question);
     };
     actions.move = [&session, shelf, changed](std::size_t row, bool down) {
         if (shelf->fixed) {

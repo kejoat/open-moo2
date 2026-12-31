@@ -27,7 +27,9 @@ openmoo2-tool mod rules economy.building
 openmoo2-tool mod sounds
 ```
 
-With `--json`, `mod check` gives `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `names` (`thing`, `language`, `name`), `warnings` and
+A script is tried without a game: its text, then its functions in a hundred turns with small and with large made-up answers. A fault that comes with every answer is a mistake, one that needs certain answers a note with its turn. What was not reached stays untried.
+
+With `--json`, `mod check` gives `script` (`null`, or `bytes`, `moments`, `instructions`, `all_tried`), `id`, `version`, `title`, `sha256`, `content_sha256`, `numbers`, `sounds` (`file`, `what`, `seconds`, `rate`, `channels`, `bits`), `names` (`thing`, `language`, `name`), `warnings` and
 `left_out` (the names of files that are none of a mod).
 
 Error codes: `file-not-found`, `bad-mod` (the message has every mistake), `output-exists`, `io`, `no-such-rule`, `bad-rules`, `rules-not-found` (exit

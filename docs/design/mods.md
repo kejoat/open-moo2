@@ -1,7 +1,7 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
 Status 2026-12-30: **built are the steps 0, 1 (for mods), 2, 4 and a part of 3 and 5** (section 13): a mod that changes numbers of the rules, from the file to the save, with its window. Music and sounds (#1883, [`own-sounds.md`](own-sounds.md)) are built, too,
-and names (#2490, #2503). Pictures, values of races and leaders, scripts are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+and names (#2490, #2503). The first piece of scripts is built, too (#2801, section 9). Pictures, values of races and leaders are a plan. The owner released the work on 2026-12-24 and 2026-12-26; the three questions of this plan are answered (Q65 to Q67, section 15). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page does not repeat those documents. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
 [`campaign-next.md`](campaign-next.md) section 6 (issues #287, #464, #465). For authors: [`../modding`](../modding/README.md).
 
@@ -11,7 +11,7 @@ checked by the project), S75 and S79 (the button Mods), A5 (rules before a game;
 
 In short:
 
-- A mod is **one file with numbers, names, sounds or pictures**, and soon a script in a closed room (section 9). Never a program.
+- A mod is **one file with numbers, names, sounds or pictures**, and it may bring a script that runs in a closed room (section 9). Never a program.
 - What changes the **rules** is fixed when a game begins and **stands in its save**. The game goes on even when the mod is gone.
 - What changes only **looks and sounds** can be switched at any time and is never in a save.
 - **Classic never opens the folder.** Without a mod no draw, no byte of a save and no pixel changes.
@@ -210,7 +210,7 @@ for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool
 | 512 MiB, 10,000 entries | 64 MiB, 500 entries, 256 MiB unpacked | one limit for both; it can grow later |
 | a missing mod: "load anyway" with other rules | the rules stand in the save | nothing changes when a mod is gone |
 | a file of the original game inside: refused | the program does not look for that | decided (Q66); the project does not host mods of others |
-| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); campaigns use it, a mod with scripts is refused |
+| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)), for campaigns and mods |
 
 A name in the archive with `\` is read as with `/`: the zip command of the old Windows PowerShell writes folders so.
 
@@ -268,7 +268,7 @@ The attacks on archive, names, JSON, links and memory are answered in `campaign-
 | a long text that pushes the program's own words out of the window, or lines that look like them | the program's words come first; those of the author stand behind "The author says:", without line breaks; the reason in `not_with` is one line of at most 200 characters; a box names three things and how many more there are |
 | a loud sound, a flashing animation | loudness as the original's; no more pictures and no faster than the animation it replaces |
 | a folder a mod manager works in | files it puts there are ignored; symbolic links are not followed |
-| scripts | a file with a folder `scripts` is refused with "this mod needs scripts, they come later" |
+| scripts | the closed room, its limits and the player's yes ([`scripting.md`](scripting.md) sections 4, 8 and 12); in the file only the signs of the text are looked at |
 
 ### Whose pictures and sounds
 

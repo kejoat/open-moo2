@@ -1,6 +1,6 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: second stage, 2026-12-27: the game calls the room for campaigns; scripts of mods are planned in section 12. For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: second stage, 2026-12-27: the game calls the room for campaigns; the first piece of scripts in mods is built (section 12, #2801). For authors: [`docs/modding/scripts.md`](../modding/scripts.md). Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
@@ -81,8 +81,8 @@ and in no save, so a loaded game would give another answer.
 | `game.turn()` |  | number of the turn, from 1: a whole number from 0 to 1000000000 |
 | `game.map()` |  | the station of the map that is played: an id (a-z, 0-9, _, at most 40 characters) |
 | `game.difficulty()` |  | difficulty of the run: one of easy, normal, hard |
-| `game.flag(variable)` |  | a flag of the campaign: true or false |
-| `game.counter(variable)` |  | a counter of the campaign: a whole number from -1000000000 to 1000000000 |
+| `game.flag(variable)` |  | a flag of the campaign or mod: true or false |
+| `game.counter(variable)` |  | a counter of the campaign or mod: a whole number from -1000000000 to 1000000000 |
 | `game.goal_state(goal)` |  | state of a goal: one of open, reached, failed |
 | `game.eliminated(who)` |  | the empire is out of the game: true or false |
 | `game.treasury(who)` |  | BC in store: a whole number from -1000000000 to 1000000000 |
@@ -336,7 +336,7 @@ with the other files of the campaign. A program that does not know these lines r
 **The player's yes.** Nothing of a script runs before the player has said yes to it, not even its text: the list and the reader only look at its characters. The question comes when a
 campaign is started, when a save is loaded whose script is not known here, and before a next map with such a script (a save whose script has ended does not ask before that). At a desk of
 the campaign editor it comes at the first test. A yes is remembered by the first 32 digits of the SHA-256 of the text (`campaign_scripts_allowed`, 40 at
-most), so a changed script asks again. Whoever names the folder on the command line (`--campaign`) has decided; mostly that is its author. `prepare_campaign_map()` and
+most, together with those of mods), so a changed script asks again. Whoever names the folder on the command line (`--campaign`) has decided; mostly that is its author. `prepare_campaign_map()` and
 `end_turn()` look once more, so a door that forgets to ask leads to a sentence and not to a script.
 
 **Words of the campaign.** Before every text of `act.message` the program writes "Campaign" and the title. A stop is told in the program's own words.
@@ -377,7 +377,7 @@ Reviews so far: two independent ones (#636, #934), a third look at their repairs
 (2026-12-25), on 2026-12-26 one reading while everything was put together and three of the result, and on 2026-12-27
 one of the scripts in campaigns (end of section 9). What the first ones found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
 
-## 12. Scripts of mods (plan 2026-12-31, #2801 to #2806)
+## 12. Scripts of mods (#2801 to #2806; the plan of 2026-12-31, piece 1 is built)
 
 Decided: scripts in mods belong to 1.0 (S193); rule scripts see the whole state, a page for a player only what he may see (S17, B3); the bar of B4. Not decided yet is only what
 the end of this section asks. The file, the window and the save stand in [`mods.md`](mods.md) 5, 7 and 9.
@@ -413,6 +413,40 @@ The share of a mod is fixed and does not hang on how many others there are: a sc
 **Names.** A mod knows no map, so `who` is the number of an empire, from 1 to `game.empires()`; `game.person(who)` says whether a person plays it. Buildings and technologies have the numbers of section 3.
 Flags and counters are named in `mod.json` with their limits, as in a campaign.
 
+The functions of piece 1 (from the program, `functions_markdown(Owner::mod)`; a test compares them):
+
+| Question | Arguments | Answer |
+|---|---|---|
+| `game.turn()` |  | number of the turn, from 1: a whole number from 0 to 1000000000 |
+| `game.flag(variable)` |  | a flag of the campaign or mod: true or false |
+| `game.counter(variable)` |  | a counter of the campaign or mod: a whole number from -1000000000 to 1000000000 |
+| `game.eliminated(who)` |  | the empire is out of the game: true or false |
+| `game.treasury(who)` |  | BC in store: a whole number from -1000000000 to 1000000000 |
+| `game.income(who)` |  | BC per turn: a whole number from -1000000000 to 1000000000 |
+| `game.colonies(who)` |  | number of colonies: a whole number from 0 to 1000000000 |
+| `game.population(who)` |  | population of all colonies: a whole number from 0 to 1000000000 |
+| `game.systems(who)` |  | systems under control: a whole number from 0 to 1000000000 |
+| `game.fleet_strength(who)` |  | sum of the ship strengths: a whole number from 0 to 1000000000 |
+| `game.buildings(who, number)` | number: a whole number from 0 to 999 | colonies with this building: a whole number from 0 to 1000000000 |
+| `game.has_technology(who, number)` | number: a whole number from 0 to 999 | the technology is known: true or false |
+| `game.in_contact(who, whom)` |  | the two empires know each other: true or false |
+| `game.at_war(who, whom)` |  | the two empires are at war: true or false |
+| `game.treaty(who, whom)` |  | treaty between the two empires: one of none, non_aggression, alliance, trade, research |
+| `game.empires()` |  | how many empires the game began with: a whole number from 0 to 1000000000 |
+| `game.person(who)` |  | a person plays the empire, not the computer: true or false |
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `act.set_flag(variable, value)` | value: true or false | sets a flag |
+| `act.add(variable, amount)` | amount: a whole number from -1000000 to 1000000 | adds to a counter |
+| `act.give_money(who, amount)` | amount: a whole number from -1000000 to 1000000 | gives BC, or takes them |
+| `act.give_technology(who, number)` | number: a whole number from 0 to 999 | gives a technology |
+| `act.change_relation(who, whom, amount)` | amount: a whole number from -100 to 100 | changes what the two think of each other |
+| `act.tell(who, text)` | text: a key of a text (at most 120 characters) | shows a text of the mod to the person who plays the empire |
+
+**What a message gives away.** A script sees everything, so `act.tell` can tell a person something that person may not know, for example where a strange fleet stands. No check of the program can see that in a text.
+It is the author's duty: the page for authors says so in plain words, and the sample tells each person only of his own empire (#2805).
+
 **The player's yes** comes when a mod with a script is switched on, in the words of the campaigns' question with the title of the mod. It counts for exactly this text and stands in the same list. A new version of a
 mod does not count until it is switched on again (as today), and asks then only if its text is another one. A game that was begun elsewhere asks when it is loaded; after a no **this game goes on without the script**,
 because nothing in an ordinary game hangs on it. `--mod` on the command line counts as a yes, as `--campaign` does.
@@ -424,6 +458,9 @@ The game goes on without it." A PC that cannot run a script holds one turn back,
 as it was. The kept games are saves and need nothing. **Several people at one computer:** `act.tell(who, text)` reaches one person, when he sits down. **Network game:** all have the same mods (S51); the
 scripts run only at the computer that decides. The others get messages to themselves, as the number of the mod and the key of the text, and never the state of a script.
 
+**Where it is:** `src/mods/script.hpp` (the scripts of a game, a turn, the lines of a save), `script_names.cpp` (names and numbers), `script_trial.cpp` (the trial of the tool), `src/app/src/mod_scripts.cpp` (new game, end of
+a turn, question, sentences). `kScriptRules` there counts up as `kScriptRules` of the campaigns does.
+
 **One way for both.** Used as they are: the room, its prices, the check of the text, the engine, the host with its limits, and in the rules `condition_value()` and `carry_out_order()`. More general becomes: the
 seam (`GameAccess`, today `CampaignAccess`); the list of functions, which says for each whether campaigns, mods or both have it; the lines of a state in a save; the question and the sentence about a stop, which take
 a title. What a campaign's script gets, costs and may do does not change by one instruction, and a test holds that.
@@ -432,14 +469,14 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 
 | | What | Needs |
 |---|---|---|
-| 1, #2801 | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
+| 1, #2801, **built** | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
 | 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials; ending a script by hand in a running game | 1 |
 | 3, #2803 | several people at one computer, network | 1, and the network steps |
 | 4, #2804 | the report page | the answer below |
 | 5, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
 | 6, #2806 | security reading by somebody else, long fuzzing | all |
 
-**Open, for the owner:**
+**Open, for the owner** (Q167 and Q168 on the page of decisions; nothing of them is built before the answer):
 
 1. *Windows made by scripts* (B2 names panels, reports, menu entries, dialogs and orders as from a click). Proposed for 1.0: **one report page for each mod**, text and tables, opened from the window Mods, seeing only
    what this player may see and giving no orders. Panels on the game's screens, own dialogs and orders wait. Reason: a page can hide nothing and break no screen; everything else has to fit 640 x 480 and wide windows, two

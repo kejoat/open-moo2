@@ -171,6 +171,11 @@ struct RemakeSave {
     std::vector<std::string> campaign_more{};      // `camx`: who was hired, the messages of its start (#2702)
     std::vector<std::string> campaign_pick{};      // `pick`: leaders and ships marked for this map
     Bytes campaign_files{};
+    // The scripts of mods (#2801, docs/design/mods.md section 9): their files (`MDEF`) and how they stand, in lines
+    // (`MSCR`). Both or none; what they mean is the reader's (mods/script.hpp). A program that does not know them
+    // refuses the save: it would play on without them and nobody would know.
+    Bytes mod_files{};
+    std::vector<std::string> mod_scripts{};
     // `ROOM`: the slots of the colony and ship tables, only when they are not the original's (#1382). The tables say it
     // as well; the section is there because a program that does not know such games has to refuse them.
     struct Room {

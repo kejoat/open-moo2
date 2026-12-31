@@ -1481,6 +1481,8 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     all.campaign_more = {"map first 1 0", "hired 0 4"};
     all.campaign_pick = {"map first 1 0", "leader 2"};
     all.campaign_files = {1};
+    all.mod_files = {1};  // a script remembers what it likes about anybody (#2801)
+    all.mod_scripts = {"script secret"};
     all.invader_prices = "1";
     all.unknown = {{"later", "secret"}};
     const save::Sidecar his = save::copy_sidecar_for(all, game, 1);

@@ -708,6 +708,12 @@ CommandResult run_convert(const CommandContext& ctx) {
         warnings = std::format(
             "The invaders' counts of this game from an older version were put right in OUT ({} of their ships).", back);
     }
+    if (!remake->mod_scripts.empty()) {
+        warnings += std::format(
+            "{}The game was begun with scripts of mods. The original does not know them: OUT goes on "
+            "without them.",
+            warnings.empty() ? "" : " | ");
+    }
     if (with_sidecar && !overwrite && fs::exists(save::sidecar_path(out_path), ec)) {
         return failure("exists", std::format("{}: the file exists (give --overwrite to replace it)",
                                              save::sidecar_path(out_path).generic_string()));

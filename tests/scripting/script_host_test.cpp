@@ -210,7 +210,7 @@ TEST_CASE("script host: events without work are limited too", "[scripting][secur
 
 TEST_CASE("script host: an event caused by the script's own command does not start it again", "[scripting][security]") {
     // The campaign answers the command with the next event, as a goal that is reached by a counter would.
-    class Echo final : public CampaignAccess {
+    class Echo final : public GameAccess {
     public:
         ScriptHost* host = nullptr;
         int applied = 0;
@@ -242,7 +242,7 @@ TEST_CASE("script host: an event caused by the script's own command does not sta
 
 TEST_CASE("script host: no order reaches the next map", "[scripting][security]") {
     // A campaign that goes to the next map while the order is still carried out, which it should not do.
-    class NextMap final : public CampaignAccess {
+    class NextMap final : public GameAccess {
     public:
         ScriptHost* host = nullptr;
         ScriptEngine* engine = nullptr;
@@ -295,7 +295,7 @@ TEST_CASE("script host: no order reaches the next map", "[scripting][security]")
 TEST_CASE("script host: a turn that is dropped while an order is carried out leaves the host free", "[scripting]") {
     // How the program leaves a turn that the player drops: by an exception of its own that is no std::exception.
     struct TurnLeft {};
-    class LeavingCampaign final : public CampaignAccess {
+    class LeavingCampaign final : public GameAccess {
     public:
         Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
             return Value{std::int64_t{0}};
@@ -362,7 +362,7 @@ TEST_CASE("script host: a host that goes away takes its orders with it", "[scrip
     // A campaign that makes everything anew for the next map while an order is still carried out.
     struct TurnLeft {};
     enum class Way : std::uint8_t { goes_on, fails, leaves };
-    class NextMap final : public CampaignAccess {
+    class NextMap final : public GameAccess {
     public:
         std::optional<ScriptHost> host;
         ScriptEngine* engine = nullptr;
@@ -849,7 +849,7 @@ TEST_CASE("script host: a changed save gives no more than the limits", "[scripti
 }
 
 TEST_CASE("script host: no memory while an order is carried out is a fault of the PC", "[scripting]") {
-    struct Scarce final : CampaignAccess {
+    struct Scarce final : GameAccess {
         openmoo2::Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
             return Value{std::int64_t{1}};
         }
