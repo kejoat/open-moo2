@@ -925,14 +925,17 @@ TEST_CASE("diplomacy commands: a refused demand is war, or a plan when the empir
     TurnRules rules = classic_rules();
     struct Try {
         int planet;
-        bool secret, revenge;  // either switch: the plan notes the empire it is against (#985, #2583)
+        bool secret, revenge, owner;  // any switch: the plan notes the empire it is against (#985, #2583, #2668)
     };
-    for (const auto& [planet, secret, revenge] : {Try{-1, false, false}, Try{50, false, false}, Try{-1, true, false},
-                                                  Try{50, true, false}, Try{-1, false, true}, Try{50, false, true}}) {
-        const bool fix = secret || revenge;
-        CAPTURE(planet, secret, revenge);
+    for (const auto& [planet, secret, revenge, owner] :
+         {Try{-1, false, false, false}, Try{50, false, false, false}, Try{-1, true, false, false},
+          Try{50, true, false, false}, Try{-1, false, true, false}, Try{50, false, true, false},
+          Try{-1, false, false, true}, Try{50, false, false, true}}) {
+        const bool fix = secret || revenge || owner;
+        CAPTURE(planet, secret, revenge, owner);
         rules.diplomacy.fix_secret_attacks = secret;
         rules.diplomacy.fix_revenge_plan = revenge;
+        rules.diplomacy.fix_plan_owner = owner;
         TurnState s = diplomacy_state();
         s.stardate = 35083;
         s.players.w8(kAi, 0x657 + kHuman, 0x6A);

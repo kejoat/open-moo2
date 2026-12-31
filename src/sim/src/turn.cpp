@@ -2700,6 +2700,7 @@ void battle_step(Ctx& c) {
         bs.fix_lost_colony_retreat = c.r.combat.fix_lost_colony_retreat;
         bs.fix_guardian_must_fall = c.r.combat.fix_guardian_must_fall;
         bs.fix_strong_ships = c.r.ai.fix_strong_ships;
+        bs.fix_plan_owner = c.r.ai.fix_plan_owner;
         bs.run();
         // The star discoveries read the presence marks as the battles left them.
         const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));

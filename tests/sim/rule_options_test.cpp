@@ -108,6 +108,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ai.design_rival",
                                                      "fix.ai.fighter_space",
                                                      "fix.ai.heavy_mount",
+                                                     "fix.ai.plan_owner",
                                                      "fix.ai.revenge_plan",
                                                      "fix.ai.secret_attacks",
                                                      "fix.ai.settlers_when_behind",
@@ -301,6 +302,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // selectable.
     std::erase(remake_recommended, "fix.colony.garrison_limit");
     std::erase(remake_recommended, "fix.ai.ships_on_order");
+    std::erase(remake_recommended, "fix.ai.plan_owner");  // fewer wars (#2668)
+    CHECK(held_back("fix.ai.plan_owner"));
     std::erase(remake_recommended, "fix.ai.revenge_plan");  // more attacks on people (#2583)
     CHECK(held_back("fix.ai.revenge_plan"));
     // So is this one: it changes the game, the owner wants it off (#1062). Classic "Recommended" does not have it

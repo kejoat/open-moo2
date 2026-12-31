@@ -70,6 +70,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "cannot have with it. Fix: it chooses among the weapons that take the mount.",
      "1.31: Ab der dritten Schwierigkeitsstufe baut ein Computergegner eine Strahlenwaffe mit schwerer Lafette ein, "
      "die es für dich so nicht gibt. Behoben: Er wählt unter den Waffen, die diese Lafette haben dürfen."},
+    {"fix.ai.plan_owner", F, false, true, "No war over a planet you lost", "Kein Krieg um einen verlorenen Planeten",
+     "1.31: a computer player can declare war on you when its fleet reaches a planet you no longer own. Fix: it looks "
+     "who owns the planet before the fleet leaves and before it declares war. If you have lost it, it drops the plan. "
+     "Not recommended for now: there may be fewer wars.",
+     "1.31: Ein Computergegner kann dir den Krieg erklären, wenn seine Flotte einen Planeten erreicht, der dir nicht "
+     "mehr gehört. Behoben: Vor dem Aufbruch und vor der Kriegserklärung prüft er, wem der Planet gehört. Hast du ihn "
+     "verloren, gibt er den Plan auf. Vorerst nicht empfohlen: Es könnte weniger Kriege geben."},
     {"fix.ai.revenge_plan", F, false, true, "A plan of revenge is not forgotten", "Ein Racheplan wird nicht vergessen",
      "1.31: a computer player whom you anger again and again plans an attack on one of your planets, but forgets it "
      "in the next turn, before a fleet can leave. Fix: a fleet has 20 turns to leave, unless there is war before. Not "
@@ -1952,7 +1959,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 7> kHeldBack{
+constexpr std::array<std::string_view, 8> kHeldBack{
+    "fix.ai.plan_owner",                // fewer declarations of war: the owner's decision (#2668)
     "fix.ai.revenge_plan",              // more secret attacks on people: measured, the owner's decision (#2583)
     "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)

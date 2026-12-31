@@ -440,7 +440,15 @@ void AiFleets::invasion_plan() {
     }
     const int owner = pl.i8(p_, 0x7CA);
     const int c = s.planets.i16(t, 0);
-    if (c != -1 && s.colonies.i8(c, 0) == owner) {
+    const bool still_owned = c != -1 && s.colonies.i8(c, 0) == owner;
+    // At 0xDB257 ownership decides only whether a fleet sets out.
+    if (ai_.rules().fix_plan_owner && !still_owned) {
+        OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} drops its invasion plan, empire {} no longer owns planet {}", p_,
+                           owner, t);
+        pl.w16(p_, 0x7C7, 0xFFFF);
+        return;
+    }
+    if (still_owned) {
         const int staging = econ::star_byte(pl.u8(p_, 0x59E));
         if (fleet_slot(p_, staging) != -1) {
             const int dest = s.planets.u8(t, 2);

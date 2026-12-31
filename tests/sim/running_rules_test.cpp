@@ -136,6 +136,7 @@ TEST_CASE("running rules: what the making of a game has settled is locked (#1094
     CHECK(running_mark("fix.invaders.tables_in_save") == RunningMark::does_not_fit);
     CHECK(running_mark("opt.newgame.post_warp_start") == RunningMark::game_made);
     CHECK(running_mark("opt.newgame.room_for_ships") == RunningMark::game_made);
+    CHECK(running_mark("fix.ai.plan_owner") == RunningMark::open);
     CHECK(running_mark("fix.colony.refit_taken_back") == RunningMark::open);
 }
 

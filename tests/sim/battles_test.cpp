@@ -528,6 +528,50 @@ TEST_CASE("battles: who falls together with the guardian gets no prize with the 
     CHECK(prizes == 0);
 }
 
+TEST_CASE("battles: a planet lost before the fleet's own battle ends its secret plan with the repair (#2668)",
+          "[sim][battles][fixes]") {
+    constexpr int kPlan = 0x7C7, kAgainst = 0x7CA, kWait = 0x816;
+    for (const bool fix : {false, true}) {
+        for (const int holder : {1, 2, -1}) {  // the victim still, somebody else, nobody any more
+            CAPTURE(fix, holder);
+            EconomyState s = two_empires(false);
+            s.num_players = 3;
+            s.players.w16(2, kPlan, 0xFFFF);
+            s.stars.w16(kStar, 0x4A + 2, 8);  // a second colony of empire 1 at the star
+            s.planets.w16(8, 0, 1);
+            s.planets.w8(8, 2, kStar);
+            s.colonies.w8(1, 0, 1);
+            s.colonies.w16(1, 2, 8);
+            s.num_colonies = 2;
+            if (holder == -1) {
+                s.planets.w16(7, 0, 0xFFFF);
+                s.colonies.w8(0, 0, 0xFF);
+            } else {
+                s.colonies.w8(0, 0, holder);
+            }
+            s.players.w16(0, kPlan, 7);
+            s.players.w8(0, kAgainst, 1);
+            s.players.w8(0, kWait, 9);
+            warship(s, 0, 0, kStar);
+            BattleEnv env;
+            env.strength = [](int, int) { return 100; };
+            env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+            env.colony_value = [](int, int) { return 10; };
+            BattleSearch bs(s, 8, 0, 0, env);
+            bs.fix_plan_owner = fix;
+            bs.build_presence();
+            bs.collect_targets(kStar, 0);
+            const auto choice = bs.ai_target(kStar, 0);
+            const bool dropped = fix && holder != 1;
+            CHECK(choice[2] == (dropped ? 0 : 1));  // whether its ruler appears and says why
+            CHECK(choice[1] >= 0);                  // it attacks a colony of its enemy either way
+            CHECK(s.players.i16(0, kPlan) == -1);
+            CHECK(s.players.i8(0, kAgainst) == (dropped ? 1 : -1));
+            CHECK(s.players.u8(0, kWait) == (dropped ? 9 : 0));
+        }
+    }
+}
+
 TEST_CASE("battles: a colony of great worth is not cut at 32 bits with the repair (#2586)", "[sim][battles][fixes]") {
     for (const bool fix : {false, true}) {
         CAPTURE(fix);

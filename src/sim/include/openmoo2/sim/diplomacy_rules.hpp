@@ -56,6 +56,14 @@ struct DiplomacyRules {
     bool small_technologies_less =
         false;  // opt.diplomacy.small_technologies_less: see Diplomacy::small_technology (#2433)
 
+    bool fix_plan_owner = false;  // fix.ai.plan_owner: asks later whose the planet of a plan is (#2668)
+
+    // Whether whoever makes a secret plan notes whom it is against. The original never does (Q23), and each of the
+    // three repairs of the plans goes wrong without it.
+    [[nodiscard]] bool plans_note_victim() const noexcept {
+        return fix_secret_attacks || fix_revenge_plan || fix_plan_owner;
+    }
+
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);
 };

@@ -31,6 +31,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.ai.design_rival", M::open},
     {"fix.ai.fighter_space", M::open},
     {"fix.ai.heavy_mount", M::open},
+    {"fix.ai.plan_owner", M::open},
     {"fix.ai.revenge_plan", M::open},
     {"fix.ai.secret_attacks", M::open},
     {"fix.ai.settlers_when_behind", M::open},

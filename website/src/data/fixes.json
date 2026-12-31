@@ -16465,6 +16465,71 @@
 			]
 		},
 		{
+			"id": "fix.ai.plan_owner",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "No war over a planet you lost",
+				"de": "Kein Krieg um einen verlorenen Planeten"
+			},
+			"sees": {
+				"en": "A computer player declares war on you over a planet that no longer belongs to you.",
+				"de": "Ein Computergegner erklärt dir den Krieg um einen Planeten, der dir gar nicht mehr gehört."
+			},
+			"when": {
+				"en": "You lose the colony or give it away after the computer player secretly plans to attack it. Its fleet may already be on the way.",
+				"de": "Du verlierst die Kolonie oder verschenkst sie, nachdem der Computergegner heimlich einen Angriff darauf geplant hat. Seine Flotte kann schon unterwegs sein."
+			},
+			"right": {
+				"en": "The fleet only sets out while you own the colony. The same condition should apply when the fleet arrives and the computer player decides whether to declare war.",
+				"de": "Die Flotte bricht nur auf, solange dir die Kolonie gehört. Dasselbe sollte gelten, wenn die Flotte ankommt und der Computergegner über die Kriegserklärung entscheidet."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Before sending the fleet and before declaring war, the computer player drops the plan if the colony is gone or belongs to someone else. For that it notes whom each plan is against. Ships already on their way keep their orders.",
+				"de": "Vor dem Aufbruch und vor der Kriegserklärung gibt der Computergegner den Plan auf, wenn die Kolonie nicht mehr besteht oder jemand anderem gehört. Dafür merkt er sich, gegen wen jeder Plan geht. Schiffe, die schon unterwegs sind, behalten ihren Befehl."
+			},
+			"play": "only_then",
+			"difficulty": "unknown",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-31",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q43"
+			},
+			"issue": 2668,
+			"commit": null,
+			"built": "2026-12-31",
+			"history": [
+				{
+					"date": "2026-12-31",
+					"event": "found",
+					"issue": 2668,
+					"note": {
+						"en": "The review of revenge plans found that this can happen with any secret plan.",
+						"de": "Bei der Prüfung der Rachepläne zeigte sich, dass das bei jedem geheimen Plan passieren kann."
+					}
+				},
+				{
+					"date": "2026-12-31",
+					"event": "built",
+					"issue": 2668,
+					"commit": null,
+					"note": {
+						"en": "Off until the owner has decided.",
+						"de": "Aus, bis der Eigentümer entschieden hat."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.ai.revenge_plan",
 			"state": "switch",
 			"group": "ai",
