@@ -461,7 +461,14 @@ Die Zahlen: `openmoo2-tool campaign numbers technology`. Die Prüfung warnt, wen
 openmoo2-tool campaign pack my-campaign my-campaign.omcampaign
 ```
 
-macht aus dem Ordner **eine Datei**. Wer sie bekommt, legt sie so, wie sie ist, in den Ordner `campaigns` neben den Spielständen: Nichts wird entpackt. Dann steht sie in der Liste der Kampagnen.
+macht aus dem Ordner **eine Datei**. Zieh sie ins Fenster des Remakes. Das Programm prüft sie und zeigt Name, Autor,
+Version, Beschreibung, Sprachen und Prüfzahl. Wenn du zustimmst, legt es eine Kopie in den Ordner `campaigns` neben
+den Spielständen. Du kannst sie auch selbst dort ablegen. Endet die Datei noch auf `.zip`, ändere die Endung in
+`.omcampaign`, ohne sie zu entpacken.
+
+Bei gleicher Prüfzahl hast du die Datei schon. Bei einer anderen Datei mit derselben ID kannst du **Ersetzen** oder
+**Beide behalten** wählen. Hat jemand die Datei bei gleicher Version geändert, vergleiche die beiden Prüfzahlen,
+bevor du dich entscheidest. Begonnene Spiele behalten ihre eigene Kopie.
 
 - **Erhöhe die Version** (`"version"` in `package`) bei jeder Datei, die du weitergibst, und ändere nie die `id`: Zwei Dateien mit einer `id` sind Versionen einer Kampagne.
 - **Eine `readme.txt` und eine `licence.txt`** neben `campaign.json` kommen mit in die Datei, für alle, die hineinsehen. Das Spiel liest sie nicht. Alles andere im Ordner bleibt draußen, und das Werkzeug nennt es.

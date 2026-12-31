@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_drop.hpp"
 #include "campaign_runs.hpp"
 #include "campaign_script.hpp"
 #include "campaign_start.hpp"
@@ -53,7 +54,6 @@
 namespace openmoo2::app {
 namespace {
 
-constexpr std::size_t kMostListed = 200;  // folders the list looks at
 constexpr std::int64_t kStartStardate = 35000;
 
 bool is_classic(const Session& session) {
@@ -271,7 +271,8 @@ void log_wide_speakers(const Session& session, const campaign::Package& package)
     }
 }
 
-// Everything in the texts that has no room on the screen.
+}  // namespace
+
 std::string without_room(const Session& session, const campaign::Package& package) {
     std::string out = wide_names(session, package);
     const std::string pages = long_pages(session, package);
@@ -280,6 +281,8 @@ std::string without_room(const Session& session, const campaign::Package& packag
     }
     return out + pages;
 }
+
+namespace {
 
 // Writes the author's names of the places into their stars, in the player's language; whether there was one.
 bool name_places(const Session& session, const campaign::Package& package, const campaign::Map& map,
@@ -867,10 +870,14 @@ struct Listed {
 Listed look_at(const Session& session, const std::filesystem::path& folder, bool own) {
     const bool packed = campaign::is_packed(folder);  // one file, not a folder (#465)
     Listed out;
-    out.row.own = own;
-    out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     out.row.title = content::to_utf8(folder.filename());
     out.row.playable = false;
+    if (packed && campaign_ending(folder) == ".zip") {
+        out.row.summary = campaign_zip_hint(session);
+        return out;
+    }
+    out.row.own = own;
+    out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     std::error_code ec;
     if (!packed && !std::filesystem::exists(folder / "campaign.json", ec)) {
         if (const auto wrong = misplaced_in(folder)) {
@@ -1176,7 +1183,8 @@ std::filesystem::path campaign_folder(const Options& options) {
 }
 
 // A name with small letters, for its ending: Windows does not tell them apart.
-static std::string small_letters(std::string name) {
+std::string campaign_ending(const std::filesystem::path& file) {
+    std::string name = content::to_utf8(file.extension());
     std::ranges::transform(name, name.begin(),
                            [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
     return name;
@@ -1190,10 +1198,11 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
              !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
             std::error_code one;
             const auto name = listed_name(it->path());
-            if (name && it->is_regular_file(one) && !campaign::is_link(it->path()) &&
-                name->size() > campaign::campaign_format().ending.size() &&
-                small_letters(*name).ends_with(campaign::campaign_format().ending)) {
-                found.push_back(it->path());  // a campaign as one file
+            if (name && it->is_regular_file(one) && !campaign::is_link(it->path())) {
+                const std::string ending = campaign_ending(it->path());
+                if (ending == campaign::campaign_format().ending || ending == ".zip") {
+                    found.push_back(it->path());
+                }
                 continue;
             }
             if (!it->is_directory(one) || !name) {
@@ -1414,6 +1423,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
             return started ? std::move(*started) : stop_campaign_with(session, started.error());
         });
+    session.campaign_files_changed = false;
+    list->on_return([&options, &session] {
+        if (!std::exchange(session.campaign_files_changed, false)) {
+            return ui::Transition::stay();
+        }
+        auto fresh = open_campaign_list(options, session);
+        return fresh ? ui::Transition::replace(std::move(*fresh)) : stop_campaign_with(session, fresh.error());
+    });
     list->offer_runs({.go_on =
                           [&options, &session, runs](std::size_t index) {
                               const std::vector<StoredRun>& begun = (*runs)[index];

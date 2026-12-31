@@ -15,8 +15,14 @@ game and has none.
 
 Choose **Campaign** in the main menu. The list shows every campaign with its author and what it is about.
 
-- Those that come with the program stand first. Your own you put into the folder `campaigns` beside the folder of your saves
-  (`%APPDATA%\OpenMOO2\campaigns` on Windows): a file `.omcampaign` as it is, or a folder.
+- Those that come with the program stand first. **Drop a file ending in `.omcampaign` on the Remake window.**
+  Check its name, author, version, description, languages and check number before you agree to copy it.
+  If it still ends in `.zip`, change that ending to `.omcampaign` without unpacking it.
+- If you already have the same file, the program tells you. For another file of the same campaign, choose **Replace**
+  or **Keep both**. If somebody changed the file without changing the version, compare the two check numbers.
+  Games in progress keep their own copy.
+- You can also put the file or a campaign folder into `campaigns` beside the folder of your saves
+  (`%APPDATA%\OpenMOO2\campaigns` on Windows).
 - One that cannot be played stands dimmed in the list under the title its author gave it. A campaign that is not finished says just
   that, and **Details** (or the key **D**) shows what is missing, with file and line. If it lies one folder too deep after unpacking, or its file has
   a hidden second ending, the list says that, too.
@@ -183,6 +189,6 @@ In a small window the picture is a list of the stations. What you have written i
 a stardate of its own for a map, and limits for what comes along into the next one. What you write so stays when you go on in the editor. [Your first campaign in half an hour](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-first.md) leads from an empty folder to a
 story of two maps; no programming needed. [The long guide](https://github.com/kejoat/open-moo2/blob/main/docs/campaign-start-guide.md) tells what the player may choose, how a story branches and who speaks in it. `openmoo2-tool campaign check` names every mistake with file and line.
 
-**To give your campaign to others,** `openmoo2-tool campaign pack my-campaign my-campaign.omcampaign` makes one file of its folder. Whoever gets it puts it into the folder `campaigns`; nothing has to be unpacked.
+**To give your campaign to others,** `openmoo2-tool campaign pack my-campaign my-campaign.omcampaign` makes one file of its folder. Whoever gets it can drop it on the Remake window without unpacking it.
 
 <PageNotes checked="in OpenMOO2 (2026-12-30)." words="campaign, omcampaign, one file, download, share, pack, install a campaign, check number, locked technology, research limit, bring, come along, carry over, keep leaders, keep money, story, continue, go on, leave, stations, start again, run, omrun, crash, chart, several maps, choice, ending, scene, mission, map, goals, briefing, choose race, own race, set by the campaign, difficulty, start, folder, editor, make a campaign, build a map, test, events, event, time line, goals of a map" />
