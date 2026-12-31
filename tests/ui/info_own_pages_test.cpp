@@ -252,6 +252,16 @@ TEST_CASE(
         twice.clicks = 2;
         CHECK(screen->handle(twice).kind == ui::Transition::Kind::stay);
         CHECK(done.empty());
+        // Close of the encyclopedia lies over RETURN at 640x480: its second half does not leave (#2681).
+        const render::Point on_return{back_field.x + back_field.w / 2, back_field.y + back_field.h / 2};
+        ui::InputEvent leaves = at(ui::InputEvent::Type::mouse_down, on_return.x, on_return.y);
+        leaves.clicks = 2;
+        CHECK(screen->handle(leaves).kind == ui::Transition::Kind::stay);
+        const auto plain = screen_of(0);  // without the encyclopedia nothing lay there
+        plain->set_canvas(size);
+        CHECK(plain->handle(leaves).kind == ui::Transition::Kind::pop);
+        leaves.clicks = 1;
+        CHECK(screen->handle(leaves).kind == ui::Transition::Kind::pop);
         // Only CODEX and RETURN are in the frame on any page, and no two places below a page touch each other.
         for (std::size_t p = 0; p < ui::kAllInfoPages; ++p) {
             CAPTURE(p);

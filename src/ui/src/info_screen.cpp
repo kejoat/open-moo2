@@ -992,6 +992,10 @@ Transition InfoScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
         if (return_field(state_.places).contains(event.pos)) {
+            if (state_.places.codex && event.clicks > 1) {  // Close of the encyclopedia lay here (#2681)
+                OPENMOO2_LOG_DEBUG("ui", "info screen: the second half of a double click does not leave");
+                return Transition::stay();
+            }
             return leave();
         }
         const bool was_open = info::opened_row(state_).has_value();
