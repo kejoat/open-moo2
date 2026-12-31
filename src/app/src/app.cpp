@@ -6762,7 +6762,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         log_input(ev, stack);
-        if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
+        if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run(ev)) {
             return;  // a key stops a run of turns and does nothing else
         }
         if (test_bar.key(ev)) {
