@@ -13,6 +13,11 @@ struct TurnState;
 struct TurnRules;
 struct DesignRules;
 
+// The highest numbers of a crew that fleet_numbers() takes. Battles raise the experience without a limit
+// (tactical_end.cpp).
+inline constexpr int kMostCrewLevel = 5, kMostCrewExperience = 32766;
+inline constexpr int kLastShipKind = 4;  // 0 a warship, 1, 2 and 4 the ships without weapons, -1 one we do not know
+
 struct FleetShip {
     DesignSpec design{};
     int kind = 0, drive = 0, armour = 0;

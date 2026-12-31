@@ -412,8 +412,8 @@ FleetShip fleet_record(const RecordTable& records, int row, int slot) {
 bool fleet_numbers(const FleetShip& ship) {
     const auto& d = ship.design;
     if (!name_ok(d.name) || ship.drive < 0 || ship.drive >= kDesignDrives || ship.armour < 0 ||
-        ship.armour >= kDesignArmours || ship.level < 0 || ship.level > 5 || ship.experience < 0 ||
-        ship.experience > 32766 || ship.officer < -1 || ship.officer >= kLeaderSlotCount) {
+        ship.armour >= kDesignArmours || ship.level < 0 || ship.level > kMostCrewLevel || ship.experience < 0 ||
+        ship.experience > kMostCrewExperience || ship.officer < -1 || ship.officer >= kLeaderSlotCount) {
         return false;
     }
     if (ship.extra) {

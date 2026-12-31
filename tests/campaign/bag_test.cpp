@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -16,6 +17,8 @@
 #include "openmoo2/campaign/run_file.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::campaign;
@@ -29,12 +32,13 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(json, "{ \"id\": \"good\"",
-                      R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(
+        json, "{ \"id\": \"good\"",
+        R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -350,6 +354,131 @@ TEST_CASE("campaign fleet: a run and a first-turn save keep ships, parts and dec
     const auto many = parse_along(bag_lines(kAlongWord, along));
     REQUIRE(many);
     CHECK(many->ship_results == along.ship_results);
+}
+
+namespace {
+// Every number of a ship at the highest that fleet_numbers() takes, each in a ship of its own, the last ship with all.
+std::vector<sim::FleetShip> highest_ships() {
+    using sim::FleetShip;
+    constexpr std::uint8_t kWeapon = 39;
+    const std::vector<void (*)(FleetShip&)> fields{
+        [](FleetShip& s) { s.drive = sim::kDesignDrives - 1; },
+        [](FleetShip& s) { s.armour = sim::kDesignArmours - 1; },
+        [](FleetShip& s) { s.level = sim::kMostCrewLevel; },
+        [](FleetShip& s) { s.experience = sim::kMostCrewExperience; },
+        [](FleetShip& s) { s.officer = sim::kLeaderSlotCount - 1; },
+        [](FleetShip& s) { s.captured = s.refitting = true; },
+        [](FleetShip& s) { s.design.shield = sim::kDesignShields - 1; },
+        [](FleetShip& s) { s.design.computer = sim::kDesignComputers - 1; },
+        [](FleetShip& s) {
+            s.design.hull = sim::kDesignLargestHull;
+            s.design.picture = sim::kDesignLargestPicture;
+        },
+        [](FleetShip& s) {
+            s.design.weapons.fill({.weapon = kWeapon, .count = 127, .arc = 16, .mods = 0x7FFF, .ammo = 20});
+        },
+        [](FleetShip& s) {
+            for (std::size_t i = 0; i < s.design.specials.size(); ++i) {
+                s.design.specials[i] = static_cast<std::uint8_t>(i + 1);
+            }
+            // Every device behind the eight places.
+            s.extra = ((std::uint64_t{1} << (sim::kDesignSpecials - 1)) - 1) & ~((std::uint64_t{2} << 8U) - 1);
+        },
+        [](FleetShip& s) { s.design.name = std::string(15, '\xF4'); }};
+    std::vector<FleetShip> out;
+    FleetShip all{.design = {.name = "A"}};
+    for (const auto& highest : fields) {
+        FleetShip one{.design = {.name = "A"}};
+        highest(one);
+        highest(all);
+        out.push_back(std::move(one));
+    }
+    out.push_back({.design = {.name = "A"}, .kind = sim::kLastShipKind, .experience = sim::kMostCrewExperience});
+    out.push_back(std::move(all));
+    return out;
+}
+}  // namespace
+
+TEST_CASE("campaign fleet: every number of a ship comes back at its highest value (#2850)", "[campaign][bag][runs]") {
+    const auto ships = highest_ships();
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        CAPTURE(i);
+        const sim::FleetShip& ship = ships[i];
+        REQUIRE(sim::fleet_numbers(ship));
+        // A ship that waits, and behind it a twin: it has no officer and may have another crew and name.
+        Run run;
+        run.bag.leaders = {{sim::kLeaderSlotCount - 1, 340}};
+        run.bag.ships = {ship};
+        auto twin = ship;
+        twin.officer = -1;
+        auto first = twin;
+        first.level = first.experience = 0;
+        first.design.name = "B";
+        run.bag.ships.push_back(first);
+        run.bag.ships.push_back(twin);
+        const auto lines = bag_lines(kBagWord, run.bag);
+        CHECK(std::ranges::any_of(lines, [](const std::string& line) { return line.starts_with("bag twin "); }));
+        Bag back;
+        for (const std::string& line : lines) {
+            CAPTURE(line);
+            CHECK(read_bag_line(line, back));
+        }
+        CHECK(back == run.bag);
+        // The same ship as an arrival, from the last place of the fullest bag, and as one that the author gives.
+        Bag along;
+        along.leaders = run.bag.leaders;
+        along.ships = {ship, twin};
+        along.ships.front().source = kMostWaiting - 1;
+        const auto arrived = parse_along(bag_lines(kAlongWord, along));
+        REQUIRE(arrived);
+        CHECK(*arrived == along);
+        // Its design; a plan has no crew.
+        if (ship.kind == 0) {
+            auto plan = twin;
+            plan.level = plan.experience = 0;
+            plan.captured = plan.refitting = false;
+            plan.extra = 0;  // a design has the eight places of BUILD, only a ship can have more devices
+            plan.source = sim::kDesignScratchSlot - 1;
+            Bag plans;
+            plans.designs = {plan};
+            for (const auto word : {kBagWord, kAlongWord}) {
+                Bag read;
+                for (const std::string& line : bag_lines(word, plans)) {
+                    CHECK(read_bag_line(line, read));
+                }
+                CHECK(read == plans);
+            }
+        }
+    }
+    // One more than the highest is no ship.
+    for (const auto* bad :
+         {"1000 0 0 0 0 0 -1", "-1 5 0 0 0 0 -1", "-1 0 7 0 0 0 -1", "-1 0 0 7 0 0 -1", "-1 0 0 0 6 0 -1",
+          "-1 0 0 0 0 32767 -1", "-1 0 0 0 0 0 67", "-1 0 -1 0 0 0 -1", "-1 0 0 0 0 -1 -1"}) {
+        CAPTURE(bad);
+        Bag bag;
+        CHECK_FALSE(read_bag_line(std::string{"along ship "} + bad + " 0:0:0:0///A", bag));
+    }
+}
+
+TEST_CASE("campaign fleet: a run and a save with a crew above a thousand, as 0.167.0 wrote them (#2850)",
+          "[campaign][bag][runs]") {
+    const auto package = package_of(two_maps(R"({"ships":{}})"));
+    Run run = start_run(*package, Level::normal, 7);
+    auto lines = run_lines(run);
+    // The line as that program wrote it, not as this one does.
+    lines.emplace_back("bag ship -1 0 3 1 4 1001 -1 1:8:2:1/2,3,1,2,0/9/A%20B");
+    const auto saved = parse_run(lines);
+    REQUIRE(saved);
+    REQUIRE(saved->bag.ships.size() == 1);
+    CHECK(saved->bag.ships.front().experience == 1001);
+    CHECK(run_lines(*saved) == lines);
+    const RunFile file{.ruler = "R", .entrances = {{.run = *saved}}, .files = pack_files(package->files)};
+    const auto read = read_run_file(write_run_file(file));
+    INFO((read ? std::string{} : read.error().text));
+    REQUIRE(read);
+    CHECK(read->last() == *saved);
+    const std::vector<std::string> along{"along ship 0 0 3 1 4 1001 -1 1:8:2:1/2,3,1,2,0/9/A%20B", "along fleet 0 0"};
+    CHECK(parse_along(along, &saved->bag));
 }
 
 TEST_CASE("campaign fleet: strangers cannot put unchecked parts into a run or save", "[campaign][bag]") {

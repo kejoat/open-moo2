@@ -567,13 +567,22 @@ bool read_ship_line(std::string_view line, Bag& bag, bool blueprint, bool arriva
         return false;
     }
     sim::FleetShip ship;
-    for (int* field :
-         {&ship.source, &ship.kind, &ship.drive, &ship.armour, &ship.level, &ship.experience, &ship.officer}) {
+    // Each with the limit of its own: the same that fleet_numbers() has, so that all that is written can be read
+    // (#2850).
+    struct Field {
+        int& value;
+        int low, most;
+    };
+    for (const Field& field :
+         {Field{ship.source, -1, kMostWaiting - 1}, Field{ship.kind, -1, sim::kLastShipKind},
+          Field{ship.drive, 0, sim::kDesignDrives - 1}, Field{ship.armour, 0, sim::kDesignArmours - 1},
+          Field{ship.level, 0, sim::kMostCrewLevel}, Field{ship.experience, 0, sim::kMostCrewExperience},
+          Field{ship.officer, -1, sim::kLeaderSlotCount - 1}}) {
         std::int64_t n = 0;
-        if (!read_number(cut(line, ' '), -1, static_cast<std::int64_t>(kMaxFleet), n)) {
+        if (!read_number(cut(line, ' '), field.low, field.most, n)) {
             return false;
         }
-        *field = static_cast<int>(n);
+        field.value = static_cast<int>(n);
     }
     if (!blueprint) {
         ship.captured = line.starts_with("captured ");
@@ -704,7 +713,8 @@ bool read_bag_line(std::string_view line, Bag& bag) {
         std::int64_t index = 0, level = 0, xp = 0;
         if (bag.ships.empty() || bag.ships.size() >= kMaxFleet || line.size() > 100 ||
             !read_number(cut(line, ' '), 0, static_cast<std::int64_t>(bag.ships.size()) - 1, index) ||
-            !read_number(cut(line, ' '), 0, 5, level) || !read_number(cut(line, ' '), 0, 32766, xp)) {
+            !read_number(cut(line, ' '), 0, sim::kMostCrewLevel, level) ||
+            !read_number(cut(line, ' '), 0, sim::kMostCrewExperience, xp)) {
             return false;
         }
         auto ship = bag.ships[static_cast<std::size_t>(index)];
@@ -728,10 +738,10 @@ bool read_bag_line(std::string_view line, Bag& bag) {
     }
     if (arrival && (what == "fleet" || what == "plans")) {
         auto& results = what == "fleet" ? bag.ship_results : bag.design_results;
+        const std::size_t most = what == "fleet" ? kMaxFleet : kMaxBlueprints;
         std::int64_t start = 0;
-        if (!read_number(cut(line, ' '), 0, static_cast<std::int64_t>(kMaxFleet), start) ||
-            static_cast<std::size_t>(start) != results.size() || line.empty() ||
-            results.size() + line.size() > (what == "fleet" ? kMaxFleet : kMaxBlueprints) ||
+        if (!read_number(cut(line, ' '), 0, static_cast<std::int64_t>(most), start) ||
+            static_cast<std::size_t>(start) != results.size() || line.empty() || results.size() + line.size() > most ||
             line.find_first_not_of("012345678") != std::string_view::npos) {
             return false;
         }
