@@ -652,7 +652,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   original asks twice for the same skill). Else the bombardment; with no hits and no planet-destroying weapon it goes straight
   to the invasion. A computer defender at difficulty 3 and above **surrenders** the star when it may (not its home star, no
   surrender mark yet, the star in the attacker's supply range, the defender has another star) and the bombs reach twice the
-  population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. Otherwise: with pops of the
+  population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. In a Remake campaign a
+  locked war rules out that surrender (#2590). Otherwise: with pops of the
   attacker's own race in the colony the bombs fall one by one until a trial invasion will succeed (ten trial ground fights,
   seven must be won; with transports arriving next turn the troops grow by four for each of them less two in all, and the fight starts with the infantry) - a last pop
   of the own race is spared when the attacker's personality (+0x27) is not 1 and it has transports, or the mind-control pick while the owner has not; without own pops, when the attacker reaches two of the defender's stars or the

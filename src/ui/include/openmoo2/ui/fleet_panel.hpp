@@ -29,6 +29,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/box_drag.hpp"
 #include "openmoo2/ui/fleet_marks.hpp"
+#include "openmoo2/ui/growing_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -213,7 +214,7 @@ struct FleetPanelHooks {
 };
 
 // The fleet box over the galaxy map: mark ships and send them to a star.
-class FleetPanel final : public Screen {
+class FleetPanel final : public MapBoxScreen {
 public:
     FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPanelArt> art, render::Point anchor,
                FleetPanelHooks hooks);
@@ -273,13 +274,16 @@ public:
     bool mark(FleetMark what);
     // The marked ships go to the star, as after a click on it (with the same boxes when they cannot).
     Transition send_to(std::size_t star);
-    // The box stays where it was once it is open, also when it gets shorter and when it comes back after another box.
+    // Keep the place after an order, including a resize since opening.
+    [[nodiscard]] render::Point map_anchor() const noexcept { return in_picture(anchor_); }
     [[nodiscard]] render::Point place() const noexcept { return {layout_.box.x, layout_.box.y}; }
     void set_place(render::Point place) noexcept;
 
 private:
     // New ships, closing, the trip plan and the input helpers.
     void set_view(sim::FleetPanelView view);
+    [[nodiscard]] FleetPanelLayout layout_at_anchor() const;
+    render::Rect reanchor(render::Point anchor) override;
     Transition close();
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
     [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;

@@ -8,6 +8,7 @@
 
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/leaders.hpp"
@@ -173,7 +174,7 @@ void hand_over(TurnState& ts, int star, int giver, int taker) {
 
 // Offers made in a battle are carried out here when both sides still live.
 void give_up_beaten_stars(TurnState& ts, const TurnRules& rules) {
-    constexpr int kPlayerDead = 0x24;
+    constexpr int kPlayerDead = 0x24, kFirstWar = 4;
     const EmpireLayout& lay = layout_of(ts.players);
     for (int p = ts.num_players - 1; p >= 0; --p) {
         for (int s = ts.num_stars - 1; s >= 0; --s) {
@@ -183,6 +184,11 @@ void give_up_beaten_stars(TurnState& ts, const TurnRules& rules) {
             }
             ts.stars.w8_of(s, kStarClaim, p, 0xFF);
             const int taker = mark - lay.promise_base;
+            // An older save can still offer a star without peace. A lock on the peace itself keeps the deal.
+            if (treaty_locked(ts.players, p, taker, ts.stardate) &&
+                ts.players.i8_of(p, dip::kTreaty, taker) >= kFirstWar) {
+                continue;
+            }
             if (taker < ts.num_players && ts.players.u8(p, kPlayerDead) == 0 &&
                 ts.players.u8(taker, kPlayerDead) == 0 && may_hand_over(ts, ts.players, rules, s, p, taker)) {
                 OPENMOO2_LOG_DEBUG("sim", "diplomacy: star {} handed by empire {} to {} after a battle", s, p, taker);

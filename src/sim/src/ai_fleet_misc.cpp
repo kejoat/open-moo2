@@ -439,6 +439,9 @@ void AiFleets::invasion_plan() {
         return;
     }
     const int owner = pl.i8(p_, 0x7CA);
+    if (treaty_locked(pl, p_, owner, env_.stardate)) {
+        return;  // Keep the plan until the campaign allows war.
+    }
     const int c = s.planets.i16(t, 0);
     if (c != -1 && s.colonies.i8(c, 0) == owner) {
         const int staging = econ::star_byte(pl.u8(p_, 0x59E));

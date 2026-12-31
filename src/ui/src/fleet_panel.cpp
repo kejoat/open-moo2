@@ -504,8 +504,7 @@ FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPane
 // Takes new ships: layout anew, all that can be sent marked, scrolled to the top.
 void FleetPanel::set_view(sim::FleetPanelView view) {
     view_ = std::move(view);
-    layout_ = fleet_panel_layout(view_, anchor_,
-                                 hooks_.last_width ? std::optional<std::int32_t>{*hooks_.last_width} : std::nullopt);
+    layout_ = layout_at_anchor();
     if (hooks_.last_width) {
         *hooks_.last_width = layout_.box.w;  // the next panel takes this width
     }
@@ -548,6 +547,18 @@ std::vector<std::uint16_t> FleetPanel::slots() const {
 void FleetPanel::clear_marks() {
     state_.marked.assign(view_.ships.size(), false);
     all_marked_ = false;
+}
+
+FleetPanelLayout FleetPanel::layout_at_anchor() const {
+    return fleet_panel_layout(view_, anchor_,
+                              hooks_.last_width ? std::optional<std::int32_t>{*hooks_.last_width} : std::nullopt);
+}
+
+render::Rect FleetPanel::reanchor(render::Point anchor) {
+    anchor_ = anchor;
+    layout_ = layout_at_anchor();
+    place_ = place();
+    return layout_.box;
 }
 
 // Moves the box.

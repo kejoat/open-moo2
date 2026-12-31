@@ -130,7 +130,7 @@ script goes on.
 | `act.give_building(who, place, number)` | gives its largest colony at the place a building |
 | `act.reveal_star(who, place)` | it has seen the star from now on |
 | `act.set_treaty(who, whom, treaty)` | sets the treaty of the two: the five words of `game.treaty` |
-| `act.lock_treaty(who, whom, turns)` | nobody can end their treaty or war for 1 to 1000 turns |
+| `act.lock_treaty(who, whom, turns)` | nobody can end their treaty or war for 1 to 1000 turns. Neither empire sends a fleet on a secret attack against the other or gives up a star for peace during that time |
 | `act.declare_war(who, whom)` | they are at war |
 | `act.change_relation(who, whom, amount)` | changes what the two think of each other, from -100 to 100 |
 

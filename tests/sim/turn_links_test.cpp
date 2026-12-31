@@ -202,6 +202,19 @@ TEST_CASE("turn links: a star a computer empire gave up in a battle belongs to t
     REQUIRE(run_only(last, rules, kStepAiComputeData).ok);
     CHECK(last.stars.u8(1, kMark + 1) == kNone8);
 
+    // A save between battle and hand-over can carry the offer even in a locked war (#2590).
+    for (const int treaty : {3, 6}) {
+        CAPTURE(treaty);
+        TurnState locked = t;
+        locked.players.w8_of(0, dip::kTreaty, 1, treaty);
+        locked.players.w8_of(1, dip::kTreaty, 0, treaty);
+        lock_treaty(locked.players, 0, 1, 35020);
+        REQUIRE(run_only(locked, rules, kStepAiComputeData).ok);
+        CHECK(locked.stars.u8(1, kMark + 1) == (treaty == 6 ? kNone8 : 0));
+        REQUIRE(run_only(locked, rules, kStepAbsorbPass).ok);
+        CHECK(locked.colonies.u8(1, 0) == (treaty == 6 ? 1 : 0));
+    }
+
     REQUIRE(run_only(t, rules, kStepAiComputeData).ok);
     CHECK(t.stars.u8(1, kMark + 1) == 0);
     REQUIRE(run_only(t, rules, kStepAbsorbPass).ok);

@@ -343,6 +343,9 @@ start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](dip
 3. War is declared on the owner (0x51078, `diplomacy.md` section 4) when the planning empire has strength against that
    owner at the target's star next turn (data table `at_star`, turn 1). This also happens when step 2 found no fleet.
 
+In a Remake campaign a treaty lock with the recorded owner makes the plan wait before step 2 (#2591). An ordinary
+truce still lets the fleet leave as in the original.
+
 **Transports** (0xDA99C), the empire's ships last first:
 - warships (kind 0) with mission 1 (attack) or 6 (invasion) fill two per-star arrays: 1 for a fleet in orbit, else the
   smallest turns left + 1 of a fleet on its way there; a fleet in orbit also records its star as the star to follow

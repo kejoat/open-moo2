@@ -671,6 +671,11 @@ star, are mistakes with file, line and station: nothing is cut. (In a saved game
 and of two places at one star the last name stays, #1410.) The width is measured with the fonts of the player's data, in all
 languages of the campaign, before it starts.
 
+**Treaty locks in battle and on the map.** A computer empire gives up a star in return for peace. While the campaign
+locks the war, the attack continues without that offer. A pending surrender in a save is dropped during a locked war.
+Locking the peace after the deal still lets the attacker take the star (#2590). A secret plan against an empire can still be made,
+but sends no fleet while the treaty between the two empires is locked (#2591). A truce on its own still allows the trip.
+
 **How it works.** The marks are no part of the records of the game: `sim/campaign_marks.hpp` keeps the group and the hold of every
 ship and the locks beside the ship and the player table (`RecordTable::mark`), so they go with the tables through every part of a turn.
 The mark goes when the ship goes. Without a campaign there are no marks, and every question ends at once with "no". The orders are in
