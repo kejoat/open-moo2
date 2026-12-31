@@ -395,25 +395,45 @@ private:
                 help, german ? "Diese Regeln passen nicht zusammen" : "These rules do not fit together",
                 german ? std::format("Technischer Grund: {}", valid.error()) : valid.error()));
         }
+        campaign::Choices now = choices_;
+        campaign::note_rules(first_ != nullptr ? campaign::options_for(c(), *first_) : c().rule_options, *valid, now);
         const int number = campaign::value_of(c(), choices_, StartOption::players);
-        // How many empires there are to be, against the room these rules leave.
-        const int most = sim::most_empires(size(), sim::galaxy_options_from(*valid));
+        // How many empires there are to be, against the room these rules leave on every first map that can come: a
+        // smaller one behind a story would take fewer without a word (#2686).
+        const int most = campaign::room_at_start(c(), now, campaign::level_of(now, level_));
         const int wanted = number > 0 ? number : campaign::fewest_players(c());
-        if (wanted > most && first_ != nullptr && first_size_counts()) {
+        if (wanted > most) {
+            OPENMOO2_LOG_DEBUG("app", "campaign: the rules leave room for {} empires, {} are wanted", most, wanted);
             return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
-                help, german ? "Zu wenig Platz" : "Not enough room",
-                german
-                    ? std::format("Mit diesen Regeln fasst die Galaxie nur {} Reiche, es sollen aber {} sein. Wähle "
-                                  "mehr Sterne, oder geh zurück und nimm eine größere Galaxie oder weniger Reiche.",
-                                  most, wanted)
-                    : std::format("With these rules the galaxy holds only {} empires, but there are to be {}. Choose "
-                                  "more stars, or go back and take a larger galaxy or fewer empires.",
-                                  most, wanted)));
+                help, german ? "Zu wenig Platz" : "Not enough room", no_room(most, wanted, *valid)));
         }
-        campaign::note_rules(first_ != nullptr ? campaign::options_for(c(), *first_) : c().rule_options, *valid,
-                             choices_);
+        choices_ = std::move(now);
         look_at_start();
         return go_on(Step::rules);
+    }
+    // The words of the box: the galaxy that was chosen is too small, or another one this campaign can begin with.
+    [[nodiscard]] std::string no_room(int most, int wanted, const std::vector<std::string>& rules) const {
+        const bool german = session_.language == Language::german;
+        if (first_ != nullptr && first_size_counts() &&
+            sim::most_empires(size(), sim::galaxy_options_from(rules)) <= most) {
+            return german ? std::format(
+                                "Mit diesen Regeln fasst die Galaxie nur {} Reiche, es sollen aber {} sein. Wähle mehr "
+                                "Sterne, oder geh zurück und nimm eine größere Galaxie oder weniger Reiche.",
+                                most, wanted)
+                          : std::format(
+                                "With these rules the galaxy holds only {} empires, but there are to be {}. Choose "
+                                "more stars, or go back and take a larger galaxy or fewer empires.",
+                                most, wanted);
+        }
+        return german ? std::format(
+                            "Diese Kampagne kann mit verschiedenen Galaxien beginnen. Mit diesen Regeln fasst eine "
+                            "davon nur {} Reiche, es sollen aber {} sein. Wähle mehr Sterne, oder geh zurück und nimm "
+                            "weniger Reiche.",
+                            most, wanted)
+                      : std::format(
+                            "This campaign can begin with different galaxies. With these rules one of them holds only "
+                            "{} empires, but there are to be {}. Choose more stars, or go back and take fewer empires.",
+                            most, wanted);
     }
     // Whether the number of empires on the first map is the chosen one.
     [[nodiscard]] bool first_size_counts() const {

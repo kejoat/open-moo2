@@ -1233,21 +1233,16 @@ TEST_CASE("campaign start: a guided page shows the limits of a drawn number (#26
     CHECK(page.state().by_lot == std::pair<int, int>{3, 8});  // the smallest galaxy holds eight
 }
 
-// A choice stands before two first maps, a huge one and a small one: only as many empires are drawn as fit into both.
-TEST_CASE("campaign start: the limits of a drawn number hold for every first map (#2636, needs MOO2_LBX_DIR)",
-          "[app][campaign][data]") {
-    const std::string dir = data_folder();
-    if (dir.empty()) {
-        SKIP("MOO2_LBX_DIR is not set");
-    }
-    const Changes two{
-        {R"("banner": 2)", R"("banner": 2, "screens": "new_game")"},
-        {R"("rules": { "preset": "recommended" })",
-         R"("rules": { "preset": "recommended" }, "choices": { "players": { "from": 3, "to": 13, "drawn": true } })"},
-        {R"("seed": 1207, "size": 0)", R"("seed": "random", "size": 3)"},
-        {R"("briefing": {)", R"("others": "as_chosen", "briefing": {)"},
-        {R"("start": "colony")", R"("start": "way")"},
-        {R"("nodes": [)", R"("nodes": [
+// The sample "one-map" with a choice before two first maps, a huge one and a small one. `rules` and `players`: what
+// the campaign says about them.
+Changes two_first_maps(const std::string& rules, const std::string& players) {
+    return {{R"("banner": 2)", R"("banner": 2, "screens": "new_game")"},
+            {R"("rules": { "preset": "recommended" })",
+             R"("rules": { "preset": "recommended")" + rules + R"( }, "choices": { "players": { )" + players + " } }"},
+            {R"("seed": 1207, "size": 0)", R"("seed": "random", "size": 3)"},
+            {R"("briefing": {)", R"("others": "as_chosen", "briefing": {)"},
+            {R"("start": "colony")", R"("start": "way")"},
+            {R"("nodes": [)", R"("nodes": [
             { "id": "way", "kind": "choice", "title": "colony.title", "text": "colony.reminder",
               "options": [{ "id": "large", "text": "colony.title", "to": "colony" },
                           { "id": "little", "text": "home.title", "to": "small" }] },
@@ -1259,13 +1254,69 @@ TEST_CASE("campaign start: the limits of a drawn number hold for every first map
               "goals": [{ "id": "systems", "need": "required", "points": 100,
                           "when": { "is": "owns_systems", "who": "player", "count": 2 } }],
               "links": [{ "on": "won", "to": "home" }] },)"}};
+}
+
+// A choice stands before two first maps, a huge one and a small one: only as many empires are drawn as fit into both.
+TEST_CASE("campaign start: the limits of a drawn number hold for every first map (#2636, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
     Program p{dir};
-    const std::string error = p.start_with("one-map", two);
+    const std::string error = p.start_with("one-map", two_first_maps("", R"("from": 3, "to": 13, "drawn": true)"));
     INFO(error);
     REQUIRE(error.empty());
     const auto& page = p.screen<ui::NewGameOptionsScreen>();
     CHECK(page.state().settings.galaxy_size == 3);
     CHECK(page.state().by_lot == std::pair<int, int>{3, 8});
+}
+
+// Rules that leave too little room on the small one, too: the player is told and keeps the choice, no number is made
+// smaller without a word.
+TEST_CASE(
+    "campaign start: rules are refused that leave too little room on another first map (#2686, needs MOO2_LBX_DIR)",
+    "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool german : {false, true}) {
+        CAPTURE(german);
+        Program p{dir};
+        p.session.language = german ? Language::german : Language::english;
+        const std::string error =
+            p.start_with("one-map", two_first_maps(R"(, "open": "ask")", R"("from": 2, "to": 13)"));
+        INFO(error);
+        REQUIRE(error.empty());
+        const auto settings = [&] { return p.screen<ui::NewGameOptionsScreen>().state().settings; };
+        const auto take = [&](int players) {
+            for (int n = 0; n < 20 && (settings().random_players || settings().players != players); ++n) {
+                p.click_option(sim::OptionKind::players);
+            }
+            REQUIRE(settings().players == players);
+            p.click(kAcceptOptions);
+            REQUIRE(p.top() == "rules");
+        };
+        take(8);
+        switch_rule(p, "opt.galaxy.half_stars");
+        p.press(ui::Key::enter);
+        REQUIRE(p.top() == "help-box");
+        const std::string told = p.screen<ui::HelpBoxScreen>().text();
+        INFO(told);
+        CHECK(told.find(german ? "nur 3 Reiche, es sollen aber 8 sein" : "only 3 empires, but there are to be 8") !=
+              std::string::npos);
+        CHECK(told.find(german ? "verschiedenen Galaxien" : "different galaxies") != std::string::npos);
+        p.press(ui::Key::escape);
+        REQUIRE(p.top() == "rules");
+        p.press(ui::Key::escape);
+        REQUIRE(p.top() == "new-game-options");
+        CHECK(settings().players == 8);  // the choice is as it was
+        take(3);                         // as many as both hold: the same rules go through
+        switch_rule(p, "opt.galaxy.half_stars");
+        p.press(ui::Key::enter);
+        CHECK(p.top() == "race-select");
+    }
 }
 
 // A rule table with fewer races than empires: the refusal names the table, not the number that was drawn (#2637).
