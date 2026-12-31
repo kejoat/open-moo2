@@ -1232,3 +1232,18 @@ TEST_CASE("campaign start: a guided page shows the limits of a drawn number (#26
     CHECK(page.tooltip({ui::kOptionPictureAt[3].x + 20, ui::kOptionPictureAt[3].y + 20}).empty());  // guided: no limits
     CHECK(page.state().by_lot == std::pair<int, int>{3, 8});  // the smallest galaxy holds eight
 }
+
+TEST_CASE("campaign start: --empires leaves the map of a campaign alone (#2669, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir};
+    p.options.empires = 9;
+    const std::string error = p.start_with("one-map", {});
+    INFO(error);
+    REQUIRE(error.empty());
+    REQUIRE(p.session.save);
+    CHECK(p.session.save->player_count == 2);
+}
