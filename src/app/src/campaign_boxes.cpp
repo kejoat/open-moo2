@@ -746,11 +746,13 @@ std::string along_text(const Session& session, const campaign::Bag& along, const
         parts.push_back(say("Waiting for a later map:", "Auf eine spätere Karte warten:") + "\n" + waits);
     }
     if (bag.given_up > 0) {
-        parts.push_back(say(std::format("{} of your ships had to be given up: at most {} can wait for a later map.",
-                                        bag.given_up, campaign::kMostWaiting),
-                            std::format("{} deiner Schiffe mussten aufgegeben werden: Höchstens {} können auf eine "
-                                        "spätere Karte warten.",
-                                        bag.given_up, campaign::kMostWaiting)));
+        const bool one = bag.given_up == 1;
+        parts.push_back(say(
+            std::format("{} of your ships had to be given up: at most {} can wait for a later map.",
+                        one ? "One" : std::to_string(bag.given_up), campaign::kMostWaiting),
+            std::format("{} aufgegeben werden: Höchstens {} können auf eine spätere Karte warten.",
+                        one ? "Eines deiner Schiffe musste" : std::format("{} deiner Schiffe mussten", bag.given_up),
+                        campaign::kMostWaiting)));
     }
     if (const auto n = along.gone.size(); n > 0) {
         parts.push_back(say(

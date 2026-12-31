@@ -295,7 +295,12 @@ bool Work::show_map(std::string_view station) {
     if (map_ != station) {
         finish_typing();
         map_ = station;
+        // Only another map is shown, the campaign is the same: what the switch of the ships brings back stays (#2851).
+        const std::vector<ChartStation> before = std::move(chart_.stations);
         renew();
+        for (std::size_t i = 0; i < std::min(before.size(), chart_.stations.size()); ++i) {
+            chart_.stations[i].ships_off = before[i].ships_off;
+        }
     }
     return true;
 }

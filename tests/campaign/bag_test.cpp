@@ -32,13 +32,12 @@ bool has(std::string_view text, std::string_view part) {
 // Two maps behind each other; into the second one comes what `bring` says ("" = the word is not there).
 std::string two_maps(const std::string& bring) {
     std::string json = test::with(test::small_campaign(), "\"to\": \"good\"", "\"to\": \"second\"");
-    return test::with(
-        json, "{ \"id\": \"good\"",
-        R"({ "id": "second", "kind": "map", "title": "first.title",
+    return test::with(json, "{ \"id\": \"good\"",
+                      R"({ "id": "second", "kind": "map", "title": "first.title",
 "galaxy": { "source": "generated", "seed": 7, "size": 0 },
 "empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
 )" + (bring.empty() ? bring : "\"bring\": " + bring + ",\n") +
-            R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
+                          R"("goals": [{ "id": "go", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }],
 "links": [{ "on": "won", "to": "good" }] },
 { "id": "good")");
 }
@@ -213,41 +212,63 @@ TEST_CASE("campaign fleet: more than 500 ships cannot be asked for (#2525)", "[c
 }
 
 TEST_CASE("campaign fleet: a run file that is too large forgets its oldest stations (#2525)", "[campaign][bag][runs]") {
-    // Every map gives a thousand ships that are all different and lets the ones before go: no campaign does that.
     const auto package = package_of(two_maps(R"({"ships":{}})"));
     Run run = start_run(*package, Level::normal, 7);
     RunFile file{.ruler = "R", .files = pack_files(package->files)};
     for (int map = 0; map < 120; ++map) {
-        run.bag.ships.clear();
-        for (int n = 0; n < kMostWaiting; ++n) {
-            sim::FleetShip ship{
-                .design = {.name = std::string(12, '\xF4') + std::to_string(n % 1000), .hull = 4, .picture = 32}};
-            for (std::size_t w = 0; w < 8; ++w) {
-                ship.design.weapons[w] = {.weapon = static_cast<std::uint8_t>(1 + (map + n) % 39),
-                                          .count = static_cast<std::uint8_t>(1 + n % 99),
-                                          .arc = 16,
-                                          .mods = static_cast<std::uint16_t>((n * 31 + map * 7 + 1000) & 0x7FFF),
-                                          .ammo = 20};
-            }
-            run.bag.ships.push_back(std::move(ship));
-        }
+        run.bag.ships = test::thousand_ships(map);
         run.attempts = map + 1;
         file.entrances.push_back({.run = run});
     }
     file.current = file.entrances.size() - 1;
     REQUIRE(write_run_file(file).size() > kMaxRunFile);
-    const auto bytes = write_fitting_run_file(file);
-    CHECK(bytes.size() <= kMaxRunFile);
-    const auto read = read_run_file(bytes);
-    REQUIRE(read);
-    CHECK(read->entrances.size() > 10);
-    CHECK(read->last() == file.last());
-    CHECK(read->entrances.front().run != file.entrances.front().run);
-    // Standing at the oldest one, that one stays.
-    file.current = 0;
-    const auto first = read_run_file(write_fitting_run_file(file));
-    REQUIRE(first);
-    CHECK(first->last() == file.last());
+    for (const std::size_t stands : {file.entrances.size() - 1, std::size_t{0}, std::size_t{3}}) {
+        CAPTURE(stands);
+        file.current = stands;
+        const auto fitting = write_fitting_run_file(file);
+        CHECK(fitting.bytes.size() <= kMaxRunFile);
+        const auto read = read_run_file(fitting.bytes);
+        REQUIRE(read);
+        CHECK(read->entrances.size() + fitting.forgotten == file.entrances.size());
+        CHECK(read->last() == file.last());  // where he stands stays, also when it is the oldest one
+        CHECK(read->entrances.back().run == file.entrances.back().run);
+        // The running program can forget the same ones, and one less would have been too few (#2851).
+        RunFile shorter = file;
+        forget_oldest(shorter, fitting.forgotten);
+        CHECK(shorter.entrances == read->entrances);
+        CHECK(shorter.current == read->current);
+        shorter = file;
+        forget_oldest(shorter, fitting.forgotten - 1);
+        CHECK(write_run_file(shorter).size() > kMaxRunFile);
+    }
+}
+
+TEST_CASE("campaign fleet: what has room in a run file keeps every station (#2851)", "[campaign][bag][runs]") {
+    const auto package = package_of(two_maps(R"({"ships":{}})"));
+    RunFile file{.ruler = "R", .files = pack_files(package->files)};
+    Run run = start_run(*package, Level::normal, 7);
+    for (int n = 0; n < 5; ++n) {
+        run.attempts = n + 1;
+        file.entrances.push_back({.run = run});
+    }
+    file.current = 2;
+    const auto fitting = write_fitting_run_file(file);
+    CHECK(fitting.forgotten == 0);
+    CHECK(fitting.bytes == write_run_file(file));
+    const auto left = [&](std::size_t count) {
+        RunFile shorter = file;
+        forget_oldest(shorter, count);
+        std::vector<std::int64_t> out;
+        for (const Entrance& e : shorter.entrances) {
+            out.push_back(e.run.attempts);
+        }
+        CHECK(shorter.last().attempts == 3);
+        return out;
+    };
+    CHECK(left(0) == std::vector<std::int64_t>{1, 2, 3, 4, 5});
+    CHECK(left(1) == std::vector<std::int64_t>{2, 3, 4, 5});
+    CHECK(left(3) == std::vector<std::int64_t>{3, 5});
+    CHECK(left(9) == std::vector<std::int64_t>{3});
 }
 
 TEST_CASE("campaign fleet: every map of the longest campaign adds three hundred survivors", "[campaign][bag][runs]") {

@@ -141,8 +141,9 @@ void make_room(const Session& session, const fs::path& fresh) {
 }
 
 // Writes the way. The file of before is replaced whole or stays; one that is no run any more gets a copy beside it.
+// What had no room in the file is not in `way` any more either, else it would come back as the newest (#2851).
 bool write_way(const Session& session, const fs::path& file, const std::optional<std::vector<std::uint8_t>>& known,
-               const campaign::RunFile& way) {
+               campaign::RunFile& way) {
     std::error_code ec;
     if (const std::string problem = save_folder_problem(file.parent_path()); !problem.empty()) {
         OPENMOO2_LOG_WARN("app", "campaign: the run is not kept: {}", problem);
@@ -150,7 +151,7 @@ bool write_way(const Session& session, const fs::path& file, const std::optional
     }
     fs::create_directories(file.parent_path(), ec);
     const bool fresh = !fs::exists(file, ec);
-    const std::vector<std::uint8_t> bytes = campaign::write_fitting_run_file(way);
+    const auto [bytes, forgotten] = campaign::write_fitting_run_file(way);
     if (bytes.size() > campaign::kMaxRunFile) {  // nobody could read it: the state of before is worth more
         OPENMOO2_LOG_WARN("app", "campaign: the run is not kept: {} bytes, at most {} can be read", bytes.size(),
                           campaign::kMaxRunFile);
@@ -163,6 +164,7 @@ bool write_way(const Session& session, const fs::path& file, const std::optional
                           file_problem_text(*problem, bytes.size()));
         return false;
     }
+    campaign::forget_oldest(way, forgotten);
     if (fresh) {
         make_room(session, file);
     }

@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <map>
 #include <numeric>
+#include <set>
 #include <tuple>
 #include <utility>
 
@@ -48,14 +50,39 @@ int give_up(std::vector<FleetShip>& ships) {
     OPENMOO2_LOG_WARN("campaign", "{} ships are given up, more than {} cannot wait", gone, kMostWaiting);
     return gone;
 }
+// The places that the starting orders of a map take, in the order in which mission.cpp carries them out. Ships that a
+// later order takes away again make room for the next ones. The few ships of the new game itself are not counted.
+struct StartOrders {
+    const sim::Mission& mission;
+    std::int64_t now = 0, most = 0;
+    std::map<int, std::int64_t> groups{}, loose{};  // by group; those without one by empire
+    std::set<int> closed{};                         // goals: each is closed once, and its own orders follow
+
+    void follow(const std::vector<sim::CampaignOrder>& orders) {
+        using Kind = sim::CampaignOrderKind;
+        for (const auto& o : orders) {
+            if (o.kind == Kind::create_ships) {
+                (o.index >= 0 ? groups[o.index] : loose[o.who]) += o.amount;
+                now += o.amount;
+                most = std::max(most, now);
+            } else if (o.kind == Kind::remove_group) {
+                now -= std::exchange(groups[o.index], std::int64_t{0});
+            } else if (o.kind == Kind::remove_ships) {
+                now -= std::exchange(loose[o.who], std::int64_t{0});
+            } else if (o.kind == Kind::end_goal && o.index >= 0 &&
+                       static_cast<std::size_t>(o.index) < mission.goals.size() && closed.insert(o.index).second &&
+                       o.state == sim::GoalState::reached) {
+                follow(mission.goals[static_cast<std::size_t>(o.index)].then);
+            }
+        }
+    }
+};
 }  // namespace
 
 int arrival_room(const sim::TurnState& game, const sim::Mission& mission) {
-    std::int64_t room = sim::fleet_room(game);
-    for (const auto& order : mission.at_start) {
-        room -= order.kind == sim::CampaignOrderKind::create_ships ? order.amount : 0;
-    }
-    return static_cast<int>(std::max<std::int64_t>(room, 0));
+    StartOrders start{.mission = mission};
+    start.follow(mission.at_start);
+    return static_cast<int>(std::max<std::int64_t>(sim::fleet_room(game) - start.most, 0));
 }
 
 void pack_fleet(Bag& out, const Bag& along, const sim::TurnState& game, int who, bool ships, bool designs) {

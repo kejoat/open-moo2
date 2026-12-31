@@ -1437,6 +1437,48 @@ TEST_CASE("campaign runs: a full disk leaves the file of before (#2103)", "[app]
     CHECK(stands().station == "second");
 }
 
+TEST_CASE("campaign runs: a station without room in the file does not come back as the newest (#2851)",
+          "[app][campaign][runs]") {
+    Game g = running_game("campaign-run-full", save::SidecarMode::modern);
+    put_campaign(g.session, two_maps());
+    const auto package = g.session.campaign->package;
+    campaign::Run run = g.session.campaign->run;
+    run.station = "second";
+    run.results = {{.station = "first", .result = "won", .turns = 2, .points = 0}};
+    campaign::RunFile way{.ruler = "R", .files = campaign::pack_files(package->files)};
+    const auto next = [&](int n) {  // another way to the second map, with another fleet
+        run.results.front().points = n;
+        run.bag.ships = test::thousand_ships(n);
+        return run;
+    };
+    int points = 0;
+    for (; points < 100; ++points) {
+        way.entrances.push_back({.run = next(points)});
+    }
+    way.current = way.entrances.size() - 1;
+    g.session.campaign_way = std::make_shared<const app::CampaignWay>(app::CampaignWay{.file = std::move(way)});
+    std::vector<std::int64_t> before;
+    for (int n = 0; n < 2; ++n, ++points) {
+        app::note_station(g.session, *package, next(points), {.ruler = "R"});
+        const auto runs = app::stored_runs(g.session);
+        REQUIRE(runs.size() == 1);
+        std::vector<std::int64_t> now;
+        for (const campaign::Entrance& e : runs.front().file.entrances) {
+            now.push_back(e.run.results.front().points);
+        }
+        CAPTURE(n, now);
+        CHECK(now.size() < 100);
+        CHECK(now.back() == points);
+        CHECK(std::ranges::is_sorted(now));  // the newest are still the newest
+        // The running program knows the same stations as the file.
+        CHECK(g.session.campaign_way->file.entrances == runs.front().file.entrances);
+        CHECK(g.session.campaign_way->file.current == runs.front().file.current);
+        CHECK(app::run_is_kept(g.session, run));
+        CHECK((before.empty() || now.size() + 1 >= before.size()));  // one came, so about one goes
+        before = std::move(now);
+    }
+}
+
 TEST_CASE("campaign runs: two programs that write into one run lose no station (#2103)", "[app][campaign][runs]") {
     Game a = running_game("campaign-run-two-a", save::SidecarMode::modern);
     put_campaign(a.session, two_maps());
