@@ -966,6 +966,9 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - **The lucky event that completes a research** is a breakthrough, too: the points beyond the cost stay (#1837).
 - The event that steals research points can take from what is kept, as from all collected points.
 - With `fix.turn.economy_step_first` the breakthrough comes before the events. The lucky event then passes by an empire that has just finished a field, so the rest stays (#2003).
+- **What a computer empire chooses next** (#2585): among the fields it can finish within 15 turns at the **whole** price, one that is nearly paid weighs more, because the turns of the
+  weight count what is left to pay. The limit itself does not count the kept points, on purpose: every way that did made the computer empires weaker. All ways with their numbers:
+  [`balance.md`](balance.md), "Kept research points and the choice of the computer empires". A person's window shows what is left to pay, with the waiting for the chance.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
 **`opt.research.repeat_each_tech` and `opt.research.repeat_each_tech_half`** (#1692; Remake only, off, in no preset): a field stays open until a

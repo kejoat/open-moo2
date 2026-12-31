@@ -200,3 +200,64 @@ TEST_CASE("research surplus: what an event that completes a field leaves over (#
         CHECK(research.surplus_after(0, field, cost - 1) == 0);
     }
 }
+
+TEST_CASE("research surplus: a computer empire prefers what is nearly paid, within its reach (#2585)", "[research]") {
+    const ResearchRules plain = rules(false);
+    const ResearchRules kept = rules(true);
+    const auto price = [&](int f) { return plain.field_cost[static_cast<std::size_t>(f)]; };
+    // Three fields: one, another of at least twice its price, and one far beyond the 15 turns an empire looks ahead.
+    std::vector<int> fields;
+    for (int f = 1; f < kFirstRepeatField; ++f) {
+        const bool start = f == 22 || f == 23 || f == 28 || f == 29 || f == 55 || f == 57;
+        if (!start && plain.field_apps[static_cast<std::size_t>(f)][0] != 0) {
+            fields.push_back(f);
+        }
+    }
+    std::ranges::stable_sort(fields, {}, price);
+    const auto from = [&](int least) {
+        return *std::ranges::find_if(fields, [&](int f) { return price(f) >= least; });
+    };
+    const int cheap = from(400);
+    const int dear = from(2 * price(cheap));
+    const int far = fields.back();
+    const int income = price(dear) / 14;
+    REQUIRE(price(far) / income > 15);
+    // Which field is chosen with `points` collected, and where the generator stands afterwards.
+    const auto choose = [&](const ResearchRules& r, int points) {
+        std::vector<std::pair<int, std::uint32_t>> chosen;
+        for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+            ResearchState s;
+            s.num_players = 2;
+            s.rng.set_seed(seed * 2654435761U);
+            for (const int f : {22, 23, 28, 29, 55, 57}) {
+                s.players.w8(0, kFieldState + f, 3);
+            }
+            for (const int f : {cheap, dear, far}) {
+                s.players.w8(0, kFieldState + f, 2);
+                s.players.w8(0, kAppState + r.field_apps[static_cast<std::size_t>(f)][0], 1);
+            }
+            s.players.w16(0, kIncome, income);
+            s.players.w32(0, kPoints, points);
+            const auto app = Research(s, r).ai_choose_target_app(0);
+            REQUIRE(app.has_value());
+            REQUIRE(*app > 0);
+            chosen.emplace_back(r.app_field[static_cast<std::size_t>(*app)], s.rng.seed());
+        }
+        return chosen;
+    };
+    const auto times = [](const std::vector<std::pair<int, std::uint32_t>>& chosen, int field) {
+        return std::ranges::count_if(chosen, [&](const auto& p) { return p.first == field; });
+    };
+    const auto today = choose(plain, 0);
+    CAPTURE(cheap, dear, far, times(today, cheap), times(today, dear));
+    CHECK(times(today, cheap) > 0);
+    CHECK(times(today, dear) > 0);
+    CHECK(choose(plain, price(cheap)) == today);  // without the option nothing looks at the points
+    CHECK(choose(kept, 0) == today);              // and with it nothing changes while nothing is kept
+    // The price of the first is there: it is chosen more often.
+    const auto paid = choose(kept, price(cheap));
+    CHECK(times(paid, cheap) > times(today, cheap));
+    // Points that would bring the far one within 15 turns do not: it stays out of reach (measured, balance.md).
+    const int rest = price(far) - 10 * income;
+    CHECK(times(choose(kept, rest), far) == 0);
+}

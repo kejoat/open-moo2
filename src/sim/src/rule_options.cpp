@@ -1915,9 +1915,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
      "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
      "these "
-     "count for the next field, for every empire. Still at most one breakthrough a turn.",
+     "count for the next field, for every empire. Still at most one breakthrough a turn. Among the fields within "
+     "reach, computer players prefer one that is nearly paid.",
      "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über den Kosten des Gebiets. Option: "
-     "Diese zählen für das nächste Gebiet, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
+     "Diese zählen für das nächste Gebiet, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug. Unter den "
+     "Gebieten in Reichweite bevorzugen Computergegner eines, das fast bezahlt ist."},
     {"opt.research.repeat_each_tech", O, false, true, "Every technology of a field: full price",
      "Alle Technologien: voller Preis",
      "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "

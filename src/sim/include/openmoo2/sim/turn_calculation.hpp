@@ -105,10 +105,12 @@
 //     Without a switch, only in games of a campaign: under a locked war no star is given up (#2590), under a locked
 //     peace no planned attack leaves (#2591), a race that draws its technologies has one offer in a field (#2696), and
 //     the guardian's officer who came along does not join again (#2704).
+//  20 2026-12-31, under a switch which older recordings may hold (opt.research.keep_surplus): a computer empire weighs
+//     the fields within its reach by what is left to pay (#2585).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 19;
+inline constexpr std::uint32_t kTurnCalculation = 20;
 
 }  // namespace openmoo2::sim
