@@ -472,14 +472,52 @@ a title. What a campaign's script gets, costs and may do does not change by one 
 | 1, #2801, **built** | `script/main.lua` in a mod, `turn_start` and `turn_end`, questions about empires; orders for money, technology, relation, message, flag, counter; the yes, the save, the stop, `mod check`. Only in a game with one person: in others the mod does not count, and that is said | |
 | 2, #2802 | a colony founded or lost, a technology known, a battle fought, found by comparing before and after the turn; own dice from a row of their own in the save; research points, people, specials; ending a script by hand in a running game | 1 |
 | 3, #2803 | several people at one computer, network | 1, and the network steps |
-| 4, #2804 | the report page | the answer below |
-| 5, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
-| 6, #2806 | security reading by somebody else, long fuzzing | all |
+| 4 to 7, #2804, #2845, #2846, #2847 | windows: report page, dialogs, panels, orders (section 13) | 1, each the one before it |
+| 8, #2805 | the sample mod, pages for authors, the page of functions | 1, 2 |
+| 9, #2806 | security reading by somebody else, long fuzzing | all |
 
-**Open, for the owner** (Q167 and Q168 on the page of decisions; nothing of them is built before the answer):
+**Decided on 2026-12-31:** scripts may have windows in 1.0, all kinds of them (S208, section 13). Nothing of a script stands inside the calculation of a turn in 1.0 (S209): every forecast, tooltip and plan of a computer player
+works out the same numbers thousands of times, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
 
-1. *Windows made by scripts* (B2 names panels, reports, menu entries, dialogs and orders as from a click). Proposed for 1.0: **one report page for each mod**, text and tables, opened from the window Mods, seeing only
-   what this player may see and giving no orders. Panels on the game's screens, own dialogs and orders wait. Reason: a page can hide nothing and break no screen; everything else has to fit 640 x 480 and wide windows, two
-   languages and every screen, and each order from a window is one more thing the computer that decides has to check.
-2. *Scripts in the middle of a calculation* (B2: filters at the income of a colony, growth, costs, chances). Proposed: **not in 1.0**. Every forecast, tooltip and plan of a computer player calculates the same numbers thousands
-   of times a turn, so each would have to ask the script, too, or show something else than what happens. Mods with numbers change all of these already.
+## 13. Windows of scripts (plan 2026-12-31, S208; pieces #2804 and after)
+
+Decided (S208): in 1.0 a script may show report pages, ask with dialogs of its own, show panels on the screens of the game and give orders for the player. Not decided and not built: anything inside the calculation of a turn (S209).
+
+**Two scripts, two views.** `script/main.lua` is a rule: it sees everything and runs at the computer that decides (section 12). A window is filled by a second text, `script/window.lua`, in a room of the same kind. It is not a rule and lives
+at the player's own computer.
+
+| Rule for every window | How |
+|---|---|
+| It sees only what this player may see | It never gets the game, only the player's copy (`save::copy_for`), also in a game for one: what the copy does not hold cannot be asked. At another computer there is nothing else anyway |
+| The rule script passes on only what it says aloud | `act.show(who, name, number)` notes a number for one person. It stands in the save, and in a network game only that person gets it. Flags and counters of `main.lua` stay hidden from `window.lua` |
+| It changes nothing by looking | Nothing of it is in a save or a recording; the same game with and without its windows is equal byte for byte |
+| It draws nothing itself | It names parts: heading, text, table, bar, button. The program places and draws them in its own look. No coordinates, no colours, no pictures of the script, so 640 x 480 to 21:9, larger letters and the keyboard are solved once |
+| Its words are texts of the mod | Keys of `text/<language>.json` with places for numbers and names; the player's language as everywhere |
+| Nobody mistakes it for the program | The program writes the frame and the title "Mod X". The words of the script stand inside of it only |
+| It covers no question of the program | Windows of scripts lie below every box of the program. While a question, a box, a turn, a battle or saving and loading is open, none opens and no button of one can be pressed |
+| Work is counted | 500,000 instructions to fill one window, 1,250,000 for all of one mod between two changes of the game. It is filled again when the game has changed, never for each picture |
+| The first fault switches the windows of this mod off | until the game is loaded again; one sentence. The rule script runs on |
+| The yes | One question for both texts; it says in its own words when the mod can also give orders |
+
+**The pieces,** each with its own tests and in this order, because each stands on the one before it:
+
+| | What | What makes it safe |
+|---|---|---|
+| 4, #2804 | **Report page.** Opened from the window Mods and with a key of its own. Headings, texts, tables (at most 8 columns, 500 lines), bars. `act.show`. The numbers of the player's own empire turn by turn come from the record the game keeps already (`empire-record.md`) | The room for `window.lua`, the copy, the parts and their limits are made here, once for all |
+| 5, #2845 | **Dialogs.** The rule script asks one person: `act.ask(who, text, answers)`, at most 4 answers, one question of a mod in a turn. It waits among the reports of the turn; the answer is a moment, `answered`, at the next end of a turn | An answer is an order of the player like any other: journal, recording, host. Who closes the box or lets a network turn run out gives the answer that the author named as the one for that, so nobody waits for anybody |
+| 6, #2846 | **Panels** beside the map, the colony, the lists of colonies and the fleets. The same parts, at most 12 lines | Each is off until the player switches it on. The program chooses the place: the free room at the side of a wide window; at 4:3 a tab at the edge that opens over the picture and closes with the same key. Never over a button of the game, and gone while a box is open |
+| 7, #2847 | **Orders.** A button in a page or panel may give orders for the player, at most 64 with one press | Below |
+
+**Orders of a script for the player.**
+
+- **The same way as a click:** the script names an order of a list (tax, building list, buying, research, moving ships, leaders ...), and it goes through `issue_command()`. So it passes the check of the rules, stands in the journal, and in a network game the computer that
+  decides checks it again on what this person may do. There is no other way in, and no text of an order comes from the script.
+- **Two switches in the window Mods, both off at first:** "may give orders when I press its button" and "may give orders by itself at the start of my turn". The second one asks once more in plain words.
+- **It leaves a trace:** each order has a line in the message log, "Mod X: ...", and after a press or a start of a turn the player reads how many there were. The map shows a small sign as long as a mod may act by itself.
+- **It can be stopped:** the note has the buttons SHOW, TAKE BACK and STOP. U takes back all orders of one press as one step. STOP switches the second switch off at once.
+- **Never by itself, only behind a press and the program's own question:** what binds or cannot be taken back: war, treaties and any word to another empire, gifts, founding or giving up a colony, scrapping, dismissing a leader.
+- **Never at all:** ending the turn, saving and loading, settings, mods, answering a question of the program or of another mod.
+- **Difficulty:** a mod that plays for the player is his choice. The records of the game say that a script gave orders, so a score can be read rightly.
+
+Tests that hold for all four: a script that asks for everything there is learns nothing that the copy does not hold (each field once, with another empire's secrets in the game); every window in both languages at 640 x 480, 16:9 and 21:9, with larger letters,
+by keyboard alone; each box of the program over an open window; the same game byte for byte with windows open and closed. After piece 7 the reading by somebody else (#2806) goes over all of it.
