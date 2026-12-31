@@ -111,6 +111,15 @@ TEST_CASE("colonies list texts: queue item names come from the tech names, the E
     CHECK(t.item_name(design) == "Refit Boat");
     design.turns = 1;
     CHECK(ui::colonies_list_queue_text(t, design) == "Refit Boat - 1t");
+    // The name of a mod for a support ship that is still built (#2769).
+    ui::ColoniesListTexts own = t;
+    own.queued.own.transport = "Bus";
+    design.ship_kind = 2;
+    CHECK(own.item_name(design) == "Refit Boat");
+    design.refit = false;
+    CHECK(own.item_name(design) == "Bus");
+    CHECK(t.item_name(design) == "Boat");
+    CHECK(own.item_name(row(0, "A", -11)) == "Bus");
 }
 
 TEST_CASE("colonies list texts: the queue text of a row", "[ui][colonies]") {

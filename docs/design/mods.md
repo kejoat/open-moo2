@@ -184,7 +184,12 @@ How it is built (#2490, #2503):
   messages of a campaign) keeps the names of the data and goes through `shown_text()` or `with_own_names()` when it is shown.
 - **Templates with places for names** (talks, council) are read through filters that leave out signs from 0x80 up. Own names are put in behind the filter, and none of these texts holds a name itself (counted in all five languages), so no umlaut of
   an own name gets lost.
-- **Races:** a record holds the name of the data; `shown_race()` gives the own one by the number of the race, unless a player has typed the name. On the race choice the name is written on the painted button, as with the German names (#1439). The six ship sizes on the design screen are painted, too, and stay (step 6, pictures).
+- **Races** keep their data names in records. `shown_race()` gives the mod's name by race number unless a player typed the name.
+  The headings of help records 630 to 642 supply local plural forms for whole-word matches. English, French and Spanish texts also match a final `s` on a singular name.
+  The encyclopedia indexes the resulting titles.
+  A long name on the race choice uses narrower letters, then three dots if necessary; a sign our lettering does not draw is left out (#2771). The six painted ship sizes on the design screen stay.
+- **Colony ships, outpost ships and transports** that are still to be built have the mod's name of their technology in every window (`Assets::queued_ship_names()`, #2769): build screen, colony, list of colonies. After OK the queue holds a ship record; its kind
+  (byte +0x11) says which name is shown, and a number behind the stored name stays. The record keeps the name of the data, and so does the finished ship.
 - **When:** with the data at the start (only when a mod is switched on), and again when the window Mods has closed; a held file is looked for again like a sound. An open window keeps the names it was opened with; every other one is built anew when it opens.
 - **Not in the number of the content:** a save says the same with and without the names of a mod.
 - A renamed building or part whose technology keeps its name (or the other way round) is a warning of the reader, one for each file and only for what its language changes.

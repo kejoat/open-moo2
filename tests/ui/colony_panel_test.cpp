@@ -108,6 +108,19 @@ TEST_CASE("colony panel: the texts are filled from the player's strings", "[ui][
     CHECK(t.item_name({.item = 7}) == "t302");
     CHECK(t.item_name({.item = -120, .label = "S", .refit = true}) == "e445 S");
     CHECK(t.item_name({.item = -120, .label = "S"}) == "S");
+    // A support ship that is still built has the name of a mod (#2769), a refitted or finished one that of its record.
+    ui::ColonyPanelTexts own = t;
+    own.queued = {.own = {.colony = "Seed", .outpost = "", .transport = "Bus"}, .data = {.colony = "S"}};
+    CHECK(own.item_name({.item = -120, .label = "S", .ship_kind = 1}) == "Seed");
+    CHECK(own.item_name({.item = -120, .label = "S 4", .ship_kind = 1}) == "Seed 4");
+    CHECK(own.item_name({.item = -120, .label = "S10", .ship_kind = 1}) == "Seed10");  // the short form of a long name
+    CHECK(own.item_name({.item = -120, .label = "S1x", .ship_kind = 1}) == "Seed");
+    CHECK(own.item_name({.item = -120, .label = "Sx1", .ship_kind = 1}) == "Seed");
+    CHECK(own.item_name({.item = -120, .label = "S", .refit = true, .ship_kind = 1}) == "e445 S");
+    CHECK(own.item_name({.item = -120, .label = "S"}) == "S");
+    CHECK(own.item_name({.item = -120, .label = "P", .ship_kind = 4}) == "P");
+    CHECK(own.item_name({.item = -12}) == "Seed");
+    CHECK(own.item_name({.item = -17}) == t.item_name({.item = -17}));
     CHECK(t.cell_name(14) == "e322");  // houses and ruins have names of their own
     CHECK(t.cell_name(8) == "e452");
     CHECK(t.building_name(8) == "t303");

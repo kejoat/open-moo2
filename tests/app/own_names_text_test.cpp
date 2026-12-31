@@ -48,6 +48,19 @@ TEST_CASE("own names: the texts and help pages of the game have them, the ones f
     CHECK(page->text == "The Gear drives a Yard.");
     CHECK(a.help_record(240)->title == "Yard");
     CHECK(a.help_record(240)->text == "A Yard needs a Lamp.");
+    CHECK(a.own_text("The mill and the Mill.") == "The mill and the Yard.");
+    a.set_own_names({.things = {}, .races = {{7, "Blues"}}});
+    const auto people = a.help_record(637);
+    REQUIRE(people);
+    CHECK(people->title == "Blues");
+    CHECK(people->text == "Blues, Blues and Blues.");
+    CHECK(a.names_something("Folk7en"));  // protect a star or ruler with that name
+    const std::vector<std::string> keep{"Folk7en"};
+    CHECK(a.own_text("Folk7en", keep) == "Folk7en");
+    for (const bool utf8 : {false, true}) {
+        CHECK(a.own_text("Folk7s, Folk7en, Folk7sExtra, OldFolk7s, folk7s", {}, utf8) ==
+              "Blues, Blues, Folk7sExtra, OldFolk7s, folk7s");
+    }
     // The last technologies are called by plain words of the data, which stay in every text.
     a.set_own_names({.things = {{83 + 204, "Gear"}}, .races = {}});
     CHECK(a.own_text("n287 types") == "n287 types");
@@ -58,9 +71,11 @@ TEST_CASE("own names: the texts and help pages of the game have them, the ones f
     CHECK(a.e_strings()->get() == plain->get());
     // Classic takes none.
     ui::Assets classic(*d.session.files, true);
-    classic.set_own_names({.things = {{kBuilding7, "Yard"}}, .races = {{5, "Blues"}}});
+    classic.set_own_names({.things = {{kBuilding7, "Yard"}}, .races = {{5, "Blues"}, {7, "Golds"}}});
     CHECK(classic.own_names().empty());
     CHECK(classic.help_record(240)->title == "Mill");
+    CHECK(classic.help_record(637)->title == "Folk7en");
+    CHECK(classic.help_record(637)->text == "Folk7, Folk7s and Folk7en.");
 }
 
 TEST_CASE("own names: two things swap their names, and a text of the log is read once (#2503)", "[app][mods][names]") {

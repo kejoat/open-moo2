@@ -102,6 +102,7 @@ constexpr std::size_t kShipNameFormatShort = 0x48;
 constexpr std::size_t kLongestShipName = 14;
 constexpr std::size_t kShipNameBytes = 16;
 constexpr std::size_t kShipHullByte = 0x10;
+constexpr std::size_t kShipKindByte = 0x11;    // 1 colony ship, 2 transport, 4 outpost ship
 constexpr std::size_t kGravityFormat = 0x13A;  // the line of the gravity building: the planet's value
 constexpr std::int16_t kGravityGenerator = 25;
 constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the numeral "I"
@@ -135,10 +136,12 @@ render::TextStyle make_style(const render::FontSet& fonts, std::size_t font, con
     return ts;
 }
 
-// Left aligned; a text wider than `width` is squeezed: blanks, letter spacing, then the next smaller font.
+// Left aligned; a text wider than `width` is squeezed: blanks, letter spacing, then the next smaller font. `cut`: what
+// is too wide even then ends at the edge (names of a mod; the original has none so long).
 void draw_left(Surface& surface, const render::FontSet& fonts, render::TextStyle ts, render::Point at,
-               std::string_view text, std::int32_t width) {
-    render::draw_squeezed_text(surface.pixels(), fonts, ts, at, text, width);
+               std::string_view text, std::int32_t width, bool cut = false) {
+    const render::ClipRect edge{0, 0, at.x + width, surface.height() - 1};  // the outline is one pixel wider
+    render::draw_squeezed_text(surface.pixels(), fonts, ts, at, text, width, cut ? &edge : nullptr);
 }
 
 // One line centred on `centre`, squeezed into `width`.
@@ -340,7 +343,8 @@ std::string BuildScreenTexts::item_name(const sim::BuildScreenView& view, std::i
     if (code <= -100) {
         for (const auto& [c, name] : view.ship_names) {
             if (c == code) {
-                return name;
+                const sim::QueueShip* ship = find_ship(view.queue_ships, code);
+                return ship == nullptr || ship->refit ? name : queued.of_record(ship->design[kShipKindByte], name);
             }
         }
         return {};
@@ -348,6 +352,9 @@ std::string BuildScreenTexts::item_name(const sim::BuildScreenView& view, std::i
     if (code <= -50) {
         const auto slot = static_cast<std::size_t>(-50 - code);
         return slot < view.design_names.size() ? view.design_names[slot] : std::string{};
+    }
+    if (const std::string_view own = queued.of_item(code); !own.empty()) {
+        return std::string{own};
     }
     const std::size_t special = build_item_name_string(code);
     return special != 0 ? e_string(special) : std::string{};
@@ -385,7 +392,7 @@ std::string BuildScreenTexts::record_name(const sim::QueueShip& ship) const {
     return name;
 }
 
-// A new ship item reads as the ship record it becomes.
+// A new ship item reads as the ship record it becomes, with the name of a mod in place of that of the data.
 std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const BuildQueueEditor::Queue& queue,
                                          std::size_t slot,
                                          const std::optional<std::vector<std::int16_t>>& made_before) const {
@@ -394,9 +401,14 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const
     if (ship == nullptr) {
         return queue_name(view, code);
     }
-    std::string name = record_name(*ship);
+    const std::string name = record_name(*ship);
+    // By the item, not by the design: it is the code that was clicked.
+    const std::uint8_t kind = code == sim::kQueueColonyShip    ? 1
+                              : code == sim::kQueueTransport   ? 2
+                              : code == sim::kQueueOutpostShip ? 4
+                                                               : 0;
     if (!view.numbered_ships) {
-        return name;
+        return queued.of_record(kind, name);
     }
     // The counter of the hull class, one more for every new ship of it before this one.
     const std::size_t hull = std::min<std::size_t>(ship->design[kShipHullByte], view.ship_numbers.size() - 1);
@@ -414,10 +426,10 @@ std::string BuildScreenTexts::queue_name(const sim::BuildScreenView& view, const
         std::string numbered =
             format_game_text(e_string(format), std::array<FormatArg, 2>{std::string_view{name}, number});
         if (numbered.size() <= kLongestShipName) {
-            return numbered;
+            return queued.of_record(kind, numbered);
         }
     }
-    return name;
+    return queued.of_record(kind, name);
 }
 
 std::string BuildScreenTexts::planet_name(const sim::BuildScreenView& view) const {
@@ -534,6 +546,7 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     }
     if (auto names = assets.support_ship_names()) {
         art->texts.support = std::move(*names);
+        art->texts.queued = assets.queued_ship_names();
     } else {
         fail(names.error());
     }
@@ -709,7 +722,7 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             // Items in the queue use the bright set, the others the dim one.
             render::TextStyle ts = fitted;
             ts.colours = editor.in_queue(code) ? kBright : kDim;
-            draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, code), place.width);
+            draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, code), place.width, !view.as_original);
         }
     }
     const auto ships = build_ship_list(view, editor);
@@ -727,7 +740,8 @@ void draw_lists(Surface& surface, const BuildScreenArt& art, const sim::BuildScr
             dim = design_blink(state.frame);
         }
         ts.colours = dim ? kDim : kBright;
-        draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, ships[i].code), place.width);
+        draw_left(surface, fonts, ts, place.at(i), art.texts.item_name(view, ships[i].code), place.width,
+                  !view.as_original);
     }
 }
 
@@ -839,7 +853,8 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     if (runs_on) {
         render::draw_text(surface.pixels(), fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, nullptr);
     } else {
-        draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, title_width);
+        draw_left(surface, fonts, make_style(fonts, 4, kBright), {panel_x, line_y()}, title, title_width,
+                  !view.as_original);
     }
     line += 2;
     if (code == sim::kQueueRepeat) {
@@ -848,8 +863,9 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     }
     if (in_slot != nullptr && view.largest_from_slot) {
         // 1.31 prints the name of the design over the name of the class: with a colony ship in the slot both are seen.
+        const std::string_view own = art.texts.queued.of_item(in_slot->code);  // of a mod, for a support ship
         render::draw_text(surface.pixels(), fonts, make_style(fonts, 4, kBright), {panel_x, kBuildPanelTop},
-                          art.texts.record_name(*in_slot), nullptr);
+                          own.empty() ? art.texts.record_name(*in_slot) : std::string{own}, nullptr);
     }
     // The cost lines: trade goods, housing and the spy use the large font; design slots and ships in the queue the
     // small one with a one-pixel gap and the wrapped-text printer; every other item the small one with its normal gap

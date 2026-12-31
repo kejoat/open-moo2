@@ -3,8 +3,10 @@
 // Which font archive the assets use: the data's language decides (issue #220), as it does for the names of the support
 // ships (#2423); synthetic folders, no game data.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <fstream>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -22,6 +24,7 @@
 #include "openmoo2/formats/font.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
 
 using namespace openmoo2;
@@ -265,5 +268,64 @@ TEST_CASE("assets: the names of new support ships come from the place of the dat
         CHECK(names->colony == c.colony);
         CHECK(names->outpost == c.outpost);
         CHECK(names->transport == c.transport);
+        // A mod's names of these ships in the build list and in the queue; the records keep those of the data (#2769).
+        for (const bool classic : {false, true}) {
+            CAPTURE(classic);
+            ui::Assets shown(files, classic);
+            shown.set_own_names({.things = {{124, "Seed"}, {192, "Post"}, {272, "Bus"}}, .races = {}});
+            const auto stored = shown.support_ship_names();
+            REQUIRE(stored);
+            ui::BuildScreenTexts texts;
+            texts.support = *stored;
+            texts.queued = shown.queued_ship_names();
+            const auto format = std::make_shared<formats::StringTable>();
+            format->strings.assign(0x200, "e");
+            format->strings[0x2A] = "%s %d";
+            format->strings[0x48] = "%s%d";
+            texts.e = format;
+            struct Ship {
+                std::int16_t code;
+                std::uint8_t kind;
+                std::string data, own;
+            };
+            const std::array<Ship, 3> ships{{{sim::kQueueColonyShip, 1, c.colony, "Seed"},
+                                             {sim::kQueueOutpostShip, 4, c.outpost, "Post"},
+                                             {sim::kQueueTransport, 2, c.transport, "Bus"}}};
+            for (std::size_t n = 0; n < ships.size(); ++n) {
+                const Ship& s = ships.at(n);
+                CAPTURE(s.code);
+                const std::string name = classic ? s.data : s.own;
+                sim::BuildScreenView view;
+                view.new_ships = {{.code = s.code}};
+                view.queue_ships = {{.code = -100}};
+                view.queue_ships[0].design[0x11] = s.kind;
+                view.ship_names = {{-100, s.data}};
+                ui::BuildQueueEditor::Queue queue{};
+                queue.fill(sim::kQueueEmpty);
+                queue[0] = s.code;
+                queue[1] = -100;
+                CHECK(texts.record_name(view.new_ships[0]) == s.data);
+                CHECK(texts.queue_name(view, queue, 0) == name);
+                CHECK(texts.queue_name(view, queue, 1) == name);
+                if (!classic) {
+                    CHECK(texts.item_name(view, s.code) == name);
+                }
+                // With a number the name reads the same before and after OK, however long the own one is.
+                view.numbered_ships = true;
+                view.ship_numbers[0] = 3;
+                const std::string recorded = s.data + (s.data.size() + 2 <= 14 ? " 3" : "");
+                view.ship_names = {{-100, recorded}};
+                const std::string with_number = name + recorded.substr(s.data.size());
+                CHECK(texts.queue_name(view, queue, 0) == with_number);
+                CHECK(texts.queue_name(view, queue, 1) == with_number);
+                // The word of another language's data, which only begins like ours.
+                view.ship_names = {{-100, s.data + "er"}};
+                CHECK(texts.queue_name(view, queue, 1) == (classic ? s.data + "er" : name));
+                // A ship that is being refitted is an old one.
+                view.queue_ships[0].refit = true;
+                view.ship_names = {{-100, recorded}};
+                CHECK(texts.item_name(view, -100) == recorded);
+            }
+        }
     }
 }

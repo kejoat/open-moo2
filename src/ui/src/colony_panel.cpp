@@ -436,7 +436,11 @@ std::string ColonyPanelTexts::item_name(const sim::QueueHead& head) const {
         return building_name(static_cast<std::uint8_t>(head.item));
     }
     if (head.item <= -50) {
-        return head.refit ? std::format("{} {}", e_string(kRefitWord), head.label) : head.label;
+        return head.refit ? std::format("{} {}", e_string(kRefitWord), head.label)
+                          : queued.of_record(head.ship_kind, head.label);
+    }
+    if (const std::string_view own = queued.of_item(head.item); !own.empty()) {
+        return std::string{own};
     }
     const std::size_t number = build_item_name_string(head.item);
     return number != 0 ? e_string(number) : std::string{};
@@ -472,6 +476,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
     take(art->texts.h, assets.h_strings());
     take(art->texts.tech, assets.shown_tech_names());
     art->texts.language = assets.language();
+    art->texts.queued = assets.queued_ship_names();
 
     // Planets of the system and their line marks.
     // System panel: the planets of the star, then the mark of every line, also of an empty one.

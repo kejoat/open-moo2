@@ -265,14 +265,27 @@ TEST_CASE("race words: what cannot be written keeps its painted picture", "[ui][
     const auto painted = art();
     ui::RaceWords some = words();
     some.buttons[2] = "";
-    some.buttons[3] = "\xD0\x96";              // a letter without a drawing
-    some.buttons[5] = "Nordwestmannschaften";  // wider than the metal
+    some.buttons[3] = "\xD0\x96";     // a letter without a drawing
+    some.buttons[5] = "WWWWWWWWWWW";  // wider than the metal even at the last tier
     some.title.clear();
     const auto out = ui::with_race_words(painted, some);
     CHECK(out->buttons[2] == painted->buttons[2]);
     CHECK(out->buttons[3] == painted->buttons[3]);
     CHECK(out->buttons[4] != painted->buttons[4]);
-    CHECK(out->buttons[5] == painted->buttons[5]);
+    some.buttons[5] = "WWWWWW...";
+    const auto shortened = ui::with_race_words(painted, some);
+    for (std::size_t lit = 0; lit < 2; ++lit) {
+        CHECK(out->buttons[5][lit] != painted->buttons[5][lit]);
+        CHECK(ui::to_pixels(*out->buttons[5][lit]).pixels == ui::to_pixels(*shortened->buttons[5][lit]).pixels);
+    }
+    // Every width has room or dots, in soft and hard letters; no gap stands before the dots.
+    for (const std::int32_t softness : {0, ui::kLetterSoftness}) {
+        some.buttons[5] = "WWWWWW WWWW";
+        const auto parted = ui::with_race_words(painted, some, softness);
+        some.buttons[5] = "WWWWWW...";
+        CHECK(ui::to_pixels(*parted->buttons[5][0]).pixels ==
+              ui::to_pixels(*ui::with_race_words(painted, some, softness)->buttons[5][0]).pixels);
+    }
     CHECK(out->title == painted->title);
     CHECK(out->title_at == ui::kRaceTitleAt);
     // A changed picture that shows no lit word: nobody knows where its word stands, so all stay as they are.
@@ -297,4 +310,17 @@ TEST_CASE("race words: names of ten letters fit without squeezed letters", "[ui]
     CHECK(ui::race_name_tier("Eigenes") == 0);
     CHECK(ui::race_name_tier("Letztes") == 0);
     CHECK(ui::race_name_tier("Eigenes Volk") > ui::kNarrowestName);  // too long (#1682)
+}
+
+// A mod's name may have signs that our lettering does not draw; the painted old name must not stay for it (#2771).
+TEST_CASE("race words: a name with signs without a drawing still gets its button", "[ui][race_words]") {
+    CHECK(ui::race_button_name("M\xC3\xBCller-Folk 7") == "M\xC3\xBCller-Folk 7");
+    CHECK(ui::race_button_name("The \"X\"") == "The 'X'");
+    CHECK(ui::race_button_name("A*B=C") == "ABC");
+    CHECK(ui::race_button_name("***") == "?");
+    CHECK(ui::race_button_name("* *") == "?");
+    for (char c = ' '; c < '\x7F'; ++c) {  // every sign of a name can be written afterwards
+        CAPTURE(c);
+        CHECK(ui::can_letter(ui::race_button_name(std::string("A") + c)));
+    }
 }

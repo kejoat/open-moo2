@@ -2004,6 +2004,51 @@ TEST_CASE("build screen: the panel tells about the largest hull class as about a
         constexpr render::Rect kTitle{300, 15, 160, 20};
         CHECK((differing(drawn(screen, line(screen, 1)), design, kTitle) > 0) == from_slot);
     }
+    // A mod's name for that ship stands there in place of the data's, over the name of the class as before (#2769).
+    v.largest_from_slot = true;
+    const auto title = [&] {
+        ui::BuildScreen screen(v, art, nullptr);
+        (void)screen.handle(click(line(screen, 2).x, line(screen, 2).y));
+        return drawn(screen, line(screen, 1));
+    };
+    constexpr render::Rect kTitle{300, 15, 160, 20};
+    const auto data = title();
+    art->texts.queued.own.colony = "Zz";
+    const auto own = title();
+    CHECK(differing(own, data, kTitle) > 0);
+    art->texts.queued = {};
+    art->texts.support.colony = "Zz";
+    CHECK(differing(own, title(), kTitle) == 0);
+}
+
+// A mod's name may be wider than the panel even in the smallest letters: it ends at the edge (#2769).
+TEST_CASE("build screen: a name of a mod that is too wide ends at the edge", "[ui][build][names]") {
+    const auto art = panel_art({});
+    sim::BuildScreenView v = view();
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = 5;
+    v.ships = {{sim::kQueueColonyShip, false}};
+    v.building_ids = {5};
+    const auto shown = [&](std::size_t letters) {
+        art->texts.queued.own.colony = std::string(letters, 'M');
+        auto tech = std::make_shared<std::vector<std::string>>(400);
+        (*tech)[sim::kBuildingNameBase + 5] = std::string(letters, 'M');
+        art->texts.tech = tech;
+        ui::BuildScreen screen(v, art, nullptr);
+        const render::Point at = screen.layout().ships(1).at(0);
+        return drawn(screen, {at.x + 5, at.y + 5});
+    };
+    const auto few = shown(3), many = shown(60);
+    const ui::BuildLayout layout;
+    const auto beyond = [](const auto& list) {
+        const render::Point at = list.at(0);
+        return render::Rect{at.x + list.width + 2, at.y - 2, 12, 24};
+    };
+    constexpr render::Rect kTitle{ui::kBuildPanelX, ui::kBuildPanelTop, ui::kBuildPanelTitleWidth, 12};
+    constexpr render::Rect kBehind{ui::kBuildPanelX + ui::kBuildPanelTitleWidth + 2, ui::kBuildPanelTop, 14, 12};
+    CHECK(differing(few, many, kTitle) > 0);
+    CHECK(differing(few, many, kBehind) == 0);
+    CHECK(differing(few, many, beyond(layout.ships(1))) == 0);
 }
 
 // Seen in the original (2026-12-29, Spanish data): the name of the transport runs into the frame.

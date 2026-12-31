@@ -92,9 +92,10 @@ struct Data {
         test::write_galaxy_file(root / "KENTEXT1.LBX",
                                 test::make_lbx(std::vector<formats::Bytes>(6 * 25, test::make_table(1, 8, "and"))));
         std::string help(4, '\0');
-        for (int n = 0; n < 250; ++n) {
+        for (int n = 0; n < 643; ++n) {
             help += n == 40    ? help_page("Whele", "The Wheel drives a Mill.")  // the data spell it otherwise here
                     : n == 240 ? help_page("Mill", "A Mill needs a Lamp.")
+                    : n == 637 ? help_page("Folk7en", "Folk7, Folk7s and Folk7en.")
                                : help_page("t" + std::to_string(n), "x");
         }
         test::write_galaxy_file(root / "HELP.LBX", test::make_lbx({test::bytes_of(help)}));
