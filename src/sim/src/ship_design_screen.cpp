@@ -11,6 +11,21 @@ namespace openmoo2::sim {
 namespace {
 
 constexpr int kPlayerColour = 0x26;
+constexpr int kFastShipsSpeed = 4;  // combat speed the fast ships trait adds, as the battle counts it
+
+// Adds the traits of the race to the numbers of a design: what the finished ship has (ship_details, combat_speed).
+void add_race_traits(ShipDesignView& v, const RecordTable& players, int p, int parsecs, bool whole_evasion) {
+    const int defence = players.i8(p, dsg::kPlAcc1);
+    v.beam_attack += players.i8(p, dsg::kPlAcc2);
+    v.beam_defense += defence;
+    v.missile_evasion += whole_evasion ? defence : defence / 2;  // the original's ship window halves it
+    if (players.u8(p, dsg::kPlOfficerFtl) != 0) {                // the fast ships trait
+        v.combat_speed += kFastShipsSpeed;
+        v.beam_defense += 5 * kFastShipsSpeed;
+        v.parsecs += parsecs;
+    }
+}
+
 // Ship special ids the read-outs depend on (the special's table row).
 constexpr int kSpecialSpeed = 2, kSpecialTargeting = 5;
 constexpr int kSpecialMissileA = 9;
@@ -158,6 +173,9 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     }
     v.beam_defense = defence;
     v.missile_evasion = missile;
+    if (design.race_traits_shown) {
+        add_race_traits(v, players, p, design.race_parsecs, fixed);
+    }
     // The weapon and special system lines of the filled slots.
     for (int k = 0; k < kDesignScreenWeaponSlots; ++k) {
         const int id = t.i16(0, kTWId + 2 * k);

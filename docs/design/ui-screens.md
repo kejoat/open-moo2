@@ -283,7 +283,9 @@ the special system ids, the free space and the lit or dull state of the count bu
 screen resolves them from the player's data); loader `load_ship_design_art` (DESIGN.LBX, SHIPS.LBX, FONTS palette 4, the tech name list,
 the TECHDESC descriptions, the H strings), free draw function `draw_ship_design`. Opening: the build screen's DESIGN and REFIT
 (`app/src/ship_design_flow.cpp`), `--ship-design` with `--design-slot N` or the **D key** on the galaxy map (`set_design_handler`). Keys:
-1..5 switch the slot of an unchanged design, Escape and CANCEL leave.
+1..5 switch the slot of an unchanged design, Escape and CANCEL leave. The Remake counts the traits of the race in speed, parsecs, beam attack, beam
+defence and missile evasion, as the finished ship has them (`design_screen_rules`, #2313); Classic shows the bare design, as the original. The training of a new crew
+is not counted.
 
 Editing: the screen owns a `sim::DesignEditor`, the working copy with every limit of the original; the boxes (`ui/design_boxes.hpp`:
 `DesignPartBox`, `DesignSpecialBox`, `DesignWeaponBox`, `DesignListScroll`) are plain models with `hit` and `draw`, filled from the editor's

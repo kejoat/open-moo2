@@ -123,3 +123,48 @@ TEST_CASE("ship design view: the numbers of the original and those of the battle
     CHECK(fixed->beam_attack == original->beam_attack + 50);
     CHECK(fixed->missile_evasion == original->missile_evasion);
 }
+
+// The Remake's screen shows a design with the traits of the race, as the finished ship has them (#2313).
+TEST_CASE("ship design view: the traits of the race count in the numbers when they are shown (#2313)",
+          "[save][ship_design]") {
+    constexpr std::size_t kDefence = save::kPlayerOffset + 0x8A5, kAttack = save::kPlayerOffset + 0x8A6,
+                          kFastShips = save::kPlayerOffset + 0x8BC;
+    auto rules = classic_rules();
+    rules.combat.fix_ship_numbers = true;
+    save::Bytes b = crafted_save();
+    b[slot_at(0, 1) + 0x13] = 1;  // drive
+    const auto look = [&](int defence, int attack, bool fast, bool shown) {
+        b[kDefence] = static_cast<std::uint8_t>(defence);
+        b[kAttack] = static_cast<std::uint8_t>(attack);
+        b[kFastShips] = fast ? 1 : 0;
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        rules.design.race_traits_shown = shown;
+        rules.design.race_parsecs = shown ? 2 : 0;
+        const auto view = save::to_ship_design_view(*file, 0, 1, rules.design, rules.combat, "crafted");
+        REQUIRE(view);
+        return *view;
+    };
+    const sim::ShipDesignView bare = look(0, 0, false, false);
+    struct Want {
+        int defence, attack;
+        bool fast;
+    };
+    for (const Want& w : {Want{0, 0, false}, Want{0, 0, true}, Want{25, 20, false}, Want{-20, -20, true}}) {
+        CAPTURE(w.defence, w.attack, w.fast);
+        const sim::ShipDesignView hidden = look(w.defence, w.attack, w.fast, false);  // Classic
+        CHECK(hidden.combat_speed == bare.combat_speed);
+        CHECK(hidden.parsecs == bare.parsecs);
+        CHECK(hidden.beam_attack == bare.beam_attack);
+        CHECK(hidden.beam_defense == bare.beam_defense);
+        CHECK(hidden.missile_evasion == bare.missile_evasion);
+        const sim::ShipDesignView shown = look(w.defence, w.attack, w.fast, true);
+        CHECK(shown.combat_speed == bare.combat_speed + (w.fast ? 4 : 0));
+        CHECK(shown.parsecs == bare.parsecs + (w.fast ? 2 : 0));
+        CHECK(shown.beam_attack == bare.beam_attack + w.attack);
+        CHECK(shown.beam_defense == bare.beam_defense + w.defence + (w.fast ? 20 : 0));
+        CHECK(shown.missile_evasion == bare.missile_evasion + w.defence);
+        CHECK(shown.cost == bare.cost);
+        CHECK(shown.space_used == bare.space_used);
+    }
+}
