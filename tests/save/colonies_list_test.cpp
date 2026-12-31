@@ -199,12 +199,15 @@ TEST_CASE("colonies list: a ship in refit at the head of the queue (#273)", "[sa
     for (const std::uint8_t mode : {std::uint8_t{4}, std::uint8_t{0}}) {
         CAPTURE(mode);
         bytes[ship + 0x64] = mode;
+        bytes[ship + 0x11] = 2;  // the kind: a transport
         const auto file = save::parse_save(bytes, "crafted");
         REQUIRE(file);
         const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
         REQUIRE(view);
         CHECK(view->rows[2].item_label == "Hull");
         CHECK(view->rows[2].refit == (mode == 4));
+        CHECK(view->rows[2].ship_kind == 2);
+        CHECK(view->rows[0].ship_kind == 0);
         CHECK_FALSE(view->rows[0].refit);
     }
 }

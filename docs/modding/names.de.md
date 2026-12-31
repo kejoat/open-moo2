@@ -60,7 +60,16 @@ stellt ihn dahinter (alle Regeln, auch für Hinweise im Kreis: [`package.md`](pa
 
 ## Wo ein Name steht
 
-In allen Fenstern und in den Texten und Hilfeseiten des Spiels, die den alten als ganzes Wort enthalten. Vier Dinge bleiben:
+In allen Fenstern und in den Texten und Hilfeseiten des Spiels, die den alten Namen als ganzes Wort enthalten.
+Steht ein Name in der Liste mit großem Anfangsbuchstaben, bleibt die kleingeschriebene Form im Satz unverändert.
+
+Auch die Mehrzahl auf der Hilfeseite eines Volkes bekommt den neuen Namen. Du kannst im Lexikon danach suchen.
+Bei der Wahl des Volkes bekommt ein langer Name schmalere Buchstaben und am Ende `...`, wenn er immer noch nicht auf den Knopf passt.
+Ein Zeichen, das die Buchstaben der Knöpfe nicht haben, fehlt dort.
+Kolonie-, Außenposten- und Transportschiffe tragen den neuen Namen ihrer Technologie überall, wo sie noch gebaut werden: im Baufenster, in der Kolonie und in der Liste der Kolonien.
+Das fertige Schiff behält den Namen, den das Spiel ihm gibt.
+
+Vier Dinge bleiben:
 
 - **Wörter, die zweierlei bedeuten können.** Nennt das Spiel zwei Dinge gleich und nur eines davon hat einen neuen Namen, behalten seine Texte den alten, denn niemand kann sagen,
   welches gemeint ist. Das trifft ein Gebäude, dessen Technologie du nicht umbenannt hast. Die Technologien 204 bis 211 heißen wie gewöhnliche Wörter, die in jedem Text bleiben; ihre

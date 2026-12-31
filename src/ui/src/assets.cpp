@@ -15,6 +15,7 @@
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/own_name.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -27,6 +28,7 @@ constexpr std::size_t kHelpTableHeader = 4;
 constexpr std::size_t kHelpRecordSize = 1403;
 constexpr std::size_t kHelpTextOffset = 103;
 constexpr std::size_t kHelpTitleLength = 80;
+constexpr std::size_t kFirstRaceHelp = 630;  // the same order as the E strings
 
 // A NUL-ended string of at most `length` bytes of a help record.
 std::string help_field(std::span<const std::uint8_t> raw, std::size_t at, std::size_t length) {
@@ -259,6 +261,59 @@ Expected<std::shared_ptr<const std::vector<std::string>>, std::string> Assets::t
         tech_names_ = std::make_shared<const std::vector<std::string>>(formats::packed_strings(*bytes));
     }
     return tech_names_;
+}
+
+std::string_view Assets::QueuedShipNames::of_item(std::int16_t code) const noexcept {
+    switch (code) {
+        case sim::kQueueColonyShip:
+            return own.colony;
+        case sim::kQueueOutpostShip:
+            return own.outpost;
+        case sim::kQueueTransport:
+            return own.transport;
+        default:
+            return {};
+    }
+}
+
+std::string Assets::QueuedShipNames::of_record(std::uint8_t kind, std::string_view stored) const {
+    const auto one = [kind](const SupportShipNames& names) -> std::string_view {
+        switch (kind) {
+            case 1:
+                return names.colony;
+            case 2:
+                return names.transport;
+            case 4:
+                return names.outpost;
+            default:
+                return {};
+        }
+    };
+    const std::string_view shown = one(own);
+    if (shown.empty()) {
+        return std::string{stored};
+    }
+    // Behind the name of the data may stand the ship's number, after a long one without a blank. A save from data of
+    // another language has another word, which may only begin like ours.
+    const std::string_view plain = one(data);
+    const std::string_view rest =
+        plain.empty() || !stored.starts_with(plain) ? std::string_view{} : stored.substr(plain.size());
+    const bool number = rest.find_first_not_of("0123456789") == std::string_view::npos;
+    return std::string{shown} +
+           std::string{rest.empty() || (!number && is_word_letter(rest.front())) ? std::string_view{} : rest};
+}
+
+Assets::QueuedShipNames Assets::queued_ship_names() {
+    const auto own = [&](std::size_t place) {
+        const auto name = own_names_.things.find(place);
+        return name == own_names_.things.end() ? std::string{} : name->second;
+    };
+    QueuedShipNames out{
+        .own = {.colony = own(kColonyShipName), .outpost = own(kOutpostShipName), .transport = own(kTransportName)}};
+    if (auto data = support_ship_names()) {
+        out.data = std::move(*data);
+    }
+    return out;
 }
 
 // See the header. Only the words that differ from the list's are looked for elsewhere.
@@ -573,6 +628,29 @@ void Assets::set_own_names(OwnNames names) {
     own_utf8_ = words_for(true);
 }
 
+// A sentence may use the regular plural even when the heading uses the singular.
+static std::string regular_plural(std::string_view name, DataLanguage language) {
+    if (language != DataLanguage::english && language != DataLanguage::french && language != DataLanguage::spanish) {
+        return {};
+    }
+    const std::string word = name_key(name);
+    return word.empty() || word.ends_with('s') ? std::string{} : word + "s";
+}
+
+// A race's help page often names the whole people. Use the raw heading, before any names are replaced.
+static void race_titles(Assets& assets, const auto& add) {
+    const auto help = assets.help_entry(0);
+    if (!help) {
+        return;
+    }
+    for (std::size_t race = 0; race < kRaces; ++race) {
+        const std::size_t at = kHelpTableHeader + (kFirstRaceHelp + race) * kHelpRecordSize;
+        if (at + kHelpTitleLength <= help->size()) {
+            add(race, help_field(*help, at, kHelpTitleLength));
+        }
+    }
+}
+
 OwnWords Assets::words_for(bool utf8) {
     const auto written = [&](const std::string& codes) {
         return utf8 ? render::font_text_to_utf8(codes, static_cast<DataLanguage>(language())) : codes;
@@ -585,12 +663,21 @@ OwnWords Assets::words_for(bool utf8) {
         const std::string& name = race_names_[race];
         const auto own = own_names_.races.find(race);
         add(name, own == own_names_.races.end() ? nullptr : &own->second);
+        if (const auto plural = regular_plural(name, files_->language()); !plural.empty()) {
+            add(plural, own == own_names_.races.end() ? nullptr : &own->second);
+        }
         // Some texts have the natural German name already.
         if (const std::string natural = natural_name(name, static_cast<int>(race));
             natural != name && own != own_names_.races.end()) {
             add(natural, &own->second);
             add(dative_name(natural), &own->second);  // in a waiting text of a campaign
         }
+    }
+    if (!own_names_.races.empty()) {
+        race_titles(*this, [&](std::size_t race, const std::string& title) {
+            const auto own = own_names_.races.find(race);
+            add(title, own == own_names_.races.end() ? nullptr : &own->second);
+        });
     }
     if (const auto names = tech_names()) {
         std::set<std::size_t> things;
@@ -634,10 +721,16 @@ bool Assets::names_something(std::string_view codes) {
                 if (const auto name = (*strings)->at(kFirstRaceName + race)) {
                     const std::string natural = natural_name(*name, static_cast<int>(race));
                     add(*name);
+                    if (!classic_) {
+                        add(regular_plural(*name, files_->language()));
+                    }
                     add(natural);  // the same without one
                     add(dative_name(natural));
                 }
             }
+        }
+        if (!classic_) {
+            race_titles(*this, [&](std::size_t, const std::string& title) { add(title); });
         }
         all_names_ = OwnWords{std::move(words)};
     }

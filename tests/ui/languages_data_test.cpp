@@ -17,11 +17,58 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/leader_titles.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
 using namespace openmoo2;
+
+TEST_CASE("build screen: a long ship name uses the smallest letters with umlauts (needs MOO2_LBX_DIR)",
+          "[ui][build][language][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto languages = content::DataFiles(dir).languages();
+    REQUIRE_FALSE(languages.empty());
+    const std::string name = render::utf8_to_font_text("üÄö" + std::string(29, 'W'));
+    for (const DataLanguage language : languages) {
+        INFO(data_language_word(language).code);
+        content::DataFiles files(dir);
+        files.choose_language(language);
+        for (const bool classic : {false, true}) {
+            CAPTURE(classic);
+            ui::Assets assets(files, classic);
+            assets.set_own_names({.things = {{124, name}}, .races = {}});
+            sim::BuildScreenView view;
+            view.ships = {{sim::kQueueColonyShip, false}};
+            view.new_ships = {{.code = sim::kQueueColonyShip}};
+            view.queue.fill(sim::kQueueEmpty);
+            view.queue[0] = sim::kQueueColonyShip;
+            const auto art = ui::load_build_screen_art(assets, {}, view);
+            REQUIRE(art);
+            const auto& texts = (*art)->texts;
+            const auto& fonts = *(*art)->fonts;
+            if (classic) {
+                CHECK(texts.item_name(view, view.queue[0]) != name);
+                CHECK(texts.queue_name(view, view.queue, 0) == texts.support.colony);
+                CHECK(fonts.faces[0].advance[0xFC] == 8);
+                continue;
+            }
+            const std::array names{texts.item_name(view, view.queue[0])};
+            REQUIRE(names[0] == name);
+            CHECK(texts.queue_name(view, view.queue, 0) == name);
+            const auto list = ui::BuildLayout{}.ships(1);
+            const auto style = ui::build_list_style(fonts, {.font = 4}, list, names, false);
+            const auto fitted = render::squeezed_style(fonts, style, names[0], list.width);
+            REQUIRE(fitted.font == 0);
+            const auto& face = fonts.faces[fitted.font];
+            CHECK_FALSE(face.glyphs[0xFC].empty());
+            CHECK(std::abs(face.advance[0xFC] - face.advance['u']) <= 1);
+        }
+    }
+}
 
 TEST_CASE("languages: every one of the data has its texts, letters, credits and sentences (needs MOO2_LBX_DIR)",
           "[ui][language][data]") {

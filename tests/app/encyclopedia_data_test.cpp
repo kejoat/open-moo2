@@ -103,6 +103,41 @@ bool cut_well(const std::vector<std::string>& lines, std::string value) {
 
 }  // namespace
 
+TEST_CASE("encyclopedia: search finds every renamed race in each data language (needs MOO2_LBX_DIR)",
+          "[app][book][names][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules);
+    const auto shared = std::make_shared<content::GameRules>(std::move(*rules));
+    const auto languages = content::DataFiles(content::from_utf8(dir)).languages();
+    REQUIRE_FALSE(languages.empty());
+    for (const DataLanguage language : languages) {
+        INFO(data_language_word(language).code);
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+        session.files->choose_language(language);
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+        session.rules = shared;
+        ui::Assets::OwnNames names;
+        for (std::size_t race = 0; race < 13; ++race) {
+            names.races.emplace(race, std::format("Folk{:02}", race));
+        }
+        session.assets->set_own_names(names);
+        const auto book = app::make_book(session);
+        REQUIRE(book);
+        for (const auto& [race, name] : names.races) {
+            CAPTURE(race);
+            const auto page = (*book)->page_of_record(static_cast<std::uint16_t>(630 + race));
+            REQUIRE(page);
+            CHECK((*book)->pages[*page].name == name);
+            CHECK(std::ranges::count((*book)->matches(name), *page) == 1);
+        }
+    }
+}
+
 // Our page about the breakthrough says what the rules of the running game do with the points above the cost (#706).
 TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for surplus research", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");

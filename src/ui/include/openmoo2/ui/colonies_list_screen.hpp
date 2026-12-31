@@ -86,6 +86,7 @@ inline constexpr std::size_t kAllSortCount = 11;  // with the Remake's
 struct ColoniesListTexts {
     std::shared_ptr<const formats::StringTable> e{};
     std::shared_ptr<const std::vector<std::string>> tech{};
+    Assets::QueuedShipNames queued{};  // what a mod calls the support ships in the queue
 
     [[nodiscard]] std::string e_string(std::size_t number) const;
     // The name of a queue item: a building (tech name table), a special item (E strings), a ship or design (the save).

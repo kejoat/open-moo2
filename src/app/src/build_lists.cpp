@@ -88,7 +88,7 @@ std::optional<ui::BuildListsArt> load_art(const Session& session, ui::ColoniesLi
         OPENMOO2_LOG_WARN("app", "build lists: {}", !metal ? metal.error() : !e ? e.error() : tech.error());
         return std::nullopt;
     }
-    texts = {.e = *e, .tech = *tech};
+    texts = {.e = *e, .tech = *tech, .queued = session.assets->queued_ship_names()};
     ui::BuildListsArt art{.metal = std::move(*metal), .names = {}, .language = session.language};
     for (std::int16_t code = kListHousing; code <= kListLastBuilding; ++code) {
         if (build_list_item(code)) {

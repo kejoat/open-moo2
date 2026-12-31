@@ -79,12 +79,13 @@ struct BuildScreenTexts {
     std::shared_ptr<const std::vector<std::string>> tech{};
     Assets::SupportShipNames support{};  // what the records of these ships are called
     std::string largest_class{};         // and that of the largest hull: always the name of the data, `tech` is shown
+    Assets::QueuedShipNames queued{};    // what a mod calls the support ships in the lists and in the queue
 
     // A string of the E or H table, empty when missing.
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string h_string(std::size_t number) const;
     // Name of a queue code: a building (tech name table), a special item (E strings), a design (the player's design
-    // name) or a ship under construction (the ship record's name).
+    // name) or a ship under construction (the ship record's name, or that of a mod for its kind).
     [[nodiscard]] std::string item_name(const sim::BuildScreenView& view, std::int16_t code) const;
     // The text of a queue slot: like item_name, a ship being refitted reads "refit ship <name>".
     [[nodiscard]] std::string queue_name(const sim::BuildScreenView& view, std::int16_t code) const;

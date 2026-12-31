@@ -95,6 +95,7 @@ sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16
                                   ? sim::colour_picture(save.players[builder].raw[kPlayerColourOffset])
                                   : static_cast<std::uint8_t>(sim::kDataColours);
             out.refit = s.raw[kShipMode] == kShipRefitMode;
+            out.ship_kind = s.raw[kShipKindOffset];
         }
     } else if (q <= kFirstDesignCode && c.owner < save.players.size()) {
         const Player& player = save.players[c.owner];
